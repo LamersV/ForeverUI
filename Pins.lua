@@ -40,6 +40,11 @@ function Pins:Register(provider)
 	provider.index = #providers
 end
 
+-- The minimap shows the same providers.
+function Pins:GetProviders()
+	return providers
+end
+
 
 --[[ Icons ]]--
 
@@ -73,6 +78,7 @@ local function SetIcon(texture, icon)
 		texture:SetTexCoord(0, 1, 0, 1)
 	end
 end
+ns.SetIcon = SetIcon
 
 
 --[[ Pin frames ]]--
@@ -290,6 +296,7 @@ end
 -- Something a provider shows changed (quest log, level, settings).
 function Pins:MarkDirty()
 	dirty = true
+	ns:Fire("PinsDirty")
 	if WorldMapFrame and WorldMapFrame:IsShown() then
 		ns:Defer("pins", function() Pins:Refresh() end, 0.2)
 	end

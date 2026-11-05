@@ -21,6 +21,7 @@ Waypoint.lua
 Pins.lua
 Points.lua
 Quests.lua
+Minimap.lua
 Coords.lua
 MapFrame.lua
 Settings.lua

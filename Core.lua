@@ -82,6 +82,17 @@ ns.defaults = {
 	fade = true, -- world map fades while moving
 	fadeAlpha = 0.5,
 	scale = 1, -- windowed world map (when ForeverHub does not move it)
+	-- minimap
+	miniSquare = true,
+	miniScale = 1,
+	miniClutter = true, -- tracking, calendar, clock and addon menu only with the mouse over
+	miniButtons = true, -- addon buttons in a drawer
+	miniWheel = true, -- mouse wheel zoom (zoom buttons hidden)
+	miniZoomReset = 15, -- seconds before the zoom goes back; 0: never
+	miniTracking = true, -- right-click: tracking menu
+	miniPins = true, -- the world map's pins nearby
+	miniPing = true, -- who pinged
+	miniZone = true, -- zone line with the coordinates
 }
 
 ns.charDefaults = {

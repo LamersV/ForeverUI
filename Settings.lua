@@ -81,7 +81,23 @@ local function Percent(value)
 	return ("%d%%"):format(value * 100 + 0.5)
 end
 
-local function Build(panel)
+local function Build(frame)
+	-- the page scrolls: the minimap section made it taller than the window
+	local scroll
+	for _, template in ipairs({"ScrollFrameTemplate", "UIPanelScrollFrameTemplate"}) do
+		local ok, created = pcall(CreateFrame, "ScrollFrame", nil, frame, template)
+		if ok then
+			scroll = created
+			break
+		end
+	end
+	scroll:SetPoint("TOPLEFT", 0, -4)
+	scroll:SetPoint("BOTTOMRIGHT", -28, 4)
+	local panel = CreateFrame("Frame", nil, scroll)
+	panel:SetSize(1, 1)
+	scroll:SetScrollChild(panel)
+	scroll:SetScript("OnSizeChanged", function(_, width) panel:SetWidth(width) end)
+
 	local y = -12
 	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
 	title:SetPoint("TOPLEFT", 16, y)
@@ -138,7 +154,34 @@ local function Build(panel)
 		y = y - 56
 	end
 
+	local Mini = ns.Minimap
+	local function Reload() Mini:NeedsReload() end
+	y = Header(panel, L.SECTION_MINIMAP, y)
+	Note(panel, L.MINI_RELOAD_NOTE, y)
+	y = y - 24
+	local miniChecks = {
+		{L.OPT_MINI_SQUARE, "miniSquare", Reload},
+		{L.OPT_MINI_CLUTTER, "miniClutter", Reload},
+		{L.OPT_MINI_BUTTONS, "miniButtons", Reload},
+		{L.OPT_MINI_ZONE, "miniZone", Reload},
+		{L.OPT_MINI_WHEEL, "miniWheel", Reload},
+		{L.OPT_MINI_TRACKING, "miniTracking"},
+		{L.OPT_MINI_PINS, "miniPins", function() Mini:RefreshPins() end},
+		{L.OPT_MINI_PING, "miniPing"},
+	}
+	for _, info in ipairs(miniChecks) do
+		Check(panel, info[1], info[2], info[3]):SetPoint("TOPLEFT", 16, y)
+		y = y - 30
+	end
+	Slider(panel, L.OPT_MINI_SCALE, 0.7, 1.6, 0.05, "miniScale", function() Mini:ApplyScale() end, Percent)
+		:SetPoint("TOPLEFT", 20, y - 4)
+	Slider(panel, L.OPT_MINI_ZOOM_RESET, 0, 60, 5, "miniZoomReset", nil, function(value)
+		return value == 0 and L.MINI_NEVER or L.MINI_SECONDS:format(value)
+	end):SetPoint("TOPLEFT", 300, y - 4)
+	y = y - 64
+
 	Note(panel, L.DATA_CREDIT, y - 6)
+	panel:SetHeight(-y + 30)
 end
 
 ns:On("Login", function()

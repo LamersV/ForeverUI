@@ -68,6 +68,8 @@ end
 
 --[[ Minimap ]]--
 
+-- Written in the minimap's zone line when it is on (Minimap.lua), else at the
+-- bottom of the minimap.
 local mini, miniText, ticker
 local miniMap, miniLast
 
@@ -84,13 +86,18 @@ local function ZoneChanged()
 	miniMap = C_Map.GetBestMapForUnit("player")
 end
 
-local function CreateMinimapText()
-	mini = CreateFrame("Frame", nil, Minimap)
-	mini:SetAllPoints()
-	mini:SetFrameLevel(Minimap:GetFrameLevel() + 5)
-	miniText = mini:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-	miniText:SetPoint("BOTTOM", 0, 6)
-	miniText:SetShadowOffset(1, -1)
+local function MinimapTarget()
+	local line = ns.Minimap and ns.Minimap:GetCoordsText()
+	if line then return line end
+	if not mini then
+		mini = CreateFrame("Frame", nil, Minimap)
+		mini:SetAllPoints()
+		mini:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+		mini.Text = mini:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+		mini.Text:SetPoint("BOTTOM", 0, 6)
+		mini.Text:SetShadowOffset(1, -1)
+	end
+	return mini.Text
 end
 
 
@@ -108,17 +115,25 @@ function Coords:Refresh()
 	end
 
 	if ns.db.coordsMinimap then
-		if not mini then
-			CreateMinimapText()
+		miniText = MinimapTarget()
+		if mini then
+			mini:SetShown(miniText == mini.Text)
 		end
+		miniLast = nil
 		ZoneChanged()
-		mini:Show()
+		UpdateMinimap()
 		ticker = ticker or C_Timer.NewTicker(0.2, UpdateMinimap)
-	elseif mini then
-		mini:Hide()
+	else
 		if ticker then
 			ticker:Cancel()
 			ticker = nil
+		end
+		if miniText then
+			miniText:SetText("")
+		end
+		miniLast = nil
+		if mini then
+			mini:Hide()
 		end
 	end
 end
