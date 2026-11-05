@@ -33,6 +33,7 @@ local hiddenParent = CreateFrame("Frame")
 hiddenParent:Hide()
 
 local blizzard -- Blizzard's minimap parts that exist in this client
+local SquareStyle
 
 local function FindParts()
 	local cluster = MinimapCluster
@@ -55,6 +56,22 @@ end
 
 
 --[[ Shape and size ]]--
+
+-- Square look of the corner buttons and the zone bar: dark, with a gold edge.
+SquareStyle = function(frame)
+	if not frame.SetBackdrop then
+		Mixin(frame, BackdropTemplateMixin)
+		frame:HookScript("OnSizeChanged", frame.OnBackdropSizeChanged)
+	end
+	frame:SetBackdrop({
+		bgFile = "Interface\\Buttons\\WHITE8X8",
+		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+		edgeSize = 8,
+		insets = {left = 2, right = 2, top = 2, bottom = 2},
+	})
+	frame:SetBackdropColor(0.05, 0.05, 0.05, 0.85)
+	frame:SetBackdropBorderColor(0.85, 0.7, 0.35)
+end
 
 local function FadeTextures(frame)
 	if not frame then return end
@@ -152,7 +169,7 @@ local function ApplyClutter()
 	end
 	if not ns.db.miniClutter then return end
 	-- (the landing page button is left alone: in this client it can be the group finder)
-	for _, key in ipairs({"tracking", "calendar", "clock", "compartment"}) do
+	for _, key in ipairs({"tracking", "calendar", "clock"}) do -- the addon menu opens from our drawer button
 		AddHover(blizzard[key])
 	end
 	Minimap:HookScript("OnEnter", HoverEnter)
@@ -309,8 +326,8 @@ local function Layout()
 	local columns = min(COLUMNS, max(slot, 1))
 	local rows = max(1, math.ceil(slot / COLUMNS))
 	drawer:SetSize(PAD * 2 + columns * CELL, PAD * 2 + rows * CELL)
-	handle:SetShown(slot > 0)
 	handle.count = slot
+	handle.Count:SetText(slot > 0 and slot or "")
 end
 
 local function Relayout()
@@ -363,38 +380,58 @@ local function OpenDrawer()
 	ns:Defer("miniDrawer", CloseIfAway, 3)
 end
 
--- A round button like every other minimap button.
+-- The game's addon menu, opened from our button.
+local function OpenCompartment()
+	local compartment = AddonCompartmentFrame
+	if not compartment then return end
+	if compartment.OpenMenu then
+		pcall(compartment.OpenMenu, compartment)
+		return
+	end
+	for _, script in ipairs({"OnMouseDown", "OnClick"}) do
+		local func = compartment:GetScript(script)
+		if func then
+			pcall(func, compartment, "LeftButton")
+			return
+		end
+	end
+end
+
+-- A square button like the other corners, with the number of buttons in the drawer.
 local function CreateHandle()
-	handle = CreateFrame("Button", nil, Minimap)
-	handle:SetSize(31, 31)
-	handle:SetPoint("CENTER", Minimap, "BOTTOMRIGHT", -14, 14)
+	handle = CreateFrame("Button", nil, Minimap, "BackdropTemplate")
+	handle:SetSize(24, 24)
+	SquareStyle(handle)
+	handle:SetPoint("CENTER", Minimap, "BOTTOMRIGHT", -25, 25)
 	handle:SetFrameLevel(Minimap:GetFrameLevel() + 8)
 	handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	local background = handle:CreateTexture(nil, "BACKGROUND")
-	background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-	background:SetSize(20, 20)
-	background:SetPoint("CENTER")
 	local icon = handle:CreateTexture(nil, "ARTWORK")
 	icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
-	icon:SetSize(20, 20)
-	icon:SetPoint("CENTER")
+	icon:SetPoint("TOPLEFT", 3, -3)
+	icon:SetPoint("BOTTOMRIGHT", -3, 3)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	local ring = handle:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-	ring:SetSize(53, 53)
-	ring:SetPoint("TOPLEFT")
-	handle:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-	handle:SetScript("OnClick", function()
-		if drawer:IsShown() then drawer:Hide() else OpenDrawer() end
+	handle.Count = handle:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	handle.Count:SetPoint("BOTTOMRIGHT", -1, 2)
+	handle:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	handle:SetScript("OnClick", function(_, mouse)
+		if mouse == "RightButton" then
+			OpenCompartment()
+		elseif drawer:IsShown() then
+			drawer:Hide()
+		else
+			OpenDrawer()
+		end
 	end)
 	handle:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 		GameTooltip:SetText(L.MINI_BUTTONS)
 		GameTooltip:AddLine(L.MINI_BUTTONS_HINT:format(self.count or 0), 1, 1, 1, true)
+		if AddonCompartmentFrame then
+			GameTooltip:AddLine(L.MINI_COMPARTMENT_HINT, 0.7, 0.7, 0.7, true)
+		end
 		GameTooltip:Show()
 	end)
 	handle:SetScript("OnLeave", GameTooltip_Hide)
-	handle:Hide()
 end
 
 local function SetupDrawer()
@@ -426,39 +463,100 @@ local function SetupDrawer()
 end
 
 
---[[ Alignment on the square ]]--
+--[[ Layout of the square ]]--
+
+-- One block: the zone bar (zone, clock, calendar) right on top of the border,
+-- the map below it, a square button in each corner inside the map (tracking,
+-- day and night, the group finder, addons) and the game's coordinates at the
+-- bottom center. The minimap's box (the one Edit Mode shows) is made exactly
+-- that size.
 
 local ours = {} -- frames of this file, never moved
+local SLOT, EDGE, BAR, BORDER = 24, 13, 23, 5 -- corner button; map hidden under the border + gap; zone bar height; border outside the map
 
--- The game shifts the minimap and the zone bar 10 px to the right of the
--- minimap's box (the one Edit Mode shows). Both are centered in it; everything
--- else is anchored to them and follows.
-local function CenterInCluster(frame)
-	local cluster = MinimapCluster
-	if not (cluster and frame) or frame:GetNumPoints() ~= 1 then return end
-	local fx = frame:GetCenter()
-	local left, right = cluster:GetLeft(), cluster:GetRight()
-	if not (fx and left and right) then return end
-	local fs = frame:GetEffectiveScale()
-	local dx = ((left + right) / 2 * cluster:GetEffectiveScale() - fx * fs) / fs
-	if abs(dx) < 0.5 then return end
-	local point, relative, relativePoint, x, y = frame:GetPoint(1)
-	frame:ClearAllPoints()
-	frame:SetPoint(point, relative, relativePoint, x + dx, y)
+-- Center of a corner button inside the square, in minimap units.
+local function CornerOffset(sx, sy)
+	local distance = Minimap:GetWidth() / 2 - EDGE - SLOT / 2
+	return sx * distance, sy * distance
 end
 
--- In a corner, inside the square. corner: x and y signs (-1 left/bottom, 1 right/top).
-local function InCorner(frame, sx, sy)
-	if not frame then return end
-	local half = Minimap:GetWidth() / 2
-	local inset = frame:GetWidth() / 2 + 3
+-- Anchors frame's center at a corner, whatever its scale.
+local function ToCorner(frame, sx, sy)
+	local x, y = CornerOffset(sx, sy)
 	local ratio = Minimap:GetEffectiveScale() / frame:GetEffectiveScale()
 	frame:ClearAllPoints()
-	frame:SetPoint("CENTER", Minimap, "CENTER", sx * (half - inset) * ratio, sy * (half - inset) * ratio)
+	frame:SetPoint("CENTER", Minimap, "CENTER", x * ratio, y * ratio)
 end
 
--- The day and night indicator: a nameless frame in the minimap's container,
--- placed by the game on the round edge.
+local slots = {}
+
+local function Slot(key, sx, sy)
+	local slot = slots[key]
+	if not slot then
+		slot = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
+		slot:SetSize(SLOT, SLOT)
+		SquareStyle(slot)
+		slot:SetFrameLevel(Minimap:GetFrameLevel() + 6)
+		slots[key] = slot
+		ours[slot] = true
+	end
+	ToCorner(slot, sx, sy)
+	return slot
+end
+
+-- Round art of a button put into a square: rings and the round highlight.
+local function FadeRound(frame)
+	local width = frame:GetWidth()
+	for _, region in ipairs({frame:GetRegions()}) do
+		if region:GetObjectType() == "Texture" then
+			local atlas = region.GetAtlas and region:GetAtlas()
+			atlas = type(atlas) == "string" and atlas:lower() or ""
+			local layer = region:GetDrawLayer()
+			if atlas:find("border") or atlas:find("ring")
+				or ((layer == "OVERLAY" or layer == "BORDER") and region:GetWidth() >= width * 0.9) then
+				region:SetAlpha(0)
+			end
+		end
+	end
+	if frame:GetObjectType() == "Button" then
+		frame:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	end
+end
+
+-- Keeps an adopted button centered on its slot, at its size, above the map.
+local function Fit(frame)
+	local slot = frame.fmapHome
+	if frame.fmapFitting or not slot then return end
+	frame.fmapFitting = true
+	local parent, width = frame:GetParent(), frame:GetWidth()
+	if parent and width > 0 then
+		frame:SetScale(frame.fmapSize * slot:GetEffectiveScale() / (width * parent:GetEffectiveScale()))
+	end
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", slot, "CENTER")
+	if frame.SetFixedFrameStrata then
+		frame:SetFixedFrameStrata(false)
+		frame:SetFixedFrameLevel(false)
+	end
+	frame:SetFrameStrata(slot:GetFrameStrata())
+	frame:SetFrameLevel(slot:GetFrameLevel() + 1)
+	frame.fmapFitting = nil
+end
+
+-- A button of the game or of an addon set into a corner slot; size: its width on the slot.
+local function Adopt(frame, slot, size)
+	if not frame then return end
+	frame.fmapHome, frame.fmapSize = slot, size
+	if not frame.fmapAdopted then
+		frame.fmapAdopted = true
+		FadeRound(frame)
+		pcall(frame.RegisterForDrag, frame) -- stays in its corner
+		hooksecurefunc(frame, "SetPoint", Fit)
+	end
+	Fit(frame)
+end
+
+-- The day and night indicator: a nameless frame in the minimap's container.
 local function DayNight()
 	local container = MinimapCluster and MinimapCluster.MinimapContainer
 	if not container then return end
@@ -472,21 +570,98 @@ local function DayNight()
 	end
 end
 
-local function PlaceCorners()
-	if not ns.db.miniSquare then return end
-	InCorner(DayNight(), 1, 1)
-	-- the group finder eye (QueueStatusButton) is an Edit Mode element: the game places it
+local headerBar
+
+-- Zone and clock in one bar, the calendar at its right, on top of the border.
+local function PlaceHeader()
+	local zone = MinimapCluster and MinimapCluster.ZoneTextButton
+	if not zone then return end
+	local ms = Minimap:GetEffectiveScale()
+	local calendar = GameTimeFrame
+	if calendar then
+		local ratio = ms / calendar:GetEffectiveScale()
+		calendar:ClearAllPoints()
+		calendar:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", BORDER * ratio, BORDER * ratio)
+	end
+	local ratio = ms / zone:GetEffectiveScale()
+	zone:ClearAllPoints()
+	zone:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", -BORDER * ratio, BORDER * ratio)
+	if calendar then
+		zone:SetPoint("BOTTOMRIGHT", calendar, "BOTTOMLEFT", -2, 0)
+	else
+		zone:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", BORDER * ratio, BORDER * ratio)
+	end
+	zone:SetHeight(BAR)
+	if not headerBar then
+		FadeTextures(zone)
+		headerBar = CreateFrame("Frame", nil, zone:GetParent(), "BackdropTemplate")
+		SquareStyle(headerBar)
+		headerBar:SetAllPoints(zone)
+		headerBar:SetFrameStrata(zone:GetFrameStrata())
+		headerBar:SetFrameLevel(max(0, zone:GetFrameLevel() - 1))
+		ours[headerBar] = true
+	end
+end
+
+-- The minimap's box hugs the map, its border and the zone bar.
+local function SizeCluster()
+	local cluster = MinimapCluster
+	if not cluster then return end
+	local ratio = Minimap:GetEffectiveScale() / cluster:GetEffectiveScale()
+	local width = (Minimap:GetWidth() + BORDER * 2) * ratio
+	local height = (Minimap:GetHeight() + BORDER * 2) * ratio + BAR
+	if abs(cluster:GetWidth() - width) > 0.5 or abs(cluster:GetHeight() - height) > 0.5 then
+		cluster:SetSize(width, height)
+	end
+	Minimap:ClearAllPoints()
+	Minimap:SetPoint("BOTTOM", cluster, "BOTTOM", 0, BORDER)
+end
+
+local function PlaceButtons()
+	-- tracking (the game's square magnifier) in the top left corner
+	local tracking = blizzard.tracking
+	if tracking then
+		ToCorner(tracking, -1, 1)
+		tracking:SetFrameLevel(Minimap:GetFrameLevel() + 7)
+		if tracking.Button then
+			tracking.Button:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+		end
+	end
+	-- mail and the like under it
+	local indicator = MinimapCluster and MinimapCluster.IndicatorFrame
+	if indicator and tracking then
+		indicator:ClearAllPoints()
+		indicator:SetPoint("TOP", tracking.Button or tracking, "BOTTOM", 0, -3)
+		indicator:SetFrameLevel(Minimap:GetFrameLevel() + 7)
+	end
+	Adopt(DayNight(), Slot("dayNight", 1, 1), SLOT - 2)
+	Adopt(_G.ForeverGroupsMinimapButton, Slot("groups", -1, -1), SLOT + 6)
+	if handle then
+		ToCorner(handle, 1, -1)
+		-- the game's addon menu opens from our button (right-click)
+		local compartment = blizzard.compartment
+		if compartment then
+			compartment:SetAlpha(0)
+			compartment:EnableMouse(false)
+			compartment:ClearAllPoints()
+			compartment:SetPoint("CENTER", handle, "CENTER")
+		end
+	end
+	-- the game's coordinates inside the map, at the bottom center
+	local coords = MinimapCluster and MinimapCluster.MinimapContainer and MinimapCluster.MinimapContainer.PlayerCoords
+	if coords then
+		local ratio = Minimap:GetEffectiveScale() / coords:GetEffectiveScale()
+		coords:ClearAllPoints()
+		coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (EDGE - 1) * ratio)
+		coords:SetFrameLevel(Minimap:GetFrameLevel() + 7)
+	end
 end
 
 function MiniMap:Align()
 	if not ns.db.miniSquare then return end
-	local cluster = MinimapCluster
-	if cluster then
-		CenterInCluster(cluster.MinimapContainer)
-		CenterInCluster(cluster.ZoneTextButton)
-	end
-	PlaceCorners()
-	if handle then InCorner(handle, 1, -1) end
+	SizeCluster()
+	PlaceHeader()
+	PlaceButtons()
 end
 
 

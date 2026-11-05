@@ -70,8 +70,9 @@ local L = {
 	MINI_TRACKING_NONE = "Nothing to track",
 	MINI_TRACKING_FAIL = "the game did not allow changing this tracking here.",
 	MINI_BUTTONS = "Addon buttons",
-	MINI_BUTTONS_HINT = "%d buttons. Click to open; the drawer closes when the mouse leaves it.",
+	MINI_BUTTONS_HINT = "%d buttons. Click: open the drawer (it closes when the mouse leaves it).",
 	MINI_PIN_HINT = "Click: waypoint",
+	MINI_COMPARTMENT_HINT = "Right-click: the game's addon menu",
 }
 
 if GetLocale() == "ptBR" then
@@ -141,8 +142,9 @@ if GetLocale() == "ptBR" then
 		MINI_TRACKING_NONE = "Nada para rastrear",
 		MINI_TRACKING_FAIL = "o jogo não deixou mudar este rastreamento aqui.",
 		MINI_BUTTONS = "Botões de addons",
-		MINI_BUTTONS_HINT = "%d botões. Clique para abrir; a gaveta fecha quando o mouse sai dela.",
+		MINI_BUTTONS_HINT = "%d botões. Clique: abrir a gaveta (ela fecha quando o mouse sai dela).",
 		MINI_PIN_HINT = "Clique: marcar destino",
+		MINI_COMPARTMENT_HINT = "Clique direito: menu de addons do jogo",
 	}
 	for key, value in pairs(pt) do
 		L[key] = value
