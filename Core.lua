@@ -1,0 +1,264 @@
+--[[
+	ForeverMap: core
+
+	One event frame, a small message bus between the files, saved settings,
+	map helpers shared by the pins and the coordinates, and slash commands.
+--]]
+
+local ADDON, ns = ...
+
+ns.name = "ForeverMap"
+ns.title = "|cff4fc3f7Forever|rMap"
+ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
+
+local issecretvalue = issecretvalue or function() return false end
+ns.issecret = issecretvalue
+
+
+--[[ Events and messages ]]--
+
+local eventFrame = CreateFrame("Frame")
+local handlers = {}
+
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+	local list = handlers[event]
+	for i = 1, #list do
+		list[i](event, ...)
+	end
+end)
+
+-- Some events may not exist in this client: those are skipped quietly.
+function ns:RegisterEvent(event, func)
+	local list = handlers[event]
+	if not list then
+		if not pcall(eventFrame.RegisterEvent, eventFrame, event) then return end
+		list = {}
+		handlers[event] = list
+	end
+	list[#list + 1] = func
+end
+
+local listeners = {}
+
+function ns:On(message, func)
+	listeners[message] = listeners[message] or {}
+	table.insert(listeners[message], func)
+end
+
+function ns:Fire(message, ...)
+	local list = listeners[message]
+	if not list then return end
+	for i = 1, #list do
+		list[i](...)
+	end
+end
+
+-- Runs func after `delay` seconds; repeated calls with the same key restart the wait.
+do
+	local timers = {}
+	function ns:Defer(key, func, delay)
+		if timers[key] then
+			timers[key]:Cancel()
+		end
+		timers[key] = C_Timer.NewTimer(delay or 0, function()
+			timers[key] = nil
+			func()
+		end)
+	end
+end
+
+
+--[[ Saved settings ]]--
+
+ns.defaults = {
+	dungeons = true, -- dungeon and raid entrances
+	piers = true, -- boats, zeppelins and the tram
+	flights = true, -- flight masters
+	quests = true, -- quest givers with quests for the character
+	turnins = true, -- ...and where completed quests are handed in
+	pinScale = 1,
+	coordsMap = true,
+	coordsMinimap = true,
+	fade = true, -- world map fades while moving
+	fadeAlpha = 0.5,
+	scale = 1, -- windowed world map (when ForeverHub does not move it)
+}
+
+ns.charDefaults = {
+	flights = {}, -- taxi nodeID -> true: known by this character
+	flightMaps = {}, -- continent mapID -> true: known nodes were read there
+}
+
+local function Merge(target, defaults)
+	for key, value in pairs(defaults) do
+		if type(value) == "table" then
+			if type(target[key]) ~= "table" then
+				target[key] = {}
+			end
+			Merge(target[key], value)
+		elseif target[key] == nil then
+			target[key] = value
+		end
+	end
+end
+
+ns:RegisterEvent("ADDON_LOADED", function(_, name)
+	if name ~= ADDON then return end
+	ForeverMapDB = type(ForeverMapDB) == "table" and ForeverMapDB or {}
+	ForeverMapCharDB = type(ForeverMapCharDB) == "table" and ForeverMapCharDB or {}
+	Merge(ForeverMapDB, ns.defaults)
+	Merge(ForeverMapCharDB, ns.charDefaults)
+	ns.db, ns.char = ForeverMapDB, ForeverMapCharDB
+	ns:Fire("Loaded")
+end)
+
+ns:RegisterEvent("PLAYER_LOGIN", function()
+	ns:Fire("Login")
+end)
+
+function ns:Print(...)
+	print(ns.title .. ":", ...)
+end
+
+
+--[[ Map helpers ]]--
+
+-- English names from the data, translated when a translation exists.
+function ns.Name(english)
+	return ns.names and ns.names[english] or english
+end
+
+function ns.MapName(mapID)
+	local info = mapID and C_Map.GetMapInfo(mapID)
+	return info and info.name
+end
+
+-- World rectangle of a map, to turn the player's world position into map
+-- coordinates without the table C_Map.GetPlayerMapPosition creates each call.
+local rects = {}
+
+local function MapRect(mapID)
+	local rect = rects[mapID]
+	if rect == nil then
+		rect = false
+		local continent, topLeft = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(0, 0))
+		local _, bottomRight = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(1, 1))
+		if topLeft and bottomRight and bottomRight.x ~= topLeft.x and bottomRight.y ~= topLeft.y then
+			rect = {topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y, continent}
+		end
+		rects[mapID] = rect
+	end
+	return rect or nil
+end
+
+-- Player position on a map (0-1), or nil (instances, other continent, hidden).
+function ns.PlayerPosition(mapID)
+	if not mapID then return end
+	local rect = MapRect(mapID)
+	if not rect then return end
+	local worldX, worldY, _, instance = UnitPosition("player")
+	if not worldX or issecretvalue(worldX) or issecretvalue(worldY) then return end
+	if rect[5] and instance and not issecretvalue(instance) and rect[5] ~= instance then return end
+	local x, y = (worldY - rect[2]) / rect[4], (worldX - rect[1]) / rect[3]
+	if x < 0 or x > 1 or y < 0 or y > 1 then return end
+	return x, y
+end
+
+-- Where a child map sits on an ancestor map: left, right, top, bottom (0-1).
+local childRects = {}
+
+function ns.ChildRect(childID, mapID)
+	local key = childID * 100000 + mapID
+	local rect = childRects[key]
+	if rect == nil then
+		rect = false
+		local ok, left, right, top, bottom = pcall(C_Map.GetMapRectOnMap, childID, mapID)
+		if ok and left and right and top and bottom and right > left and bottom > top then
+			rect = {left, right, top, bottom}
+		end
+		childRects[key] = rect
+	end
+	return rect or nil
+end
+
+-- Level range text colored like quest difficulty for the character.
+function ns.LevelText(minLevel, maxLevel)
+	if not minLevel or minLevel <= 0 then return "" end
+	maxLevel = (maxLevel and maxLevel >= minLevel) and maxLevel or minLevel
+	local level = UnitLevel("player")
+	local color
+	if level < minLevel then
+		color = GetQuestDifficultyColor(minLevel)
+	elseif level > maxLevel then
+		color = GetQuestDifficultyColor(maxLevel - 2)
+	else
+		color = QuestDifficultyColors and QuestDifficultyColors.difficult or GetQuestDifficultyColor(level + 3)
+	end
+	local range = maxLevel > minLevel and ("%d-%d"):format(minLevel, maxLevel) or tostring(minLevel)
+	return ("|cff%02x%02x%02x(%s)|r"):format(color.r * 255, color.g * 255, color.b * 255, range)
+end
+
+
+--[[ Slash commands ]]--
+
+local function ParseWay(text)
+	-- "45.2 33.1" or "45,2 33,1" (decimal comma) with an optional zone map ID first
+	local numbers = {}
+	for value in text:gsub("(%d),(%d)", "%1.%2"):gmatch("[%d%.]+") do
+		numbers[#numbers + 1] = tonumber(value)
+	end
+	local mapID
+	if #numbers >= 3 then
+		mapID = numbers[1]
+		table.remove(numbers, 1)
+	end
+	local x, y = numbers[1], numbers[2]
+	if not (x and y) then return end
+	return mapID or C_Map.GetBestMapForUnit("player"), x / 100, y / 100
+end
+
+local function Way(text)
+	if text:match("^%s*$") or text:lower():match("^%s*clear") then
+		ns:ClearWaypoint()
+		return
+	end
+	local mapID, x, y = ParseWay(text)
+	if not (mapID and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then
+		ns:Print(ns.L.WAY_USAGE)
+		return
+	end
+	if ns:SetWaypoint(mapID, x, y) then
+		ns:Print(ns.L.WAY_SET:format(ns.MapName(mapID) or mapID, x * 100, y * 100))
+	else
+		ns:Print(ns.L.WAY_INVALID)
+	end
+end
+
+SLASH_FOREVERMAP1 = "/fmap"
+SLASH_FOREVERMAP2 = "/forevermap"
+SlashCmdList.FOREVERMAP = function(msg)
+	local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")
+	cmd = cmd:lower()
+	if cmd == "way" then
+		Way(rest)
+	elseif cmd == "" or cmd == "config" or cmd == "options" then
+		ns:OpenSettings()
+	else
+		ns:Print(ns.L.HELP)
+	end
+end
+
+-- /way is TomTom's; take it only when no other addon has it.
+ns:On("Login", function()
+	if not SlashCmdList.TOMTOM_WAY and not C_AddOns.IsAddOnLoaded("TomTom") then
+		SLASH_FOREVERMAPWAY1 = "/way"
+		SlashCmdList.FOREVERMAPWAY = Way
+	end
+end)
+
+
+--[[ Addon compartment ]]--
+
+function ForeverMap_OnCompartmentClick()
+	ns:OpenSettings()
+end

@@ -1,0 +1,28 @@
+# ForeverMap
+
+Mapa leve para o WoW Forever, feito para substituir o MapUtils no dia a dia.
+
+> **Uso pessoal.** As localizações de entradas, portos e NPCs de missão vêm do MapUtils (D4KiR, "todos os direitos reservados"). Este addon não deve ser distribuído.
+
+## Como usar
+
+- `/fmap` abre as opções (também pelo menu de addons do minimapa).
+- `/way 45,2 33,1` marca um destino na sua zona; `/way <ID do mapa> 45,2 33,1` em outro mapa; `/way clear` tira. Se o TomTom estiver ativo, use `/fmap way ...`.
+
+## Recursos
+
+- **No mapa**, com clique para marcar o destino (o marcador e a seta são os do próprio jogo):
+  - entradas de masmorras e raides, com a faixa de nível na cor da dificuldade;
+  - barcos, zepelins e o metrô, com os destinos (clique direito abre o mapa do destino);
+  - mestres de voo; os não descobertos ficam apagados depois que você fala com um mestre de voo daquele continente;
+  - NPCs com missões que o personagem pode pegar agora (nível, facção, raça, classe, missões anteriores, profissões e reputação) e onde entregar as concluídas. Ícones próximos se agrupam com um número.
+- **Coordenadas** do jogador e do cursor no mapa-múndi, e do jogador no minimapa.
+- **Mapa-múndi** transparente enquanto anda (opaco com o mouse em cima). Mover e escalar o mapa: pelo ForeverHub quando o mover dele está ligado; senão, pelo título do mapa e pela escala nas opções.
+
+## Notas técnicas
+
+- Os ícones são botões próprios sobre o mapa, sem registrar nada no código do mapa da Blizzard (só ganchos). Assim o mapa não fica "contaminado".
+- Tudo só roda com o mapa aberto: a lista é montada ao trocar de mapa e só reposicionada ao dar zoom.
+- Os dados dos NPCs de missão (cerca de 480 KB) só viram tabelas na primeira vez que são mostrados.
+- As coordenadas do minimapa são calculadas sem criar tabelas a cada atualização.
+- Dados gerados por um script a partir dos arquivos do MapUtils: `Data\Dungeons.lua`, `Data\Piers.lua`, `Data\Names.lua` e `Data\QuestGivers.lua`.

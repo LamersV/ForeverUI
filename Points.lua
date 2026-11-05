@@ -1,0 +1,277 @@
+--[[
+	ForeverMap: dungeon entrances, piers (boats, zeppelins, tram) and flight masters.
+
+	Entrances and piers come from the data files; on a continent the entries of
+	its zones are shown too. Flight masters come from the game (C_TaxiMap); the
+	ones this character knows are read at each flight master.
+--]]
+
+local _, ns = ...
+local L = ns.L
+
+local Pins = ns.Pins
+local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+
+local ICONS = {}
+
+local function Icons()
+	if ICONS.dungeon then return end
+	ICONS.dungeon = ns.PickIcon("Interface\\Icons\\INV_Misc_Bone_Skull_02", "Dungeon", "DungeonSkull")
+	ICONS.raid = ns.PickIcon(ICONS.dungeon, "Raid")
+	ICONS.path = ns.PickIcon(ICONS.dungeon, "CaveUnderground-Down")
+	ICONS.ship = ns.PickIcon("Interface\\Icons\\INV_Misc_Spyglass_02", "ShipMissionIcon-Training-Map", "TaxiNode_Continent_Neutral")
+	ICONS.zeppelin = ns.PickIcon(ICONS.ship, "TaxiNode_Continent_Horde")
+	ICONS.tram = ns.PickIcon(ICONS.ship, "TaxiNode_Continent_Neutral")
+	ICONS.Alliance = ns.PickIcon("Interface\\TaxiFrame\\UI-Taxi-Icon-Green", "TaxiNode_Alliance")
+	ICONS.Horde = ns.PickIcon("Interface\\TaxiFrame\\UI-Taxi-Icon-Green", "TaxiNode_Horde")
+	ICONS.Neutral = ns.PickIcon("Interface\\TaxiFrame\\UI-Taxi-Icon-Green", "TaxiNode_Neutral")
+end
+
+-- Entries of a data table for the shown map: its own, plus (on a continent)
+-- those of its zones, placed with the zone's rectangle on the continent.
+local function CollectData(data, mapID, info, add, makeEntry)
+	local own = data[mapID]
+	if own then
+		for _, item in ipairs(own) do
+			add(makeEntry(item, item.x, item.y, mapID))
+		end
+	end
+	if info.mapType ~= CONTINENT then return end
+	local children = C_Map.GetMapChildrenInfo(mapID, ZONE)
+	for _, child in ipairs(children or {}) do
+		local list = data[child.mapID]
+		local rect = list and ns.ChildRect(child.mapID, mapID)
+		if rect then
+			for _, item in ipairs(list) do
+				local x = rect[1] + item.x * (rect[2] - rect[1])
+				local y = rect[3] + item.y * (rect[4] - rect[3])
+				add(makeEntry(item, x, y, child.mapID))
+			end
+		end
+	end
+end
+
+-- Entries are rebuilt per map change; their small tables are cheap and short-lived.
+local function NewEntry(item, x, y, sourceMap, icon, level)
+	return {item = item, x = x, y = y, wmap = sourceMap, wx = item.x, wy = item.y, icon = icon, level = level}
+end
+
+
+--[[ Dungeon entrances ]]--
+
+local Dungeons = {}
+
+function Dungeons:IsEnabled()
+	return ns.db.dungeons
+end
+
+local function DungeonEntry(item, x, y, sourceMap)
+	local icon = item.e == "raid" and ICONS.raid or item.e == "path" and ICONS.path or ICONS.dungeon
+	return NewEntry(item, x, y, sourceMap, icon, 1)
+end
+
+function Dungeons:Collect(mapID, info, add)
+	Icons()
+	CollectData(ns.dungeons, mapID, info, add, DungeonEntry)
+end
+
+local function DungeonName(item)
+	if item.lfg and GetLFGDungeonInfo then
+		local name = GetLFGDungeonInfo(item.lfg)
+		if type(name) == "string" and name ~= "" then
+			return name
+		end
+	end
+	return ns.Name(item.n)
+end
+
+function Dungeons:Tooltip(_, list)
+	for i, entry in ipairs(list) do
+		local item = entry.item
+		if i > 1 then GameTooltip:AddLine(" ") end
+		GameTooltip:AddLine(DungeonName(item) .. " " .. ns.LevelText(item.min, item.max), 1, 0.82, 0)
+		local kind = item.e == "raid" and L.RAID_ENTRANCE or item.e == "both" and L.DUNGEON_RAID_ENTRANCE
+			or item.e == "path" and L.DUNGEON_PATH or L.DUNGEON_ENTRANCE
+		GameTooltip:AddLine(kind, 1, 1, 1)
+		for _, name in ipairs(item.c or {}) do
+			GameTooltip:AddLine("  " .. ns.Name(name), 0.8, 0.8, 0.8)
+		end
+	end
+end
+
+Pins:Register(Dungeons)
+
+
+--[[ Piers ]]--
+
+local Piers = {}
+
+function Piers:IsEnabled()
+	return ns.db.piers
+end
+
+local function PierEntry(item, x, y, sourceMap)
+	return NewEntry(item, x, y, sourceMap, ICONS[item.t or "ship"] or ICONS.ship, 1)
+end
+
+function Piers:Collect(mapID, info, add)
+	Icons()
+	CollectData(ns.piers, mapID, info, add, PierEntry)
+end
+
+local function PierName(item)
+	return item.nm and ns.MapName(item.nm) or ns.Name(item.n)
+end
+
+function Piers:Tooltip(_, list)
+	for i, entry in ipairs(list) do
+		local item = entry.item
+		if i > 1 then GameTooltip:AddLine(" ") end
+		local kind = item.t == "zeppelin" and L.ZEPPELIN or item.t == "tram" and L.TRAM or L.BOAT
+		GameTooltip:AddLine(PierName(item), 1, 0.82, 0)
+		GameTooltip:AddLine(kind, 1, 1, 1)
+		for _, route in ipairs(item.r) do
+			local dest = route.d and ns.Name(route.d) or ns.MapName(route.m) or "?"
+			local zone = route.d and ns.MapName(route.m)
+			if zone and zone ~= dest then
+				dest = ("%s |cff999999(%s)|r"):format(dest, zone)
+			end
+			GameTooltip:AddLine(L.TO:format(dest), 0.8, 0.8, 0.8)
+		end
+		if item.f and item.f ~= "Neutral" then
+			GameTooltip:AddLine(item.f == "Horde" and FACTION_HORDE or FACTION_ALLIANCE,
+				item.f == "Horde" and 1 or 0.3, item.f == "Horde" and 0.3 or 0.6, item.f == "Horde" and 0.3 or 1)
+		end
+	end
+	GameTooltip:AddLine(L.PIER_HINT, 0.6, 0.6, 0.6)
+end
+
+-- Right-click opens the map at the other end of the route.
+function Piers:OnClick(_, button, entry)
+	if button ~= "RightButton" then return end
+	local route = entry.item.r[1]
+	if route and route.m then
+		WorldMapFrame:SetMapID(route.m)
+		return true
+	end
+end
+
+Pins:Register(Piers)
+
+
+--[[ Flight masters ]]--
+
+local Flights = {}
+local FACTIONS = {[0] = "Neutral", [1] = "Horde", [2] = "Alliance"}
+local nodeCache = {} -- mapID -> taxi nodes (the game's list does not change)
+
+function Flights:IsEnabled()
+	return ns.db.flights and C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap ~= nil
+end
+
+local function Continent(mapID)
+	local info = C_Map.GetMapInfo(mapID)
+	while info and info.mapType and info.mapType > CONTINENT and info.parentMapID and info.parentMapID > 0 do
+		info = C_Map.GetMapInfo(info.parentMapID)
+	end
+	return info and info.mapID
+end
+
+-- Boats can be listed as taxi nodes too: those next to a pier are left to the pier.
+local function NearPier(mapID, x, y)
+	for _, pier in ipairs(ns.piers[mapID] or {}) do
+		if math.abs(pier.x - x) < 0.05 and math.abs(pier.y - y) < 0.05 then
+			return true
+		end
+	end
+	return false
+end
+
+local function Nodes(mapID)
+	local nodes = nodeCache[mapID]
+	if nodes then return nodes end
+	nodes = {}
+	local ok, list = pcall(C_TaxiMap.GetTaxiNodesForMap, mapID)
+	if ok and type(list) == "table" then
+		for _, node in ipairs(list) do
+			local name = node.name
+			if node.position and node.nodeID and type(name) == "string" and not name:lower():find("^zzold") then
+				local x, y = node.position:GetXY()
+				local atlas = node.atlasName
+				if atlas and atlas ~= "" and node.textureKit and node.textureKit ~= "" then
+					atlas = node.textureKit .. "-" .. atlas
+				end
+				local boat = atlas and atlas:lower():find("taxinode_continent", 1, true)
+				if not (boat and NearPier(mapID, x, y)) then
+					nodes[#nodes + 1] = {id = node.nodeID, name = name, x = x, y = y,
+						faction = FACTIONS[node.faction] or "Neutral", atlas = atlas}
+				end
+			end
+		end
+	end
+	nodeCache[mapID] = nodes
+	return nodes
+end
+
+function Flights:Collect(mapID, info, add)
+	if info.mapType < ZONE then return end
+	Icons()
+	local faction = UnitFactionGroup("player")
+	local continent = Continent(mapID)
+	local checked = continent and ns.char.flightMaps[continent]
+	for _, node in ipairs(Nodes(mapID)) do
+		if node.faction == "Neutral" or node.faction == faction then
+			local icon = node.atlas and ns.HasAtlas(node.atlas) and node.atlas or ICONS[node.faction]
+			local unknown = checked and not ns.char.flights[node.id]
+			add({node = node, x = node.x, y = node.y, icon = icon, desaturate = unknown, unknown = unknown, level = 0})
+		end
+	end
+end
+
+function Flights:Tooltip(_, list)
+	for i, entry in ipairs(list) do
+		if i > 1 then GameTooltip:AddLine(" ") end
+		GameTooltip:AddLine(entry.node.name, 1, 0.82, 0)
+		GameTooltip:AddLine(entry.unknown and L.FLIGHT_UNKNOWN or L.FLIGHT, 1, 1, 1)
+	end
+end
+
+Pins:Register(Flights)
+
+-- At a flight master: every node the character can fly to (or is at) is known.
+local function ReadKnownFlights()
+	if not (NumTaxiNodes and TaxiNodeName and TaxiNodeGetType and C_TaxiMap.GetAllTaxiNodes) then return end
+	local reachable = {}
+	for slot = 1, NumTaxiNodes() do
+		local kind = TaxiNodeGetType(slot)
+		if kind == "CURRENT" or kind == "REACHABLE" then
+			reachable[TaxiNodeName(slot)] = true
+		end
+	end
+
+	-- the taxi map lists nodes per map: read the player's map and every map above it
+	local mapID = C_Map.GetBestMapForUnit("player")
+	local continent = mapID and Continent(mapID)
+	if not continent then return end
+	local seen = {}
+	while mapID and mapID > 0 and not seen[mapID] do
+		seen[mapID] = true
+		local ok, nodes = pcall(C_TaxiMap.GetAllTaxiNodes, mapID)
+		if ok and type(nodes) == "table" then
+			for _, node in ipairs(nodes) do
+				if node.nodeID and reachable[node.name] then
+					ns.char.flights[node.nodeID] = true
+				end
+			end
+		end
+		local info = C_Map.GetMapInfo(mapID)
+		mapID = info and info.parentMapID
+	end
+	ns.char.flightMaps[continent] = true
+	Pins:MarkDirty()
+end
+
+ns:RegisterEvent("TAXIMAP_OPENED", function()
+	C_Timer.After(0, ReadKnownFlights)
+end)

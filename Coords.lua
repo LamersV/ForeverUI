@@ -1,0 +1,131 @@
+--[[
+	ForeverMap: coordinates of the player and of the cursor on the world map,
+	and of the player below the minimap.
+
+	The world map line updates only while the map is open; the minimap one
+	five times a second, writing the text only when it changes.
+--]]
+
+local _, ns = ...
+local L = ns.L
+
+local format = string.format
+
+
+--[[ World map ]]--
+
+local bar, text
+local elapsed = 0
+local lastText
+
+local function MapLine()
+	local mapID = WorldMapFrame:GetMapID()
+	local player
+	local px, py = ns.PlayerPosition(mapID)
+	if px then
+		player = format("%s |cffffffff%.1f, %.1f|r", L.PLAYER, px * 100, py * 100)
+	else
+		player = L.PLAYER .. " |cff999999--|r"
+	end
+
+	local scroll = WorldMapFrame.ScrollContainer
+	if scroll and scroll:IsMouseOver() and scroll.GetNormalizedCursorPosition then
+		local cx, cy = scroll:GetNormalizedCursorPosition()
+		if cx and cx >= 0 and cx <= 1 and cy >= 0 and cy <= 1 then
+			return format("%s     %s |cffffffff%.1f, %.1f|r", player, L.CURSOR, cx * 100, cy * 100)
+		end
+	end
+	return player
+end
+
+local function OnUpdate(_, delta)
+	elapsed = elapsed + delta
+	if elapsed < 0.05 then return end
+	elapsed = 0
+	local line = MapLine()
+	if line ~= lastText then
+		lastText = line
+		text:SetText(line)
+	end
+end
+
+local function CreateMapBar()
+	local scroll = WorldMapFrame.ScrollContainer
+	if not scroll then return end
+	bar = CreateFrame("Frame", nil, scroll)
+	bar:SetPoint("BOTTOMLEFT")
+	bar:SetPoint("BOTTOMRIGHT")
+	bar:SetHeight(20)
+	bar:SetFrameLevel(scroll:GetFrameLevel() + 500)
+	local background = bar:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(0, 0, 0, 0.55)
+	text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	text:SetPoint("CENTER")
+	bar:SetScript("OnUpdate", OnUpdate)
+end
+
+
+--[[ Minimap ]]--
+
+local mini, miniText, ticker
+local miniMap, miniLast
+
+local function UpdateMinimap()
+	local x, y = ns.PlayerPosition(miniMap)
+	local line = x and format("%.1f, %.1f", x * 100, y * 100) or ""
+	if line ~= miniLast then
+		miniLast = line
+		miniText:SetText(line)
+	end
+end
+
+local function ZoneChanged()
+	miniMap = C_Map.GetBestMapForUnit("player")
+end
+
+local function CreateMinimapText()
+	mini = CreateFrame("Frame", nil, Minimap)
+	mini:SetAllPoints()
+	mini:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+	miniText = mini:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	miniText:SetPoint("BOTTOM", 0, 6)
+	miniText:SetShadowOffset(1, -1)
+end
+
+
+--[[ Settings ]]--
+
+local Coords = {}
+ns.Coords = Coords
+
+function Coords:Refresh()
+	if ns.db.coordsMap and not bar then
+		CreateMapBar()
+	end
+	if bar then
+		bar:SetShown(ns.db.coordsMap)
+	end
+
+	if ns.db.coordsMinimap then
+		if not mini then
+			CreateMinimapText()
+		end
+		ZoneChanged()
+		mini:Show()
+		ticker = ticker or C_Timer.NewTicker(0.2, UpdateMinimap)
+	elseif mini then
+		mini:Hide()
+		if ticker then
+			ticker:Cancel()
+			ticker = nil
+		end
+	end
+end
+
+ns:On("Login", function()
+	Coords:Refresh()
+	for _, event in ipairs({"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
+		ns:RegisterEvent(event, ZoneChanged)
+	end
+end)
