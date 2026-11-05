@@ -87,20 +87,6 @@ local function ApplyShape()
 	border:SetPoint("BOTTOMRIGHT", 5, -5)
 	border:SetBackdrop({edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16})
 	border:SetFrameLevel(Minimap:GetFrameLevel() + 2)
-
-	-- the zone bar as wide as the square, right above its border
-	local header = blizzard.header
-	if header then
-		local function PlaceHeader()
-			header:ClearAllPoints()
-			header:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", -5, 6)
-			header:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 5, 6)
-		end
-		PlaceHeader()
-		if MinimapCluster and MinimapCluster.SetHeaderUnderneath then
-			hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", PlaceHeader)
-		end
-	end
 end
 
 function MiniMap:ApplyScale()
@@ -437,59 +423,76 @@ end
 
 local ours = {} -- frames of this file, never moved
 
--- Centers the square in the minimap's box (the one Edit Mode shows); the zone
--- bar is anchored to the square and follows it.
-local function CenterInCluster()
+-- The game shifts the minimap and the zone bar 10 px to the right of the
+-- minimap's box (the one Edit Mode shows). Both are centered in it; everything
+-- else is anchored to them and follows.
+local function CenterInCluster(frame)
 	local cluster = MinimapCluster
-	if not (cluster and ns.db.miniSquare) or Minimap:GetNumPoints() ~= 1 then return end
-	local mx = Minimap:GetCenter()
+	if not (cluster and frame) or frame:GetNumPoints() ~= 1 then return end
+	local fx = frame:GetCenter()
 	local left, right = cluster:GetLeft(), cluster:GetRight()
-	if not (mx and left and right) then return end
-	local ms = Minimap:GetEffectiveScale()
-	local dx = ((left + right) / 2 * cluster:GetEffectiveScale() - mx * ms) / ms
+	if not (fx and left and right) then return end
+	local fs = frame:GetEffectiveScale()
+	local dx = ((left + right) / 2 * cluster:GetEffectiveScale() - fx * fs) / fs
 	if abs(dx) < 0.5 then return end
-	local point, relative, relativePoint, x, y = Minimap:GetPoint(1)
-	Minimap:ClearAllPoints()
-	Minimap:SetPoint(point, relative, relativePoint, x + dx, y)
+	local point, relative, relativePoint, x, y = frame:GetPoint(1)
+	frame:ClearAllPoints()
+	frame:SetPoint(point, relative, relativePoint, x + dx, y)
 end
 
--- What the game places on the round edge (day and night, mail, and the like)
--- goes to the same angle on the square's edge, instead of over the map.
-local LEAVE = {QueueStatusButton = true} -- shown only while queued, where the game wants it
-
-local function ToSquareEdge()
-	if not ns.db.miniSquare then return end
-	local cx, cy = Minimap:GetCenter()
-	if not cx then return end
-	local ms = Minimap:GetEffectiveScale()
+-- In a corner, inside the square. corner: x and y signs (-1 left/bottom, 1 right/top).
+local function InCorner(frame, sx, sy)
+	if not frame then return end
 	local half = Minimap:GetWidth() / 2
-	for _, parent in ipairs({Minimap, MinimapBackdrop, MinimapCluster}) do
-		for _, frame in ipairs(parent and {parent:GetChildren()} or {}) do
-			local name = frame:GetName()
-			if not ours[frame] and not collected[frame] and frame ~= blizzard.header and not (name and LEAVE[name])
-				and frame:GetNumPoints() > 0 then
-				local fx, fy = frame:GetCenter()
-				local width = frame:GetWidth()
-				if fx and width and width >= 16 and width <= 48 then
-					local fs = frame:GetEffectiveScale()
-					local dx, dy = (fx * fs - cx * ms) / ms, (fy * fs - cy * ms) / ms
-					local distance = math.sqrt(dx * dx + dy * dy)
-					if abs(distance - half) <= 20 then
-						local angle = math.atan2(dy, dx)
-						local x = max(-1, min(1, cos(angle) * 1.414)) * half
-						local y = max(-1, min(1, sin(angle) * 1.414)) * half
-						frame:ClearAllPoints()
-						frame:SetPoint("CENTER", Minimap, "CENTER", x * ms / fs, y * ms / fs)
-					end
-				end
+	local inset = frame:GetWidth() / 2 + 3
+	local ratio = Minimap:GetEffectiveScale() / frame:GetEffectiveScale()
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", Minimap, "CENTER", sx * (half - inset) * ratio, sy * (half - inset) * ratio)
+end
+
+-- The day and night indicator: a nameless frame in the minimap's container,
+-- placed by the game on the round edge.
+local function DayNight()
+	local container = MinimapCluster and MinimapCluster.MinimapContainer
+	if not container then return end
+	for _, frame in ipairs({container:GetChildren()}) do
+		if frame ~= Minimap and not frame:GetName() and frame ~= container.PlayerCoords then
+			local width, height = frame:GetSize()
+			if width >= 30 and width <= 56 and abs(width - height) < 2 then
+				return frame
+			end
+		end
+	end
+end
+
+local placedQueue
+
+local function PlaceCorners()
+	if not ns.db.miniSquare then return end
+	InCorner(DayNight(), 1, 1)
+	-- the group finder eye shows only while queued; it keeps the top left corner
+	local queue = QueueStatusButton
+	if queue and queue:GetNumPoints() > 0 then
+		local _, relative = queue:GetPoint(1)
+		if relative == Minimap then
+			InCorner(queue, -1, 1)
+			if not placedQueue then
+				placedQueue = true
+				queue:HookScript("OnShow", function(self) InCorner(self, -1, 1) end)
 			end
 		end
 	end
 end
 
 function MiniMap:Align()
-	CenterInCluster()
-	ToSquareEdge()
+	if not ns.db.miniSquare then return end
+	local cluster = MinimapCluster
+	if cluster then
+		CenterInCluster(cluster.MinimapContainer)
+		CenterInCluster(cluster.ZoneTextButton)
+	end
+	PlaceCorners()
+	if handle then InCorner(handle, 1, -1) end
 end
 
 
@@ -806,6 +809,11 @@ local function Run(func)
 end
 
 ns:On("Login", function()
+	-- the icons are wanted in sight: the hover option, on at first, is turned off once
+	if not ns.db.miniClutterChecked then
+		ns.db.miniClutterChecked = true
+		ns.db.miniClutter = false
+	end
 	FindParts()
 	Run(ApplyShape)
 	Run(function() MiniMap:ApplyScale() end)
@@ -824,6 +832,10 @@ ns:On("Login", function()
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, Align) end)
 	if MinimapCluster then
 		MinimapCluster:HookScript("OnSizeChanged", function() ns:Defer("miniAlign", Align, 0.1) end)
+		-- Edit Mode's minimap size scales the container
+		if MinimapCluster.MinimapContainer then
+			hooksecurefunc(MinimapCluster.MinimapContainer, "SetScale", function() ns:Defer("miniAlign", Align, 0.1) end)
+		end
 		if MinimapCluster.SetHeaderUnderneath then
 			hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", function() ns:Defer("miniAlign", Align, 0.1) end)
 		end

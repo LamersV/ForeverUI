@@ -88,7 +88,7 @@ ns.defaults = {
 	-- minimap
 	miniSquare = true,
 	miniScale = 1,
-	miniClutter = true, -- tracking, calendar, clock and addon menu only with the mouse over
+	miniClutter = false, -- tracking, calendar, clock and addon menu only with the mouse over
 	miniButtons = true, -- addon buttons in a drawer
 	miniWheel = true, -- mouse wheel zoom (zoom buttons hidden)
 	miniZoomReset = 15, -- seconds before the zoom goes back; 0: never
