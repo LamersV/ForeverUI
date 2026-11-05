@@ -89,8 +89,15 @@ local function ApplyShape()
 	border:SetFrameLevel(Minimap:GetFrameLevel() + 2)
 end
 
+-- The whole minimap box grows (zone bar, icons and the box Edit Mode shows),
+-- not the map alone: scaling only the map left the rest out of line.
 function MiniMap:ApplyScale()
-	Minimap:SetScale(ns.db.miniScale)
+	Minimap:SetScale(1)
+	if MinimapCluster then
+		MinimapCluster:SetScale(ns.db.miniScale)
+	else
+		Minimap:SetScale(ns.db.miniScale)
+	end
 	self:UpdatePins(true)
 	if self.Align then self:Align() end
 end
@@ -465,23 +472,10 @@ local function DayNight()
 	end
 end
 
-local placedQueue
-
 local function PlaceCorners()
 	if not ns.db.miniSquare then return end
 	InCorner(DayNight(), 1, 1)
-	-- the group finder eye shows only while queued; it keeps the top left corner
-	local queue = QueueStatusButton
-	if queue and queue:GetNumPoints() > 0 then
-		local _, relative = queue:GetPoint(1)
-		if relative == Minimap then
-			InCorner(queue, -1, 1)
-			if not placedQueue then
-				placedQueue = true
-				queue:HookScript("OnShow", function(self) InCorner(self, -1, 1) end)
-			end
-		end
-	end
+	-- the group finder eye (QueueStatusButton) is an Edit Mode element: the game places it
 end
 
 function MiniMap:Align()
