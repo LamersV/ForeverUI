@@ -472,11 +472,36 @@ end
 -- that size.
 
 local ours = {} -- frames of this file, never moved
-local SLOT, EDGE, BAR, BORDER = 24, 13, 23, 5 -- corner button; map hidden under the border + gap; zone bar height; border outside the map
+local SLOT, EDGE, BAR, BORDER = 24, 6, 23, 5 -- corner button; map hidden under the border; zone bar height; border outside the map
+
+-- Edit Mode's "Icon scale" of the minimap, when this client has it: our corner
+-- buttons follow it (and Edit Mode's "Size", since they sit on the map).
+local function IconScale()
+	local enum = Enum.EditModeMinimapSetting
+	local setting = enum and (enum.IconScale or enum.IconSize)
+	if enum and not setting then
+		for key, value in pairs(enum) do
+			if type(key) == "string" and key:find("Icon") then
+				setting = value
+				break
+			end
+		end
+	end
+	local cluster = MinimapCluster
+	if setting and cluster and cluster.GetSettingValue then
+		local ok, value = pcall(cluster.GetSettingValue, cluster, setting)
+		if ok and type(value) == "number" and value > 0 then
+			return value > 5 and value / 100 or value -- a percentage or a scale
+		end
+	end
+	return 1
+end
+
+local slotSize = SLOT
 
 -- Center of a corner button inside the square, in minimap units.
 local function CornerOffset(sx, sy)
-	local distance = Minimap:GetWidth() / 2 - EDGE - SLOT / 2
+	local distance = Minimap:GetWidth() / 2 - EDGE - slotSize / 2
 	return sx * distance, sy * distance
 end
 
@@ -494,12 +519,12 @@ local function Slot(key, sx, sy)
 	local slot = slots[key]
 	if not slot then
 		slot = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
-		slot:SetSize(SLOT, SLOT)
 		SquareStyle(slot)
 		slot:SetFrameLevel(Minimap:GetFrameLevel() + 6)
 		slots[key] = slot
 		ours[slot] = true
 	end
+	slot:SetSize(slotSize, slotSize)
 	ToCorner(slot, sx, sy)
 	return slot
 end
@@ -530,7 +555,7 @@ local function Fit(frame)
 	frame.fmapFitting = true
 	local parent, width = frame:GetParent(), frame:GetWidth()
 	if parent and width > 0 then
-		frame:SetScale(frame.fmapSize * slot:GetEffectiveScale() / (width * parent:GetEffectiveScale()))
+		frame:SetScale(frame.fmapSize * slot:GetWidth() * slot:GetEffectiveScale() / (width * parent:GetEffectiveScale()))
 	end
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", slot, "CENTER")
@@ -543,7 +568,7 @@ local function Fit(frame)
 	frame.fmapFitting = nil
 end
 
--- A button of the game or of an addon set into a corner slot; size: its width on the slot.
+-- A button of the game or of an addon set into a corner slot; size: its width, as a share of the slot.
 local function Adopt(frame, slot, size)
 	if not frame then return end
 	frame.fmapHome, frame.fmapSize = slot, size
@@ -618,25 +643,25 @@ local function SizeCluster()
 end
 
 local function PlaceButtons()
-	-- tracking (the game's square magnifier) in the top left corner
+	slotSize = SLOT * IconScale()
+	-- tracking: the game's square magnifier, over its slot, sized like the others
 	local tracking = blizzard.tracking
-	if tracking then
-		ToCorner(tracking, -1, 1)
-		tracking:SetFrameLevel(Minimap:GetFrameLevel() + 7)
-		if tracking.Button then
-			tracking.Button:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-		end
+	local trackingButton = tracking and (tracking.Button or tracking)
+	local trackingSlot = Slot("tracking", -1, 1)
+	if trackingButton then
+		Adopt(trackingButton, trackingSlot, 1)
 	end
 	-- mail and the like under it
 	local indicator = MinimapCluster and MinimapCluster.IndicatorFrame
-	if indicator and tracking then
+	if indicator then
 		indicator:ClearAllPoints()
-		indicator:SetPoint("TOP", tracking.Button or tracking, "BOTTOM", 0, -3)
+		indicator:SetPoint("TOP", trackingSlot, "BOTTOM", 0, -3)
 		indicator:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
-	Adopt(DayNight(), Slot("dayNight", 1, 1), SLOT - 2)
-	Adopt(_G.ForeverGroupsMinimapButton, Slot("groups", -1, -1), SLOT + 6)
+	Adopt(DayNight(), Slot("dayNight", 1, 1), 0.92)
+	Adopt(_G.ForeverGroupsMinimapButton, Slot("groups", -1, -1), 1.25)
 	if handle then
+		handle:SetSize(slotSize, slotSize)
 		ToCorner(handle, 1, -1)
 		-- the game's addon menu opens from our button (right-click)
 		local compartment = blizzard.compartment
@@ -652,7 +677,7 @@ local function PlaceButtons()
 	if coords then
 		local ratio = Minimap:GetEffectiveScale() / coords:GetEffectiveScale()
 		coords:ClearAllPoints()
-		coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (EDGE - 1) * ratio)
+		coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (EDGE + 4) * ratio)
 		coords:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
 end
@@ -1001,6 +1026,10 @@ ns:On("Login", function()
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, Align) end)
 	if MinimapCluster then
 		MinimapCluster:HookScript("OnSizeChanged", function() ns:Defer("miniAlign", Align, 0.1) end)
+		-- Edit Mode settings of the minimap (size, icon scale, header)
+		if MinimapCluster.UpdateSystemSetting then
+			hooksecurefunc(MinimapCluster, "UpdateSystemSetting", function() ns:Defer("miniAlign", Align, 0.1) end)
+		end
 		-- Edit Mode's minimap size scales the container
 		if MinimapCluster.MinimapContainer then
 			hooksecurefunc(MinimapCluster.MinimapContainer, "SetScale", function() ns:Defer("miniAlign", Align, 0.1) end)
