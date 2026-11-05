@@ -81,7 +81,7 @@ ns.defaults = {
 	turnins = true, -- ...and where completed quests are handed in
 	pinScale = 1,
 	coordsMap = true,
-	coordsMinimap = true,
+	coordsMinimap = false, -- the game writes them under the minimap
 	fade = true, -- world map fades while moving
 	fadeAlpha = 0.5,
 	scale = 1, -- windowed world map (when ForeverHub does not move it)
@@ -254,6 +254,8 @@ SlashCmdList.FOREVERMAP = function(msg)
 	cmd = cmd:lower()
 	if cmd == "way" then
 		Way(rest)
+	elseif cmd == "quadros" or cmd == "frames" then
+		ns.Minimap.Dump()
 	elseif cmd == "" or cmd == "config" or cmd == "options" then
 		ns:OpenSettings()
 	else

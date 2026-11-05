@@ -140,6 +140,12 @@ function Coords:Refresh()
 end
 
 ns:On("Login", function()
+	-- the game already writes the player's coordinates under the minimap: ours
+	-- inside it only doubled them. Turned off once; the option turns them back on.
+	if not ns.db.coordsMinimapChecked then
+		ns.db.coordsMinimapChecked = true
+		ns.db.coordsMinimap = false
+	end
 	Coords:Refresh()
 	for _, event in ipairs({"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
 		ns:RegisterEvent(event, ZoneChanged)

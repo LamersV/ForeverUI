@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local L = {
-	HELP = "|cffffd200/fmap|r options  ·  |cffffd200/fmap way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r",
+	HELP = "|cffffd200/fmap|r options  ·  |cffffd200/fmap way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap quadros|r",
 	WAY_USAGE = "usage: /way 45.2 33.1 (in your zone) or /way <map ID> 45.2 33.1",
 	WAY_SET = "waypoint: %s %.1f, %.1f",
 	WAY_INVALID = "a waypoint cannot be set on this map.",
@@ -76,7 +76,7 @@ local L = {
 
 if GetLocale() == "ptBR" then
 	local pt = {
-		HELP = "|cffffd200/fmap|r opções  ·  |cffffd200/fmap way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r",
+		HELP = "|cffffd200/fmap|r opções  ·  |cffffd200/fmap way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap quadros|r",
 		WAY_USAGE = "uso: /way 45,2 33,1 (na sua zona) ou /way <ID do mapa> 45,2 33,1",
 		WAY_SET = "destino: %s %.1f, %.1f",
 		WAY_INVALID = "não é possível marcar um destino neste mapa.",

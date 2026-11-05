@@ -106,6 +106,7 @@ end
 function MiniMap:ApplyScale()
 	Minimap:SetScale(ns.db.miniScale)
 	self:UpdatePins(true)
+	if self.Align then self:Align() end
 end
 
 
@@ -157,7 +158,8 @@ local function ApplyClutter()
 		end
 	end
 	if not ns.db.miniClutter then return end
-	for _, key in ipairs({"tracking", "calendar", "clock", "compartment", "landing"}) do
+	-- (the landing page button is left alone: in this client it can be the group finder)
+	for _, key in ipairs({"tracking", "calendar", "clock", "compartment"}) do
 		AddHover(blizzard[key])
 	end
 	Minimap:HookScript("OnEnter", HoverEnter)
@@ -431,6 +433,124 @@ local function SetupDrawer()
 end
 
 
+--[[ Alignment on the square ]]--
+
+local ours = {} -- frames of this file, never moved
+
+-- Centers the square in the minimap's box (the one Edit Mode shows); the zone
+-- bar is anchored to the square and follows it.
+local function CenterInCluster()
+	local cluster = MinimapCluster
+	if not (cluster and ns.db.miniSquare) or Minimap:GetNumPoints() ~= 1 then return end
+	local mx = Minimap:GetCenter()
+	local left, right = cluster:GetLeft(), cluster:GetRight()
+	if not (mx and left and right) then return end
+	local ms = Minimap:GetEffectiveScale()
+	local dx = ((left + right) / 2 * cluster:GetEffectiveScale() - mx * ms) / ms
+	if abs(dx) < 0.5 then return end
+	local point, relative, relativePoint, x, y = Minimap:GetPoint(1)
+	Minimap:ClearAllPoints()
+	Minimap:SetPoint(point, relative, relativePoint, x + dx, y)
+end
+
+-- What the game places on the round edge (day and night, mail, and the like)
+-- goes to the same angle on the square's edge, instead of over the map.
+local LEAVE = {QueueStatusButton = true} -- shown only while queued, where the game wants it
+
+local function ToSquareEdge()
+	if not ns.db.miniSquare then return end
+	local cx, cy = Minimap:GetCenter()
+	if not cx then return end
+	local ms = Minimap:GetEffectiveScale()
+	local half = Minimap:GetWidth() / 2
+	for _, parent in ipairs({Minimap, MinimapBackdrop, MinimapCluster}) do
+		for _, frame in ipairs(parent and {parent:GetChildren()} or {}) do
+			local name = frame:GetName()
+			if not ours[frame] and not collected[frame] and frame ~= blizzard.header and not (name and LEAVE[name])
+				and frame:GetNumPoints() > 0 then
+				local fx, fy = frame:GetCenter()
+				local width = frame:GetWidth()
+				if fx and width and width >= 16 and width <= 48 then
+					local fs = frame:GetEffectiveScale()
+					local dx, dy = (fx * fs - cx * ms) / ms, (fy * fs - cy * ms) / ms
+					local distance = math.sqrt(dx * dx + dy * dy)
+					if abs(distance - half) <= 20 then
+						local angle = math.atan2(dy, dx)
+						local x = max(-1, min(1, cos(angle) * 1.414)) * half
+						local y = max(-1, min(1, sin(angle) * 1.414)) * half
+						frame:ClearAllPoints()
+						frame:SetPoint("CENTER", Minimap, "CENTER", x * ms / fs, y * ms / fs)
+					end
+				end
+			end
+		end
+	end
+end
+
+function MiniMap:Align()
+	CenterInCluster()
+	ToSquareEdge()
+end
+
+
+--[[ /fmap quadros: what is around the minimap, to copy ]]--
+
+local function Describe(frame, label, cx, cy, ms)
+	local ok, key = pcall(function() return frame.GetParentKey and frame:GetParentKey() end)
+	local name = frame.GetName and frame:GetName() or (ok and key and ("." .. key)) or "?"
+	local width, height = frame:GetSize()
+	local fx, fy = frame:GetCenter()
+	local where = "?"
+	if fx and cx then
+		local fs = frame:GetEffectiveScale()
+		where = ("%+.0f,%+.0f"):format((fx * fs - cx * ms) / ms, (fy * fs - cy * ms) / ms)
+	end
+	local point, relative, relativePoint, x, y = frame:GetPoint(1)
+	local relativeName = relative and relative.GetName and relative:GetName() or "?"
+	local anchor = point and ("%s>%s.%s %+.0f,%+.0f"):format(point, relativeName, relativePoint or "?", x or 0, y or 0) or "-"
+	return ("%s%s [%s] %.0fx%.0f shown=%s vis=%s a=%.2f %s/%d centro=%s ancora=%s"):format(label, name,
+		frame:GetObjectType(), width or 0, height or 0, tostring(frame:IsShown()), tostring(frame:IsVisible()),
+		frame:GetAlpha(), frame.GetFrameStrata and frame:GetFrameStrata() or "-",
+		frame.GetFrameLevel and frame:GetFrameLevel() or 0, where, anchor)
+end
+
+local function Dump()
+	local lines = {}
+	local cx, cy = Minimap:GetCenter()
+	local ms = Minimap:GetEffectiveScale()
+	lines[#lines + 1] = ("Minimap %.0fx%.0f escala=%.2f forma=%s"):format(Minimap:GetWidth(), Minimap:GetHeight(), ms,
+		GetMinimapShape and GetMinimapShape() or "?")
+	local function Walk(frame, label, depth)
+		for _, child in ipairs({frame:GetChildren()}) do
+			if not ours[child] then
+				lines[#lines + 1] = Describe(child, label, cx, cy, ms)
+				if depth < 2 then Walk(child, label .. "  ", depth + 1) end
+			end
+		end
+	end
+	for _, info in ipairs({{"MinimapCluster", MinimapCluster}, {"Minimap", Minimap}, {"MinimapBackdrop", MinimapBackdrop}}) do
+		if info[2] then
+			lines[#lines + 1] = "== " .. info[1]
+			Walk(info[2], "", info[2] == Minimap and 2 or 1)
+		end
+	end
+	lines[#lines + 1] = "== globais"
+	for _, name in ipairs({"QueueStatusButton", "ExpansionLandingPageMinimapButton", "GameTimeFrame", "TimeManagerClockButton",
+		"MiniMapLFGFrame", "LFGMinimapFrame", "MiniMapMailFrame", "MiniMapTracking", "MinimapZoneTextButton"}) do
+		local frame = _G[name]
+		lines[#lines + 1] = frame and frame.GetObjectType and Describe(frame, "", cx, cy, ms) or (name .. " (não existe)")
+	end
+	local text = table.concat(lines, "\n")
+	local hub = _G.ForeverHub
+	if hub and hub.Chat and hub.Chat.OpenCopy then
+		hub.Chat:OpenCopy("ForeverMap: minimapa", text)
+	else
+		for _, line in ipairs(lines) do print(line) end
+	end
+end
+MiniMap.Dump = Dump
+
+
 --[[ Pins ]]--
 
 -- Minimap diameter in yards, by zoom level.
@@ -695,4 +815,17 @@ ns:On("Login", function()
 	Run(SetupDrawer)
 	Run(SetupPins)
 	Run(SetupPing)
+	for _, frame in ipairs({handle, pinLayer, ping}) do
+		if frame then ours[frame] = true end
+	end
+	-- once the game has laid the minimap out
+	local function Align() Run(function() MiniMap:Align() end) end
+	C_Timer.After(1, Align)
+	ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, Align) end)
+	if MinimapCluster then
+		MinimapCluster:HookScript("OnSizeChanged", function() ns:Defer("miniAlign", Align, 0.1) end)
+		if MinimapCluster.SetHeaderUnderneath then
+			hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", function() ns:Defer("miniAlign", Align, 0.1) end)
+		end
+	end
 end)
