@@ -129,7 +129,9 @@ local hovering = false
 local function SetHover(shown)
 	hovering = shown
 	for _, frame in ipairs(hoverFrames) do
-		frame:SetAlpha(shown and 1 or 0)
+		if not frame.fmapReplaced then
+			frame:SetAlpha(shown and 1 or 0)
+		end
 	end
 end
 
@@ -476,7 +478,7 @@ end
 -- size; Edit Mode's "Icon scale" changes them, and the map's pins too.
 
 local ours = {} -- frames of this file, never moved
-local SLOT, EDGE, BAR, BORDER = 24, 2, 24, 5 -- corner button; gap to the border; top bar height; border outside the map
+local SLOT, EDGE, BAR, BORDER = 24, 2, 26, 5 -- corner button; gap to the border; top bar height; border outside the map
 local GRAY = {0.72, 0.72, 0.72}
 
 -- Edit Mode's "Icon scale" of the minimap, when this client has it.
@@ -613,6 +615,41 @@ end
 
 local bar, trackingHome, calendarHome, clock
 
+-- Icon of the tracking that is on, else a magnifier.
+local MAGNIFIER = "Interface\\Minimap\\Tracking\\None"
+local function TrackingIcon()
+	if C_Minimap and C_Minimap.GetNumTrackingTypes then
+		for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
+			local _, texture, active = TrackingInfo(i)
+			if active and texture then
+				return texture
+			end
+		end
+	end
+	if GetFileIDFromPath and not GetFileIDFromPath(MAGNIFIER) then
+		return "Interface\\Icons\\INV_Misc_Spyglass_03"
+	end
+	return MAGNIFIER
+end
+
+local function UpdateTrackingIcon()
+	if trackingHome then
+		trackingHome.Icon:SetTexture(TrackingIcon())
+	end
+end
+
+-- A square button of the bar, in the look of the corner buttons.
+local function BarButton(onClick, onEnter)
+	local button = CreateFrame("Button", nil, bar, "BackdropTemplate")
+	SquareStyle(button)
+	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	button:SetScript("OnClick", onClick)
+	button:SetScript("OnEnter", onEnter)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+	return button
+end
+
 local function GameTimeText()
 	local hour, minute = GetGameTime()
 	return ("%02d:%02d"):format(hour or 0, minute or 0)
@@ -622,6 +659,7 @@ local lastClock
 local function UpdateClock()
 	if not clock then return end
 	local text = L.MINI_CLOCK:format(date("%H:%M"), GameTimeText())
+	calendarHome.Day:SetText(date("%d"))
 	if text ~= lastClock then
 		lastClock = text
 		clock.Text:SetText(text)
@@ -652,17 +690,43 @@ local function CreateBar()
 	divider:SetPoint("BOTTOMRIGHT")
 	ours[bar] = true
 
-	-- places for the game's tracking and calendar buttons
-	trackingHome = CreateFrame("Frame", nil, bar)
+	-- tracking: our menu, with the icon of what is tracked
+	trackingHome = BarButton(ShowTrackingMenu, function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText(L.MINI_TRACKING)
+		GameTooltip:AddLine(L.MINI_TRACKING_HINT, 0.7, 0.7, 0.7)
+		GameTooltip:Show()
+	end)
 	trackingHome:SetPoint("LEFT", 3, 0)
-	calendarHome = CreateFrame("Frame", nil, bar)
+	trackingHome.Icon = trackingHome:CreateTexture(nil, "ARTWORK")
+	trackingHome.Icon:SetPoint("TOPLEFT", 3, -3)
+	trackingHome.Icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	trackingHome.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	UpdateTrackingIcon()
+	ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", UpdateTrackingIcon)
+
+	-- calendar: today's day, opens the game's calendar
+	calendarHome = BarButton(function()
+		if ToggleCalendar then
+			ToggleCalendar()
+		elseif GameTimeFrame then
+			GameTimeFrame:Click()
+		end
+	end, function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText(date(L.MINI_DATE))
+		GameTooltip:AddLine(L.MINI_CALENDAR_HINT, 0.7, 0.7, 0.7)
+		GameTooltip:Show()
+	end)
 	calendarHome:SetPoint("RIGHT", -3, 0)
+	calendarHome.Day = calendarHome:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	calendarHome.Day:SetPoint("CENTER", 0, 0)
 
 	-- real time and game time; a click opens the game's clock (alarm, stopwatch)
 	clock = CreateFrame("Button", nil, bar)
 	clock:SetPoint("RIGHT", calendarHome, "LEFT", -4, 0)
 	clock:SetHeight(BAR)
-	clock.Text = clock:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	clock.Text = clock:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	clock.Text:SetPoint("RIGHT")
 	clock:SetScript("OnEnter", ClockTooltip)
 	clock:SetScript("OnLeave", GameTooltip_Hide)
@@ -691,21 +755,19 @@ local function PlaceBar()
 	local inner = BAR - 4
 	trackingHome:SetSize(inner, inner)
 	calendarHome:SetSize(inner, inner)
-	local tracking = blizzard.tracking
-	if tracking then
-		Adopt(tracking.Button or tracking, trackingHome, 1)
-		if tracking.Button then
-			tracking:ClearAllPoints()
-			tracking:SetPoint("CENTER", trackingHome, "CENTER")
-		end
+	-- the game's tracking and calendar buttons are replaced by ours
+	local replaced = {
+		tracking = blizzard.tracking,
+		trackingButton = blizzard.tracking and blizzard.tracking.Button,
+		calendar = blizzard.calendar,
+		clock = blizzard.clock,
+	}
+	for _, frame in pairs(replaced) do
+		frame.fmapReplaced = true -- never shown again by the hover option
+		frame:SetAlpha(0)
+		frame:EnableMouse(false)
 	end
-	Adopt(blizzard.calendar, calendarHome, 1)
 
-	-- the game's clock text is replaced by ours (both times)
-	if blizzard.clock then
-		blizzard.clock:SetAlpha(0)
-		blizzard.clock:EnableMouse(false)
-	end
 
 	if zone then
 		zone:ClearAllPoints()
@@ -715,6 +777,10 @@ local function PlaceBar()
 		if not zone.fmapFaded then
 			zone.fmapFaded = true
 			FadeTextures(zone)
+			local text = MinimapZoneText or (zone.GetFontString and zone:GetFontString())
+			if text then
+				text:SetFontObject(GameFontNormal)
+			end
 		end
 	end
 
@@ -773,8 +839,8 @@ local function PlaceCorners()
 		coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (EDGE + slotSize / 2 - 5) * ratio)
 		coords:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
-	-- the map's pins follow the icon scale, not the map's size
-	MiniMap.pinScale = ns.db.pinScale * iconScale * BoxToMap()
+	-- the map's pins grow with the map, like the player's arrow, and follow the icon scale
+	MiniMap.pinScale = ns.db.pinScale * iconScale
 	MiniMap:UpdatePins(true)
 end
 
@@ -849,7 +915,7 @@ MiniMap.Dump = Dump
 -- Minimap diameter in yards, by zoom level.
 local OUTDOOR = {466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3}
 local INDOOR = {300, 240, 180, 120, 80, 50}
-local PIN_SIZE = 14
+local PIN_SIZE = 18
 
 local pinLayer, updater
 local candidates = {} -- {entry, x, y, continent} with world positions
