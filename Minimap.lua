@@ -34,6 +34,7 @@ hiddenParent:Hide()
 
 local blizzard -- Blizzard's minimap parts that exist in this client
 local SquareStyle
+local mapBorder -- the border around the square (and its top bar)
 
 local function FindParts()
 	local cluster = MinimapCluster
@@ -57,7 +58,7 @@ end
 
 --[[ Shape and size ]]--
 
--- Square look of the corner buttons and the zone bar: dark, with a gold edge.
+-- Square look of the corner buttons: dark, with the gray of the map's border.
 SquareStyle = function(frame)
 	if not frame.SetBackdrop then
 		Mixin(frame, BackdropTemplateMixin)
@@ -70,7 +71,7 @@ SquareStyle = function(frame)
 		insets = {left = 2, right = 2, top = 2, bottom = 2},
 	})
 	frame:SetBackdropColor(0.05, 0.05, 0.05, 0.85)
-	frame:SetBackdropBorderColor(0.85, 0.7, 0.35)
+	frame:SetBackdropBorderColor(0.72, 0.72, 0.72)
 end
 
 local function FadeTextures(frame)
@@ -99,11 +100,11 @@ local function ApplyShape()
 	if blizzard.toggle then blizzard.toggle:SetParent(hiddenParent) end
 
 	-- the border of the game's dialog windows
-	local border = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
-	border:SetPoint("TOPLEFT", -5, 5)
-	border:SetPoint("BOTTOMRIGHT", 5, -5)
-	border:SetBackdrop({edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16})
-	border:SetFrameLevel(Minimap:GetFrameLevel() + 2)
+	mapBorder = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
+	mapBorder:SetPoint("TOPLEFT", -5, 5)
+	mapBorder:SetPoint("BOTTOMRIGHT", 5, -5)
+	mapBorder:SetBackdrop({edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16})
+	mapBorder:SetFrameLevel(Minimap:GetFrameLevel() + 2)
 end
 
 -- The whole minimap box grows (zone bar, icons and the box Edit Mode shows),
@@ -465,17 +466,20 @@ end
 
 --[[ Layout of the square ]]--
 
--- One block: the zone bar (zone, clock, calendar) right on top of the border,
--- the map below it, a square button in each corner inside the map (tracking,
--- day and night, the group finder, addons) and the game's coordinates at the
--- bottom center. The minimap's box (the one Edit Mode shows) is made exactly
--- that size.
+-- One block inside one border: on top a bar (tracking, zone, real and game
+-- time, calendar), a divider, then the map with a square button in each corner
+-- (mail, day and night, the group finder, addons) and the game's coordinates at
+-- the bottom center. The minimap's box (the one Edit Mode shows) is made
+-- exactly that size.
+--
+-- The bar and the corner buttons keep one size on screen whatever the map's
+-- size; Edit Mode's "Icon scale" changes them, and the map's pins too.
 
 local ours = {} -- frames of this file, never moved
-local SLOT, EDGE, BAR, BORDER = 24, 6, 23, 5 -- corner button; map hidden under the border; zone bar height; border outside the map
+local SLOT, EDGE, BAR, BORDER = 24, 2, 24, 5 -- corner button; gap to the border; top bar height; border outside the map
+local GRAY = {0.72, 0.72, 0.72}
 
--- Edit Mode's "Icon scale" of the minimap, when this client has it: our corner
--- buttons follow it (and Edit Mode's "Size", since they sit on the map).
+-- Edit Mode's "Icon scale" of the minimap, when this client has it.
 local function IconScale()
 	local enum = Enum.EditModeMinimapSetting
 	local setting = enum and (enum.IconScale or enum.IconSize)
@@ -497,7 +501,14 @@ local function IconScale()
 	return 1
 end
 
-local slotSize = SLOT
+-- Minimap units per unit of the minimap's box: the map's own size (Edit Mode)
+-- undone, so sizes given here stay the same on screen.
+local function BoxToMap()
+	local cluster = MinimapCluster or UIParent
+	return cluster:GetEffectiveScale() / Minimap:GetEffectiveScale()
+end
+
+local slotSize = SLOT -- in minimap units
 
 -- Center of a corner button inside the square, in minimap units.
 local function CornerOffset(sx, sy)
@@ -548,34 +559,36 @@ local function FadeRound(frame)
 	end
 end
 
--- Keeps an adopted button centered on its slot, at its size, above the map.
+-- Keeps an adopted button centered on its home, at its size, above the map.
 local function Fit(frame)
-	local slot = frame.fmapHome
-	if frame.fmapFitting or not slot then return end
+	local home = frame.fmapHome
+	if frame.fmapFitting or not home then return end
 	frame.fmapFitting = true
 	local parent, width = frame:GetParent(), frame:GetWidth()
 	if parent and width > 0 then
-		frame:SetScale(frame.fmapSize * slot:GetWidth() * slot:GetEffectiveScale() / (width * parent:GetEffectiveScale()))
+		frame:SetScale(frame.fmapSize * home:GetWidth() * home:GetEffectiveScale() / (width * parent:GetEffectiveScale()))
 	end
 	frame:ClearAllPoints()
-	frame:SetPoint("CENTER", slot, "CENTER")
+	frame:SetPoint("CENTER", home, "CENTER")
 	if frame.SetFixedFrameStrata then
 		frame:SetFixedFrameStrata(false)
 		frame:SetFixedFrameLevel(false)
 	end
-	frame:SetFrameStrata(slot:GetFrameStrata())
-	frame:SetFrameLevel(slot:GetFrameLevel() + 1)
+	frame:SetFrameStrata(home:GetFrameStrata())
+	frame:SetFrameLevel(home:GetFrameLevel() + 1)
 	frame.fmapFitting = nil
 end
 
--- A button of the game or of an addon set into a corner slot; size: its width, as a share of the slot.
-local function Adopt(frame, slot, size)
+-- A button of the game or of an addon set on a home frame (a corner slot or a
+-- place in the top bar); size: its width, as a share of the home's width.
+-- round: its round art is faded.
+local function Adopt(frame, home, size, round)
 	if not frame then return end
-	frame.fmapHome, frame.fmapSize = slot, size
+	frame.fmapHome, frame.fmapSize = home, size
 	if not frame.fmapAdopted then
 		frame.fmapAdopted = true
-		FadeRound(frame)
-		pcall(frame.RegisterForDrag, frame) -- stays in its corner
+		if round then FadeRound(frame) end
+		pcall(frame.RegisterForDrag, frame) -- stays in its place
 		hooksecurefunc(frame, "SetPoint", Fit)
 	end
 	Fit(frame)
@@ -595,46 +608,131 @@ local function DayNight()
 	end
 end
 
-local headerBar
 
--- Zone and clock in one bar, the calendar at its right, on top of the border.
-local function PlaceHeader()
-	local zone = MinimapCluster and MinimapCluster.ZoneTextButton
-	if not zone then return end
-	local ms = Minimap:GetEffectiveScale()
-	local calendar = GameTimeFrame
-	if calendar then
-		local ratio = ms / calendar:GetEffectiveScale()
-		calendar:ClearAllPoints()
-		calendar:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", BORDER * ratio, BORDER * ratio)
-	end
-	local ratio = ms / zone:GetEffectiveScale()
-	zone:ClearAllPoints()
-	zone:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", -BORDER * ratio, BORDER * ratio)
-	if calendar then
-		zone:SetPoint("BOTTOMRIGHT", calendar, "BOTTOMLEFT", -2, 0)
-	else
-		zone:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", BORDER * ratio, BORDER * ratio)
-	end
-	zone:SetHeight(BAR)
-	if not headerBar then
-		FadeTextures(zone)
-		headerBar = CreateFrame("Frame", nil, zone:GetParent(), "BackdropTemplate")
-		SquareStyle(headerBar)
-		headerBar:SetAllPoints(zone)
-		headerBar:SetFrameStrata(zone:GetFrameStrata())
-		headerBar:SetFrameLevel(max(0, zone:GetFrameLevel() - 1))
-		ours[headerBar] = true
+--[[ Top bar ]]--
+
+local bar, trackingHome, calendarHome, clock
+
+local function GameTimeText()
+	local hour, minute = GetGameTime()
+	return ("%02d:%02d"):format(hour or 0, minute or 0)
+end
+
+local lastClock
+local function UpdateClock()
+	if not clock then return end
+	local text = L.MINI_CLOCK:format(date("%H:%M"), GameTimeText())
+	if text ~= lastClock then
+		lastClock = text
+		clock.Text:SetText(text)
+		clock:SetWidth(clock.Text:GetStringWidth() + 6)
 	end
 end
 
--- The minimap's box hugs the map, its border and the zone bar.
+local function ClockTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+	GameTooltip:SetText(TIMEMANAGER_TITLE or L.MINI_CLOCK_TITLE)
+	GameTooltip:AddDoubleLine(L.MINI_TIME_LOCAL, date("%H:%M"), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L.MINI_TIME_GAME, GameTimeText(), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddLine(L.MINI_CLOCK_HINT, 0.6, 0.6, 0.6)
+	GameTooltip:Show()
+end
+
+local function CreateBar()
+	local cluster = MinimapCluster
+	bar = CreateFrame("Frame", nil, cluster)
+	bar:SetFrameLevel(Minimap:GetFrameLevel() + 3)
+	local background = bar:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(0.04, 0.04, 0.04, 0.9)
+	local divider = bar:CreateTexture(nil, "ARTWORK")
+	divider:SetColorTexture(GRAY[1], GRAY[2], GRAY[3], 0.8)
+	divider:SetHeight(1)
+	divider:SetPoint("BOTTOMLEFT")
+	divider:SetPoint("BOTTOMRIGHT")
+	ours[bar] = true
+
+	-- places for the game's tracking and calendar buttons
+	trackingHome = CreateFrame("Frame", nil, bar)
+	trackingHome:SetPoint("LEFT", 3, 0)
+	calendarHome = CreateFrame("Frame", nil, bar)
+	calendarHome:SetPoint("RIGHT", -3, 0)
+
+	-- real time and game time; a click opens the game's clock (alarm, stopwatch)
+	clock = CreateFrame("Button", nil, bar)
+	clock:SetPoint("RIGHT", calendarHome, "LEFT", -4, 0)
+	clock:SetHeight(BAR)
+	clock.Text = clock:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	clock.Text:SetPoint("RIGHT")
+	clock:SetScript("OnEnter", ClockTooltip)
+	clock:SetScript("OnLeave", GameTooltip_Hide)
+	clock:SetScript("OnClick", function()
+		if TimeManager_Toggle then
+			TimeManager_Toggle()
+		elseif TimeManagerClockButton then
+			TimeManagerClockButton:Click()
+		end
+	end)
+	C_Timer.NewTicker(1, UpdateClock)
+	UpdateClock()
+end
+
+local function PlaceBar()
+	local cluster = MinimapCluster
+	local zone = cluster and cluster.ZoneTextButton
+	if not cluster then return end
+	if not bar then CreateBar() end
+	local ratio = Minimap:GetEffectiveScale() / bar:GetEffectiveScale()
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", 0, 1 * ratio)
+	bar:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 0, 1 * ratio)
+	bar:SetHeight(BAR)
+
+	local inner = BAR - 4
+	trackingHome:SetSize(inner, inner)
+	calendarHome:SetSize(inner, inner)
+	local tracking = blizzard.tracking
+	if tracking then
+		Adopt(tracking.Button or tracking, trackingHome, 1)
+		if tracking.Button then
+			tracking:ClearAllPoints()
+			tracking:SetPoint("CENTER", trackingHome, "CENTER")
+		end
+	end
+	Adopt(blizzard.calendar, calendarHome, 1)
+
+	-- the game's clock text is replaced by ours (both times)
+	if blizzard.clock then
+		blizzard.clock:SetAlpha(0)
+		blizzard.clock:EnableMouse(false)
+	end
+
+	if zone then
+		zone:ClearAllPoints()
+		zone:SetPoint("TOPLEFT", trackingHome, "TOPRIGHT", 4, 2)
+		zone:SetPoint("BOTTOMRIGHT", clock, "BOTTOMLEFT", -6, 0)
+		zone:SetFrameLevel(bar:GetFrameLevel() + 2)
+		if not zone.fmapFaded then
+			zone.fmapFaded = true
+			FadeTextures(zone)
+		end
+	end
+
+	-- the map's border goes around the bar as well
+	if mapBorder then
+		mapBorder:ClearAllPoints()
+		mapBorder:SetPoint("TOPLEFT", bar, "TOPLEFT", -BORDER, BORDER)
+		mapBorder:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", BORDER, -BORDER)
+	end
+end
+
+-- The minimap's box hugs the map, the bar and the border.
 local function SizeCluster()
 	local cluster = MinimapCluster
 	if not cluster then return end
 	local ratio = Minimap:GetEffectiveScale() / cluster:GetEffectiveScale()
 	local width = (Minimap:GetWidth() + BORDER * 2) * ratio
-	local height = (Minimap:GetHeight() + BORDER * 2) * ratio + BAR
+	local height = (Minimap:GetHeight() + BORDER * 2 + 1) * ratio + BAR
 	if abs(cluster:GetWidth() - width) > 0.5 or abs(cluster:GetHeight() - height) > 0.5 then
 		cluster:SetSize(width, height)
 	end
@@ -642,24 +740,19 @@ local function SizeCluster()
 	Minimap:SetPoint("BOTTOM", cluster, "BOTTOM", 0, BORDER)
 end
 
-local function PlaceButtons()
-	slotSize = SLOT * IconScale()
-	-- tracking: the game's square magnifier, over its slot, sized like the others
-	local tracking = blizzard.tracking
-	local trackingButton = tracking and (tracking.Button or tracking)
-	local trackingSlot = Slot("tracking", -1, 1)
-	if trackingButton then
-		Adopt(trackingButton, trackingSlot, 1)
-	end
-	-- mail and the like under it
+local function PlaceCorners()
+	local iconScale = IconScale()
+	slotSize = SLOT * iconScale * BoxToMap()
+	-- mail and the like in the top left corner
 	local indicator = MinimapCluster and MinimapCluster.IndicatorFrame
 	if indicator then
+		local ratio = Minimap:GetEffectiveScale() / indicator:GetEffectiveScale()
 		indicator:ClearAllPoints()
-		indicator:SetPoint("TOP", trackingSlot, "BOTTOM", 0, -3)
+		indicator:SetPoint("TOPLEFT", Minimap, "TOPLEFT", EDGE * ratio, -EDGE * ratio)
 		indicator:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
-	Adopt(DayNight(), Slot("dayNight", 1, 1), 0.92)
-	Adopt(_G.ForeverGroupsMinimapButton, Slot("groups", -1, -1), 1.25)
+	Adopt(DayNight(), Slot("dayNight", 1, 1), 0.92, true)
+	Adopt(_G.ForeverGroupsMinimapButton, Slot("groups", -1, -1), 1.25, true)
 	if handle then
 		handle:SetSize(slotSize, slotSize)
 		ToCorner(handle, 1, -1)
@@ -677,16 +770,19 @@ local function PlaceButtons()
 	if coords then
 		local ratio = Minimap:GetEffectiveScale() / coords:GetEffectiveScale()
 		coords:ClearAllPoints()
-		coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (EDGE + 4) * ratio)
+		coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (EDGE + slotSize / 2 - 5) * ratio)
 		coords:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
+	-- the map's pins follow the icon scale, not the map's size
+	MiniMap.pinScale = ns.db.pinScale * iconScale * BoxToMap()
+	MiniMap:UpdatePins(true)
 end
 
 function MiniMap:Align()
 	if not ns.db.miniSquare then return end
 	SizeCluster()
-	PlaceHeader()
-	PlaceButtons()
+	PlaceBar()
+	PlaceCorners()
 end
 
 
@@ -825,7 +921,7 @@ function MiniMap:UpdatePins(force)
 	local limit = half - PIN_SIZE / 2
 	local square = ns.db.miniSquare
 	local s, c = sin(facing), cos(facing)
-	local scale = ns.db.pinScale
+	local scale = MiniMap.pinScale or ns.db.pinScale
 	local count = 0
 	for i = 1, #candidates do
 		local candidate = candidates[i]

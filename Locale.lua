@@ -73,6 +73,11 @@ local L = {
 	MINI_BUTTONS_HINT = "%d buttons. Click: open the drawer (it closes when the mouse leaves it).",
 	MINI_PIN_HINT = "Click: waypoint",
 	MINI_COMPARTMENT_HINT = "Right-click: the game's addon menu",
+	MINI_CLOCK = "%s  |cffaaaaaa·  realm %s|r",
+	MINI_CLOCK_TITLE = "Clock",
+	MINI_TIME_LOCAL = "Local time",
+	MINI_TIME_GAME = "Realm time",
+	MINI_CLOCK_HINT = "Click: the game's clock (alarm and stopwatch)",
 }
 
 if GetLocale() == "ptBR" then
@@ -145,6 +150,11 @@ if GetLocale() == "ptBR" then
 		MINI_BUTTONS_HINT = "%d botões. Clique: abrir a gaveta (ela fecha quando o mouse sai dela).",
 		MINI_PIN_HINT = "Clique: marcar destino",
 		MINI_COMPARTMENT_HINT = "Clique direito: menu de addons do jogo",
+		MINI_CLOCK = "%s  |cffaaaaaa·  jogo %s|r",
+		MINI_CLOCK_TITLE = "Relógio",
+		MINI_TIME_LOCAL = "Hora real",
+		MINI_TIME_GAME = "Hora do jogo",
+		MINI_CLOCK_HINT = "Clique: relógio do jogo (alarme e cronômetro)",
 	}
 	for key, value in pairs(pt) do
 		L[key] = value
