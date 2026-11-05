@@ -478,7 +478,7 @@ end
 -- size; Edit Mode's "Icon scale" changes them, and the map's pins too.
 
 local ours = {} -- frames of this file, never moved
-local SLOT, EDGE, BAR, BORDER = 24, 2, 26, 5 -- corner button; gap to the border; top bar height; border outside the map
+local SLOT, EDGE, BAR, BORDER = 28, 2, 30, 5 -- corner button; gap to the border; top bar height; border outside the map
 local GRAY = {0.72, 0.72, 0.72}
 
 -- Edit Mode's "Icon scale" of the minimap, when this client has it.
@@ -615,27 +615,28 @@ end
 
 local bar, trackingHome, calendarHome, clock
 
--- Icon of the tracking that is on, else a magnifier.
-local MAGNIFIER = "Interface\\Minimap\\Tracking\\None"
-local function TrackingIcon()
+-- Names of what is tracked now, for the tooltip.
+local function TrackedNames()
+	local names = {}
 	if C_Minimap and C_Minimap.GetNumTrackingTypes then
 		for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
-			local _, texture, active = TrackingInfo(i)
-			if active and texture then
-				return texture
+			local name, _, active = TrackingInfo(i)
+			if active and name then
+				names[#names + 1] = name
 			end
 		end
 	end
-	if GetFileIDFromPath and not GetFileIDFromPath(MAGNIFIER) then
-		return "Interface\\Icons\\INV_Misc_Spyglass_03"
-	end
-	return MAGNIFIER
+	return names
 end
 
-local function UpdateTrackingIcon()
-	if trackingHome then
-		trackingHome.Icon:SetTexture(TrackingIcon())
-	end
+-- An icon filling a square button, cropped like the other corner buttons.
+local function ButtonIcon(button, texture)
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("TOPLEFT", 3, -3)
+	icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon:SetTexture(texture)
+	return icon
 end
 
 -- A square button of the bar, in the look of the corner buttons.
@@ -690,22 +691,24 @@ local function CreateBar()
 	divider:SetPoint("BOTTOMRIGHT")
 	ours[bar] = true
 
-	-- tracking: our menu, with the icon of what is tracked
+	-- tracking: our menu; the tooltip says what is tracked
 	trackingHome = BarButton(ShowTrackingMenu, function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		GameTooltip:SetText(L.MINI_TRACKING)
+		local names = TrackedNames()
+		if #names == 0 then
+			GameTooltip:AddLine(L.MINI_TRACKING_OFF, 0.8, 0.8, 0.8)
+		end
+		for _, name in ipairs(names) do
+			GameTooltip:AddLine(name, 1, 1, 1)
+		end
 		GameTooltip:AddLine(L.MINI_TRACKING_HINT, 0.7, 0.7, 0.7)
 		GameTooltip:Show()
 	end)
 	trackingHome:SetPoint("LEFT", 3, 0)
-	trackingHome.Icon = trackingHome:CreateTexture(nil, "ARTWORK")
-	trackingHome.Icon:SetPoint("TOPLEFT", 3, -3)
-	trackingHome.Icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	trackingHome.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	UpdateTrackingIcon()
-	ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", UpdateTrackingIcon)
+	ButtonIcon(trackingHome, "Interface\Icons\INV_Misc_Spyglass_03")
 
-	-- calendar: today's day, opens the game's calendar
+	-- calendar: opens the game's calendar
 	calendarHome = BarButton(function()
 		if ToggleCalendar then
 			ToggleCalendar()
@@ -719,8 +722,10 @@ local function CreateBar()
 		GameTooltip:Show()
 	end)
 	calendarHome:SetPoint("RIGHT", -3, 0)
-	calendarHome.Day = calendarHome:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	calendarHome.Day:SetPoint("CENTER", 0, 0)
+	ButtonIcon(calendarHome, "Interface\Icons\INV_Misc_Note_01")
+	-- today's day in the corner, like the count on the addons button
+	calendarHome.Day = calendarHome:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	calendarHome.Day:SetPoint("BOTTOMRIGHT", -2, 2)
 
 	-- real time and game time; a click opens the game's clock (alarm, stopwatch)
 	clock = CreateFrame("Button", nil, bar)
