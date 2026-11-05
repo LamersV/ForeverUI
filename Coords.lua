@@ -114,7 +114,8 @@ function Coords:Refresh()
 		bar:SetShown(ns.db.coordsMap)
 	end
 
-	if ns.db.coordsMinimap then
+	-- MapUtils already writes them under the minimap
+	if ns.db.coordsMinimap and not C_AddOns.IsAddOnLoaded("MapUtils") then
 		miniText = MinimapTarget()
 		if mini then
 			mini:SetShown(miniText == mini.Text)

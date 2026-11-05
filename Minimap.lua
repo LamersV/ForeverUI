@@ -39,6 +39,7 @@ local function FindParts()
 	blizzard = {
 		zoomIn = Minimap.ZoomIn or MinimapZoomIn,
 		zoomOut = Minimap.ZoomOut or MinimapZoomOut,
+		header = cluster and cluster.BorderTop or MinimapBorderTop,
 		compass = MinimapCompassTexture,
 		border = MinimapBorder,
 		north = MinimapNorthTag,
@@ -86,6 +87,20 @@ local function ApplyShape()
 	border:SetPoint("BOTTOMRIGHT", 5, -5)
 	border:SetBackdrop({edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16})
 	border:SetFrameLevel(Minimap:GetFrameLevel() + 2)
+
+	-- the zone bar as wide as the square, right above its border
+	local header = blizzard.header
+	if header then
+		local function PlaceHeader()
+			header:ClearAllPoints()
+			header:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", -5, 6)
+			header:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 5, 6)
+		end
+		PlaceHeader()
+		if MinimapCluster and MinimapCluster.SetHeaderUnderneath then
+			hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", PlaceHeader)
+		end
+	end
 end
 
 function MiniMap:ApplyScale()
@@ -232,6 +247,7 @@ local BLIZZARD_NAMES = {
 	ExpansionLandingPageMinimapButton = true, GarrisonLandingPageMinimapButton = true,
 	AddonCompartmentFrame = true, MinimapBackdrop = true, MinimapCluster = true, HybridMinimap = true,
 	MinimapToggleButton = true, LFGMinimapFrame = true,
+	ForeverGroupsMinimapButton = true, -- the group finder stays in sight
 }
 
 local drawer, handle
@@ -256,11 +272,21 @@ local function Keep(button)
 	if button:GetParent() ~= drawer then
 		button:SetParent(drawer)
 	end
+	-- LibDBIcon locks its buttons' layer; unlock it, or they stay behind the drawer
+	local fixed = button.IsFrameStrataFixed and button:IsFrameStrataFixed()
+	if button.SetFixedFrameStrata then
+		button:SetFixedFrameStrata(false)
+		button:SetFixedFrameLevel(false)
+	end
 	if button:GetFrameStrata() ~= drawer:GetFrameStrata() then
 		button:SetFrameStrata(drawer:GetFrameStrata())
 	end
 	if button:GetFrameLevel() <= drawer:GetFrameLevel() then
 		button:SetFrameLevel(drawer:GetFrameLevel() + 3)
+	end
+	if fixed then -- locked again, as its library expects
+		button:SetFixedFrameStrata(true)
+		button:SetFixedFrameLevel(true)
 	end
 	if button:GetAlpha() < 1 then
 		button:SetAlpha(1)
@@ -329,13 +355,14 @@ local function CloseIfAway()
 end
 
 local function OpenDrawer()
-	-- open toward the middle of the screen
+	-- beside the lower half of the minimap, toward the middle of the screen
+	-- (the upper side is where the buffs are)
 	local x = Minimap:GetCenter()
 	drawer:ClearAllPoints()
 	if x and x * Minimap:GetEffectiveScale() > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2 then
-		drawer:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -10, 4)
+		drawer:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMLEFT", -8, -5)
 	else
-		drawer:SetPoint("TOPLEFT", Minimap, "TOPRIGHT", 10, 4)
+		drawer:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMRIGHT", 8, -5)
 	end
 	drawer:Show()
 	ns:Defer("miniDrawer", CloseIfAway, 3)
@@ -345,7 +372,7 @@ end
 local function CreateHandle()
 	handle = CreateFrame("Button", nil, Minimap)
 	handle:SetSize(31, 31)
-	handle:SetPoint("CENTER", Minimap, "BOTTOMLEFT", 12, 12)
+	handle:SetPoint("CENTER", Minimap, "BOTTOMRIGHT", -14, 14)
 	handle:SetFrameLevel(Minimap:GetFrameLevel() + 8)
 	handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local background = handle:CreateTexture(nil, "BACKGROUND")
