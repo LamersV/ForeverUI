@@ -1,18 +1,18 @@
 --[[
 	ForeverMap: the minimap.
 
-	  * square shape with a thin border, and a size of its own
-	  * clutter hidden: zoom buttons gone (the mouse wheel zooms); tracking,
-	    calendar, clock and the addon menu only while the mouse is over the minimap
+	  * square shape with the border of the game's windows, and a size of its own
+	  * clutter faded: zoom buttons gone (the mouse wheel zooms); tracking,
+	    calendar, clock and the addon menu shown while the mouse is over the minimap
 	  * addon buttons gathered in one drawer
 	  * mouse wheel zoom, back to the widest view after some seconds
 	  * right-click: tracking menu
 	  * the world map's pins (entrances, boats, flight masters, quest givers) nearby
 	  * the name of who pinged the minimap
-	  * zone line above it: zone colored by its PvP status, and the coordinates
 
-	Only the minimap's own looks are changed; Blizzard frames are never made
-	insecure: textures are faded, frames re-anchored or hooked, never replaced.
+	Blizzard's parts stay where the game puts them (the zone bar on top keeps its
+	look and already colors the zone by its PvP status); they are only faded or
+	hooked, never replaced or moved.
 
 	Pins are the expensive part, so: the list is built only when the zone or the
 	quests change (world positions computed once), and positions are recomputed
@@ -39,8 +39,6 @@ local function FindParts()
 	blizzard = {
 		zoomIn = Minimap.ZoomIn or MinimapZoomIn,
 		zoomOut = Minimap.ZoomOut or MinimapZoomOut,
-		zone = cluster and cluster.ZoneTextButton or MinimapZoneTextButton,
-		borderTop = cluster and cluster.BorderTop or MinimapBorderTop,
 		compass = MinimapCompassTexture,
 		border = MinimapBorder,
 		north = MinimapNorthTag,
@@ -54,14 +52,8 @@ local function FindParts()
 	}
 end
 
-local function ReloadNotice()
-	ns:Print(L.MINI_RELOAD)
-end
-
 
 --[[ Shape and size ]]--
-
-local border
 
 local function FadeTextures(frame)
 	if not frame then return end
@@ -81,18 +73,19 @@ local function ApplyShape()
 	Minimap:SetMaskTexture("Interface\\Buttons\\WHITE8X8")
 	-- read by minimap button libraries to place their buttons
 	function GetMinimapShape() return "SQUARE" end
-	for _, key in ipairs({"compass", "border", "north", "borderTop"}) do
+	-- the round ring and compass do not fit a square; the zone bar on top stays
+	for _, key in ipairs({"compass", "border", "north"}) do
 		FadeTextures(blizzard[key])
 	end
 	if blizzard.worldMap then blizzard.worldMap:SetParent(hiddenParent) end
 	if blizzard.toggle then blizzard.toggle:SetParent(hiddenParent) end
 
-	border = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
-	border:SetPoint("TOPLEFT", -1, 1)
-	border:SetPoint("BOTTOMRIGHT", 1, -1)
-	border:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
-	border:SetBackdropBorderColor(0, 0, 0, 1)
-	border:SetFrameLevel(Minimap:GetFrameLevel() + 1)
+	-- the border of the game's dialog windows
+	local border = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
+	border:SetPoint("TOPLEFT", -5, 5)
+	border:SetPoint("BOTTOMRIGHT", 5, -5)
+	border:SetBackdrop({edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16})
+	border:SetFrameLevel(Minimap:GetFrameLevel() + 2)
 end
 
 function MiniMap:ApplyScale()
@@ -138,23 +131,7 @@ local function AddHover(frame)
 		frame.Button:HookScript("OnEnter", HoverEnter)
 		frame.Button:HookScript("OnLeave", HoverLeave)
 	end
-end
-
--- On the square minimap the buttons go to its corners, over the map.
-local function Corner(frame, point, x, y)
-	if not frame then return end
-	frame:ClearAllPoints()
-	frame:SetPoint(point, Minimap, point, x, y)
-	frame:SetFrameStrata(Minimap:GetFrameStrata())
-	frame:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-end
-
-local function PlaceCorners()
-	if not (ns.db.miniSquare and ns.db.miniClutter) then return end
-	Corner(blizzard.tracking, "TOPLEFT", 2, -2)
-	Corner(blizzard.calendar, "TOPRIGHT", -2, -2)
-	Corner(blizzard.compartment, "TOPRIGHT", -30, -4)
-	Corner(blizzard.clock, "BOTTOMRIGHT", -2, 2)
+	frame:SetAlpha(hovering and 1 or 0)
 end
 
 local function ApplyClutter()
@@ -170,11 +147,6 @@ local function ApplyClutter()
 	end
 	Minimap:HookScript("OnEnter", HoverEnter)
 	Minimap:HookScript("OnLeave", HoverLeave)
-	PlaceCorners()
-	-- the game places them again when the minimap's header moves
-	if MinimapCluster and MinimapCluster.SetHeaderUnderneath then
-		hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", PlaceCorners)
-	end
 	SetHover(false)
 end
 
@@ -263,9 +235,9 @@ local BLIZZARD_NAMES = {
 }
 
 local drawer, handle
-local collected = {} -- button -> true
-local order = {} -- buttons, in the order found
-local CELL, COLUMNS, PAD = 34, 5, 6
+local order = {} -- collected buttons, in the order found
+local collected = {}
+local CELL, COLUMNS, PAD = 36, 5, 10
 
 local function IsAddonButton(frame)
 	if collected[frame] or frame:GetObjectType() ~= "Button" or frame:IsProtected() then return false end
@@ -275,13 +247,31 @@ local function IsAddonButton(frame)
 	return width >= 20 and width <= 48 and height >= 20 and height <= 48
 end
 
-local function Place(button)
+-- Keeps a collected button in the drawer, above its background, in its cell.
+-- Some addons later put their button back on the minimap, or change its layer:
+-- it then sat behind the drawer, dark and unclickable.
+local function Keep(button)
+	if button.fmapBusy then return end
+	button.fmapBusy = true
+	if button:GetParent() ~= drawer then
+		button:SetParent(drawer)
+	end
+	if button:GetFrameStrata() ~= drawer:GetFrameStrata() then
+		button:SetFrameStrata(drawer:GetFrameStrata())
+	end
+	if button:GetFrameLevel() <= drawer:GetFrameLevel() then
+		button:SetFrameLevel(drawer:GetFrameLevel() + 3)
+	end
+	if button:GetAlpha() < 1 then
+		button:SetAlpha(1)
+	end
 	local slot = button.fmapSlot
-	if not slot then return end
-	button.fmapPlacing = true
-	button:ClearAllPoints()
-	button:SetPoint("TOPLEFT", drawer, "TOPLEFT", PAD + (slot - 1) % COLUMNS * CELL, -PAD - math.floor((slot - 1) / COLUMNS) * CELL)
-	button.fmapPlacing = nil
+	if slot then
+		button:ClearAllPoints()
+		button:SetPoint("TOPLEFT", drawer, "TOPLEFT",
+			PAD + (slot - 1) % COLUMNS * CELL, -PAD - math.floor((slot - 1) / COLUMNS) * CELL)
+	end
+	button.fmapBusy = nil
 end
 
 local function Layout()
@@ -290,20 +280,27 @@ local function Layout()
 		if button:IsShown() then
 			slot = slot + 1
 			button.fmapSlot = slot
-			Place(button)
 		else
 			button.fmapSlot = nil
 		end
+		Keep(button)
 	end
 	local columns = min(COLUMNS, max(slot, 1))
 	local rows = max(1, math.ceil(slot / COLUMNS))
-	drawer:SetSize(PAD * 2 + columns * CELL - 2, PAD * 2 + rows * CELL - 2)
+	drawer:SetSize(PAD * 2 + columns * CELL, PAD * 2 + rows * CELL)
 	handle:SetShown(slot > 0)
 	handle.count = slot
 end
 
+local function Relayout()
+	ns:Defer("miniButtons", Layout, 0)
+end
+
+local function KeepSelf(self)
+	Keep(self)
+end
+
 local function Collect()
-	if not drawer then return end
 	local found = false
 	for _, parent in ipairs({Minimap, MinimapBackdrop}) do
 		for _, frame in ipairs({parent:GetChildren()}) do
@@ -311,15 +308,12 @@ local function Collect()
 				collected[frame] = true
 				order[#order + 1] = frame
 				found = true
-				frame:SetParent(drawer)
-				frame:SetFrameStrata(drawer:GetFrameStrata())
-				frame:SetFrameLevel(drawer:GetFrameLevel() + 2)
 				pcall(frame.RegisterForDrag, frame) -- no dragging around the minimap edge any more
-				hooksecurefunc(frame, "SetPoint", function(self)
-					if not self.fmapPlacing then Place(self) end
-				end)
-				frame:HookScript("OnShow", function() ns:Defer("miniButtons", Layout, 0) end)
-				frame:HookScript("OnHide", function() ns:Defer("miniButtons", Layout, 0) end)
+				for _, method in ipairs({"SetPoint", "SetParent", "SetFrameStrata", "SetFrameLevel", "SetAlpha"}) do
+					hooksecurefunc(frame, method, KeepSelf)
+				end
+				frame:HookScript("OnShow", Relayout)
+				frame:HookScript("OnHide", Relayout)
 			end
 		end
 	end
@@ -339,38 +333,35 @@ local function OpenDrawer()
 	local x = Minimap:GetCenter()
 	drawer:ClearAllPoints()
 	if x and x * Minimap:GetEffectiveScale() > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2 then
-		drawer:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -6, 0)
+		drawer:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -10, 4)
 	else
-		drawer:SetPoint("TOPLEFT", Minimap, "TOPRIGHT", 6, 0)
+		drawer:SetPoint("TOPLEFT", Minimap, "TOPRIGHT", 10, 4)
 	end
 	drawer:Show()
 	ns:Defer("miniDrawer", CloseIfAway, 3)
 end
 
-local function SetupDrawer()
-	if not ns.db.miniButtons then return end
-	drawer = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-	drawer:SetFrameStrata("HIGH")
-	drawer:SetClampedToScreen(true)
-	drawer:SetBackdrop({
-		bgFile = "Interface\\Buttons\\WHITE8X8",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		edgeSize = 12,
-		insets = {left = 3, right = 3, top = 3, bottom = 3},
-	})
-	drawer:SetBackdropColor(0.05, 0.05, 0.05, 0.9)
-	drawer:SetBackdropBorderColor(0.6, 0.6, 0.6)
-	drawer:EnableMouse(true)
-	drawer:Hide()
-	drawer:SetScript("OnLeave", function() ns:Defer("miniDrawer", CloseIfAway, 1) end)
-
+-- A round button like every other minimap button.
+local function CreateHandle()
 	handle = CreateFrame("Button", nil, Minimap)
-	handle:SetSize(20, 20)
-	handle:SetPoint("BOTTOMLEFT", 2, 2)
+	handle:SetSize(31, 31)
+	handle:SetPoint("CENTER", Minimap, "BOTTOMLEFT", 12, 12)
 	handle:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-	handle:SetNormalTexture("Interface\\Icons\\INV_Misc_Bag_08")
-	handle:GetNormalTexture():SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	handle:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	local background = handle:CreateTexture(nil, "BACKGROUND")
+	background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	background:SetSize(20, 20)
+	background:SetPoint("CENTER")
+	local icon = handle:CreateTexture(nil, "ARTWORK")
+	icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+	icon:SetSize(20, 20)
+	icon:SetPoint("CENTER")
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	local ring = handle:CreateTexture(nil, "OVERLAY")
+	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	ring:SetSize(53, 53)
+	ring:SetPoint("TOPLEFT")
+	handle:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 	handle:SetScript("OnClick", function()
 		if drawer:IsShown() then drawer:Hide() else OpenDrawer() end
 	end)
@@ -382,9 +373,26 @@ local function SetupDrawer()
 	end)
 	handle:SetScript("OnLeave", GameTooltip_Hide)
 	handle:Hide()
+end
+
+local function SetupDrawer()
+	if not ns.db.miniButtons then return end
+	drawer = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+	drawer:SetFrameStrata("HIGH")
+	drawer:SetClampedToScreen(true)
+	drawer:SetBackdrop({
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+		tile = true, tileSize = 32, edgeSize = 16,
+		insets = {left = 4, right = 4, top = 4, bottom = 4},
+	})
+	drawer:EnableMouse(true)
+	drawer:Hide()
+	drawer:SetScript("OnLeave", function() ns:Defer("miniDrawer", CloseIfAway, 1) end)
+
+	CreateHandle()
 	if ns.db.miniClutter then
 		AddHover(handle)
-		handle:SetAlpha(hovering and 1 or 0)
 	end
 
 	-- buttons appear as their addons load
@@ -586,7 +594,7 @@ local function SetupPins()
 		ns:RegisterEvent(event, function() MiniMap:RefreshPins() end)
 	end
 	ns:On("PinsDirty", function() MiniMap:RefreshPins() end)
-	RebuildPins()
+	MiniMap:RefreshPins()
 end
 
 
@@ -630,103 +638,34 @@ local function SetupPing()
 end
 
 
---[[ Zone line ]]--
-
-local zoneLine
-
-local PVP_COLORS = {
-	sanctuary = {0.41, 0.8, 0.94},
-	friendly = {0.1, 1, 0.1},
-	hostile = {1, 0.1, 0.1},
-	arena = {1, 0.1, 0.1},
-	combat = {1, 0.1, 0.1},
-	contested = {1, 0.7, 0},
-}
-
-local function UpdateZone()
-	if not zoneLine then return end
-	local text = GetMinimapZoneText() or ""
-	local color = PVP_COLORS[(GetZonePVPInfo())] or {1, 0.82, 0}
-	zoneLine.Zone:SetText(text)
-	zoneLine.Zone:SetTextColor(color[1], color[2], color[3])
-end
-
-local function ZoneTooltip(self)
-	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-	local zone, subzone = GetRealZoneText(), GetSubZoneText()
-	local pvpType, _, faction = GetZonePVPInfo()
-	local color = PVP_COLORS[pvpType] or {1, 0.82, 0}
-	GameTooltip:SetText(zone or "", color[1], color[2], color[3])
-	if subzone and subzone ~= "" and subzone ~= zone then
-		GameTooltip:AddLine(subzone, 1, 1, 1)
-	end
-	local status = pvpType == "sanctuary" and SANCTUARY_TERRITORY
-		or pvpType == "arena" and FREE_FOR_ALL_TERRITORY
-		or pvpType == "friendly" and faction and FACTION_CONTROLLED_TERRITORY and FACTION_CONTROLLED_TERRITORY:format(faction)
-		or pvpType == "hostile" and faction and FACTION_CONTROLLED_TERRITORY and FACTION_CONTROLLED_TERRITORY:format(faction)
-		or pvpType == "contested" and CONTESTED_TERRITORY
-		or pvpType == "combat" and COMBAT_ZONE
-	if status then
-		GameTooltip:AddLine(status, color[1], color[2], color[3])
-	end
-	GameTooltip:AddLine(L.MINI_ZONE_HINT, 0.6, 0.6, 0.6)
-	GameTooltip:Show()
-end
-
-local function SetupZone()
-	if not ns.db.miniZone then return end
-	if blizzard.zone then
-		blizzard.zone:SetAlpha(0)
-		blizzard.zone:EnableMouse(false)
-	end
-	zoneLine = CreateFrame("Button", nil, Minimap:GetParent() or UIParent)
-	zoneLine:SetHeight(18)
-	zoneLine:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", 0, 3)
-	zoneLine:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 0, 3)
-	zoneLine:SetFrameStrata(Minimap:GetFrameStrata())
-	zoneLine:SetFrameLevel(Minimap:GetFrameLevel() + 10)
-	local background = zoneLine:CreateTexture(nil, "BACKGROUND")
-	background:SetAllPoints()
-	background:SetColorTexture(0, 0, 0, 0.55)
-	zoneLine.Coords = zoneLine:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	zoneLine.Coords:SetPoint("RIGHT", -4, 0)
-	zoneLine.Zone = zoneLine:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	zoneLine.Zone:SetPoint("LEFT", 4, 0)
-	zoneLine.Zone:SetPoint("RIGHT", zoneLine.Coords, "LEFT", -4, 0)
-	zoneLine.Zone:SetJustifyH("LEFT")
-	zoneLine.Zone:SetWordWrap(false)
-	zoneLine:RegisterForClicks("LeftButtonUp")
-	zoneLine:SetScript("OnClick", function() ToggleWorldMap() end)
-	zoneLine:SetScript("OnEnter", ZoneTooltip)
-	zoneLine:SetScript("OnLeave", GameTooltip_Hide)
-	for _, event in ipairs({"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
-		ns:RegisterEvent(event, UpdateZone)
-	end
-	UpdateZone()
-end
-
--- Where Coords.lua writes the minimap coordinates, when the zone line is on.
-function MiniMap:GetCoordsText()
-	return zoneLine and zoneLine.Coords
-end
-
-
 --[[ Module ]]--
 
-ns:On("Login", function()
-	FindParts()
-	pcall(ApplyShape)
-	MiniMap:ApplyScale()
-	SetupZoom()
-	SetupTracking()
-	pcall(ApplyClutter)
-	SetupDrawer()
-	SetupPins()
-	SetupPing()
-	SetupZone()
-end)
+-- Coordinates stay inside the minimap (Coords.lua); no line of our own.
+function MiniMap:GetCoordsText()
+	return nil
+end
 
 -- Options that need the minimap rebuilt.
 function MiniMap:NeedsReload()
-	ReloadNotice()
+	ns:Print(L.MINI_RELOAD)
 end
+
+-- Each part on its own: one failing (a frame missing in this client) leaves the others working.
+local function Run(func)
+	local ok, err = pcall(func)
+	if not ok then
+		geterrorhandler()(err)
+	end
+end
+
+ns:On("Login", function()
+	FindParts()
+	Run(ApplyShape)
+	Run(function() MiniMap:ApplyScale() end)
+	Run(SetupZoom)
+	Run(SetupTracking)
+	Run(ApplyClutter)
+	Run(SetupDrawer)
+	Run(SetupPins)
+	Run(SetupPing)
+end)

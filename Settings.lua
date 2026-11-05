@@ -163,7 +163,6 @@ local function Build(frame)
 		{L.OPT_MINI_SQUARE, "miniSquare", Reload},
 		{L.OPT_MINI_CLUTTER, "miniClutter", Reload},
 		{L.OPT_MINI_BUTTONS, "miniButtons", Reload},
-		{L.OPT_MINI_ZONE, "miniZone", Reload},
 		{L.OPT_MINI_WHEEL, "miniWheel", Reload},
 		{L.OPT_MINI_TRACKING, "miniTracking"},
 		{L.OPT_MINI_PINS, "miniPins", function() Mini:RefreshPins() end},

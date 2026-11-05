@@ -54,7 +54,7 @@ local L = {
 	DATA_CREDIT = "Entrance, pier and quest giver locations from MapUtils (D4KiR). For personal use.",
 	SECTION_MINIMAP = "Minimap",
 	MINI_RELOAD_NOTE = "Options marked * apply after /reload.",
-	OPT_MINI_SQUARE = "Square minimap with a thin border *",
+	OPT_MINI_SQUARE = "Square minimap with the border of the game's windows *",
 	OPT_MINI_SCALE = "Minimap size",
 	OPT_MINI_CLUTTER = "Tracking, calendar, clock and addon menu only with the mouse over *",
 	OPT_MINI_BUTTONS = "Gather addon buttons in a drawer *",
@@ -63,7 +63,6 @@ local L = {
 	OPT_MINI_TRACKING = "Right-click: tracking menu",
 	OPT_MINI_PINS = "Pins nearby (the world map's: entrances, boats, flight masters, quest givers)",
 	OPT_MINI_PING = "Name of who pinged the minimap",
-	OPT_MINI_ZONE = "Zone line above the minimap, colored by PvP status, with the coordinates *",
 	MINI_RELOAD = "type /reload to apply this minimap option.",
 	MINI_NEVER = "never",
 	MINI_SECONDS = "%d s",
@@ -73,7 +72,6 @@ local L = {
 	MINI_BUTTONS = "Addon buttons",
 	MINI_BUTTONS_HINT = "%d buttons. Click to open; the drawer closes when the mouse leaves it.",
 	MINI_PIN_HINT = "Click: waypoint",
-	MINI_ZONE_HINT = "Click: world map",
 }
 
 if GetLocale() == "ptBR" then
@@ -127,7 +125,7 @@ if GetLocale() == "ptBR" then
 		DATA_CREDIT = "Locais de entradas, portos e NPCs de missão vindos do MapUtils (D4KiR). Para uso pessoal.",
 		SECTION_MINIMAP = "Minimapa",
 		MINI_RELOAD_NOTE = "Opções com * valem depois de /reload.",
-		OPT_MINI_SQUARE = "Minimapa quadrado com borda fina *",
+		OPT_MINI_SQUARE = "Minimapa quadrado com a borda das janelas do jogo *",
 		OPT_MINI_SCALE = "Tamanho do minimapa",
 		OPT_MINI_CLUTTER = "Rastreamento, calendário, relógio e menu de addons só com o mouse em cima *",
 		OPT_MINI_BUTTONS = "Juntar os botões de addons numa gaveta *",
@@ -136,7 +134,6 @@ if GetLocale() == "ptBR" then
 		OPT_MINI_TRACKING = "Clique direito: menu de rastreamento",
 		OPT_MINI_PINS = "Ícones por perto (os do mapa: entradas, barcos, mestres de voo, NPCs de missão)",
 		OPT_MINI_PING = "Nome de quem deu ping no minimapa",
-		OPT_MINI_ZONE = "Linha da zona acima do minimapa, na cor do JxJ, com as coordenadas *",
 		MINI_RELOAD = "digite /reload para aplicar esta opção do minimapa.",
 		MINI_NEVER = "nunca",
 		MINI_SECONDS = "%d s",
@@ -146,7 +143,6 @@ if GetLocale() == "ptBR" then
 		MINI_BUTTONS = "Botões de addons",
 		MINI_BUTTONS_HINT = "%d botões. Clique para abrir; a gaveta fecha quando o mouse sai dela.",
 		MINI_PIN_HINT = "Clique: marcar destino",
-		MINI_ZONE_HINT = "Clique: mapa-múndi",
 	}
 	for key, value in pairs(pt) do
 		L[key] = value

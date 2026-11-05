@@ -20,14 +20,13 @@ Mapa leve para o WoW Forever, feito para substituir o MapUtils no dia a dia.
 - **Mapa-múndi** transparente enquanto anda (opaco com o mouse em cima). Mover e escalar o mapa: pelo ForeverHub quando o mover dele está ligado; senão, pelo título do mapa e pela escala nas opções.
 
 - **Minimapa** (`Minimap.lua`):
-  - quadrado, com borda fina e tamanho ajustável;
-  - rastreamento, calendário, relógio e menu de addons só aparecem com o mouse em cima, nos cantos do minimapa;
-  - os botões de addons ficam numa gaveta (ícone de bolsa no canto inferior esquerdo);
+  - quadrado, com a borda das janelas do jogo e tamanho ajustável; a barra da zona da Blizzard fica (ela já colore a zona pelo JxJ);
+  - rastreamento, calendário, relógio e menu de addons só aparecem com o mouse em cima, nos lugares de sempre;
+  - os botões de addons ficam numa gaveta (botão de bolsa no canto inferior esquerdo), presos nela mesmo se o addon tentar devolvê-los ao minimapa;
   - zoom com a roda do mouse, que volta ao normal depois de alguns segundos;
   - clique direito abre o menu de rastreamento;
   - os ícones do mapa (entradas, barcos, mestres de voo, NPCs de missão) aparecem por perto, com clique para marcar o destino;
-  - quem deu ping aparece com o nome;
-  - linha da zona acima do minimapa, na cor do JxJ, com as coordenadas.
+  - quem deu ping aparece com o nome.
 
   As opções com * na página de opções valem depois de `/reload`.
 

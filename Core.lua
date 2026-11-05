@@ -49,7 +49,10 @@ function ns:Fire(message, ...)
 	local list = listeners[message]
 	if not list then return end
 	for i = 1, #list do
-		list[i](...)
+		local ok, err = pcall(list[i], ...)
+		if not ok then
+			geterrorhandler()(err)
+		end
 	end
 end
 
@@ -92,7 +95,6 @@ ns.defaults = {
 	miniTracking = true, -- right-click: tracking menu
 	miniPins = true, -- the world map's pins nearby
 	miniPing = true, -- who pinged
-	miniZone = true, -- zone line with the coordinates
 }
 
 ns.charDefaults = {
