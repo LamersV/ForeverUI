@@ -706,7 +706,7 @@ local function CreateBar()
 		GameTooltip:Show()
 	end)
 	trackingHome:SetPoint("LEFT", 3, 0)
-	ButtonIcon(trackingHome, "Interface\Icons\INV_Misc_Spyglass_03")
+	ButtonIcon(trackingHome, "Interface\\Icons\\INV_Misc_Spyglass_03")
 
 	-- calendar: opens the game's calendar
 	calendarHome = BarButton(function()
@@ -722,7 +722,7 @@ local function CreateBar()
 		GameTooltip:Show()
 	end)
 	calendarHome:SetPoint("RIGHT", -3, 0)
-	ButtonIcon(calendarHome, "Interface\Icons\INV_Misc_Note_01")
+	ButtonIcon(calendarHome, "Interface\\Icons\\INV_Misc_Note_01")
 	-- today's day in the corner, like the count on the addons button
 	calendarHome.Day = calendarHome:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
 	calendarHome.Day:SetPoint("BOTTOMRIGHT", -2, 2)
