@@ -799,11 +799,15 @@ local function GameTimeText()
 	return ("%02d:%02d"):format(hour or 0, minute or 0)
 end
 
-local lastClock
+local lastClock, lastDay
 local function UpdateClock()
 	if not clock then return end
 	local text = L.MINI_CLOCK:format(date("%H:%M"), GameTimeText())
-	calendarHome.Day:SetText(date("%d"))
+	local day = date("%d")
+	if day ~= lastDay then
+		lastDay = day
+		calendarHome.Day:SetText(day)
+	end
 	if text ~= lastClock then
 		lastClock = text
 		clock.Text:SetText(text)
@@ -1386,10 +1390,6 @@ function MiniMap:GetCoordsText()
 end
 
 -- Options that need the minimap rebuilt.
-function MiniMap:NeedsReload()
-	ns:Print(L.MINI_RELOAD)
-end
-
 -- Each part on its own: one failing (a frame missing in this client) leaves the others working.
 local function Run(func)
 	local ok, err = pcall(func)
