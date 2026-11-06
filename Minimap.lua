@@ -4,7 +4,7 @@
 	  * square shape with the border of the game's windows, and a size of its own
 	  * clutter faded: zoom buttons gone (the mouse wheel zooms); tracking,
 	    calendar, clock and the addon menu shown while the mouse is over the minimap
-	  * addon buttons gathered in one drawer
+	  * addon buttons hidden, reached from the game's addon menu (corner button)
 	  * mouse wheel zoom, back to the widest view after some seconds
 	  * right-click: tracking menu
 	  * the world map's pins (entrances, boats, flight masters, quest givers) nearby
@@ -26,7 +26,7 @@ local MiniMap = {}
 ns.Minimap = MiniMap
 
 local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
-local abs, sin, cos, min, max = math.abs, math.sin, math.cos, math.min, math.max
+local abs, sin, cos, min, max, floor = math.abs, math.sin, math.cos, math.min, math.max, math.floor
 local issecret = ns.issecret
 
 local hiddenParent = CreateFrame("Frame")
@@ -57,6 +57,92 @@ end
 
 
 --[[ Shape and size ]]--
+
+-- Tooltip in the look of ForeverGroups' button: white title, hint lines in the game's gold.
+local function ShowTip(owner, title, text, anchor)
+	GameTooltip:SetOwner(owner, anchor or "ANCHOR_LEFT")
+	GameTooltip:SetText(title, 1, 1, 1, 1, true)
+	if text then
+		GameTooltip:AddLine(text, nil, nil, nil, true)
+	end
+	GameTooltip:Show()
+end
+
+-- A button that opens a menu and closes it when clicked again. The game closes a menu
+-- on any press outside it, and that may come before or after the button sees the press:
+-- so while the menu is open it is seen each frame, and a press within a moment of the
+-- menu being open (open now, or closed by this very press) only closes it.
+-- isOpen: whether the menu is open now. close: closes it.
+-- Returns the OnMouseDown and OnClick scripts.
+local function MenuToggle(open, isOpen, close)
+	local lastSeenOpen, openAtPress = 0, false
+	local watcher = CreateFrame("Frame")
+	watcher:Hide()
+	watcher:SetScript("OnUpdate", function(self)
+		local now = GetTime()
+		if isOpen() then
+			lastSeenOpen = now
+		elseif now - lastSeenOpen > 1 then
+			self:Hide() -- closed for a while: nothing to watch
+		end
+	end)
+	local function OnMouseDown()
+		openAtPress = isOpen() or GetTime() - lastSeenOpen < 0.25
+	end
+	local function OnClick(...)
+		if openAtPress then
+			openAtPress = false
+			lastSeenOpen = 0
+			if isOpen() then
+				close()
+			end
+			return
+		end
+		open(...)
+		watcher:Show()
+	end
+	return OnMouseDown, OnClick
+end
+
+-- Closes every open menu of the game's menu system.
+local function CloseAllMenus()
+	local manager = Menu and Menu.GetManager and Menu.GetManager()
+	if manager and manager.CloseMenus then
+		pcall(manager.CloseMenus, manager)
+	end
+end
+
+-- Room between a corner button's edge and its icon, as on the tracking button.
+local ICON_INSET = 3
+
+-- One look for the corner buttons (tracking, ForeverGroups, ForeverHub, the addon
+-- menu): the icon fills the square but for a thin edge, and the hover light covers
+-- the whole square. crop: a square game icon, its edges cut like the action bars do.
+-- inset: room around the icon, when not the usual (negative: an icon whose art has
+-- its own empty margin grows past the button's edge to match the others).
+local function UniformLook(button, icon, crop, inset)
+	if not icon then return end
+	-- an adopted button is scaled to its slot: the edge is given in the slot's units
+	local home = button.fmapHome
+	inset = inset or ICON_INSET
+	if home and button:GetEffectiveScale() > 0 then
+		inset = inset * home:GetEffectiveScale() / button:GetEffectiveScale()
+	end
+	icon:ClearAllPoints()
+	icon:SetPoint("TOPLEFT", inset, -inset)
+	icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+	if crop then
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	end
+	if button.SetHighlightTexture then
+		button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		local light = button:GetHighlightTexture()
+		if light then
+			light:ClearAllPoints()
+			light:SetAllPoints(button)
+		end
+	end
+end
 
 -- Square look of the corner buttons: dark, with the gray of the map's border.
 SquareStyle = function(frame)
@@ -172,7 +258,7 @@ local function ApplyClutter()
 	end
 	if not ns.db.miniClutter then return end
 	-- (the landing page button is left alone: in this client it can be the group finder)
-	for _, key in ipairs({"tracking", "calendar", "clock"}) do -- the addon menu opens from our drawer button
+	for _, key in ipairs({"tracking", "calendar", "clock"}) do -- the addon menu opens from our corner button
 		AddHover(blizzard[key])
 	end
 	Minimap:HookScript("OnEnter", HoverEnter)
@@ -222,27 +308,113 @@ local function TrackingInfo(index)
 	return a, b, c
 end
 
-local function ShowTrackingMenu()
-	if not (C_Minimap and C_Minimap.GetNumTrackingTypes and MenuUtil and MenuUtil.CreateContextMenu) then return end
-	MenuUtil.CreateContextMenu(Minimap, function(_, root)
-		root:CreateTitle(L.MINI_TRACKING)
-		local count = C_Minimap.GetNumTrackingTypes() or 0
-		if count == 0 then
-			root:CreateTitle(L.MINI_TRACKING_NONE)
-		end
-		for i = 1, count do
-			local name, texture = TrackingInfo(i)
-			if name then
-				local label = texture and ("|T%s:16:16:0:0|t %s"):format(texture, name) or name
-				root:CreateCheckbox(label,
-					function() return select(3, TrackingInfo(i)) and true or false end,
-					function()
-						local ok = pcall(C_Minimap.SetTracking, i, not select(3, TrackingInfo(i)))
-						if not ok then ns:Print(L.MINI_TRACKING_FAIL) end
-					end)
+-- Tracking the retail engine lists but the Forever realms (classic content) don't have:
+-- no barbers, item upgrades, archaeology or account-wide quests there (transmogrification is).
+local MISSING_FILTERS = {"Barber", "ItemUpgrade", "Digsites", "AccountCompletedQuests"}
+local MISSING_NAMES = {
+	["barber"] = true, ["barbeiro"] = true,
+	["item upgrade"] = true, ["aprimoramento de item"] = true,
+	["track digsites"] = true, ["rastrear sítios de escavação"] = true,
+	["account completed quests"] = true, ["missões concluídas da conta"] = true,
+}
+
+local missingFilterIDs
+local function IsMissingTracking(index, name)
+	if not missingFilterIDs then
+		missingFilterIDs = {}
+		local enum = Enum.MinimapTrackingFilter
+		for _, key in ipairs(MISSING_FILTERS) do
+			if enum and enum[key] then
+				missingFilterIDs[enum[key]] = true
 			end
 		end
+	end
+	if C_Minimap.GetTrackingFilter then
+		local ok, filter = pcall(C_Minimap.GetTrackingFilter, index)
+		local id = ok and type(filter) == "table" and filter.filterID
+		if id and missingFilterIDs[id] then return true end
+	end
+	return type(name) == "string" and MISSING_NAMES[name:lower()] == true
+end
+
+-- What can be tracked here, one entry per name (the game lists some twice, as the
+-- character's and the account's banker): {name, texture, indexes}.
+local function TrackingList()
+	local list, byName = {}, {}
+	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
+		local name, texture = TrackingInfo(i)
+		if name and not issecret(name) and not IsMissingTracking(i, name) then
+			local entry = byName[name]
+			if entry then
+				entry.indexes[#entry.indexes + 1] = i
+			else
+				entry = {name = name, texture = texture, indexes = {i}}
+				byName[name] = entry
+				list[#list + 1] = entry
+			end
+		end
+	end
+	return list
+end
+
+local function IsTracking(entry)
+	for _, i in ipairs(entry.indexes) do
+		if select(3, TrackingInfo(i)) then return true end
+	end
+	return false
+end
+
+-- Whether the tracking menu is open: told by the menu itself when the client can,
+-- else the menu frame that opening returned.
+local trackingMenu, trackingOpen, trackingTold = nil, false, false
+
+local function IsTrackingMenuOpen()
+	if trackingMenu and trackingMenu.IsShown then
+		if not trackingMenu:IsShown() then return false end
+		return not trackingTold or trackingOpen
+	end
+	return trackingTold and trackingOpen
+end
+
+local function CloseTrackingMenu()
+	CloseAllMenus()
+	if IsTrackingMenuOpen() and trackingMenu and trackingMenu.Hide then
+		trackingMenu:Hide()
+	end
+	trackingOpen = false
+end
+
+local function ShowTrackingMenu()
+	if not (C_Minimap and C_Minimap.GetNumTrackingTypes and MenuUtil and MenuUtil.CreateContextMenu) then return end
+	trackingMenu = MenuUtil.CreateContextMenu(Minimap, function(_, root)
+		if root.AddMenuAcquiredCallback and root.AddMenuReleasedCallback then
+			trackingTold, trackingOpen = true, true
+			root:AddMenuAcquiredCallback(function() trackingOpen = true end)
+			root:AddMenuReleasedCallback(function() trackingOpen = false end)
+		end
+		root:CreateTitle(L.MINI_TRACKING)
+		local list = TrackingList()
+		if #list == 0 then
+			root:CreateTitle(L.MINI_TRACKING_NONE)
+		end
+		for _, entry in ipairs(list) do
+			local label = entry.texture and ("|T%s:16:16:0:0|t %s"):format(entry.texture, entry.name) or entry.name
+			root:CreateCheckbox(label,
+				function() return IsTracking(entry) end,
+				function()
+					local on = not IsTracking(entry)
+					for _, i in ipairs(entry.indexes) do
+						if not pcall(C_Minimap.SetTracking, i, on) then
+							ns:Print(L.MINI_TRACKING_FAIL)
+							break
+						end
+					end
+				end)
+		end
 	end)
+	if type(trackingMenu) ~= "table" then
+		trackingMenu = nil
+	end
 end
 
 local function SetupTracking()
@@ -254,7 +426,7 @@ local function SetupTracking()
 end
 
 
---[[ Addon buttons drawer ]]--
+--[[ Addon buttons: hidden, reached from the game's addon menu ]]--
 
 local BLIZZARD_NAMES = {
 	MinimapZoomIn = true, MinimapZoomOut = true, MinimapZoneTextButton = true, GameTimeFrame = true,
@@ -263,12 +435,11 @@ local BLIZZARD_NAMES = {
 	AddonCompartmentFrame = true, MinimapBackdrop = true, MinimapCluster = true, HybridMinimap = true,
 	MinimapToggleButton = true, LFGMinimapFrame = true,
 	ForeverGroupsMinimapButton = true, -- the group finder stays in sight
+	ForeverHubMinimapButton = true, -- and so do the errors (top left corner)
 }
 
-local drawer, handle
-local order = {} -- collected buttons, in the order found
+local holder, handle -- holder: never shown; the addons' own minimap buttons wait there
 local collected = {}
-local CELL, COLUMNS, PAD = 36, 5, 10
 
 local function IsAddonButton(frame)
 	if collected[frame] or frame:GetObjectType() ~= "Button" or frame:IsProtected() then return false end
@@ -278,63 +449,14 @@ local function IsAddonButton(frame)
 	return width >= 20 and width <= 48 and height >= 20 and height <= 48
 end
 
--- Keeps a collected button in the drawer, above its background, in its cell.
--- Some addons later put their button back on the minimap, or change its layer:
--- it then sat behind the drawer, dark and unclickable.
+-- Keeps a collected button out of sight; some addons later put it back on the minimap.
 local function Keep(button)
 	if button.fmapBusy then return end
 	button.fmapBusy = true
-	if button:GetParent() ~= drawer then
-		button:SetParent(drawer)
-	end
-	-- LibDBIcon locks its buttons' layer; unlock it, or they stay behind the drawer
-	local fixed = button.IsFrameStrataFixed and button:IsFrameStrataFixed()
-	if button.SetFixedFrameStrata then
-		button:SetFixedFrameStrata(false)
-		button:SetFixedFrameLevel(false)
-	end
-	if button:GetFrameStrata() ~= drawer:GetFrameStrata() then
-		button:SetFrameStrata(drawer:GetFrameStrata())
-	end
-	if button:GetFrameLevel() <= drawer:GetFrameLevel() then
-		button:SetFrameLevel(drawer:GetFrameLevel() + 3)
-	end
-	if fixed then -- locked again, as its library expects
-		button:SetFixedFrameStrata(true)
-		button:SetFixedFrameLevel(true)
-	end
-	if button:GetAlpha() < 1 then
-		button:SetAlpha(1)
-	end
-	local slot = button.fmapSlot
-	if slot then
-		button:ClearAllPoints()
-		button:SetPoint("TOPLEFT", drawer, "TOPLEFT",
-			PAD + (slot - 1) % COLUMNS * CELL, -PAD - math.floor((slot - 1) / COLUMNS) * CELL)
+	if button:GetParent() ~= holder then
+		button:SetParent(holder)
 	end
 	button.fmapBusy = nil
-end
-
-local function Layout()
-	local slot = 0
-	for _, button in ipairs(order) do
-		if button:IsShown() then
-			slot = slot + 1
-			button.fmapSlot = slot
-		else
-			button.fmapSlot = nil
-		end
-		Keep(button)
-	end
-	local columns = min(COLUMNS, max(slot, 1))
-	local rows = max(1, math.ceil(slot / COLUMNS))
-	drawer:SetSize(PAD * 2 + columns * CELL, PAD * 2 + rows * CELL)
-	handle.count = slot
-	handle.Count:SetText(slot > 0 and slot or "")
-end
-
-local function Relayout()
-	ns:Defer("miniButtons", Layout, 0)
 end
 
 local function KeepSelf(self)
@@ -342,45 +464,16 @@ local function KeepSelf(self)
 end
 
 local function Collect()
-	local found = false
 	for _, parent in ipairs({Minimap, MinimapBackdrop}) do
 		for _, frame in ipairs({parent:GetChildren()}) do
 			if IsAddonButton(frame) then
 				collected[frame] = true
-				order[#order + 1] = frame
-				found = true
 				pcall(frame.RegisterForDrag, frame) -- no dragging around the minimap edge any more
-				for _, method in ipairs({"SetPoint", "SetParent", "SetFrameStrata", "SetFrameLevel", "SetAlpha"}) do
-					hooksecurefunc(frame, method, KeepSelf)
-				end
-				frame:HookScript("OnShow", Relayout)
-				frame:HookScript("OnHide", Relayout)
+				hooksecurefunc(frame, "SetParent", KeepSelf)
+				Keep(frame)
 			end
 		end
 	end
-	if found then Layout() end
-end
-
-local function CloseIfAway()
-	if drawer:IsMouseOver() or handle:IsMouseOver() then
-		ns:Defer("miniDrawer", CloseIfAway, 1.5)
-	else
-		drawer:Hide()
-	end
-end
-
-local function OpenDrawer()
-	-- beside the lower half of the minimap, toward the middle of the screen
-	-- (the upper side is where the buffs are)
-	local x = Minimap:GetCenter()
-	drawer:ClearAllPoints()
-	if x and x * Minimap:GetEffectiveScale() > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2 then
-		drawer:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMLEFT", -8, -5)
-	else
-		drawer:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMRIGHT", 8, -5)
-	end
-	drawer:Show()
-	ns:Defer("miniDrawer", CloseIfAway, 3)
 end
 
 -- The game's addon menu, opened from our button.
@@ -400,7 +493,25 @@ local function OpenCompartment()
 	end
 end
 
--- A square button like the other corners, with the number of buttons in the drawer.
+-- Entries of the game's addon menu.
+local function CompartmentCount()
+	local compartment = AddonCompartmentFrame
+	if not compartment then return 0 end
+	if type(compartment.registeredAddons) == "table" then
+		return #compartment.registeredAddons
+	end
+	local text = compartment.Text and compartment.Text:GetText()
+	return tonumber(text) or 0
+end
+
+local function UpdateCount()
+	if not handle then return end
+	local count = CompartmentCount()
+	handle.count = count
+	handle.Count:SetText(count > 0 and count or "")
+end
+
+-- A square button like the other corners, with the number of addons in the menu.
 local function CreateHandle()
 	handle = CreateFrame("Button", nil, Minimap, "BackdropTemplate")
 	handle:SetSize(24, 24)
@@ -409,76 +520,83 @@ local function CreateHandle()
 	handle:SetFrameLevel(Minimap:GetFrameLevel() + 8)
 	handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local icon = handle:CreateTexture(nil, "ARTWORK")
-	icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
-	icon:SetPoint("TOPLEFT", 3, -3)
-	icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	-- an upright gear: settings and addons, centered in the square
+	local texture = "Interface\\Icons\\INV_Misc_Bag_08"
+	for _, path in ipairs({"Interface\\Icons\\INV_Misc_Gear_01", "Interface\\Icons\\Trade_Engineering"}) do
+		if not GetFileIDFromPath or GetFileIDFromPath(path) then
+			texture = path
+			break
+		end
+	end
+	icon:SetTexture(texture)
+	handle.Icon = icon
+	UniformLook(handle, icon, true)
 	handle.Count = handle:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	handle.Count:SetPoint("BOTTOMRIGHT", -1, 2)
-	handle:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	handle:SetScript("OnClick", function(_, mouse)
-		if mouse == "RightButton" then
-			OpenCompartment()
-		elseif drawer:IsShown() then
-			drawer:Hide()
-		else
-			OpenDrawer()
+	local onMouseDown, onClick = MenuToggle(OpenCompartment, function()
+		local compartment = AddonCompartmentFrame
+		return compartment and compartment.IsMenuOpen and compartment:IsMenuOpen() or false
+	end, function()
+		local compartment = AddonCompartmentFrame
+		if compartment and compartment.CloseMenu then
+			pcall(compartment.CloseMenu, compartment)
 		end
+		CloseAllMenus()
 	end)
+	handle:SetScript("OnMouseDown", onMouseDown)
+	handle:SetScript("OnClick", onClick)
 	handle:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(L.MINI_BUTTONS)
-		GameTooltip:AddLine(L.MINI_BUTTONS_HINT:format(self.count or 0), 1, 1, 1, true)
-		if AddonCompartmentFrame then
-			GameTooltip:AddLine(L.MINI_COMPARTMENT_HINT, 0.7, 0.7, 0.7, true)
-		end
-		GameTooltip:Show()
+		ShowTip(self, L.MINI_BUTTONS, L.MINI_BUTTONS_HINT:format(self.count or 0))
 	end)
 	handle:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 local function SetupDrawer()
-	if not ns.db.miniButtons then return end
-	drawer = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-	drawer:SetFrameStrata("HIGH")
-	drawer:SetClampedToScreen(true)
-	drawer:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-		tile = true, tileSize = 32, edgeSize = 16,
-		insets = {left = 4, right = 4, top = 4, bottom = 4},
-	})
-	drawer:EnableMouse(true)
-	drawer:Hide()
-	drawer:SetScript("OnLeave", function() ns:Defer("miniDrawer", CloseIfAway, 1) end)
+	-- without the game's addon menu the buttons stay on the minimap
+	if not ns.db.miniButtons or not AddonCompartmentFrame then return end
+	holder = CreateFrame("Frame")
+	holder:Hide()
 
 	CreateHandle()
 	if ns.db.miniClutter then
 		AddHover(handle)
 	end
 
-	-- buttons appear as their addons load
-	C_Timer.After(1, Collect)
-	C_Timer.After(6, Collect)
+	-- the count follows the game's menu
+	local compartment = AddonCompartmentFrame
+	for _, method in ipairs({"UpdateDisplay", "RegisterAddon", "UnregisterAddon"}) do
+		if type(compartment[method]) == "function" then
+			hooksecurefunc(compartment, method, function() ns:Defer("miniCount", UpdateCount, 0) end)
+		end
+	end
+	UpdateCount()
+
+	-- buttons and menu entries appear as their addons load
+	local function Later()
+		Collect()
+		UpdateCount()
+	end
+	C_Timer.After(1, Later)
+	C_Timer.After(6, Later)
 	ns:RegisterEvent("ADDON_LOADED", function()
-		ns:Defer("miniCollect", Collect, 2)
+		ns:Defer("miniCollect", Later, 2)
 	end)
 end
 
 
 --[[ Layout of the square ]]--
 
--- One block inside one border: on top a bar (tracking, zone, real and game
+-- One block inside one border: on top a bar (day and night, zone, real and game
 -- time, calendar), a divider, then the map with a square button in each corner
--- (mail, day and night, the group finder, addons) and the game's coordinates at
--- the bottom center. The minimap's box (the one Edit Mode shows) is made
+-- (tracking with mail under it, ForeverHub, the group finder, addons) and the
+-- game's coordinates at the bottom center. The minimap's box (the one Edit Mode shows) is made
 -- exactly that size.
 --
 -- The bar and the corner buttons keep one size on screen whatever the map's
 -- size; Edit Mode's "Icon scale" changes them, and the map's pins too.
 
 local ours = {} -- frames of this file, never moved
-local SLOT, EDGE, BAR, BORDER = 28, 2, 30, 5 -- corner button; gap to the border; top bar height; border outside the map
+local SLOT, EDGE, BAR, BORDER = 34, 2, 30, 5 -- corner button; gap to the border; top bar height; border outside the map
 local GRAY = {0.72, 0.72, 0.72}
 
 -- Edit Mode's "Icon scale" of the minimap, when this client has it.
@@ -596,6 +714,44 @@ local function Adopt(frame, home, size, round)
 	Fit(frame)
 end
 
+-- The icon of a minimap button: .Icon, else its first artwork texture.
+local function ButtonIconOf(button)
+	if button.Icon then return button.Icon end
+	for _, region in ipairs({button:GetRegions()}) do
+		if region:GetObjectType() == "Texture" and region:GetDrawLayer() == "ARTWORK" then
+			return region
+		end
+	end
+end
+
+-- A round minimap button of our addons (ForeverGroups, ForeverHub) made square: the
+-- round background goes, the icon takes the common look, and the slot is only drawn
+-- while the button is shown. crop: a square game icon.
+local function SquareButton(button, slot, crop, inset)
+	slot:SetShown(button:IsShown())
+	-- again on each layout: the icon's edge depends on the button's scale
+	button.fmapIcon = button.fmapIcon or ButtonIconOf(button)
+	UniformLook(button, button.fmapIcon, crop, inset)
+	if button.fmapSquare then return end
+	button.fmapSquare = true
+	for _, region in ipairs({button:GetRegions()}) do
+		if region:GetObjectType() == "Texture" and region:GetDrawLayer() == "BACKGROUND" then
+			region:SetAlpha(0)
+		end
+	end
+	local icon = button.fmapIcon
+	if crop and icon then
+		-- a pressed look that changes the crop is undone on release
+		button:HookScript("OnMouseUp", function() icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end)
+	end
+	local function Toggle()
+		slot:SetShown(button:IsShown())
+		ns:Defer("miniAlign", function() MiniMap:Align() end, 0.1) -- mail moves up or down
+	end
+	button:HookScript("OnShow", Toggle)
+	button:HookScript("OnHide", Toggle)
+end
+
 -- The day and night indicator: a nameless frame in the minimap's container.
 local function DayNight()
 	local container = MinimapCluster and MinimapCluster.MinimapContainer
@@ -614,20 +770,7 @@ end
 --[[ Top bar ]]--
 
 local bar, trackingHome, calendarHome, clock
-
--- Names of what is tracked now, for the tooltip.
-local function TrackedNames()
-	local names = {}
-	if C_Minimap and C_Minimap.GetNumTrackingTypes then
-		for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
-			local name, _, active = TrackingInfo(i)
-			if active and name then
-				names[#names + 1] = name
-			end
-		end
-	end
-	return names
-end
+local weatherHome -- the game's day and night indicator sits here, at the left of the bar
 
 -- An icon filling a square button, cropped like the other corner buttons.
 local function ButtonIcon(button, texture)
@@ -639,9 +782,9 @@ local function ButtonIcon(button, texture)
 	return icon
 end
 
--- A square button of the bar, in the look of the corner buttons.
-local function BarButton(onClick, onEnter)
-	local button = CreateFrame("Button", nil, bar, "BackdropTemplate")
+-- A square button of the bar (or of a corner: parent), in the look of the corner buttons.
+local function BarButton(onClick, onEnter, parent)
+	local button = CreateFrame("Button", nil, parent or bar, "BackdropTemplate")
 	SquareStyle(button)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -691,22 +834,20 @@ local function CreateBar()
 	divider:SetPoint("BOTTOMRIGHT")
 	ours[bar] = true
 
-	-- tracking: our menu; the tooltip says what is tracked
-	trackingHome = BarButton(ShowTrackingMenu, function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText(L.MINI_TRACKING)
-		local names = TrackedNames()
-		if #names == 0 then
-			GameTooltip:AddLine(L.MINI_TRACKING_OFF, 0.8, 0.8, 0.8)
-		end
-		for _, name in ipairs(names) do
-			GameTooltip:AddLine(name, 1, 1, 1)
-		end
-		GameTooltip:AddLine(L.MINI_TRACKING_HINT, 0.7, 0.7, 0.7)
-		GameTooltip:Show()
-	end)
-	trackingHome:SetPoint("LEFT", 3, 0)
+	-- tracking, in the top left corner of the map: our menu; the tooltip says what is tracked
+	local onMouseDown, onClick = MenuToggle(ShowTrackingMenu, IsTrackingMenuOpen, CloseTrackingMenu)
+	trackingHome = BarButton(onClick, function(self)
+		ShowTip(self, L.MINI_TRACKING, L.MINI_TRACKING_HINT)
+	end, Minimap)
+	trackingHome:SetScript("OnMouseDown", onMouseDown)
+	trackingHome:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	ButtonIcon(trackingHome, "Interface\\Icons\\INV_Misc_Spyglass_03")
+	ours[trackingHome] = true
+
+	-- the game's day and night indicator, at the left of the bar
+	weatherHome = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+	SquareStyle(weatherHome)
+	weatherHome:SetPoint("LEFT", 3, 0)
 
 	-- calendar: opens the game's calendar
 	calendarHome = BarButton(function()
@@ -758,8 +899,9 @@ local function PlaceBar()
 	bar:SetHeight(BAR)
 
 	local inner = BAR - 4
-	trackingHome:SetSize(inner, inner)
+	weatherHome:SetSize(inner, inner)
 	calendarHome:SetSize(inner, inner)
+	Adopt(DayNight(), weatherHome, 0.92, true)
 	-- the game's tracking and calendar buttons are replaced by ours
 	local replaced = {
 		tracking = blizzard.tracking,
@@ -776,7 +918,7 @@ local function PlaceBar()
 
 	if zone then
 		zone:ClearAllPoints()
-		zone:SetPoint("TOPLEFT", trackingHome, "TOPRIGHT", 4, 2)
+		zone:SetPoint("TOPLEFT", weatherHome, "TOPRIGHT", 4, 2)
 		zone:SetPoint("BOTTOMRIGHT", clock, "BOTTOMLEFT", -6, 0)
 		zone:SetFrameLevel(bar:GetFrameLevel() + 2)
 		if not zone.fmapFaded then
@@ -785,6 +927,13 @@ local function PlaceBar()
 			local text = MinimapZoneText or (zone.GetFontString and zone:GetFontString())
 			if text then
 				text:SetFontObject(GameFontNormal)
+				-- a long name ends in "..." before the clock instead of running under it
+				text:ClearAllPoints()
+				text:SetPoint("LEFT", zone, "LEFT", 0, -1)
+				text:SetPoint("RIGHT", zone, "RIGHT", 0, -1)
+				text:SetJustifyH("LEFT")
+				text:SetWordWrap(false)
+				if text.SetMaxLines then text:SetMaxLines(1) end
 			end
 		end
 	end
@@ -797,10 +946,17 @@ local function PlaceBar()
 	end
 end
 
+-- Size of the square map at 100%: the game's round map is 198, too small for a
+-- square with a bar and corner buttons of their own size.
+local MAP_SIZE = 250
+
 -- The minimap's box hugs the map, the bar and the border.
 local function SizeCluster()
 	local cluster = MinimapCluster
 	if not cluster then return end
+	if abs(Minimap:GetWidth() - MAP_SIZE) > 0.5 or abs(Minimap:GetHeight() - MAP_SIZE) > 0.5 then
+		Minimap:SetSize(MAP_SIZE, MAP_SIZE)
+	end
 	local ratio = Minimap:GetEffectiveScale() / cluster:GetEffectiveScale()
 	local width = (Minimap:GetWidth() + BORDER * 2) * ratio
 	local height = (Minimap:GetHeight() + BORDER * 2 + 1) * ratio + BAR
@@ -814,18 +970,37 @@ end
 local function PlaceCorners()
 	local iconScale = IconScale()
 	slotSize = SLOT * iconScale * BoxToMap()
-	-- mail and the like in the top left corner
+	-- tracking in the top left corner; mail and the like just under it
+	local below = 0
+	if trackingHome then
+		trackingHome:SetSize(slotSize, slotSize)
+		ToCorner(trackingHome, -1, 1)
+		below = slotSize + 2
+	end
 	local indicator = MinimapCluster and MinimapCluster.IndicatorFrame
 	if indicator then
 		local ratio = Minimap:GetEffectiveScale() / indicator:GetEffectiveScale()
 		indicator:ClearAllPoints()
-		indicator:SetPoint("TOPLEFT", Minimap, "TOPLEFT", EDGE * ratio, -EDGE * ratio)
+		indicator:SetPoint("TOPLEFT", Minimap, "TOPLEFT", EDGE * ratio, -(EDGE + below) * ratio)
 		indicator:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
-	Adopt(DayNight(), Slot("dayNight", 1, 1), 0.92, true)
-	Adopt(_G.ForeverGroupsMinimapButton, Slot("groups", -1, -1), 1.25, true)
+	-- ForeverHub's errors in the top right corner
+	local hub = _G.ForeverHubMinimapButton
+	if hub then
+		local slot = Slot("hub", 1, 1)
+		Adopt(hub, slot, 1, true)
+		SquareButton(hub, slot, true)
+	end
+	local groups = _G.ForeverGroupsMinimapButton
+	if groups then
+		local slot = Slot("groups", -1, -1)
+		Adopt(groups, slot, 1, true)
+		-- the eye's art leaves an empty margin: a thinner edge than the others' fills alike
+		SquareButton(groups, slot, false, 1)
+	end
 	if handle then
 		handle:SetSize(slotSize, slotSize)
+		UniformLook(handle, handle.Icon, true)
 		ToCorner(handle, 1, -1)
 		-- the game's addon menu opens from our button (right-click)
 		local compartment = blizzard.compartment
@@ -839,6 +1014,7 @@ local function PlaceCorners()
 	-- the game's coordinates inside the map, at the bottom center
 	local coords = MinimapCluster and MinimapCluster.MinimapContainer and MinimapCluster.MinimapContainer.PlayerCoords
 	if coords then
+		coords:SetScale(0.88) -- a little smaller than the game's
 		local ratio = Minimap:GetEffectiveScale() / coords:GetEffectiveScale()
 		coords:ClearAllPoints()
 		coords:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (EDGE + slotSize / 2 - 5) * ratio)
@@ -923,7 +1099,11 @@ local INDOOR = {300, 240, 180, 120, 80, 50}
 local PIN_SIZE = 18
 
 local pinLayer, updater
-local candidates = {} -- {entry, x, y, continent} with world positions
+local candidates = {} -- {entry, x, y, continent} with world positions; the tables are reused
+local numCandidates = 0
+local builtFor -- zone map the candidates were collected for
+local pinsDirty = true -- a provider changed: collect again even in the same zone
+local worldCache = {} -- mapID -> {[x, y key] = {x, y, continent} or false}; map positions never move
 local pins = {}
 local shown = 0
 local rotate = false
@@ -971,7 +1151,7 @@ end
 
 -- Places the pins around the player. force: redo even if nothing moved.
 function MiniMap:UpdatePins(force)
-	if not pinLayer or #candidates == 0 then return end
+	if not pinLayer or numCandidates == 0 then return end
 	local px, py, _, instance = UnitPosition("player")
 	if not px or issecret(px) or issecret(py) then
 		HidePins(1)
@@ -994,7 +1174,7 @@ function MiniMap:UpdatePins(force)
 	local s, c = sin(facing), cos(facing)
 	local scale = MiniMap.pinScale or ns.db.pinScale
 	local count = 0
-	for i = 1, #candidates do
+	for i = 1, numCandidates do
 		local candidate = candidates[i]
 		if not candidate.continent or not instance or candidate.continent == instance then
 			-- world x grows to the north and world y to the west
@@ -1017,11 +1197,19 @@ function MiniMap:UpdatePins(force)
 					pin.icon = entry.icon
 					ns.SetIcon(pin.Icon, entry.icon)
 				end
-				pin.Icon:SetDesaturated(entry.desaturate and true or false)
+				local desaturated = entry.desaturate and true or false
+				if pin.desaturated ~= desaturated then
+					pin.desaturated = desaturated
+					pin.Icon:SetDesaturated(desaturated)
+				end
 				pin.list[1] = entry
-				pin:SetScale(scale)
+				local pinScale = scale * (entry.miniScale or 1)
+				if pin.scale ~= pinScale then
+					pin.scale = pinScale
+					pin:SetScale(pinScale)
+				end
 				pin:ClearAllPoints()
-				pin:SetPoint("CENTER", Minimap, "CENTER", dx / scale, dy / scale)
+				pin:SetPoint("CENTER", Minimap, "CENTER", dx / pinScale, dy / pinScale)
 				pin:Show()
 				if GameTooltip:IsOwned(pin) then PinEnter(pin) end
 			end
@@ -1044,37 +1232,78 @@ local function ZoneMap()
 	end
 end
 
+-- World position of a map point, worked out once.
+local function WorldPos(mapID, x, y)
+	local byMap = worldCache[mapID]
+	if not byMap then
+		byMap = {}
+		worldCache[mapID] = byMap
+	end
+	local key = floor(x * 100000 + 0.5) * 1000000 + floor(y * 100000 + 0.5)
+	local pos = byMap[key]
+	if pos == nil then
+		vector = vector or CreateVector2D(0, 0)
+		vector:SetXY(x, y)
+		local continent, world = C_Map.GetWorldPosFromMapPos(mapID, vector)
+		pos = world and {world.x, world.y, continent} or false
+		byMap[key] = pos
+	end
+	return pos
+end
+
+local collectProvider, collectMap
+local function AddCandidate(entry)
+	entry.provider = collectProvider
+	entry.wmap = entry.wmap or collectMap
+	entry.wx, entry.wy = entry.wx or entry.x, entry.wy or entry.y
+	local pos = WorldPos(entry.wmap, entry.wx, entry.wy)
+	if pos then
+		numCandidates = numCandidates + 1
+		local candidate = candidates[numCandidates]
+		if not candidate then
+			candidate = {}
+			candidates[numCandidates] = candidate
+		end
+		candidate.entry, candidate.x, candidate.y, candidate.continent = entry, pos[1], pos[2], pos[3]
+	end
+end
+
 local function RebuildPins()
-	wipe(candidates)
 	if not pinLayer then return end
 	local info = ns.db.miniPins and ZoneMap()
+	local mapID = info and info.mapID
+	if not pinsDirty and mapID == builtFor then return end -- only the subzone changed
+	pinsDirty, builtFor = false, mapID
+
+	local before = numCandidates
+	numCandidates = 0
 	if info then
-		vector = vector or CreateVector2D(0, 0)
+		collectMap = mapID
 		for _, provider in ipairs(ns.Pins:GetProviders()) do
 			if provider:IsEnabled() then
-				provider:Collect(info.mapID, info, function(entry)
-					entry.provider = provider
-					entry.wmap = entry.wmap or info.mapID
-					entry.wx, entry.wy = entry.wx or entry.x, entry.wy or entry.y
-					vector:SetXY(entry.wx, entry.wy)
-					local continent, world = C_Map.GetWorldPosFromMapPos(entry.wmap, vector)
-					if world then
-						candidates[#candidates + 1] = {entry = entry, x = world.x, y = world.y, continent = continent}
-					end
-				end)
+				collectProvider = provider
+				provider:Collect(mapID, info, AddCandidate)
 			end
 		end
+		collectProvider = nil
 	end
-	updater:SetShown(#candidates > 0)
-	if #candidates == 0 then
+	for i = numCandidates + 1, before do
+		candidates[i].entry = nil -- let the old entries go
+	end
+	updater:SetShown(numCandidates > 0)
+	if numCandidates == 0 then
 		HidePins(1)
 	else
 		MiniMap:UpdatePins(true)
 	end
 end
 
-function MiniMap:RefreshPins()
+-- dirty false: only the zone may have changed.
+function MiniMap:RefreshPins(dirty)
 	if not pinLayer then return end
+	if dirty ~= false then
+		pinsDirty = true
+	end
 	ns:Defer("miniPins", RebuildPins, 0.5) -- quest log events come in bursts
 end
 
@@ -1102,7 +1331,7 @@ local function SetupPins()
 		end
 	end)
 	for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS"}) do
-		ns:RegisterEvent(event, function() MiniMap:RefreshPins() end)
+		ns:RegisterEvent(event, function() MiniMap:RefreshPins(false) end)
 	end
 	ns:On("PinsDirty", function() MiniMap:RefreshPins() end)
 	MiniMap:RefreshPins()
@@ -1191,6 +1420,8 @@ ns:On("Login", function()
 	local function Align() Run(function() MiniMap:Align() end) end
 	C_Timer.After(1, Align)
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, Align) end)
+	-- the game may give the map back its own size
+	Minimap:HookScript("OnSizeChanged", function() ns:Defer("miniAlign", Align, 0.1) end)
 	if MinimapCluster then
 		MinimapCluster:HookScript("OnSizeChanged", function() ns:Defer("miniAlign", Align, 0.1) end)
 		-- Edit Mode settings of the minimap (size, icon scale, header)

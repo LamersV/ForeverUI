@@ -22,7 +22,7 @@ Mapa leve para o WoW Forever, feito para substituir o MapUtils no dia a dia.
 - **Minimapa** (`Minimap.lua`):
   - quadrado, com a borda das janelas do jogo e tamanho ajustável; a barra da zona da Blizzard fica (ela já colore a zona pelo JxJ);
   - rastreamento, calendário, relógio e menu de addons só aparecem com o mouse em cima, nos lugares de sempre;
-  - os botões de addons ficam numa gaveta (botão de bolsa no canto inferior esquerdo), presos nela mesmo se o addon tentar devolvê-los ao minimapa;
+  - os botões de addons saem do minimapa (ficam escondidos mesmo se o addon tentar devolvê-los); o botão de bolsa no canto inferior direito abre o menu de addons do jogo, com qualquer clique, e mostra quantos addons há nele;
   - zoom com a roda do mouse, que volta ao normal depois de alguns segundos;
   - clique direito abre o menu de rastreamento;
   - os ícones do mapa (entradas, barcos, mestres de voo, NPCs de missão) aparecem por perto, com clique para marcar o destino;
@@ -34,7 +34,8 @@ Mapa leve para o WoW Forever, feito para substituir o MapUtils no dia a dia.
 
 - Os ícones são botões próprios sobre o mapa, sem registrar nada no código do mapa da Blizzard (só ganchos). Assim o mapa não fica "contaminado".
 - Tudo só roda com o mapa aberto: a lista é montada ao trocar de mapa e só reposicionada ao dar zoom.
-- Os dados dos NPCs de missão (cerca de 480 KB) só viram tabelas na primeira vez que são mostrados.
+- Os dados dos NPCs de missão (cerca de 480 KB) só viram tabelas quando os ícones de missão estão ligados e são mostrados pela primeira vez. Com os ícones no minimapa, isso espera 5 segundos depois do login e o fim do combate (o mapa-múndi aberto carrega na hora).
+- O registro de missões é lido por diferença: um objetivo cumprido só redesenha se alguma missão ficou pronta para entregar, e a disponibilidade só é recalculada ao aceitar, entregar ou abandonar missões, subir de nível, mudar perícias, reputação ou magias.
 - As coordenadas do minimapa são calculadas sem criar tabelas a cada atualização.
 - Ícones no minimapa: a lista e as posições no mundo são montadas só ao trocar de zona ou quando as missões mudam. As posições na tela são refeitas no máximo 20 vezes por segundo, e só se você andou, girou ou mudou o zoom.
 - Dados gerados por um script a partir dos arquivos do MapUtils: `Data\Dungeons.lua`, `Data\Piers.lua`, `Data\Names.lua` e `Data\QuestGivers.lua`.

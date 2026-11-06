@@ -8,7 +8,8 @@
 	  ns.questInfo[questID] = {level, minLevel, title, side, category, maxLevel, raceMask,
 	    classMask, allDone, anyDone, noneTaken, notTakenOrDone, {skill, rank},
 	    {faction, minStanding}, {faction, maxStanding}, spell (negative: must not know), inLog}
-	The tables are built the first time givers are shown.
+	The tables are built the first time givers are shown (for the minimap, not before 5 s
+	after login nor in combat). Availability is kept until something that changes it happens.
 --]]
 
 local _, ns = ...
@@ -29,9 +30,44 @@ local SKILL_SPELLS = {[129] = 3273, [164] = 2018, [165] = 2108, [171] = 2259, [1
 
 local player = {}
 local inLog, complete, skills, available = {}, {}, {}, {}
+local giverQuests = {} -- giver -> its available quests (false: none), until the next state change
+local stale = true -- level, skills, reputation or done quests changed: availability is read again
+local logRead = false -- inLog/complete follow the quest log events once read
+
+-- The data is about 480 KB of code: it waits for the login to settle and for the end of combat,
+-- unless the world map asks for it.
+local readyAt = GetTime() + 5
+local loadPending
+
+local function CanLoadNow()
+	if WorldMapFrame and WorldMapFrame:IsShown() then return true end
+	if GetTime() < readyAt then
+		if not loadPending then
+			loadPending = true
+			C_Timer.After(readyAt - GetTime(), function()
+				loadPending = nil
+				Pins:MarkDirty()
+			end)
+		end
+		return false
+	end
+	if InCombatLockdown() then
+		loadPending = loadPending or "combat"
+		return false
+	end
+	return true
+end
+
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	if loadPending == "combat" then
+		loadPending = nil
+		Pins:MarkDirty()
+	end
+end)
 
 local function Load()
 	if GIVERS then return true end
+	if not CanLoadNow() then return false end
 	if ns.LoadQuestData then
 		ns.LoadQuestData()
 	end
@@ -46,36 +82,71 @@ function Quests:IsEnabled()
 end
 
 
---[[ Character state, read once per refresh ]]--
+--[[ Character state, read again only when it changes ]]--
 
 local function IsDone(questID)
 	return C_QuestLog.IsQuestFlaggedCompleted(questID) == true
 end
 
+-- Quest log, read in place. Returns whether anything changed, and whether the set of quests did
+-- (that changes availability; a quest only turning complete does not).
+local seenInLog = {}
+local function ReadLog()
+	local changed, setChanged = false, false
+	wipe(seenInLog)
+	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(index)
+		local questID = info and not info.isHeader and info.questID
+		if questID then
+			seenInLog[questID] = true
+			if not inLog[questID] then
+				inLog[questID] = true
+				setChanged = true
+			end
+			local done = C_QuestLog.IsComplete(questID) and true or nil
+			if complete[questID] ~= done then
+				complete[questID] = done
+				changed = true
+			end
+		end
+	end
+	for questID in pairs(inLog) do
+		if not seenInLog[questID] then
+			inLog[questID] = nil
+			complete[questID] = nil
+			setChanged = true
+		end
+	end
+	logRead = true
+	return changed or setChanged, setChanged
+end
+
+-- Profession names don't change in a session: looked up once.
+local skillByName
+local function SkillByName()
+	if not skillByName then
+		skillByName = {}
+		for skillID, spellID in pairs(SKILL_SPELLS) do
+			local name = C_Spell.GetSpellName(spellID)
+			if name then skillByName[name] = skillID end
+		end
+	end
+	return skillByName
+end
+
+-- Level, side and skills; clears what was worked out from them.
 local function ReadPlayer()
 	player.level = UnitLevel("player")
 	local faction = UnitFactionGroup("player")
 	player.side = faction == "Alliance" and 1 or faction == "Horde" and 2 or 0
-	player.race = select(3, UnitRace("player"))
-	player.class = select(3, UnitClass("player"))
+	player.race = player.race or select(3, UnitRace("player"))
+	player.class = player.class or select(3, UnitClass("player"))
 	local range = GetQuestGreenRange and GetQuestGreenRange("player")
 	if type(range) ~= "number" then
 		local level = player.level
 		range = level <= 5 and 5 or level <= 39 and (math.floor(level / 10) + 5) or (math.floor(level / 5) + 1)
 	end
 	player.green = range
-
-	wipe(inLog)
-	wipe(complete)
-	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
-		local info = C_QuestLog.GetInfo(index)
-		if info and not info.isHeader and info.questID then
-			inLog[info.questID] = true
-			if C_QuestLog.IsComplete(info.questID) then
-				complete[info.questID] = true
-			end
-		end
-	end
 
 	wipe(skills)
 	if GetProfessions and GetProfessionInfo then
@@ -87,11 +158,7 @@ local function ReadPlayer()
 		end
 	end
 	if GetNumSkillLines and GetSkillLineInfo then
-		local byName = {}
-		for skillID, spellID in pairs(SKILL_SPELLS) do
-			local name = C_Spell.GetSpellName(spellID)
-			if name then byName[name] = skillID end
-		end
+		local byName = SkillByName()
 		for index = 1, GetNumSkillLines() do
 			local name, isHeader, _, rank = GetSkillLineInfo(index)
 			local skillID = name and byName[name]
@@ -101,6 +168,19 @@ local function ReadPlayer()
 		end
 	end
 	wipe(available)
+	wipe(giverQuests)
+	stale = false
+end
+
+-- Brings the state up to date before a collect.
+local function Refresh()
+	if not logRead then
+		ReadLog()
+		stale = true
+	end
+	if stale or UnitLevel("player") ~= player.level then
+		ReadPlayer()
+	end
 end
 
 local function HasBit(mask, bit)
@@ -160,6 +240,10 @@ local function IsAvailable(questID, quest, giverSide)
 end
 
 local function AvailableQuests(giver)
+	local cached = giverQuests[giver]
+	if cached ~= nil then
+		return cached or nil
+	end
 	local quests
 	for _, questID in ipairs(giver[3]) do
 		local quest = INFO[questID]
@@ -174,6 +258,7 @@ local function AvailableQuests(giver)
 			quests[#quests + 1] = questID
 		end
 	end
+	giverQuests[giver] = quests or false
 	return quests
 end
 
@@ -212,8 +297,9 @@ local function Sources(mapID)
 end
 
 -- Completed quests whose turn-in the game itself already marks on this map.
+local shown = {}
 local function ShownByGame(mapID)
-	local shown = {}
+	wipe(shown)
 	local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, mapID)
 	if ok and type(quests) == "table" then
 		for _, quest in ipairs(quests) do
@@ -229,7 +315,7 @@ function Quests:Collect(mapID, info, add)
 	if info.mapType < ZONE or not Load() then return end
 	local list = Sources(mapID)
 	if #list == 0 then return end
-	ReadPlayer()
+	Refresh()
 	local shownByGame = ns.db.turnins and ShownByGame(mapID)
 
 	-- turn-ins first: a cluster takes the icon of its first entry
@@ -246,6 +332,7 @@ function Quests:Collect(mapID, info, add)
 							x = left + localX * (right - left), y = top + localY * (bottom - top),
 							wmap = sourceID, wx = localX, wy = localY,
 							icon = turnins and TURNIN or ICON, cluster = true, level = 2,
+							miniScale = 0.8, -- on the minimap, a little smaller than the other pins
 							giver = giver, quests = quests, turnins = turnins,
 						})
 					end
@@ -298,13 +385,28 @@ end
 
 Pins:Register(Quests)
 
+-- The quest log changes often (every objective): only a change in what is in it, or in what is
+-- complete, redraws, and only a change in what is in it reads availability again.
+ns:RegisterEvent("QUEST_LOG_UPDATE", function()
+	if not GIVERS or not logRead then return end
+	local changed, setChanged = ReadLog()
+	if setChanged then
+		stale = true
+	end
+	if changed then
+		Pins:MarkDirty()
+	end
+end)
+
+-- These change what can be taken: availability is read again.
 local function Changed()
 	if GIVERS then
+		stale = true
 		Pins:MarkDirty()
 	end
 end
 
-for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED",
+for _, event in ipairs({"QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED",
 	"PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "LEARNED_SPELL_IN_TAB"}) do
 	ns:RegisterEvent(event, Changed)
 end

@@ -57,16 +57,39 @@ function ns:Fire(message, ...)
 end
 
 -- Runs func after `delay` seconds; repeated calls with the same key restart the wait.
+-- One frame checks the deadlines and is shown only while something waits: no timer per call.
 do
-	local timers = {}
-	function ns:Defer(key, func, delay)
-		if timers[key] then
-			timers[key]:Cancel()
+	local due, funcs, ready = {}, {}, {}
+	local frame = CreateFrame("Frame")
+	frame:Hide()
+	frame:SetScript("OnUpdate", function(self)
+		local now = GetTime()
+		local count = 0
+		for key, time in pairs(due) do
+			if now >= time then
+				count = count + 1
+				ready[count] = key
+			end
 		end
-		timers[key] = C_Timer.NewTimer(delay or 0, function()
-			timers[key] = nil
-			func()
-		end)
+		for i = 1, count do
+			local key = ready[i]
+			ready[i] = nil
+			local func = funcs[key]
+			due[key], funcs[key] = nil, nil
+			local ok, err = pcall(func)
+			if not ok then
+				geterrorhandler()(err)
+			end
+		end
+		if next(due) == nil then
+			self:Hide()
+		end
+	end)
+
+	function ns:Defer(key, func, delay)
+		due[key] = GetTime() + (delay or 0)
+		funcs[key] = func
+		frame:Show()
 	end
 end
 
