@@ -104,6 +104,7 @@ ns.defaults = {
 	turnins = true, -- ...and where completed quests are handed in
 	pinScale = 1,
 	coordsMap = true,
+	zoneLevels = true, -- level range of the zone under the cursor on the world map
 	coordsMinimap = false, -- the game writes them under the minimap
 	fade = true, -- world map fades while moving
 	fadeAlpha = 0.5,

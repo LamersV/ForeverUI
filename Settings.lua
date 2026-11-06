@@ -135,6 +135,7 @@ local function Build(frame)
 
 	y = Header(panel, L.SECTION_MAP, y)
 	Check(panel, L.OPT_FADE, "fade"):SetPoint("TOPLEFT", 16, y)
+	Check(panel, L.OPT_ZONE_LEVELS, "zoneLevels", function() ns.ZoneLevels:Refresh() end):SetPoint("TOPLEFT", 300, y)
 	y = y - 34
 	Slider(panel, L.OPT_FADE_ALPHA, 0.1, 0.9, 0.05, "fadeAlpha", nil, Percent):SetPoint("TOPLEFT", 20, y)
 	y = y - 56

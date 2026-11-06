@@ -23,5 +23,6 @@ Points.lua
 Quests.lua
 Minimap.lua
 Coords.lua
+ZoneLevels.lua
 MapFrame.lua
 Settings.lua

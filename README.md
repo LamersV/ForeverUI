@@ -17,14 +17,17 @@ Mapa leve para o WoW Forever, feito para substituir o MapUtils no dia a dia.
   - mestres de voo; os não descobertos ficam apagados depois que você fala com um mestre de voo daquele continente;
   - NPCs com missões que o personagem pode pegar agora (nível, facção, raça, classe, missões anteriores, profissões e reputação) e onde entregar as concluídas. Ícones próximos se agrupam com um número.
 - **Coordenadas** do jogador e do cursor no mapa-múndi, e do jogador no minimapa.
+- **Nível das zonas** no mapa-múndi: a zona sob o cursor (num continente) ou a zona aberta, com a faixa de nível na cor da dificuldade para o personagem.
 - **Mapa-múndi** transparente enquanto anda (opaco com o mouse em cima). Mover e escalar o mapa: pelo ForeverHub quando o mover dele está ligado; senão, pelo título do mapa e pela escala nas opções.
 
 - **Minimapa** (`Minimap.lua`):
-  - quadrado, com a borda das janelas do jogo e tamanho ajustável; a barra da zona da Blizzard fica (ela já colore a zona pelo JxJ);
-  - rastreamento, calendário, relógio e menu de addons só aparecem com o mouse em cima, nos lugares de sempre;
-  - os botões de addons saem do minimapa (ficam escondidos mesmo se o addon tentar devolvê-los); o botão de bolsa no canto inferior direito abre o menu de addons do jogo, com qualquer clique, e mostra quantos addons há nele;
+  - quadrado, num bloco com a borda das janelas do jogo e tamanho ajustável;
+  - barra no topo: dia e noite, zona (colorida pelo JxJ), hora real e do jogo, calendário;
+  - cantos com botões do mesmo tamanho e visual: rastreamento (com o correio embaixo), ForeverHub, ForeverGroups e o menu de addons do jogo, que mostra quantos addons há nele;
+  - os botões de addons saem do minimapa e ficam no menu de addons (escondidos mesmo se o addon tentar devolvê-los);
+  - menu de rastreamento sem opções que não existem no Forever nem nomes repetidos; clicar no botão com o menu aberto fecha;
   - zoom com a roda do mouse, que volta ao normal depois de alguns segundos;
-  - clique direito abre o menu de rastreamento;
+  - clique direito no mapa também abre o menu de rastreamento;
   - os ícones do mapa (entradas, barcos, mestres de voo, NPCs de missão) aparecem por perto, com clique para marcar o destino;
   - quem deu ping aparece com o nome.
 
