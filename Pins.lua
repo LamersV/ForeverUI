@@ -240,12 +240,7 @@ end
 
 -- Rings the pin(s) holding the current waypoint.
 function Pins:UpdateWaypoint()
-	local point = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint()
-	local wmap, wx, wy
-	if point and point.position then
-		wmap = point.uiMapID
-		wx, wy = point.position:GetXY()
-	end
+	local wmap, wx, wy = ns:GetWaypoint()
 	for i = 1, shownCount do
 		local pin = pins[i]
 		local tracked = false

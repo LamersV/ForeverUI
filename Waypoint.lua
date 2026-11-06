@@ -31,11 +31,26 @@ function ns:ClearWaypoint()
 	end
 end
 
-function ns:IsWaypoint(mapID, x, y)
-	if not (C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()) then return false end
+-- The current waypoint as mapID, x, y (0-1), or nil. The position can come as a
+-- vector with GetXY or, in this client, as a plain {x, y} table without methods.
+function ns:GetWaypoint()
+	if not (C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()) then return nil end
 	local point = C_Map.GetUserWaypoint()
-	if not (point and point.position and point.uiMapID == mapID) then return false end
-	local px, py = point.position:GetXY()
+	local position = point and point.position
+	if not (position and point.uiMapID) then return nil end
+	local x, y
+	if type(position.GetXY) == "function" then
+		x, y = position:GetXY()
+	else
+		x, y = position.x, position.y
+	end
+	if type(x) ~= "number" or type(y) ~= "number" then return nil end
+	return point.uiMapID, x, y
+end
+
+function ns:IsWaypoint(mapID, x, y)
+	local wmap, px, py = self:GetWaypoint()
+	if wmap ~= mapID then return false end
 	return math.abs(px - x) < TOLERANCE and math.abs(py - y) < TOLERANCE
 end
 
