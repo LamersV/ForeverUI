@@ -407,6 +407,20 @@ local function Changed()
 end
 
 for _, event in ipairs({"QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED",
-	"PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "LEARNED_SPELL_IN_TAB"}) do
+	"PLAYER_LEVEL_UP", "LEARNED_SPELL_IN_TAB"}) do
 	ns:RegisterEvent(event, Changed)
 end
+
+-- Weapon skills go up every few hits and reputation with every kill in some zones, while only
+-- a few quests depend on them: their effect is read at most once every 10 seconds.
+local throttled = false
+local function ChangedLater()
+	if throttled then return end
+	throttled = true
+	C_Timer.After(10, function()
+		throttled = false
+		Changed()
+	end)
+end
+ns:RegisterEvent("SKILL_LINES_CHANGED", ChangedLater)
+ns:RegisterEvent("UPDATE_FACTION", ChangedLater)

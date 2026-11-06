@@ -18,22 +18,36 @@ local bar, text
 local elapsed = 0
 local lastText
 
+-- Positions in tenths of a percent, as shown: the line is rebuilt only when one changes.
+local lastKey
+local function Tenth(value)
+	return value and math.floor(value * 1000 + 0.5) or -1
+end
+
 local function MapLine()
 	local mapID = WorldMapFrame:GetMapID()
-	local player
 	local px, py = ns.PlayerPosition(mapID)
+	local cx, cy
+	local scroll = WorldMapFrame.ScrollContainer
+	if scroll and scroll:IsMouseOver() and scroll.GetNormalizedCursorPosition then
+		cx, cy = scroll:GetNormalizedCursorPosition()
+		if not (cx and cx >= 0 and cx <= 1 and cy and cy >= 0 and cy <= 1) then
+			cx, cy = nil, nil
+		end
+	end
+	local key = ((Tenth(px) * 1001 + Tenth(py)) * 1001 + Tenth(cx)) * 1001 + Tenth(cy)
+	if key == lastKey then return lastText end
+	lastKey = key
+
+	local player
 	if px then
 		player = format("%s |cffffffff%.1f, %.1f|r", L.PLAYER, px * 100, py * 100)
 	else
 		player = L.PLAYER .. " |cff999999--|r"
 	end
 
-	local scroll = WorldMapFrame.ScrollContainer
-	if scroll and scroll:IsMouseOver() and scroll.GetNormalizedCursorPosition then
-		local cx, cy = scroll:GetNormalizedCursorPosition()
-		if cx and cx >= 0 and cx <= 1 and cy >= 0 and cy <= 1 then
-			return format("%s     %s |cffffffff%.1f, %.1f|r", player, L.CURSOR, cx * 100, cy * 100)
-		end
+	if cx then
+		return format("%s     %s |cffffffff%.1f, %.1f|r", player, L.CURSOR, cx * 100, cy * 100)
 	end
 	return player
 end

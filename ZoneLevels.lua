@@ -59,7 +59,9 @@ local bar, text
 local elapsed, lastKey = 0, nil
 
 -- The game's range when it has one, else the table's.
-local function Levels(mapID)
+local levelCache = {} -- mapID -> {low, high} or false: a map's range never changes
+
+local function ReadLevels(mapID)
 	if C_Map.GetMapLevels then
 		local ok, low, high = pcall(C_Map.GetMapLevels, mapID)
 		if ok and type(low) == "number" and low > 0 then
@@ -72,22 +74,45 @@ local function Levels(mapID)
 	end
 end
 
+local function Levels(mapID)
+	local cached = levelCache[mapID]
+	if cached == nil then
+		local low, high = ReadLevels(mapID)
+		cached = low and {low, high} or false
+		levelCache[mapID] = cached
+	end
+	if cached then
+		return cached[1], cached[2]
+	end
+end
+
 -- The zone under the cursor when it is a different map (a continent shows its zones),
 -- else the map being shown.
+-- The last answer, kept while the cursor stays on the same spot of the same map.
+local lastMap, lastX, lastY, lastID, lastName
+
 local function Target()
 	local mapID = WorldMapFrame:GetMapID()
 	if not mapID then return end
+	local x, y
 	local scroll = WorldMapFrame.ScrollContainer
 	if scroll and scroll:IsMouseOver() and scroll.GetNormalizedCursorPosition then
-		local x, y = scroll:GetNormalizedCursorPosition()
-		if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-			local info = C_Map.GetMapInfoAtPosition(mapID, x, y)
-			if info and info.mapID and info.mapID ~= mapID and Levels(info.mapID) then
-				return info.mapID, info.name
-			end
+		x, y = scroll:GetNormalizedCursorPosition()
+		-- a hundredth of the map is far below any zone's size
+		x, y = x and math.floor(x * 100), y and math.floor(y * 100)
+	end
+	if mapID == lastMap and x == lastX and y == lastY then
+		return lastID, lastName
+	end
+	lastMap, lastX, lastY = mapID, x, y
+	lastID, lastName = mapID, ns.MapName(mapID)
+	if x and x >= 0 and x <= 100 and y >= 0 and y <= 100 then
+		local info = C_Map.GetMapInfoAtPosition(mapID, x / 100, y / 100)
+		if info and info.mapID and info.mapID ~= mapID and Levels(info.mapID) then
+			lastID, lastName = info.mapID, info.name
 		end
 	end
-	return mapID, ns.MapName(mapID)
+	return lastID, lastName
 end
 
 local function Update()
