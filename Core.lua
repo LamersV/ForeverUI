@@ -280,6 +280,8 @@ SlashCmdList.FOREVERMAP = function(msg)
 		Way(rest)
 	elseif cmd == "quadros" or cmd == "frames" then
 		ns.Minimap.Dump()
+	elseif cmd == "brilho" then
+		ns.Minimap.BlobTest(rest)
 	elseif cmd == "" or cmd == "config" or cmd == "options" then
 		ns:OpenSettings()
 	else

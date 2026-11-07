@@ -178,6 +178,13 @@ local function ApplyShape()
 	Minimap:SetMaskTexture("Interface\\Buttons\\WHITE8X8")
 	-- read by minimap button libraries to place their buttons
 	function GetMinimapShape() return "SQUARE" end
+	-- quest/archaeology/task areas draw a checkered ring at the round map's
+	-- radius; the round border hides it, a square map shows it as an arc
+	for _, kind in ipairs({"Quest", "Arch", "Task"}) do
+		local scalar, alpha = Minimap["Set" .. kind .. "BlobRingScalar"], Minimap["Set" .. kind .. "BlobRingAlpha"]
+		if scalar then scalar(Minimap, 0) end
+		if alpha then alpha(Minimap, 0) end
+	end
 	-- the round ring and compass do not fit a square; the zone bar on top stays
 	for _, key in ipairs({"compass", "border", "north"}) do
 		FadeTextures(blizzard[key])
@@ -1034,6 +1041,33 @@ function MiniMap:Align()
 	SizeCluster()
 	PlaceBar()
 	PlaceCorners()
+end
+
+
+--[[ /fmap brilho: try the look of the quest areas (temporary, to pick values) ]]--
+
+-- /fmap brilho <border alpha> <fill alpha> [mapa]
+-- "mapa" swaps in the world map's blob textures, whose glow is wider.
+function MiniMap.BlobTest(args)
+	local border, fill, swap = args:match("^(%S*)%s*(%S*)%s*(%S*)")
+	border, fill = tonumber(border), tonumber(fill)
+	local done = {}
+	for _, kind in ipairs({"Quest", "Task"}) do
+		local function Call(what, ...)
+			local fn = Minimap["Set" .. kind .. "Blob" .. what]
+			if fn then
+				local ok, err = pcall(fn, Minimap, ...)
+				done[#done + 1] = kind .. what .. (ok and "" or (" ERRO: " .. tostring(err)))
+			end
+		end
+		if border then Call("OutsideAlpha", border) end
+		if fill then Call("InsideAlpha", fill) end
+		if swap == "mapa" then
+			Call("OutsideTexture", "Interface\\WorldMap\\UI-QuestBlob-Outside")
+			Call("InsideTexture", "Interface\\WorldMap\\UI-QuestBlob-Inside")
+		end
+	end
+	ns:Print(#done > 0 and table.concat(done, ", ") or "uso: /fmap brilho <borda 0-1> <preench 0-1> [mapa]")
 end
 
 
