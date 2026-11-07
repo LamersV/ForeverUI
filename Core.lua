@@ -102,6 +102,10 @@ ns.defaults = {
 	flights = true, -- flight masters
 	quests = true, -- quest givers with quests for the character
 	turnins = true, -- ...and where completed quests are handed in
+	rares = true, -- rares seen nearby (alive or dead)
+	raresAlert = true, -- warning on screen when one is seen alive
+	raresSound = true,
+	rareSeen = {}, -- npcID -> sighting (Rares.lua), shared by the account's characters
 	pinScale = 1,
 	coordsMap = true,
 	zoneLevels = true, -- level range of the zone under the cursor on the world map
@@ -278,6 +282,8 @@ SlashCmdList.FOREVERMAP = function(msg)
 	cmd = cmd:lower()
 	if cmd == "way" then
 		Way(rest)
+	elseif cmd == "raros" or cmd == "rares" then
+		ns.Rares:Report(rest)
 	elseif cmd == "quadros" or cmd == "frames" then
 		ns.Minimap.Dump()
 	elseif cmd == "brilho" then

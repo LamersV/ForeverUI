@@ -268,6 +268,13 @@ local function BuildWorldMap(p)
 	}, Pins)
 	p:Slider(L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, "pinScale", function() ns.Pins:Layout() end, Percent)
 
+	p:Header(L.SEC_RARES)
+	p:Note(L.RARES_DESC)
+	local rares = p:Check(L.OPT_RARES, "rares", {tip = L.OPT_RARES_TIP, after = function() ns.Rares:Apply() end})
+	p:Check(L.OPT_RARES_ALERT, "raresAlert", {parent = rares})
+	p:Check(L.OPT_RARES_SOUND, "raresSound", {parent = rares})
+	p:Button(L.RARES_CLEAR, 200, function() ns.Rares:Clear() end, {parent = rares})
+
 	p:Header(L.SEC_INFO)
 	p:Check(L.OPT_COORDS_MAP, "coordsMap", {after = function() ns.Coords:Refresh() end})
 	p:Check(L.OPT_ZONE_LEVELS, "zoneLevels", {after = function() ns.ZoneLevels:Refresh() end})

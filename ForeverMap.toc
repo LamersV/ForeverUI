@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: |cff4fc3f7Forever|rMap
-## Notes: Light world map helper: dungeon entrances, boats, flight masters and quest givers as waypoint pins, coordinates and a fading map.
-## Notes-ptBR: Mapa leve: entradas de masmorras, barcos, mestres de voo e NPCs de missão como destinos clicáveis, coordenadas e mapa que fica transparente ao andar.
+## Notes: Light world map helper: dungeon entrances, boats, flight masters, quest givers and rares seen as waypoint pins, coordinates and a fading map.
+## Notes-ptBR: Mapa leve: entradas de masmorras, barcos, mestres de voo, NPCs de missão e raros vistos como destinos clicáveis, coordenadas e mapa que fica transparente ao andar.
 ## Author: Lamers
 ## Version: 1.0.0
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
@@ -20,6 +20,7 @@ Data\QuestGivers.lua
 Waypoint.lua
 Pins.lua
 Points.lua
+Rares.lua
 Quests.lua
 Minimap.lua
 Coords.lua
