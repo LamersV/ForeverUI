@@ -406,13 +406,17 @@ function Quests:Collect(mapID, info, add)
 				if icon then
 					for _, coord in ipairs(giver[2]) do
 						local localX, localY = math.floor(coord / 1000) / 1000, (coord % 1000) / 1000
-						add({
-							x = left + localX * (right - left), y = top + localY * (bottom - top),
-							wmap = sourceID, wx = localX, wy = localY,
-							icon = icon, ring = pass ~= 3,
-							cluster = true, level = pass == 3 and 1 or 2,
-							giver = giver, quests = quests, turnins = turnins, pending = pending,
-						})
+						local x, y = left + localX * (right - left), top + localY * (bottom - top)
+						-- a child map can reach past the shown one: only what falls on it (as MapUtils)
+						if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+							add({
+								x = x, y = y,
+								wmap = sourceID, wx = localX, wy = localY,
+								icon = icon, ring = pass ~= 3,
+								cluster = true, level = pass == 3 and 1 or 2,
+								giver = giver, quests = quests, turnins = turnins, pending = pending,
+							})
+						end
 					end
 				end
 			end

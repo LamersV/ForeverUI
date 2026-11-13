@@ -211,6 +211,10 @@ local function MapRect(mapID)
 	return rect or nil
 end
 
+-- {left x, top y, width, height, continent} in world yards (world x grows to the north,
+-- world y to the west: a map's x runs along the world's y).
+ns.MapRect = MapRect
+
 -- Player position on a map (0-1), or nil (instances, other continent, hidden).
 function ns.PlayerPosition(mapID)
 	if not mapID then return end
@@ -227,15 +231,42 @@ end
 -- Where a child map sits on an ancestor map: left, right, top, bottom (0-1).
 local childRects = {}
 
+local function RectOnMap(childID, mapID)
+	local ok, left, right, top, bottom = pcall(C_Map.GetMapRectOnMap, childID, mapID)
+	if ok and left and right and top and bottom and right > left and bottom > top then
+		return left, right, top, bottom
+	end
+end
+
+-- The game's rectangle, or (when it has none for that pair, as MapUtils does) the child's
+-- rectangle on each parent in turn up to the ancestor.
+local function ProjectRect(childID, mapID)
+	local left, right, top, bottom = 0, 1, 0, 1
+	local visited = {}
+	while childID ~= mapID do
+		if visited[childID] then return end
+		visited[childID] = true
+		local minX, maxX, minY, maxY = RectOnMap(childID, mapID)
+		local nextID = mapID
+		if not minX then
+			local info = C_Map.GetMapInfo(childID)
+			nextID = info and info.parentMapID
+			if not nextID or nextID == 0 then return end
+			minX, maxX, minY, maxY = RectOnMap(childID, nextID)
+			if not minX then return end
+		end
+		left, right = minX + left * (maxX - minX), minX + right * (maxX - minX)
+		top, bottom = minY + top * (maxY - minY), minY + bottom * (maxY - minY)
+		childID = nextID
+	end
+	return {left, right, top, bottom}
+end
+
 function ns.ChildRect(childID, mapID)
 	local key = childID * 100000 + mapID
 	local rect = childRects[key]
 	if rect == nil then
-		rect = false
-		local ok, left, right, top, bottom = pcall(C_Map.GetMapRectOnMap, childID, mapID)
-		if ok and left and right and top and bottom and right > left and bottom > top then
-			rect = {left, right, top, bottom}
-		end
+		rect = ProjectRect(childID, mapID) or false
 		childRects[key] = rect
 	end
 	return rect or nil

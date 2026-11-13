@@ -186,7 +186,7 @@ end
 -- Boats can be listed as taxi nodes too: those next to a pier are left to the pier.
 local function NearPier(mapID, x, y)
 	for _, pier in ipairs(ns.piers[mapID] or {}) do
-		if math.abs(pier.x - x) < 0.05 and math.abs(pier.y - y) < 0.05 then
+		if math.abs(pier.x - x) < 0.1 and math.abs(pier.y - y) < 0.1 then -- (MapUtils' distance)
 			return true
 		end
 	end

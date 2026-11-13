@@ -62,10 +62,17 @@ ns.dungeons = {
 		{n = "Dire Maul (East)", x = 0.648, y = 0.302, min = 56, max = 60},
 	},
 	[1445] = {
+		{n = "Alcaz Prison", x = 0.75, y = 0.147, min = 48, max = 53},
 		{n = "Onyxia's Lair", x = 0.526, y = 0.768, min = 60, max = 60, e = "raid"},
 	},
 	[1446] = {
 		{n = "Zul'Farrak", x = 0.387, y = 0.2, min = 44, max = 54},
+	},
+	[1447] = {
+		{n = "Blackmaw Hold", x = 0.386, y = 0.332, min = 55, max = 60},
+	},
+	[1449] = {
+		{n = "Shaper's Terrace", x = 0.481, y = 0.061, min = 58, max = 60},
 	},
 	[1451] = {
 		{n = "Ahn'Qiraj", x = 0.286, y = 0.924, min = 60, max = 60, e = "raid", c = {"Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj"}},
@@ -82,5 +89,8 @@ ns.dungeons = {
 	},
 	[1458] = {
 		{n = "Ruins of Lordaeron", x = 0.722, y = 0.1147, min = 11, max = 24, lfg = 3272},
+	},
+	[2548] = {
+		{n = "Krol'dok Stronghold", x = 0.485, y = 0.261, min = 40, max = 45},
 	},
 }
