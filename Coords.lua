@@ -60,16 +60,17 @@ local function OnUpdate(_, delta)
 	if line ~= lastText then
 		lastText = line
 		text:SetText(line)
+		bar:SetWidth(text:GetStringWidth() + 24)
 	end
 end
 
 local function CreateMapBar()
 	local scroll = WorldMapFrame.ScrollContainer
 	if not scroll then return end
+	-- as wide as its text, in the middle: the corners keep the game's own buttons and coordinates
 	bar = CreateFrame("Frame", nil, scroll)
-	bar:SetPoint("BOTTOMLEFT")
-	bar:SetPoint("BOTTOMRIGHT")
-	bar:SetHeight(20)
+	bar:SetPoint("BOTTOM")
+	bar:SetSize(200, 20)
 	bar:SetFrameLevel(scroll:GetFrameLevel() + 500)
 	local background = bar:CreateTexture(nil, "BACKGROUND")
 	background:SetAllPoints()
@@ -124,6 +125,9 @@ function Coords:Refresh()
 	if ns.db.coordsMap and not bar then
 		CreateMapBar()
 	end
+	if ns.ZoneLevels and ns.ZoneLevels.Place then
+		ns.ZoneLevels:Place() -- the zone's levels sit just above this bar, or in its place
+	end
 	if bar then
 		bar:SetShown(ns.db.coordsMap)
 	end
@@ -159,6 +163,12 @@ ns:On("Login", function()
 	if not ns.db.coordsMinimapChecked then
 		ns.db.coordsMinimapChecked = true
 		ns.db.coordsMinimap = false
+	end
+	-- the same on the world map: the game writes the player's and the cursor's coordinates in
+	-- its bottom left corner. Turned off once; the option turns them back on.
+	if not ns.db.coordsMapChecked then
+		ns.db.coordsMapChecked = true
+		ns.db.coordsMap = false
 	end
 	Coords:Refresh()
 	for _, event in ipairs({"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do

@@ -150,13 +150,20 @@ local function Create()
 
 	bar = CreateFrame("Frame", nil, holder)
 	bar:SetHeight(20)
-	bar:SetPoint("BOTTOM", holder, "BOTTOM", 0, 22) -- just above the coordinates
+	ZoneLevels:Place()
 	local background = bar:CreateTexture(nil, "BACKGROUND")
 	background:SetAllPoints()
 	background:SetColorTexture(0, 0, 0, 0.55)
 	text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	text:SetPoint("CENTER")
 	bar:Hide()
+end
+
+-- Just above the coordinates when they are on, at the map's bottom edge when not.
+function ZoneLevels:Place()
+	if not bar then return end
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOM", self.holder, "BOTTOM", 0, ns.db.coordsMap and 22 or 2)
 end
 
 function ZoneLevels:Refresh()

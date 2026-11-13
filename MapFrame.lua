@@ -3,6 +3,7 @@
 
 	  * fades while the character moves (opaque again under the mouse)
 	  * the windowed map can be dragged by its title and scaled
+	  (zoom, follow and the resize grip: MapZoom.lua)
 
 	ForeverHub already moves and scales Blizzard windows, the map included; while
 	its mover is on, dragging and scaling are left to it so both never fight.
@@ -61,6 +62,14 @@ end
 
 local handle
 
+-- Remembers where the windowed map is (after a drag, or a resize that pinned its top left).
+function MapFrame:SavePosition()
+	local point, _, relPoint, x, y = WorldMapFrame:GetPoint(1)
+	if type(point) == "string" and type(relPoint) == "string" and type(x) == "number" and type(y) == "number" then
+		ns.db.position = {point, relPoint, x, y}
+	end
+end
+
 local function ApplyPlacement()
 	if MapFrame:HubMovesMap() or Maximized() then return end
 	WorldMapFrame:SetScale(ns.db.scale)
@@ -92,10 +101,7 @@ local function SetupMove()
 	handle:SetScript("OnDragStop", function()
 		WorldMapFrame:StopMovingOrSizing()
 		WorldMapFrame:SetUserPlaced(false)
-		local point, _, relPoint, x, y = WorldMapFrame:GetPoint(1)
-		if type(point) == "string" and type(relPoint) == "string" and type(x) == "number" and type(y) == "number" then
-			ns.db.position = {point, relPoint, x, y}
-		end
+		MapFrame:SavePosition()
 	end)
 	handle:SetScript("OnEnter", function(self)
 		if MapFrame:HubMovesMap() or Maximized() then return end

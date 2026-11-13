@@ -275,6 +275,19 @@ local function BuildWorldMap(p)
 	p:Check(L.OPT_RARES_SOUND, "raresSound", {parent = rares})
 	p:Button(L.RARES_CLEAR, 200, function() ns.Rares:Clear() end, {parent = rares})
 
+	p:Header(L.MARKERS)
+	p:Note(L.MARKERS_DESC)
+	local markers = p:Check(L.OPT_MARKERS, "markersShown", {after = function()
+		ns.Pins:MarkDirty()
+		ns.MapZoom:Apply()
+	end})
+	local clear
+	clear = p:Button(L.MARKERS_CLEAR:format(ns.Markers:Count()), 240, function()
+		ns.Markers:RemoveAll()
+		clear:SetText(L.MARKERS_CLEAR:format(0))
+	end, {parent = markers})
+	clear:HookScript("OnShow", function(self) self:SetText(L.MARKERS_CLEAR:format(ns.Markers:Count())) end)
+
 	p:Header(L.SEC_INFO)
 	p:Check(L.OPT_COORDS_MAP, "coordsMap", {after = function() ns.Coords:Refresh() end})
 	p:Check(L.OPT_ZONE_LEVELS, "zoneLevels", {after = function() ns.ZoneLevels:Refresh() end})
@@ -291,6 +304,20 @@ local function BuildWorldMap(p)
 		p:Button(L.RESET_MAP, 200, function() ns.MapFrame:ResetPosition() end, {column = 2})
 		p:Space(20) -- the slider is taller than the button
 	end
+
+	p:Header(L.SEC_MAP_ZOOM)
+	if ns.MapZoom:IsBlocked() then
+		p:Note(L.MAP_ZOOM_OPENMAP)
+		return
+	end
+	local function Apply() ns.MapZoom:Apply() end
+	local zoom = p:Check(L.OPT_MAP_ZOOM, "mapZoom", {tip = L.OPT_MAP_ZOOM_TIP, after = Apply})
+	p:Slider(L.OPT_MAP_MAX_ZOOM, 2, 8, 1, "mapMaxZoom", Apply, function(value) return ("%dx"):format(value) end,
+		{parent = zoom})
+	p:Check(L.OPT_MAP_BUTTONS, "mapButtons", {parent = zoom, after = Apply})
+	p:Check(L.OPT_MAP_FOLLOW, "mapFollow", {parent = zoom, tip = L.OPT_MAP_FOLLOW_TIP})
+	local resize = p:Check(L.OPT_MAP_RESIZE, "mapResize", {tip = L.OPT_MAP_RESIZE_TIP, after = Apply})
+	p:Button(L.RESET_MAP_SIZE, 200, function() ns.MapZoom:ResetSize() end, {parent = resize})
 end
 
 local function BuildMinimap(p)

@@ -113,6 +113,15 @@ ns.defaults = {
 	fade = true, -- world map fades while moving
 	fadeAlpha = 0.5,
 	scale = 1, -- windowed world map (when ForeverHub does not move it)
+	mapZoom = true, -- wheel zoom and drag on the world map (MapZoom.lua)
+	mapMaxZoom = 4, -- times the whole map
+	mapButtons = true, -- zoom in, zoom out and center buttons
+	mapFollow = true, -- zoomed in, the view follows the character
+	mapResize = true, -- grip in the window's bottom right corner
+	mapExtraW = 0, -- what the grip added to the game's own size
+	mapExtraH = 0,
+	markersShown = true, -- markers of your own (Markers.lua)
+	markers = {}, -- {m = mapID, x, y, i = icon number, n = name}, shared by the account's characters
 	-- minimap
 	miniSquare = true,
 	miniScale = 1,
@@ -286,6 +295,8 @@ SlashCmdList.FOREVERMAP = function(msg)
 		ns.Rares:Report(rest)
 	elseif cmd == "quadros" or cmd == "frames" then
 		ns.Minimap.Dump()
+	elseif cmd == "botoes" or cmd == "buttons" then
+		ns.MapZoom:DumpButtons()
 	elseif cmd == "brilho" then
 		ns.Minimap.BlobTest(rest)
 	elseif cmd == "" or cmd == "config" or cmd == "options" then

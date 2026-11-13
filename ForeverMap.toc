@@ -26,4 +26,5 @@ Minimap.lua
 Coords.lua
 ZoneLevels.lua
 MapFrame.lua
+MapZoom.lua
 Settings.lua
