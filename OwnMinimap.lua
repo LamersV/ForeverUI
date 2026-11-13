@@ -240,6 +240,7 @@ local function ShowRipple(x, y)
 	ripple:ClearAllPoints()
 	ripple:SetPoint("CENTER", view, "CENTER", x * Minimap:GetWidth(), y * Minimap:GetHeight())
 	ripple.Grow:Stop()
+	ripple.Grow.waves = 1
 	ripple:Show()
 	ripple.Grow:Play()
 end
@@ -346,13 +347,14 @@ local function Create()
 	fade:SetToAlpha(0)
 	fade:SetDuration(0.8)
 	fade:SetStartDelay(0.4)
-	ripple.Grow:SetLoopingType("REPEAT")
-	ripple.Grow:SetScript("OnLoop", function(self)
-		self.loops = (self.loops or 0) + 1
-		if self.loops >= 3 then
-			self.loops = 0
-			self:Stop()
+	-- three waves, played one after the other (no looping calls: their names vary by client)
+	ripple.Grow:SetScript("OnFinished", function(self)
+		self.waves = (self.waves or 1) + 1
+		if self.waves > 3 then
+			self.waves = 1
 			ripple:Hide()
+		else
+			self:Play()
 		end
 	end)
 
