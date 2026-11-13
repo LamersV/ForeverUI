@@ -395,7 +395,7 @@ function OwnMap:Center(switched)
 	local x, y = ns.PlayerPosition(mapID)
 	if not x then
 		local best = not switched and C_Map.GetBestMapForUnit("player")
-		if not best or best == mapID then return end
+		if not best or best == mapID or not ns.CanChangeMap() then return end
 		map:SetMapID(best)
 		C_Timer.After(0, function() OwnMap:Center(true) end)
 		return
@@ -415,7 +415,7 @@ local function Click()
 		return
 	end
 	local info = C_Map.GetMapInfoAtPosition(mapID, x, y)
-	if info and info.mapID and info.mapID ~= mapID then
+	if info and info.mapID and info.mapID ~= mapID and ns.CanChangeMap() then
 		map:SetMapID(info.mapID)
 	end
 end
@@ -433,7 +433,7 @@ local function OnMouseUp(_, button)
 		drag = nil
 		if held and not held.moved then Click() end
 	elseif button == "RightButton" then
-		if map.NavigateToParentMap then map:NavigateToParentMap() end
+		if map.NavigateToParentMap and ns.CanChangeMap() then map:NavigateToParentMap() end
 	end
 end
 

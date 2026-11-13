@@ -331,6 +331,20 @@ function ns.ChildRect(childID, mapID)
 	return rect or nil
 end
 
+-- Whether our code may change the game's map now. Changing it makes the game take pins for
+-- the new map, and in combat it blocks the protected calls that makes when they come from an
+-- addon (ADDON_ACTION_BLOCKED, "SetPassThroughButtons"): not in combat, with a note instead
+-- (the map's own navigation bar still works).
+local combatNote = 0
+function ns.CanChangeMap()
+	if not InCombatLockdown() then return true end
+	if GetTime() - combatNote > 5 then
+		combatNote = GetTime()
+		ns:Print(ns.L.MAP_COMBAT)
+	end
+	return false
+end
+
 -- The quest the game tracks (its super tracking), or nil.
 function ns.SuperTrackedQuest()
 	local questID = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()

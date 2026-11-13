@@ -157,7 +157,7 @@ function Piers:OnClick(_, button, entry)
 	if button ~= "RightButton" then return end
 	local route = entry.item.r[1]
 	if route and route.m then
-		WorldMapFrame:SetMapID(route.m)
+		if ns.CanChangeMap() then WorldMapFrame:SetMapID(route.m) end
 		return true
 	end
 end

@@ -52,8 +52,10 @@ end
 
 -- After the game builds the levels of a map: more of them, past its deepest, up to the
 -- maximum zoom (times the whole map). The game's table is extended in place.
+-- (not while our own map is on: it zooms itself, and the game reads this table as it takes
+-- pins for a map, which our entries would mark as an addon's: blocked in combat)
 local function ExtendZoom(self)
-	if not ZoomOn() then return end
+	if not ZoomOn() or Own() then return end
 	local levels = self.zoomLevels
 	local count = type(levels) == "table" and #levels or 0
 	if count == 0 then return end
@@ -205,7 +207,7 @@ function MapZoom:Center(switched)
 	local x, y = PlayerHere()
 	if not x then
 		local mapID = not switched and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-		if not mapID or mapID == map:GetMapID() then return end
+		if not mapID or mapID == map:GetMapID() or not ns.CanChangeMap() then return end
 		map:SetMapID(mapID)
 		-- the new map builds its zoom levels as it shows: centered on the next frame
 		C_Timer.After(0, function() MapZoom:Center(true) end)

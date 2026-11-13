@@ -414,9 +414,24 @@ ns:On("Login", function()
 end)
 
 -- Opens the options, on a page when given ("map" or "minimap").
+-- The game's options window cannot be opened by an addon in combat: then it opens when the
+-- fight is over.
+local waitingPage
 function ns:OpenSettings(page)
+	if InCombatLockdown() then
+		if waitingPage == nil then ns:Print(L.SETTINGS_COMBAT) end
+		waitingPage = page or false
+		return
+	end
 	local target = page and pages[page] or category
 	if target and Settings.OpenToCategory then
 		Settings.OpenToCategory(target:GetID())
 	end
 end
+
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	if waitingPage == nil then return end
+	local page = waitingPage or nil
+	waitingPage = nil
+	ns:OpenSettings(page)
+end)

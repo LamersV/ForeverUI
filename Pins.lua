@@ -158,7 +158,7 @@ local function OnClick(pin, button)
 	if not entry then return end
 	if entry.provider.OnClick and entry.provider:OnClick(pin, button, entry) then return end
 	if button == "RightButton" then
-		if WorldMapFrame.NavigateToParentMap then
+		if WorldMapFrame.NavigateToParentMap and ns.CanChangeMap() then
 			WorldMapFrame:NavigateToParentMap()
 		end
 		return
