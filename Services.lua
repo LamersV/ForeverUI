@@ -26,6 +26,102 @@ local LABELS = {
 }
 
 local parsed = {} -- uiMapID -> {{kind, x, y, faction, npc, class}, ...}
+local issecret = ns.issecret
+
+
+--[[ Names in the game's language ]]--
+
+-- The data has English names only. The server tells the client an NPC's name and title
+-- (as on its tooltip) when asked through a creature link; the answer is kept in
+-- ForeverMapDB.npcNames (per language), so each NPC is asked once.
+local LINK = "unit:Creature-0-0-0-0-%d-0000000000"
+local scanner
+local pending, asking = {}, false
+
+-- The lines of a creature link's tooltip, or nil while the server has not answered.
+local function TooltipLines(npc)
+	local link = LINK:format(npc)
+	if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+		local data = C_TooltipInfo.GetHyperlink(link)
+		local lines = data and data.lines
+		if lines and lines[1] then
+			return lines[1].leftText, lines[2] and lines[2].leftText
+		end
+		return
+	end
+	if not scanner then
+		scanner = CreateFrame("GameTooltip", "ForeverMapScanTooltip", nil, "GameTooltipTemplate")
+	end
+	scanner:SetOwner(WorldFrame, "ANCHOR_NONE")
+	scanner:SetHyperlink(link)
+	local left1, left2 = _G.ForeverMapScanTooltipTextLeft1, _G.ForeverMapScanTooltipTextLeft2
+	local name = left1 and left1:GetText()
+	local title = scanner:NumLines() > 1 and left2 and left2:GetText() or nil
+	scanner:Hide()
+	return name, title
+end
+
+local function Usable(text)
+	return type(text) == "string" and not issecret(text) and text ~= ""
+end
+
+-- Asks for one NPC; true when its name is known now.
+local function Ask(npc)
+	if ns.db.npcNames[npc] then return true end
+	local ok, name, title = pcall(TooltipLines, npc)
+	if not (ok and Usable(name)) then return false end
+	-- the second line is the title (<Innkeeper>), unless the NPC has none and it is the level line
+	if not Usable(title) or title:find(LEVEL or "Level", 1, true) then
+		title = ""
+	end
+	ns.db.npcNames[npc] = name .. "\n" .. title
+	return true
+end
+
+-- Asks for the NPCs of the zone a few at a time; those not answered yet are asked again later.
+local function AskPending()
+	local tries = 0
+	for npc, count in pairs(pending) do
+		if Ask(npc) or count >= 5 then
+			pending[npc] = nil
+		else
+			pending[npc] = count + 1
+		end
+		tries = tries + 1
+		if tries >= 8 then break end
+	end
+	if next(pending) then
+		C_Timer.After(0.5, AskPending)
+	else
+		asking = false
+	end
+end
+
+local function Want(npc)
+	if npc == 0 or ns.db.npcNames[npc] or pending[npc] then return end
+	pending[npc] = 0
+	if not asking then
+		asking = true
+		C_Timer.After(0.5, AskPending)
+	end
+end
+
+-- Name and title in the game's language, when known.
+local function LocalName(npc)
+	local known = ns.db.npcNames[npc]
+	if not known then return end
+	local name, title = known:match("^(.-)\n(.*)$")
+	return name, title ~= "" and title or nil
+end
+
+ns:On("Loaded", function()
+	-- names of another language are of no use
+	if ns.db.npcNamesLocale ~= GetLocale() then
+		ns.db.npcNames = {}
+		ns.db.npcNamesLocale = GetLocale()
+	end
+end)
+
 
 local function Parse(mapID)
 	local list = parsed[mapID]
@@ -62,7 +158,10 @@ function Services:Collect(mapID, _, add)
 		local kind, faction, npc = item[1], item[4], item[5]
 		if tracked[kind] and (faction == "N" or faction == side) and (not item[6] or item[6] == class)
 			and (npc == 0 or not seen[npc]) then
-			if npc ~= 0 then seen[npc] = true end
+			if npc ~= 0 then
+				seen[npc] = true
+				Want(npc)
+			end
 			add({x = item[2], y = item[3], icon = MEDIA .. kind, kind = kind, npc = npc, miniScale = 0.8})
 		end
 	end
@@ -73,8 +172,10 @@ function Services:Tooltip(_, list)
 		if i > 1 then GameTooltip:AddLine(" ") end
 		local name = entry.npc ~= 0 and ns.Services.names[entry.npc]
 		if name then
-			GameTooltip:AddLine(ns.Name(name), 1, 1, 1)
-			GameTooltip:AddLine(LABELS[entry.kind] or entry.kind, 1, 0.82, 0)
+			if not ns.db.npcNames[entry.npc] then Ask(entry.npc) end
+			local localName, title = LocalName(entry.npc)
+			GameTooltip:AddLine(localName or ns.Name(name), 1, 1, 1)
+			GameTooltip:AddLine(title or LABELS[entry.kind] or entry.kind, 1, 0.82, 0)
 		else
 			GameTooltip:AddLine(LABELS[entry.kind] or entry.kind, 1, 1, 1)
 		end

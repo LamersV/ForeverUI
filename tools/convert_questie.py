@@ -32,7 +32,18 @@ KINDS = ["innkeeper", "banker", "auctioneer", "stablemaster", "repair", "battlem
          "classtrainer", "professiontrainer", "food", "reagents", "mailbox"]
 CLASSES = {"Warrior": "WARRIOR", "Paladin": "PALADIN", "Hunter": "HUNTER", "Rogue": "ROGUE",
            "Priest": "PRIEST", "Shaman": "SHAMAN", "Mage": "MAGE", "Warlock": "WARLOCK", "Druid": "DRUID"}
-FOOD = re.compile(r"food|drink|baker|butcher|fruit|mushroom|cook|innkeeper|cheese|bread", re.I)
+# Food, drink, reagent and poison vendors: those who sell these items (the item lists Questie's
+# Townsfolk.lua uses), plus vendors whose title says so.
+DRINK_ITEMS = [159, 8766, 1179, 1708, 1645, 1205, 17404, 19300, 19299]
+FOOD_ITEMS = [8932, 4536, 8952, 19301, 13724, 8953, 3927, 11109, 8957, 4608, 4599, 4593, 4592, 117, 3770,
+              3771, 4539, 8950, 8948, 7228, 2287, 4601, 422, 16166, 4537, 4602, 4542, 4594, 1707, 4540, 414,
+              4538, 4607, 17119, 19225, 2070, 21552, 787, 4544, 18632, 16167, 4606, 16170, 4541, 4605,
+              17408, 17406, 11444, 21033, 22324, 18635, 21030, 17407, 19305, 18633, 4604, 21031, 16168,
+              19306, 16169, 19304, 17344, 19224, 19223]
+REAGENT_ITEMS = [17031, 17032, 17020, 17030, 17029, 17028, 21177, 17033, 5565, 16583,
+                 17034, 17026, 17035, 17021, 17038, 17036, 17037]
+POISON_ITEMS = [5140, 2928, 8924, 5173, 2930, 8923]
+FOOD = re.compile(r"food|drink|baker|butcher|fruit|mushroom|cheese|bread", re.I)
 REAGENTS = re.compile(r"reagent|poison", re.I)
 NOT_PROFESSION = re.compile(r"weapon master|pet trainer|portal trainer|riding|battle pet", re.I)
 
@@ -70,7 +81,17 @@ def area_maps(zf):
     return result
 
 
-def kinds_of(flags, sub):
+def sellers(get, items):
+    """NPC IDs that sell any of these items."""
+    found = set()
+    for item in items:
+        vendors = get("X-Item-%d-14" % item)
+        if vendors:
+            found.update(vendors.values())
+    return found
+
+
+def kinds_of(flags, sub, ident, food, reagents):
     sub = sub or ""
     found = []
     for flag, kind in ((INNKEEPER, "innkeeper"), (BANKER, "banker"), (AUCTIONEER, "auctioneer"),
@@ -86,9 +107,9 @@ def kinds_of(flags, sub):
         elif not NOT_PROFESSION.search(sub):
             found.append(("professiontrainer", ""))
     if flags & VENDOR:
-        if FOOD.search(sub):
+        if ident in food or FOOD.search(sub):
             found.append(("food", ""))
-        if REAGENTS.search(sub):
+        if ident in reagents or REAGENTS.search(sub):
             found.append(("reagents", ""))
     return found
 
@@ -99,6 +120,8 @@ def main():
     zf = zipfile.ZipFile(sys.argv[1])
     kv, get = load(zf)
     to_map = area_maps(zf)
+    food = sellers(get, FOOD_ITEMS + DRINK_ITEMS)
+    reagents = sellers(get, REAGENT_ITEMS + POISON_ITEMS)
     maps = {}  # uiMapID -> [records]
     names = {}
     counts = {k: 0 for k in KINDS}
@@ -130,7 +153,7 @@ def main():
         ident = int(m.group(1))
         row = get(key)
         flags = row.get(15) or 0
-        found = kinds_of(flags, text(row.get(14)))
+        found = kinds_of(flags, text(row.get(14)), ident, food, reagents)
         if not found:
             continue
         faction = {"A": "A", "H": "H", "AH": "N"}.get(text(row.get(13)))

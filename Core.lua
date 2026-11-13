@@ -114,6 +114,7 @@ ns.defaults = {
 	rares = true, -- rares seen nearby (alive or dead)
 	raresAlert = true, -- warning on screen when one is seen alive
 	raresSound = true,
+	npcNames = {}, -- npcID -> "name\ntitle" in the game's language, asked from the server (Services.lua)
 	rareSeen = {}, -- npcID -> sighting (Rares.lua), shared by the account's characters
 	pinScale = 1,
 	coordsMap = true,
