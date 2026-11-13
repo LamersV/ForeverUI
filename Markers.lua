@@ -214,7 +214,7 @@ local function Place(keep)
 	local mapID = WorldMapFrame:GetMapID()
 	local x, y = sc:GetNormalizedCursorPosition()
 	if not (mapID and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
-	local marker = {m = mapID, x = x, y = y, i = placing}
+	local marker = {m = mapID, x = x, y = y, i = placing or 1}
 	table.insert(ns.db.markers, marker)
 	Changed()
 	if not keep then
@@ -256,8 +256,9 @@ local function CreateOverlay()
 end
 
 local function StartPlacing(index)
-	placing = index
+	-- made first: making it hides it, and hiding forgets the icon being placed
 	if not overlay then CreateOverlay() end
+	placing = index
 	overlay.Icon:SetTexture(IconFile(index))
 	overlay:Show()
 end
