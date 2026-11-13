@@ -311,6 +311,11 @@ local function BuildWorldMap(p)
 		p:Space(20) -- the slider is taller than the button
 	end
 
+	p:Header(L.OWN_MAP)
+	p:Note(L.OWN_MAP_DESC)
+	local own = p:Check(L.OPT_OWN_MAP, "ownMap", {after = function() ns.OwnMap:Apply() end})
+	p:Check(L.OPT_OWN_MAP_BUTTON, "ownMapButton", {parent = own, after = function() ns.MapZoom:RefreshButtons() end})
+
 	p:Header(L.SEC_MAP_ZOOM)
 	if ns.MapZoom:IsBlocked() then
 		p:Note(L.MAP_ZOOM_OPENMAP)

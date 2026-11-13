@@ -27,13 +27,9 @@ end
 local function MapLine()
 	local mapID = WorldMapFrame:GetMapID()
 	local px, py = ns.PlayerPosition(mapID)
-	local cx, cy
-	local scroll = WorldMapFrame.ScrollContainer
-	if scroll and scroll:IsMouseOver() and scroll.GetNormalizedCursorPosition then
-		cx, cy = scroll:GetNormalizedCursorPosition()
-		if not (cx and cx >= 0 and cx <= 1 and cy and cy >= 0 and cy <= 1) then
-			cx, cy = nil, nil
-		end
+	local cx, cy = ns.MapCursor()
+	if not (cx and cx >= 0 and cx <= 1 and cy and cy >= 0 and cy <= 1) then
+		cx, cy = nil, nil
 	end
 	local key = ((Tenth(px) * 1001 + Tenth(py)) * 1001 + Tenth(cx)) * 1001 + Tenth(cy)
 	if key == lastKey then return lastText end

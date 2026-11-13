@@ -210,9 +210,8 @@ local function StopPlacing()
 end
 
 local function Place(keep)
-	local sc = WorldMapFrame.ScrollContainer
 	local mapID = WorldMapFrame:GetMapID()
-	local x, y = sc:GetNormalizedCursorPosition()
+	local x, y = ns.MapCursor()
 	if not (mapID and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
 	local marker = {m = mapID, x = x, y = y, i = placing or 1}
 	table.insert(ns.db.markers, marker)

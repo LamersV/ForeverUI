@@ -129,6 +129,8 @@ ns.defaults = {
 	mapResize = true, -- grip in the window's bottom right corner
 	mapExtraW = 0, -- what the grip added to the game's own size
 	mapExtraH = 0, -- (follows the width: the map keeps its shape)
+	ownMap = true, -- our own map drawn over the game's (OwnMap.lua)
+	ownMapButton = true, -- its on/off button by the zoom buttons
 	markersShown = true, -- markers of your own (Markers.lua)
 	markers = {}, -- {m = mapID, x, y, i = icon number, n = name}, shared by the account's characters
 	-- minimap
@@ -215,12 +217,26 @@ end
 -- world y to the west: a map's x runs along the world's y).
 ns.MapRect = MapRect
 
+-- The cursor on the shown world map (0-1): our own map's while it is on, else the game's;
+-- nil when the cursor is not over the map.
+function ns.MapCursor()
+	local own = ns.OwnMap
+	if own and own:IsActive() then
+		return own:Cursor()
+	end
+	local scroll = WorldMapFrame and WorldMapFrame.ScrollContainer
+	if scroll and scroll:IsMouseOver() and scroll.GetNormalizedCursorPosition then
+		return scroll:GetNormalizedCursorPosition()
+	end
+end
+
 -- Player position on a map (0-1), or nil (instances, other continent, hidden).
-function ns.PlayerPosition(mapID)
+-- unit: another unit of the group (default the player).
+function ns.PlayerPosition(mapID, unit)
 	if not mapID then return end
 	local rect = MapRect(mapID)
 	if not rect then return end
-	local worldX, worldY, _, instance = UnitPosition("player")
+	local worldX, worldY, _, instance = UnitPosition(unit or "player")
 	if not worldX or issecretvalue(worldX) or issecretvalue(worldY) then return end
 	if rect[5] and instance and not issecretvalue(instance) and rect[5] ~= instance then return end
 	local x, y = (worldY - rect[2]) / rect[4], (worldX - rect[1]) / rect[3]
@@ -336,6 +352,8 @@ SlashCmdList.FOREVERMAP = function(msg)
 		ns.Rares:Report(rest)
 	elseif cmd == "quadros" or cmd == "frames" then
 		ns.Minimap.Dump()
+	elseif cmd == "mapa" or cmd == "map" then
+		ns.OwnMap:Toggle()
 	elseif cmd == "botoes" or cmd == "buttons" then
 		ns.MapZoom:DumpButtons()
 	elseif cmd == "pinos" or cmd == "pins" then

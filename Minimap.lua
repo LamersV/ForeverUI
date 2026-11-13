@@ -1398,7 +1398,7 @@ local function RebuildPins()
 	if info then
 		collectMap = mapID
 		for _, provider in ipairs(ns.Pins:GetProviders()) do
-			if provider:IsEnabled() then
+			if provider:IsEnabled() and not provider.worldOnly then
 				collectProvider = provider
 				provider:Collect(mapID, info, AddCandidate)
 			end

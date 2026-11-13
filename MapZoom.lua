@@ -45,6 +45,11 @@ local function ZoomOn()
 	return ns.db.mapZoom and not openMap
 end
 
+-- Our own map (OwnMap.lua) is drawn over the game's: the buttons and the wheel are its.
+local function Own()
+	return ns.OwnMap and ns.OwnMap:IsActive()
+end
+
 
 --[[ Zoom levels ]]--
 
@@ -136,6 +141,7 @@ local function ZoomTo(scale, direction)
 end
 
 function MapZoom:Zoom(direction)
+	if Own() then return ns.OwnMap:Zoom(direction) end
 	if not ZoomOn() then return end
 	ZoomTo(NextScale(direction), direction)
 end
@@ -196,6 +202,7 @@ end
 -- Centers on the character (zooming in when the map is whole) and follows again. On another
 -- map it goes back to the one you are in first. switched: already went back (no second try).
 function MapZoom:Center(switched)
+	if Own() then return ns.OwnMap:Center() end
 	if not ZoomOn() then return end
 	follow.paused = false
 	local x, y = PlayerHere()
@@ -230,7 +237,7 @@ local function FollowUpdate(_, elapsed)
 	if follow.dragging and not IsMouseButtonDown("LeftButton") then
 		follow.dragging = false
 	end
-	if not (ZoomOn() and ns.db.mapFollow) or follow.paused or follow.dragging or not Zoomed() then return end
+	if Own() or not (ZoomOn() and ns.db.mapFollow) or follow.paused or follow.dragging or not Zoomed() then return end
 	local x, y = PlayerHere()
 	if not x then return end
 	local cx, cy = sc.targetScrollX, sc.targetScrollY
@@ -317,7 +324,8 @@ local function FindPinButton()
 	end
 end
 
-local rail = {} -- our buttons, top to bottom: zoom in, zoom out, center, markers
+local rail = {} -- our buttons, top to bottom: zoom in, zoom out, center, own map, markers
+local ownButton
 local pinButton -- the game's, under ours
 local movingPin = false
 
@@ -366,6 +374,27 @@ local function CreateButtons()
 	center.zoom = true
 
 	rail = {zoomIn, zoomOut, center}
+
+	-- our own map on and off (OwnMap.lua): lit while it is on
+	local own = MakeButton(holder, 26)
+	local ownIcon = own:CreateTexture(nil, "ARTWORK")
+	ownIcon:SetPoint("CENTER")
+	ownIcon:SetSize(20, 20)
+	ownIcon:SetTexture("Interface\\AddOns\\ForeverMap\\Media\\icon")
+	own.Icon = ownIcon
+	own:SetScript("OnClick", function() ns.OwnMap:Toggle() end)
+	own:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:SetText(L.OWN_MAP, 1, 1, 1)
+		GameTooltip:AddLine(Own() and L.OWN_MAP_IS_ON or L.OWN_MAP_IS_OFF, 1, 0.82, 0, true)
+		GameTooltip:AddLine(L.OWN_MAP_TIP, 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	own:SetScript("OnLeave", GameTooltip_Hide)
+	own.ownMap = true
+	ownButton = own
+	rail[#rail + 1] = own
+
 	if ns.Markers then
 		local markers = ns.Markers:CreateButton(holder, MakeButton)
 		markers.markers = true
@@ -383,10 +412,16 @@ end
 
 local function UpdateButtons()
 	if not buttons then CreateButtons() end
-	local zoomShown = ZoomOn() and ns.db.mapButtons
+	local zoomShown = (ZoomOn() or Own()) and ns.db.mapButtons
 	local previous
+	if ownButton then
+		local on = Own()
+		ownButton:SetBackdropBorderColor(on and 1 or 0.5, on and 0.82 or 0.5, on and 0.2 or 0.5, 0.9)
+		ownButton.Icon:SetDesaturated(not on)
+	end
 	for _, item in ipairs(rail) do
 		local shown = (item.zoom and zoomShown) or (item.markers and ns.db.markersShown)
+			or (item.ownMap and ns.db.ownMapButton)
 		item:SetShown(shown and true or false)
 		if shown then
 			item:ClearAllPoints()
@@ -399,6 +434,11 @@ local function UpdateButtons()
 		end
 	end
 	PlacePinButton()
+end
+
+-- The buttons again (our own map switched on or off).
+function MapZoom:RefreshButtons()
+	if buttons then UpdateButtons() end
 end
 
 -- /fmap botoes: what is on the map window, to find a button the game made.

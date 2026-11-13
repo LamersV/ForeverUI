@@ -94,13 +94,9 @@ local lastMap, lastX, lastY, lastID, lastName
 local function Target()
 	local mapID = WorldMapFrame:GetMapID()
 	if not mapID then return end
-	local x, y
-	local scroll = WorldMapFrame.ScrollContainer
-	if scroll and scroll:IsMouseOver() and scroll.GetNormalizedCursorPosition then
-		x, y = scroll:GetNormalizedCursorPosition()
-		-- a hundredth of the map is far below any zone's size
-		x, y = x and math.floor(x * 100), y and math.floor(y * 100)
-	end
+	local x, y = ns.MapCursor()
+	-- a hundredth of the map is far below any zone's size
+	x, y = x and y and math.floor(x * 100), x and y and math.floor(y * 100)
 	if mapID == lastMap and x == lastX and y == lastY then
 		return lastID, lastName
 	end

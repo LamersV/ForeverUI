@@ -10,12 +10,17 @@
 	  provider:Collect(mapID, mapInfo, add)   add(entry)
 	  provider:Tooltip(pin, entries)          entries of this pin (a cluster has several)
 	  provider:OnClick(pin, button, entry)    optional; return true when handled
-	Entry: x, y (on the shown map), icon, [iconSelected] (under the mouse or the
-	  waypoint, in place of the ring), [desaturate], [cluster], [level],
+	  provider:IsTracked(entry)               optional; true: selected like the waypoint
+	  provider.worldOnly                      not on the minimap
+	Entry: x, y (on the shown map), icon, [coords] (l, r, t, b of the icon's image),
+	  [iconSelected] (under the mouse or the waypoint, in place of the ring),
+	  [desaturate], [cluster], [level],
 	  [wmap, wx, wy] waypoint target (defaults to the shown map and x, y).
 
 	Work happens only while the map is open: a refresh when the map changes,
 	a layout (positions, clusters) when it is zoomed or resized.
+
+	The pins sit on the game's map canvas, or on our own map's (OwnMap.lua) while it is on.
 --]]
 
 local _, ns = ...
@@ -108,9 +113,12 @@ end
 function ns.PinArt(pin, entry)
 	local selected = pin.hover or pin.tracked
 	local icon = selected and entry.iconSelected or entry.icon
-	if pin.icon ~= icon then
-		pin.icon = icon
+	if pin.icon ~= icon or pin.coords ~= entry.coords then
+		pin.icon, pin.coords = icon, entry.coords
 		SetIcon(pin.Icon, icon)
+		if entry.coords then
+			pin.Icon:SetTexCoord(unpack(entry.coords))
+		end
 	end
 	ns.ShowRing(pin, selected and entry.ring, pin:GetWidth() * ns.RING_SIZE)
 end
@@ -290,6 +298,15 @@ function Pins:UpdateWaypoint()
 				end
 			end
 		end
+		if not tracked then
+			for _, entry in ipairs(pin.list) do
+				local provider = entry.provider
+				if provider.IsTracked and provider:IsTracked(entry) then
+					tracked = true
+					break
+				end
+			end
+		end
 		pin.tracked = tracked
 		local entry = pin.list[1]
 		ns.PinArt(pin, entry)
@@ -339,6 +356,22 @@ end
 
 function Pins:GetMapID()
 	return currentMap
+end
+
+-- The frame the pins sit on: the game's canvas, or our own map's (OwnMap.lua). level: the
+-- pins' base frame level (default: the game's for flight points).
+function Pins:SetHost(frame, level)
+	if frame == canvas then return end
+	canvas = frame
+	baseLevel = level or BaseLevel()
+	for _, pin in ipairs(pins) do
+		pin:SetParent(frame)
+	end
+	self:Refresh()
+end
+
+function Pins:GetHost()
+	return canvas
 end
 
 -- /fmap pinos: the game's pins under the cursor on the world map (to tell where an icon
