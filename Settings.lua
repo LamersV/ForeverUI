@@ -323,6 +323,10 @@ local function BuildWorldMap(p)
 	p:Header(L.OWN_MAP)
 	p:Note(L.OWN_MAP_DESC)
 	local own = p:Check(L.OPT_OWN_MAP, "ownMap", {after = function() ns.OwnMap:Apply() end})
+	p:Check(L.OPT_QUEST_AREAS, "questAreas", {parent = own, tip = L.OPT_QUEST_AREAS_TIP, after = function()
+		ns:Fire("QuestAreasChanged")
+		if ns.OwnMap.DrawAreas then ns.OwnMap.DrawAreas() end
+	end})
 	p:Check(L.OPT_OWN_MAP_BUTTON, "ownMapButton", {parent = own, after = function() ns.MapZoom:RefreshButtons() end})
 
 	p:Header(L.SEC_MAP_ZOOM)

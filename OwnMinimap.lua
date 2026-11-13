@@ -36,6 +36,7 @@ local floor, sin, cos, abs, max, sqrt = math.floor, math.sin, math.cos, math.abs
 local issecret = ns.issecret
 
 local view, content, marks, mask
+local areas, areaMap, areaRect, areaSize -- quest areas (QuestAreas.lua) of the zone you are in
 local tiles = {}
 local members = {}
 local waypoint, ripple
@@ -65,7 +66,7 @@ local function KeepAbove()
 		for _, child in ipairs({parent:GetChildren()}) do
 			if child ~= Minimap and child ~= view and child ~= marks and not ns.Minimap.IsOurs(child)
 				and child:GetFrameStrata() == Minimap:GetFrameStrata() and child:GetFrameLevel() <= level then
-				child:SetFrameLevel(level + 1)
+				child:SetFrameLevel(level + 3) -- over our squares (+1) and quest areas (+2)
 			end
 		end
 	end
@@ -77,7 +78,10 @@ local function Cover(on)
 	content:SetShown(on)
 	marks:SetShown(on)
 	last.x = nil
-	if on then KeepAbove() end
+	if on then
+		KeepAbove()
+		if OwnMinimap.LoadAreas then OwnMinimap.LoadAreas() end
+	end
 	if ns.Arrow.ApplyMinimap then ns.Arrow.ApplyMinimap() end
 	ns.Minimap:RefreshPins() -- the town services (Services.lua) show only over ours
 end
@@ -269,6 +273,70 @@ local function CheckTracking()
 end
 
 
+--[[ Quest areas ]]--
+
+local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+
+-- The zone map the character is in (the areas are drawn for a whole zone).
+local function ZoneMapID()
+	local id = C_Map.GetBestMapForUnit("player")
+	local info = id and C_Map.GetMapInfo(id)
+	while info and info.mapType and info.mapType > ZONE and info.parentMapID and info.parentMapID > 0 do
+		info = C_Map.GetMapInfo(info.parentMapID)
+	end
+	return info and info.mapType == ZONE and info.mapID or nil
+end
+
+-- A map's corners in the world: {north x, west y, south x, east y, continent}.
+local function WorldRect(id)
+	vector = vector or CreateVector2D(0, 0)
+	vector:SetXY(0, 0)
+	local continent, topLeft = C_Map.GetWorldPosFromMapPos(id, vector)
+	vector:SetXY(1, 1)
+	local _, bottomRight = C_Map.GetWorldPosFromMapPos(id, vector)
+	if topLeft and bottomRight then
+		return {topLeft.x, topLeft.y, bottomRight.x, bottomRight.y, continent}
+	end
+end
+
+local function RedrawAreas()
+	if areas and areaMap then ns.QuestAreas:Draw(areas, areaMap) end
+end
+
+local function LoadAreas()
+	if not areas then return end
+	areaMap = ZoneMapID()
+	areaRect = areaMap and WorldRect(areaMap)
+	areaSize = nil
+	last.x = nil
+end
+
+OwnMinimap.LoadAreas = LoadAreas
+
+-- The frame spans the whole zone at the minimap's scale, placed so you are in the middle.
+local function PlaceAreas(px, py, instance, perYard, facing)
+	if not areas then return end
+	local rect = areaRect
+	if not (rect and ns.db.questAreas and facing == 0 and rect[5] == instance) then
+		areas:Hide()
+		return
+	end
+	local width, height = (rect[2] - rect[4]) * perYard, (rect[1] - rect[3]) * perYard
+	if width <= 0 or height <= 0 then
+		areas:Hide()
+		return
+	end
+	areas:ClearAllPoints()
+	areas:SetPoint("TOPLEFT", view, "CENTER", (py - rect[2]) * perYard, (rect[1] - px) * perYard)
+	if width ~= areaSize then
+		areaSize = width
+		areas:SetSize(width, height)
+		ns:Defer("miniAreas", RedrawAreas, 0.05) -- drawn for its size: once it has taken it
+	end
+	areas:Show()
+end
+
+
 --[[ Update ]]--
 
 local function OnUpdate(_, elapsed)
@@ -293,6 +361,7 @@ local function OnUpdate(_, elapsed)
 	if moved then
 		last.x, last.y, last.facing, last.zoom, last.width = px, py, facing, zoom, width
 		Draw(px, py, set, facing, zoom, width)
+		PlaceAreas(px, py, instance, width / (OUTDOOR[zoom + 1] or OUTDOOR[1]), facing)
 	end
 	unitsWait = UNITS_EVERY
 	UpdateUnits(px, py, instance, width / (OUTDOOR[zoom + 1] or OUTDOOR[1]), sin(facing), cos(facing), facing ~= 0)
@@ -324,10 +393,17 @@ local function Create()
 	background:SetColorTexture(0, 0, 0, 1)
 	if mask then background:AddMaskTexture(mask) end
 
+	-- quest areas, over the squares (cut by the view; not turned with a turning minimap)
+	areas = ns.QuestAreas:Create(content)
+	if areas then
+		areas:SetFrameLevel(content:GetFrameLevel() + 1)
+		areas:Hide()
+	end
+
 	-- the group and the waypoint, over the map and under our pins
 	marks = CreateFrame("Frame", nil, Minimap)
 	marks:SetAllPoints()
-	marks:SetFrameLevel(Minimap:GetFrameLevel() + 3)
+	marks:SetFrameLevel(Minimap:GetFrameLevel() + 4)
 	marks:Hide()
 	waypoint = marks:CreateTexture(nil, "OVERLAY")
 	waypoint:SetSize(WAYPOINT_SIZE, WAYPOINT_SIZE)
@@ -383,6 +459,17 @@ function OwnMinimap:Toggle()
 	ns:Print(ns.db.ownMinimap and L.OWN_MINIMAP_ON or L.OWN_MINIMAP_OFF)
 end
 
+ns:On("QuestAreasChanged", function()
+	if covering then RedrawAreas() end
+end)
+for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_ENTERING_WORLD"}) do
+	ns:RegisterEvent(event, function()
+		if covering then
+			LoadAreas()
+			RedrawAreas()
+		end
+	end)
+end
 ns:On("WaypointChanged", function()
 	if view then UpdateWaypoint() end
 end)

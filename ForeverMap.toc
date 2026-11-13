@@ -27,6 +27,7 @@ GamePins.lua
 Points.lua
 Rares.lua
 Markers.lua
+QuestAreas.lua
 OwnMap.lua
 Quests.lua
 Convergences.lua

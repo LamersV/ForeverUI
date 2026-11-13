@@ -13,7 +13,8 @@
 	  * our pins (Pins.lua move onto this canvas) and, in our look, what the game's canvas
 	    showed: quests of the log, points of interest (capitals...), the waypoint, the
 	    character and the group
-	Not drawn here: the quest areas, the game's own dungeon entrance and vignette pins,
+	  * the areas of the quests in progress (QuestAreas.lua), with their tooltip
+	Not drawn here: the game's own dungeon entrance and vignette pins,
 	and the fog of war of the maps that have it.
 --]]
 
@@ -42,6 +43,7 @@ local map, scroll, gameCanvas
 local view, canvas, art, marks, label, highlight
 local tiles, overlays, hoverOverlays = {}, {}, {}
 local arrow
+local areas, areasScale -- quest areas (QuestAreas.lua), and the scale they were drawn at
 local members = {}
 local active = false
 local mapID
@@ -97,6 +99,16 @@ local function Place()
 	canvas:SetPoint("TOPLEFT", view, "TOPLEFT", vw / 2 / scale - x * w, -(vh / 2 / scale - y * h))
 	ns.Pins:Layout()
 	OwnMap:UpdateUnits()
+	-- the areas are drawn for a size on screen: again once the zoom settles
+	if areas and scale ~= areasScale then
+		ns:Defer("ownMapAreas", OwnMap.DrawAreas, 0.15)
+	end
+end
+
+function OwnMap.DrawAreas()
+	if not (active and areas and mapID) then return end
+	areasScale = canvas:GetScale()
+	ns.QuestAreas:Draw(areas, mapID)
 end
 
 -- The cursor on our map (0-1), or nil when it is not over it.
@@ -270,6 +282,13 @@ local function UpdateHover()
 		end
 	end
 	label:SetText(name)
+	-- the quest whose area is under the cursor, unless a pin has the tooltip
+	local owner = GameTooltip:GetOwner()
+	if x and (not owner or owner == view) and ns.QuestAreas:Tooltip(areas, view, x, y) then
+		-- shown
+	elseif owner == view then
+		GameTooltip:Hide()
+	end
 	UpdateHighlight(x, y)
 	UpdateHoverOverlays(x, y)
 end
@@ -647,6 +666,13 @@ local function Create()
 	highlight:SetBlendMode("ADD")
 	highlight:Hide()
 
+	-- quest areas, over the art and under the pins (+5)
+	areas = ns.QuestAreas:Create(canvas)
+	if areas then
+		areas:SetAllPoints()
+		areas:SetFrameLevel(canvas:GetFrameLevel() + 2)
+	end
+
 	-- the character and the group, over the pins
 	marks = CreateFrame("Frame", nil, canvas)
 	marks:SetAllPoints()
@@ -686,6 +712,7 @@ local function LoadMap(force)
 		mapID = id
 		LoadArt()
 		LoadExplored()
+		OwnMap.DrawAreas()
 		lastHighlight = nil
 		highlight:Hide()
 		label:SetText("")
@@ -751,6 +778,9 @@ ns:RegisterEvent("MAP_EXPLORATION_UPDATED", function()
 	if active and map:IsShown() then LoadMap(true) end
 end)
 ns:On("WaypointChanged", Refresh)
+ns:On("QuestAreasChanged", function()
+	if active and map:IsShown() then OwnMap.DrawAreas() end
+end)
 
 ns:On("Login", function()
 	if WorldMapFrame then
