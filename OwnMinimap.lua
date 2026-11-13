@@ -79,6 +79,7 @@ local function Cover(on)
 	last.x = nil
 	if on then KeepAbove() end
 	if ns.Arrow.ApplyMinimap then ns.Arrow.ApplyMinimap() end
+	ns.Minimap:RefreshPins() -- the town services (Services.lua) show only over ours
 end
 
 

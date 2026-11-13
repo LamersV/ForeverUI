@@ -421,6 +421,21 @@ function MiniMap:ApplyOwnFlights()
 	end
 end
 
+-- Keys of our tracking icons (Media\Tracking) whose tracking is on now, as a set.
+function MiniMap.ActiveTrackingKeys()
+	local keys = {}
+	if not C_Minimap.GetNumTrackingTypes then return keys end
+	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
+		local name, texture, active = TrackingInfo(i)
+		if active == true and name and not issecret(name) then
+			local icon = TrackingIcon(i, name, texture)
+			local key = type(icon) == "string" and icon:match("Tracking\\(%w+)$")
+			if key then keys[key:lower()] = true end -- (the game's own art has the same names)
+		end
+	end
+	return keys
+end
+
 -- What can be tracked here, one entry per name (the game lists some twice, as the
 -- character's and the account's banker): {name, texture, indexes}.
 local function TrackingList()

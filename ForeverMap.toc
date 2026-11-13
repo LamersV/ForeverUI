@@ -19,6 +19,7 @@ Data\Piers.lua
 Data\QuestGivers.lua
 Data\Convergences.lua
 Data\MinimapTiles.lua
+Data\Services.lua
 Waypoint.lua
 Pins.lua
 Arrow.lua
@@ -30,6 +31,7 @@ OwnMap.lua
 Quests.lua
 Convergences.lua
 Minimap.lua
+Services.lua
 OwnMinimap.lua
 Coords.lua
 ZoneLevels.lua

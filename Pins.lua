@@ -12,6 +12,7 @@
 	  provider:OnClick(pin, button, entry)    optional; return true when handled
 	  provider:IsTracked(entry)               optional; true: selected like the waypoint
 	  provider.worldOnly                      not on the minimap
+	  provider.miniOnly                       only on the minimap
 	Entry: x, y (on the shown map), icon, [coords] (l, r, t, b of the icon's image),
 	  [iconSelected] (under the mouse or the waypoint, in place of the ring),
 	  [desaturate], [cluster], [level],
@@ -333,7 +334,7 @@ function Pins:Refresh()
 	local info = currentMap and C_Map.GetMapInfo(currentMap)
 	if info then
 		for _, provider in ipairs(providers) do
-			if provider:IsEnabled() then
+			if not provider.miniOnly and provider:IsEnabled() then
 				local first = #entries + 1
 				provider:Collect(currentMap, info, Add)
 				for i = first, #entries do

@@ -342,6 +342,8 @@ local function BuildMinimap(p)
 	p:Header(L.OWN_MINIMAP)
 	p:Note(L.OWN_MINIMAP_DESC)
 	local own = p:Check(L.OPT_OWN_MINIMAP, "ownMinimap", {after = function() ns.OwnMinimap:Apply() end})
+	p:Check(L.OPT_OWN_MINIMAP_SERVICES, "ownMinimapServices", {parent = own, tip = L.OPT_OWN_MINIMAP_SERVICES_TIP,
+		after = function() ns.Minimap:RefreshPins() end})
 	p:Check(L.OPT_OWN_MINIMAP_TRACKING, "ownMinimapTracking", {parent = own, tip = L.OPT_OWN_MINIMAP_TRACKING_TIP})
 
 	p:Header(L.SEC_ZOOM)

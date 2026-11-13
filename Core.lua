@@ -145,6 +145,7 @@ ns.defaults = {
 	miniPins = true, -- the world map's pins nearby
 	miniPing = true, -- who pinged
 	ownMinimap = true, -- our own minimap drawn over the game's (OwnMinimap.lua)
+	ownMinimapServices = true, -- ...with the town services the game drew (Services.lua)
 	ownMinimapTracking = true, -- ...the game's back while a tracking spell (herbs, minerals...) is on
 }
 
