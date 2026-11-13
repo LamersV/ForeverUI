@@ -13,7 +13,8 @@
 	  provider:IsTracked(entry)               optional; true: selected like the waypoint
 	  provider.worldOnly                      not on the minimap
 	  provider.miniOnly                       only on the minimap
-	Entry: x, y (on the shown map), icon, [coords] (l, r, t, b of the icon's image),
+	Entry: x, y (on the shown map), icon, [scale] (times the pin's size), [clusterKey] (clusters
+	  only with entries of the same key; default: its provider), [coords] (l, r, t, b of the icon's image),
 	  [iconSelected] (under the mouse or the waypoint, in place of the ring),
 	  [desaturate], [cluster], [level],
 	  [wmap, wx, wy] waypoint target (defaults to the shown map and x, y).
@@ -238,6 +239,7 @@ local function ShowPin(index, list, x, y, count, width, height, scale)
 	pin.Icon:SetVertexColor(1, 1, 1, entry.desaturate and 0.75 or 1)
 	pin.Count:SetText(count > 1 and count or "")
 	pin:SetFrameLevel(baseLevel + (entry.level or 0))
+	scale = scale * (entry.scale or 1)
 	pin:SetScale(scale)
 	pin:ClearAllPoints()
 	pin:SetPoint("CENTER", canvas, "TOPLEFT", x * width / scale, -y * height / scale)
@@ -262,7 +264,7 @@ function Pins:Layout()
 	for i = 1, #entries do
 		local entry = entries[i]
 		if entry.cluster then
-			AddGroup(entry.provider.index * 1e10 + floor(entry.x * width / cell) * 1e5 + floor(entry.y * height / cell), entry)
+			AddGroup((entry.clusterKey or entry.provider.index) * 1e10 + floor(entry.x * width / cell) * 1e5 + floor(entry.y * height / cell), entry)
 		else
 			index = index + 1
 			local single = GetPin(index).single

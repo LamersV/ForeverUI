@@ -370,6 +370,14 @@ local function ShownByGame(mapID)
 	return shown
 end
 
+-- The gray turn-ins of quests in progress became off by default: once, for saved settings too.
+ns:On("Loaded", function()
+	if not ns.db.turninsPendingReset then
+		ns.db.turninsPendingReset = true
+		ns.db.turninsPending = false
+	end
+end)
+
 function Quests:Collect(mapID, info, add)
 	if info.mapType < ZONE or not Load() then return end
 	local list = Sources(mapID)
@@ -413,7 +421,7 @@ function Quests:Collect(mapID, info, add)
 								x = x, y = y,
 								wmap = sourceID, wx = localX, wy = localY,
 								icon = icon, ring = pass ~= 3,
-								cluster = true, level = pass == 3 and 1 or 2,
+								cluster = true, level = pass == 3 and 1 or 2, miniScale = 0.9,
 								giver = giver, quests = quests, turnins = turnins, pending = pending,
 							})
 						end

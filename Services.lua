@@ -142,29 +142,42 @@ local function Parse(mapID)
 	return list
 end
 
-function Services:IsEnabled()
-	return ns.OwnMinimap and ns.OwnMinimap:IsCovering() and ns.db.ownMinimapServices
-end
-
-function Services:Collect(mapID, _, add)
+-- The services of a map for the character (its side, its class' trainers), of the kinds
+-- shown(kind) allows; an NPC with several services gets one entry, of its first shown kind.
+local function CollectFor(mapID, add, shown, extra)
 	local list = Parse(mapID)
 	if #list == 0 then return end
-	local tracked = ns.Minimap.ActiveTrackingKeys()
 	local group = UnitFactionGroup("player")
 	local side = group == "Alliance" and "A" or group == "Horde" and "H" or nil
 	local _, class = UnitClass("player")
+	local kinds = ns.Services.kinds
 	local seen = {}
 	for _, item in ipairs(list) do
 		local kind, faction, npc = item[1], item[4], item[5]
-		if tracked[kind] and (faction == "N" or faction == side) and (not item[6] or item[6] == class)
+		if shown(kind) and (faction == "N" or faction == side) and (not item[6] or item[6] == class)
 			and (npc == 0 or not seen[npc]) then
 			if npc ~= 0 then
 				seen[npc] = true
 				Want(npc)
 			end
-			add({x = item[2], y = item[3], icon = MEDIA .. kind, kind = kind, npc = npc, miniScale = 0.8})
+			local entry = {x = item[2], y = item[3], icon = MEDIA .. kind, kind = kind, npc = npc}
+			for key, value in pairs(extra) do entry[key] = value end
+			-- clustered on the world map with their own kind only
+			entry.clusterKey = 1000 + (tIndexOf(kinds, kind) or 0)
+			add(entry)
 		end
 	end
+end
+
+function Services:IsEnabled()
+	return ns.OwnMinimap and ns.OwnMinimap:IsCovering() and ns.db.ownMinimapServices
+end
+
+-- On the minimap: what the tracking menu has on, as the game's minimap does.
+local MINI_EXTRA = {miniScale = 0.95}
+function Services:Collect(mapID, _, add)
+	local tracked = ns.Minimap.ActiveTrackingKeys()
+	CollectFor(mapID, add, function(kind) return tracked[kind] end, MINI_EXTRA)
 end
 
 function Services:Tooltip(_, list)
@@ -183,6 +196,34 @@ function Services:Tooltip(_, list)
 end
 
 ns.Pins:Register(Services)
+
+
+--[[ On the world map ]]--
+
+-- The kinds chosen in the options (ns.db["svc_" .. kind]), on zone and city maps.
+local WorldServices = {worldOnly = true, Tooltip = Services.Tooltip}
+ns.WorldServicePins = WorldServices
+Services.KINDS = {"innkeeper", "banker", "auctioneer", "mailbox", "classtrainer", "professiontrainer",
+	"stablemaster", "battlemaster", "repair", "food", "reagents"}
+Services.LABELS = LABELS
+
+local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local WORLD_EXTRA = {cluster = true, level = 0, scale = 0.85}
+
+local function ShownOnMap(kind)
+	return ns.db["svc_" .. kind]
+end
+
+function WorldServices:IsEnabled()
+	return ns.db.mapServices
+end
+
+function WorldServices:Collect(mapID, info, add)
+	if info.mapType < ZONE then return end -- not on continents: too many
+	CollectFor(mapID, add, ShownOnMap, WORLD_EXTRA)
+end
+
+ns.Pins:Register(WorldServices)
 
 -- The tracking menu changed what is tracked.
 ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", function()

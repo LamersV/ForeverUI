@@ -105,7 +105,7 @@ ns.defaults = {
 	flights = true, -- flight masters
 	quests = true, -- quest givers with quests for the character
 	turnins = true, -- ...and where completed quests are handed in
-	turninsPending = true, -- ...and, grayed, where quests still in progress will be
+	turninsPending = false, -- ...and, grayed, where quests still in progress will be
 	repeatables = true, -- repeatable quests to take, in blue (bounties, reputation turn-ins)
 	convergences = true, -- elemental convergences / ley lines (Skyborne characters)
 	convergencesAll = false, -- ...on every character
@@ -145,6 +145,11 @@ ns.defaults = {
 	miniOwnFlights = true, -- the game's flight master tracking off: ours are drawn (no old icon under them)
 	miniPins = true, -- the world map's pins nearby
 	miniPing = true, -- who pinged
+	-- town services on the world map (Services.lua), by kind
+	mapServices = true,
+	svc_innkeeper = true, svc_banker = true, svc_auctioneer = true, svc_mailbox = true,
+	svc_classtrainer = true, svc_professiontrainer = true, svc_stablemaster = true, svc_battlemaster = true,
+	svc_repair = false, svc_food = false, svc_reagents = false,
 	ownMinimap = true, -- our own minimap drawn over the game's (OwnMinimap.lua)
 	ownMinimapServices = true, -- ...with the town services the game drew (Services.lua)
 	ownMinimapTracking = true, -- ...the game's back while a tracking spell (herbs, minerals...) is on

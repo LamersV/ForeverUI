@@ -18,7 +18,7 @@ Arrow.TEXTURE = ns.PIN_MEDIA .. "player_arrow"
 local EMPTY = ns.PIN_MEDIA .. "empty"
 local GAME_MAP = "Interface\\WorldMap\\WorldMapArrow"
 local GAME_MINIMAP = "Interface\\Minimap\\MinimapArrow"
-local MINI_SIZE = 30 -- the art fills about 72% of it
+local MINI_SIZE = 27 -- the art fills about 72% of it
 local GAME_SIZE = 24 -- the game's arrow, drawn by us over our own minimap
 
 local issecret = ns.issecret

@@ -274,6 +274,15 @@ local function BuildWorldMap(p)
 	p:Check(L.OPT_GAME_PINS, "gamePins", {tip = L.OPT_GAME_PINS_DESC, after = function() ns.GamePins:Apply() end})
 	p:Slider(L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, "pinScale", function() ns.Pins:Layout() end, Percent)
 
+	p:Header(L.SEC_SERVICES)
+	p:Note(L.SERVICES_DESC)
+	p:Check(L.OPT_MAP_SERVICES, "mapServices", {after = Pins})
+	local kinds = {}
+	for _, kind in ipairs(ns.ServicePins.KINDS) do
+		kinds[#kinds + 1] = {ns.ServicePins.LABELS[kind], "svc_" .. kind}
+	end
+	p:Grid(kinds, Pins)
+
 	p:Header(L.SEC_RARES)
 	p:Note(L.RARES_DESC)
 	local rares = p:Check(L.OPT_RARES, "rares", {tip = L.OPT_RARES_TIP, after = function() ns.Rares:Apply() end})
