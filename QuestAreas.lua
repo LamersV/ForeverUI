@@ -41,8 +41,8 @@ local containers = {}
 
 local function SetArt(blob, color)
 	if color and color ~= "game" then
-		blob:SetFillTexture(MEDIA .. color .. "_inside.tga")
-		blob:SetBorderTexture(MEDIA .. color .. "_outside.tga")
+		blob:SetFillTexture(MEDIA .. color .. "_inside.blp")
+		blob:SetBorderTexture(MEDIA .. color .. "_outside.blp")
 	else
 		blob:SetFillTexture(GAME_FILL)
 		blob:SetBorderTexture(GAME_BORDER)
