@@ -132,6 +132,8 @@ ns.defaults = {
 	mapExtraH = 0, -- (follows the width: the map keeps its shape)
 	ownMap = true, -- our own map drawn over the game's (OwnMap.lua)
 	questAreas = true, -- areas of the quests in progress on our own map and minimap (QuestAreas.lua)
+	questAreaColor = "game", -- "game" (blue) or a color of QuestAreas.COLORS
+	questAreaAlpha = 0.45, -- strength of their fill
 	ownMapButton = true, -- its on/off button by the zoom buttons
 	markersShown = true, -- markers of your own (Markers.lua)
 	markers = {}, -- {m = mapID, x, y, i = icon number, n = name}, shared by the account's characters

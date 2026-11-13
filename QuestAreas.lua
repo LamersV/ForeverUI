@@ -13,21 +13,56 @@ local _, ns = ...
 local QuestAreas = {}
 ns.QuestAreas = QuestAreas
 
-local FILL = "Interface\\WorldMap\\UI-QuestBlob-Inside"
-local BORDER = "Interface\\WorldMap\\UI-QuestBlob-Outside"
+local GAME_FILL = "Interface\\WorldMap\\UI-QuestBlob-Inside"
+local GAME_BORDER = "Interface\\WorldMap\\UI-QuestBlob-Outside"
+local MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\QuestAreas\\"
 local issecret = ns.issecret
+
+-- The colors to choose from (option "questAreaColor"): the game's blue, or the game's art
+-- recolored by tools\game\quest_area_colors.py (the frame takes textures, not a color).
+QuestAreas.COLORS = {
+	{"game", 0.16, 0.45, 1},
+	{"red", 0.92, 0.18, 0.14},
+	{"orange", 1, 0.53, 0.08},
+	{"yellow", 1, 0.84, 0.14},
+	{"green", 0.22, 0.8, 0.22},
+	{"purple", 0.69, 0.27, 0.92},
+	{"white", 0.96, 0.96, 0.96},
+}
+
+local frames = {}
+
+local function Style(frame)
+	local color = ns.db.questAreaColor
+	if color and color ~= "game" then
+		frame:SetFillTexture(MEDIA .. color .. "_inside")
+		frame:SetBorderTexture(MEDIA .. color .. "_outside")
+	else
+		frame:SetFillTexture(GAME_FILL)
+		frame:SetBorderTexture(GAME_BORDER)
+	end
+	local strength = ns.db.questAreaAlpha or 0.45
+	frame:SetFillAlpha(math.floor(255 * strength + 0.5))
+	frame:SetBorderAlpha(math.floor(255 * math.min(1, strength * 1.7) + 0.5))
+end
 
 -- A frame drawing quest areas, or nil when this client has none.
 function QuestAreas:Create(parent)
 	local ok, frame = pcall(CreateFrame, "QuestPOIFrame", nil, parent)
 	if not (ok and frame and frame.DrawBlob) then return end
-	frame:SetFillTexture(FILL)
-	frame:SetBorderTexture(BORDER)
-	frame:SetFillAlpha(110)
-	frame:SetBorderAlpha(192)
+	Style(frame)
 	frame:SetBorderScalar(1.0)
 	frame:EnableMouse(false) -- clicks and the wheel go to the map under it
+	frames[#frames + 1] = frame
 	return frame
+end
+
+-- The color or strength option changed: every frame takes it, and draws again.
+function QuestAreas:Restyle()
+	for _, frame in ipairs(frames) do
+		Style(frame)
+	end
+	ns:Fire("QuestAreasChanged")
 end
 
 -- Quests of the log whose areas are drawn: not complete (a complete one is turned in at a pin).
