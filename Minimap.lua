@@ -115,6 +115,10 @@ end
 -- Room between a corner button's edge and its icon, as on the tracking button.
 local ICON_INSET = 3
 
+-- Our painted icons of the bar and corner buttons (tools\import_icon_sheets.py): their
+-- art keeps its own thin margin, so unlike the game's square icons they are not cropped.
+local MINIMAP_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Minimap\\"
+
 -- One look for the corner buttons (tracking, ForeverGroups, ForeverHub, the addon
 -- menu): the icon fills the square but for a thin edge, and the hover light covers
 -- the whole square. crop: a square game icon, its edges cut like the action bars do.
@@ -325,6 +329,13 @@ local MISSING_NAMES = {
 	["account completed quests"] = true, ["missões concluídas da conta"] = true,
 }
 
+-- The game's filter of a tracking type, when this client tells it.
+local function FilterID(index)
+	if not C_Minimap.GetTrackingFilter then return end
+	local ok, filter = pcall(C_Minimap.GetTrackingFilter, index)
+	return ok and type(filter) == "table" and filter.filterID or nil
+end
+
 local missingFilterIDs
 local function IsMissingTracking(index, name)
 	if not missingFilterIDs then
@@ -336,12 +347,59 @@ local function IsMissingTracking(index, name)
 			end
 		end
 	end
-	if C_Minimap.GetTrackingFilter then
-		local ok, filter = pcall(C_Minimap.GetTrackingFilter, index)
-		local id = ok and type(filter) == "table" and filter.filterID
-		if id and missingFilterIDs[id] then return true end
-	end
+	local id = FilterID(index)
+	if id and missingFilterIDs[id] then return true end
 	return type(name) == "string" and MISSING_NAMES[name:lower()] == true
+end
+
+-- Our painted icons (Media\Tracking, from tools\import_icon_sheets.py) in place of the
+-- game's: found by the filter's name in the game's list when the client tells it, else
+-- by the shown name (English or Portuguese). The first match wins, so the narrower
+-- words come first (quest points before points, focus before target, poison before poi).
+local TRACKING_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Tracking\\"
+local TRACKING_ICONS = {
+	{"lowquest", "trivial", "low", "nível baixo", "nivel baixo"},
+	{"questpoi", "questpoi", "quest poi", "interesse de miss"},
+	{"reagents", "reagent", "poison", "veneno"},
+	{"poi", "poi", "points of interest", "pontos de interesse"},
+	{"focus", "focus", "foco"},
+	{"target", "target", "alvo"},
+	{"auctioneer", "auction", "leiloe"},
+	{"banker", "bank", "banq"},
+	{"battlemaster", "battle", "batalha"},
+	{"flightmaster", "taxi", "flight", "voo"},
+	{"food", "food", "comida"},
+	{"innkeeper", "innkeeper", "estalaj"},
+	{"mailbox", "mail", "correio"},
+	{"classtrainer", "trainerclass", "class", "classe"},
+	{"professiontrainer", "profession", "profiss"},
+	{"repair", "repair", "conserto", "reparo"},
+	{"stablemaster", "stable", "estábulo", "estabulo"},
+	{"transmog", "transmog"},
+}
+
+local function MatchTrackingIcon(text)
+	if type(text) ~= "string" or text == "" then return end
+	text = text:lower()
+	for _, entry in ipairs(TRACKING_ICONS) do
+		for i = 2, #entry do
+			if text:find(entry[i], 1, true) then
+				return TRACKING_MEDIA .. entry[1]
+			end
+		end
+	end
+end
+
+local filterNames -- filter ID -> its key in the game's list
+local function TrackingIcon(index, name, texture)
+	if not filterNames then
+		filterNames = {}
+		for key, value in pairs(Enum.MinimapTrackingFilter or {}) do
+			filterNames[value] = key
+		end
+	end
+	local id = FilterID(index)
+	return MatchTrackingIcon(id and filterNames[id]) or MatchTrackingIcon(name) or texture
 end
 
 -- What can be tracked here, one entry per name (the game lists some twice, as the
@@ -355,7 +413,7 @@ local function TrackingList()
 			if entry then
 				entry.indexes[#entry.indexes + 1] = i
 			else
-				entry = {name = name, texture = texture, indexes = {i}}
+				entry = {name = name, texture = TrackingIcon(i, name, texture), indexes = {i}}
 				byName[name] = entry
 				list[#list + 1] = entry
 			end
@@ -527,17 +585,9 @@ local function CreateHandle()
 	handle:SetFrameLevel(Minimap:GetFrameLevel() + 8)
 	handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local icon = handle:CreateTexture(nil, "ARTWORK")
-	-- an upright gear: settings and addons, centered in the square
-	local texture = "Interface\\Icons\\INV_Misc_Bag_08"
-	for _, path in ipairs({"Interface\\Icons\\INV_Misc_Gear_01", "Interface\\Icons\\Trade_Engineering"}) do
-		if not GetFileIDFromPath or GetFileIDFromPath(path) then
-			texture = path
-			break
-		end
-	end
-	icon:SetTexture(texture)
+	icon:SetTexture(MINIMAP_MEDIA .. "addons") -- gears: settings and addons
 	handle.Icon = icon
-	UniformLook(handle, icon, true)
+	UniformLook(handle, icon)
 	handle.Count = handle:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	handle.Count:SetPoint("BOTTOMRIGHT", -1, 2)
 	local onMouseDown, onClick = MenuToggle(OpenCompartment, function()
@@ -779,12 +829,11 @@ end
 local bar, trackingHome, calendarHome, clock
 local weatherHome -- the game's day and night indicator sits here, at the left of the bar
 
--- An icon filling a square button, cropped like the other corner buttons.
+-- One of our painted icons filling a square button, as on the other corner buttons.
 local function ButtonIcon(button, texture)
 	local icon = button:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("TOPLEFT", 3, -3)
-	icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon:SetPoint("TOPLEFT", ICON_INSET, -ICON_INSET)
+	icon:SetPoint("BOTTOMRIGHT", -ICON_INSET, ICON_INSET)
 	icon:SetTexture(texture)
 	return icon
 end
@@ -852,7 +901,7 @@ local function CreateBar()
 	end, Minimap)
 	trackingHome:SetScript("OnMouseDown", onMouseDown)
 	trackingHome:SetFrameLevel(Minimap:GetFrameLevel() + 7)
-	ButtonIcon(trackingHome, "Interface\\Icons\\INV_Misc_Spyglass_03")
+	ButtonIcon(trackingHome, MINIMAP_MEDIA .. "tracking")
 	ours[trackingHome] = true
 
 	-- the game's day and night indicator, at the left of the bar
@@ -874,7 +923,7 @@ local function CreateBar()
 		GameTooltip:Show()
 	end)
 	calendarHome:SetPoint("RIGHT", -3, 0)
-	ButtonIcon(calendarHome, "Interface\\Icons\\INV_Misc_Note_01")
+	ButtonIcon(calendarHome, MINIMAP_MEDIA .. "calendar")
 	-- today's day in the corner, like the count on the addons button
 	calendarHome.Day = calendarHome:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
 	calendarHome.Day:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -1000,18 +1049,19 @@ local function PlaceCorners()
 	if hub then
 		local slot = Slot("hub", 1, 1)
 		Adopt(hub, slot, 1, true)
-		SquareButton(hub, slot, true)
+		-- paintedIcon: the addon's own painted art (thin margin of its own), not a game icon to crop
+		SquareButton(hub, slot, not hub.paintedIcon)
 	end
 	local groups = _G.ForeverGroupsMinimapButton
 	if groups then
 		local slot = Slot("groups", -1, -1)
 		Adopt(groups, slot, 1, true)
-		-- the eye's art leaves an empty margin: a thinner edge than the others' fills alike
-		SquareButton(groups, slot, false, 1)
+		-- the game's eye leaves an empty margin: a thinner edge than the others' fills alike
+		SquareButton(groups, slot, false, not groups.paintedIcon and 1 or nil)
 	end
 	if handle then
 		handle:SetSize(slotSize, slotSize)
-		UniformLook(handle, handle.Icon, true)
+		UniformLook(handle, handle.Icon)
 		ToCorner(handle, 1, -1)
 		-- the game's addon menu opens from our button (right-click)
 		local compartment = blizzard.compartment
@@ -1150,11 +1200,19 @@ local vector
 
 local function PinEnter(pin)
 	local entry = pin.list[1]
+	pin.hover = true
+	ns.PinArt(pin, entry)
 	GameTooltip:SetOwner(pin, "ANCHOR_LEFT")
 	entry.provider:Tooltip(pin, pin.list)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L.MINI_PIN_HINT, 0.6, 0.6, 0.6)
 	GameTooltip:Show()
+end
+
+local function PinLeave(pin)
+	pin.hover = nil
+	if pin.list[1] then ns.PinArt(pin, pin.list[1]) end
+	GameTooltip_Hide()
 end
 
 local function PinClick(pin, button)
@@ -1173,7 +1231,7 @@ local function GetPin(index)
 	pin.Icon = pin:CreateTexture(nil, "ARTWORK")
 	pin.Icon:SetAllPoints()
 	pin:SetScript("OnEnter", PinEnter)
-	pin:SetScript("OnLeave", GameTooltip_Hide)
+	pin:SetScript("OnLeave", PinLeave)
 	pin:SetScript("OnClick", PinClick)
 	pin.list = {}
 	pins[index] = pin
@@ -1231,10 +1289,7 @@ function MiniMap:UpdatePins(force)
 				count = count + 1
 				local pin = GetPin(count)
 				local entry = candidate.entry
-				if pin.icon ~= entry.icon then
-					pin.icon = entry.icon
-					ns.SetIcon(pin.Icon, entry.icon)
-				end
+				ns.PinArt(pin, entry)
 				local desaturated = entry.desaturate and true or false
 				if pin.desaturated ~= desaturated then
 					pin.desaturated = desaturated

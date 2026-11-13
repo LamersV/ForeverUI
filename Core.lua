@@ -14,6 +14,9 @@ ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 local issecretvalue = issecretvalue or function() return false end
 ns.issecret = issecretvalue
 
+-- Our painted pin icons (tools\import_icon_sheets.py).
+ns.PIN_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Pins\\"
+
 
 --[[ Events and messages ]]--
 
@@ -102,6 +105,11 @@ ns.defaults = {
 	flights = true, -- flight masters
 	quests = true, -- quest givers with quests for the character
 	turnins = true, -- ...and where completed quests are handed in
+	turninsPending = true, -- ...and, grayed, where quests still in progress will be
+	repeatables = true, -- repeatable quests to take, in blue (bounties, reputation turn-ins)
+	convergences = true, -- elemental convergences / ley lines (Skyborne characters)
+	convergencesAll = false, -- ...on every character
+	playerArrow = true, -- our painted arrow for the character (Arrow.lua)
 	rares = true, -- rares seen nearby (alive or dead)
 	raresAlert = true, -- warning on screen when one is seen alive
 	raresSound = true,

@@ -4,7 +4,7 @@
 ## Notes-ptBR: Mapa leve: entradas de masmorras, barcos, mestres de voo, NPCs de missão e raros vistos como destinos clicáveis, coordenadas e mapa que fica transparente ao andar.
 ## Author: Lamers
 ## Version: 1.0.0
-## IconTexture: Interface\Icons\INV_Misc_Map_01
+## IconTexture: Interface\AddOns\ForeverMap\Media\icon
 ## SavedVariables: ForeverMapDB
 ## SavedVariablesPerCharacter: ForeverMapCharDB
 ## AddonCompartmentFunc: ForeverMap_OnCompartmentClick
@@ -17,11 +17,15 @@ Data\Names.lua
 Data\Dungeons.lua
 Data\Piers.lua
 Data\QuestGivers.lua
+Data\Convergences.lua
 Waypoint.lua
 Pins.lua
+Arrow.lua
 Points.lua
 Rares.lua
+Markers.lua
 Quests.lua
+Convergences.lua
 Minimap.lua
 Coords.lua
 ZoneLevels.lua

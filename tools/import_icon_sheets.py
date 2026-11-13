@@ -1,0 +1,276 @@
+"""Turns the painted icon sheets (PNG, RGBA) into the addon's 64x64 TGA icons.
+
+Each icon is found by its visible pixels (not by a fixed grid, the painted ones
+cross their cells a little), cut to its own size, centered in a square and
+shrunk with area averaging. Plain Python, no Pillow needed.
+
+    python tools/import_icon_sheets.py temp
+
+reads temp/<sheet>.png for every sheet in SHEETS and writes each icon to its path
+(relative to this addon's folder; the other addons' icons go to their own folders).
+"""
+
+import os
+import struct
+import sys
+import zlib
+
+SIZE = 64      # final icon, power of two for the game
+MARGIN = 2     # empty pixels kept around the art at SIZE
+SOLID = 16     # alpha above which a pixel counts as part of an icon
+SPECK = 40     # pieces smaller than this (pixels) are noise
+OUTLINE = (0x14, 0x0D, 0x08)  # color of the empty pixels: no light fringe when the game filters
+
+def folder(path, names):
+    return [path + "/" + name if name else None for name in names]
+
+
+MARKERS = folder("Media/Markers", [
+    "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull",
+    "chest", "herb", "ore", "fish", "map", "sword", "note", "question"])
+TRACKING_A = folder("Media/Tracking", [
+    "auctioneer", "banker", "battlemaster", "flightmaster", "food", "innkeeper",
+    "mailbox", "classtrainer", "professiontrainer", "reagents", "repair", "stablemaster",
+    "transmog", "lowquest", "poi", "target"])
+TRACKING_B = folder("Media/Tracking", ["focus", "questpoi", None, None])  # the magnifier: ADDONS_A
+ADDONS_A = [
+    "Media/Minimap/calendar", "Media/Minimap/tracking", "Media/Minimap/addons",
+    "../!ForeverHub/Media/icon", "Media/icon", "../ForeverGroups/Media/icon", "../!ForeverHub/Media/bug",
+] + folder("Media/Pins", [
+    "flight_alliance", "flight_horde", "flight_neutral", "flight_unknown",
+    "quest_available", "quest_available_selected", "quest_turnin", "quest_turnin_selected",
+    "quest_turnin_incomplete"])
+ADDONS_B = folder("Media/Pins", ["convergence_elemental", "player_arrow", None, None])
+PINS = folder("Media/Pins", [
+    "quest_daily_available", "quest_daily_available_selected", "quest_daily_turnin", "quest_daily_turnin_selected",
+    "dungeon", "raid", "dungeon_raid", "dungeon_path",
+    "boat", "zeppelin", "tram", "rare",
+    "rare_elite", "rare_dead", "convergence_leyline", None])
+
+# share of the icon's side the art fills, when not the usual (SIZE - 2 * MARGIN)
+FILL = {
+    # the game turns the player's arrow around the texture's center and draws it at the
+    # size of its own arrow, whose art leaves a wide margin
+    "Media/Pins/player_arrow": 0.72,
+}
+# the quest marks without the selection ring at the size of the mark inside the ring,
+# so the mark keeps its size when the pin turns selected
+for name in ["quest_available", "quest_turnin", "quest_turnin_incomplete",
+             "quest_daily_available", "quest_daily_turnin"]:
+    FILL["Media/Pins/" + name] = 0.66
+
+# file, grid columns and rows, output paths in grid order (None: empty cell)
+SHEETS = [
+    ("classic-fantasy-marker-sprite-sheet.png", 4, 4, MARKERS),
+    ("tracking-icons-sheet-a.png", 4, 4, TRACKING_A),
+    ("tracking-icons-sheet-b.png", 2, 2, TRACKING_B),
+    ("addon-ui-icons-sheet-a.png", 4, 4, ADDONS_A),
+    ("addon-ui-icons-sheet-b.png", 2, 2, ADDONS_B),
+    ("quest-entrance-transport-icons.png", 4, 4, PINS),
+]
+
+
+def read_png(path):
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(path + ": not a PNG")
+    pos, idat = 8, []
+    width = height = None
+    while pos < len(data):
+        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", body)
+            if depth != 8 or color not in (2, 6) or interlace:
+                raise ValueError(path + ": needs 8-bit RGB/RGBA, not interlaced")
+            channels = 4 if color == 6 else 3
+        elif kind == b"IDAT":
+            idat.append(body)
+        elif kind == b"IEND":
+            break
+        pos += 12 + length
+    raw = zlib.decompress(b"".join(idat))
+    stride = width * channels
+    out = bytearray(width * height * 4)
+    prev = bytearray(stride)
+    i = 0
+    for y in range(height):
+        kind = raw[i]
+        line = bytearray(raw[i + 1:i + 1 + stride])
+        i += 1 + stride
+        if kind == 1:
+            for x in range(channels, stride):
+                line[x] = (line[x] + line[x - channels]) & 255
+        elif kind == 2:
+            for x in range(stride):
+                line[x] = (line[x] + prev[x]) & 255
+        elif kind == 3:
+            for x in range(stride):
+                left = line[x - channels] if x >= channels else 0
+                line[x] = (line[x] + ((left + prev[x]) >> 1)) & 255
+        elif kind == 4:
+            for x in range(stride):
+                a = line[x - channels] if x >= channels else 0
+                b = prev[x]
+                c = prev[x - channels] if x >= channels else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        prev = line
+        base = y * width * 4
+        if channels == 4:
+            out[base:base + stride] = line
+        else:
+            for x in range(width):
+                out[base + x * 4:base + x * 4 + 3] = line[x * 3:x * 3 + 3]
+                out[base + x * 4 + 3] = 255
+    return width, height, out
+
+
+def pieces(width, height, rgba):
+    """Connected pieces of visible pixels: list of (pixel indexes, bbox, center)."""
+    seen = bytearray(width * height)
+    found = []
+    for start in range(width * height):
+        if seen[start] or rgba[start * 4 + 3] <= SOLID:
+            continue
+        seen[start] = 1
+        stack, members = [start], []
+        while stack:
+            p = stack.pop()
+            members.append(p)
+            x, y = p % width, p // width
+            for q, ok in ((p - 1, x > 0), (p + 1, x < width - 1), (p - width, y > 0), (p + width, y < height - 1)):
+                if ok and not seen[q] and rgba[q * 4 + 3] > SOLID:
+                    seen[q] = 1
+                    stack.append(q)
+        if len(members) < SPECK:
+            continue
+        xs = [p % width for p in members]
+        ys = [p // width for p in members]
+        box = (min(xs), min(ys), max(xs) + 1, max(ys) + 1)
+        found.append((members, box, (sum(xs) / len(xs), sum(ys) / len(ys))))
+    return found
+
+
+def icon_from(width, rgba, members_list):
+    """The icon's pixels (premultiplied floats) in a square around its art."""
+    x0 = min(b[0] for _, b, _ in members_list)
+    y0 = min(b[1] for _, b, _ in members_list)
+    x1 = max(b[2] for _, b, _ in members_list)
+    y1 = max(b[3] for _, b, _ in members_list)
+    # every pixel of the box that the faint edge (alpha <= SOLID) of these pieces may hold,
+    # but none of a neighbour: keep the box, drop pixels of pieces of other icons
+    own = set()
+    for members, _, _ in members_list:
+        own.update(members)
+    pad = 2
+    x0, y0 = max(0, x0 - pad), max(0, y0 - pad)
+    x1, y1 = x1 + pad, y1 + pad
+    side = max(x1 - x0, y1 - y0)
+    ox, oy = (side - (x1 - x0)) // 2, (side - (y1 - y0)) // 2
+    square = [[0.0] * 4 for _ in range(side * side)]
+    height = len(rgba) // 4 // width
+    for y in range(y0, min(y1, height)):
+        for x in range(x0, min(x1, width)):
+            p = y * width + x
+            a = rgba[p * 4 + 3]
+            if a == 0 or (a > SOLID and p not in own):
+                continue
+            f = a / 255.0
+            square[(y - y0 + oy) * side + (x - x0 + ox)] = [
+                rgba[p * 4] * f, rgba[p * 4 + 1] * f, rgba[p * 4 + 2] * f, float(a)]
+    return side, square
+
+
+def shrink(side, pixels, target):
+    """Area-averaged resize of a square of premultiplied pixels."""
+    scale = side / target
+    def weights(i):
+        lo, hi = i * scale, (i + 1) * scale
+        out, j = [], int(lo)
+        while j < hi and j < side:
+            w = min(hi, j + 1) - max(lo, j)
+            if w > 0:
+                out.append((j, w))
+            j += 1
+        return out
+    spans = [weights(i) for i in range(target)]
+    # rows first, then columns
+    rows = []
+    for y in range(side):
+        row = pixels[y * side:(y + 1) * side]
+        line = []
+        for span in spans:
+            acc = [0.0, 0.0, 0.0, 0.0]
+            for j, w in span:
+                px = row[j]
+                for c in range(4):
+                    acc[c] += px[c] * w
+            line.append(acc)
+        rows.append(line)
+    area = scale * scale
+    out = []
+    for span in spans:
+        for x in range(target):
+            acc = [0.0, 0.0, 0.0, 0.0]
+            for j, w in span:
+                px = rows[j][x]
+                for c in range(4):
+                    acc[c] += px[c] * w
+            out.append([v / area for v in acc])
+    return out
+
+
+def write_tga(path, size, pixels):
+    """32-bit TGA, top-left origin; pixels: premultiplied floats, size x size."""
+    body = bytearray()
+    for r, g, b, a in pixels:
+        if a < 0.5:
+            body += bytes((OUTLINE[2], OUTLINE[1], OUTLINE[0], 0))
+            continue
+        f = 255.0 / a
+        body += bytes((min(255, round(b * f)), min(255, round(g * f)), min(255, round(r * f)), min(255, round(a))))
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, size, size, 32, 0x28)
+    with open(path, "wb") as f:
+        f.write(header + bytes(body))
+
+
+def main():
+    source = sys.argv[1] if len(sys.argv) > 1 else "temp"
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    only = sys.argv[2:]  # sheet files to import (default: all)
+    for file, cols, rows, names in SHEETS:
+        if only and file not in only:
+            continue
+        width, height, rgba = read_png(os.path.join(source, file))
+        cell_w, cell_h = width / cols, height / rows
+        groups = {}
+        for piece in pieces(width, height, rgba):
+            cx, cy = piece[2]
+            cell = int(cy // cell_h) * cols + int(cx // cell_w)
+            groups.setdefault(cell, []).append(piece)
+        for cell, name in enumerate(names):
+            if name is None:
+                if cell in groups:
+                    print("  ! %s: art in the empty cell %d ignored" % (file, cell + 1))
+                continue
+            if cell not in groups:
+                raise SystemExit("%s: no art in cell %d (%s)" % (file, cell + 1, name))
+            side, square = icon_from(width, rgba, groups[cell])
+            inner = round(SIZE * FILL[name]) if name in FILL else SIZE - MARGIN * 2
+            offset = (SIZE - inner) // 2
+            art = shrink(side, square, inner)
+            full = [[0.0, 0.0, 0.0, 0.0] for _ in range(SIZE * SIZE)]
+            for y in range(inner):
+                for x in range(inner):
+                    full[(y + offset) * SIZE + x + offset] = art[y * inner + x]
+            path = os.path.normpath(os.path.join(root, name + ".tga"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_tga(path, SIZE, full)
+            print("  %s.tga  (art %dpx, %d piece%s)" % (name, side, len(groups[cell]),
+                                                       "" if len(groups[cell]) == 1 else "s"))
+
+
+if __name__ == "__main__":
+    main()

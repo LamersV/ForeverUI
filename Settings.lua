@@ -266,6 +266,11 @@ local function BuildWorldMap(p)
 		{L.OPT_QUESTS, "quests", {tip = L.OPT_QUESTS_DESC}},
 		{L.OPT_TURNINS, "turnins", {tip = L.OPT_TURNINS_DESC}},
 	}, Pins)
+	p:Check(L.OPT_TURNINS_PENDING, "turninsPending", {after = Pins})
+	p:Check(L.OPT_REPEATABLES, "repeatables", {tip = L.OPT_REPEATABLES_DESC, after = function() ns.Quests:Reset() end})
+	local convergences = p:Check(L.OPT_CONVERGENCES, "convergences", {tip = L.OPT_CONVERGENCES_DESC, after = Pins})
+	p:Check(L.OPT_CONVERGENCES_ALL, "convergencesAll", {parent = convergences, after = Pins})
+	p:Check(L.OPT_PLAYER_ARROW, "playerArrow", {after = function() ns.Arrow:Apply() end})
 	p:Slider(L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, "pinScale", function() ns.Pins:Layout() end, Percent)
 
 	p:Header(L.SEC_RARES)

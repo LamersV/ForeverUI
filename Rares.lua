@@ -293,17 +293,16 @@ end
 --[[ Pins ]]--
 
 local Provider = {}
-local ICON, ICON_ELITE
+-- our painted skulls (Media\Pins): silver, gold for elites, gray stone once dead
+local ICON = ns.PIN_MEDIA .. "rare"
+local ICON_ELITE = ns.PIN_MEDIA .. "rare_elite"
+local ICON_DEAD = ns.PIN_MEDIA .. "rare_dead"
 
 function Provider:IsEnabled()
 	return ns.db.rares
 end
 
 function Provider:Collect(mapID, info, add)
-	if not ICON then
-		ICON = ns.PickIcon("Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", "VignetteKill")
-		ICON_ELITE = ns.PickIcon(ICON, "VignetteKillElite")
-	end
 	local now = time()
 	local continent = info.mapType == CONTINENT
 	for id, rare in pairs(seen) do
@@ -320,7 +319,7 @@ function Provider:Collect(mapID, info, add)
 			end
 			if x then
 				add({rare = rare, id = id, x = x, y = y, wmap = rare.m, wx = rare.x, wy = rare.y,
-					icon = rare.c == "rareelite" and ICON_ELITE or ICON, desaturate = rare.d ~= nil, level = 3})
+					icon = rare.d and ICON_DEAD or rare.c == "rareelite" and ICON_ELITE or ICON, level = 3})
 			end
 		end
 	end

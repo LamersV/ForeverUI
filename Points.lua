@@ -17,15 +17,19 @@ local ICONS = {}
 
 local function Icons()
 	if ICONS.dungeon then return end
-	ICONS.dungeon = ns.PickIcon("Interface\\Icons\\INV_Misc_Bone_Skull_02", "Dungeon", "DungeonSkull")
-	ICONS.raid = ns.PickIcon(ICONS.dungeon, "Raid")
-	ICONS.path = ns.PickIcon(ICONS.dungeon, "CaveUnderground-Down")
-	ICONS.ship = ns.PickIcon("Interface\\Icons\\INV_Misc_Spyglass_02", "ShipMissionIcon-Training-Map", "TaxiNode_Continent_Neutral")
-	ICONS.zeppelin = ns.PickIcon(ICONS.ship, "TaxiNode_Continent_Horde")
-	ICONS.tram = ns.PickIcon(ICONS.ship, "TaxiNode_Continent_Neutral")
-	ICONS.Alliance = ns.PickIcon("Interface\\TaxiFrame\\UI-Taxi-Icon-Green", "TaxiNode_Alliance")
-	ICONS.Horde = ns.PickIcon("Interface\\TaxiFrame\\UI-Taxi-Icon-Green", "TaxiNode_Horde")
-	ICONS.Neutral = ns.PickIcon("Interface\\TaxiFrame\\UI-Taxi-Icon-Green", "TaxiNode_Neutral")
+	-- our painted icons (Media\Pins)
+	ICONS.dungeon = ns.PIN_MEDIA .. "dungeon"
+	ICONS.raid = ns.PIN_MEDIA .. "raid"
+	ICONS.both = ns.PIN_MEDIA .. "dungeon_raid"
+	ICONS.path = ns.PIN_MEDIA .. "dungeon_path"
+	ICONS.ship = ns.PIN_MEDIA .. "boat"
+	ICONS.zeppelin = ns.PIN_MEDIA .. "zeppelin"
+	ICONS.tram = ns.PIN_MEDIA .. "tram"
+	-- flight masters: our painted wings, one colour per side, gray while not known
+	ICONS.Alliance = ns.PIN_MEDIA .. "flight_alliance"
+	ICONS.Horde = ns.PIN_MEDIA .. "flight_horde"
+	ICONS.Neutral = ns.PIN_MEDIA .. "flight_neutral"
+	ICONS.unknown = ns.PIN_MEDIA .. "flight_unknown"
 end
 
 -- Entries of a data table for the shown map: its own, plus (on a continent)
@@ -67,7 +71,8 @@ function Dungeons:IsEnabled()
 end
 
 local function DungeonEntry(item, x, y, sourceMap)
-	local icon = item.e == "raid" and ICONS.raid or item.e == "path" and ICONS.path or ICONS.dungeon
+	local icon = item.e == "raid" and ICONS.raid or item.e == "both" and ICONS.both
+		or item.e == "path" and ICONS.path or ICONS.dungeon
 	return NewEntry(item, x, y, sourceMap, icon, 1)
 end
 
@@ -222,9 +227,9 @@ function Flights:Collect(mapID, info, add)
 	local checked = continent and ns.char.flightMaps[continent]
 	for _, node in ipairs(Nodes(mapID)) do
 		if node.faction == "Neutral" or node.faction == faction then
-			local icon = node.atlas and ns.HasAtlas(node.atlas) and node.atlas or ICONS[node.faction]
 			local unknown = checked and not ns.char.flights[node.id]
-			add({node = node, x = node.x, y = node.y, icon = icon, desaturate = unknown, unknown = unknown, level = 0})
+			local icon = unknown and ICONS.unknown or ICONS[node.faction] or ICONS.Neutral
+			add({node = node, x = node.x, y = node.y, icon = icon, unknown = unknown, level = 0})
 		end
 	end
 end

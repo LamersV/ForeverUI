@@ -20,9 +20,25 @@ local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
 local TOOLTIP_GIVERS = 8
 
 local GIVERS, INFO
-local ICON, TURNIN
+
+-- Our painted marks; the selected look shows under the mouse and on the waypoint.
+local ICON = ns.PIN_MEDIA .. "quest_available"
+local ICON_SELECTED = ns.PIN_MEDIA .. "quest_available_selected"
+local TURNIN = ns.PIN_MEDIA .. "quest_turnin"
+local TURNIN_SELECTED = ns.PIN_MEDIA .. "quest_turnin_selected"
+local PENDING = ns.PIN_MEDIA .. "quest_turnin_incomplete"
+-- blue: repeatable quests (dailies, bounties, reputation turn-ins)
+local DAILY = ns.PIN_MEDIA .. "quest_daily_available"
+local DAILY_SELECTED = ns.PIN_MEDIA .. "quest_daily_available_selected"
+local DAILY_TURNIN = ns.PIN_MEDIA .. "quest_daily_turnin"
+local DAILY_TURNIN_SELECTED = ns.PIN_MEDIA .. "quest_daily_turnin_selected"
+
+-- Category of the data's repeatable quests (bounties, reputation turn-ins); the other
+-- categories (events and the like) stay off the map.
+local REPEATABLE = 3
 
 local Quests = {}
+ns.Quests = Quests
 
 -- Profession skill lines by the spell that teaches them (for clients without GetProfessions).
 local SKILL_SPELLS = {[129] = 3273, [164] = 2018, [165] = 2108, [171] = 2259, [182] = 2366, [185] = 2550,
@@ -30,6 +46,7 @@ local SKILL_SPELLS = {[129] = 3273, [164] = 2018, [165] = 2108, [171] = 2259, [1
 
 local player = {}
 local inLog, complete, skills, available = {}, {}, {}, {}
+local repeatable = {} -- questID in the log -> true: daily, weekly or repeatable
 local giverQuests = {} -- giver -> its available quests (false: none), until the next state change
 local stale = true -- level, skills, reputation or done quests changed: availability is read again
 local logRead = false -- inLog/complete follow the quest log events once read
@@ -72,8 +89,6 @@ local function Load()
 		ns.LoadQuestData()
 	end
 	GIVERS, INFO = ns.questGivers, ns.questInfo
-	ICON = ns.PickIcon("Interface\\GossipFrame\\AvailableQuestIcon", "QuestNormal")
-	TURNIN = ns.PickIcon("Interface\\GossipFrame\\ActiveQuestIcon", "QuestTurnin")
 	return GIVERS ~= nil
 end
 
@@ -86,6 +101,18 @@ end
 
 local function IsDone(questID)
 	return C_QuestLog.IsQuestFlaggedCompleted(questID) == true
+end
+
+-- Whether a quest of the log comes back: the game tells dailies and weeklies (frequency)
+-- and, when it can, other repeatables; the data knows its repeatables too.
+local function IsRepeatable(info, questID)
+	if info.frequency and info.frequency ~= 0 then return true end
+	if C_QuestLog.IsRepeatableQuest then
+		local ok, yes = pcall(C_QuestLog.IsRepeatableQuest, questID)
+		if ok and yes == true then return true end
+	end
+	local quest = INFO and INFO[questID]
+	return quest ~= nil and quest[5] == REPEATABLE
 end
 
 -- Quest log, read in place. Returns whether anything changed, and whether the set of quests did
@@ -101,6 +128,7 @@ local function ReadLog()
 			seenInLog[questID] = true
 			if not inLog[questID] then
 				inLog[questID] = true
+				repeatable[questID] = IsRepeatable(info, questID) or nil
 				setChanged = true
 			end
 			local done = C_QuestLog.IsComplete(questID) and true or nil
@@ -114,6 +142,7 @@ local function ReadLog()
 		if not seenInLog[questID] then
 			inLog[questID] = nil
 			complete[questID] = nil
+			repeatable[questID] = nil
 			setChanged = true
 		end
 	end
@@ -223,7 +252,8 @@ local function IsAvailable(questID, quest, giverSide)
 	if player.level - QuestLevel(quest) > player.green then return false end
 	if quest[6] and player.level > quest[6] then return false end
 	if player.side ~= 0 and ((quest[4] and quest[4] ~= player.side) or (giverSide and giverSide ~= player.side)) then return false end
-	if quest[5] then return false end -- events, dailies and reputation repeatables stay off the map
+	-- events and the like stay off the map; repeatables (in blue) by option
+	if quest[5] and not (quest[5] == REPEATABLE and ns.db.repeatables) then return false end
 	if quest[7] and player.race and not HasBit(quest[7], player.race) then return false end
 	if quest[8] and player.class and not HasBit(quest[8], player.class) then return false end
 	if IsDone(questID) then return false end
@@ -274,6 +304,39 @@ local function TurnIns(giver, shownByGame)
 	return quests
 end
 
+-- Whether every quest of the list comes back (the pin is then blue): known from the log
+-- for quests in it, from the data for quests to take.
+local function AllRepeatable(list)
+	for _, questID in ipairs(list) do
+		if not repeatable[questID] then
+			local quest = INFO[questID]
+			if inLog[questID] or not (quest and quest[5] == REPEATABLE) then return false end
+		end
+	end
+	return true
+end
+
+-- Option or data changed: availability is read again.
+function Quests:Reset()
+	stale = true
+	wipe(available)
+	wipe(giverQuests)
+	Pins:MarkDirty()
+end
+
+-- Quests in the log, not complete yet, that this giver takes back.
+local function Pending(giver)
+	if not giver[5] then return end
+	local quests
+	for _, questID in ipairs(giver[5]) do
+		if inLog[questID] and not complete[questID] then
+			quests = quests or {}
+			quests[#quests + 1] = questID
+		end
+	end
+	return quests
+end
+
 
 --[[ Provider ]]--
 
@@ -317,23 +380,42 @@ function Quests:Collect(mapID, info, add)
 	if #list == 0 then return end
 	Refresh()
 	local shownByGame = ns.db.turnins and ShownByGame(mapID)
+	local showPending = ns.db.turnins and ns.db.turninsPending
 
-	-- turn-ins first: a cluster takes the icon of its first entry
-	for pass = 1, 2 do
+	-- turn-ins first, then quests to take, then quests still in progress: a cluster takes
+	-- the icon of its first entry
+	for pass = 1, 3 do
 		for _, source in ipairs(list) do
 			local sourceID, left, right, top, bottom = source[1], source[2], source[3], source[4], source[5]
 			for _, giver in ipairs(GIVERS[sourceID]) do
 				local turnins = shownByGame and TurnIns(giver, shownByGame)
 				local quests = ns.db.quests and AvailableQuests(giver)
-				if (pass == 1 and turnins) or (pass == 2 and quests and not turnins) then
+				local pending = showPending and Pending(giver)
+				local icon, selected
+				if pass == 1 and turnins then
+					if AllRepeatable(turnins) then
+						icon, selected = DAILY_TURNIN, DAILY_TURNIN_SELECTED
+					else
+						icon, selected = TURNIN, TURNIN_SELECTED
+					end
+				elseif pass == 2 and quests and not turnins then
+					if AllRepeatable(quests) then
+						icon, selected = DAILY, DAILY_SELECTED
+					else
+						icon, selected = ICON, ICON_SELECTED
+					end
+				elseif pass == 3 and pending and not turnins and not quests then
+					icon = PENDING
+				end
+				if icon then
 					for _, coord in ipairs(giver[2]) do
 						local localX, localY = math.floor(coord / 1000) / 1000, (coord % 1000) / 1000
 						add({
 							x = left + localX * (right - left), y = top + localY * (bottom - top),
 							wmap = sourceID, wx = localX, wy = localY,
-							icon = turnins and TURNIN or ICON, cluster = true, level = 2,
+							icon = icon, iconSelected = selected, cluster = true, level = pass == 3 and 1 or 2,
 							miniScale = 0.8, -- on the minimap, a little smaller than the other pins
-							giver = giver, quests = quests, turnins = turnins,
+							giver = giver, quests = quests, turnins = turnins, pending = pending,
 						})
 					end
 				end
@@ -368,6 +450,9 @@ function Quests:Tooltip(_, list)
 				GameTooltip:AddLine(giver[1], 1, 0.82, 0)
 				for _, questID in ipairs(entry.turnins or {}) do
 					GameTooltip:AddLine(L.TURN_IN:format(Title(questID)), 0.25, 1, 0.25, true)
+				end
+				for _, questID in ipairs(entry.pending or {}) do
+					GameTooltip:AddLine(L.IN_PROGRESS:format(Title(questID)), 0.62, 0.62, 0.62, true)
 				end
 				for _, questID in ipairs(entry.quests or {}) do
 					local quest = INFO[questID]

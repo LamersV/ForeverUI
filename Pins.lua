@@ -10,7 +10,8 @@
 	  provider:Collect(mapID, mapInfo, add)   add(entry)
 	  provider:Tooltip(pin, entries)          entries of this pin (a cluster has several)
 	  provider:OnClick(pin, button, entry)    optional; return true when handled
-	Entry: x, y (on the shown map), icon, [desaturate], [cluster], [level],
+	Entry: x, y (on the shown map), icon, [iconSelected] (under the mouse or the
+	  waypoint, in place of the ring), [desaturate], [cluster], [level],
 	  [wmap, wx, wy] waypoint target (defaults to the shown map and x, y).
 
 	Work happens only while the map is open: a refresh when the map changes,
@@ -80,6 +81,19 @@ local function SetIcon(texture, icon)
 end
 ns.SetIcon = SetIcon
 
+-- The icon a pin shows now: the selected look while under the mouse or holding the
+-- waypoint, when its entry has one. Shared with the minimap's pins.
+function ns.PinArt(pin, entry)
+	local icon = entry.icon
+	if (pin.hover or pin.tracked) and entry.iconSelected then
+		icon = entry.iconSelected
+	end
+	if pin.icon ~= icon then
+		pin.icon = icon
+		SetIcon(pin.Icon, icon)
+	end
+end
+
 
 --[[ Pin frames ]]--
 
@@ -90,14 +104,19 @@ end
 local function OnEnter(pin)
 	local list = pin.list
 	if not list then return end
+	pin.hover = true
+	ns.PinArt(pin, list[1])
 	GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
-	list[1].provider:Tooltip(pin, list)
+	local provider = list[1].provider
+	provider:Tooltip(pin, list)
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(ns.L.PIN_HINT, 0.6, 0.6, 0.6)
+	GameTooltip:AddLine(provider.hint or ns.L.PIN_HINT, 0.6, 0.6, 0.6)
 	GameTooltip:Show()
 end
 
 local function OnLeave(pin)
+	pin.hover = nil
+	if pin.list then ns.PinArt(pin, pin.list[1]) end
 	if GameTooltip:IsOwned(pin) then
 		GameTooltip:Hide()
 	end
@@ -184,10 +203,7 @@ local function ShowPin(index, list, x, y, count, width, height, scale)
 	local pin = GetPin(index)
 	local entry = list[1]
 	pin.list = list
-	if pin.icon ~= entry.icon then
-		pin.icon = entry.icon
-		SetIcon(pin.Icon, entry.icon)
-	end
+	ns.PinArt(pin, entry)
 	pin.Icon:SetDesaturated(entry.desaturate and true or false)
 	pin.Icon:SetVertexColor(1, 1, 1, entry.desaturate and 0.75 or 1)
 	pin.Count:SetText(count > 1 and count or "")
@@ -238,7 +254,7 @@ function Pins:Layout()
 	self:UpdateWaypoint()
 end
 
--- Rings the pin(s) holding the current waypoint.
+-- Marks the pin(s) holding the current waypoint: their selected icon, else a ring.
 function Pins:UpdateWaypoint()
 	local wmap, wx, wy = ns:GetWaypoint()
 	for i = 1, shownCount do
@@ -253,7 +269,10 @@ function Pins:UpdateWaypoint()
 				end
 			end
 		end
-		pin.Ring:SetShown(tracked)
+		pin.tracked = tracked
+		local entry = pin.list[1]
+		ns.PinArt(pin, entry)
+		pin.Ring:SetShown(tracked and not entry.iconSelected)
 	end
 end
 
