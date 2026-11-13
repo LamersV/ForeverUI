@@ -1,0 +1,20 @@
+# Arquivos do jogo (leitura)
+
+Leitor próprio dos arquivos do WoW instalado (CASC), só de leitura: nada no jogo é alterado.
+Uso pessoal (como os dados do MapUtils).
+
+- `casc.py`: abre o produto `wowf` (Forever) em `D:\Programs\World of Warcraft` e lê arquivos por ID ou nome.
+- `blp.py`: converte BLP (texturas do jogo) para PNG.
+- `present.py`: cruza a lista pública de nomes de arquivos com o que está instalado e grava `present.csv`.
+- `extract.py <pasta>`: extrai os mapas clássicos (`interface/worldmap/*_c60`, com o mapa base montado em
+  um PNG de 1002 x 668) e a arte do minimapa.
+
+Passos (nesta pasta):
+
+```
+curl -sSL https://github.com/wowdev/wow-listfile/releases/latest/download/community-listfile.csv | grep -i -E ";interface/(worldmap|minimap)/" > listfile-maps.csv
+python -I present.py
+python -I extract.py ../../temp/game
+```
+
+O resultado fica em `temp/game` (fora do git).
