@@ -271,6 +271,7 @@ local function BuildWorldMap(p)
 	local convergences = p:Check(L.OPT_CONVERGENCES, "convergences", {tip = L.OPT_CONVERGENCES_DESC, after = Pins})
 	p:Check(L.OPT_CONVERGENCES_ALL, "convergencesAll", {parent = convergences, after = Pins})
 	p:Check(L.OPT_PLAYER_ARROW, "playerArrow", {after = function() ns.Arrow:Apply() end})
+	p:Check(L.OPT_GAME_PINS, "gamePins", {tip = L.OPT_GAME_PINS_DESC, after = function() ns.GamePins:Apply() end})
 	p:Slider(L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, "pinScale", function() ns.Pins:Layout() end, Percent)
 
 	p:Header(L.SEC_RARES)
@@ -342,6 +343,8 @@ local function BuildMinimap(p)
 	p:Header(L.SEC_MINI_EXTRAS)
 	p:Check(L.OPT_MINI_PINS, "miniPins", {tip = L.OPT_MINI_PINS_TIP, after = function() Mini:RefreshPins() end})
 	p:Check(L.OPT_MINI_TRACKING, "miniTracking")
+	p:Check(L.OPT_MINI_OWN_FLIGHTS, "miniOwnFlights", {tip = L.OPT_MINI_OWN_FLIGHTS_TIP,
+		after = function() Mini:ApplyOwnFlights() end})
 	p:Check(L.OPT_MINI_PING, "miniPing")
 	p:Check(L.OPT_COORDS_MINIMAP, "coordsMinimap", {tip = L.OPT_COORDS_MINIMAP_TIP,
 		after = function() ns.Coords:Refresh() end})

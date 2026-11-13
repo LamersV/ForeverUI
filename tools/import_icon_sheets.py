@@ -25,27 +25,32 @@ def folder(path, names):
     return [path + "/" + name if name else None for name in names]
 
 
-MARKERS = folder("Media/Markers", [
-    "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull",
-    "chest", "herb", "ore", "fish", "map", "sword", "note", "question"])
-TRACKING_A = folder("Media/Tracking", [
+# Every set is drawn in one simple style with thick outlines, to read at 14-30 px.
+# (The first, more detailed sheets are kept in temp/old; nothing reads them any more.)
+
+# tracking menu, minimap buttons, the addons' own icons and the player's arrow
+UI_A = folder("Media/Tracking", [
     "auctioneer", "banker", "battlemaster", "flightmaster", "food", "innkeeper",
     "mailbox", "classtrainer", "professiontrainer", "reagents", "repair", "stablemaster",
     "transmog", "lowquest", "poi", "target"])
-TRACKING_B = folder("Media/Tracking", ["focus", "questpoi", None, None])  # the magnifier: ADDONS_A
-ADDONS_A = [
-    "Media/Minimap/calendar", "Media/Minimap/tracking", "Media/Minimap/addons",
-    "../!ForeverHub/Media/icon", "Media/icon", "../ForeverGroups/Media/icon", "../!ForeverHub/Media/bug",
-] + folder("Media/Pins", [
+UI_B = [
+    "Media/Tracking/focus", "Media/Tracking/questpoi", "Media/Minimap/tracking", "Media/Minimap/calendar",
+    "Media/Minimap/addons", "../!ForeverHub/Media/icon", "Media/icon", "../ForeverGroups/Media/icon",
+    "../!ForeverHub/Media/bug", "Media/Pins/player_arrow",
+] + [None] * 6
+# map markers (Markers.lua keeps them by number: the order is fixed)
+UI_C = folder("Media/Markers", [
+    "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull",
+    "chest", "herb", "ore", "fish", "map", "sword", "note", "question"])
+# map pins
+TINY_A = folder("Media/Pins", [
+    "quest_available", "quest_turnin", "quest_turnin_incomplete", "quest_daily_available",
+    "quest_daily_turnin", "quest_progress", "selection_ring", "capital",
     "flight_alliance", "flight_horde", "flight_neutral", "flight_unknown",
-    "quest_available", "quest_available_selected", "quest_turnin", "quest_turnin_selected",
-    "quest_turnin_incomplete"])
-ADDONS_B = folder("Media/Pins", ["convergence_elemental", "player_arrow", None, None])
-PINS = folder("Media/Pins", [
-    "quest_daily_available", "quest_daily_available_selected", "quest_daily_turnin", "quest_daily_turnin_selected",
-    "dungeon", "raid", "dungeon_raid", "dungeon_path",
+    "dungeon", "raid", "dungeon_raid", "dungeon_path"])
+TINY_B = folder("Media/Pins", [
     "boat", "zeppelin", "tram", "rare",
-    "rare_elite", "rare_dead", "convergence_leyline", None])
+    "rare_elite", "rare_dead", "convergence_elemental", "convergence_leyline"] + [None] * 8)
 
 # share of the icon's side the art fills, when not the usual (SIZE - 2 * MARGIN)
 FILL = {
@@ -53,20 +58,14 @@ FILL = {
     # size of its own arrow, whose art leaves a wide margin
     "Media/Pins/player_arrow": 0.72,
 }
-# the quest marks without the selection ring at the size of the mark inside the ring,
-# so the mark keeps its size when the pin turns selected
-for name in ["quest_available", "quest_turnin", "quest_turnin_incomplete",
-             "quest_daily_available", "quest_daily_turnin"]:
-    FILL["Media/Pins/" + name] = 0.66
 
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
-    ("classic-fantasy-marker-sprite-sheet.png", 4, 4, MARKERS),
-    ("tracking-icons-sheet-a.png", 4, 4, TRACKING_A),
-    ("tracking-icons-sheet-b.png", 2, 2, TRACKING_B),
-    ("addon-ui-icons-sheet-a.png", 4, 4, ADDONS_A),
-    ("addon-ui-icons-sheet-b.png", 2, 2, ADDONS_B),
-    ("quest-entrance-transport-icons.png", 4, 4, PINS),
+    ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
+    ("novos/map-ui-42-sheet-b.png", 4, 4, UI_B),
+    ("novos/map-ui-42-sheet-c.png", 4, 4, UI_C),
+    ("novos/tiny-map-icons-sheet-a.png", 4, 4, TINY_A),
+    ("novos/tiny-map-icons-sheet-b.png", 4, 4, TINY_B),
 ]
 
 

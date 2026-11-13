@@ -23,7 +23,7 @@ local _, ns = ...
 local Pins = {}
 ns.Pins = Pins
 
-local SIZE = 20
+local SIZE = 26
 local floor = math.floor
 
 local providers = {}
@@ -83,15 +83,36 @@ ns.SetIcon = SetIcon
 
 -- The icon a pin shows now: the selected look while under the mouse or holding the
 -- waypoint, when its entry has one. Shared with the minimap's pins.
-function ns.PinArt(pin, entry)
-	local icon = entry.icon
-	if (pin.hover or pin.tracked) and entry.iconSelected then
-		icon = entry.iconSelected
+-- The selection ring around a mark (entry.ring): the mark keeps its size inside it.
+ns.RING = ns.PIN_MEDIA .. "selection_ring"
+ns.RING_SIZE = 1.5 -- times the mark
+
+-- Shows or hides the selection ring of a frame (a pin), made on first use. size: its side.
+function ns.ShowRing(frame, shown, size)
+	local ring = frame.fmapRing
+	if not shown then
+		if ring then ring:Hide() end
+		return
 	end
+	if not ring then
+		ring = frame:CreateTexture(nil, "ARTWORK", nil, -1)
+		ring:SetTexture(ns.RING)
+		ring:SetPoint("CENTER")
+		frame.fmapRing = ring
+	end
+	ring:SetSize(size, size)
+	ring:Show()
+end
+
+-- [iconSelected]: another icon while selected; [ring]: the selection ring while selected.
+function ns.PinArt(pin, entry)
+	local selected = pin.hover or pin.tracked
+	local icon = selected and entry.iconSelected or entry.icon
 	if pin.icon ~= icon then
 		pin.icon = icon
 		SetIcon(pin.Icon, icon)
 	end
+	ns.ShowRing(pin, selected and entry.ring, pin:GetWidth() * ns.RING_SIZE)
 end
 
 
@@ -272,7 +293,7 @@ function Pins:UpdateWaypoint()
 		pin.tracked = tracked
 		local entry = pin.list[1]
 		ns.PinArt(pin, entry)
-		pin.Ring:SetShown(tracked and not entry.iconSelected)
+		pin.Ring:SetShown(tracked and not entry.iconSelected and not entry.ring)
 	end
 end
 
@@ -318,6 +339,93 @@ end
 
 function Pins:GetMapID()
 	return currentMap
+end
+
+-- /fmap pinos: the game's pins under the cursor on the world map (to tell where an icon
+-- comes from): template, art and what the pin knows about itself.
+local function PinArtOf(pin)
+	for _, region in ipairs({pin:GetRegions()}) do
+		if region:GetObjectType() == "Texture" and region:IsShown() then
+			local atlas = region.GetAtlas and region:GetAtlas()
+			if atlas and atlas ~= "" then return "atlas " .. tostring(atlas) end
+			local texture = region:GetTexture()
+			if texture then return "texture " .. tostring(texture) end
+		end
+	end
+	return "-"
+end
+
+local function DumpLine(pin, template)
+	local info = pin.poiInfo or pin.vignetteInfo or pin.questInfo
+	local name = info and (info.name or info.title) or pin.name or pin.questID
+	local extra = ""
+	if pin.poiInfo then
+		extra = (" atlas=%s index=%s"):format(tostring(pin.poiInfo.atlasName), tostring(pin.poiInfo.textureIndex))
+	end
+	ns:Print(("%s  |cff999999%s%s|r  %s"):format(tostring(template or pin.pinTemplate or pin:GetDebugName()),
+		PinArtOf(pin), extra, name and tostring(name) or ""))
+end
+
+-- The game's shown pins on the world map, {pin, template} each: from its pin pools
+-- (this client has no EnumerateAllPins).
+local function ShownPins()
+	local list = {}
+	local pools = WorldMapFrame.pinPools
+	if type(pools) == "table" then
+		for template, pool in pairs(pools) do
+			if type(pool) == "table" and pool.EnumerateActive then
+				for pin in pool:EnumerateActive() do
+					if pin:IsVisible() then list[#list + 1] = {pin = pin, template = template} end
+				end
+			end
+		end
+	elseif WorldMapFrame.EnumerateAllPins then
+		for pin in WorldMapFrame:EnumerateAllPins() do
+			if pin:IsVisible() then list[#list + 1] = {pin = pin, template = pin.pinTemplate} end
+		end
+	end
+	return list
+end
+
+-- all: every pin of the shown map but the quests', wherever the cursor is.
+function Pins:DumpUnderCursor(all)
+	if not WorldMapFrame:IsShown() then
+		ns:Print(ns.L.PINS_DUMP_OPEN)
+		return
+	end
+	local shown = ShownPins()
+	if all then
+		local count = 0
+		for _, item in ipairs(shown) do
+			if item.template ~= "QuestPinTemplate" and count < 40 then
+				count = count + 1
+				DumpLine(item.pin, item.template)
+			end
+		end
+		if count == 0 then ns:Print(ns.L.PINS_DUMP_NONE) end
+		return
+	end
+	local cx, cy = GetCursorPosition()
+	local found = {}
+	for _, item in ipairs(shown) do
+		local pin = item.pin
+		local x, y = pin:GetCenter()
+		local scale = pin:GetEffectiveScale()
+		if x then
+			local distance = math.max(math.abs(x * scale - cx), math.abs(y * scale - cy))
+			if distance < 40 then
+				found[#found + 1] = {distance = distance, pin = pin, template = item.template}
+			end
+		end
+	end
+	table.sort(found, function(a, b) return a.distance < b.distance end)
+	if #found == 0 then
+		ns:Print(ns.L.PINS_DUMP_NONE)
+		return
+	end
+	for i = 1, math.min(#found, 6) do
+		DumpLine(found[i].pin, found[i].template)
+	end
 end
 
 ns:On("Login", function()

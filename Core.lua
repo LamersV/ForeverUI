@@ -110,6 +110,7 @@ ns.defaults = {
 	convergences = true, -- elemental convergences / ley lines (Skyborne characters)
 	convergencesAll = false, -- ...on every character
 	playerArrow = true, -- our painted arrow for the character (Arrow.lua)
+	gamePins = true, -- the game's quest pins in our look (GamePins.lua)
 	rares = true, -- rares seen nearby (alive or dead)
 	raresAlert = true, -- warning on screen when one is seen alive
 	raresSound = true,
@@ -127,7 +128,7 @@ ns.defaults = {
 	mapFollow = true, -- zoomed in, the view follows the character
 	mapResize = true, -- grip in the window's bottom right corner
 	mapExtraW = 0, -- what the grip added to the game's own size
-	mapExtraH = 0,
+	mapExtraH = 0, -- (follows the width: the map keeps its shape)
 	markersShown = true, -- markers of your own (Markers.lua)
 	markers = {}, -- {m = mapID, x, y, i = icon number, n = name}, shared by the account's characters
 	-- minimap
@@ -138,6 +139,7 @@ ns.defaults = {
 	miniWheel = true, -- mouse wheel zoom (zoom buttons hidden)
 	miniZoomReset = 15, -- seconds before the zoom goes back; 0: never
 	miniTracking = true, -- right-click: tracking menu
+	miniOwnFlights = true, -- the game's flight master tracking off: ours are drawn (no old icon under them)
 	miniPins = true, -- the world map's pins nearby
 	miniPing = true, -- who pinged
 }
@@ -305,6 +307,8 @@ SlashCmdList.FOREVERMAP = function(msg)
 		ns.Minimap.Dump()
 	elseif cmd == "botoes" or cmd == "buttons" then
 		ns.MapZoom:DumpButtons()
+	elseif cmd == "pinos" or cmd == "pins" then
+		ns.Pins:DumpUnderCursor(rest == "todos" or rest == "all")
 	elseif cmd == "brilho" then
 		ns.Minimap.BlobTest(rest)
 	elseif cmd == "" or cmd == "config" or cmd == "options" then

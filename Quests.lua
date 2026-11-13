@@ -21,17 +21,13 @@ local TOOLTIP_GIVERS = 8
 
 local GIVERS, INFO
 
--- Our painted marks; the selected look shows under the mouse and on the waypoint.
+-- Our painted marks; under the mouse and on the waypoint they get the selection ring (Pins.lua).
 local ICON = ns.PIN_MEDIA .. "quest_available"
-local ICON_SELECTED = ns.PIN_MEDIA .. "quest_available_selected"
 local TURNIN = ns.PIN_MEDIA .. "quest_turnin"
-local TURNIN_SELECTED = ns.PIN_MEDIA .. "quest_turnin_selected"
 local PENDING = ns.PIN_MEDIA .. "quest_turnin_incomplete"
 -- blue: repeatable quests (dailies, bounties, reputation turn-ins)
 local DAILY = ns.PIN_MEDIA .. "quest_daily_available"
-local DAILY_SELECTED = ns.PIN_MEDIA .. "quest_daily_available_selected"
 local DAILY_TURNIN = ns.PIN_MEDIA .. "quest_daily_turnin"
-local DAILY_TURNIN_SELECTED = ns.PIN_MEDIA .. "quest_daily_turnin_selected"
 
 -- Category of the data's repeatable quests (bounties, reputation turn-ins); the other
 -- categories (events and the like) stay off the map.
@@ -391,18 +387,18 @@ function Quests:Collect(mapID, info, add)
 				local turnins = shownByGame and TurnIns(giver, shownByGame)
 				local quests = ns.db.quests and AvailableQuests(giver)
 				local pending = showPending and Pending(giver)
-				local icon, selected
+				local icon
 				if pass == 1 and turnins then
 					if AllRepeatable(turnins) then
-						icon, selected = DAILY_TURNIN, DAILY_TURNIN_SELECTED
+						icon = DAILY_TURNIN
 					else
-						icon, selected = TURNIN, TURNIN_SELECTED
+						icon = TURNIN
 					end
 				elseif pass == 2 and quests and not turnins then
 					if AllRepeatable(quests) then
-						icon, selected = DAILY, DAILY_SELECTED
+						icon = DAILY
 					else
-						icon, selected = ICON, ICON_SELECTED
+						icon = ICON
 					end
 				elseif pass == 3 and pending and not turnins and not quests then
 					icon = PENDING
@@ -413,8 +409,8 @@ function Quests:Collect(mapID, info, add)
 						add({
 							x = left + localX * (right - left), y = top + localY * (bottom - top),
 							wmap = sourceID, wx = localX, wy = localY,
-							icon = icon, iconSelected = selected, cluster = true, level = pass == 3 and 1 or 2,
-							miniScale = 0.8, -- on the minimap, a little smaller than the other pins
+							icon = icon, ring = pass ~= 3,
+							cluster = true, level = pass == 3 and 1 or 2,
 							giver = giver, quests = quests, turnins = turnins, pending = pending,
 						})
 					end

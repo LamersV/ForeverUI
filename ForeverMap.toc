@@ -21,6 +21,7 @@ Data\Convergences.lua
 Waypoint.lua
 Pins.lua
 Arrow.lua
+GamePins.lua
 Points.lua
 Rares.lua
 Markers.lua

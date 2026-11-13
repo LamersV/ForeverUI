@@ -402,13 +402,34 @@ local function TrackingIcon(index, name, texture)
 	return MatchTrackingIcon(id and filterNames[id]) or MatchTrackingIcon(name) or texture
 end
 
+-- Flight masters: ForeverMap draws every one on the minimap (Points.lua). The game's
+-- tracking drew its old icon under ours, so it is turned off while ours are shown, and
+-- left out of the menu.
+local FLIGHT_ICON = TRACKING_MEDIA .. "flightmaster"
+
+local function OwnFlights()
+	return ns.db.miniOwnFlights and ns.db.flights and ns.db.miniPins
+end
+
+function MiniMap:ApplyOwnFlights()
+	if not OwnFlights() or not C_Minimap.GetNumTrackingTypes then return end
+	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
+		local name, texture, active = TrackingInfo(i)
+		if active == true and name and not issecret(name) and TrackingIcon(i, name, texture) == FLIGHT_ICON then
+			pcall(C_Minimap.SetTracking, i, false)
+		end
+	end
+end
+
 -- What can be tracked here, one entry per name (the game lists some twice, as the
 -- character's and the account's banker): {name, texture, indexes}.
 local function TrackingList()
 	local list, byName = {}, {}
+	local ownFlights = OwnFlights()
 	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
 		local name, texture = TrackingInfo(i)
-		if name and not issecret(name) and not IsMissingTracking(i, name) then
+		if name and not issecret(name) and not IsMissingTracking(i, name)
+			and not (ownFlights and TrackingIcon(i, name, texture) == FLIGHT_ICON) then
 			local entry = byName[name]
 			if entry then
 				entry.indexes[#entry.indexes + 1] = i
@@ -488,6 +509,10 @@ local function SetupTracking()
 			ShowTrackingMenu()
 		end
 	end)
+	-- the game reads its tracking a moment after the login
+	local function Own() C_Timer.After(2, function() MiniMap:ApplyOwnFlights() end) end
+	Own()
+	ns:RegisterEvent("PLAYER_ENTERING_WORLD", Own)
 end
 
 
@@ -1184,7 +1209,7 @@ MiniMap.Dump = Dump
 -- Minimap diameter in yards, by zoom level.
 local OUTDOOR = {466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3}
 local INDOOR = {300, 240, 180, 120, 80, 50}
-local PIN_SIZE = 18
+local PIN_SIZE = 22
 
 local pinLayer, updater
 local candidates = {} -- {entry, x, y, continent} with world positions; the tables are reused
