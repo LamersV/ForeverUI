@@ -154,11 +154,42 @@ local function PlayerHere()
 	return ns.PlayerPosition(map:GetMapID())
 end
 
+-- The view's center kept where the map fills the view at a scale (default: the one being
+-- zoomed to). The game changes only the scale when it zooms out: near an edge, the old
+-- center then shows past the map, and once the map is whole the game lets nothing drag
+-- it back.
+local function Clamp(x, y, scale)
+	scale = scale or TargetScale()
+	local canvas = map.GetCanvas and map:GetCanvas()
+	if not (canvas and scale and scale > 0) then return x, y end
+	local canvasW, canvasH = canvas:GetSize()
+	local viewW, viewH = sc:GetSize()
+	if not (canvasW and canvasW > 0 and canvasH and canvasH > 0) then return x, y end
+	local halfX = math.min(0.5, viewW / (canvasW * scale) / 2)
+	local halfY = math.min(0.5, viewH / (canvasH * scale) / 2)
+	return math.max(halfX, math.min(1 - halfX, x)), math.max(halfY, math.min(1 - halfY, y))
+end
+
 local function PanTo(x, y)
+	x, y = Clamp(x, y)
 	if sc.SetPanTarget then
 		sc:SetPanTarget(x, y)
 	elseif map.PanTo then
 		map:PanTo(x, y)
+	end
+end
+
+-- After a zoom target is set: the center moved back onto the map for that scale.
+local keeping = false
+local function KeepOnMap(_, scale)
+	if keeping then return end
+	local x, y = sc.targetScrollX, sc.targetScrollY
+	if type(x) ~= "number" or type(y) ~= "number" then return end
+	local cx, cy = Clamp(x, y, scale)
+	if math.abs(cx - x) > 0.0005 or math.abs(cy - y) > 0.0005 then
+		keeping = true
+		PanTo(cx, cy)
+		keeping = false
 	end
 end
 
@@ -400,15 +431,28 @@ local function Refit()
 	end
 end
 
+-- Height of the map's art for each unit of its width: the window grows keeping it, so the
+-- map always fills its view (a view taller or wider than the map makes the game's drag
+-- jump against the edges).
+local function Ratio()
+	local canvas = map.GetCanvas and map:GetCanvas()
+	local width, height = 0, 0
+	if canvas then width, height = canvas:GetSize() end
+	if width and width > 0 and height and height > 0 then return height / width end
+	return 2 / 3
+end
+
+-- The window's height for a width: the game's height plus the share of what was added.
+local function HeightFor(width)
+	return math.max(MIN_H, base.h + (width - base.w) * Ratio())
+end
+
 -- The game's size plus what was added (nothing when the grip is off or the map is full screen).
 local function ApplySize(refit)
 	if Maximized() or not base.w or InCombatLockdown() then return end
-	local extraW, extraH = 0, 0
-	if ns.db.mapResize then
-		extraW, extraH = ns.db.mapExtraW or 0, ns.db.mapExtraH or 0
-	end
+	local extraW = ns.db.mapResize and ns.db.mapExtraW or 0
 	local w = math.max(MIN_W, base.w + extraW)
-	local h = math.max(MIN_H, base.h + extraH)
+	local h = extraW ~= 0 and HeightFor(w) or base.h
 	if math.abs(map:GetWidth() - w) < 0.5 and math.abs(map:GetHeight() - h) < 0.5 then return end
 	ours = true
 	map:SetSize(w, h)
@@ -458,17 +502,18 @@ local function CreateGrip()
 		grip:SetScript("OnUpdate", nil)
 		if base.w then
 			ns.db.mapExtraW = math.floor(map:GetWidth() - base.w + 0.5)
-			ns.db.mapExtraH = math.floor(map:GetHeight() - base.h + 0.5)
+			ns.db.mapExtraH = math.floor(map:GetHeight() - base.h + 0.5) -- (follows the width)
 		end
 		if not HubPlaces() then ns.MapFrame:SavePosition() end
 		Refit()
 	end
 	local function Drag()
 		if not IsMouseButtonDown("LeftButton") then return Finish() end
-		local x, y = GetCursorPosition()
+		local x = GetCursorPosition()
 		local scale = map:GetEffectiveScale()
+		-- the width follows the mouse, the height keeps the map's shape
 		local w = math.max(MIN_W, start.w + (x - start.x) / scale)
-		local h = math.max(MIN_H, start.h - (y - start.y) / scale)
+		local h = HeightFor(w)
 		ours = true
 		map:SetSize(w, h)
 		ours = false
@@ -533,6 +578,10 @@ local function Setup()
 	if openMap then return end
 
 	hooksecurefunc(sc, "CreateZoomLevels", ExtendZoom)
+	-- every zoom (ours, the game's buttons and clicks) keeps the view on the map
+	if sc.SetZoomTarget then
+		hooksecurefunc(sc, "SetZoomTarget", KeepOnMap)
+	end
 	sc:HookScript("OnMouseDown", OnMouseDown)
 	sc:HookScript("OnMouseUp", OnMouseUp)
 	sc:HookScript("OnMouseWheel", OnWheel)
@@ -549,6 +598,7 @@ local function Setup()
 		follow.paused, follow.dragging = false, false
 		UpdateGrip()
 		ApplySize(true)
+		KeepOnMap(nil, TargetScale())
 	end)
 	for _, method in ipairs({"Maximize", "Minimize"}) do
 		if map[method] then hooksecurefunc(map, method, UpdateGrip) end
