@@ -43,7 +43,7 @@ local map, scroll, gameCanvas
 local view, canvas, art, marks, label, highlight
 local tiles, overlays, hoverOverlays = {}, {}, {}
 local arrow
-local areas, areasScale -- quest areas (QuestAreas.lua), and the scale they were drawn at
+local areas, areasScale, areasDirty -- quest areas (QuestAreas.lua), the scale they were drawn at, a redraw due
 local members = {}
 local active = false
 local mapID
@@ -99,9 +99,10 @@ local function Place()
 	canvas:SetPoint("TOPLEFT", view, "TOPLEFT", vw / 2 / scale - x * w, -(vh / 2 / scale - y * h))
 	ns.Pins:Layout()
 	OwnMap:UpdateUnits()
-	-- the areas are drawn for a size on screen: again once the zoom settles
+	-- the areas are drawn for a size on screen: again at the next frame (as the game's map
+	-- does: the new scale is laid out by then), every frame while the zoom glides
 	if areas and scale ~= areasScale then
-		ns:Defer("ownMapAreas", OwnMap.DrawAreas, 0.15)
+		areasDirty = true
 	end
 end
 
@@ -434,6 +435,10 @@ local function OnMouseUp(_, button)
 end
 
 local function OnUpdate(_, elapsed)
+	if areasDirty then
+		areasDirty = false
+		OwnMap.DrawAreas()
+	end
 	local moved = false
 	if zoom ~= target then
 		zoom = zoom + (target - zoom) * min(1, elapsed * 12)

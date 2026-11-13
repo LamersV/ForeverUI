@@ -36,7 +36,7 @@ local floor, sin, cos, abs, max, sqrt = math.floor, math.sin, math.cos, math.abs
 local issecret = ns.issecret
 
 local view, content, marks, mask
-local areas, areaMap, areaRect, areaSize -- quest areas (QuestAreas.lua) of the zone you are in
+local areas, areaMap, areaRect, areaSize, areasDirty -- quest areas (QuestAreas.lua) of the zone you are in
 local tiles = {}
 local members = {}
 local waypoint, ripple
@@ -331,7 +331,7 @@ local function PlaceAreas(px, py, instance, perYard, facing)
 	if width ~= areaSize then
 		areaSize = width
 		areas:SetSize(width, height)
-		ns:Defer("miniAreas", RedrawAreas, 0.05) -- drawn for its size: once it has taken it
+		areasDirty = true -- drawn for its size: at the next frame, once it has taken it
 	end
 	areas:Show()
 end
@@ -340,6 +340,10 @@ end
 --[[ Update ]]--
 
 local function OnUpdate(_, elapsed)
+	if areasDirty then
+		areasDirty = false
+		RedrawAreas()
+	end
 	local px, py, _, instance = UnitPosition("player")
 	local set = px and instance and ns.MinimapTiles[instance]
 	-- (the arrow over ours needs the facing even when the minimap does not turn)
