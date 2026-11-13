@@ -7,10 +7,13 @@
 	the areas of the quests given to it. Shown by the option "questAreas", for the quests of
 	the log not complete yet (the game's map shows only the tracked quest's area).
 
-	A frame draws all its areas with one texture (it takes no color): the colors are the
-	game's art recolored (tools\game\quest_area_colors.py, Media\QuestAreas). One color for
-	all ("questAreaColor"), or by the quest's difficulty ("questAreaByLevel"): then there is
-	a frame per difficulty, each drawing its quests.
+	A frame draws all its areas with one texture and takes no color, and it loads only the
+	game's own textures (an addon's, TGA or BLP, comes out as the missing-texture green). So
+	the colors are textures the game has: its quest (blue), archaeology (rust) and bonus
+	objective (green) areas, and plain button fills (red, yellow, white). One color for all
+	("questAreaColor"), or by the quest's difficulty ("questAreaByLevel"): then there is a
+	frame per difficulty, each drawing its quests. The game's own minimap (back indoors)
+	takes the chosen color too.
 --]]
 
 local _, ns = ...
@@ -18,45 +21,67 @@ local _, ns = ...
 local QuestAreas = {}
 ns.QuestAreas = QuestAreas
 
-local GAME_FILL = "Interface\\WorldMap\\UI-QuestBlob-Inside"
-local GAME_BORDER = "Interface\\WorldMap\\UI-QuestBlob-Outside"
-local MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\QuestAreas\\"
 local issecret = ns.issecret
 
--- The colors to choose from: the game's blue, or the game's art recolored.
-QuestAreas.COLORS = {
-	{"game", 0.16, 0.45, 1},
-	{"red", 0.92, 0.18, 0.14},
-	{"orange", 1, 0.53, 0.08},
-	{"yellow", 1, 0.84, 0.14},
-	{"green", 0.22, 0.8, 0.22},
-	{"purple", 0.69, 0.27, 0.92},
-	{"white", 0.96, 0.96, 0.96},
-}
+local QUEST_BORDER = "Interface\WorldMap\UI-QuestBlob-Outside"
+local RUST_BORDER = "Interface\WorldMap\UI-ArchaeologyBlob-Outside"
+local GREEN_BORDER = "Interface\WorldMap\UI-BonusObjectiveBlob-Outside"
+local GOLD_BORDER = "Interface\Minimap\UI-BonusObjectiveBlob-Outside"
 
--- Difficulties, as the game colors quest levels (one frame each when colored by level).
-local LEVELS = {"red", "orange", "yellow", "green", "gray"}
+-- The colors to choose from: {key, r, g, b (of the option's square), fill, border}.
+QuestAreas.COLORS = {
+	{"game", 0.16, 0.45, 1, "Interface\WorldMap\UI-QuestBlob-Inside", QUEST_BORDER},
+	{"red", 0.85, 0.15, 0.15, "Interface\Buttons\RedGrad64", RUST_BORDER},
+	{"rust", 0.55, 0.15, 0.03, "Interface\WorldMap\UI-ArchaeologyBlob-Inside", RUST_BORDER},
+	{"yellow", 1, 0.72, 0.05, "Interface\Buttons\YellowOrange64", GOLD_BORDER},
+	{"green", 0.15, 0.7, 0.2, "Interface\WorldMap\UI-BonusObjectiveBlob-Inside", GREEN_BORDER},
+	{"white", 0.92, 0.92, 0.92, "Interface\Buttons\WHITE8X8", GOLD_BORDER},
+}
+local ART = {}
+for _, color in ipairs(QuestAreas.COLORS) do
+	ART[color[1]] = color
+end
+
+-- Difficulties, as the game colors quest levels (one frame each when colored by level),
+-- and the color each is drawn in.
+local LEVELS = {red = "red", orange = "rust", yellow = "yellow", green = "green", gray = "white"}
 
 local containers = {}
 
-local function SetArt(blob, color)
-	if color and color ~= "game" then
-		blob:SetFillTexture(MEDIA .. color .. "_inside.blp")
-		blob:SetBorderTexture(MEDIA .. color .. "_outside.blp")
-	else
-		blob:SetFillTexture(GAME_FILL)
-		blob:SetBorderTexture(GAME_BORDER)
-	end
+local function Strength()
 	local strength = ns.db.questAreaAlpha or 0.45
-	blob:SetFillAlpha(math.floor(255 * strength + 0.5))
-	blob:SetBorderAlpha(math.floor(255 * math.min(1, strength * 1.7) + 0.5))
+	return math.floor(255 * strength + 0.5), math.floor(255 * math.min(1, strength * 1.7) + 0.5)
+end
+
+local function SetArt(blob, color)
+	local art = ART[color] or ART.game
+	blob:SetFillTexture(art[5])
+	blob:SetBorderTexture(art[6])
+	local fill, border = Strength()
+	blob:SetFillAlpha(fill)
+	blob:SetBorderAlpha(border)
 end
 
 local function Style(container)
 	for key, blob in pairs(container.blobs) do
-		SetArt(blob, key == "all" and ns.db.questAreaColor or key)
+		SetArt(blob, key == "all" and ns.db.questAreaColor or LEVELS[key])
 	end
 end
+
+-- The game's minimap (shown indoors and where ours is off) in the chosen color too; its
+-- areas all have one color, so by difficulty it keeps the game's blue.
+local function StyleGameMinimap()
+	if not (Minimap and Minimap.SetQuestBlobInsideTexture) then return end
+	local art = not ns.db.questAreaByLevel and ART[ns.db.questAreaColor] or ART.game
+	local fill, border = Strength()
+	pcall(Minimap.SetQuestBlobInsideTexture, Minimap, art[5])
+	pcall(Minimap.SetQuestBlobOutsideTexture, Minimap, art[6])
+	if Minimap.SetQuestBlobInsideAlpha then
+		pcall(Minimap.SetQuestBlobInsideAlpha, Minimap, fill / 255)
+		pcall(Minimap.SetQuestBlobOutsideAlpha, Minimap, border / 255)
+	end
+end
+ns:On("Login", StyleGameMinimap)
 
 -- A frame (with one drawing frame per color inside) covering a map, or nil when this
 -- client cannot draw quest areas.
@@ -75,7 +100,7 @@ function QuestAreas:Create(parent)
 		container.blobs[key] = blob
 	end
 	Blob("all", test)
-	for _, key in ipairs(LEVELS) do Blob(key) end
+	for key in pairs(LEVELS) do Blob(key) end
 	Style(container)
 	containers[#containers + 1] = container
 	return container
@@ -86,6 +111,7 @@ function QuestAreas:Restyle()
 	for _, container in ipairs(containers) do
 		Style(container)
 	end
+	StyleGameMinimap()
 	ns:Fire("QuestAreasChanged")
 end
 
