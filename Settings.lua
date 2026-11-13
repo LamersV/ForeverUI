@@ -273,6 +273,7 @@ local function BuildWorldMap(p)
 	p:Check(L.OPT_PLAYER_ARROW, "playerArrow", {after = function() ns.Arrow:Apply() end})
 	p:Check(L.OPT_GAME_PINS, "gamePins", {tip = L.OPT_GAME_PINS_DESC, after = function() ns.GamePins:Apply() end})
 	p:Slider(L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, "pinScale", function() ns.Pins:Layout() end, Percent)
+	p:Check(L.OPT_MAP_FILTER_BUTTON, "mapFilterButton", {tip = L.FILTER_TIP, after = function() ns.MapZoom:RefreshButtons() end})
 
 	p:Header(L.SEC_SERVICES)
 	p:Note(L.SERVICES_DESC)

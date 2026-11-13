@@ -1,0 +1,69 @@
+--[[
+	ForeverMap: what the world map shows, chosen from a menu on the map (the filter button
+	by the zoom buttons, MapZoom.lua). The same switches as the options page, one click away;
+	a change shows on the map at once and the menu stays open.
+--]]
+
+local _, ns = ...
+local L = ns.L
+
+local MapFilter = {}
+ns.MapFilter = MapFilter
+
+local TRACKING = "Interface\\AddOns\\ForeverMap\\Media\\Tracking\\"
+
+local function Pins() ns.Pins:MarkDirty() end
+
+-- {label, saved setting, what to redo after a change}
+local ENTRIES = {
+	{L.OPT_DUNGEONS, "dungeons", Pins},
+	{L.OPT_PIERS, "piers", Pins},
+	{L.OPT_FLIGHTS, "flights", Pins},
+	{L.OPT_QUESTS, "quests", Pins},
+	{L.OPT_TURNINS, "turnins", Pins},
+	{L.OPT_TURNINS_PENDING, "turninsPending", Pins},
+	{L.OPT_REPEATABLES, "repeatables", function() ns.Quests:Reset() end},
+	{L.OPT_CONVERGENCES, "convergences", Pins},
+	{L.OPT_RARES, "rares", function() ns.Rares:Apply() end},
+	{L.FILTER_MARKERS, "markersShown", function()
+		ns.Pins:MarkDirty()
+		ns.MapZoom:Apply()
+	end},
+	{L.OPT_QUEST_AREAS, "questAreas", function() ns:Fire("QuestAreasChanged") end},
+}
+
+local function Checkbox(parent, label, key, after)
+	local box = parent:CreateCheckbox(label,
+		function() return ns.db[key] and true or false end,
+		function()
+			ns.db[key] = not ns.db[key]
+			if after then after() end
+			return MenuResponse and MenuResponse.Refresh -- keep the menu open
+		end)
+	return box
+end
+
+function MapFilter:Open(owner)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		ns:OpenSettings()
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(L.FILTER_TITLE)
+		for _, entry in ipairs(ENTRIES) do
+			Checkbox(root, entry[1], entry[2], entry[3])
+		end
+
+		-- town services, by kind (Services.lua)
+		local services = root:CreateButton(L.SEC_SERVICES)
+		Checkbox(services, L.FILTER_SERVICES_ON, "mapServices", Pins)
+		services:CreateDivider()
+		for _, kind in ipairs(ns.ServicePins.KINDS) do
+			local label = ("|T%s%s:16:16|t %s"):format(TRACKING, kind, ns.ServicePins.LABELS[kind])
+			Checkbox(services, label, "svc_" .. kind, Pins)
+		end
+
+		root:CreateDivider()
+		root:CreateButton(L.FILTER_MORE, function() ns:OpenSettings() end)
+	end)
+end

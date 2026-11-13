@@ -134,6 +134,7 @@ ns.defaults = {
 	questAreas = true, -- areas of the quests in progress on our own map and minimap (QuestAreas.lua)
 	questAreaAlpha = 0.45, -- strength of their fill
 	ownMapButton = true, -- its on/off button by the zoom buttons
+	mapFilterButton = true, -- the button with the menu of what the map shows (MapFilter.lua)
 	markersShown = true, -- markers of your own (Markers.lua)
 	markers = {}, -- {m = mapID, x, y, i = icon number, n = name}, shared by the account's characters
 	-- minimap

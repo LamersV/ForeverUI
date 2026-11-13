@@ -38,4 +38,5 @@ Coords.lua
 ZoneLevels.lua
 MapFrame.lua
 MapZoom.lua
+MapFilter.lua
 Settings.lua

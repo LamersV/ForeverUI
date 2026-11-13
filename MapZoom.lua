@@ -324,7 +324,7 @@ local function FindPinButton()
 	end
 end
 
-local rail = {} -- our buttons, top to bottom: zoom in, zoom out, center, own map, markers
+local rail = {} -- our buttons, top to bottom: zoom in, zoom out, center, own map, filter, markers
 local ownButton
 local pinButton -- the game's, under ours
 local movingPin = false
@@ -395,6 +395,17 @@ local function CreateButtons()
 	ownButton = own
 	rail[#rail + 1] = own
 
+	-- what the map shows (MapFilter.lua)
+	local filter = MakeButton(holder, 26)
+	local filterIcon = filter:CreateTexture(nil, "ARTWORK")
+	filterIcon:SetPoint("CENTER")
+	filterIcon:SetSize(20, 20)
+	filterIcon:SetTexture("Interface\\AddOns\\ForeverMap\\Media\\Minimap\\tracking")
+	filter:SetScript("OnClick", function(self) ns.MapFilter:Open(self) end)
+	Tip(filter, L.FILTER_TITLE, L.FILTER_TIP)
+	filter.filter = true
+	rail[#rail + 1] = filter
+
 	if ns.Markers then
 		local markers = ns.Markers:CreateButton(holder, MakeButton)
 		markers.markers = true
@@ -421,7 +432,7 @@ local function UpdateButtons()
 	end
 	for _, item in ipairs(rail) do
 		local shown = (item.zoom and zoomShown) or (item.markers and ns.db.markersShown)
-			or (item.ownMap and ns.db.ownMapButton)
+			or (item.ownMap and ns.db.ownMapButton) or (item.filter and ns.db.mapFilterButton)
 		item:SetShown(shown and true or false)
 		if shown then
 			item:ClearAllPoints()

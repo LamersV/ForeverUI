@@ -6,7 +6,8 @@
 	only what it draws is covered. Ours is built from the same images the game uses (one
 	per map square of 533.33 yards, listed in Data\MinimapTiles.lua), at the game's zoom
 	and turned with it when the minimap rotates. On it: our pins (Minimap.lua, above),
-	the character's arrow (Arrow.lua), the group, the waypoint (on the edge when it is
+	the character's arrow (Arrow.lua), the group, an arrow on the edge toward what the game
+	tracks (the waypoint or a quest) when it is out of sight, the waypoint (on the edge when it is
 	farther) and a ripple where the minimap is pinged.
 
 	Gone while ours shows: the game's own dots (mailbox, smith, innkeeper... the old
@@ -28,24 +29,28 @@ local SQUARE = 1600 / 3 -- yards of a map square
 local OUTDOOR = {466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3} -- as Minimap.lua
 local MEMBER_SIZE = 14
 local WAYPOINT_SIZE = 20
+local ARROW_SIZE = 26 -- the edge arrow toward what is tracked
+local QUEST_ARROW = "Interface\\Minimap\\MiniMap-QuestArrow"
 local PARTY_ICON = "Interface\\WorldMap\\WorldMapPartyIcon"
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local UNITS_EVERY = 0.05
 
 local floor, sin, cos, abs, max, sqrt = math.floor, math.sin, math.cos, math.abs, math.max, math.sqrt
+local atan2 = math.atan2 or math.atan
 local issecret = ns.issecret
 
 local view, content, marks, mask
 local areas, areaMap, areaRect, areaSize, areasDirty -- quest areas (QuestAreas.lua) of the zone you are in
 local tiles = {}
 local members = {}
-local waypoint, ripple
+local waypoint, ripple, targetArrow
 local covering = false
 local rotate = false
 local tracking = false -- a tracking spell is on
 local last = {}
 local unitsWait = 0
 local wayWorld -- {x, y, continent} of the waypoint, worked out when it changes
+local targetWorld, targetIsWaypoint -- what the game tracks (the waypoint or a quest), the same way
 local vector
 
 function OwnMinimap:IsCovering()
@@ -170,6 +175,17 @@ local function Inside(dx, dy, half)
 	return dx * dx + dy * dy <= half * half
 end
 
+-- A point outside the minimap brought onto its edge, toward it.
+local function ToEdge(dx, dy, limit)
+	local k
+	if ns.db.miniSquare then
+		k = limit / max(abs(dx), abs(dy))
+	else
+		k = limit / sqrt(dx * dx + dy * dy)
+	end
+	return dx * k, dy * k
+end
+
 local function UpdateUnits(px, py, instance, perYard, s, c, turned)
 	local half = Minimap:GetWidth() / 2
 	local count = 0
@@ -202,17 +218,29 @@ local function UpdateUnits(px, py, instance, perYard, s, c, turned)
 		members[i]:Hide()
 	end
 
-	if wayWorld and wayWorld[3] == instance then
+	-- What the game tracks (the waypoint or a quest), out of sight: an arrow on the edge
+	-- pointing to it, as the game's minimap does (ours covers the game's arrow).
+	local targetOut = false
+	if targetWorld and targetWorld[3] == instance then
+		local dx, dy = ToMinimap(targetWorld[1], targetWorld[2], px, py, perYard, s, c, turned)
+		local limit = half - ARROW_SIZE / 2
+		if not Inside(dx, dy, limit) then
+			targetOut = true
+			dx, dy = ToEdge(dx, dy, limit)
+			targetArrow:ClearAllPoints()
+			targetArrow:SetPoint("CENTER", view, "CENTER", dx, dy)
+			targetArrow:SetRotation(atan2(-dx, dy)) -- (the art points up)
+			targetArrow:Show()
+		end
+	end
+	if not targetOut then targetArrow:Hide() end
+
+	-- the waypoint's mark where it is; on the edge too, unless the arrow already points to it
+	if wayWorld and wayWorld[3] == instance and not (targetOut and targetIsWaypoint) then
 		local dx, dy = ToMinimap(wayWorld[1], wayWorld[2], px, py, perYard, s, c, turned)
 		local limit = half - WAYPOINT_SIZE / 2
-		if not Inside(dx, dy, limit) then -- on the edge, toward it
-			if ns.db.miniSquare then
-				local k = limit / max(abs(dx), abs(dy))
-				dx, dy = dx * k, dy * k
-			else
-				local k = limit / sqrt(dx * dx + dy * dy)
-				dx, dy = dx * k, dy * k
-			end
+		if not Inside(dx, dy, limit) then
+			dx, dy = ToEdge(dx, dy, limit)
 		end
 		waypoint:ClearAllPoints()
 		waypoint:SetPoint("CENTER", view, "CENTER", dx, dy)
@@ -337,6 +365,54 @@ local function PlaceAreas(px, py, instance, perYard, facing)
 end
 
 
+--[[ What the game tracks ]]--
+
+-- The world position of the tracked quest: its spot on the map of your zone (or of the maps
+-- above it), else the next step the game gives for it.
+local function QuestWorld(questID)
+	local mapID = ZoneMapID()
+	local x, y, onMap
+	local id = mapID
+	while id and not x do
+		local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, id)
+		if ok and type(quests) == "table" then
+			for _, quest in ipairs(quests) do
+				if quest.questID == questID and quest.x and quest.y then
+					x, y, onMap = quest.x, quest.y, id
+					break
+				end
+			end
+		end
+		local info = C_Map.GetMapInfo(id)
+		id = info and info.parentMapID and info.parentMapID > 0 and info.parentMapID or nil
+	end
+	if not x and C_QuestLog.GetNextWaypoint then
+		local ok, wmap, wx, wy = pcall(C_QuestLog.GetNextWaypoint, questID)
+		if ok and wmap and wx then
+			onMap, x, y = wmap, wx, wy
+		end
+	end
+	if not (x and onMap) or issecret(x) or issecret(y) then return end
+	vector = vector or CreateVector2D(0, 0)
+	vector:SetXY(x, y)
+	local continent, world = C_Map.GetWorldPosFromMapPos(onMap, vector)
+	return world and {world.x, world.y, continent}
+end
+
+local function UpdateTarget()
+	targetWorld, targetIsWaypoint = nil, false
+	if not C_SuperTrack then return end
+	if C_SuperTrack.IsSuperTrackingUserWaypoint and C_SuperTrack.IsSuperTrackingUserWaypoint() then
+		targetWorld, targetIsWaypoint = wayWorld, true
+		return
+	end
+	local questID = C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
+	if type(questID) == "number" and not issecret(questID) and questID > 0 then
+		targetWorld = QuestWorld(questID)
+	end
+end
+
+
 --[[ Update ]]--
 
 local function OnUpdate(_, elapsed)
@@ -413,6 +489,10 @@ local function Create()
 	waypoint:SetSize(WAYPOINT_SIZE, WAYPOINT_SIZE)
 	ns.SetIcon(waypoint, ns.PickIcon("Interface\\AddOns\\ForeverMap\\Media\\Tracking\\focus", "Waypoint-MapPin-Tracked"))
 	waypoint:Hide()
+	targetArrow = marks:CreateTexture(nil, "OVERLAY", nil, 2)
+	targetArrow:SetTexture(QUEST_ARROW)
+	targetArrow:SetSize(ARROW_SIZE, ARROW_SIZE)
+	targetArrow:Hide()
 
 	ripple = marks:CreateTexture(nil, "OVERLAY", nil, 1)
 	ripple:SetTexture(ns.RING)
@@ -449,6 +529,7 @@ function OwnMinimap:Apply()
 	if ns.db.ownMinimap then
 		Create()
 		UpdateWaypoint()
+		UpdateTarget()
 		CheckTracking()
 		view:Show()
 	elseif view then
@@ -463,8 +544,12 @@ function OwnMinimap:Toggle()
 	ns:Print(ns.db.ownMinimap and L.OWN_MINIMAP_ON or L.OWN_MINIMAP_OFF)
 end
 
-ns:On("QuestAreasChanged", function()
+ns:On("QuestAreasChanged", function() -- (the quests or their spots changed)
+	if view then UpdateTarget() end
 	if covering then RedrawAreas() end
+end)
+ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
+	if view then UpdateTarget() end
 end)
 for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_ENTERING_WORLD"}) do
 	ns:RegisterEvent(event, function()
@@ -472,10 +557,14 @@ for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_ENTERIN
 			LoadAreas()
 			RedrawAreas()
 		end
+		if view then UpdateTarget() end
 	end)
 end
 ns:On("WaypointChanged", function()
-	if view then UpdateWaypoint() end
+	if view then
+		UpdateWaypoint()
+		UpdateTarget()
+	end
 end)
 ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", function()
 	CheckTracking()
