@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local L = {
-	HELP = "|cffffd200/fmap|r options  ·  |cffffd200/fmap way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r own map on/off  ·  |cffffd200/fmap quadros|r",
+	HELP = "|cffffd200/fmap|r options  ·  |cffffd200/fmap way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r / |cffffd200minimapa|r own map / minimap on/off  ·  |cffffd200/fmap quadros|r",
 	WAY_USAGE = "usage: /way 45.2 33.1 (in your zone) or /way <map ID> 45.2 33.1",
 	WAY_SET = "waypoint: %s %.1f, %.1f",
 	WAY_INVALID = "a waypoint cannot be set on this map.",
@@ -121,6 +121,13 @@ local L = {
 	QUEST_READY = "Ready to turn in",
 	WAYPOINT = "Waypoint",
 	WAYPOINT_HINT = "Click: remove  ·  Right-click: back",
+	OWN_MINIMAP = "Own minimap",
+	OWN_MINIMAP_DESC = "ForeverMap draws the minimap itself, over the game's, from the same images: our pins, the arrow, the group and the waypoint (on the edge when farther), without the game's old dots (mailbox, smith, innkeeper...). The game's comes back by itself indoors, in dungeons and while you are a ghost.",
+	OPT_OWN_MINIMAP = "Draw our own minimap over the game's",
+	OPT_OWN_MINIMAP_TRACKING = "The game's minimap while tracking herbs, minerals or creatures",
+	OPT_OWN_MINIMAP_TRACKING_TIP = "Those dots are drawn only by the game's minimap: with this on, it comes back while a tracking spell is on.",
+	OWN_MINIMAP_ON = "own minimap on.",
+	OWN_MINIMAP_OFF = "own minimap off: the game's minimap.",
 	MARKER_RENAME = "Rename",
 	MARKER_ICON = "Change icon",
 	MARKER_REMOVE = "Remove",
@@ -194,7 +201,7 @@ local L = {
 
 if GetLocale() == "ptBR" then
 	local pt = {
-		HELP = "|cffffd200/fmap|r opções  ·  |cffffd200/fmap way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r liga/desliga o mapa próprio  ·  |cffffd200/fmap quadros|r",
+		HELP = "|cffffd200/fmap|r opções  ·  |cffffd200/fmap way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r / |cffffd200minimapa|r liga/desliga o mapa / minimapa próprio  ·  |cffffd200/fmap quadros|r",
 		WAY_USAGE = "uso: /way 45,2 33,1 (na sua zona) ou /way <ID do mapa> 45,2 33,1",
 		WAY_SET = "destino: %s %.1f, %.1f",
 		WAY_INVALID = "não é possível marcar um destino neste mapa.",
@@ -310,6 +317,13 @@ if GetLocale() == "ptBR" then
 		QUEST_READY = "Pronta para entregar",
 		WAYPOINT = "Destino",
 		WAYPOINT_HINT = "Clique: remover  ·  Clique direito: voltar",
+		OWN_MINIMAP = "Minimapa próprio",
+		OWN_MINIMAP_DESC = "O ForeverMap desenha o minimapa ele mesmo, por cima do do jogo, com as mesmas imagens: os nossos ícones, a seta, o grupo e o destino (na borda quando está longe), sem os pontinhos antigos do jogo (correio, ferreiro, estalajadeiro...). O do jogo volta sozinho em lugares fechados, em masmorras e enquanto você é um fantasma.",
+		OPT_OWN_MINIMAP = "Desenhar nosso próprio minimapa por cima do do jogo",
+		OPT_OWN_MINIMAP_TRACKING = "Minimapa do jogo ao rastrear ervas, minérios ou criaturas",
+		OPT_OWN_MINIMAP_TRACKING_TIP = "Esses pontos só o minimapa do jogo desenha: com esta opção, ele volta enquanto um rastreamento de magia estiver ligado.",
+		OWN_MINIMAP_ON = "minimapa próprio ligado.",
+		OWN_MINIMAP_OFF = "minimapa próprio desligado: minimapa do jogo.",
 		MARKER_RENAME = "Renomear",
 		MARKER_ICON = "Trocar ícone",
 		MARKER_REMOVE = "Remover",

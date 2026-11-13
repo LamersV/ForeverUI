@@ -339,6 +339,11 @@ local function BuildMinimap(p)
 	p:Check(L.OPT_MINI_CLUTTER, "miniClutter", {reload = true, tip = L.OPT_MINI_CLUTTER_TIP})
 	p:Check(L.OPT_MINI_BUTTONS, "miniButtons", {reload = true, tip = L.OPT_MINI_BUTTONS_TIP})
 
+	p:Header(L.OWN_MINIMAP)
+	p:Note(L.OWN_MINIMAP_DESC)
+	local own = p:Check(L.OPT_OWN_MINIMAP, "ownMinimap", {after = function() ns.OwnMinimap:Apply() end})
+	p:Check(L.OPT_OWN_MINIMAP_TRACKING, "ownMinimapTracking", {parent = own, tip = L.OPT_OWN_MINIMAP_TRACKING_TIP})
+
 	p:Header(L.SEC_ZOOM)
 	local wheel = p:Check(L.OPT_MINI_WHEEL, "miniWheel", {reload = true, tip = L.OPT_MINI_WHEEL_TIP})
 	p:Slider(L.OPT_MINI_ZOOM_RESET, 0, 60, 5, "miniZoomReset", nil, function(value)

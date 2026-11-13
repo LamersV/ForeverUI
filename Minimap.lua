@@ -678,6 +678,10 @@ end
 -- size; Edit Mode's "Icon scale" changes them, and the map's pins too.
 
 local ours = {} -- frames of this file, never moved
+
+function MiniMap.IsOurs(frame)
+	return ours[frame] or frame == mapBorder
+end
 local SLOT, EDGE, BAR, BORDER = 34, 2, 30, 5 -- corner button; gap to the border; top bar height; border outside the map
 local GRAY = {0.72, 0.72, 0.72}
 

@@ -19,6 +19,7 @@ local EMPTY = ns.PIN_MEDIA .. "empty"
 local GAME_MAP = "Interface\\WorldMap\\WorldMapArrow"
 local GAME_MINIMAP = "Interface\\Minimap\\MinimapArrow"
 local MINI_SIZE = 30 -- the art fills about 72% of it
+local GAME_SIZE = 24 -- the game's arrow, drawn by us over our own minimap
 
 local issecret = ns.issecret
 
@@ -73,20 +74,23 @@ local function Update()
 	end
 end
 
+-- Ours shows with the painted arrow option, or (in the game's look) while our own minimap
+-- (OwnMinimap.lua) covers the game's.
 local function ApplyMinimap()
-	if ns.db.playerArrow then
+	local own = ns.OwnMinimap and ns.OwnMinimap:IsCovering()
+	if ns.db.playerArrow or own then
 		if not holder then
 			holder = CreateFrame("Frame", nil, Minimap)
 			holder:SetAllPoints()
 			-- above the pins (+4), below the corner buttons (+6)
 			holder:SetFrameLevel(Minimap:GetFrameLevel() + 5)
 			arrow = holder:CreateTexture(nil, "OVERLAY")
-			arrow:SetTexture(Arrow.TEXTURE)
-			arrow:SetSize(MINI_SIZE, MINI_SIZE)
 			arrow:SetPoint("CENTER")
 			arrow:Hide()
 			holder:SetScript("OnUpdate", Update)
 		end
+		arrow:SetTexture(ns.db.playerArrow and Arrow.TEXTURE or GAME_MINIMAP)
+		arrow:SetSize(ns.db.playerArrow and MINI_SIZE or GAME_SIZE, ns.db.playerArrow and MINI_SIZE or GAME_SIZE)
 		lastFacing = nil
 		holder:Show()
 		Update()
@@ -96,6 +100,8 @@ local function ApplyMinimap()
 		HideGame(false)
 	end
 end
+
+Arrow.ApplyMinimap = ApplyMinimap
 
 function Arrow:Apply()
 	ApplyWorldMap()

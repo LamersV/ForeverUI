@@ -144,6 +144,8 @@ ns.defaults = {
 	miniOwnFlights = true, -- the game's flight master tracking off: ours are drawn (no old icon under them)
 	miniPins = true, -- the world map's pins nearby
 	miniPing = true, -- who pinged
+	ownMinimap = true, -- our own minimap drawn over the game's (OwnMinimap.lua)
+	ownMinimapTracking = true, -- ...the game's back while a tracking spell (herbs, minerals...) is on
 }
 
 ns.charDefaults = {
@@ -354,6 +356,8 @@ SlashCmdList.FOREVERMAP = function(msg)
 		ns.Minimap.Dump()
 	elseif cmd == "mapa" or cmd == "map" then
 		ns.OwnMap:Toggle()
+	elseif cmd == "minimapa" or cmd == "minimap" then
+		ns.OwnMinimap:Toggle()
 	elseif cmd == "botoes" or cmd == "buttons" then
 		ns.MapZoom:DumpButtons()
 	elseif cmd == "pinos" or cmd == "pins" then

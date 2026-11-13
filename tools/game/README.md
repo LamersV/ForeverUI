@@ -6,6 +6,9 @@ Uso pessoal (como os dados do MapUtils).
 - `casc.py`: abre o produto `wowf` (Forever) em `D:\Programs\World of Warcraft` e lê arquivos por ID ou nome.
 - `blp.py`: converte BLP (texturas do jogo) para PNG.
 - `present.py`: cruza a lista pública de nomes de arquivos com o que está instalado e grava `present.csv`.
+- `minimap_tiles.py`: lê nos arquivos WDT dos dois continentes (bloco MAID) a imagem de minimapa de cada
+  quadrado e grava `Data\MinimapTiles.lua`, usado pelo minimapa próprio. Rodar de novo depois de uma
+  atualização do jogo: `python -I minimap_tiles.py`.
 - `extract.py <pasta>`: extrai os mapas clássicos (`interface/worldmap/*_c60`, com o mapa base montado em
   um PNG de 1002 x 668) e a arte do minimapa.
 
