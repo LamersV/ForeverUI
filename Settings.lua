@@ -40,8 +40,6 @@ local function SetActive(widget, active)
 		widget.Text:SetFontObject(active and GameFontHighlight or GameFontDisable)
 	elseif widget.SetEnabled then
 		widget:SetEnabled(active)
-	else -- (color squares)
-		widget:SetAlpha(active and 1 or 0.45)
 	end
 end
 
@@ -173,62 +171,6 @@ function Page:Slider(label, low, high, step, key, onChange, format, opts)
 	if opts.column ~= 1 then
 		self.y = self.y - 52
 	end
-	Depend(holder, opts.parent)
-	return holder
-end
-
--- A row of color squares; choices are {key, r, g, b, name = tooltip}. The chosen one is framed.
-function Page:Swatches(label, key, choices, onChange, opts)
-	opts = opts or {}
-	local holder = CreateFrame("Frame", nil, self.content)
-	holder:SetSize(320, 44)
-	local title = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	title:SetPoint("TOPLEFT")
-	title:SetText(label)
-	local buttons = {}
-	local function Refresh()
-		for _, button in ipairs(buttons) do
-			button.Frame:SetShown(ns.db[key] == button.key)
-		end
-	end
-	for i, choice in ipairs(choices) do
-		local button = CreateFrame("Button", nil, holder)
-		button:SetSize(22, 22)
-		button:SetPoint("TOPLEFT", title, "BOTTOMLEFT", (i - 1) * 28, -6)
-		button.key = choice[1]
-		local back = button:CreateTexture(nil, "BACKGROUND")
-		back:SetAllPoints()
-		back:SetColorTexture(0, 0, 0, 0.8)
-		local swatch = button:CreateTexture(nil, "ARTWORK")
-		swatch:SetPoint("TOPLEFT", 3, -3)
-		swatch:SetPoint("BOTTOMRIGHT", -3, 3)
-		swatch:SetColorTexture(choice[2], choice[3], choice[4])
-		button.Frame = button:CreateTexture(nil, "OVERLAY")
-		button.Frame:SetPoint("TOPLEFT", -6, 6)
-		button.Frame:SetPoint("BOTTOMRIGHT", 6, -6)
-		button.Frame:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-		button.Frame:SetBlendMode("ADD")
-		button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-		button:SetScript("OnClick", function(self)
-			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-			ns.db[key] = self.key
-			Refresh()
-			if onChange then onChange() end
-		end)
-		if choice.name then
-			button:SetScript("OnEnter", function(self)
-				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetText(choice.name, 1, 1, 1)
-				GameTooltip:Show()
-			end)
-			button:SetScript("OnLeave", GameTooltip_Hide)
-		end
-		buttons[i] = button
-	end
-	holder:SetScript("OnShow", Refresh)
-	Refresh()
-	holder:SetPoint("TOPLEFT", LEFT + 4 + (opts.parent and INDENT or 0), self.y - 2)
-	self.y = self.y - 52
 	Depend(holder, opts.parent)
 	return holder
 end
@@ -384,13 +326,6 @@ local function BuildWorldMap(p)
 	local areas = p:Check(L.OPT_QUEST_AREAS, "questAreas", {parent = own, tip = L.OPT_QUEST_AREAS_TIP, after = function()
 		ns:Fire("QuestAreasChanged")
 	end})
-	p:Check(L.OPT_QUEST_AREA_BY_LEVEL, "questAreaByLevel", {parent = areas, tip = L.OPT_QUEST_AREA_BY_LEVEL_TIP,
-		after = function() ns:Fire("QuestAreasChanged") end})
-	local colors = {}
-	for i, color in ipairs(ns.QuestAreas.COLORS) do
-		colors[i] = {color[1], color[2], color[3], color[4], name = L["AREA_COLOR_" .. color[1]:upper()]}
-	end
-	p:Swatches(L.OPT_QUEST_AREA_COLOR, "questAreaColor", colors, function() ns.QuestAreas:Restyle() end, {parent = areas})
 	p:Slider(L.OPT_QUEST_AREA_ALPHA, 0.15, 0.9, 0.05, "questAreaAlpha", function() ns.QuestAreas:Restyle() end, Percent,
 		{parent = areas})
 	p:Check(L.OPT_OWN_MAP_BUTTON, "ownMapButton", {parent = own, after = function() ns.MapZoom:RefreshButtons() end})
