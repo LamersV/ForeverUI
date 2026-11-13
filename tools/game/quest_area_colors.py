@@ -17,7 +17,7 @@ import blp  # noqa: E402
 GAME = r"D:\Programs\World of Warcraft"
 INSIDE, OUTSIDE = 334387, 334388  # file IDs of ui-questblob-inside / -outside
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Media", "QuestAreas")
-# the same names and colors as COLORS in QuestAreas.lua
+# the same names and colors as COLORS in QuestAreas.lua (and gray, for trivial quests)
 COLORS = {
     "red": (235, 45, 35),
     "orange": (255, 135, 20),
@@ -25,6 +25,7 @@ COLORS = {
     "green": (55, 205, 55),
     "purple": (175, 70, 235),
     "white": (245, 245, 245),
+    "gray": (150, 150, 150),  # trivial quests, when colored by difficulty
 }
 
 

@@ -384,6 +384,8 @@ local function BuildWorldMap(p)
 	local areas = p:Check(L.OPT_QUEST_AREAS, "questAreas", {parent = own, tip = L.OPT_QUEST_AREAS_TIP, after = function()
 		ns:Fire("QuestAreasChanged")
 	end})
+	p:Check(L.OPT_QUEST_AREA_BY_LEVEL, "questAreaByLevel", {parent = areas, tip = L.OPT_QUEST_AREA_BY_LEVEL_TIP,
+		after = function() ns:Fire("QuestAreasChanged") end})
 	local colors = {}
 	for i, color in ipairs(ns.QuestAreas.COLORS) do
 		colors[i] = {color[1], color[2], color[3], color[4], name = L["AREA_COLOR_" .. color[1]:upper()]}
