@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local L = {
-	HELP = "|cffffd200/fmap|r options  ·  |cffffd200/fmap way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r / |cffffd200minimapa|r own map / minimap on/off  ·  |cffffd200/fmap quadros|r",
+	HELP = "|cffffd200/fmap|r options  ·  |cffffd200/fmap way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r / |cffffd200minimapa|r own map / minimap on/off  ·  diagnostics: |cffffd200/fmap pinos|r, |cffffd200botoes|r, |cffffd200quadros|r",
 	WAY_USAGE = "usage: /way 45.2 33.1 (in your zone) or /way <map ID> 45.2 33.1",
 	WAY_SET = "waypoint: %s %.1f, %.1f",
 	WAY_INVALID = "a waypoint cannot be set on this map.",
@@ -46,7 +46,7 @@ local L = {
 	RELOAD_NEEDED = "Reload the interface to apply the change.",
 	RELOAD = "Reload",
 	RELOAD_TIP = "Takes effect after reloading the interface.",
-	OPT_MINI_CLUTTER_TIP = "Tracking, calendar, clock and the addon menu appear when the mouse is over the minimap.",
+	OPT_MINI_CLUTTER_TIP = "The corner buttons (tracking, calendar, ForeverHub, ForeverGroups, addon menu) appear when the mouse is over the minimap.",
 	OPT_MINI_BUTTONS_TIP = "They stay in the game's addon menu, on the bottom right corner.",
 	OPT_MINI_WHEEL_TIP = "Hides the zoom buttons.",
 	OPT_MINI_PINS_TIP = "The same as on the world map (entrances, boats, flight masters, quest givers, rares), as chosen there.",
@@ -58,7 +58,7 @@ local L = {
 	OPT_FLIGHTS = "Flight masters",
 	OPT_FLIGHTS_DESC = "The ones not discovered yet appear gray after you talk to a flight master on that continent.",
 	OPT_QUESTS = "Quest givers",
-	OPT_QUESTS_DESC = "Only quests this character can take now: level, faction, race, class, previous quests and professions.",
+	OPT_QUESTS_DESC = "Only quests this character can take now: level, faction, race, class, previous quests, professions, reputation and spells.",
 	OPT_TURNINS = "Where to turn in completed quests",
 	OPT_TURNINS_DESC = "Only where the game itself does not mark it already.",
 	OPT_TURNINS_PENDING = "Where to turn in quests still in progress (gray)",
@@ -166,7 +166,7 @@ local L = {
 	MARKER_FIGHT = "Fight",
 	MARKER_NOTE = "Note",
 	MARKER_QUESTION = "Question",
-	DATA_CREDIT = "Entrance, pier and quest giver locations from MapUtils (D4KiR). For personal use.",
+	DATA_CREDIT = "Entrance, pier and quest giver locations from MapUtils (D4KiR); town services from QuestieDB (Questie, GPL-3.0). For personal use.",
 	SECTION_MINIMAP = "Minimap",
 	OPT_MINI_SQUARE = "Square minimap with the border of the game windows",
 	OPT_MINI_SCALE = "Minimap size",
@@ -226,7 +226,7 @@ local L = {
 
 if GetLocale() == "ptBR" then
 	local pt = {
-		HELP = "|cffffd200/fmap|r opções  ·  |cffffd200/fmap way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r / |cffffd200minimapa|r liga/desliga o mapa / minimapa próprio  ·  |cffffd200/fmap quadros|r",
+		HELP = "|cffffd200/fmap|r opções  ·  |cffffd200/fmap way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/fmap way clear|r  ·  |cffffd200/fmap raros|r  ·  |cffffd200/fmap mapa|r / |cffffd200minimapa|r liga/desliga o mapa / minimapa próprio  ·  diagnóstico: |cffffd200/fmap pinos|r, |cffffd200botoes|r, |cffffd200quadros|r",
 		WAY_USAGE = "uso: /way 45,2 33,1 (na sua zona) ou /way <ID do mapa> 45,2 33,1",
 		WAY_SET = "destino: %s %.1f, %.1f",
 		WAY_INVALID = "não é possível marcar um destino neste mapa.",
@@ -267,7 +267,7 @@ if GetLocale() == "ptBR" then
 		RELOAD_NEEDED = "Recarregue a interface para aplicar a mudança.",
 		RELOAD = "Recarregar",
 		RELOAD_TIP = "Vale depois de recarregar a interface.",
-		OPT_MINI_CLUTTER_TIP = "Rastreamento, calendário, relógio e menu de addons aparecem com o mouse sobre o minimapa.",
+		OPT_MINI_CLUTTER_TIP = "Os botões dos cantos (rastreamento, calendário, ForeverHub, ForeverGroups, menu de addons) aparecem com o mouse sobre o minimapa.",
 		OPT_MINI_BUTTONS_TIP = "Eles ficam no menu de addons do jogo, no canto inferior direito.",
 		OPT_MINI_WHEEL_TIP = "Esconde os botões de zoom.",
 		OPT_MINI_PINS_TIP = "Os mesmos do mapa-múndi (entradas, barcos, mestres de voo, NPCs de missão, raros), conforme as escolhas de lá.",
@@ -279,7 +279,7 @@ if GetLocale() == "ptBR" then
 		OPT_FLIGHTS = "Mestres de voo",
 		OPT_FLIGHTS_DESC = "Os ainda não descobertos aparecem em cinza depois que você fala com um mestre de voo naquele continente.",
 		OPT_QUESTS = "NPCs com missões",
-		OPT_QUESTS_DESC = "Só missões que este personagem pode pegar agora: nível, facção, raça, classe, missões anteriores e profissões.",
+		OPT_QUESTS_DESC = "Só missões que este personagem pode pegar agora: nível, facção, raça, classe, missões anteriores, profissões, reputação e magias.",
 		OPT_TURNINS = "Onde entregar missões concluídas",
 		OPT_TURNINS_DESC = "Só onde o próprio jogo ainda não marca.",
 		OPT_TURNINS_PENDING = "Onde entregar missões ainda em andamento (em cinza)",
@@ -387,7 +387,7 @@ if GetLocale() == "ptBR" then
 		MARKER_FIGHT = "Combate",
 		MARKER_NOTE = "Anotação",
 		MARKER_QUESTION = "Dúvida",
-		DATA_CREDIT = "Locais de entradas, portos e NPCs de missão vindos do MapUtils (D4KiR). Para uso pessoal.",
+		DATA_CREDIT = "Locais de entradas, portos e NPCs de missão vindos do MapUtils (D4KiR); serviços das cidades do QuestieDB (Questie, GPL-3.0). Para uso pessoal.",
 		SECTION_MINIMAP = "Minimapa",
 		OPT_MINI_SQUARE = "Minimapa quadrado com a borda das janelas do jogo",
 		OPT_MINI_SCALE = "Tamanho do minimapa",

@@ -53,8 +53,11 @@ function QuestAreas:Restyle()
 end
 
 -- Quests of the log whose areas are drawn: not complete (a complete one is turned in at a pin).
-local list = {}
+-- Read again only when the log changes: the zoom draws again every frame while it glides.
+local list, listDirty = {}, true
 local function QuestsToDraw()
+	if not listDirty then return list end
+	listDirty = false
 	wipe(list)
 	if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries) then return list end
 	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
@@ -80,11 +83,18 @@ end
 
 -- The quest whose area is under (x, y) (0-1 on the frame's map) in the tooltip, as the
 -- game's map does, its title in the color of its difficulty; false when there is none.
+local shownQuest -- the quest whose tooltip is up (built once while the cursor stays on it)
+
 function QuestAreas:Tooltip(frame, owner, x, y)
 	if not (frame and ns.db.questAreas and frame.UpdateMouseOverTooltip) then return false end
 	local ok, questID = pcall(frame.UpdateMouseOverTooltip, frame, x, y)
 	local index = ok and questID and C_QuestLog.GetLogIndexForQuestID(questID)
-	if not index then return false end
+	if not index then
+		shownQuest = nil
+		return false
+	end
+	if questID == shownQuest and GameTooltip:IsOwned(owner) then return true end
+	shownQuest = questID
 	local title = C_QuestLog.GetTitleForQuestID(questID)
 	if type(title) ~= "string" or issecret(title) then return false end
 	local info = C_QuestLog.GetInfo(index)
@@ -108,6 +118,8 @@ end
 
 -- The quests or their areas changed: "QuestAreasChanged", once for a burst of events.
 local function Changed()
+	shownQuest = nil -- (its objectives may have changed)
+	listDirty = true
 	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
 end
 for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED"}) do

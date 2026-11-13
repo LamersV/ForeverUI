@@ -16,7 +16,7 @@ ns.Arrow = Arrow
 
 Arrow.TEXTURE = ns.PIN_MEDIA .. "player_arrow"
 local EMPTY = ns.PIN_MEDIA .. "empty"
-local GAME_MAP = "Interface\\WorldMap\\WorldMapArrow"
+Arrow.GAME_MAP = "Interface\\WorldMap\\WorldMapArrow"
 local GAME_MINIMAP = "Interface\\Minimap\\MinimapArrow"
 local MINI_SIZE = 27 -- the art fills about 72% of it
 local GAME_SIZE = 24 -- the game's arrow, drawn by us over our own minimap
@@ -28,7 +28,7 @@ local issecret = ns.issecret
 
 local function ApplyWorldMap()
 	if not (WorldMapFrame and WorldMapFrame.EnumeratePinsByTemplate) then return end
-	local texture = ns.db.playerArrow and Arrow.TEXTURE or GAME_MAP
+	local texture = ns.db.playerArrow and Arrow.TEXTURE or Arrow.GAME_MAP
 	for pin in WorldMapFrame:EnumeratePinsByTemplate("GroupMembersPinTemplate") do
 		if pin.SetPinTexture then
 			pcall(pin.SetPinTexture, pin, "player", texture)
@@ -41,7 +41,6 @@ end
 
 local holder, arrow
 local gameHidden = false
-local rotate = false
 local lastFacing
 
 -- The game's own arrow: hidden while ours shows.
@@ -54,7 +53,7 @@ end
 
 local function Update()
 	local facing = 0
-	if not rotate then
+	if not ns.Minimap:IsRotating() then -- (a turning minimap keeps the arrow pointing up)
 		facing = GetPlayerFacing and GetPlayerFacing()
 		if type(facing) ~= "number" or issecret(facing) then
 			-- unknown here: the game's arrow, which always knows
@@ -109,18 +108,11 @@ function Arrow:Apply()
 end
 
 ns:On("Login", function()
-	rotate = GetCVar("rotateMinimap") == "1"
 	ApplyMinimap()
 	if WorldMapFrame then
 		WorldMapFrame:HookScript("OnShow", ApplyWorldMap)
 		hooksecurefunc(WorldMapFrame, "OnMapChanged", ApplyWorldMap)
 	end
-	ns:RegisterEvent("CVAR_UPDATE", function(_, name)
-		if name == "rotateMinimap" or name == "ROTATE_MINIMAP" then
-			rotate = GetCVar("rotateMinimap") == "1"
-			lastFacing = nil
-		end
-	end)
 	-- a loading screen may give the minimap its own arrow back
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
 		if gameHidden then

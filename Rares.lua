@@ -25,7 +25,6 @@ local issecret = ns.issecret
 local Rares = {}
 ns.Rares = Rares
 
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
 local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
 
 local ALIVE_SHOW = 30 * 60 -- an alive rare stays on the map this long after it was last seen
@@ -60,12 +59,8 @@ end
 
 -- The zone the player is in (a cave or a town map goes up to its zone).
 local function ZoneMap()
-	local mapID = C_Map.GetBestMapForUnit("player")
-	local info = mapID and C_Map.GetMapInfo(mapID)
-	while info and info.mapType and info.mapType > ZONE and info.parentMapID and info.parentMapID > 0 do
-		info = C_Map.GetMapInfo(info.parentMapID)
-	end
-	return info and info.mapType == ZONE and info.mapID or nil
+	local info = ns.Minimap.ZoneMap() -- (Minimap.lua)
+	return info and info.mapID
 end
 
 local function Active(rare, now)
@@ -75,16 +70,36 @@ local function Active(rare, now)
 	return now - (rare.t or 0) < ALIVE_SHOW
 end
 
+-- How many rares are on the map, and whether one of them is alive.
 local function CountActive()
-	local now, count = time(), 0
+	local now, count, alive = time(), 0, false
 	for _, rare in pairs(seen) do
-		if Active(rare, now) then count = count + 1 end
+		if Active(rare, now) then
+			count = count + 1
+			if not rare.d then alive = true end
+		end
 	end
-	return count
+	return count, alive
+end
+
+-- The combat log (the busiest event in a fight) is read only to see a rare die: listened to
+-- only while a rare on the map is alive.
+local listening = false
+local function ListenForDeaths(alive)
+	local want = alive and ns.db.rares and GetLogInfo and true or false
+	if want == listening then return end
+	listening = want
+	if want then
+		pcall(frame.RegisterEvent, frame, "COMBAT_LOG_EVENT_UNFILTERED")
+	else
+		pcall(frame.UnregisterEvent, frame, "COMBAT_LOG_EVENT_UNFILTERED")
+	end
 end
 
 local function Changed()
-	activeCount = CountActive()
+	local alive
+	activeCount, alive = CountActive()
+	ListenForDeaths(alive)
 	Pins:MarkDirty()
 end
 
@@ -270,7 +285,7 @@ end
 function Rares:Apply()
 	local on = ns.db.rares
 	for event in pairs(handlers) do
-		if event ~= "COMBAT_LOG_EVENT_UNFILTERED" or GetLogInfo then
+		if event ~= "COMBAT_LOG_EVENT_UNFILTERED" then -- (that one by ListenForDeaths, from Changed)
 			if on then
 				pcall(frame.RegisterEvent, frame, event)
 			else

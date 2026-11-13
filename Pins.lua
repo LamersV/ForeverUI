@@ -88,8 +88,6 @@ local function SetIcon(texture, icon)
 end
 ns.SetIcon = SetIcon
 
--- The icon a pin shows now: the selected look while under the mouse or holding the
--- waypoint, when its entry has one. Shared with the minimap's pins.
 -- The selection ring around a mark (entry.ring): the mark keeps its size inside it.
 ns.RING = ns.PIN_MEDIA .. "selection_ring"
 ns.RING_SIZE = 1.5 -- times the mark
@@ -111,6 +109,8 @@ function ns.ShowRing(frame, shown, size)
 	ring:Show()
 end
 
+-- The icon a pin shows now: the selected look while under the mouse or holding the
+-- waypoint, when its entry has one. Shared with the minimap's pins.
 -- [iconSelected]: another icon while selected; [ring]: the selection ring while selected.
 function ns.PinArt(pin, entry)
 	local selected = pin.hover or pin.tracked
@@ -357,9 +357,6 @@ function Pins:MarkDirty()
 	end
 end
 
-function Pins:GetMapID()
-	return currentMap
-end
 
 -- The frame the pins sit on: the game's canvas, or our own map's (OwnMap.lua). level: the
 -- pins' base frame level (default: the game's for flight points).
@@ -373,9 +370,6 @@ function Pins:SetHost(frame, level)
 	self:Refresh()
 end
 
-function Pins:GetHost()
-	return canvas
-end
 
 -- /fmap pinos: the game's pins under the cursor on the world map (to tell where an icon
 -- comes from): template, art and what the pin knows about itself.

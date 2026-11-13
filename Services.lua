@@ -37,6 +37,7 @@ local issecret = ns.issecret
 local LINK = "unit:Creature-0-0-0-0-%d-0000000000"
 local scanner
 local pending, asking = {}, false
+local unanswered = {} -- NPCs the server never told about (not on this realm): not asked again this session
 
 -- The lines of a creature link's tooltip, or nil while the server has not answered.
 local function TooltipLines(npc)
@@ -82,8 +83,11 @@ end
 local function AskPending()
 	local tries = 0
 	for npc, count in pairs(pending) do
-		if Ask(npc) or count >= 5 then
+		if Ask(npc) then
 			pending[npc] = nil
+		elseif count >= 5 then
+			pending[npc] = nil
+			unanswered[npc] = true
 		else
 			pending[npc] = count + 1
 		end
@@ -98,7 +102,7 @@ local function AskPending()
 end
 
 local function Want(npc)
-	if npc == 0 or ns.db.npcNames[npc] or pending[npc] then return end
+	if npc == 0 or ns.db.npcNames[npc] or pending[npc] or unanswered[npc] then return end
 	pending[npc] = 0
 	if not asking then
 		asking = true
@@ -185,7 +189,7 @@ function Services:Tooltip(_, list)
 		if i > 1 then GameTooltip:AddLine(" ") end
 		local name = entry.npc ~= 0 and ns.Services.names[entry.npc]
 		if name then
-			if not ns.db.npcNames[entry.npc] then Ask(entry.npc) end
+			Want(entry.npc) -- (asked in the background: the name in the game's language at the next hover)
 			local localName, title = LocalName(entry.npc)
 			GameTooltip:AddLine(localName or ns.Name(name), 1, 1, 1)
 			GameTooltip:AddLine(title or LABELS[entry.kind] or entry.kind, 1, 0.82, 0)
@@ -227,5 +231,5 @@ ns.Pins:Register(WorldServices)
 
 -- The tracking menu changed what is tracked.
 ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", function()
-	if ns.Minimap.RefreshPins then ns.Minimap:RefreshPins() end
+	if Services:IsEnabled() then ns.Minimap:RefreshPins() end
 end)

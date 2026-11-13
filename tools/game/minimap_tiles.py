@@ -33,7 +33,10 @@ def chunks(data):
 
 def tiles(casc, wdt_id):
     """{row: {col: minimap file ID}} of a WDT."""
-    for tag, body in chunks(casc.file_by_id(wdt_id)):
+    data = casc.file_by_id(wdt_id)
+    if data is None:
+        raise SystemExit("WDT %d is not stored in this game install" % wdt_id)
+    for tag, body in chunks(data):
         if tag != "MAID":
             continue
         # 64 x 64 entries of 8 IDs: root ADT, obj0, obj1, tex0, lod, map texture, map normal, minimap

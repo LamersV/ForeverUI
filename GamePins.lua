@@ -23,35 +23,17 @@ local ICONS = {
 	capital = ns.PIN_MEDIA .. "capital",
 }
 
-local function Tracked(questID)
-	local tracked = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
-	return tracked == questID
-end
-
 -- Our art for a pin: icon, whether it is selected (nil: the game's art).
 local function QuestArt(pin)
 	local questID = pin.questID
 	if type(questID) ~= "number" then return end
 	local icon = C_QuestLog.IsComplete(questID) and ICONS.complete or ICONS.progress
-	return icon, Tracked(questID)
+	return icon, ns.SuperTrackedQuest() == questID
 end
 
--- The old point-of-interest art (Interface\Minimap\POIIcons) has no name, only its
--- place in the image: the places drawing a town or a city (/fmap pinos todos shows them).
-local TOWN_INDEXES = {
-	[5] = true, -- capitals (Orgrimmar, Darnassus, Thunder Bluff... on the continents)
-}
-
+-- Towns and cities (ns.IsTownPOI, Core.lua; /fmap pinos todos shows the art of a pin).
 local function PoiArt(pin)
-	local info = pin.poiInfo
-	if not info then return end
-	local atlas = info.atlasName
-	if type(atlas) == "string" and not ns.issecret(atlas) then
-		atlas = atlas:lower()
-		if atlas:find("town", 1, true) or atlas:find("city", 1, true) or atlas:find("capital", 1, true) then
-			return ICONS.capital, false
-		end
-	elseif TOWN_INDEXES[info.textureIndex] then
+	if ns.IsTownPOI(pin.poiInfo) then
 		return ICONS.capital, false
 	end
 end
@@ -134,7 +116,9 @@ local function Restyle(pin)
 end
 
 -- The game restyles a pin on hover, selection and updates: ours follows.
-local RESTYLED_BY = {"UpdateButtonStyle", "Refresh", "RefreshVisuals", "OnAcquired", "SetStyle", "ApplyCurrentScale"}
+-- (not on ApplyCurrentScale, called for each pin at each step of a zoom: Resize below, once
+-- per step, only resizes)
+local RESTYLED_BY = {"UpdateButtonStyle", "Refresh", "RefreshVisuals", "OnAcquired", "SetStyle"}
 
 local function Watch(pin)
 	if pin.fmapWatched then return end
@@ -155,8 +139,13 @@ local function Watch(pin)
 	end)
 end
 
+-- Our own map (OwnMap.lua) hides the game's canvas and its pins: nothing to do meanwhile.
+local function OwnMapOn()
+	return ns.OwnMap and ns.OwnMap:IsActive()
+end
+
 local function ScanAll()
-	if not WorldMapFrame:IsShown() then return end
+	if not WorldMapFrame:IsShown() or OwnMapOn() then return end
 	for template in pairs(ART) do
 		for pin in WorldMapFrame:EnumeratePinsByTemplate(template) do
 			Watch(pin)
@@ -165,17 +154,25 @@ local function ScanAll()
 	end
 end
 
--- The map zoomed: the game resized its pins, ours keep their size on screen.
+-- The map zoomed: the game resized its pins, ours keep their size on screen (only the size:
+-- the game's art is faded already).
 local function Resize()
+	if OwnMapOn() then return end
 	for pin in pairs(styled) do
-		if pin:IsShown() then Restyle(pin) end
+		if pin:IsShown() and pin.fmapArt then
+			local side = Side(pin)
+			pin.fmapArt:SetSize(side, side)
+			if pin.fmapRing and pin.fmapRing:IsShown() then
+				pin.fmapRing:SetSize(side * ns.RING_SIZE, side * ns.RING_SIZE)
+			end
+		end
 	end
 end
 
 -- Pins are handed out in bursts: one look once the burst is over.
 local queued = false
 local function Queue()
-	if queued then return end
+	if queued or OwnMapOn() then return end
 	queued = true
 	C_Timer.After(0, function()
 		queued = false

@@ -98,8 +98,6 @@ local function ZoneChanged()
 end
 
 local function MinimapTarget()
-	local line = ns.Minimap and ns.Minimap:GetCoordsText()
-	if line then return line end
 	if not mini then
 		mini = CreateFrame("Frame", nil, Minimap)
 		mini:SetAllPoints()
@@ -154,18 +152,6 @@ function Coords:Refresh()
 end
 
 ns:On("Login", function()
-	-- the game already writes the player's coordinates under the minimap: ours
-	-- inside it only doubled them. Turned off once; the option turns them back on.
-	if not ns.db.coordsMinimapChecked then
-		ns.db.coordsMinimapChecked = true
-		ns.db.coordsMinimap = false
-	end
-	-- the same on the world map: the game writes the player's and the cursor's coordinates in
-	-- its bottom left corner. Turned off once; the option turns them back on.
-	if not ns.db.coordsMapChecked then
-		ns.db.coordsMapChecked = true
-		ns.db.coordsMap = false
-	end
 	Coords:Refresh()
 	for _, event in ipairs({"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
 		ns:RegisterEvent(event, ZoneChanged)

@@ -64,6 +64,6 @@ function MapFilter:Open(owner)
 		end
 
 		root:CreateDivider()
-		root:CreateButton(L.FILTER_MORE, function() ns:OpenSettings() end)
+		root:CreateButton(L.FILTER_MORE, function() ns:OpenSettings("map") end)
 	end)
 end

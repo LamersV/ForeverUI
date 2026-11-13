@@ -22,10 +22,7 @@ local L = ns.L
 local MapZoom = {}
 ns.MapZoom = MapZoom
 
-local STEP = 1.35 -- zoom of each wheel notch or button click
-local CENTER_ZOOM = 2 -- the center button zooms in this far when the map is whole
-local FOLLOW_EVERY = 0.1 -- seconds between follow checks
-local DRAG_PIXELS = 4 -- a press that moves farther is a drag (it stops following)
+local STEP, CENTER_ZOOM, FOLLOW_EVERY, DRAG_PIXELS = ns.ZOOM_STEP, ns.CENTER_ZOOM, ns.FOLLOW_EVERY, ns.DRAG_PIXELS
 local MIN_W, MIN_H = 480, 340
 local GRIP = 16
 
@@ -476,12 +473,6 @@ local function HubPlaces()
 	return ns.MapFrame:HubMovesMap()
 end
 
-local function Refit()
-	if map:IsShown() and sc.OnCanvasSizeChanged then
-		sc:OnCanvasSizeChanged()
-	end
-end
-
 -- Height of the map's art for each unit of its width: the window grows keeping it, so the
 -- map always fills its view (a view taller or wider than the map makes the game's drag
 -- jump against the edges).
@@ -508,7 +499,7 @@ local function ApplySize(refit)
 	ours = true
 	map:SetSize(w, h)
 	ours = false
-	if refit then Refit() end
+	if refit then Rebuild() end
 end
 
 -- The game just sized the window (opening, the quest log, back from full screen): its own
@@ -553,10 +544,9 @@ local function CreateGrip()
 		grip:SetScript("OnUpdate", nil)
 		if base.w then
 			ns.db.mapExtraW = math.floor(map:GetWidth() - base.w + 0.5)
-			ns.db.mapExtraH = math.floor(map:GetHeight() - base.h + 0.5) -- (follows the width)
 		end
 		if not HubPlaces() then ns.MapFrame:SavePosition() end
-		Refit()
+		Rebuild()
 	end
 	local function Drag()
 		if not IsMouseButtonDown("LeftButton") then return Finish() end
@@ -599,12 +589,12 @@ local function UpdateGrip()
 end
 
 function MapZoom:ResetSize()
-	ns.db.mapExtraW, ns.db.mapExtraH = 0, 0
+	ns.db.mapExtraW = 0
 	if base.w and not Maximized() and not InCombatLockdown() then
 		ours = true
 		map:SetSize(base.w, base.h)
 		ours = false
-		Refit()
+		Rebuild()
 	end
 end
 

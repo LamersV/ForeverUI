@@ -339,3 +339,58 @@ A recomendação de topo é atacar os quatro pontos de desempenho e os bugs de o
    - M-09: pinos pintados do jogo no zoom.
    - M-11: camadas sobre a borda.
    - B-08: botões com o mouse em cima.
+
+## Status (aplicado no mesmo dia)
+
+Tudo acima foi aplicado, menos o que ficou fora da lista: o conflito com o OpenMap (removido) e mover `Data\QuestGivers.lua` para um addon carregado sob demanda. Nada foi testado no jogo; sintaxe e textos conferidos.
+
+- **Desempenho:**
+  - M-01: os quadrados do minimapa ficam guardados por posição; a cada quadro eles só se movem.
+  - M-02: o layout só é refeito quando a escala muda.
+  - M-03: o registro de combate só é lido com um raro vivo no mapa.
+  - M-04: um NPC que o servidor não responde não é perguntado de novo na mesma sessão.
+  - M-09: os pinos pintados do jogo só mudam de tamanho no zoom e ficam parados com o mapa próprio ligado.
+  - B-03: os tooltips não são refeitos sem mudança.
+  - B-04: as áreas da mesma zona não são redesenhadas.
+  - B-11: o mapa monta a arte uma vez só ao abrir e refaz só as áreas exploradas.
+  - B-13: o coletor de missões passa uma vez por NPC.
+  - B-14: as unidades do grupo vêm de tabelas fixas, e o rastreamento só reconstrói os pinos quando os serviços estão ligados.
+- **Bugs:**
+  - M-05: os pinos ficam marcados para atualizar com o mapa fechado, e o registro de missões só atualiza quando as missões do mapa mudam.
+  - M-06: as áreas de missão saíram de baixo do mapa próprio nas opções.
+  - M-07: os serviços aparecem no minimapa mesmo com os ícones do minimapa desligados.
+  - M-08: uma missão entregue é lembrada na hora.
+  - M-11: a borda do minimapa fica acima dos quadrados e das áreas.
+  - B-02: `/way 45.2,33.1` funciona, e o ID do mapa só é aceito quando passa de 100.
+  - B-05: as áreas reaparecem ao religar a opção.
+  - B-06: as áreas não aparecem no minimapa redondo.
+  - B-07: o tamanho dos ícones vale na hora também no minimapa.
+  - B-08: os botões dos cantos e da barra entram na opção de mostrar só com o mouse em cima.
+  - B-09: o nível das zonas não volta com o texto velho.
+  - B-10: o zoom do mapa próprio parte de onde a vista está.
+  - B-12: os valores secretos são testados nos pontos listados.
+  - **Pedido junto:** o "?" das missões concluídas aparece no minimapa próprio, que cobria o do jogo.
+- **Configurações (M-10):**
+  - Migrações num lugar só (`Core.lua`, `db.version`), com a lista de chaves obsoletas apagadas do arquivo salvo.
+  - `coordsMap = false` direto no padrão.
+  - `mapExtraH` removido.
+- **Robustez (B-01):** cada handler de evento roda em `pcall`.
+- **Limpeza:**
+  - **B-15:**
+    - saíram `/fmap brilho`, `Pins:GetMapID`, `Pins:GetHost`, `GetCoordsText` e o `Refit` duplicado;
+    - os testes sempre verdadeiros viraram chamadas diretas;
+    - a página do mapa passou a ser aberta por "Mais opções..." do filtro.
+  - **B-16:** compartilhados entre os arquivos:
+    - em `Core.lua`: constantes de zoom, `ns.SuperTrackedQuest`, `ns.IsTownPOI` e `ns.PARTY_ICON`;
+    - em `Minimap.lua`: `OUTDOOR`, `ZoneMap` e `IsRotating`;
+    - `ns.MapRect` no minimapa próprio.
+  - **B-17:**
+    - textos da ajuda, da opção de missões e da opção dos botões;
+    - o crédito do QuestieDB;
+    - o README.
+  - **Opções:** as entregas em cinza e as repetíveis ficam cinza quando a opção principal está desligada.
+- **Ferramentas:**
+  - `lualit.py` decodifica escapes decimais.
+  - `present.py` roda de qualquer pasta.
+  - `minimap_tiles.py` e `convert_questie.py` avisam sobre arquivo ou nome ausente.
+- **Dados:** `Data\QuestGivers.lua` regerado do MapUtils 1.6.9, atualizado hoje.

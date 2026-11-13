@@ -11,11 +11,31 @@ TOKEN = re.compile(r"""
 """, re.S | re.X)
 
 
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v"}
+DIGITS = re.compile(r"\d{1,3}")
+
+
 def unquote(s):
     if s.startswith("["):
         return s[s.index("[", 1) + 1:s.rindex("]", 0, -1)]
     body = s[1:-1]
-    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), body)
+    # escapes, including Lua's decimal bytes (\226\128\153 is one UTF-8 character)
+    out = bytearray()
+    i = 0
+    while i < len(body):
+        ch = body[i]
+        if ch == "\\" and i + 1 < len(body):
+            digits = DIGITS.match(body, i + 1)
+            if digits:
+                out.append(int(digits.group()) & 255)
+                i = digits.end()
+                continue
+            out += ESCAPES.get(body[i + 1], body[i + 1]).encode("utf-8")
+            i += 2
+            continue
+        out += ch.encode("utf-8")
+        i += 1
+    return out.decode("utf-8", "replace")
 
 
 class Parser:

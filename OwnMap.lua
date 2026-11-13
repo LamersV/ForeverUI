@@ -24,19 +24,13 @@ local L = ns.L
 local OwnMap = {}
 ns.OwnMap = OwnMap
 
-local STEP = 1.35 -- zoom of each wheel notch or button click
-local CENTER_ZOOM = 2 -- the center button zooms in this far when the map is whole
-local DRAG_PIXELS = 4 -- a press that moves farther is a drag, not a click
-local FOLLOW_EVERY = 0.1
+local STEP, CENTER_ZOOM, DRAG_PIXELS, FOLLOW_EVERY = ns.ZOOM_STEP, ns.CENTER_ZOOM, ns.DRAG_PIXELS, ns.FOLLOW_EVERY
 local HOVER_EVERY = 0.05 -- the zone under the cursor, explored areas shown by hovering, units
 local ARROW_SIZE = 30 -- on screen, times the pin scale option
 local MEMBER_SIZE = 16
-local PARTY_ICON = "Interface\\WorldMap\\WorldMapPartyIcon"
-local GAME_ARROW = "Interface\\WorldMap\\WorldMapArrow"
 local POI_ICONS = "Interface\\Minimap\\POIIcons"
-local TOWN_INDEXES = {[5] = true} -- capitals in the old point-of-interest art (as GamePins.lua)
 
-local floor, ceil, min, max, abs = math.floor, math.ceil, math.min, math.max, math.abs
+local ceil, min, max, abs = math.ceil, math.min, math.max, math.abs
 local issecret = ns.issecret
 
 local map, scroll, gameCanvas
@@ -44,6 +38,8 @@ local view, canvas, art, marks, label, highlight
 local tiles, overlays, hoverOverlays = {}, {}, {}
 local arrow
 local areas, areasScale, areasDirty -- quest areas (QuestAreas.lua), the scale they were drawn at, a redraw due
+local laidScale -- the canvas' scale the pins were last laid out for
+local exploredDirty -- something was explored while the map was closed
 local members = {}
 local active = false
 local mapID
@@ -97,8 +93,13 @@ local function Place()
 	canvas:ClearAllPoints()
 	-- (offsets in the canvas' own units)
 	canvas:SetPoint("TOPLEFT", view, "TOPLEFT", vw / 2 / scale - x * w, -(vh / 2 / scale - y * h))
-	ns.Pins:Layout()
-	OwnMap:UpdateUnits()
+	-- the pins, the character and the group are on the canvas and move with it: laid out
+	-- again only when its scale changes (zoom, a new map, the window's size)
+	if scale ~= laidScale then
+		laidScale = scale
+		ns.Pins:Layout()
+		OwnMap:UpdateUnits()
+	end
 	-- the areas are drawn for a size on screen: again at the next frame (as the game's map
 	-- does: the new scale is laid out by then), every frame while the zoom glides
 	if areas and scale ~= areasScale then
@@ -318,7 +319,7 @@ local function Member(index)
 	frame:SetSize(MEMBER_SIZE, MEMBER_SIZE)
 	frame.Icon = frame:CreateTexture(nil, "ARTWORK")
 	frame.Icon:SetAllPoints()
-	frame.Icon:SetTexture(PARTY_ICON)
+	frame.Icon:SetTexture(ns.PARTY_ICON)
 	frame:SetScript("OnEnter", MemberEnter)
 	frame:SetScript("OnLeave", GameTooltip_Hide)
 	members[index] = frame
@@ -344,7 +345,7 @@ function OwnMap:UpdateUnits()
 				local frame = Member(count)
 				frame.unit = unit
 				local _, class = UnitClass(unit)
-				local color = class and RAID_CLASS_COLORS[class]
+				local color = class and not issecret(class) and RAID_CLASS_COLORS[class]
 				if color then
 					frame.Icon:SetVertexColor(color.r, color.g, color.b)
 				else
@@ -362,7 +363,7 @@ function OwnMap:UpdateUnits()
 	local x, y = ns.PlayerPosition(mapID)
 	local facing = GetPlayerFacing and GetPlayerFacing()
 	if x and type(facing) == "number" and not issecret(facing) then
-		arrow.Icon:SetTexture(ns.db.playerArrow and ns.Arrow.TEXTURE or GAME_ARROW)
+		arrow.Icon:SetTexture(ns.db.playerArrow and ns.Arrow.TEXTURE or ns.Arrow.GAME_MAP)
 		arrow.Icon:SetRotation(facing)
 		PlaceMark(arrow, x, y, k, w, h)
 	else
@@ -379,6 +380,8 @@ end
 
 function OwnMap:Zoom(direction)
 	if not active then return end
+	-- from where the view is now: a middle wanted past the edge would pull the view back there
+	wantX, wantY = Clamp(wantX, wantY, CurrentScale())
 	target = target * (direction > 0 and STEP or 1 / STEP)
 	target = max(1, min(MaxZoom(), target))
 	if target < 1.02 then target = 1 end
@@ -479,16 +482,20 @@ local function OnUpdate(_, elapsed)
 	if hoverWait <= 0 then
 		hoverWait = HOVER_EVERY
 		UpdateHover()
-		if not moved then OwnMap:UpdateUnits() end
+		OwnMap:UpdateUnits() -- (the character and the group move by themselves)
 	end
 end
 
 
 --[[ The game's things on our map (pin providers, only while it is on) ]]--
 
+-- Our pins again; with the map closed they are only marked to be rebuilt when it opens.
 local function Refresh()
-	if active and map:IsShown() then
+	if not active then return end
+	if map:IsShown() then
 		ns:Defer("ownMapPins", function() ns.Pins:Refresh() end, 0.3)
+	else
+		ns.Pins:Refresh()
 	end
 end
 
@@ -513,12 +520,8 @@ function Quests:Collect(id, _, add)
 	end
 end
 
-local function SuperTracked()
-	return C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
-end
-
 function Quests:IsTracked(entry)
-	return SuperTracked() == entry.questID
+	return ns.SuperTrackedQuest() == entry.questID
 end
 
 function Quests:Tooltip(_, list)
@@ -549,12 +552,37 @@ function Quests:OnClick(_, button, entry)
 	if IsShiftKeyDown() and QuestMapFrame_OpenToQuestDetails then
 		pcall(QuestMapFrame_OpenToQuestDetails, questID)
 	elseif C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-		C_SuperTrack.SetSuperTrackedQuestID(SuperTracked() == questID and 0 or questID)
+		C_SuperTrack.SetSuperTrackedQuestID(ns.SuperTrackedQuest() == questID and 0 or questID)
 	end
 	return true
 end
 
 ns.Pins:Register(Quests)
+
+-- The same quests on our own minimap (OwnMinimap.lua), which covers the game's minimap and
+-- its "?" where a complete quest is turned in (Quests.lua leaves those to the game). Only the
+-- complete ones: the game's minimap marks a quest in progress by its area, drawn by ours.
+local MiniQuests = {miniOnly = true, hint = L.GAME_QUEST_HINT, Tooltip = Quests.Tooltip}
+
+function MiniQuests:IsEnabled()
+	return ns.OwnMinimap and ns.OwnMinimap:IsCovering()
+end
+
+function MiniQuests:Collect(id, _, add)
+	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, id)
+	if not ok or type(list) ~= "table" then return end
+	for _, quest in ipairs(list) do
+		local questID, x, y = quest.questID, quest.x, quest.y
+		if type(questID) == "number" and type(x) == "number" and type(y) == "number"
+			and not issecret(questID) and not issecret(x) and not issecret(y)
+			and C_QuestLog.IsComplete(questID) then
+			add({x = x, y = y, questID = questID, complete = true, level = 4, miniScale = 0.9,
+				icon = ns.PIN_MEDIA .. "quest_turnin"})
+		end
+	end
+end
+
+ns.Pins:Register(MiniQuests)
 
 -- Points of interest (capitals and the like); the towns' and cities' art becomes our house.
 local POIs = {worldOnly = true}
@@ -564,17 +592,13 @@ function POIs:IsEnabled()
 end
 
 local function PoiIcon(info)
+	if ns.IsTownPOI(info) then return ns.PIN_MEDIA .. "capital" end
 	local atlas = info.atlasName
-	if type(atlas) == "string" and not issecret(atlas) and atlas ~= "" then
-		local lower = atlas:lower()
-		if lower:find("town", 1, true) or lower:find("city", 1, true) or lower:find("capital", 1, true) then
-			return ns.PIN_MEDIA .. "capital"
-		end
-		if ns.HasAtlas(atlas) then return atlas end
+	if type(atlas) == "string" and not issecret(atlas) and atlas ~= "" and ns.HasAtlas(atlas) then
+		return atlas
 	end
 	local index = info.textureIndex
 	if type(index) == "number" and not issecret(index) then
-		if TOWN_INDEXES[index] then return ns.PIN_MEDIA .. "capital" end
 		if C_Minimap and C_Minimap.GetPOITextureCoords then
 			local x1, x2, y1, y2 = C_Minimap.GetPOITextureCoords(index)
 			if x1 then return POI_ICONS, {x1, x2, y1, y2} end
@@ -592,7 +616,7 @@ function POIs:Collect(id, _, add)
 		if position then
 			local x, y = position:GetXY()
 			local icon, coords = PoiIcon(info)
-			if icon and type(x) == "number" and not issecret(x) then
+			if icon and type(x) == "number" and type(y) == "number" and not issecret(x) and not issecret(y) then
 				add({x = x, y = y, icon = icon, coords = coords, level = 1,
 					name = info.name, description = info.description})
 			end
@@ -715,6 +739,8 @@ local function LoadMap(force)
 			drag = nil
 		end
 		mapID = id
+		laidScale = nil -- another canvas: the pins are laid out again
+		exploredDirty = false
 		LoadArt()
 		LoadExplored()
 		OwnMap.DrawAreas()
@@ -740,8 +766,10 @@ local function Switch(on)
 		drag = nil
 		gameCanvas:Show()
 		ns.Pins:SetHost(gameCanvas)
+		ns.GamePins:Apply() -- the game's pins in our look again (left alone while ours was on)
 	end
-	if ns.MapZoom.RefreshButtons then ns.MapZoom:RefreshButtons() end
+	laidScale = nil
+	ns.MapZoom:RefreshButtons()
 end
 
 function OwnMap:Apply()
@@ -761,11 +789,16 @@ local function Setup()
 	gameCanvas = map and map.GetCanvas and map:GetCanvas()
 	if not (scroll and gameCanvas) then return end
 	hooksecurefunc(map, "OnMapChanged", function() LoadMap() end)
+	-- (opening the map also changes to the map you are in: built by that hook, before this)
 	map:HookScript("OnShow", function()
 		if not active then return end
 		follow.paused = false
 		gameCanvas:Hide()
-		LoadMap(true) -- what was explored meanwhile
+		if exploredDirty then -- explored while the map was closed
+			exploredDirty = false
+			LoadExplored()
+		end
+		areasDirty = true -- the quests may have changed meanwhile
 	end)
 	-- the game never shows its canvas itself, but keep it hidden if anything does
 	gameCanvas:HookScript("OnShow", function(self)
@@ -774,13 +807,39 @@ local function Setup()
 	OwnMap:Apply()
 end
 
-ns:RegisterEvent("QUEST_LOG_UPDATE", Refresh)
+-- The quest log changes often (each kill of an objective): the pins are rebuilt only when
+-- the quests the game shows on the map, or which of them are complete, change.
+local questKey
+ns:RegisterEvent("QUEST_LOG_UPDATE", function()
+	if not (active and mapID) then return end
+	local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+	local key = ""
+	if ok and type(quests) == "table" then
+		local parts = {}
+		for i, quest in ipairs(quests) do
+			local questID = quest.questID
+			if type(questID) == "number" and not issecret(questID) then
+				parts[i] = questID .. (C_QuestLog.IsComplete(questID) and "c" or "")
+			end
+		end
+		key = table.concat(parts, ",")
+	end
+	if key ~= questKey then
+		questKey = key
+		Refresh()
+	end
+end)
 ns:RegisterEvent("AREA_POIS_UPDATED", Refresh)
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
 	if active and map:IsShown() then ns.Pins:UpdateWaypoint() end
 end)
 ns:RegisterEvent("MAP_EXPLORATION_UPDATED", function()
-	if active and map:IsShown() then LoadMap(true) end
+	if not active then return end
+	if map:IsShown() then
+		LoadExplored() -- (only the explored areas change, not the map's art)
+	else
+		exploredDirty = true
+	end
 end)
 ns:On("WaypointChanged", Refresh)
 ns:On("QuestAreasChanged", function()

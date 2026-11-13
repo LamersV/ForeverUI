@@ -168,7 +168,7 @@ function ZoneLevels:Refresh()
 	end
 	if self.holder then
 		self.holder:SetShown(ns.db.zoneLevels)
-		lastKey = nil
+		lastKey = false -- (not nil: a zone without levels has the key nil and must hide the bar)
 	end
 end
 

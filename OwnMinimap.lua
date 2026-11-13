@@ -26,12 +26,11 @@ local OwnMinimap = {}
 ns.OwnMinimap = OwnMinimap
 
 local SQUARE = 1600 / 3 -- yards of a map square
-local OUTDOOR = {466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3} -- as Minimap.lua
+local OUTDOOR = ns.Minimap.OUTDOOR -- the minimap's width in yards at each zoom (Minimap.lua)
 local MEMBER_SIZE = 14
 local WAYPOINT_SIZE = 20
 local ARROW_SIZE = 26 -- the edge arrow toward what is tracked
 local QUEST_ARROW = "Interface\\Minimap\\MiniMap-QuestArrow"
-local PARTY_ICON = "Interface\\WorldMap\\WorldMapPartyIcon"
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local UNITS_EVERY = 0.05
 
@@ -41,14 +40,17 @@ local issecret = ns.issecret
 
 local view, content, marks, mask
 local areas, areaMap, areaRect, areaSize, areasDirty -- quest areas (QuestAreas.lua) of the zone you are in
-local tiles = {}
+local tileOf, spareTiles, usedTiles = {}, {}, {} -- square key -> its texture; textures free; keys drawn
+local drawnSize, drawnFacing -- what the shown squares were sized and turned for
 local members = {}
 local waypoint, ripple, targetArrow
 local covering = false
-local rotate = false
 local tracking = false -- a tracking spell is on
 local last = {}
 local unitsWait = 0
+local RAID_UNITS, PARTY_UNITS = {}, {} -- "raid1"... and "party1"...: no new string each frame
+for i = 1, 40 do RAID_UNITS[i] = "raid" .. i end
+for i = 1, 4 do PARTY_UNITS[i] = "party" .. i end
 local wayWorld -- {x, y, continent} of the waypoint, worked out when it changes
 local targetWorld, targetIsWaypoint -- what the game tracks (the waypoint or a quest), the same way
 local vector
@@ -85,17 +87,19 @@ local function Cover(on)
 	last.x = nil
 	if on then
 		KeepAbove()
-		if OwnMinimap.LoadAreas then OwnMinimap.LoadAreas() end
+		OwnMinimap.LoadAreas()
 	end
-	if ns.Arrow.ApplyMinimap then ns.Arrow.ApplyMinimap() end
-	ns.Minimap:RefreshPins() -- the town services (Services.lua) show only over ours
+	ns.Arrow.ApplyMinimap()
+	-- the pins only for ours (the town services, the game's quest turn-ins) come or go
+	ns.Minimap:RefreshPins()
 end
 
 
 --[[ Squares ]]--
 
-local function Tile(index)
-	local tile = tiles[index]
+-- A texture for a square: a free one, else a new one.
+local function NewTile()
+	local tile = table.remove(spareTiles)
 	if tile then return tile end
 	tile = content:CreateTexture(nil, "ARTWORK")
 	if tile.SetSnapToPixelGrid then
@@ -103,7 +107,6 @@ local function Tile(index)
 		tile:SetTexelSnappingBias(0)
 	end
 	if mask then tile:AddMaskTexture(mask) end
-	tiles[index] = tile
 	return tile
 end
 
@@ -117,6 +120,9 @@ local function ToMinimap(x, y, px, py, perYard, s, c, turned)
 	return dx, dy
 end
 
+-- The squares around you. Each keeps its texture while it is in sight (its image is set
+-- once), and its size and turn change only with the zoom and the facing: as you walk, each
+-- frame only moves them.
 local function Draw(px, py, set, facing, zoom, width)
 	local diameter = OUTDOOR[zoom + 1] or OUTDOOR[1]
 	local perYard = width / diameter
@@ -124,7 +130,9 @@ local function Draw(px, py, set, facing, zoom, width)
 	local reach = diameter / 2 * (facing ~= 0 and 1.42 or 1) + 1 -- yards from the middle to the farthest corner
 	local s, c = sin(facing), cos(facing)
 	local turned = facing ~= 0
-	local count = 0
+	local resized, returned = size ~= drawnSize, facing ~= drawnFacing
+	drawnSize, drawnFacing = size, facing
+	wipe(usedTiles)
 	-- columns grow to the east (world y falls), rows to the south (world x falls)
 	for row = floor(32 - (px + reach) / SQUARE), floor(32 - (px - reach) / SQUARE) do
 		local cells = set[row]
@@ -132,25 +140,34 @@ local function Draw(px, py, set, facing, zoom, width)
 			for col = floor(32 - (py + reach) / SQUARE), floor(32 - (py - reach) / SQUARE) do
 				local file = cells[col]
 				if file then
-					count = count + 1
-					local tile = Tile(count)
-					if tile.file ~= file then
-						tile.file = file
+					local key = row * 64 + col
+					usedTiles[key] = true
+					local tile = tileOf[key]
+					if not tile then
+						tile = NewTile()
+						tileOf[key] = tile
 						tile:SetTexture(file, "CLAMP", "CLAMP")
+						tile:SetSize(size + 1, size + 1) -- a hair over its neighbors: no seam between them
+						tile:SetRotation(-facing)
+						tile:Show()
+					else
+						if resized then tile:SetSize(size + 1, size + 1) end
+						if returned then tile:SetRotation(-facing) end
 					end
 					-- the square's middle: row r spans world x (31 - r) to (32 - r) squares
 					local cx, cy = ToMinimap((31.5 - row) * SQUARE, (31.5 - col) * SQUARE, px, py, perYard, s, c, turned)
 					tile:ClearAllPoints()
 					tile:SetPoint("CENTER", view, "CENTER", cx, cy)
-					tile:SetSize(size + 1, size + 1) -- a hair over its neighbors: no seam between them
-					tile:SetRotation(-facing)
-					tile:Show()
 				end
 			end
 		end
 	end
-	for i = count + 1, #tiles do
-		tiles[i]:Hide()
+	for key, tile in pairs(tileOf) do
+		if not usedTiles[key] then
+			tile:Hide()
+			tileOf[key] = nil
+			spareTiles[#spareTiles + 1] = tile
+		end
 	end
 end
 
@@ -161,7 +178,7 @@ local function Member(index)
 	local member = members[index]
 	if member then return member end
 	member = marks:CreateTexture(nil, "OVERLAY")
-	member:SetTexture(PARTY_ICON)
+	member:SetTexture(ns.PARTY_ICON)
 	member:SetSize(MEMBER_SIZE, MEMBER_SIZE)
 	members[index] = member
 	return member
@@ -192,10 +209,10 @@ local function UpdateUnits(px, py, instance, perYard, s, c, turned)
 	local raid = IsInRaid()
 	local size = raid and GetNumGroupMembers() or GetNumSubgroupMembers()
 	for i = 1, size do
-		local unit = (raid and "raid" or "party") .. i
+		local unit = raid and RAID_UNITS[i] or PARTY_UNITS[i]
 		if not UnitIsUnit(unit, "player") then
 			local x, y, _, where = UnitPosition(unit)
-			if x and not issecret(x) and not issecret(y) and where == instance then
+			if x and not issecret(x) and not issecret(y) and not issecret(where) and where == instance then
 				local dx, dy = ToMinimap(x, y, px, py, perYard, s, c, turned)
 				if Inside(dx, dy, half - MEMBER_SIZE / 2) then
 					count = count + 1
@@ -303,27 +320,17 @@ end
 
 --[[ Quest areas ]]--
 
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
-
 -- The zone map the character is in (the areas are drawn for a whole zone).
 local function ZoneMapID()
-	local id = C_Map.GetBestMapForUnit("player")
-	local info = id and C_Map.GetMapInfo(id)
-	while info and info.mapType and info.mapType > ZONE and info.parentMapID and info.parentMapID > 0 do
-		info = C_Map.GetMapInfo(info.parentMapID)
-	end
-	return info and info.mapType == ZONE and info.mapID or nil
+	local info = ns.Minimap.ZoneMap()
+	return info and info.mapID
 end
 
 -- A map's corners in the world: {north x, west y, south x, east y, continent}.
 local function WorldRect(id)
-	vector = vector or CreateVector2D(0, 0)
-	vector:SetXY(0, 0)
-	local continent, topLeft = C_Map.GetWorldPosFromMapPos(id, vector)
-	vector:SetXY(1, 1)
-	local _, bottomRight = C_Map.GetWorldPosFromMapPos(id, vector)
-	if topLeft and bottomRight then
-		return {topLeft.x, topLeft.y, bottomRight.x, bottomRight.y, continent}
+	local rect = ns.MapRect(id) -- {north x, west y, width, height, continent}, kept by Core
+	if rect then
+		return {rect[1], rect[2], rect[1] + rect[3], rect[2] + rect[4], rect[5]}
 	end
 end
 
@@ -331,12 +338,17 @@ local function RedrawAreas()
 	if areas and areaMap then ns.QuestAreas:Draw(areas, areaMap) end
 end
 
+-- The zone you are in: its areas (only when it changed; a subzone keeps them). True when
+-- they are to be drawn again.
 local function LoadAreas()
-	if not areas then return end
-	areaMap = ZoneMapID()
-	areaRect = areaMap and WorldRect(areaMap)
-	areaSize = nil
+	if not areas then return false end
+	local id = ZoneMapID()
+	if id == areaMap and areaRect then return false end
+	areaMap = id
+	areaRect = id and WorldRect(id)
+	areaSize = nil -- (drawn again once placed for the new zone)
 	last.x = nil
+	return true
 end
 
 OwnMinimap.LoadAreas = LoadAreas
@@ -345,7 +357,8 @@ OwnMinimap.LoadAreas = LoadAreas
 local function PlaceAreas(px, py, instance, perYard, facing)
 	if not areas then return end
 	local rect = areaRect
-	if not (rect and ns.db.questAreas and facing == 0 and rect[5] == instance) then
+	-- (not on a turning or a round minimap: the frame neither turns nor takes a mask)
+	if not (rect and ns.db.questAreas and facing == 0 and ns.db.miniSquare and rect[5] == instance) then
 		areas:Hide()
 		return
 	end
@@ -421,7 +434,7 @@ local function OnUpdate(_, elapsed)
 		RedrawAreas()
 	end
 	local px, py, _, instance = UnitPosition("player")
-	local set = px and instance and ns.MinimapTiles[instance]
+	local set = px and instance and not issecret(instance) and ns.MinimapTiles[instance]
 	-- (the arrow over ours needs the facing even when the minimap does not turn)
 	local playerFacing = GetPlayerFacing and GetPlayerFacing()
 	if not set or issecret(px) or issecret(py) or type(playerFacing) ~= "number" or issecret(playerFacing)
@@ -431,7 +444,7 @@ local function OnUpdate(_, elapsed)
 		return
 	end
 	Cover(true)
-	local facing = rotate and playerFacing or 0
+	local facing = ns.Minimap:IsRotating() and playerFacing or 0
 	local zoom, width = Minimap:GetZoom(), Minimap:GetWidth()
 	if not (width and width > 0) then return end
 	-- the squares only when the view changed; the group (which moves by itself) a few times a second
@@ -454,7 +467,7 @@ local function Create()
 	if view then return end
 	view = CreateFrame("Frame", nil, Minimap)
 	view:SetAllPoints()
-	-- over what the game draws, under its border (+2), our pins (+4) and arrow (+5);
+	-- over what the game draws, under our border (+3), pins (+4) and arrow (+5);
 	-- no mouse: clicks and the wheel reach the game's minimap under it
 	view:SetFrameLevel(Minimap:GetFrameLevel() + 1)
 	view:SetClipsChildren(true)
@@ -462,6 +475,7 @@ local function Create()
 
 	content = CreateFrame("Frame", nil, view)
 	content:SetAllPoints()
+	content:SetFrameLevel(view:GetFrameLevel()) -- the squares at +1: under our border (+3)
 	content:Hide()
 	if not ns.db.miniSquare then
 		mask = content:CreateMaskTexture()
@@ -476,7 +490,7 @@ local function Create()
 	-- quest areas, over the squares (cut by the view; not turned with a turning minimap)
 	areas = ns.QuestAreas:Create(content)
 	if areas then
-		areas:SetFrameLevel(content:GetFrameLevel() + 1)
+		areas:SetFrameLevel(view:GetFrameLevel() + 1) -- +2: over the squares, under the border
 		areas:Hide()
 	end
 
@@ -546,16 +560,19 @@ end
 
 ns:On("QuestAreasChanged", function() -- (the quests or their spots changed)
 	if view then UpdateTarget() end
-	if covering then RedrawAreas() end
+	if covering then
+		RedrawAreas()
+		last.x = nil -- (placed again: the option may have hidden or shown them)
+	end
 end)
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
 	if view then UpdateTarget() end
 end)
 for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_ENTERING_WORLD"}) do
-	ns:RegisterEvent(event, function()
+	ns:RegisterEvent(event, function(event)
 		if covering then
-			LoadAreas()
-			RedrawAreas()
+			LoadAreas() -- (a new zone's areas are drawn once placed; a subzone keeps them)
+			if event == "PLAYER_ENTERING_WORLD" then KeepAbove() end -- (a loading screen may lay frames out again)
 		end
 		if view then UpdateTarget() end
 	end)
@@ -573,14 +590,7 @@ end)
 ns:RegisterEvent("MINIMAP_PING", function(_, _, x, y)
 	if view then pcall(ShowRipple, x, y) end
 end)
-ns:RegisterEvent("CVAR_UPDATE", function(_, name)
-	if name == "rotateMinimap" or name == "ROTATE_MINIMAP" then
-		rotate = GetCVar("rotateMinimap") == "1"
-		last.x = nil
-	end
-end)
-
+-- (turning the minimap on or off changes the facing used: seen by OnUpdate itself)
 ns:On("Login", function()
-	rotate = GetCVar("rotateMinimap") == "1"
 	OwnMinimap:Apply()
 end)

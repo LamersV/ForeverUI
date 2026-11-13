@@ -2,8 +2,8 @@
 	ForeverMap: the minimap.
 
 	  * square shape with the border of the game's windows, and a size of its own
-	  * clutter faded: zoom buttons gone (the mouse wheel zooms); tracking,
-	    calendar, clock and the addon menu shown while the mouse is over the minimap
+	  * clutter faded: zoom buttons gone (the mouse wheel zooms); by option, the corner
+	    and bar buttons shown only while the mouse is over the minimap
 	  * addon buttons hidden, reached from the game's addon menu (corner button)
 	  * mouse wheel zoom, back to the widest view after some seconds
 	  * right-click: tracking menu
@@ -201,7 +201,7 @@ local function ApplyShape()
 	mapBorder:SetPoint("TOPLEFT", -5, 5)
 	mapBorder:SetPoint("BOTTOMRIGHT", 5, -5)
 	mapBorder:SetBackdrop({edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16})
-	mapBorder:SetFrameLevel(Minimap:GetFrameLevel() + 2)
+	mapBorder:SetFrameLevel(Minimap:GetFrameLevel() + 3) -- over our own minimap's squares and quest areas
 end
 
 -- The whole minimap box grows (zone bar, icons and the box Edit Mode shows),
@@ -755,6 +755,8 @@ local function Slot(key, sx, sy)
 		slot:SetFrameLevel(Minimap:GetFrameLevel() + 6)
 		slots[key] = slot
 		ours[slot] = true
+		-- in sight only with the mouse over the minimap, by option (as the game's buttons were)
+		if ns.db.miniClutter then AddHover(slot) end
 	end
 	slot:SetSize(slotSize, slotSize)
 	ToCorner(slot, sx, sy)
@@ -947,6 +949,7 @@ local function CreateBar()
 	trackingHome:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	ButtonIcon(trackingHome, MINIMAP_MEDIA .. "tracking")
 	ours[trackingHome] = true
+	if ns.db.miniClutter then AddHover(trackingHome) end
 
 	-- the game's day and night indicator, at the left of the bar
 	weatherHome = CreateFrame("Frame", nil, bar, "BackdropTemplate")
@@ -968,6 +971,7 @@ local function CreateBar()
 	end)
 	calendarHome:SetPoint("RIGHT", -3, 0)
 	ButtonIcon(calendarHome, MINIMAP_MEDIA .. "calendar")
+	if ns.db.miniClutter then AddHover(calendarHome) end
 	-- today's day in the corner, like the count on the addons button
 	calendarHome.Day = calendarHome:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
 	calendarHome.Day:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -1126,7 +1130,7 @@ local function PlaceCorners()
 		coords:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
 	-- the map's pins grow with the map, like the player's arrow, and follow the icon scale
-	MiniMap.pinScale = ns.db.pinScale * iconScale
+	MiniMap.iconScale = iconScale
 	MiniMap:UpdatePins(true)
 end
 
@@ -1135,33 +1139,6 @@ function MiniMap:Align()
 	SizeCluster()
 	PlaceBar()
 	PlaceCorners()
-end
-
-
---[[ /fmap brilho: try the look of the quest areas (temporary, to pick values) ]]--
-
--- /fmap brilho <border alpha> <fill alpha> [mapa]
--- "mapa" swaps in the world map's blob textures, whose glow is wider.
-function MiniMap.BlobTest(args)
-	local border, fill, swap = args:match("^(%S*)%s*(%S*)%s*(%S*)")
-	border, fill = tonumber(border), tonumber(fill)
-	local done = {}
-	for _, kind in ipairs({"Quest", "Task"}) do
-		local function Call(what, ...)
-			local fn = Minimap["Set" .. kind .. "Blob" .. what]
-			if fn then
-				local ok, err = pcall(fn, Minimap, ...)
-				done[#done + 1] = kind .. what .. (ok and "" or (" ERRO: " .. tostring(err)))
-			end
-		end
-		if border then Call("OutsideAlpha", border) end
-		if fill then Call("InsideAlpha", fill) end
-		if swap == "mapa" then
-			Call("OutsideTexture", "Interface\\WorldMap\\UI-QuestBlob-Outside")
-			Call("InsideTexture", "Interface\\WorldMap\\UI-QuestBlob-Inside")
-		end
-	end
-	ns:Print(#done > 0 and table.concat(done, ", ") or "uso: /fmap brilho <borda 0-1> <preench 0-1> [mapa]")
 end
 
 
@@ -1228,6 +1205,7 @@ MiniMap.Dump = Dump
 -- Minimap diameter in yards, by zoom level.
 local OUTDOOR = {466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3}
 local INDOOR = {300, 240, 180, 120, 80, 50}
+MiniMap.OUTDOOR = OUTDOOR -- (also OwnMinimap.lua's)
 local PIN_SIZE = 22
 
 local pinLayer, updater
@@ -1239,12 +1217,18 @@ local worldCache = {} -- mapID -> {[x, y key] = {x, y, continent} or false}; map
 local pins = {}
 local shown = 0
 local rotate = false
+
+-- Whether the minimap turns with the character (the game's option), kept up to date.
+function MiniMap:IsRotating()
+	return rotate
+end
 local last = {}
 local vector
 
 local function PinEnter(pin)
 	local entry = pin.list[1]
 	pin.hover = true
+	pin.tipEntry = entry
 	ns.PinArt(pin, entry)
 	GameTooltip:SetOwner(pin, "ANCHOR_LEFT")
 	entry.provider:Tooltip(pin, pin.list)
@@ -1297,6 +1281,7 @@ function MiniMap:UpdatePins(force)
 		HidePins(1)
 		return
 	end
+	if instance and issecret(instance) then instance = nil end
 	local zoom = Minimap:GetZoom()
 	local indoor = IsIndoors and IsIndoors() or false
 	local facing = rotate and GetPlayerFacing and GetPlayerFacing() or 0
@@ -1312,7 +1297,7 @@ function MiniMap:UpdatePins(force)
 	local limit = half - PIN_SIZE / 2
 	local square = ns.db.miniSquare
 	local s, c = sin(facing), cos(facing)
-	local scale = MiniMap.pinScale or ns.db.pinScale
+	local scale = ns.db.pinScale * (MiniMap.iconScale or 1) -- (read here: the size option applies at once)
 	local count = 0
 	for i = 1, numCandidates do
 		local candidate = candidates[i]
@@ -1348,7 +1333,8 @@ function MiniMap:UpdatePins(force)
 				pin:ClearAllPoints()
 				pin:SetPoint("CENTER", Minimap, "CENTER", dx / pinScale, dy / pinScale)
 				pin:Show()
-				if GameTooltip:IsOwned(pin) then PinEnter(pin) end
+				-- the tooltip again only when the pin now shows another entry
+				if pin.tipEntry ~= entry and GameTooltip:IsOwned(pin) then PinEnter(pin) end
 			end
 		end
 	end
@@ -1358,6 +1344,7 @@ function MiniMap:UpdatePins(force)
 	shown = count
 end
 
+-- The zone map you are in (a subzone's or a town's parent zone), as its map info.
 local function ZoneMap()
 	local mapID = C_Map.GetBestMapForUnit("player")
 	local info = mapID and C_Map.GetMapInfo(mapID)
@@ -1368,6 +1355,8 @@ local function ZoneMap()
 		return info
 	end
 end
+
+MiniMap.ZoneMap = ZoneMap
 
 -- World position of a map point, worked out once.
 local function WorldPos(mapID, x, y)
@@ -1407,7 +1396,8 @@ end
 
 local function RebuildPins()
 	if not pinLayer then return end
-	local info = ns.db.miniPins and ZoneMap()
+	-- (the world map's pins by option; those only for the minimap, as the town services, always)
+	local info = ZoneMap()
 	local mapID = info and info.mapID
 	if not pinsDirty and mapID == builtFor then return end -- only the subzone changed
 	pinsDirty, builtFor = false, mapID
@@ -1417,7 +1407,7 @@ local function RebuildPins()
 	if info then
 		collectMap = mapID
 		for _, provider in ipairs(ns.Pins:GetProviders()) do
-			if provider:IsEnabled() and not provider.worldOnly then
+			if not provider.worldOnly and (ns.db.miniPins or provider.miniOnly) and provider:IsEnabled() then
 				collectProvider = provider
 				provider:Collect(mapID, info, AddCandidate)
 			end
@@ -1517,11 +1507,6 @@ end
 
 --[[ Module ]]--
 
--- Coordinates stay inside the minimap (Coords.lua); no line of our own.
-function MiniMap:GetCoordsText()
-	return nil
-end
-
 -- Options that need the minimap rebuilt.
 -- Each part on its own: one failing (a frame missing in this client) leaves the others working.
 local function Run(func)
@@ -1532,11 +1517,6 @@ local function Run(func)
 end
 
 ns:On("Login", function()
-	-- the icons are wanted in sight: the hover option, on at first, is turned off once
-	if not ns.db.miniClutterChecked then
-		ns.db.miniClutterChecked = true
-		ns.db.miniClutter = false
-	end
 	FindParts()
 	Run(ApplyShape)
 	Run(function() MiniMap:ApplyScale() end)

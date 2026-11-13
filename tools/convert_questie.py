@@ -162,7 +162,7 @@ def main():
         spawns = get("X-Npc-%d-7" % ident)
         for kind, cls in found:
             if add(kind, cls, faction, ident, spawns):
-                names[ident] = text(row.get(1))
+                names[ident] = text(row.get(1)) or ("NPC %d" % ident)
     for key in kv:
         m = re.fullmatch(r"X-Object-(\d+)-S", key)
         if not m:

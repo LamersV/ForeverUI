@@ -1,6 +1,11 @@
-import sys, collections
-sys.path.insert(0, ".")
-from casc import Casc
+import collections
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+os.chdir(HERE)  # listfile-maps.csv and present.csv are next to this file
+from casc import Casc  # noqa: E402
 c = Casc(r"D:\Programs\World of Warcraft", "wowf")
 present = []
 for line in open("listfile-maps.csv", encoding="utf-8"):

@@ -14,6 +14,12 @@ ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 local issecretvalue = issecretvalue or function() return false end
 ns.issecret = issecretvalue
 
+-- Zooming and dragging the world map, the same on the game's map (MapZoom.lua) and ours (OwnMap.lua).
+ns.ZOOM_STEP = 1.35 -- zoom of each wheel notch or button click
+ns.CENTER_ZOOM = 2 -- the center button zooms in this far when the map is whole
+ns.FOLLOW_EVERY = 0.1 -- seconds between follow checks
+ns.DRAG_PIXELS = 4 -- a press that moves farther is a drag, not a click (it stops following)
+
 -- Our painted pin icons (tools\import_icon_sheets.py).
 ns.PIN_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Pins\\"
 
@@ -23,10 +29,14 @@ ns.PIN_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Pins\\"
 local eventFrame = CreateFrame("Frame")
 local handlers = {}
 
+-- Each handler on its own: one failing (an error in one file) leaves the others running.
 eventFrame:SetScript("OnEvent", function(_, event, ...)
 	local list = handlers[event]
 	for i = 1, #list do
-		list[i](event, ...)
+		local ok, err = pcall(list[i], event, ...)
+		if not ok then
+			geterrorhandler()(err)
+		end
 	end
 end)
 
@@ -117,7 +127,7 @@ ns.defaults = {
 	npcNames = {}, -- npcID -> "name\ntitle" in the game's language, asked from the server (Services.lua)
 	rareSeen = {}, -- npcID -> sighting (Rares.lua), shared by the account's characters
 	pinScale = 1,
-	coordsMap = true,
+	coordsMap = false, -- the game writes the player's and the cursor's in the map's corner
 	zoneLevels = true, -- level range of the zone under the cursor on the world map
 	coordsMinimap = false, -- the game writes them under the minimap
 	fade = true, -- world map fades while moving
@@ -128,8 +138,7 @@ ns.defaults = {
 	mapButtons = true, -- zoom in, zoom out and center buttons
 	mapFollow = true, -- zoomed in, the view follows the character
 	mapResize = true, -- grip in the window's bottom right corner
-	mapExtraW = 0, -- what the grip added to the game's own size
-	mapExtraH = 0, -- (follows the width: the map keeps its shape)
+	mapExtraW = 0, -- what the grip added to the game's width (the height follows: the map keeps its shape)
 	ownMap = true, -- our own map drawn over the game's (OwnMap.lua)
 	questAreas = true, -- areas of the quests in progress on our own map and minimap (QuestAreas.lua)
 	questAreaAlpha = 0.45, -- strength of their fill
@@ -176,10 +185,32 @@ local function Merge(target, defaults)
 	end
 end
 
+-- Settings no longer used (features removed or changed) and the marks of one-time changes
+-- of old versions, now in the defaults: dropped from the saved file.
+local OBSOLETE = {
+	"questAreaColor", "questAreaByLevel", "miniZone", "mapExtraH",
+	"coordsMinimapChecked", "coordsMapChecked", "miniClutterChecked", "turninsPendingReset",
+}
+
+-- One-time changes to saved settings, in order: db.version is the last one applied.
+local MIGRATIONS = {}
+
+local function Migrate(db)
+	for _, key in ipairs(OBSOLETE) do
+		db[key] = nil
+	end
+	local version = tonumber(db.version) or 0
+	for i = version + 1, #MIGRATIONS do
+		MIGRATIONS[i](db)
+	end
+	db.version = #MIGRATIONS
+end
+
 ns:RegisterEvent("ADDON_LOADED", function(_, name)
 	if name ~= ADDON then return end
 	ForeverMapDB = type(ForeverMapDB) == "table" and ForeverMapDB or {}
 	ForeverMapCharDB = type(ForeverMapCharDB) == "table" and ForeverMapCharDB or {}
+	Migrate(ForeverMapDB)
 	Merge(ForeverMapDB, ns.defaults)
 	Merge(ForeverMapCharDB, ns.charDefaults)
 	ns.db, ns.char = ForeverMapDB, ForeverMapCharDB
@@ -300,6 +331,35 @@ function ns.ChildRect(childID, mapID)
 	return rect or nil
 end
 
+-- The quest the game tracks (its super tracking), or nil.
+function ns.SuperTrackedQuest()
+	local questID = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
+	if type(questID) == "number" and not issecretvalue(questID) and questID > 0 then
+		return questID
+	end
+end
+
+-- Whether one of the game's points of interest is a town or a city: by the name of its art,
+-- or (the old art, Interface\Minimap\POIIcons, has no names) by its place in that image.
+local TOWN_INDEXES = {
+	[5] = true, -- capitals (Orgrimmar, Darnassus, Thunder Bluff... on the continents)
+}
+
+function ns.IsTownPOI(info)
+	local atlas = info and info.atlasName
+	if type(atlas) == "string" and not issecretvalue(atlas) then
+		local lower = atlas:lower()
+		if lower:find("town", 1, true) or lower:find("city", 1, true) or lower:find("capital", 1, true) then
+			return true
+		end
+	end
+	local index = info and info.textureIndex
+	return type(index) == "number" and not issecretvalue(index) and TOWN_INDEXES[index] or false
+end
+
+-- The game's mark for a member of the group on a map (colored by class where it is used).
+ns.PARTY_ICON = "Interface\\WorldMap\\WorldMapPartyIcon"
+
 -- Level range text colored like quest difficulty for the character.
 function ns.LevelText(minLevel, maxLevel)
 	if not minLevel or minLevel <= 0 then return "" end
@@ -321,17 +381,20 @@ end
 --[[ Slash commands ]]--
 
 local function ParseWay(text)
-	-- "45.2 33.1" or "45,2 33,1" (decimal comma) with an optional zone map ID first
+	-- "45.2 33.1", "45.2,33.1" or "45,2 33,1" (decimal comma), with an optional map ID first
+	-- (a whole number over 100: coordinates are 0-100); what comes after them is ignored
+	if not text:find(".", 1, true) then
+		text = text:gsub("(%d),(%d)", "%1.%2")
+	end
 	local numbers = {}
-	for value in text:gsub("(%d),(%d)", "%1.%2"):gmatch("[%d%.]+") do
-		numbers[#numbers + 1] = tonumber(value)
+	for value in text:gmatch("%d+%.?%d*") do
+		numbers[#numbers + 1] = value
 	end
 	local mapID
-	if #numbers >= 3 then
-		mapID = numbers[1]
-		table.remove(numbers, 1)
+	if #numbers >= 3 and not numbers[1]:find(".", 1, true) and tonumber(numbers[1]) > 100 then
+		mapID = tonumber(table.remove(numbers, 1))
 	end
-	local x, y = numbers[1], numbers[2]
+	local x, y = tonumber(numbers[1]), tonumber(numbers[2])
 	if not (x and y) then return end
 	return mapID or C_Map.GetBestMapForUnit("player"), x / 100, y / 100
 end
@@ -372,8 +435,6 @@ SlashCmdList.FOREVERMAP = function(msg)
 		ns.MapZoom:DumpButtons()
 	elseif cmd == "pinos" or cmd == "pins" then
 		ns.Pins:DumpUnderCursor(rest == "todos" or rest == "all")
-	elseif cmd == "brilho" then
-		ns.Minimap.BlobTest(rest)
 	elseif cmd == "" or cmd == "config" or cmd == "options" then
 		ns:OpenSettings()
 	else

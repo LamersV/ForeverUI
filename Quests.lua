@@ -95,8 +95,12 @@ end
 
 --[[ Character state, read again only when it changes ]]--
 
+-- Turned in this session: the game may flag a quest completed only a moment after the
+-- event, and the availability is worked out at once.
+local turnedIn = {}
+
 local function IsDone(questID)
-	return C_QuestLog.IsQuestFlaggedCompleted(questID) == true
+	return turnedIn[questID] or C_QuestLog.IsQuestFlaggedCompleted(questID) == true
 end
 
 -- Whether a quest of the log comes back: the game tells dailies and weeklies (frequency)
@@ -117,14 +121,23 @@ local seenInLog = {}
 local function ReadLog()
 	local changed, setChanged = false, false
 	wipe(seenInLog)
+	-- (the log is read at each of its updates: the full entry, a new table, only for a new quest)
+	local idAt = C_QuestLog.GetQuestIDForLogIndex
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
-		local info = C_QuestLog.GetInfo(index)
-		local questID = info and not info.isHeader and info.questID
+		local questID, info
+		if idAt then
+			questID = idAt(index)
+			if questID == 0 then questID = nil end
+		else
+			info = C_QuestLog.GetInfo(index)
+			questID = info and not info.isHeader and info.questID
+		end
 		if questID then
 			seenInLog[questID] = true
 			if not inLog[questID] then
+				info = info or C_QuestLog.GetInfo(index)
 				inLog[questID] = true
-				repeatable[questID] = IsRepeatable(info, questID) or nil
+				repeatable[questID] = info and IsRepeatable(info, questID) or nil
 				setChanged = true
 			end
 			local done = C_QuestLog.IsComplete(questID) and true or nil
@@ -370,13 +383,7 @@ local function ShownByGame(mapID)
 	return shown
 end
 
--- The gray turn-ins of quests in progress became off by default: once, for saved settings too.
-ns:On("Loaded", function()
-	if not ns.db.turninsPendingReset then
-		ns.db.turninsPendingReset = true
-		ns.db.turninsPending = false
-	end
-end)
+local byPass = {{}, {}, {}} -- givers found, by the order they are added in (reused)
 
 function Quests:Collect(mapID, info, add)
 	if info.mapType < ZONE or not Load() then return end
@@ -386,46 +393,47 @@ function Quests:Collect(mapID, info, add)
 	local shownByGame = ns.db.turnins and ShownByGame(mapID)
 	local showPending = ns.db.turnins and ns.db.turninsPending
 
-	-- turn-ins first, then quests to take, then quests still in progress: a cluster takes
-	-- the icon of its first entry
+	-- each giver looked at once, then added in this order: turn-ins, quests to take, quests
+	-- still in progress (a cluster takes the icon of its first entry)
+	wipe(byPass[1])
+	wipe(byPass[2])
+	wipe(byPass[3])
+	for _, source in ipairs(list) do
+		local sourceID = source[1]
+		for _, giver in ipairs(GIVERS[sourceID]) do
+			local turnins = shownByGame and TurnIns(giver, shownByGame)
+			local quests = ns.db.quests and AvailableQuests(giver)
+			local pending = showPending and Pending(giver) -- (also listed in the tooltip of the others)
+			local pass, icon
+			if turnins then
+				pass, icon = 1, AllRepeatable(turnins) and DAILY_TURNIN or TURNIN
+			elseif quests then
+				pass, icon = 2, AllRepeatable(quests) and DAILY or ICON
+			elseif pending then
+				pass, icon = 3, PENDING
+			end
+			if pass then
+				local bucket = byPass[pass]
+				bucket[#bucket + 1] = {source, giver, icon, quests, turnins, pending}
+			end
+		end
+	end
 	for pass = 1, 3 do
-		for _, source in ipairs(list) do
+		for _, found in ipairs(byPass[pass]) do
+			local source, giver, icon = found[1], found[2], found[3]
 			local sourceID, left, right, top, bottom = source[1], source[2], source[3], source[4], source[5]
-			for _, giver in ipairs(GIVERS[sourceID]) do
-				local turnins = shownByGame and TurnIns(giver, shownByGame)
-				local quests = ns.db.quests and AvailableQuests(giver)
-				local pending = showPending and Pending(giver)
-				local icon
-				if pass == 1 and turnins then
-					if AllRepeatable(turnins) then
-						icon = DAILY_TURNIN
-					else
-						icon = TURNIN
-					end
-				elseif pass == 2 and quests and not turnins then
-					if AllRepeatable(quests) then
-						icon = DAILY
-					else
-						icon = ICON
-					end
-				elseif pass == 3 and pending and not turnins and not quests then
-					icon = PENDING
-				end
-				if icon then
-					for _, coord in ipairs(giver[2]) do
-						local localX, localY = math.floor(coord / 1000) / 1000, (coord % 1000) / 1000
-						local x, y = left + localX * (right - left), top + localY * (bottom - top)
-						-- a child map can reach past the shown one: only what falls on it (as MapUtils)
-						if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-							add({
-								x = x, y = y,
-								wmap = sourceID, wx = localX, wy = localY,
-								icon = icon, ring = pass ~= 3,
-								cluster = true, level = pass == 3 and 1 or 2, miniScale = 0.9,
-								giver = giver, quests = quests, turnins = turnins, pending = pending,
-							})
-						end
-					end
+			for _, coord in ipairs(giver[2]) do
+				local localX, localY = math.floor(coord / 1000) / 1000, (coord % 1000) / 1000
+				local x, y = left + localX * (right - left), top + localY * (bottom - top)
+				-- a child map can reach past the shown one: only what falls on it (as MapUtils)
+				if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+					add({
+						x = x, y = y,
+						wmap = sourceID, wx = localX, wy = localY,
+						icon = icon, ring = pass ~= 3,
+						cluster = true, level = pass == 3 and 1 or 2, miniScale = 0.9,
+						giver = giver, quests = found[4], turnins = found[5], pending = found[6],
+					})
 				end
 			end
 		end
@@ -499,8 +507,11 @@ local function Changed()
 	end
 end
 
-for _, event in ipairs({"QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED",
-	"PLAYER_LEVEL_UP", "LEARNED_SPELL_IN_TAB"}) do
+ns:RegisterEvent("QUEST_TURNED_IN", function(_, questID)
+	if type(questID) == "number" then turnedIn[questID] = true end
+	Changed()
+end)
+for _, event in ipairs({"QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "LEARNED_SPELL_IN_TAB"}) do
 	ns:RegisterEvent(event, Changed)
 end
 

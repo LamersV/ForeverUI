@@ -133,13 +133,16 @@ function Page:Check(label, key, opts)
 end
 
 -- Two per row; entries are {label, key, opts}.
+-- Returns the checks by their setting, to make others depend on them.
 function Page:Grid(entries, after)
+	local checks = {}
 	for i, entry in ipairs(entries) do
 		local opts = entry[3] or {}
 		opts.after = opts.after or after
 		opts.column = i % 2 == 1 and (i < #entries and 1 or nil) or 2
-		self:Check(entry[1], entry[2], opts)
+		checks[entry[2]] = self:Check(entry[1], entry[2], opts)
 	end
+	return checks
 end
 
 function Page:Slider(label, low, high, step, key, onChange, format, opts)
@@ -259,20 +262,25 @@ local function BuildWorldMap(p)
 	local function Pins() ns.Pins:MarkDirty() end
 	p:Header(L.SEC_ICONS)
 	p:Note(L.PINS_DESC)
-	p:Grid({
+	local icons = p:Grid({
 		{L.OPT_DUNGEONS, "dungeons"},
 		{L.OPT_PIERS, "piers"},
 		{L.OPT_FLIGHTS, "flights", {tip = L.OPT_FLIGHTS_DESC}},
 		{L.OPT_QUESTS, "quests", {tip = L.OPT_QUESTS_DESC}},
 		{L.OPT_TURNINS, "turnins", {tip = L.OPT_TURNINS_DESC}},
 	}, Pins)
-	p:Check(L.OPT_TURNINS_PENDING, "turninsPending", {after = Pins})
-	p:Check(L.OPT_REPEATABLES, "repeatables", {tip = L.OPT_REPEATABLES_DESC, after = function() ns.Quests:Reset() end})
+	-- (the gray turn-ins are a kind of turn-in; the blue repeatables, of the quests to take)
+	p:Check(L.OPT_TURNINS_PENDING, "turninsPending", {parent = icons.turnins, after = Pins})
+	p:Check(L.OPT_REPEATABLES, "repeatables", {parent = icons.quests, tip = L.OPT_REPEATABLES_DESC,
+		after = function() ns.Quests:Reset() end})
 	local convergences = p:Check(L.OPT_CONVERGENCES, "convergences", {tip = L.OPT_CONVERGENCES_DESC, after = Pins})
 	p:Check(L.OPT_CONVERGENCES_ALL, "convergencesAll", {parent = convergences, after = Pins})
 	p:Check(L.OPT_PLAYER_ARROW, "playerArrow", {after = function() ns.Arrow:Apply() end})
 	p:Check(L.OPT_GAME_PINS, "gamePins", {tip = L.OPT_GAME_PINS_DESC, after = function() ns.GamePins:Apply() end})
-	p:Slider(L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, "pinScale", function() ns.Pins:Layout() end, Percent)
+	p:Slider(L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, "pinScale", function()
+		ns.Pins:Layout()
+		ns.Minimap:UpdatePins(true)
+	end, Percent)
 	p:Check(L.OPT_MAP_FILTER_BUTTON, "mapFilterButton", {tip = L.FILTER_TIP, after = function() ns.MapZoom:RefreshButtons() end})
 
 	p:Header(L.SEC_SERVICES)
@@ -324,7 +332,8 @@ local function BuildWorldMap(p)
 	p:Header(L.OWN_MAP)
 	p:Note(L.OWN_MAP_DESC)
 	local own = p:Check(L.OPT_OWN_MAP, "ownMap", {after = function() ns.OwnMap:Apply() end})
-	local areas = p:Check(L.OPT_QUEST_AREAS, "questAreas", {parent = own, tip = L.OPT_QUEST_AREAS_TIP, after = function()
+	-- (not under the own map: the areas are on the own minimap too)
+	local areas = p:Check(L.OPT_QUEST_AREAS, "questAreas", {tip = L.OPT_QUEST_AREAS_TIP, after = function()
 		ns:Fire("QuestAreasChanged")
 	end})
 	p:Slider(L.OPT_QUEST_AREA_ALPHA, 0.15, 0.9, 0.05, "questAreaAlpha", function() ns.QuestAreas:Restyle() end, Percent,
