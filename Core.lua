@@ -374,6 +374,16 @@ end
 -- The game's mark for a member of the group on a map (colored by class where it is used).
 ns.PARTY_ICON = "Interface\\WorldMap\\WorldMapPartyIcon"
 
+-- A texture that moves smoothly: kept off the pixel grid, so a mark that follows the
+-- terrain (which moves by fractions of a pixel) does not jump from one pixel to the next.
+function ns.NoSnap(texture)
+	if texture and texture.SetSnapToPixelGrid then
+		texture:SetSnapToPixelGrid(false)
+		texture:SetTexelSnappingBias(0)
+	end
+	return texture
+end
+
 -- Level range text colored like quest difficulty for the character.
 function ns.LevelText(minLevel, maxLevel)
 	if not minLevel or minLevel <= 0 then return "" end

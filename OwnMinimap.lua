@@ -101,11 +101,7 @@ end
 local function NewTile()
 	local tile = table.remove(spareTiles)
 	if tile then return tile end
-	tile = content:CreateTexture(nil, "ARTWORK")
-	if tile.SetSnapToPixelGrid then
-		tile:SetSnapToPixelGrid(false)
-		tile:SetTexelSnappingBias(0)
-	end
+	tile = ns.NoSnap(content:CreateTexture(nil, "ARTWORK"))
 	if mask then tile:AddMaskTexture(mask) end
 	return tile
 end
@@ -177,7 +173,7 @@ end
 local function Member(index)
 	local member = members[index]
 	if member then return member end
-	member = marks:CreateTexture(nil, "OVERLAY")
+	member = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY"))
 	member:SetTexture(ns.PARTY_ICON)
 	member:SetSize(MEMBER_SIZE, MEMBER_SIZE)
 	members[index] = member
@@ -499,11 +495,11 @@ local function Create()
 	marks:SetAllPoints()
 	marks:SetFrameLevel(Minimap:GetFrameLevel() + 4)
 	marks:Hide()
-	waypoint = marks:CreateTexture(nil, "OVERLAY")
+	waypoint = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY"))
 	waypoint:SetSize(WAYPOINT_SIZE, WAYPOINT_SIZE)
 	ns.SetIcon(waypoint, ns.PickIcon("Interface\\AddOns\\ForeverMap\\Media\\Tracking\\focus", "Waypoint-MapPin-Tracked"))
 	waypoint:Hide()
-	targetArrow = marks:CreateTexture(nil, "OVERLAY", nil, 2)
+	targetArrow = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY", nil, 2))
 	targetArrow:SetTexture(QUEST_ARROW)
 	targetArrow:SetSize(ARROW_SIZE, ARROW_SIZE)
 	targetArrow:Hide()

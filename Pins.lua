@@ -100,7 +100,7 @@ function ns.ShowRing(frame, shown, size)
 		return
 	end
 	if not ring then
-		ring = frame:CreateTexture(nil, "ARTWORK", nil, -1)
+		ring = ns.NoSnap(frame:CreateTexture(nil, "ARTWORK", nil, -1))
 		ring:SetTexture(ns.RING)
 		ring:SetPoint("CENTER")
 		frame.fmapRing = ring

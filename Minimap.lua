@@ -1217,6 +1217,9 @@ local worldCache = {} -- mapID -> {[x, y key] = {x, y, continent} or false}; map
 local pins = {}
 local shown = 0
 local rotate = false
+local near = {} -- candidates near the player (array) and where they were picked (x, y, reach, instance)
+local numNear = 0
+local NEAR_MARGIN = 50 -- yards
 
 -- Whether the minimap turns with the character (the game's option), kept up to date.
 function MiniMap:IsRotating()
@@ -1256,7 +1259,7 @@ local function GetPin(index)
 	pin = CreateFrame("Button", nil, pinLayer)
 	pin:SetSize(PIN_SIZE, PIN_SIZE)
 	pin:RegisterForClicks("LeftButtonUp")
-	pin.Icon = pin:CreateTexture(nil, "ARTWORK")
+	pin.Icon = ns.NoSnap(pin:CreateTexture(nil, "ARTWORK"))
 	pin.Icon:SetAllPoints()
 	pin:SetScript("OnEnter", PinEnter)
 	pin:SetScript("OnLeave", PinLeave)
@@ -1298,44 +1301,66 @@ function MiniMap:UpdatePins(force)
 	local square = ns.db.miniSquare
 	local s, c = sin(facing), cos(facing)
 	local scale = ns.db.pinScale * (MiniMap.iconScale or 1) -- (read here: the size option applies at once)
+
+	-- The zone's candidates close enough to come into sight, picked again only after a
+	-- walk of NEAR_MARGIN yards: each frame then looks at those few, not the whole zone.
+	local reach = diameter / 2 * 1.42 + NEAR_MARGIN -- (1.42: the corners, also when turned)
+	if force or not near.x or near.reach ~= reach or near.instance ~= instance
+		or abs(px - near.x) > NEAR_MARGIN or abs(py - near.y) > NEAR_MARGIN then
+		near.x, near.y, near.reach, near.instance = px, py, reach, instance
+		numNear = 0
+		for i = 1, numCandidates do
+			local candidate = candidates[i]
+			if (not candidate.continent or not instance or candidate.continent == instance)
+				and abs(candidate.x - px) <= reach and abs(candidate.y - py) <= reach then
+				numNear = numNear + 1
+				near[numNear] = candidate
+			end
+		end
+		for i = numNear + 1, #near do
+			near[i] = nil
+		end
+	end
+
 	local count = 0
-	for i = 1, numCandidates do
-		local candidate = candidates[i]
-		if not candidate.continent or not instance or candidate.continent == instance then
-			-- world x grows to the north and world y to the west
-			local dx = (py - candidate.y) * perYard
-			local dy = (candidate.x - px) * perYard
-			if facing ~= 0 then
-				dx, dy = dx * c + dy * s, dy * c - dx * s
-			end
-			local inside
-			if square then
-				inside = abs(dx) <= limit and abs(dy) <= limit
-			else
-				inside = dx * dx + dy * dy <= limit * limit
-			end
-			if inside then
-				count = count + 1
-				local pin = GetPin(count)
-				local entry = candidate.entry
+	for i = 1, numNear do
+		local candidate = near[i]
+		-- world x grows to the north and world y to the west
+		local dx = (py - candidate.y) * perYard
+		local dy = (candidate.x - px) * perYard
+		if facing ~= 0 then
+			dx, dy = dx * c + dy * s, dy * c - dx * s
+		end
+		local inside
+		if square then
+			inside = abs(dx) <= limit and abs(dy) <= limit
+		else
+			inside = dx * dx + dy * dy <= limit * limit
+		end
+		if inside then
+			count = count + 1
+			local pin = GetPin(count)
+			local entry = candidate.entry
+			-- its look only when the pin now shows another entry: walking, it only moves
+			if force or pin.list[1] ~= entry then
+				pin.list[1] = entry
 				ns.PinArt(pin, entry)
 				local desaturated = entry.desaturate and true or false
 				if pin.desaturated ~= desaturated then
 					pin.desaturated = desaturated
 					pin.Icon:SetDesaturated(desaturated)
 				end
-				pin.list[1] = entry
-				local pinScale = scale * (entry.miniScale or 1)
-				if pin.scale ~= pinScale then
-					pin.scale = pinScale
-					pin:SetScale(pinScale)
-				end
-				pin:ClearAllPoints()
-				pin:SetPoint("CENTER", Minimap, "CENTER", dx / pinScale, dy / pinScale)
-				pin:Show()
 				-- the tooltip again only when the pin now shows another entry
 				if pin.tipEntry ~= entry and GameTooltip:IsOwned(pin) then PinEnter(pin) end
 			end
+			local pinScale = scale * (entry.miniScale or 1)
+			if pin.scale ~= pinScale then
+				pin.scale = pinScale
+				pin:SetScale(pinScale)
+			end
+			pin:ClearAllPoints()
+			pin:SetPoint("CENTER", Minimap, "CENTER", dx / pinScale, dy / pinScale)
+			pin:Show()
 		end
 	end
 	if count < shown then
@@ -1441,13 +1466,10 @@ local function SetupPins()
 
 	updater = CreateFrame("Frame", nil, pinLayer)
 	updater:Hide()
-	local elapsed = 0
-	updater:SetScript("OnUpdate", function(_, delta)
-		elapsed = elapsed + delta
-		if elapsed >= 0.05 then
-			elapsed = 0
-			MiniMap:UpdatePins()
-		end
+	-- every frame, as the terrain moves (a few times a second left the pins trailing it in small
+	-- jumps); standing still it stops at the first check, and walking only the near ones move
+	updater:SetScript("OnUpdate", function()
+		MiniMap:UpdatePins()
 	end)
 
 	rotate = GetCVar("rotateMinimap") == "1"
