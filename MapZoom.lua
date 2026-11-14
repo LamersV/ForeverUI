@@ -54,11 +54,18 @@ end
 -- maximum zoom (times the whole map). The game's table is extended in place.
 -- (not while our own map is on: it zooms itself, and the game reads this table as it takes
 -- pins for a map, which our entries would mark as an addon's: blocked in combat)
+-- In combat the same happens with the game's own map: every pin it takes reads the deepest
+-- level (the zoom's range), and with ours there the pin's protected setup is blocked
+-- (ADDON_ACTION_BLOCKED, "SetPassThroughButtons"). So ours leave the table when combat
+-- starts (TrimZoom) and come back when it ends; a table built in combat stays the game's.
+local gameLevels = setmetatable({}, {__mode = "k"}) -- zoomLevels table -> how many are the game's
+
 local function ExtendZoom(self)
-	if not ZoomOn() or Own() then return end
+	if not ZoomOn() or Own() or InCombatLockdown() then return end
 	local levels = self.zoomLevels
 	local count = type(levels) == "table" and #levels or 0
 	if count == 0 then return end
+	gameLevels[levels] = gameLevels[levels] or count
 	local deepest = levels[1].scale * ns.db.mapMaxZoom
 	local last = levels[count]
 	local scale, layer = last.scale, last.layerIndex
@@ -67,6 +74,29 @@ local function ExtendZoom(self)
 		count = count + 1
 		levels[count] = {scale = scale, layerIndex = layer}
 	end
+end
+
+-- Our levels out of the game's table (combat starts): it ends at the game's deepest again.
+local function TrimZoom()
+	local levels = type(sc.zoomLevels) == "table" and sc.zoomLevels
+	local count = levels and gameLevels[levels]
+	if not count then return end
+	for i = #levels, count + 1, -1 do
+		levels[i] = nil
+	end
+	gameLevels[levels] = nil
+end
+
+-- Zooming and moving the game's map from our code in combat would mark its scale as an
+-- addon's, and the pins it takes next would be blocked: in combat only the game moves it.
+local combatNote = 0
+local function CombatBlocked(quiet)
+	if not InCombatLockdown() then return false end
+	if not quiet and GetTime() - combatNote > 5 then
+		combatNote = GetTime()
+		ns:Print(L.MAP_ZOOM_COMBAT)
+	end
+	return true
 end
 
 local wheelMode -- the game's own wheel mode, given back when the zoom is turned off
@@ -93,7 +123,7 @@ end
 
 -- Builds the levels again (after a setting changes), as the game does when the window resizes.
 local function Rebuild()
-	if map:IsShown() and sc.OnCanvasSizeChanged then
+	if map:IsShown() and sc.OnCanvasSizeChanged and not InCombatLockdown() then
 		sc:OnCanvasSizeChanged()
 	end
 end
@@ -129,7 +159,7 @@ end
 
 -- direction (1 or -1) is used only when the game has no zoom target to set
 local function ZoomTo(scale, direction)
-	if not scale then return end
+	if not scale or CombatBlocked(true) then return end
 	if sc.SetZoomTarget then
 		sc:SetZoomTarget(scale)
 	elseif direction == 1 and sc.ZoomIn then
@@ -141,7 +171,7 @@ end
 
 function MapZoom:Zoom(direction)
 	if Own() then return ns.OwnMap:Zoom(direction) end
-	if not ZoomOn() then return end
+	if not ZoomOn() or CombatBlocked() then return end
 	ZoomTo(NextScale(direction), direction)
 end
 
@@ -176,6 +206,7 @@ local function Clamp(x, y, scale)
 end
 
 local function PanTo(x, y)
+	if CombatBlocked(true) then return end
 	x, y = Clamp(x, y)
 	if sc.SetPanTarget then
 		sc:SetPanTarget(x, y)
@@ -202,7 +233,7 @@ end
 -- map it goes back to the one you are in first. switched: already went back (no second try).
 function MapZoom:Center(switched)
 	if Own() then return ns.OwnMap:Center() end
-	if not ZoomOn() then return end
+	if not ZoomOn() or CombatBlocked() then return end
 	follow.paused = false
 	local x, y = PlayerHere()
 	if not x then
@@ -646,7 +677,12 @@ local function Setup()
 	for _, method in ipairs({"Maximize", "Minimize"}) do
 		if map[method] then hooksecurefunc(map, method, UpdateGrip) end
 	end
+	ns:RegisterEvent("PLAYER_REGEN_DISABLED", TrimZoom)
 	ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+		-- our levels back on the table the game has now (ApplySize may build a new one)
+		if type(sc.zoomLevels) == "table" and not gameLevels[sc.zoomLevels] then
+			ExtendZoom(sc)
+		end
 		if map:IsShown() then ApplySize(true) end
 	end)
 
