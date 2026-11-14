@@ -2,7 +2,8 @@
 	ForeverMap: the character's arrow on the world map and on the minimap, in our
 	painted look (the option off gives the game's back).
 
-	World map: the game's group pin is told which texture to use for the player.
+	World map: the game's group pin is told which texture to use for the player, and
+	our smooth class-colored disc for the group members (Core.lua's PARTY_ICON).
 	Minimap: the game's arrow cannot be relied on to take another texture, so ours is
 	drawn over the map's center and turned with the character (it points up when the
 	minimap itself turns); the game's is hidden when the client allows it. Where the
@@ -26,12 +27,28 @@ local issecret = ns.issecret
 
 --[[ World map ]]--
 
+local GROUP_UNITS = {"party", "raid"}
+
+-- The player's arrow, and our smooth class-colored disc for the group members.
+local function ApplyPin(pin)
+	if not pin.SetPinTexture then return end
+	pcall(pin.SetPinTexture, pin, "player", ns.db.playerArrow and Arrow.TEXTURE or Arrow.GAME_MAP)
+	for _, unit in ipairs(GROUP_UNITS) do
+		pcall(pin.SetPinTexture, pin, unit, ns.PARTY_ICON)
+		if pin.SetUseClassColor then
+			pcall(pin.SetUseClassColor, pin, unit, true)
+		end
+	end
+end
+
 local function ApplyWorldMap()
 	if not (WorldMapFrame and WorldMapFrame.EnumeratePinsByTemplate) then return end
-	local texture = ns.db.playerArrow and Arrow.TEXTURE or Arrow.GAME_MAP
 	for pin in WorldMapFrame:EnumeratePinsByTemplate("GroupMembersPinTemplate") do
-		if pin.SetPinTexture then
-			pcall(pin.SetPinTexture, pin, "player", texture)
+		ApplyPin(pin)
+		-- the game sets its own textures again when the group or the map changes
+		if not pin.foreverMapHooked and type(pin.UpdateAppearanceData) == "function" then
+			pin.foreverMapHooked = true
+			hooksecurefunc(pin, "UpdateAppearanceData", ApplyPin)
 		end
 	end
 end

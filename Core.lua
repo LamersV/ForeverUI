@@ -372,8 +372,9 @@ function ns.IsTownPOI(info)
 	return type(index) == "number" and not issecretvalue(index) and TOWN_INDEXES[index] or false
 end
 
--- The game's mark for a member of the group on a map (colored by class where it is used).
-ns.PARTY_ICON = "Interface\\WorldMap\\WorldMapPartyIcon"
+-- The mark of a group member on the maps: a smooth white disc with a dark ring, as on
+-- retail, tinted with the member's class color (tools/make_party_dot.py).
+ns.PARTY_ICON = ns.PIN_MEDIA .. "party_dot"
 
 -- A texture that moves smoothly: kept off the pixel grid, so a mark that follows the
 -- terrain (which moves by fractions of a pixel) does not jump from one pixel to the next.
