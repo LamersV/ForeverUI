@@ -1300,7 +1300,7 @@ function MiniMap:UpdatePins(force)
 	local limit = half - PIN_SIZE / 2
 	local square = ns.db.miniSquare
 	local s, c = sin(facing), cos(facing)
-	local scale = ns.db.pinScale * (MiniMap.iconScale or 1) -- (read here: the size option applies at once)
+	local scale = ns.db.miniPinScale * (MiniMap.iconScale or 1) -- (read here: the size option applies at once)
 
 	-- The zone's candidates close enough to come into sight, picked again only after a
 	-- walk of NEAR_MARGIN yards: each frame then looks at those few, not the whole zone.

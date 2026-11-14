@@ -30,7 +30,7 @@ Mapa leve para o WoW Forever, feito para substituir o MapUtils no dia a dia.
 - **Mapa-múndi** transparente enquanto anda (opaco com o mouse em cima). Mover e escalar o mapa: pelo ForeverHub quando o mover dele está ligado; senão, pelo título do mapa e pela escala nas opções.
 
 - **Minimapa** (`Minimap.lua`):
-  - quadrado, num bloco com a borda das janelas do jogo e tamanho ajustável;
+  - quadrado, num bloco com a borda das janelas do jogo e tamanho ajustável (o dos ícones também, à parte do mapa grande);
   - barra no topo: dia e noite, zona (colorida pelo JxJ), hora real e do jogo, calendário;
   - cantos com botões do mesmo tamanho e visual: rastreamento (com o correio embaixo), ForeverHub, ForeverGroups e o menu de addons do jogo, que mostra quantos addons há nele;
   - os botões de addons saem do minimapa e ficam no menu de addons (escondidos mesmo se o addon tentar devolvê-los);

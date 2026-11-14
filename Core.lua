@@ -149,6 +149,7 @@ ns.defaults = {
 	-- minimap
 	miniSquare = true,
 	miniScale = 1,
+	miniPinScale = 0.8, -- the pins on the minimap, apart from the world map's (pinScale)
 	miniClutter = false, -- tracking, calendar, clock and addon menu only with the mouse over
 	miniButtons = true, -- addon buttons in a drawer
 	miniWheel = true, -- mouse wheel zoom (zoom buttons hidden)
