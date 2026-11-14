@@ -389,6 +389,161 @@ local function OnBankClosed()
 	Fire("BANK_CLOSED")
 end
 
+--[[ Currencies shown on the backpack ]]--
+
+-- The game keeps the list of watched currencies ("Show on backpack" in the currency
+-- tab). The footer shows them; its menu changes the same list Blizzard's checkbox does.
+local CI = C_CurrencyInfo or {}
+local MAX_SCANNED = 20
+
+local function GetBackpackCurrency(index)
+	if CI.GetBackpackCurrencyInfo then
+		local info = CI.GetBackpackCurrencyInfo(index)
+		if info then
+			return info.currencyTypesID, info.name, info.quantity, info.iconFileID
+		end
+	elseif GetBackpackCurrencyInfo then
+		local name, count, icon, id = GetBackpackCurrencyInfo(index)
+		if name then
+			return id, name, count, icon
+		end
+	end
+end
+
+local function ListSize()
+	if CI.GetCurrencyListSize then return CI.GetCurrencyListSize() or 0 end
+	return GetCurrencyListSize and GetCurrencyListSize() or 0
+end
+
+-- name, isHeader, isExpanded, watched, count, icon, currencyID
+local function ListInfo(index)
+	local link = CI.GetCurrencyListLink and CI.GetCurrencyListLink(index) or (GetCurrencyListLink and GetCurrencyListLink(index))
+	local linkID = link and tonumber(link:match("currency:(%d+)"))
+	if CI.GetCurrencyListInfo then
+		local info = CI.GetCurrencyListInfo(index)
+		if info then
+			return info.name, info.isHeader, info.isHeaderExpanded, info.isShowInBackpack, info.quantity, info.iconFileID, info.currencyID or linkID
+		end
+	elseif GetCurrencyListInfo then
+		local name, isHeader, isExpanded, _, isWatched, count, icon = GetCurrencyListInfo(index)
+		return name, isHeader, isExpanded, isWatched, count, icon, linkID
+	end
+end
+
+local function ExpandHeader(index, expand)
+	if CI.ExpandCurrencyList then
+		CI.ExpandCurrencyList(index, expand)
+	elseif ExpandCurrencyList then
+		ExpandCurrencyList(index, expand and 1 or 0)
+	end
+end
+
+-- Runs func with every header of the currency list open (closed headers hide their
+-- currencies from the list), then closes again the ones the player had closed.
+local function WithFullList(func)
+	local closed = {}
+	local index = 1
+	while index <= ListSize() do
+		local name, isHeader, isExpanded = ListInfo(index)
+		if isHeader and not isExpanded then
+			closed[name] = true
+			ExpandHeader(index, true)
+		end
+		index = index + 1
+	end
+	local ok, result = pcall(func)
+	if next(closed) then
+		for i = ListSize(), 1, -1 do -- backwards: closing a header only moves the entries after it
+			local name, isHeader, isExpanded = ListInfo(i)
+			if isHeader and isExpanded and closed[name] then
+				ExpandHeader(i, false)
+			end
+		end
+	end
+	if not ok then error(result, 0) end
+	return result
+end
+
+function Data:ScanCurrencies()
+	if not player then return end
+	local list = player.currencies or {}
+	local count = 0
+	for i = 1, MAX_SCANNED do
+		local id, name, quantity, icon = GetBackpackCurrency(i)
+		if not name then break end
+		count = i
+		local entry = list[i] or {}
+		entry.id, entry.name, entry.count, entry.icon = id, name, quantity or 0, icon
+		list[i] = entry
+	end
+	for i = #list, count + 1, -1 do
+		list[i] = nil
+	end
+	player.currencies = list
+	Fire("CURRENCY")
+end
+
+function Data:HasCurrencies()
+	return ListSize() > 0
+end
+
+-- All currencies of the character, in the order of the currency tab:
+-- {header = true, name} or {id, name, icon, count, watched}.
+function Data:GetCurrencyList()
+	return WithFullList(function()
+		local list = {}
+		for i = 1, ListSize() do
+			local name, isHeader, _, watched, count, icon, id = ListInfo(i)
+			if name and name ~= "" then
+				if isHeader then
+					list[#list + 1] = {header = true, name = name}
+				else
+					list[#list + 1] = {id = id, name = name, icon = icon, count = count or 0, watched = watched and true or false}
+				end
+			end
+		end
+		return list
+	end)
+end
+
+function Data:IsCurrencyWatched(entry)
+	for _, watched in ipairs(player and player.currencies or {}) do
+		if (entry.id and watched.id == entry.id) or (not entry.id and watched.name == entry.name) then
+			return true
+		end
+	end
+	return false
+end
+
+-- How many currencies the game shows on the backpack.
+function Data:GetMaxWatchedCurrencies()
+	local frame = BackpackTokenFrame
+	if frame and frame.GetMaxTokensWatched then
+		local ok, value = pcall(frame.GetMaxTokensWatched, frame)
+		if ok and type(value) == "number" and value > 0 then
+			return value
+		end
+	end
+	return MAX_WATCHED_TOKENS or 3
+end
+
+-- Shows or hides a currency on the backpack. Returns false when the game refused it.
+function Data:SetCurrencyWatched(entry, watch)
+	local set = CI.SetCurrencyBackpack or SetCurrencyBackpack
+	if not set then return false end
+	WithFullList(function()
+		for i = 1, ListSize() do
+			local name, isHeader, _, _, _, _, id = ListInfo(i)
+			if not isHeader and ((entry.id and id == entry.id) or (not entry.id and name == entry.name)) then
+				set(i, watch and true or false)
+				return
+			end
+		end
+	end)
+	self:ScanCurrencies()
+	return self:IsCurrencyWatched(entry) == (watch and true or false)
+end
+
 function Data:OnLogin()
 	if not ns:IsModuleActive("bags") then return end
 	self.active = true
@@ -463,6 +618,17 @@ function Data:OnLogin()
 		player.money = GetMoney()
 		Fire("MONEY")
 	end)
+	-- currencies: amounts change with this event; the backpack list changes when the
+	-- player ticks "Show on backpack", which fires nothing, so the setter is hooked too
+	local function ScanCurrencies() Data:ScanCurrencies() end
+	local function DeferCurrencies() ns:Defer("bag-currencies", ScanCurrencies) end
+	pcall(ns.RegisterEvent, ns, "CURRENCY_DISPLAY_UPDATE", DeferCurrencies)
+	if CI.SetCurrencyBackpack then
+		hooksecurefunc(CI, "SetCurrencyBackpack", DeferCurrencies)
+	elseif SetCurrencyBackpack then
+		hooksecurefunc("SetCurrencyBackpack", DeferCurrencies)
+	end
+	ScanCurrencies()
 	ns:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", ScanEquipment)
 	ns:RegisterEvent("BANKFRAME_OPENED", OnBankOpened)
 	ns:RegisterEvent("BANKFRAME_CLOSED", OnBankClosed)

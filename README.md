@@ -15,6 +15,7 @@ Addon tudo-em-um para o WoW Forever: bolsas, mover janelas, capturador de erros 
 - Banco e bolsas dos outros personagens, também fora do banco; quantos de cada item cada personagem tem, na dica do item.
 - Marcas nos itens: qualidade, lixo, missão, nível do item, "vincula ao equipar", inutilizável, novo e % de melhoria sobre o que está equipado.
 - Botão para abrir caixas, mariscos e sacos (um por clique); munição e fragmentos de alma no rodapé, com aviso.
+- Moedas (honra, Favor Mercantil etc.) no rodapé, ao lado do ouro: as marcadas com "Mostrar na mochila", ou escolhidas com clique direito no ouro.
 
 **Vendedor e automações**
 - Vende o lixo e conserta ao abrir o vendedor (com o dinheiro da guilda primeiro, quando permitido); reabastece itens escolhidos.

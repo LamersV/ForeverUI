@@ -395,6 +395,11 @@ function Container:UpdateFooter()
 			self.Junk:Hide()
 		end
 	end
+
+	-- after the junk button: the currencies take the room it leaves
+	if self.Currencies then
+		self:UpdateCurrencies()
+	end
 end
 
 local function BuySlotOnEnter(self)
@@ -445,6 +450,159 @@ local function JunkOnEnter(self)
 	GameTooltip:AddDoubleLine(L.JUNK_ITEMS:format(self.count or 0), GetMoneyString(self.value or 0, true), 1, 1, 1, 1, 1, 1)
 	GameTooltip:AddLine(L.JUNK_HINT, 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
+end
+
+--[[ Currencies on the footer ]]--
+
+local CURRENCY_GAP = 16 -- room for the divider between currencies
+local CURRENCY_ICON = 14
+
+local function OpenCurrencyTab()
+	if ToggleCharacter and TokenFrame then
+		pcall(ToggleCharacter, "TokenFrame")
+	end
+end
+
+local function CurrencyIcon(icon)
+	return icon and ("|T%s:14:14:0:0:64:64:4:60:4:60|t "):format(icon) or ""
+end
+
+-- Menu with every currency of the character: ticking one shows it on the bag footer
+-- (and on Blizzard's backpack, it is the same game setting).
+local function OpenCurrencyMenu(owner)
+	local frame = owner.container
+	if frame and frame.owner then
+		return ns:Print(L.CURRENCY_OFFLINE)
+	end
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		return OpenCurrencyTab()
+	end
+	local list = Data:GetCurrencyList()
+	local hasAny = false
+	for _, entry in ipairs(list) do
+		if not entry.header then
+			hasAny = true
+			break
+		end
+	end
+	if not hasAny then
+		return ns:Print(L.CURRENCY_NONE)
+	end
+
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(L.CURRENCY_MENU)
+		for i, entry in ipairs(list) do
+			if entry.header then
+				if i > 1 then
+					root:CreateDivider()
+				end
+				root:CreateTitle(entry.name)
+			else
+				local label = CurrencyIcon(entry.icon) .. entry.name .. "  |cffbbbbbb" .. BreakUpLargeNumbers(entry.count or 0) .. "|r"
+				root:CreateCheckbox(label,
+					function() return Data:IsCurrencyWatched(entry) end,
+					function()
+						local watch = not Data:IsCurrencyWatched(entry)
+						if watch and #(Data:GetCharacter().currencies or {}) >= Data:GetMaxWatchedCurrencies() then
+							return ns:Print(L.CURRENCY_LIMIT:format(Data:GetMaxWatchedCurrencies()))
+						end
+						if not Data:SetCurrencyWatched(entry, watch) then
+							ns:Print(L.CURRENCY_REFUSED)
+						end
+					end)
+			end
+		end
+		root:CreateDivider()
+		root:CreateButton(L.CURRENCY_OPEN_TAB, OpenCurrencyTab)
+	end)
+end
+
+local function CurrencyOnEnter(self)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	local entry = self.entry
+	if entry.id and GameTooltip.SetCurrencyByID and not self.container.owner then
+		GameTooltip:SetCurrencyByID(entry.id)
+	else
+		GameTooltip:SetText(CurrencyIcon(entry.icon) .. (entry.name or ""))
+		GameTooltip:AddDoubleLine(L.CURRENCY_AMOUNT, BreakUpLargeNumbers(entry.count or 0), 1, 1, 1, 1, 1, 1)
+	end
+	if not self.container.owner then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L.CURRENCY_HINT, 0.7, 0.7, 0.7, true)
+	end
+	GameTooltip:Show()
+end
+
+local function CurrencyOnClick(self, button)
+	if button == "RightButton" then
+		OpenCurrencyMenu(self)
+	else
+		OpenCurrencyTab()
+	end
+end
+
+local function CreateCurrencyButton(frame)
+	local button = CreateFrame("Button", nil, frame.Currencies)
+	button:SetHeight(18)
+	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button.Icon = button:CreateTexture(nil, "ARTWORK")
+	button.Icon:SetSize(CURRENCY_ICON, CURRENCY_ICON)
+	button.Icon:SetPoint("RIGHT")
+	button.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	button.Count = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	button.Count:SetPoint("RIGHT", button.Icon, "LEFT", -3, 0)
+	-- thin divider on the right, between this currency and the next one (or the money)
+	button.Divider = button:CreateTexture(nil, "ARTWORK")
+	button.Divider:SetColorTexture(1, 0.82, 0, 0.35)
+	button.Divider:SetSize(1, 12)
+	button.Divider:SetPoint("CENTER", button, "RIGHT", CURRENCY_GAP / 2, 0)
+	button.container = frame
+	button:SetScript("OnEnter", CurrencyOnEnter)
+	button:SetScript("OnLeave", GameTooltip_Hide)
+	button:SetScript("OnClick", CurrencyOnClick)
+	return button
+end
+
+-- Watched currencies left of the money, in the order of the currency tab. The ones
+-- that would run over the free-slot count (narrow window) are left out.
+function Container:UpdateCurrencies()
+	local row = self.Currencies
+	local char = self:GetCharacter()
+	local list = char and char.currencies or {}
+
+	local left = 14 + self.Free:GetStringWidth()
+	if self.Junk and self.Junk:IsShown() then
+		left = left + 8 + self.Junk:GetWidth() + 4 + self.Junk.Value:GetStringWidth()
+	end
+	local available = self:GetWidth() - left - 12 - self.Money:GetStringWidth() - CURRENCY_GAP - 12
+
+	local width, shown = 0, 0
+	for i, entry in ipairs(list) do
+		local button = row.buttons[i] or CreateCurrencyButton(self)
+		row.buttons[i] = button
+		button.entry = entry
+		button.Icon:SetTexture(entry.icon)
+		button.Count:SetText(BreakUpLargeNumbers(entry.count or 0))
+		local w = button.Count:GetStringWidth() + 3 + CURRENCY_ICON
+		local total = width + (shown > 0 and CURRENCY_GAP or 0) + w
+		if total <= available and shown == i - 1 then
+			button:SetWidth(w)
+			button:ClearAllPoints()
+			if shown == 0 then
+				button:SetPoint("LEFT", row, "LEFT", 0, 0)
+			else
+				button:SetPoint("LEFT", row.buttons[shown], "RIGHT", CURRENCY_GAP, 0)
+			end
+			button:Show()
+			width, shown = total, i
+		else
+			button:Hide()
+		end
+	end
+	for i = #list + 1, #row.buttons do
+		row.buttons[i]:Hide()
+	end
+	row:SetWidth(math.max(width, 1))
 end
 
 -- Rebuilds when the structure changed, otherwise refreshes contents only.
@@ -579,6 +737,10 @@ local function MoneyOnEnter(self)
 	GameTooltip:AddDoubleLine(L.TOTAL, GetMoneyString(total, true), 1, 0.82, 0, 1, 1, 1)
 	if ns.Gold then
 		ns.Gold:AddTooltipLines(GameTooltip)
+	end
+	if not self.container.owner then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L.CURRENCY_MONEY_HINT, 0.7, 0.7, 0.7, true)
 	end
 	GameTooltip:Show()
 end
@@ -800,9 +962,18 @@ local function CreateContainer(kind)
 		money:SetPoint("BOTTOMRIGHT", -12, 7)
 		money:SetScript("OnEnter", MoneyOnEnter)
 		money:SetScript("OnLeave", GameTooltip_Hide)
+		money:RegisterForClicks("RightButtonUp")
+		money:SetScript("OnClick", OpenCurrencyMenu)
+		money.container = frame
 		frame.Money = money:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		frame.Money:SetPoint("RIGHT")
 		frame.Money:SetJustifyH("RIGHT")
+
+		-- currencies marked "Show on backpack", left of the money
+		frame.Currencies = CreateFrame("Frame", nil, frame)
+		frame.Currencies:SetSize(1, 18)
+		frame.Currencies:SetPoint("RIGHT", frame.Money, "LEFT", -CURRENCY_GAP, 0)
+		frame.Currencies.buttons = {}
 	else
 		frame.BlizzardBank = W.CreateButton(frame, BANK or "Blizzard", 100, function()
 			Bags:UseBlizzardBank()
@@ -1034,7 +1205,7 @@ local function OnData(event, a, b)
 		ns:Defer("bags-iteminfo", FlushItemInfo)
 	elseif event == "QUESTS" then
 		ns:Defer("bags-refresh", function() ForShown("UpdateAll") end)
-	elseif event == "MONEY" then
+	elseif event == "MONEY" or event == "CURRENCY" then
 		ForShown("UpdateFooter")
 	elseif event == "BANK_OPENED" or event == "BANK_CLOSED" then
 		local bank = Bags.frames.bank
