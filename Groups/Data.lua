@@ -315,6 +315,9 @@ local SEARCH_TIMEOUT = 15
 
 Data.searching = false
 Data.searchFailed = false
+-- The game's results came from a search not ours (its own Browse tab shares them): not shown as
+-- the answer to our filters until we search again.
+Data.foreign = false
 local timer
 
 local function EndSearch(failed)
@@ -341,6 +344,7 @@ function Data:Search(categoryID, activityIDs, filters)
 	self.filters = filters
 	self.searching = true
 	self.searchFailed = false
+	self.foreign = false
 	timer = C_Timer.NewTimer(SEARCH_TIMEOUT, function()
 		timer = nil
 		if Data.searching then EndSearch(true) end
@@ -350,8 +354,17 @@ end
 
 ns:On("Login", function()
 	Data.filters = Data:SavedFilters()
-	ns:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED", function() EndSearch(false) end)
-	ns:RegisterEvent("LFG_LIST_SEARCH_FAILED", function() EndSearch(true) end)
+	ns:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED", function()
+		if Data.searching then
+			EndSearch(false)
+		else
+			Data.foreign = true
+			ns:Fire("ResultsChanged")
+		end
+	end)
+	ns:RegisterEvent("LFG_LIST_SEARCH_FAILED", function()
+		if Data.searching then EndSearch(true) end
+	end)
 	ns:RegisterEvent("LFG_LIST_SEARCH_RESULT_UPDATED", function(_, resultID)
 		ns:Fire("ResultUpdated", resultID)
 	end)

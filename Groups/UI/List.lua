@@ -17,6 +17,8 @@ local Skin = T.Skin
 local UI = F.UI
 local L, W, Data
 local Readable, canaccess = ns.Readable, ns.canaccess
+-- the parts of the game's data display (LFGBrowseGroupDataDisplayTemplate) one of them shows
+local DISPLAY_PARTS = {"Solo", "RoleCount", "Enumerate", "PlayerCount", "Comment", "DelistButton"}
 
 local List = {}
 ns.List = List
@@ -200,18 +202,35 @@ local function UpdateRow(row, node)
 	local activityIDs = Readable(info.activityIDs, nil) or {}
 	if #activityIDs == 1 then
 		row.ActivityName:SetText(Data:ActivityName(C_LFGList.GetActivityInfoTable(activityIDs[1])))
-	else
+	elseif #activityIDs > 1 then
 		row.ActivityName:SetFormattedText(L.ACTIVITY_COUNT, #activityIDs)
+	else
+		row.ActivityName:SetText("") -- (none we can read: not "0 activities")
 	end
 	row.NewPlayerFriendlyIcon:SetShown(Readable(info.newPlayerFriendly, false) == true)
 	UpdateExtras(row, info, isSolo, member)
 	Colorize(row, info, row.isDelisted)
 	UpdateButtons(row, info, isSolo)
 
+	-- The game's helper runs in our (tainted) call: it only gets values it may test. Without a
+	-- display type it returns before hiding the last result's parts: hidden here (a recycled row).
+	local display = row.DataDisplay
 	local displayType, maxPlayers = LFGBrowseUtil_GetBestDisplayTypeForActivityIDs(activityIDs)
-	LFGBrowseGroupDataDisplay_Update(row.DataDisplay, displayType, maxPlayers,
-		C_LFGList.GetSearchResultMemberCounts(node.resultID), row.isDelisted, isSolo,
-		member and Readable(member.lfgRoles, nil) or nil, info.comment, row.hasSelf)
+	if not displayType then
+		for _, key in ipairs(DISPLAY_PARTS) do
+			if display[key] then display[key]:Hide() end
+		end
+		return
+	end
+	local counts = C_LFGList.GetSearchResultMemberCounts(node.resultID)
+	if type(counts) == "table" and _G.canaccesstable and not _G.canaccesstable(counts) then counts = nil end
+	local roles = member and Readable(member.lfgRoles, nil)
+	if type(roles) == "table" then
+		roles = {tank = Readable(roles.tank, false) == true, healer = Readable(roles.healer, false) == true,
+			dps = Readable(roles.dps, false) == true}
+	end
+	LFGBrowseGroupDataDisplay_Update(display, displayType, maxPlayers, counts, row.isDelisted, isSolo,
+		roles, Readable(info.comment, ""), row.hasSelf)
 end
 
 
@@ -222,11 +241,20 @@ local function HideTooltips()
 	GameTooltip:Hide()
 end
 
+-- The fields the game's tooltip tests or compares with no guard (an error when one is secret).
+local TOOLTIP_FIELDS = {"comment", "numMembers", "isDelisted", "newPlayerFriendly", "leaderName", "name"}
+
+local function TooltipReadable(info)
+	for _, key in ipairs(TOOLTIP_FIELDS) do
+		if not canaccess(info[key]) then return false end
+	end
+	return true
+end
+
 local function ShowRowTooltip(row)
 	local info = row.resultID and C_LFGList.GetSearchResultInfo(row.resultID)
 	if not info then return end
-	-- Blizzard's tooltip reads the comment with no guard; it errors when the comment is secret
-	if LFGBrowseSearchEntryTooltip and canaccess(info.comment) then
+	if LFGBrowseSearchEntryTooltip and TooltipReadable(info) then
 		LFGBrowseSearchEntryTooltip_UpdateAndShow(LFGBrowseSearchEntryTooltip, row.resultID)
 		LFGBrowseSearchEntryTooltip:ClearAllPoints()
 		LFGBrowseSearchEntryTooltip:SetPoint("TOPLEFT", row, "TOPRIGHT", 8, 38)
@@ -357,6 +385,12 @@ function List:Refresh()
 	end
 	stale = false
 	if Data.searching then return end
+	if Data.foreign then
+		provider = nil
+		panel.ScrollBox:SetDataProvider(CreateTreeDataProvider())
+		SetNotice(L.SEARCH_REPLACED)
+		return
+	end
 	if not Data:EnsureFinder() then
 		SetNotice(L.FINDER_COMBAT)
 		return
