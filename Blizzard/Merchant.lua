@@ -15,6 +15,8 @@
 	    painted icons (greyed while the game greys its own)
 	  * the last item sold (buyback) in a row box like the others; the money and currency boxes
 	    dark; the filter dropdown in our box
+	Roomier than the game's (WIDTH x HEIGHT): wider rows (a name on one line), more air between
+	them, the buyback item on the right of the bottom band, the page arrows at the window's edges.
 	What everything does stays the game's.
 
 	What this client's code is (Blizzard_UIPanels_Game, Mainline/MerchantFrame.xml / .lua, loaded
@@ -52,9 +54,11 @@
 	Kit.parts and this file's weak table; art is faded with alpha 0 (the game only sets its
 	texture, vertex colour or shown state); hooks are hooksecurefunc only (the global
 	MerchantFrame_Update, the tool buttons' Icon:SetDesaturated; Kit's SetItemButtonQuality and
-	PanelTemplates_TabResize). The only geometry of the game's we touch is the portrait's size and
-	place and the two tabs' place and size (plain frames, never protected, out of combat). The
-	first pass waits for the end of combat.
+	PanelTemplates_TabResize). Geometry (plain frames, none protected): the window's size (never
+	set by the game), the portrait's, the tabs', the rows' width and anchors, their names' width,
+	the page arrows' and page text's anchors and the buyback item's (all from the XML only); the
+	odd rows' TOPLEFT is set again by the game on every update (-8 or -15 under the row above):
+	ours again after it (Layout.Rows). The first pass waits for the end of combat.
 --]]
 
 local _, F = ...
@@ -81,14 +85,21 @@ local tools = setmetatable({}, {__mode = "k"}) -- a tool button's Icon -> our pa
 
 local TITLE_H = 22 -- the title bar (the filter starts 30 down, the first item 69)
 local ITEMS = 12 -- MerchantItem1..12 (BUYBACK_ITEMS_PER_PAGE)
--- a row's box: ROW_OUT past the item (at the row's TOPLEFT) to the left and above, and past the
--- row's right edge; its bottom on the row's (rows 8 apart: 5 px between two boxes)
-local ROW_OUT = 3
-local EMPTY_ALPHA = 0.45 -- an empty place's box
+local WIDTH, HEIGHT = 420, 480 -- the window (the game's: 336 x 444)
+-- the rows (the game's: 153 x 44, columns 12 apart, rows 8): ROW_W wide, the first LIST_LEFT /
+-- LIST_TOP from the window's corner, columns COL_GAP apart, rows ROW_GAP (each row's box is
+-- BOX_OUT past it on every side: 8 / 6 px between two boxes)
+local ROW_W, LIST_LEFT, LIST_TOP, COL_GAP, ROW_GAP = 184, 17, -69, 18, 16
+local BOX_OUT = 5
+local NAME_LEFT = 46 -- a row's name from its left edge (the XML's: right of the slot art, 5 in)
+local EMPTY = 0.4 -- an empty place's box: its fill's and rim's alpha, times their colours'
 local SQUARE = 24 -- our box on the page arrows (32 x 32)
--- the line over the bottom band, from the window's bottom: the band's art spans 26 to 87; the
--- page arrows' boxes start 84 up, the tool buttons and the buyback item end 70 up
-local LINE_Y = 78
+-- the bottom band, from the window's bottom: the money boxes 4 to 27, the tool buttons 33 to 69
+-- (placed by the game), the buyback item BUYBACK_Y up at the right (its box 30 to 77), our line
+-- LINE_Y up, the page arrows' centres PAGE_Y up and PAGE_X in from the sides (their boxes 86 to
+-- 110; the last row's box ends 122 up)
+local LINE_Y, PAGE_Y, PAGE_X = 81, 98, 26
+local BUYBACK_W, BUYBACK_NAME_W, BUYBACK_RIGHT, BUYBACK_Y = 125, 80, -17, 35
 local TOOL_ICON = 26 -- our painted icon on a 36 x 36 tool button
 -- the tabs' icons by id (MerchantFrameTab1 the vendor's goods, 2 the buyback), and the medallion's
 -- on the buyback tab
@@ -126,9 +137,9 @@ end
 --[[ Items ]]--
 
 -- An item's row (MerchantItemN, MerchantBuyBackItem): the slot and name art faded, our row box
--- (a red wash for an item the game tints red, PaintRow), a gold rim over it with the mouse on
--- the item (its HIGHLIGHT layer), the item in our box, the name in our font (its colour stays
--- the game's: the item's quality).
+-- BOX_OUT past it (a red wash for an item the game tints red, PaintRow), a gold rim over it with
+-- the mouse on the item (its HIGHLIGHT layer), the item in our box, the name in our font (its
+-- colour stays the game's: the item's quality).
 local function DressRow(row)
 	local button = IsFrame(row) and row.ItemButton
 	if not IsFrame(button) or parts[row] then return end
@@ -136,8 +147,8 @@ local function DressRow(row)
 	Fade(row.SlotTexture)
 	Fade(name and _G[name .. "NameFrame"])
 	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", -ROW_OUT, ROW_OUT)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", ROW_OUT, 0)
+	fill:SetPoint("TOPLEFT", row, "TOPLEFT", -BOX_OUT, BOX_OUT)
+	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", BOX_OUT, -BOX_OUT)
 	local wash = Sliced(row, "fill", "BACKGROUND", -7)
 	wash:SetVertexColor(T.RGBA("danger", 0.14))
 	wash:SetAllPoints(fill)
@@ -160,13 +171,16 @@ local function TintedRed(button)
 	return r > 0.4 and g < 0.1 and b < 0.1
 end
 
+-- (a texture's alpha and its vertex colour's alpha are one value: the dimming goes through the
+-- colour, or a rim at the token's 0.10 would turn solid white)
 local function PaintRow(row)
 	local refs = parts[row]
 	if type(refs) ~= "table" then return end
 	local filled = refs.button:IsShown()
-	local alpha = filled and 1 or EMPTY_ALPHA
-	refs.fill:SetAlpha(alpha)
-	refs.rim:SetAlpha(alpha)
+	local fill, edge = T.color.surface, T.color.edge
+	local dim = filled and 1 or EMPTY
+	refs.fill:SetVertexColor(fill[1], fill[2], fill[3], fill[4] * dim)
+	refs.rim:SetVertexColor(edge[1], edge[2], edge[3], edge[4] * dim)
 	refs.wash:SetShown(filled and TintedRed(refs.button))
 end
 
@@ -229,6 +243,62 @@ local function DressTool(button, icon)
 end
 
 
+--[[ Layout: a roomier window ]]--
+
+local Layout = {}
+
+-- the odd rows under the row above (the game sets their TOPLEFT again on every update)
+function Layout.Rows()
+	for i = 3, ITEMS, 2 do
+		local row, above = _G["MerchantItem" .. i], _G["MerchantItem" .. (i - 2)]
+		if IsFrame(row) and IsFrame(above) then row:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -ROW_GAP) end
+	end
+end
+
+function Layout.Apply()
+	window:SetSize(WIDTH, HEIGHT)
+	for i = 1, ITEMS do
+		local row = _G["MerchantItem" .. i]
+		if IsFrame(row) then
+			row:SetWidth(ROW_W)
+			if IsFrame(row.Name) then row.Name:SetWidth(ROW_W - NAME_LEFT - BOX_OUT) end
+			if i == 1 then
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", window, "TOPLEFT", LIST_LEFT, LIST_TOP)
+			elseif i % 2 == 0 then
+				local left = _G["MerchantItem" .. (i - 1)]
+				if IsFrame(left) then
+					row:ClearAllPoints()
+					row:SetPoint("TOPLEFT", left, "TOPRIGHT", COL_GAP, 0)
+				end
+			end
+		end
+	end
+	Layout.Rows()
+	local prevButton, nextButton = _G.MerchantPrevPageButton, _G.MerchantNextPageButton
+	if IsFrame(prevButton) then
+		prevButton:ClearAllPoints()
+		prevButton:SetPoint("CENTER", window, "BOTTOMLEFT", PAGE_X, PAGE_Y)
+	end
+	if IsFrame(nextButton) then
+		nextButton:ClearAllPoints()
+		nextButton:SetPoint("CENTER", window, "BOTTOMRIGHT", -PAGE_X, PAGE_Y)
+	end
+	local page = _G.MerchantPageText
+	if IsFrame(page) then
+		page:ClearAllPoints()
+		page:SetPoint("CENTER", window, "BOTTOM", 0, PAGE_Y)
+	end
+	local buyback = _G.MerchantBuyBackItem
+	if IsFrame(buyback) then
+		buyback:SetWidth(BUYBACK_W)
+		if IsFrame(buyback.Name) then buyback.Name:SetWidth(BUYBACK_NAME_W) end
+		buyback:ClearAllPoints()
+		buyback:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", BUYBACK_RIGHT, BUYBACK_Y)
+	end
+end
+
+
 --[[ Window ]]--
 
 local function DressFrame()
@@ -246,6 +316,7 @@ end
 
 -- after every MerchantFrame_Update: the tabs, the medallion, the rows, the arrows, the band line
 local function AfterUpdate()
+	F.Call(Layout.Rows)
 	local selected = window.selectedTab -- (PanelTemplates_SetTab's, read only)
 	if paintTabs then paintTabs(selected) end
 	F.Call(Kit.PaintMedallion, window, selected == 2 and TAB_ICONS[2] or nil)
@@ -275,6 +346,7 @@ local function Setup()
 
 	-- (each part on its own: one that fails leaves the others dressed)
 	F.Call(DressFrame)
+	F.Call(Layout.Apply)
 	paintTabs = F.Call(Kit.SideTabs, window, "MerchantFrameTab", TAB_ICONS)
 	EachRow(function(row) F.Call(DressRow, row) end)
 	F.Call(DressRow, _G.MerchantBuyBackItem)
