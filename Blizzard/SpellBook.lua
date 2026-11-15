@@ -51,14 +51,18 @@
 	    (ApplyInputModeSizing sets their width, 448)
 	  * a spell takes the mouse on its icon only: Button (OnEnter -> the spell's OnIconEnter:
 	    tooltip, IconHighlight shown, Backplate's alpha 1; OnIconLeave, OnIconMouseDown / Up set
-	    their alpha again); the spell's frame and texts have no mouse scripts
+	    their alpha again); the spell's frame and texts have no mouse scripts. Ours: a frame of
+	    ours over the text (right of the icon) gives the text the same band, the tooltip
+	    (GameTooltip:SetSpellBookItem(slotIndex, spellBank)) and a drag
+	    (C_SpellBook.PickupSpellBookItem, not protected); no click
 
 	What is drawn: our body (Theme/Skin.lua's window) on a frame of ours behind the window, a
 	line under the title bar, a card under the tabs around the pages (from the tabs' left to
 	the settings box's right) and a line between the two pages (on frames of ours inside the
 	book and inside View2, so they go with them); our boxes, glyphs and lines as textures on the
 	game's buttons; hover in the HIGHLIGHT layer (the game shows it under the mouse; a spell's
-	band is on its icon button, which alone takes the mouse, and spans the whole spell). Every
+	band is on its icon button, which alone takes the mouse, and spans the whole spell; a hidden
+	copy of it there is shown by our text frame). Every
 	game texture named above goes to alpha 0 (vertex alpha 0 where the game sets its alpha; the
 	spell's Backplate and IconHighlight to 0 again after each of the game's hover calls); the
 	spell icons are cropped and their mask taken off (square in our box). The window pieces
@@ -77,7 +81,8 @@
 	(ResizeSearchBox: tab system's GetRight to the box's) is unchanged.
 
 	Taint: nothing written on the game's frames or tables (our state lives in a weak table), no
-	SetScript / HookScript, nothing shown or hidden of the game's; hooks are hooksecurefunc only
+	SetScript / HookScript on the game's frames (scripts only on our own text frames), nothing
+	shown or hidden of the game's; hooks are hooksecurefunc only
 	(SpellBookItemMixin.OnLoad, each spell's UpdateVisuals / OnIconEnter / OnIconLeave /
 	OnIconMouseDown / OnIconMouseUp, each tab's SetTabSelected, the tab system's AddTab, the
 	window's UpdateSize and SetTab, the book's SetMinimized, the paging controls'
@@ -405,22 +410,79 @@ local function Quiet(item)
 	if IsFrame(button) then Fade(button.IconHighlight, true) end
 end
 
--- Our hover look for the whole spell, icon and text: a soft gold band with a faint gold rim.
--- Only the icon (Button) takes the mouse in the game (the spell's frame has no mouse scripts),
--- so the band is in the button's HIGHLIGHT layer (shown by the game while the mouse is on it)
--- and spans the whole spell: from our icon box's edge to the spell's right.
-local function HoverBand(item, button)
+-- Our hover look for the whole spell, icon and text: a soft gold band with a faint gold rim (and
+-- the icon box's strong rim). Only the icon (Button) takes the mouse in the game (the spell's
+-- frame has no mouse scripts), so this set is drawn twice on the button: in its HIGHLIGHT layer
+-- (shown by the game while the mouse is on the icon), and as hidden OVERLAY textures that our
+-- text frame (TextHover) shows while the mouse is on the text. It spans the whole spell: from our
+-- icon box's edge to the spell's right. Returns the band's top/bottom offset from the middle.
+local function HoverBand(item, button, icon, layer, sublevel, hidden)
 	local r, g, b = T.RGBA("rimStrong")
-	local band = button:CreateTexture(nil, "HIGHLIGHT", nil, -8)
+	local band = button:CreateTexture(nil, layer, nil, sublevel)
 	band:SetColorTexture(1, 1, 1, 1)
 	band:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.14), CreateColor(r, g, b, 0.03))
 	-- (the button sits at the spell's LEFT: its centre on the spell's middle)
 	local half = ICON_SIZE / 2 + Kit.OUTSET + BAND_PAD
 	band:SetPoint("TOPLEFT", item, "LEFT", BOX_LEFT - BAND_PAD, half)
 	band:SetPoint("BOTTOMRIGHT", item, "RIGHT", 0, -half)
-	local rim = Sliced(button, "rim", "HIGHLIGHT", -7)
+	local rim = Sliced(button, "rim", layer, sublevel + 1)
 	rim:SetVertexColor(r, g, b, 0.35)
 	rim:SetAllPoints(band)
+	if not hidden then return end
+	local iconRim = Kit.Around(Sliced(button, "rim", layer, sublevel + 1, "rimStrong"), icon)
+	local set = {band, rim, iconRim}
+	for _, texture in ipairs(set) do texture:Hide() end
+	return set
+end
+
+-- The text's hover: the game gives the spell's name and subtext no mouse, so a frame of ours
+-- (a child of the spell's frame, from the icon button's right to the spell's right, as high as
+-- the band) shows our band and the spell's tooltip, and picks the spell up on a drag (to the
+-- action bars). Clicks on it do nothing (casting stays on the icon). The pool reuses the spell's
+-- frame: what it shows is read from it when the mouse comes, never kept. Built from
+-- C_SpellBook / GameTooltip:SetSpellBookItem, not the game's OnIconEnter (that one writes the
+-- action bars' highlight globals: from here, tainted).
+local function SpellOf(item)
+	local slot, bank = item.slotIndex, item.spellBank
+	if type(slot) == "number" and bank ~= nil and not item.isFiller then return slot, bank end
+end
+
+local function TextEnter(frame)
+	local set = parts[frame]
+	if set then for _, texture in ipairs(set) do texture:Show() end end
+	local slot, bank = SpellOf(frame:GetParent())
+	if not slot then return end
+	GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+	GameTooltip:SetSpellBookItem(slot, bank)
+	GameTooltip:Show()
+end
+
+local function TextLeave(frame)
+	local set = parts[frame]
+	if set then for _, texture in ipairs(set) do texture:Hide() end end
+	if GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
+end
+
+local function TextDrag(frame)
+	local slot, bank = SpellOf(frame:GetParent())
+	if slot and C_SpellBook and C_SpellBook.PickupSpellBookItem then
+		C_SpellBook.PickupSpellBookItem(slot, bank)
+	end
+end
+
+local function TextHover(item, button, set)
+	local half = ICON_SIZE / 2 + Kit.OUTSET + BAND_PAD
+	local frame = CreateFrame("Frame", nil, item)
+	-- (only right of the icon button: the icon keeps its mouse)
+	frame:SetPoint("TOPLEFT", button, "RIGHT", Kit.OUTSET, half)
+	frame:SetPoint("BOTTOMRIGHT", item, "RIGHT", 0, -half)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnEnter", function(self) F.Call(TextEnter, self) end)
+	frame:SetScript("OnLeave", function(self) F.Call(TextLeave, self) end)
+	frame:SetScript("OnDragStart", function(self) F.Call(TextDrag, self) end)
+	frame:SetScript("OnHide", function(self) F.Call(TextLeave, self) end)
+	parts[frame] = set
 end
 
 local function DressItem(item)
@@ -437,7 +499,8 @@ local function DressItem(item)
 	for _, method in ipairs({"OnIconEnter", "OnIconLeave", "OnIconMouseDown", "OnIconMouseUp"}) do
 		if type(item[method]) == "function" then hooksecurefunc(item, method, Quiet) end
 	end
-	HoverBand(item, button)
+	HoverBand(item, button, icon, "HIGHLIGHT", -8)
+	TextHover(item, button, HoverBand(item, button, icon, "OVERLAY", 6, true))
 	-- the icon square in our box, as the action buttons, as large as the button (a texture the
 	-- game only gives a file, colour and desaturation: nothing reads its size; the layout reads
 	-- the template's height, the clicks are the button's)
