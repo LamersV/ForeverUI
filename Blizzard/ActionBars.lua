@@ -9,8 +9,8 @@
 
 	The box behind the icon is see-through: its opacity is the "buttonAlpha" option of the
 	skins page (default 40%, live: Refresh repaints every box), so an empty slot is a quiet
-	dark glass instead of a black square. An empty slot's rim is also fainter (the gold rim at
-	about half its alpha): the button's own update decides, see below.
+	dark glass instead of a black square. The gold rim is not: it stays clearly visible (RIM_ALPHA),
+	an empty slot's a little fainter: the button's own update decides, see below.
 
 	What the game does with these buttons (Blizzard_ActionBar, Shared/ActionButton.lua,
 	Mainline/ActionButtonTemplate.xml and Camelot/ActionButtonOverrides.lua, read from this
@@ -100,8 +100,10 @@ local SMALL_ICON, SMALL_GROW = 40, 2
 local CROP = 0.08 -- of the icon's width, on each side (the totem bar's list icons)
 local NUMBER_FONT = T.font.Number:GetFont()
 local IsSecret = F.IsSecret or function() return false end
-local EMPTY_RIM_ALPHA = 0.16 -- an empty slot's rim: the gold rim (rimSoft, 35%) at about half
-local TINT_ALPHA, TINT_EMPTY_ALPHA = 0.6, 0.3 -- a tinted rim (the totem elements), filled / empty
+-- the rim of an action button: the gold rim at RIM_ALPHA (clearly visible whatever the box's
+-- buttonAlpha), an empty slot's at EMPTY_RIM_ALPHA
+local RIM_ALPHA, EMPTY_RIM_ALPHA = 0.85, 0.5
+local TINT_ALPHA, TINT_EMPTY_ALPHA = 0.9, 0.55 -- a tinted rim (the totem elements), filled / empty
 
 -- name prefix, number of buttons (Shared/ActionBar.lua names them; a missing one is skipped)
 local BARS = {
@@ -292,7 +294,7 @@ local function PaintRim(button)
 	if tint then
 		refs.rim:SetVertexColor(tint[1], tint[2], tint[3], empty and TINT_EMPTY_ALPHA or TINT_ALPHA)
 	else
-		refs.rim:SetVertexColor(T.RGBA("rimSoft", empty and EMPTY_RIM_ALPHA or nil))
+		refs.rim:SetVertexColor(T.RGBA("rimSoft", empty and EMPTY_RIM_ALPHA or RIM_ALPHA))
 	end
 end
 
