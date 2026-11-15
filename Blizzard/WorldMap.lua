@@ -122,6 +122,7 @@ local FILTER_X, FILTER_DROP = 24, 2
 local TOGGLE_X, TOGGLE_Y, TOGGLE_SIZE = 18, 17, 32
 -- the breadcrumb's left offset in gamepad mode (room for the game's 22 px previous-area icon)
 local NAV_GAMEPAD_X = 24
+local NAV_X = 10 -- the breadcrumb's room from the window's left edge (the user found it glued to it at 0)
 -- the help button's top offset (XML: TOPLEFT 43, 19 of the border)
 local TUTORIAL_Y = 19
 -- the title buttons: Widgets/Window.lua's close button
@@ -565,7 +566,7 @@ end
 local function Layout()
 	local nav, spacer = map.NavBar, map.TitleCanvasSpacerFrame
 	if CanMove(nav) and IsFrame(spacer) then
-		nav:SetPoint("TOPLEFT", spacer, "TOPLEFT", Gamepad() and NAV_GAMEPAD_X or 0, NAV_TOP)
+		nav:SetPoint("TOPLEFT", spacer, "TOPLEFT", Gamepad() and math.max(NAV_GAMEPAD_X, NAV_X) or NAV_X, NAV_TOP)
 	end
 	PlaceFilter()
 	ClearTutorial()
