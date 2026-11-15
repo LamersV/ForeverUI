@@ -68,7 +68,7 @@ local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 local Kit = F.SkinKit
-local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced
 
 F.AddStrings({
 	OPT_SKIN_GUILD = "Guild & Communities window in ForeverUI's look",
@@ -106,7 +106,6 @@ local EDIT_H, EDIT_OUT = 24, -2 -- the chat input's box (32 high in the game: 8 
 -- CHAT_BOTTOM up (28), its card CHAT_CARD_BOTTOM past the inset (0), so the input sits inside it
 local LIST_LEFT, LIST_TOP, LIST_WIDTH = 6, -31, 166
 local CHAT_RIGHT, CHAT_BOTTOM, CHAT_CARD_BOTTOM = -42, 38, 10
-local CHEVRON = 10
 local ROW_INSET_X, ROW_INSET_Y = 4, 3 -- a community button's box inside its 68 px
 
 -- The window glyphs, 1-pixel segments {x, y, width, height} from the bottom left of 12 x 12
@@ -166,27 +165,7 @@ local DressPanelButton = Kit.PanelButton
 -- WowStyle1DropdownTemplate / WowStyle1ArrowDropdownTemplate: the background and arrow atlases
 -- faded (set again on each state: alpha holds), our control box with our chevron (on the right,
 -- or centred on an arrow-only one).
-local function DressDropdown(dropdown, arrowOnly)
-	if not IsFrame(dropdown) or parts[dropdown] then return end
-	Fade(dropdown.Background)
-	Fade(dropdown.Arrow)
-	if arrowOnly then
-		Fade(dropdown.GetNormalTexture and dropdown:GetNormalTexture())
-		Fade(dropdown.GetPushedTexture and dropdown:GetPushedTexture())
-		Fade(dropdown.GetDisabledTexture and dropdown:GetDisabledTexture())
-	end
-	Fade(dropdown.GetHighlightTexture and dropdown:GetHighlightTexture())
-	local fill = ButtonBox(dropdown, "control", "edge")
-	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
-		local glyph = Glyph(dropdown, "chevron", CHEVRON, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
-		if arrowOnly then
-			glyph:SetPoint("CENTER", fill)
-		else
-			glyph:SetPoint("RIGHT", fill, "RIGHT", -T.space.sm, 0)
-		end
-	end
-	parts[dropdown] = fill
-end
+local DressDropdown = Kit.Dropdown
 
 -- A row's gold band under the mouse (HIGHLIGHT: the rows are buttons), its own highlight faded.
 local function HoverBand(row)

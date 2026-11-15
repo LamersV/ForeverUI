@@ -158,35 +158,15 @@ local function DressBackground(frame)
 	Card(frame)
 end
 
--- our button box (raised fill, soft gold rim, gold rim on hover) over a button's own rect
-local ButtonBox = Kit.ButtonBox
-
 -- UIPanelButtonTemplate (MagicButtonTemplate): its three pieces faded (given files only), our box
 local DressPanelButton = Kit.PanelButton
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
-local function DressFilter(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Background)
-	parts[button] = ButtonBox(button)
-end
+local DressFilter = Kit.FilterDropdown
 
 -- WowStyle1DropdownTemplate: its text holder and arrow faded (atlases set again on each
 -- state), our control box over the button and our chevron where the arrow was
-local function DressDropdown(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Background)
-	Fade(button.Arrow)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "control")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "edgeHover"):SetAllPoints(fill)
-	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
-		local glyph = Glyph(button, "chevron", 10, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
-		glyph:SetPoint("RIGHT", fill, "RIGHT", -7, 0)
-	end
-	parts[button] = fill
-end
+local DressDropdown = Kit.Dropdown
 
 -- CollectionsCountTemplate (the mounts' / pets' / toys' total): its art faded, our control box
 local function DressCount(count)

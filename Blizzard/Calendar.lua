@@ -144,15 +144,7 @@ local function PaintPages()
 end
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
-local function DressFilter(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Background)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[button] = fill
-end
+local DressFilter = Kit.FilterDropdown
 
 -- The weekday header: our dark strip over the seven (faded) backgrounds on our body, a thin gold
 -- line under it; the names in our font, gold; the selected day's column glow (ADD, placed and

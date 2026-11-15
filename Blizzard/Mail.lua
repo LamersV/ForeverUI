@@ -100,25 +100,15 @@ local ROW_GAP = 1 -- a letter's box: 1 in from its row's top and bottom (the row
 local SQUARE = 24 -- our box on the page arrows (32 x 32)
 local PAGE = 4 -- the letter's page: past the scroll frame's edges
 local RADIO = 14 -- our round box under a radio (16 x 16)
--- the tabs as side bookmarks (as the character window's): the first TAB_TOP under the window's
--- top right corner, each TAB_GAP under the one above, our painted icon in each (TAB_ICONS, by
--- the tab's id: MailFrameTab1 the inbox, MailFrameTab2 send; Kit.SetTabIcon), the name in a
--- tooltip
-local TAB_TOP, TAB_GAP = -36, 2
 -- the inbox's header (the band between the title line and the first letter, 70 down): how
 -- many letters, right of the medallion, centred in the band
 local COUNT_X, COUNT_Y = 60, -46
 -- the letters and the bottom buttons apart: the first letter LIST_TOP down (the XML's -70), the
 -- page arrows BUTTONS_Y up from the bottom (the XML's 10) and "Open all" 16 above them (26)
 local LIST_TOP, BUTTONS_Y = -64, 7
+-- the tabs as side bookmarks (Kit.SideTabs), our painted icon in each by the tab's id
+-- (MailFrameTab1 the inbox, MailFrameTab2 send); the medallion shows the selected one's
 local TAB_ICONS = {"mail_inbox", "mail_send"}
--- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
--- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
--- circle mask is 4 px narrower and sits MASK_SHIFT px above its centre: TOPLEFT 2, 0 /
--- BOTTOMRIGHT -2, 4); dot.tga's disc is 26 of its 32 px, ring.tga's ring 25 (its opening 22);
--- our painted icon MEDAL_ICON px in place of the picture: about 70% of the ring's opening
-local MEDAL_X, MEDAL_Y, MEDALLION, PORTRAIT, MASK_SHIFT = 27, -25, 44, 40, 2
-local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
 
 
 --[[ Pieces ]]--
@@ -219,52 +209,6 @@ end
 
 --[[ Window: body, medallion, tabs ]]--
 
--- The portrait (a texture of PortraitContainer, frame level 400) made smaller in the corner,
--- our dark disc under it and our gold ring over its edge (frames of ours one level under / over
--- the container; they take no mouse); our painted icon on the ring's frame, under the ring
--- (PaintMedallion).
-local function Medallion(frame)
-	local container = frame.PortraitContainer
-	local portrait = IsFrame(container) and container.portrait
-	if not (IsFrame(portrait) and portrait:IsObjectType("Texture")) or parts[container] then return end
-	local level = container:GetFrameLevel()
-	local under = CreateFrame("Frame", nil, frame)
-	under:SetFrameLevel(math.max(0, level - 1))
-	under:SetAllPoints(container)
-	local disc = under:CreateTexture(nil, "BACKGROUND")
-	disc:SetTexture(T.Texture("dot"))
-	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
-	disc:SetPoint("CENTER", frame, "TOPLEFT", MEDAL_X, MEDAL_Y)
-	disc:SetVertexColor(T.RGBA("window"))
-	local over = CreateFrame("Frame", nil, frame)
-	over:SetFrameLevel(level + 1)
-	over:SetAllPoints(container)
-	local ring = over:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture(T.Texture("ring"))
-	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
-	ring:SetPoint("CENTER", disc, "CENTER")
-	ring:SetVertexColor(T.RGBA("rim"))
-	local icon = over:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
-	icon:SetPoint("CENTER", disc, "CENTER")
-	icon:SetTexCoord(0, 1, 0, 1)
-	icon:Hide()
-	parts[container] = {under = under, icon = icon}
-	portrait:ClearAllPoints()
-	portrait:SetSize(PORTRAIT, PORTRAIT)
-	portrait:SetPoint("CENTER", frame, "TOPLEFT", MEDAL_X, MEDAL_Y - MASK_SHIFT)
-end
-
--- Our painted icon (Media/Tabs/<name>.tga) in frame's medallion, the game's portrait faded; no
--- name: ours hidden, the portrait's alpha back to 1 (as before: this file never set it).
-local function PaintMedallion(frame, name)
-	local container = IsFrame(frame) and frame.PortraitContainer
-	local refs = IsFrame(container) and parts[container]
-	local portrait = IsFrame(container) and container.portrait
-	if type(refs) ~= "table" or not refs.icon or not IsFrame(portrait) then return end
-	Kit.MedallionIcon(refs.icon, name, portrait)
-end
-
 -- One of the two windows: our body, its art faded (the portrait kept for the medallion), the
 -- title and the close button.
 local function DressFrame(frame)
@@ -272,87 +216,27 @@ local function DressFrame(frame)
 	Fade(frame.NineSlice)
 	FadeRegions(frame) -- Bg, TopTileStreaks (and the open letter's two bars)
 	FadeInset(frame.Inset)
-	F.Call(Medallion, frame)
+	F.Call(Kit.Medallion, frame)
 	Kit.Title(frame)
 	Kit.TitleButton(frame.CloseButton, Kit.TITLE_RIGHT, "close")
 end
 
-local function EachTab(fn)
-	for i = 1, window.numTabs or 2 do
-		local tab = _G["MailFrameTab" .. i]
-		if IsFrame(tab) then fn(tab) end
-	end
-end
+local paintTabs -- Kit.SideTabs' painter
 
 local function PaintTabs()
 	local selected = window.selectedTab -- (PanelTemplates_SetTab's, read only)
-	EachTab(function(tab)
-		Kit.PaintTabBox(parts[tab], selected == tab:GetID())
-	end)
-	F.Call(PaintMedallion, window, TAB_ICONS[selected])
+	if paintTabs then paintTabs(selected) end
+	F.Call(Kit.PaintMedallion, window, TAB_ICONS[selected])
 end
 
--- The tabs (bottom left in the game, XML anchors only) as a column of bookmarks on the window's
--- right edge, each as wide as its bookmark (PanelTemplates_TabResize sets the width again on
--- show: followed). Out of combat; a plain Button, never protected.
-local function PlaceTabs()
-	if InCombatLockdown() then return end
-	local above
-	EachTab(function(tab)
-		if tab:IsProtected() then return end
-		tab:ClearAllPoints()
-		if above then
-			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -TAB_GAP)
-		else
-			tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, TAB_TOP)
-		end
-		tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-		above = tab
-	end)
-end
-
-local tabNames = setmetatable({}, {__mode = "k"}) -- tab -> its name (the tab's own text is emptied)
-
-local function TabTooltip(tab)
-	local text = tabNames[tab]
-	if type(text) ~= "string" or text == "" then return end
-	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
-	GameTooltip:SetText(text)
-	GameTooltip:Show()
-end
-
--- A side bookmark (Kit.SideTabBox: cyan when selected) with our icon; the tab's art and its
--- name out of sight (the name shows in the tooltip).
-local function DressTab(tab)
-	if parts[tab] then return end
-	FadeRegions(tab) -- the tab art, its active art and its highlight
-	-- the name kept for the tooltip and the tab's text emptied (an alpha did not hold: each state
-	-- change sets the button's font object again, its alpha with it). The game sets these texts
-	-- only from the XML (INBOX, SENDMAIL).
-	tabNames[tab] = tab:GetText()
-	tab:SetText("")
-	local box = Kit.SideTabBox(tab, 0, true)
-	local name = TAB_ICONS[tab:GetID()]
-	if name then Kit.SetTabIcon(box, name) end
-	parts[tab] = box
-	-- (the selected tab is disabled: motion scripts only while enabled, as the game's own)
-	tab:HookScript("OnEnter", TabTooltip)
-	tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
-end
-
+-- The tabs (bottom left in the game) as side bookmarks with our icons (Kit.SideTabs; the game
+-- sets their texts only from the XML: INBOX, SENDMAIL); every switch goes through the global
+-- MailFrameTab_OnClick (followed).
 local function DressTabs()
-	EachTab(function(tab) F.Call(DressTab, tab) end)
-	PlaceTabs()
+	paintTabs = Kit.SideTabs(window, "MailFrameTab", TAB_ICONS)
 	PaintTabs()
 	if type(_G.MailFrameTab_OnClick) == "function" then
 		hooksecurefunc("MailFrameTab_OnClick", function() F.Call(PaintTabs) end)
-	end
-	if type(_G.PanelTemplates_TabResize) == "function" then
-		hooksecurefunc("PanelTemplates_TabResize", function(tab)
-			if parts[tab] and type(tab.GetName) == "function" and (tab:GetName() or ""):find("^MailFrameTab") then
-				F.Call(PlaceTabs)
-			end
-		end)
 	end
 end
 
@@ -567,7 +451,7 @@ local CONSORTIUM_TEXTS = {"OpeningText", "CrafterText", "CommissionReceived", "C
 local function DressOpen()
 	local open = _G.OpenMailFrame
 	F.Call(DressFrame, open)
-	F.Call(PaintMedallion, open, "mail_inbox") -- (the letter's stationery icon varies: ours always)
+	F.Call(Kit.PaintMedallion, open, "mail_inbox") -- (the letter's stationery icon varies: ours always)
 	local scroll = _G.OpenMailScrollFrame
 	if IsFrame(scroll) then
 		FadeRegions(scroll) -- the stationery

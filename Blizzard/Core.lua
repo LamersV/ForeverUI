@@ -63,6 +63,8 @@ Skins.defaults = {
 	collections = true, -- the collections window in our look (Blizzard/Collections.lua)
 	legacy = true, -- the legacy window (progress track, tree, challenges) in our look (Blizzard/Legacy.lua)
 	mail = true, -- the mailbox window (inbox, send, open mail) in our look (Blizzard/Mail.lua)
+	merchant = true, -- the vendor window (buy, buy back, repair) in our look (Blizzard/Merchant.lua)
+	trainer = true, -- the class, profession and pet trainers' window in our look (Blizzard/Trainer.lua)
 	calendar = true, -- the calendar window in our look (Blizzard/Calendar.lua)
 	damagemeter = true, -- the game's damage meter in our look (Blizzard/DamageMeter.lua)
 	damageMeterAlpha = 0.6, -- its background's and rim's opacity (live)
@@ -157,6 +159,12 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.mail then
 			P:Check{"mail", L.OPT_SKIN_MAIL, tip = L.OPT_SKIN_MAIL_TIP, reload = true}
+		end
+		if Skins.modules.merchant then
+			P:Check{"merchant", L.OPT_SKIN_MERCHANT, tip = L.OPT_SKIN_MERCHANT_TIP, reload = true}
+		end
+		if Skins.modules.trainer then
+			P:Check{"trainer", L.OPT_SKIN_TRAINER, tip = L.OPT_SKIN_TRAINER_TIP, reload = true}
 		end
 		if Skins.modules.calendar then
 			P:Check{"calendar", L.OPT_SKIN_CALENDAR, tip = L.OPT_SKIN_CALENDAR_TIP, reload = true}

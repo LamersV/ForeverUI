@@ -103,6 +103,10 @@ CLASSES = folder("../Media/Classes", ["class_warrior", "class_paladin", "class_h
 
 BAGS = folder("../Media/Bags", ["bag_backpack", "bag_keyring", "bag_reagent", "bag_bank"]) + [None] * 12
 
+# the vendor window's tabs and buttons (temp/prompts/icons/52-merchant-icons.md)
+MERCHANT = folder("../Media/Tabs", ["merchant_buy", "merchant_buyback", "merchant_repair", "merchant_repair_one",
+    "merchant_repair_guild", "merchant_junk"]) + [None] * 10
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -121,6 +125,7 @@ SHEETS = [
     ("novos/equipment-slots-sheet.png", 4, 4, SLOTS),
     ("novos/class-icons-sheet.png", 4, 4, CLASSES),
     ("novos/bag-bar-icons-sheet.png", 4, 4, BAGS),
+    ("novos/merchant-icons-sheet.png", 4, 4, MERCHANT),
     ("novos/death-pins-sheet.png", 4, 4, DEATH),
 ]
 

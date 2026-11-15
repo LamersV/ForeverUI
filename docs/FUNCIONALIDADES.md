@@ -796,6 +796,21 @@ Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Nameplate
 | R11-08 | Buffs e debuffs | Ícones no canto com a caixa do tema: debuff na cor do tipo, buff dourado, encantamento de arma roxo; cancelar buff com clique direito (também em combate); seta de recolher; auras dos quadros de unidade iguais | ⬜ |
 | R11-09 | Sem "Font not set" | Abrir o Modo de Edição com o quadro do ajudante: nenhum erro | ⬜ |
 
+## Vendedor e treinadores no novo visual (o que testar além das linhas acima)
+
+Pedido de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Merchant.lua`, `Blizzard/Trainer.lua` e os ícones `Media/Tabs/merchant_*`, por enquanto cópias de outros ícones até a folha de `temp/prompts/icons/52-merchant-icons.md`). As duas janelas também têm liga/desliga em Opções > Interface > Visual do jogo.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| VEN-01 | Janela do vendedor | Fundo escuro com borda dourada, retrato do vendedor no medalhão, título e fechar do tema; abas Comprar e Recomprar como marcadores à direita (escolhida em ciano, nome na dica) | ⬜ |
+| VEN-02 | Itens do vendedor | Cada item numa caixa escura, ícone com a borda na cor da qualidade, borda dourada com o mouse; item que não pode usar ou comprar com fundo avermelhado; lugares vazios mais apagados. Comprar (clique direito), comprar várias (Shift), arrastar para a bolsa e vender arrastando para a janela continuam iguais | ⬜ |
+| VEN-03 | Páginas, botões e dinheiro | Setas de página nas nossas caixas (cinza quando não dá), linha acima da faixa de baixo; consertar tudo, consertar um (fica aceso no modo conserto), conserto pela guilda e vender lixo com nossos ícones, cinza quando o jogo desativa; último item vendido numa caixa; caixas de dinheiro e moedas escuras; filtro na nossa caixa | ⬜ |
+| VEN-04 | Aba Recomprar | Doze itens nas caixas, medalhão com o nosso ícone de recompra, sem a faixa de baixo; voltar para Comprar traz o retrato do vendedor | ⬜ |
+| TRN-01 | Treinador de classe | Fundo escuro, retrato no medalhão, lista num cartão escuro com a nossa barra de rolagem; cada habilidade numa caixa com o ícone na nossa caixa, nome claro, requisitos discretos (vermelho quando falta), preço; escolhida em ciano; o que ainda não pode aprender mais escuro; botão Treinar e filtro nas nossas caixas; dinheiro numa caixa escura | ⬜ |
+| TRN-02 | Treinador de profissão | Barra de perícia arredondada em ciano com o texto por cima; categorias com cabeçalho do tema, régua e +/−; recolher e abrir categoria; a linha da próxima patente (quando aparece) num cartão próprio acima da lista; aprender uma profissão nova (pede confirmação) | ⬜ |
+| TRN-03 | Treinador de ajudante (caçador) | Lista sem categorias, pontos de treino na caixa de baixo, custo em pontos em cada linha | ⬜ |
+| SKN-01 | Peças comuns movidas para o Kit | Correio (abas laterais, medalhão), coleções, guilda, calendário, legado e profissões (filtros e listas suspensas) com a mesma cara de antes | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

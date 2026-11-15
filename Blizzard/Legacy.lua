@@ -516,15 +516,7 @@ local function DressSearch(box)
 end
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
-local function DressFilter(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Background)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[button] = fill
-end
+local DressFilter = Kit.FilterDropdown
 
 -- the page's vertical divider (a frame of the game's with one texture): our line in its middle
 local function DressDivider(divider)

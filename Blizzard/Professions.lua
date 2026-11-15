@@ -508,13 +508,7 @@ local function Card(frame)
 end
 
 -- our button box (raised fill, soft gold rim, gold rim on hover) over a button's own rect
-local function ButtonBox(button)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	return fill
-end
+local ButtonBox = Kit.ButtonBox
 
 -- SharedButtonSmallTemplate (three-slice: atlases set again on each state, alpha holds)
 local function DressThreeSlice(button)
@@ -527,11 +521,7 @@ local function DressThreeSlice(button)
 end
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
-local function DressFilter(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Background)
-	parts[button] = ButtonBox(button)
-end
+local DressFilter = Kit.FilterDropdown
 
 -- the quantity input's arrows: our small box with our chevron
 local function DressStepper(button, direction)

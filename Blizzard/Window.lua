@@ -22,6 +22,10 @@
 		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
+		Kit.Medallion(frame)            a portrait frame's portrait as our round medallion in its corner;
+		                                Kit.PaintMedallion(frame, name): our painted icon in it, or the portrait
+		Kit.SideTabs(window, prefix, icons)   the window's bottom tabs (prefix .. 1..n) as a column of
+		                                side bookmarks with our icons; returns paint(selectedID)
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
 		Kit.LargeSideTab(tab, iconName, paint)   a large side tab (its art faded) as that bookmark
 		Kit.MedallionIcon(icon, name, portrait)  our painted icon on a medallion, or the game's portrait
@@ -40,6 +44,8 @@
 		Kit.PanelButton(button, withBorder)      a UIPanelButtonTemplate button in our box
 		Kit.PageButton(button, direction, size)  a page arrow: our square box and chevron;
 		                                Kit.PaintPageButton(button) greys it while disabled
+		Kit.FilterDropdown(button)      a WowStyle1FilterDropdown in our button box
+		Kit.Dropdown(dropdown, arrowOnly)   a WowStyle1Dropdown (or arrow-only one) in our control box
 		Kit.ItemButton(button)          an item button's icon in our box, its rim in the item's quality colour
 		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
 		                                writing fields or scripts on the game's bar)
@@ -67,6 +73,17 @@ Kit.TITLE_RIGHT = 5 -- the close box from the close button's right edge (Camelot
 local TITLE_BUTTON, TITLE_ICON = 22, 14 -- Widgets/Window.lua's close button
 local CHECK_SIZE = T.size.check
 local THUMB_WIDTH = 4
+local CHEVRON = 10 -- a dropdown's chevron
+-- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
+-- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
+-- circle mask is 4 px narrower and sits MASK_SHIFT px above its centre: TOPLEFT 2, 0 /
+-- BOTTOMRIGHT -2, 4); dot.tga's disc is 26 of its 32 px, ring.tga's ring 25 (its opening 22);
+-- our painted icon MEDAL_ICON px in place of the picture: about 70% of the ring's opening
+local MEDAL_X, MEDAL_Y, MEDALLION, PORTRAIT, MASK_SHIFT = 27, -25, 44, 40, 2
+local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
+-- the side tabs' column: the first SIDE_TAB_TOP under the window's top right corner, each
+-- SIDE_TAB_GAP under the one above
+local SIDE_TAB_TOP, SIDE_TAB_GAP = -36, 2
 
 local parts = setmetatable({}, {__mode = "k"})
 Kit.parts = parts
@@ -266,6 +283,53 @@ function Kit.TitleButton(button, right, glyph)
 	TitleGlyph(button, hover, glyph, "OVERLAY", 0, "textMuted")
 	TitleGlyph(button, hover, glyph, "HIGHLIGHT", 1, "text")
 	parts[button] = hover
+end
+
+-- The portrait (PortraitContainer.portrait: a texture of a frame at level 400) made smaller in
+-- the corner, our dark disc under it and our gold ring over its edge (frames of ours one level
+-- under / over the container; they take no mouse); our painted icon on the ring's frame, under
+-- the ring (Kit.PaintMedallion). The game never anchors the portrait again (it only sets its
+-- texture: SetPortraitToUnit / ToAsset, SetPortraitTexture).
+function Kit.Medallion(frame)
+	local container = IsFrame(frame) and frame.PortraitContainer
+	local portrait = IsFrame(container) and container.portrait
+	if not (IsFrame(portrait) and portrait:IsObjectType("Texture")) or parts[container] then return end
+	local level = container:GetFrameLevel()
+	local under = CreateFrame("Frame", nil, frame)
+	under:SetFrameLevel(math.max(0, level - 1))
+	under:SetAllPoints(container)
+	local disc = under:CreateTexture(nil, "BACKGROUND")
+	disc:SetTexture(T.Texture("dot"))
+	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
+	disc:SetPoint("CENTER", frame, "TOPLEFT", MEDAL_X, MEDAL_Y)
+	disc:SetVertexColor(T.RGBA("window"))
+	local over = CreateFrame("Frame", nil, frame)
+	over:SetFrameLevel(level + 1)
+	over:SetAllPoints(container)
+	local ring = over:CreateTexture(nil, "OVERLAY")
+	ring:SetTexture(T.Texture("ring"))
+	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
+	ring:SetPoint("CENTER", disc, "CENTER")
+	ring:SetVertexColor(T.RGBA("rim"))
+	local icon = over:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
+	icon:SetPoint("CENTER", disc, "CENTER")
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:Hide()
+	parts[container] = {under = under, icon = icon}
+	portrait:ClearAllPoints()
+	portrait:SetSize(PORTRAIT, PORTRAIT)
+	portrait:SetPoint("CENTER", frame, "TOPLEFT", MEDAL_X, MEDAL_Y - MASK_SHIFT)
+end
+
+-- Our painted icon (Media/Tabs/<name>.tga) in frame's medallion, the game's portrait faded; no
+-- name: ours hidden, the portrait's alpha back to 1.
+function Kit.PaintMedallion(frame, name)
+	local container = IsFrame(frame) and frame.PortraitContainer
+	local refs = IsFrame(container) and parts[container]
+	local portrait = IsFrame(container) and container.portrait
+	if type(refs) ~= "table" or not refs.icon or not IsFrame(portrait) then return end
+	Kit.MedallionIcon(refs.icon, name, portrait)
 end
 
 
@@ -522,6 +586,75 @@ function Kit.LargeSideTab(tab, iconName, paint)
 	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", paint) end
 	paint(tab)
 	return box
+end
+
+-- tab -> its name (the tab's own text is emptied: shown in a tooltip)
+local sideTabNames = setmetatable({}, {__mode = "k"})
+
+local function SideTabTooltip(tab)
+	local text = sideTabNames[tab]
+	if type(text) ~= "string" or text == "" then return end
+	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+	GameTooltip:SetText(text)
+	GameTooltip:Show()
+end
+
+local function DressSideTab(tab, icon)
+	if parts[tab] then return end
+	Kit.FadeRegions(tab) -- the tab art, its active art and its highlight
+	-- the name kept for the tooltip and the tab's text emptied (an alpha did not hold: each state
+	-- change sets the button's font object again, its alpha with it)
+	sideTabNames[tab] = tab:GetText()
+	tab:SetText("")
+	local box = Kit.SideTabBox(tab, 0, true)
+	if icon then Kit.SetTabIcon(box, icon) end
+	parts[tab] = box
+	-- (the selected tab is disabled: motion scripts only while enabled, as the game's own; the
+	-- game's own OnEnter, when it has one, runs first)
+	tab:HookScript("OnEnter", SideTabTooltip)
+	tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- A window's tabs (PanelTabButtonTemplate kin, named prefix .. 1..window.numTabs; under the
+-- window in the game, by XML anchors only) as a column of side bookmarks on its right edge
+-- (Kit.SideTabBox): the first SIDE_TAB_TOP under the top right corner, each SIDE_TAB_GAP under
+-- the one above, our painted icon icons[id] in each (Kit.SetTabIcon), the name in a tooltip.
+-- Placed again after PanelTemplates_TabResize (it sets the width again on show: followed); plain
+-- Buttons, never protected, moved out of combat only. Returns paint(selectedID): the selected
+-- bookmark cyan (Kit.PaintTabBox).
+function Kit.SideTabs(window, prefix, icons)
+	local function Each(fn)
+		for i = 1, window.numTabs or #icons do
+			local tab = _G[prefix .. i]
+			if IsFrame(tab) then fn(tab) end
+		end
+	end
+	local function Place()
+		if InCombatLockdown() then return end
+		local above
+		Each(function(tab)
+			if tab:IsProtected() then return end
+			tab:ClearAllPoints()
+			if above then
+				tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -SIDE_TAB_GAP)
+			else
+				tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, SIDE_TAB_TOP)
+			end
+			tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
+			above = tab
+		end)
+	end
+	Each(function(tab) F.Call(DressSideTab, tab, icons[tab:GetID()]) end)
+	Place()
+	if type(_G.PanelTemplates_TabResize) == "function" then
+		hooksecurefunc("PanelTemplates_TabResize", function(tab)
+			local name = parts[tab] and type(tab.GetName) == "function" and tab:GetName()
+			if type(name) == "string" and name:sub(1, #prefix) == prefix then F.Call(Place) end
+		end)
+	end
+	return function(selected)
+		Each(function(tab) Kit.PaintTabBox(parts[tab], selected == tab:GetID()) end)
+	end
 end
 
 function Kit.PaintTabBox(box, selected)
@@ -897,6 +1030,44 @@ function Kit.PaintPageButton(button)
 	local chevron = IsFrame(button) and parts[button]
 	if not IsFrame(chevron) then return end
 	chevron:SetVertexColor(T.RGBA(button:IsEnabled() and "text" or "textDisabled"))
+end
+
+
+--[[ Dropdowns ]]--
+
+-- WowStyle1FilterDropdownTemplate: its background atlas faded (set again on each state: the alpha
+-- holds), our button box. parts[button] = the fill.
+function Kit.FilterDropdown(button)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.Fade(button.Background)
+	parts[button] = Kit.ButtonBox(button)
+	return parts[button]
+end
+
+-- WowStyle1DropdownTemplate / WowStyle1ArrowDropdownTemplate: the background and arrow atlases
+-- faded (set again on each state: the alpha holds), our control box with our chevron (on the
+-- right, or centred on an arrow-only one). parts[dropdown] = the fill.
+function Kit.Dropdown(dropdown, arrowOnly)
+	if not IsFrame(dropdown) or parts[dropdown] then return end
+	Kit.Fade(dropdown.Background)
+	Kit.Fade(dropdown.Arrow)
+	if arrowOnly then
+		Kit.Fade(dropdown.GetNormalTexture and dropdown:GetNormalTexture())
+		Kit.Fade(dropdown.GetPushedTexture and dropdown:GetPushedTexture())
+		Kit.Fade(dropdown.GetDisabledTexture and dropdown:GetDisabledTexture())
+	end
+	Kit.Fade(dropdown.GetHighlightTexture and dropdown:GetHighlightTexture())
+	local fill = Kit.ButtonBox(dropdown, "control", "edge")
+	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
+		local glyph = Glyph(dropdown, "chevron", CHEVRON, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
+		if arrowOnly then
+			glyph:SetPoint("CENTER", fill)
+		else
+			glyph:SetPoint("RIGHT", fill, "RIGHT", -T.space.sm, 0)
+		end
+	end
+	parts[dropdown] = fill
+	return fill
 end
 
 
