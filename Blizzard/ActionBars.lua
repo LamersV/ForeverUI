@@ -85,7 +85,11 @@ local _, F = ...
 local T = F.Theme
 
 local SLICE = T.slice.box
-local OUTSET = 2 -- our box reaches this far past the icon (the art's corner radius is 6: the icon's corners stay inside)
+local OUTSET = 2 -- the small boxes' reach past their frame (arrows, panels)
+-- An action button's box is exactly the icon's size (the game's footprint): a box reaching past
+-- the icon made the buttons look bigger and closed the gaps between them. Its rim is drawn over
+-- the icon's edge instead (OVERLAY, below the texts); the icon's rounded mask keeps its corners in.
+local BUTTON_OUTSET = 0
 local CROP = 0.08 -- of the icon's width, on each side
 local NUMBER_FONT = T.font.Number:GetFont()
 local IsSecret = F.IsSecret or function() return false end
@@ -346,10 +350,10 @@ local function Dress(button)
 	-- Around the ICON, not the button: on the totem, pet, stance and possess buttons the icon
 	-- (and the cooldown swipe drawn over it) is inset in a larger button, and a box around the
 	-- button looked bigger than the bar and its cooldown (on the 12-button bars both are the same)
-	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, nil, icon)
+	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, BUTTON_OUTSET, icon)
 	fill:SetVertexColor(T.RGBA("control", fillAlpha))
 	fills[fill] = true
-	local rim = SlicedTexture(button, "rim", "BORDER", -8, nil, icon)
+	local rim = SlicedTexture(button, "rim", "OVERLAY", -8, BUTTON_OUTSET, icon)
 
 	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
 	HideArt(button)
