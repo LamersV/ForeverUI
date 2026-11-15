@@ -6,8 +6,9 @@
 	shown); only the map inside is ours: the game's canvas is hidden and ours shows in its
 	place, built from the same art the game uses (the map's art layer, the explored areas,
 	the highlight of the zone under the cursor). On it:
-	  * the wheel and the buttons zoom smoothly up to the maximum zoom, dragging moves the
-	    map, and zoomed in on the map you are in the view follows you
+	  * the wheel (towards the cursor) and the buttons zoom smoothly up to the maximum zoom,
+	    dragging moves the map, and zoomed in on the map you are in the view follows you until
+	    you take the map over (see follow)
 	  * left-click a zone to open it, right-click goes back to the map above, Ctrl+click
 	    sets the waypoint there
 	  * our pins (Pins.lua move onto this canvas) and, in our look, what the game's canvas
@@ -47,7 +48,11 @@ local active = false
 local mapID
 local zoom, target = 1, 1 -- shown and wanted zoom (times the whole map)
 local wantX, wantY = 0.5, 0.5 -- the wanted middle of the view (kept on the map when shown)
+-- Following the character stops once you take the map over (a wheel zoom away from the
+-- character, a drag, a click) and comes back with the center button, the map opened again or
+-- another map shown.
 local follow = {paused = false, wait = 0}
+local anchor -- {x, y, dx, dy} while a wheel zoom glides: the map point kept under the cursor
 local drag -- {x, y, cx, cy, moved} while the left button is held on the map
 local hoverWait = 0
 local hoverGroup
@@ -385,13 +390,41 @@ local function CurrentScale()
 	return (Fit() or 1) * zoom
 end
 
-function OwnMap:Zoom(direction)
+-- Where a wheel zoom holds the map: the point under the cursor, and how far it is from the
+-- view's middle (view units), kept as the scale changes. Over the character's arrow it holds
+-- the arrow and following goes on; anywhere else following stops.
+local function WheelAnchor()
+	local mx, my = OwnMap:Cursor()
+	local fit = Fit()
+	if not (mx and fit) then
+		follow.paused = true
+		return
+	end
+	local scale = fit * zoom
+	local w, h = Size()
+	local px, py = ns.PlayerPosition(mapID)
+	local reach = ARROW_SIZE * (ns.db.pinScale or 1) * 0.6
+	if px and abs(px - mx) * w * scale <= reach and abs(py - my) * h * scale <= reach then
+		mx, my = px, py
+	else
+		follow.paused = true
+	end
+	local x, y = Clamp(wantX, wantY, scale)
+	return {x = mx, y = my, dx = (mx - x) * w * scale, dy = (my - y) * h * scale}
+end
+
+-- atCursor: the wheel, which zooms towards the point under the cursor (the buttons zoom
+-- around the view's middle).
+function OwnMap:Zoom(direction, atCursor)
 	if not active then return end
+	local wanted = target * (direction > 0 and STEP or 1 / STEP)
+	wanted = max(1, min(MaxZoom(), wanted))
+	if wanted < 1.02 then wanted = 1 end
+	if wanted == target then return end -- (already all the way in or out)
 	-- from where the view is now: a middle wanted past the edge would pull the view back there
 	wantX, wantY = Clamp(wantX, wantY, CurrentScale())
-	target = target * (direction > 0 and STEP or 1 / STEP)
-	target = max(1, min(MaxZoom(), target))
-	if target < 1.02 then target = 1 end
+	anchor = atCursor and WheelAnchor() or nil
+	target = wanted
 end
 
 -- Centers on the character (zooming in when the map is whole) and follows again. On another
@@ -399,6 +432,7 @@ end
 function OwnMap:Center(switched)
 	if not active then return end
 	follow.paused = false
+	anchor = nil
 	local x, y = ns.PlayerPosition(mapID)
 	if not x then
 		local best = not switched and C_Map.GetBestMapForUnit("player")
@@ -437,7 +471,10 @@ local function OnMouseUp(_, button)
 	if button == "LeftButton" then
 		local held = drag
 		drag = nil
-		if held and not held.moved then Click() end
+		if held and not held.moved then
+			follow.paused = true -- clicked somewhere (a zone opened follows again: LoadMap)
+			Click()
+		end
 	elseif button == "RightButton" then
 		ns.ShowParentMap()
 	end
@@ -448,7 +485,15 @@ local function OnUpdate(_, elapsed)
 	if zoom ~= target then
 		zoom = zoom + (target - zoom) * min(1, elapsed * 12)
 		if abs(target - zoom) < 0.002 then zoom = target end
+		local fit = anchor and Fit()
+		if fit then -- the point under the cursor stays there
+			local w, h = Size()
+			wantX = anchor.x - anchor.dx / (w * fit * zoom)
+			wantY = anchor.y - anchor.dy / (h * fit * zoom)
+		end
 		moved = true
+	elseif anchor then
+		anchor = nil
 	end
 	if drag then
 		if not IsMouseButtonDown("LeftButton") then
@@ -459,6 +504,7 @@ local function OnUpdate(_, elapsed)
 			if not drag.moved and (abs(dx) > DRAG_PIXELS or abs(dy) > DRAG_PIXELS) then
 				drag.moved = true
 				follow.paused = true -- dragged somewhere: it stays there
+				anchor = nil
 			end
 			if drag.moved then
 				local scale = canvas:GetEffectiveScale()
@@ -471,7 +517,7 @@ local function OnUpdate(_, elapsed)
 	follow.wait = follow.wait - elapsed
 	if follow.wait <= 0 then
 		follow.wait = FOLLOW_EVERY
-		if ns.db.mapFollow and not follow.paused and not drag and target > 1.01 then
+		if ns.db.mapFollow and not follow.paused and not drag and not anchor and target > 1.01 then
 			local x, y = ns.PlayerPosition(mapID)
 			if x and (abs(x - wantX) > 0.0005 or abs(y - wantY) > 0.0005) then
 				wantX, wantY = x, y
@@ -783,7 +829,7 @@ local function Create()
 
 	view:SetScript("OnMouseDown", OnMouseDown)
 	view:SetScript("OnMouseUp", OnMouseUp)
-	view:SetScript("OnMouseWheel", function(_, delta) OwnMap:Zoom(delta > 0 and 1 or -1) end)
+	view:SetScript("OnMouseWheel", function(_, delta) OwnMap:Zoom(delta > 0 and 1 or -1, true) end)
 	view:SetScript("OnUpdate", OnUpdate)
 	view:SetScript("OnSizeChanged", function() if active then Place() end end)
 	view:Hide()
@@ -798,7 +844,8 @@ local function LoadMap(force, wanted)
 	if changed or force then
 		if id ~= mapID then
 			zoom, target, wantX, wantY = 1, 1, 0.5, 0.5
-			drag = nil
+			drag, anchor = nil, nil
+			follow.paused = false -- another map: not taken over yet
 		end
 		mapID = id
 		laidScale = nil -- another canvas: the pins are laid out again
