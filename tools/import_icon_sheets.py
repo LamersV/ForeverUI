@@ -96,7 +96,8 @@ SLOTS = folder("../Media/Slots", ["slot_head", "slot_shoulder", "slot_back", "sl
 
 # the classes (temp/prompts/icons/49-class-icons.md)
 CLASSES = folder("../Media/Classes", ["class_warrior", "class_paladin", "class_hunter", "class_rogue",
-    "class_priest", "class_shaman", "class_mage", "class_warlock", "class_druid"]) + [None] * 7
+    "class_priest", "class_shaman", "class_mage", "class_warlock", "class_druid", "role_tank",
+    "role_healer", "role_damage"]) + [None] * 4
 
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
