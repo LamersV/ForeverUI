@@ -481,6 +481,8 @@ ns:RegisterCommand("map", function(msg)
 		ns.OwnMinimap:Toggle()
 	elseif cmd == "botoes" or cmd == "buttons" then
 		ns.MapZoom:DumpButtons()
+	elseif cmd == "areas" then
+		ns.QuestAreas:Report(rest)
 	elseif cmd == "pinos" or cmd == "pins" then
 		ns.Pins:DumpUnderCursor(rest == "todos" or rest == "all")
 	elseif cmd == "" or cmd == "config" or cmd == "options" then

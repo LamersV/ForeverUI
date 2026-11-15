@@ -325,3 +325,51 @@ ns:On("Login", function()
 		end)
 	end
 end)
+
+-- /foui map areas: the state of the quest areas, to see why they are missing (english, a
+-- diagnostic: kept short). With "refresh": the game's data pointed at the drawn map again and
+-- rebuilt, then drawn, as when the world map closes.
+local function MapLabel(id)
+	if type(id) ~= "number" then return tostring(id) end
+	local info = C_Map.GetMapInfo(id)
+	return ("%d %s (type %s)"):format(id, info and info.name or "?", info and tostring(info.mapType) or "?")
+end
+
+function QuestAreas:Report(rest)
+	if rest == "refresh" then
+		pointedMap, repoints, retries = nil, 0, 0
+		Redraw()
+		ns:Print("quest areas: pointed again and drawn")
+		return
+	end
+	local held = C_QuestLog.GetMapForQuestPOIs and C_QuestLog.GetMapForQuestPOIs()
+	ns:Print(("quest areas: option %s, world map %s"):format(tostring(ns.db.questAreas),
+		WorldMapFrame and WorldMapFrame:IsShown() and "open" or "closed"))
+	ns:Print("  where you are: " .. MapLabel(C_Map.GetBestMapForUnit("player")))
+	ns:Print("  data held for: " .. (C_QuestLog.GetMapForQuestPOIs and MapLabel(held) or "(no GetMapForQuestPOIs)")
+		.. "  ·  we pointed: " .. MapLabel(pointedMap)
+		.. (pointedMap and (" %.0fs ago, repoints %d"):format(GetTime() - pointedAt, repoints) or "")
+		.. ", retries " .. retries)
+	ns:Print("  selected quest: " .. tostring(ns.SuperTrackedQuest()))
+	listDirty = true
+	local quests = QuestsToDraw()
+	for i, frame in ipairs(frames) do
+		if not isFocus[frame] then
+			local mapID = drawnMap[frame]
+			local onMap = {}
+			if type(mapID) == "number" and C_QuestLog.GetQuestsOnMap then
+				local ok, list = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+				if ok and type(list) == "table" then
+					for _, quest in ipairs(list) do onMap[quest.questID] = true end
+				end
+			end
+			local ids = {}
+			for _, questID in ipairs(quests) do
+				ids[#ids + 1] = questID .. (onMap[questID] and "+" or "-")
+			end
+			ns:Print(("  frame %d: %s, drawn for %s, %d px; quests to draw (+ on that map): %s"):format(i,
+				frame:IsVisible() and "shown" or "hidden", MapLabel(mapID), SizeOnScreen(frame),
+				#ids > 0 and table.concat(ids, " ") or "none"))
+		end
+	end
+end
