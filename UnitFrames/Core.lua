@@ -173,9 +173,7 @@ function UF.Yes(value)
 end
 
 -- value when it can be read, else nil
-function UF.Readable(value)
-	if canaccess(value) then return value end
-end
+UF.Readable = F.Readable
 
 function UF.Exists(unit)
 	return UF.Yes(UnitExists(unit))

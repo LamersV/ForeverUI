@@ -154,11 +154,7 @@ local function Bool(value)
 	return value and true or false
 end
 
--- value when it can be read, else nil
-local function Readable(value)
-	if canaccessvalue and not canaccessvalue(value) then return nil end
-	return value
-end
+local Readable = F.Readable -- (value when it can be read, else nil)
 
 -- our box (fill and rim) over region, outset past its edges; returns the rim
 local function Box(owner, region, outX, outY)

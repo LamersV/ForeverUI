@@ -59,10 +59,7 @@ F.me = me
 local loggedIn, ready -- PLAYER_LOGIN came; the verdict on the old keys is known
 local legacyMine -- the old name's entries (without an owner of their own) are this character's
 
-local function Readable(value)
-	if value == nil or F.IsSecret(value) then return nil end
-	return value
-end
+local Readable = F.Readable -- (value when it can be read, else nil)
 
 local function IsGuid(key)
 	return type(key) == "string" and key:find("^Player%-") ~= nil

@@ -81,11 +81,7 @@ local function Fade(region)
 	if Usable(region) and region.SetAlpha then region:SetAlpha(0) end
 end
 
--- value when it can be read, else nil
-local function Readable(value)
-	if canaccessvalue and not canaccessvalue(value) then return nil end
-	return value
-end
+local Readable = F.Readable -- (value when it can be read, else nil)
 
 -- a raid-style party or raid member (never a nameplate)
 local function IsMember(frame)
