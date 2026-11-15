@@ -3,9 +3,9 @@
 
 	The game's pins stay the game's (click, tooltip, tracking); only their art is
 	faded and ours drawn over it, at a fixed size on screen like our own pins (the
-	game's shrink as the map zooms in), with the selection ring on the tracked quest
-	and under the mouse:
-	  * quests of the log (QuestPinTemplate): "..." in progress, gold "?" when complete
+	game's shrink as the map zooms in), with dark quest badges and a light badge for the
+	tracked quest (a ring remains on hover):
+	  * quests of the log (QuestPinTemplate): three dots in progress, gold "?" when complete
 	  * capitals and towns (AreaPOIPinTemplate whose art is a town or a city): a house
 	A pin is looked at when the game hands it out, restyles it, or the map zooms.
 --]]
@@ -19,8 +19,10 @@ ns.GamePins = GamePins
 local SIZE = 22 -- on screen, times the pin size option (our own pins are 26)
 
 local ICONS = {
-	progress = ns.PIN_MEDIA .. "quest_progress",
-	complete = ns.PIN_MEDIA .. "quest_turnin",
+	progress = ns.PIN_MEDIA .. "quest_poi_progress",
+	progressSelected = ns.PIN_MEDIA .. "quest_poi_progress_selected",
+	complete = ns.PIN_MEDIA .. "quest_poi_complete",
+	completeSelected = ns.PIN_MEDIA .. "quest_poi_complete_selected",
 	capital = ns.PIN_MEDIA .. "capital",
 }
 
@@ -28,8 +30,10 @@ local ICONS = {
 local function QuestArt(pin)
 	local questID = pin.questID
 	if type(questID) ~= "number" then return end
-	local icon = C_QuestLog.IsComplete(questID) and ICONS.complete or ICONS.progress
-	return icon, ns.SuperTrackedQuest() == questID
+	local complete = C_QuestLog.IsComplete(questID)
+	local icon = complete and ICONS.complete or ICONS.progress
+	local selectedIcon = complete and ICONS.completeSelected or ICONS.progressSelected
+	return icon, ns.SuperTrackedQuest() == questID, selectedIcon
 end
 
 -- Towns and cities (ns.IsTownPOI, Core.lua; /foui map pinos todos shows the art of a pin).
@@ -94,9 +98,9 @@ end
 
 local function Restyle(pin)
 	local art = ART[pin.pinTemplate]
-	local icon, selected
+	local icon, selected, selectedIcon
 	if art and ns.db.gamePins then
-		icon, selected = art(pin)
+		icon, selected, selectedIcon = art(pin)
 	end
 	if not icon then
 		styled[pin] = nil
@@ -112,10 +116,12 @@ local function Restyle(pin)
 	styled[pin] = true
 	FadeGame(pin, true)
 	local side = Side(pin)
+	local selectedArt = selected and selectedIcon
+	if selectedArt then icon = selectedIcon end
 	ns.Own(pin).art:SetSize(side, side)
 	ns.Own(pin).art:SetTexture(icon)
 	ns.Own(pin).art:Show()
-	ns.ShowRing(pin, selected or ns.Own(pin).hover, side * ns.RING_SIZE)
+	ns.ShowRing(pin, not selectedArt and (selected or ns.Own(pin).hover), side * ns.RING_SIZE)
 	if ns.Own(pin).ring then ns.Own(pin).ring:SetDrawLayer("OVERLAY", 6) end
 end
 

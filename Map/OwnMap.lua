@@ -559,10 +559,10 @@ local function Refresh()
 	end
 end
 
--- Quests of the log where the game shows them: "..." in progress, "?" ready to turn in.
--- Selected as on the game's map and in its quest log: the selected quest is the super-tracked
--- one (ring here, its area stronger, marked and scrolled to in the list: QuestLog.lua). Quests
--- closer than a pin share one (stacked, only the top one could be reached).
+-- Quests of the log where the game shows them: a dark "..." badge in progress, dark "?" ready
+-- to turn in. Selected as on the game's map and in its quest log: a light badge for the
+-- super-tracked quest (its area stronger, marked and scrolled to in the list: QuestLog.lua).
+-- Quests closer than a pin share one (stacked, only the top one could be reached).
 local Quests = {worldOnly = true, hint = L.GAME_QUEST_HINT}
 
 function Quests:IsEnabled()
@@ -577,8 +577,10 @@ function Quests:Collect(id, _, add)
 		if type(questID) == "number" and type(x) == "number" and type(y) == "number"
 			and not issecret(questID) and not issecret(x) and not issecret(y) then
 			local complete = C_QuestLog.IsComplete(questID)
-			add({x = x, y = y, questID = questID, complete = complete, ring = true, level = 4, cluster = true,
-				icon = ns.PIN_MEDIA .. (complete and "quest_turnin" or "quest_progress")})
+			local icon = complete and "quest_poi_complete" or "quest_poi_progress"
+			local iconSelected = complete and "quest_poi_complete_selected" or "quest_poi_progress_selected"
+			add({x = x, y = y, questID = questID, complete = complete, level = 4, cluster = true,
+				icon = ns.PIN_MEDIA .. icon, iconSelected = ns.PIN_MEDIA .. iconSelected})
 		end
 	end
 end
@@ -684,7 +686,8 @@ function MiniQuests:Collect(id, _, add)
 			and not issecret(questID) and not issecret(x) and not issecret(y)
 			and C_QuestLog.IsComplete(questID) then
 			add({x = x, y = y, questID = questID, complete = true, level = 4, miniScale = 0.9,
-				icon = ns.PIN_MEDIA .. "quest_turnin"})
+				icon = ns.PIN_MEDIA .. "quest_poi_complete",
+				iconSelected = ns.PIN_MEDIA .. "quest_poi_complete_selected"})
 		end
 	end
 end

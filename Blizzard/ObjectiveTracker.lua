@@ -180,9 +180,9 @@ local function PoiIcon(button)
 	if not (styles and type(button.GetStyle) == "function") then return end
 	local style = button:GetStyle()
 	if style == styles.QuestInProgress then
-		return PINS .. "quest_progress"
+		return PINS .. "quest_poi_progress", PINS .. "quest_poi_progress_selected"
 	elseif style == styles.QuestComplete then
-		return PINS .. "quest_turnin"
+		return PINS .. "quest_poi_complete", PINS .. "quest_poi_complete_selected"
 	end
 end
 
@@ -196,9 +196,33 @@ local function PoiArt(button, shown)
 	if IsFrame(button.Display) then button.Display:SetAlpha(shown and 1 or 0) end
 end
 
+-- A quest button new to the tracker plays the game's AddAnim (ObjectiveTrackerPOIButtonTemplate:
+-- its scale 1 -> 1.2 -> 1 and its alpha 0 -> 1, 0.3 s) as its block is laid out, before
+-- EndLayout dresses it: textures made while that scale plays were drawn with a wrong transform
+-- (huge, then shrinking into place). Ours just made then stay out of sight until it ends
+-- (HookScript on the game's animation group: OnFinished, OnStop).
+local function AfterAddAnim(refs)
+	if not refs.waiting then return end
+	refs.waiting = false
+	refs.icon:SetAlpha(1)
+end
+
+local function HideDuringAdd(button, refs)
+	local anim = button.AddAnim
+	if not (type(anim) == "table" and type(anim.IsPlaying) == "function" and anim:IsPlaying()) then return end
+	refs.waiting = true
+	refs.icon:SetAlpha(0)
+	if not refs.animHooked then
+		refs.animHooked = true
+		anim:HookScript("OnFinished", function() F.Call(AfterAddAnim, refs) end)
+		anim:HookScript("OnStop", function() F.Call(AfterAddAnim, refs) end)
+	end
+end
+
 local function PaintPoi(button)
 	if not IsFrame(button) then return end
 	local refs = parts[button]
+	local fresh = not refs
 	if not refs then
 		refs = {}
 		refs.ring = NoSnap(button:CreateTexture(nil, "ARTWORK", nil, -1))
@@ -213,7 +237,7 @@ local function PaintPoi(button)
 		refs.hover:SetAllPoints(refs.ring)
 		parts[button] = refs
 	end
-	local icon = PoiIcon(button)
+	local icon, selectedIcon = PoiIcon(button)
 	if not icon then
 		-- another style (a world quest, a disabled quest): the game's art
 		if refs.ours then PoiArt(button, true) end
@@ -225,11 +249,12 @@ local function PaintPoi(button)
 	end
 	refs.ours = true
 	PoiArt(button, false)
-	refs.icon:SetTexture(icon)
-	refs.icon:Show()
 	local selected = type(button.IsSelected) == "function" and button:IsSelected()
-	refs.ring:SetShown(selected and true or false)
+	refs.icon:SetTexture(selected and selectedIcon or icon)
+	refs.icon:Show()
+	refs.ring:Hide()
 	refs.hover:SetAlpha(selected and 0 or 0.6)
+	if fresh then HideDuringAdd(button, refs) end
 end
 
 
