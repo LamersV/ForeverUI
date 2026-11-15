@@ -24,6 +24,8 @@
 		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (default
 		                                TAB_SIZE, under the game's pitch: a small gap between two);
 		                                Kit.PaintTabBox(box, selected); Kit.CopyIcon(ours, gameIcon) cropped evenly
+		Kit.SetTabIcon(box, name)       our painted tab icon (Media/Tabs/<name>.tga) on a tab box's icon,
+		                                whole; box.custom then true: Kit.CopyIcon leaves that icon alone
 		Kit.ItemButton(button)          an item button's icon in our box, its rim in the item's quality colour
 		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
 		                                writing fields or scripts on the game's bar)
@@ -324,8 +326,23 @@ end
 
 -- The game's icon (atlas or file) on ours, cropped evenly (of the atlas' part, else of the whole
 -- file: the game's own zoom on its icon is not copied).
+-- Our painted icon for a tab (Media/Tabs/<name>.tga, temp/prompts/icons/45-window-tab-icons.md)
+-- on its box's icon, drawn whole; the box is marked custom so a later copy of the game's icon
+-- (Kit.CopyIcon on that icon) leaves it. Returns true when set.
+local customIcons = setmetatable({}, {__mode = "k"})
+function Kit.SetTabIcon(box, name)
+	local icon = type(box) == "table" and box.icon
+	if not (icon and type(name) == "string") then return end
+	icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:SetDesaturated(false)
+	customIcons[icon] = true
+	box.custom = true
+	return true
+end
+
 function Kit.CopyIcon(ours, source)
-	if not (ours and IsFrame(source)) then return end
+	if not (ours and IsFrame(source)) or customIcons[ours] then return end
 	local atlas = source.GetAtlas and source:GetAtlas()
 	if atlas then
 		ours:SetAtlas(atlas)
