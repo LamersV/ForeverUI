@@ -94,6 +94,10 @@ SLOTS = folder("../Media/Slots", ["slot_head", "slot_shoulder", "slot_back", "sl
     "slot_tabard", "slot_wrist", "slot_hands", "slot_waist", "slot_legs", "slot_feet", "slot_mainhand",
     "slot_offhand", "slot_ranged"]) + [None] * 2
 
+# the classes (temp/prompts/icons/49-class-icons.md)
+CLASSES = folder("../Media/Classes", ["class_warrior", "class_paladin", "class_hunter", "class_rogue",
+    "class_priest", "class_shaman", "class_mage", "class_warlock", "class_druid"]) + [None] * 7
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -110,6 +114,7 @@ SHEETS = [
     ("novos/micro-menu-icons-sheet.png", 4, 4, MICRO),
     ("novos/profession-spells-sheet.png", 4, 4, PROF_SPELLS),
     ("novos/equipment-slots-sheet.png", 4, 4, SLOTS),
+    ("novos/class-icons-sheet.png", 4, 4, CLASSES),
 ]
 
 
