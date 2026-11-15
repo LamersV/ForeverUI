@@ -203,3 +203,26 @@ Rodar em três situações: parado numa cidade, em combate e com o mapa aberto. 
 - luacheck: 0 avisos em 119 arquivos.
 
 **Decisões:** botão principal dourado (ação da janela) e ciano só para estado (marcado, selecionado, foco); diálogo próprio em vez do `StaticPopup`; nenhum controle seguro na biblioteca.
+
+## 9. Andamento da fase 2: opções e lançador (15/11/2026)
+
+**Conferido no jogo antes de começar:** a galeria da fase 1. Ajustes feitos a partir das capturas: barra de rolagem no nosso visual, caixa marcada e desligada visível, textos da galeria em português e filetes alinhados.
+
+**Feito (no código; falta testar no jogo, roteiro em [FUNCIONALIDADES.md](FUNCIONALIDADES.md), seção "Mudanças da fase 2"):**
+- `Settings/Registry.lua`: registro declarativo. Cada parte declara as páginas no próprio arquivo (`Hub/Options.lua`, `Map/Settings.lua`, `Groups/Settings.lua`) com linhas `Check`, `Slider`, `Choice`, `Input`, `Button`, `Note`, `Custom`, ligadas por caminho ao dado salvo (`"bags.columns"`). Dali saem a busca, o restaurar, o aviso de recarregar e os perfis.
+- `Settings/Panel.lua`: a janela (940×660) com busca, navegação por grupos, página com duas colunas, dica com o valor padrão, restaurar por seção, faixa de recarregar e cobertura em combate.
+- `Core/Reload.lua`: o recarregar com botão seguro sobreposto (a técnica do FlareUI), porque `ReloadUI` é protegido neste cliente. O botão antigo das opções chamava `C_UI.Reload` direto.
+- `Settings/Profiles.lua`: perfis salvos, exportar e importar (`FOUI1:` + Base64 + Deflate + CBOR, com o codificador do jogo), restaurar tudo.
+- `Settings/Bridge.lua`: uma página em Opções > AddOns que abre a janela. As subpáginas antigas saíram.
+- `Settings/General.lua`: botão do minimapa, partes com estado, comandos e créditos.
+- `Launcher/Launcher.lua`: um botão no minimapa e uma entrada no menu de addons, no lugar dos dois botões e das três entradas; tecla "Abrir ou fechar as opções".
+- Widgets: títulos de grupo na navegação lateral, `parse` no controle deslizante, texto selecionado e sem limite no diálogo, aviso de movimento na janela, barras de rolagem que só aparecem quando há o que rolar.
+- luacheck: 0 avisos em 123 arquivos.
+
+**Mudanças em relação ao plano (e por quê):**
+- **Sem a terceira coluna de informação do FlareUI.** As opções são quase todas caixas de marcar com texto curto, e a coluna tiraria largura da página. A descrição, o aviso de recarregar e o valor padrão ficam na dica de cada opção.
+- **"Prévia sem gravar" virou aplicação ao vivo.** As opções já valem na hora. Os controles deslizantes de efeito leve (tamanhos e transparências do mapa e do minimapa) aplicam enquanto arrastam; os pesados (bolsas, brilho) aplicam ao soltar. Um "desfazer" é o restaurar da seção.
+- **Perfis são cópias com nome das opções da conta**, não um perfil ativo por personagem. As opções sempre foram da conta, e trocar isso exigiria separar opções de dados em todos os módulos. Os perfis servem para alternar configurações e levá-las a outro computador.
+- **A janela abre em combate** com a página coberta, em vez de esperar o fim da luta. Navegar e procurar continua possível; mudar não.
+- **Cliques do lançador:** clique abre o procurar grupo (a janela mais usada), clique direito abre um menu com todas as janelas e as opções, Shift+clique abre as opções. Antes eram três lançadores com cliques diferentes.
+- **Os botões do minimapa** (do Hub e do Groups) viraram um só nesta fase, e não na 4. O lançador único pedia isso, e o minimapa quadrado do Mapa já tinha um lugar para ele.

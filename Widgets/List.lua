@@ -133,6 +133,10 @@ function UI.List(parent, opts)
 		if opts.update then opts.update(row, data) end
 	end)
 	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+	-- the bar only while there is something to scroll
+	if ScrollUtil.AddManagedScrollBarVisibilityBehavior then
+		ScrollUtil.AddManagedScrollBarVisibilityBehavior(box, bar)
+	end
 
 	function list:SetData(items)
 		self.fuiItems = items or {}
@@ -167,6 +171,11 @@ function UI.ScrollArea(parent)
 	area.ScrollBar = bar
 	if ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar then
 		ScrollUtil.InitScrollFrameWithScrollBar(area, bar)
+		-- the bar only while there is something to scroll
+		bar:Hide()
+		area:HookScript("OnScrollRangeChanged", function(_, _, yRange)
+			bar:SetShown((yRange or 0) > 0.5)
+		end)
 	else
 		-- (no helper on this client: the wheel scrolls, the bar stays hidden)
 		bar:Hide()

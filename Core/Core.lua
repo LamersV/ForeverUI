@@ -360,48 +360,25 @@ SlashCmdList.FOREVERUI = function(msg)
 end
 
 
---[[ Options: one category in Options > AddOns, every part's pages under it ]]--
+--[[ Options: our own window (Settings/), and one page for it in the game's Options > AddOns ]]--
 
 local settingsRoot
-local settingsPages = {}
 
--- The root page (built by the Hub's options). Pages added before it wait for it.
+-- The page in the game's list (Settings/Bridge.lua makes it at login).
 function F:SetSettingsRoot(frame, name)
 	if not (Settings and Settings.RegisterCanvasLayoutCategory) then return end
 	settingsRoot = Settings.RegisterCanvasLayoutCategory(frame, name)
 	return settingsRoot
 end
 
--- A page under the root; returns its category (for Settings.OpenToCategory).
-function F:AddSettingsPage(frame, name)
-	if not (settingsRoot and Settings.RegisterCanvasLayoutSubcategory) then return end
-	local category = Settings.RegisterCanvasLayoutSubcategory(settingsRoot, frame, name)
-	settingsPages[#settingsPages + 1] = category
-	return category
-end
-
--- Called once, after every part added its pages (Core/Finish.lua).
+-- Called once, at the end of login (Core/Finish.lua).
 function F:PublishSettings()
 	if settingsRoot and Settings.RegisterAddOnCategory then
 		Settings.RegisterAddOnCategory(settingsRoot)
 	end
 end
 
--- The game's options window cannot be opened by an addon in combat: it opens when the fight ends.
-function F:OpenSettingsCategory(category)
-	category = category or settingsRoot
-	if not (category and Settings and Settings.OpenToCategory) then return end
-	if InCombatLockdown() then
-		F:Print(F.L.SETTINGS_COMBAT)
-		F:RunOutOfCombat("settings", function() Settings.OpenToCategory(category:GetID()) end)
-		return
-	end
-	Settings.OpenToCategory(category:GetID())
-end
-
-function F:OpenOptions()
-	F:OpenSettingsCategory(settingsRoot)
-end
+-- F:OpenOptions(page) opens our window (Settings/Panel.lua).
 
 
 --[[ Load check ]]--
@@ -411,6 +388,7 @@ end
 -- a missing one is reported once, a frame after login, instead of failing in odd ways later.
 local REQUIRED = {
 	function() return F.loadComplete end, -- Core/Finish.lua, the last file
+	function() return F.Settings and F.Settings.Open and F.Launcher and F.OpenOptions end,
 	function() return F.Hub and F.Hub.Options and F.Hub.ErrorWindow end,
 	function() return F.Map and F.Map.OwnMap and F.Map.OpenSettings end,
 	function() return F.Groups and F.Groups.ToggleWindow and F.Groups.OpenSettings end,

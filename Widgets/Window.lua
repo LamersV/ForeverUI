@@ -7,7 +7,7 @@
 		opts.store       table where the position (and size) is kept, e.g. a part's db.positions;
 		                 opts.key: its key there (default opts.name)
 		opts.resizable, opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight
-		opts.strata ("HIGH"), opts.onClose(), opts.onResize(width, height)
+		opts.strata ("HIGH"), opts.onClose(), opts.onResize(width, height), opts.onMove()
 		opts.padding (12): the space between the rim and window.content
 
 	window.content     the area under the title bar, inside the padding
@@ -99,6 +99,7 @@ function UI.Window(opts)
 	bar:SetScript("OnDragStop", function()
 		window:StopMovingOrSizing()
 		SavePosition(window)
+		if opts.onMove then F.Call(opts.onMove) end
 	end)
 	window.titleBar = bar
 

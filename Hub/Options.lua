@@ -1,745 +1,409 @@
 --[[
-	Options: one page per context, listed under ForeverUI in the game's Options >
-	AddOns. The first page is ForeverUI's root: the parts with their state and the shortcuts.
+	Options of the Hub part (bags, merchant, character, chat, tooltips, screen and glow,
+	windows, professions, graphics and camera), declared for the options window
+	(Settings/Registry.lua explains the rows; Settings/Panel.lua draws them).
 
-	Each page is built the first time it is shown. Options that only take effect after
-	/reload show a bar with the Reload button at the bottom of every page once one of
-	them changes. A sub-option is greyed out while the option it depends on is off.
+	Every option of the old pages is here, with the same saved key and the same effect.
 --]]
 
 local _, F = ...
 local ns = F.Hub
-local L, W = ns.L, ns.Widgets
+local L = ns.L
+local S = F.Settings
+local T = F.Theme
+local UI = F.UI
 
-local Options = ns:NewModule("Options")
+ns.Options = true -- (the load check looks for it)
 
-local LEFT, COLUMN, INDENT = 16, 300, 28
-local ROW, BAR_HEIGHT = 28, 34
+local ICONS = "Interface\\Icons\\"
 
-local category
-local pages = {} -- key -> {category = ..., frame = ...}
-local reloadBars = {}
-local reloadNeeded = false
-
-local function NeedReload()
-	reloadNeeded = true
-	for _, bar in ipairs(reloadBars) do
-		bar:Show()
-	end
+local function Page(key, title, icon, order, group)
+	return {key = key, title = title, icon = ICONS .. icon, order = order, group = group or "interface",
+		domain = "hub", db = function() return ns.db end, defaults = ns.defaults}
 end
 
-local function OpenPage(key)
-	local page = key and pages[key]
-	F:OpenSettingsCategory(page and page.category or category)
-end
-
-
---[[ Dependencies: a sub-option follows the option above it ]]--
-
-local function SetActive(widget, active)
-	if widget.Slider then -- slider holder
-		widget.Slider:EnableMouse(active) -- (never the wheel: it scrolls the page)
-		widget:SetAlpha(active and 1 or 0.45)
-	elseif widget:IsObjectType("CheckButton") then
-		widget:SetEnabled(active)
-		if widget.Label then
-			widget.Label:SetFontObject(active and GameFontHighlight or GameFontDisable)
-		end
-	elseif widget:IsObjectType("EditBox") then
-		widget:EnableMouse(active)
-		widget:SetAlpha(active and 1 or 0.45)
-		if not active then widget:ClearFocus() end
-	elseif widget.SetEnabled then
-		widget:SetEnabled(active)
-	end
-end
-
--- Children are active only while the parent is checked and itself active.
-local function UpdateChildren(parent)
-	if not parent.children then return end
-	local active = parent:GetChecked() and parent:IsEnabled()
-	for _, child in ipairs(parent.children) do
-		SetActive(child, active and true or false)
-		if child.children then UpdateChildren(child) end
-	end
-end
-
-
---[[ Page builder ]]--
-
-local Page = {}
-Page.__index = Page
-
-function Page:Space(height)
-	self.y = self.y - (height or 8)
-end
-
-function Page:Header(text)
-	self:Space(10)
-	local title = self.content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", LEFT, self.y)
-	title:SetText(text)
-	local line = self.content:CreateTexture(nil, "ARTWORK")
-	line:SetColorTexture(1, 0.82, 0, 0.25)
-	line:SetHeight(1)
-	line:SetPoint("TOPLEFT", LEFT, self.y - 22)
-	line:SetPoint("RIGHT", -LEFT, 0)
-	self.y = self.y - 32
-end
-
-function Page:Note(text, indent)
-	local x = LEFT + (indent and INDENT + 4 or 0)
-	local note = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	note:SetPoint("TOPLEFT", x, self.y)
-	note:SetWidth(560 - x)
-	note:SetJustifyH("LEFT")
-	note:SetTextColor(0.75, 0.75, 0.75)
-	note:SetText(text)
-	self.y = self.y - math.ceil(note:GetStringHeight()) - 8
-	return note
-end
-
-local function Tooltip(opts)
-	local tip = opts.tip
-	if opts.reload then
-		local line = "|cffff9a1f" .. L.RELOAD_TIP .. "|r"
-		tip = tip and (tip .. "|n" .. line) or line
-	end
-	return tip
-end
-
-local function Depend(widget, parent)
-	if not parent then return end
-	parent.children = parent.children or {}
-	table.insert(parent.children, widget)
-end
-
--- opts: tip, reload, after (function), parent (the option it depends on), column (2)
-function Page:Check(label, get, set, opts)
-	opts = opts or {}
-	local check
-	check = W.CreateCheck(self.content, label, get, function(value)
-		set(value)
-		if opts.reload then NeedReload() end
-		if opts.after then opts.after(value) end
-		UpdateChildren(check)
-	end, Tooltip(opts))
-	local x = opts.column == 2 and COLUMN or LEFT + (opts.parent and INDENT or 0)
-	check:SetPoint("TOPLEFT", x, self.y)
-	if opts.column ~= 1 then -- the first of two columns keeps the row
-		self.y = self.y - ROW
-	end
-	Depend(check, opts.parent)
-	self.checks[#self.checks + 1] = check
-	return check
-end
-
--- Short checks two per row: entries are {label, key, opts}; table is the saved table.
-function Page:Grid(entries, table, after, parent)
-	for i, entry in ipairs(entries) do
-		local opts = entry[3] or {}
-		opts.after = opts.after or after
-		opts.parent = parent
-		opts.column = i % 2 == 1 and (i < #entries and 1 or nil) or 2
-		local key = entry[2]
-		self:Check(entry[1], function() return table[key] end, function(value) table[key] = value end, opts)
-	end
-end
-
--- A check on a key of a saved table.
-function Page:Option(label, table, key, opts)
-	return self:Check(label, function() return table[key] end, function(value) table[key] = value end, opts)
-end
-
-function Page:Slider(label, min, max, step, get, set, format, opts)
-	opts = opts or {}
-	local slider = W.CreateSlider(self.content, label, min, max, step, get, set, format)
-	local x = opts.column == 2 and COLUMN + 4 or LEFT + 4 + (opts.parent and INDENT or 0)
-	slider:SetPoint("TOPLEFT", x, self.y - 2)
-	if opts.tip then W.AttachTooltip(slider.Slider, opts.tip, label) end
-	if opts.column ~= 1 then
-		self.y = self.y - 48
-	end
-	Depend(slider, opts.parent)
-	return slider
-end
-
-function Page:Cycle(label, choices, get, set, opts)
-	opts = opts or {}
-	local cycle = W.CreateCycle(self.content, label, choices, get, set, opts.width or 260)
-	local x = opts.column == 2 and COLUMN or LEFT + 4 + (opts.parent and INDENT or 0)
-	cycle:SetPoint("TOPLEFT", x, self.y - 2)
-	if opts.column ~= 1 then
-		self.y = self.y - 32
-	end
-	Depend(cycle, opts.parent)
-	return cycle
-end
-
-function Page:Button(label, width, onClick, opts)
-	opts = opts or {}
-	local button = W.CreateButton(self.content, label, width, onClick)
-	local x = opts.column == 2 and COLUMN or LEFT + 4 + (opts.parent and INDENT or 0)
-	button:SetPoint("TOPLEFT", x, self.y - 2)
-	if opts.tip then W.AttachTooltip(button, opts.tip) end
-	if opts.column ~= 1 then
-		self.y = self.y - 32
-	end
-	Depend(button, opts.parent)
-	return button
-end
-
--- The module's own switch at the top of its page.
-function Page:Module(key, label, desc, opts)
-	opts = opts or {}
-	opts.tip = desc
-	if opts.reload == nil then opts.reload = true end
-	local check = self:Option(label, ns.db.modules, key, opts)
-	return check
-end
-
-function Page:Finish()
-	self.content:SetHeight(-self.y + 20)
-	local function Refresh()
-		for _, check in ipairs(self.checks) do
-			if check.children then UpdateChildren(check) end
-		end
-	end
-	self.frame:HookScript("OnShow", function() C_Timer.After(0, Refresh) end)
-	Refresh()
-end
-
-local function NewPage(frame, title)
-	local bar = CreateFrame("Frame", nil, frame)
-	bar:SetPoint("BOTTOMLEFT", 8, 4)
-	bar:SetPoint("BOTTOMRIGHT", -8, 4)
-	bar:SetHeight(BAR_HEIGHT - 6)
-	local background = bar:CreateTexture(nil, "BACKGROUND")
-	background:SetAllPoints()
-	background:SetColorTexture(1, 0.6, 0.1, 0.12)
-	local text = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	text:SetPoint("LEFT", 10, 0)
-	text:SetText(L.RELOAD_NEEDED)
-	local button = W.CreateButton(bar, L.RELOAD, 120, C_UI.Reload)
-	button:SetPoint("RIGHT", -4, 0)
-	bar:SetShown(reloadNeeded)
-	reloadBars[#reloadBars + 1] = bar
-
-	local scroll, content = W.CreateScrollFrame(frame)
-	scroll:SetPoint("TOPLEFT", 0, -4)
-	scroll:SetPoint("BOTTOMRIGHT", -28, BAR_HEIGHT)
-
-	local page = setmetatable({frame = frame, content = content, y = -10, checks = {}}, Page)
-	local heading = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
-	heading:SetPoint("TOPLEFT", LEFT, page.y)
-	heading:SetText(title)
-	page.y = page.y - 36
-	return page
-end
-
-
---[[ Pages ]]--
-
-local function BuildGeneral(p)
-	local db = ns.db
-	p:Note(L.GEN_INTRO)
-
-	p:Header(L.GEN_MODULES)
-	-- {module key or nil, name, open}: the parts that turn off as a whole show their state
-	local modules = {
-		{"bags", L.MODULE_BAGS, function() OpenPage("bags") end},
-		{"mover", L.MODULE_MOVER, function() OpenPage("windows") end},
-		{"errors", L.MODULE_ERRORS, function() OpenPage("windows") end},
-		{"disenchant", L.SEC_DISENCHANT, function() OpenPage("bags") end},
-		{"sparkles", L.SECTION_SPARKLES, function() OpenPage("interface") end},
-		{nil, F.L.PAGE_MAP, function() F.Map:OpenSettings() end},
-		{nil, F.L.PAGE_GROUPS, function() F.Groups:OpenSettings() end},
-	}
-	local lines = {}
-	for _, info in ipairs(modules) do
-		local key = info[1]
-		local name = p.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		name:SetPoint("TOPLEFT", LEFT + 4, p.y - 2)
-		name:SetText(info[2])
-		local status = p.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		status:SetPoint("TOPLEFT", 230, p.y - 2)
-		local open = W.CreateButton(p.content, L.GEN_OPEN, 70, info[3])
-		open:SetPoint("TOPLEFT", 500, p.y + 2)
-		if key then
-			lines[#lines + 1] = function()
-				status:SetText(db.modules[key] == false and L.GEN_OFF or L.GEN_ON)
-			end
-		end
-		p:Space(28)
-	end
-	local function Refresh()
-		for _, line in ipairs(lines) do line() end
-	end
-	p.frame:HookScript("OnShow", Refresh)
-	Refresh()
-
-	p:Header(L.GEN_SHORTCUTS)
-	p:Check(L.OPT_MINIMAP, function() return not db.minimap.hide end,
-		function(value) ns.MinimapButton:SetShown(value) end)
-	p:Note(L.GEN_COMMANDS)
-end
-
-local function BuildBags(p)
-	local bags = ns.db.bags
-	local function Apply()
-		if ns.Bags.active then ns.Bags:ApplySettings() end
-	end
-	local function ApplyUpgrade()
-		ns.Upgrade:Reset(true)
-		Apply()
-	end
-	local module = p:Module("bags", L.ENABLE_BAGS, L.MODULE_BAGS_DESC)
-
-	p:Header(L.SEC_LOOK)
-	local function BagSlider(label, min, max, step, key, format, column)
-		p:Slider(label, min, max, step, function() return bags[key] end,
-			function(value) bags[key] = value; Apply() end, format, {column = column, parent = module})
-	end
-	BagSlider(L.OPT_BAG_COLUMNS, 6, 24, 1, "columns", "%d", 1)
-	BagSlider(L.OPT_BANK_COLUMNS, 6, 30, 1, "bankColumns", "%d", 2)
-	BagSlider(L.OPT_ITEM_SCALE, 0.5, 1.5, 0.05, "itemScale", "%.2f", 1)
-	BagSlider(L.OPT_SPACING, 0, 8, 1, "spacing", "%d", 2)
-	BagSlider(L.OPT_LOW_SPACE, 0, 10, 1, "lowSpace", "%d")
-	p:Grid({
-		{L.OPT_REVERSE, "reverseBags"},
-		{L.OPT_SPLIT_BAGS, "splitBags"},
-		{L.OPT_COLOR_BAGS, "colorBags"},
-	}, bags, Apply, module)
-
-	p:Header(L.SEC_MARKS)
-	p:Grid({
-		{L.OPT_QUALITY, "qualityBorder"},
-		{L.OPT_ITEM_LEVEL, "itemLevel"},
-		{L.OPT_JUNK, "junkIcon"},
-		{L.OPT_QUEST, "questIcon"},
-		{L.OPT_UNUSABLE, "unusable"},
-		{L.OPT_NEW_GLOW, "newGlow"},
-		{L.OPT_BOE, "boe"},
-	}, bags, Apply, module)
-	p:Note(L.JUNK_HINT, true)
-
-	p:Header(L.SEC_COMPARE)
-	local upgrade = p:Option(L.OPT_UPGRADE, bags, "upgrade",
-		{tip = L.OPT_UPGRADE_DESC, after = ApplyUpgrade, parent = module})
-	p:Option(L.OPT_UPGRADE_ONLY, bags, "upgradeOnly", {after = ApplyUpgrade, parent = upgrade})
-	p:Cycle(L.OPT_UPGRADE_MODE, {
-		{"stats", L.OPT_UPGRADE_STATS},
-		{"level", L.OPT_UPGRADE_LEVEL},
-	}, function() return bags.upgradeMode end, function(value) bags.upgradeMode = value; ApplyUpgrade() end,
-		{width = 300, parent = upgrade})
-
-	-- everything about disenchanting together: the bag icon and the tooltip lines
-	p:Header(L.SEC_DISENCHANT)
-	-- the whole module: the bag icon and the tooltip lines (a conflict note comes with it)
-	local deModule = p:Module("disenchant", L.ENABLE_DISENCHANT, nil, {reload = false, after = Apply})
-	local mark = p:Option(L.OPT_DE_MARK, bags, "disenchantMark", {tip = L.OPT_DE_MARK_TIP, after = Apply, parent = deModule})
-	p:Option(L.OPT_DE_MARK_ALWAYS, bags, "disenchantMarkAlways", {after = Apply, parent = mark})
-	local deTip = p:Option(L.OPT_TIP_DISENCHANT, ns.db.tooltip, "disenchant", {parent = deModule})
-	p:Cycle(L.OPT_TIP_DISENCHANT_MOD, {
-		{"NONE", L.MOD_ALWAYS},
+local function Modifiers(none)
+	return {
+		{"NONE", none},
 		{"SHIFT", SHIFT_KEY_TEXT or "Shift"},
 		{"CTRL", CTRL_KEY_TEXT or "Ctrl"},
 		{"ALT", ALT_KEY_TEXT or "Alt"},
-	}, function() return ns.db.tooltip.disenchantModifier end,
-		function(value) ns.db.tooltip.disenchantModifier = value end, {parent = deTip})
-
-	p:Header(L.SEC_EXTRAS)
-	local qol = ns.db.qol
-	local function Extras() ns.BagExtras:Refresh() end
-	p:Option(L.OPT_TIPCOUNTS, bags, "tooltipCounts", {after = Apply, parent = module})
-	p:Option(L.OPT_OPEN_BOXES, qol, "openBoxes", {tip = L.OPT_OPEN_BOXES_TIP, after = Extras, parent = module})
-	p:Option(L.OPT_AMMO, qol, "ammo", {tip = L.OPT_AMMO_TIP, after = Extras})
-	p:Option(L.OPT_AMMO_WARN, qol, "ammoWarn", {after = Extras})
+	}
 end
 
-local function BuildMerchant(p)
-	local merchant, qol = ns.db.merchant, ns.db.qol
-	p:Header(L.SECTION_MERCHANT)
-	p:Option(L.OPT_SELL_JUNK, ns.db.bags, "sellJunkButton", {tip = L.JUNK_HINT,
-		after = function() if ns.Bags.active then ns.Bags:ApplySettings() end end})
-	p:Option(L.OPT_AUTO_SELL, merchant, "autoSell")
-	local repair = p:Option(L.OPT_AUTO_REPAIR, merchant, "autoRepair")
-	p:Option(L.OPT_GUILD_REPAIR, merchant, "guildRepair", {parent = repair})
-	p:Option(L.OPT_RESTOCK, merchant, "restockEnabled")
-	-- (the window also with the automatic restock off: its "Buy now" button still works)
-	p:Button(L.RESTOCK_OPEN, 260, function() ns.Restock:Open() end)
-	p:Note(L.RESTOCK_HELP, true)
-	p:Note(L.MERCHANT_SHIFT_HINT)
-
-	p:Header(L.SEC_LOOT)
-	local automation = ns.db.automation
-	local function Errors() ns.Automation:RefreshErrors() end
-	p:Option(L.OPT_FASTER_LOOT, automation, "fasterLoot")
-	p:Option(L.OPT_LOOT_LIMIT, automation, "lootLimit")
-	p:Option(L.OPT_AUTO_RES, automation, "autoRes")
-	p:Option(L.OPT_HIDE_ERRORS, automation, "hideErrors", {tip = L.OPT_HIDE_ERRORS_TIP, after = Errors})
-
-	p:Header(L.SEC_MAIL)
-	local function Mail() ns.Mail:Refresh() end
-	p:Option(L.OPT_MAIL_TAKE_ALL, qol, "mailTakeAll", {tip = L.OPT_MAIL_TAKE_ALL_TIP, after = Mail})
-	p:Option(L.OPT_MAIL_RECIPIENTS, qol, "mailRecipients", {tip = L.OPT_MAIL_RECIPIENTS_TIP, after = Mail})
+local function BagsApply()
+	if ns.Bags.active then ns.Bags:ApplySettings() end
 end
 
-local function BuildCharacter(p)
-	local qol, durability = ns.db.qol, ns.db.durability
-	p:Header(L.SECTION_EQUIPMENT)
-	p:Option(L.OPT_SLOT_LEVELS, qol, "slotLevels", {after = function() ns.ItemSlots:Refresh() end})
-	local function Durability() ns.Durability:Refresh() end
-	p:Option(L.OPT_DURABILITY_SHOW, durability, "show", {after = Durability})
-	local warn = p:Option(L.OPT_DURABILITY_WARN, durability, "warn", {after = Durability})
-	p:Slider(L.OPT_DURABILITY_THRESHOLD, 5, 50, 5, function() return durability.threshold end,
-		function(value) durability.threshold = value end, "%d%%", {parent = warn})
-	p:Option(L.OPT_REPAIR_COST, durability, "repairCost", {tip = L.OPT_REPAIR_COST_TIP})
 
-	p:Header(L.SEC_XP)
-	local xp = p:Option(L.OPT_XP_SHOW, ns.db.xp, "show", {tip = L.XP_HINT, after = function() ns.Experience:Refresh() end})
-	p:Option(L.OPT_READY_XP, qol, "readyXP", {tip = L.OPT_READY_XP_TIP, parent = xp,
-		after = function() ns.Experience:UpdateText() end})
-	p:Button(L.OPT_XP_RESET_POSITION, 240, function() ns.Experience:ResetPosition() end, {parent = xp})
+--[[ Bags and bank ]]--
 
-	p:Header(L.SEC_QUESTS)
-	p:Option(L.OPT_QUEST_LEVELS, qol, "questLevels", {after = function() ns.Quests:Refresh() end})
-	p:Option(L.OPT_BEST_REWARD, qol, "bestReward", {tip = L.OPT_BEST_REWARD_TIP})
-
-	p:Header(L.SEC_REMINDERS)
-	p:Note(L.REMINDERS_HINT)
-	local function Reminders() ns.Reminders:Refresh() end
-	p:Option(L.OPT_BUFF_REMINDERS, qol, "buffReminders", {after = Reminders})
-	p:Option(L.OPT_PET_REMINDERS, qol, "petReminders", {after = Reminders})
-end
-
-local function BuildChat(p)
-	local chat = ns.db.chat
-	p:Header(L.SEC_CHAT_READ)
-	p:Option(L.OPT_CHAT_COPY, chat, "copyButton", {after = function() ns.Chat:Refresh() end})
-	p:Option(L.OPT_CHAT_URLS, chat, "urls")
-	p:Option(L.OPT_CHAT_TOOLTIPS, chat, "tooltips")
-	p:Option(L.OPT_CHAT_ITEMINFO, chat, "itemInfo")
-	p:Option(L.OPT_CHAT_TERMS, chat, "terms", {tip = L.OPT_CHAT_TERMS_TIP})
-	p:Option(L.OPT_CHAT_FILTER, chat, "filterButton", {tip = L.OPT_CHAT_BAR_TIP, after = function() ns.ChatTabs:Refresh() end})
-	p:Option(L.OPT_CHAT_SHORT, chat, "shortChannels")
-	p:Option(L.OPT_CHAT_PLAYERINFO, chat, "playerInfo")
-
-	p:Header(L.SEC_CHAT_HIGHLIGHT)
-	local highlight = p:Option(L.OPT_CHAT_HIGHLIGHT, chat, "highlight")
-	-- words to highlight, besides the character's name
-	local label = p.content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	label:SetPoint("TOPLEFT", LEFT + INDENT + 4, p.y - 6)
-	label:SetText(L.OPT_CHAT_KEYWORDS)
-	local keywords = CreateFrame("EditBox", nil, p.content, "InputBoxTemplate")
-	keywords:SetSize(250, 22)
-	keywords:SetPoint("LEFT", label, "RIGHT", 12, 0)
-	keywords:SetAutoFocus(false)
-	keywords:SetMaxLetters(200)
-	local function Save(self)
-		chat.keywords = self:GetText()
-		ns.Chat:UpdateKeywords()
+S:AddPage(Page("bags", L.PAGE_BAGS, "INV_Misc_Bag_08", 10), function(P)
+	local function ApplyUpgrade()
+		ns.Upgrade:Reset(true)
+		BagsApply()
 	end
-	keywords:SetScript("OnShow", function(self) self:SetText(chat.keywords or "") end)
-	keywords:SetScript("OnEnterPressed", function(self)
-		Save(self)
-		self:ClearFocus()
-	end)
-	keywords:SetScript("OnEditFocusLost", Save)
-	keywords:SetScript("OnEscapePressed", function(self)
-		self:SetText(chat.keywords or "")
-		self:ClearFocus()
-	end)
-	keywords:SetText(chat.keywords or "")
-	Depend(keywords, highlight)
-	p:Space(30)
-	p:Option(L.OPT_CHAT_SOUND, chat, "highlightSound", {parent = highlight})
+	local module = P:Check{"modules.bags", L.ENABLE_BAGS, tip = L.MODULE_BAGS_DESC, reload = true}
 
-	p:Header(L.SEC_CHAT_COMFORT)
-	p:Option(L.OPT_CHAT_HISTORY, chat, "history")
-	p:Option(L.OPT_CHAT_ARROWS, chat, "arrows", {after = function() ns.ChatFrames:Refresh() end})
-	p:Option(L.OPT_CHAT_INVITE, chat, "altInvite")
-	p:Option(L.OPT_CHAT_COMPACT_LOOT, chat, "compactLoot", {tip = L.OPT_CHAT_COMPACT_LOOT_TIP})
-	p:Option(L.OPT_CHAT_BAR, chat, "channelBar", {tip = L.OPT_CHAT_BAR_TIP, after = function() ns.ChatBar:Refresh() end})
+	P:Section(L.SEC_LOOK)
+	P:Slider{"bags.columns", L.OPT_BAG_COLUMNS, 6, 24, 1, half = true, parent = module, apply = BagsApply}
+	P:Slider{"bags.bankColumns", L.OPT_BANK_COLUMNS, 6, 30, 1, half = true, parent = module, apply = BagsApply}
+	P:Slider{"bags.itemScale", L.OPT_ITEM_SCALE, 0.5, 1.5, 0.05, format = "%.2f", half = true, parent = module, apply = BagsApply}
+	P:Slider{"bags.spacing", L.OPT_SPACING, 0, 8, 1, half = true, parent = module, apply = BagsApply}
+	P:Slider{"bags.lowSpace", L.OPT_LOW_SPACE, 0, 10, 1, half = true, parent = module, apply = BagsApply}
+	P:Check{"bags.reverseBags", L.OPT_REVERSE, half = true, parent = module, apply = BagsApply}
+	P:Check{"bags.splitBags", L.OPT_SPLIT_BAGS, half = true, parent = module, apply = BagsApply}
+	P:Check{"bags.colorBags", L.OPT_COLOR_BAGS, half = true, parent = module, apply = BagsApply}
 
-	p:Header(L.SEC_CHAT_LOOK)
-	p:Option(L.OPT_CHAT_BUTTONS, chat, "hideButtons", {reload = true})
-	p:Option(L.OPT_CHAT_SKIN, chat, "skin", {tip = L.OPT_CHAT_SKIN_TIP, reload = true})
-end
+	P:Section(L.SEC_MARKS)
+	for _, entry in ipairs({
+		{"qualityBorder", L.OPT_QUALITY}, {"itemLevel", L.OPT_ITEM_LEVEL}, {"junkIcon", L.OPT_JUNK},
+		{"questIcon", L.OPT_QUEST}, {"unusable", L.OPT_UNUSABLE}, {"newGlow", L.OPT_NEW_GLOW}, {"boe", L.OPT_BOE},
+	}) do
+		P:Check{"bags." .. entry[1], entry[2], half = true, parent = module, apply = BagsApply}
+	end
+	P:Note(L.JUNK_HINT)
 
-local function BuildTooltips(p)
-	local tooltip = ns.db.tooltip
-	p:Header(L.SECTION_TOOLTIPS)
-	p:Option(L.OPT_TIP_ITEM_LEVEL, tooltip, "itemLevel", {tip = L.OPT_TIP_ITEM_LEVEL_TIP})
-	p:Option(L.OPT_TIP_IDS, tooltip, "ids")
-	p:Option(L.OPT_TIP_UNIT_PRICE, tooltip, "unitPrice")
-	p:Option(L.OPT_TIP_TARGET, tooltip, "targetOfTarget")
-	p:Option(L.OPT_TIP_QUEST_ITEM, tooltip, "questItem", {tip = L.OPT_TIP_QUEST_ITEM_TIP})
-	p:Option(L.OPT_GOLD_SHOW, ns.db.gold, "show", {tip = L.GOLD_HINT})
-	p:Space(4)
-	p:Note(L.TIP_ELSEWHERE)
-end
+	P:Section(L.SEC_COMPARE)
+	local upgrade = P:Check{"bags.upgrade", L.OPT_UPGRADE, tip = L.OPT_UPGRADE_DESC, parent = module, apply = ApplyUpgrade}
+	P:Check{"bags.upgradeOnly", L.OPT_UPGRADE_ONLY, parent = upgrade, apply = ApplyUpgrade}
+	P:Choice{"bags.upgradeMode", L.OPT_UPGRADE_MODE, {
+		{"stats", L.OPT_UPGRADE_STATS},
+		{"level", L.OPT_UPGRADE_LEVEL},
+	}, parent = upgrade, apply = ApplyUpgrade, width = 240}
 
-local function BuildInterface(p)
-	local perf, sparkles = ns.db.performance, ns.db.sparkles
-	p:Header(L.SECTION_PERFORMANCE)
+	-- everything about disenchanting together: the bag icon and the tooltip lines
+	P:Section(L.SEC_DISENCHANT)
+	local disenchant = P:Check{"modules.disenchant", L.ENABLE_DISENCHANT, apply = BagsApply}
+	local mark = P:Check{"bags.disenchantMark", L.OPT_DE_MARK, tip = L.OPT_DE_MARK_TIP, parent = disenchant, apply = BagsApply}
+	P:Check{"bags.disenchantMarkAlways", L.OPT_DE_MARK_ALWAYS, parent = mark, apply = BagsApply}
+	local deTip = P:Check{"tooltip.disenchant", L.OPT_TIP_DISENCHANT, parent = disenchant}
+	P:Choice{"tooltip.disenchantModifier", L.OPT_TIP_DISENCHANT_MOD, Modifiers(L.MOD_ALWAYS), parent = deTip}
+
+	P:Section(L.SEC_EXTRAS)
+	local function Extras() ns.BagExtras:Refresh() end
+	P:Check{"bags.tooltipCounts", L.OPT_TIPCOUNTS, parent = module, apply = BagsApply}
+	P:Check{"qol.openBoxes", L.OPT_OPEN_BOXES, tip = L.OPT_OPEN_BOXES_TIP, parent = module, apply = Extras}
+	P:Check{"qol.ammo", L.OPT_AMMO, tip = L.OPT_AMMO_TIP, apply = Extras}
+	P:Check{"qol.ammoWarn", L.OPT_AMMO_WARN, apply = Extras}
+end)
+
+
+--[[ Merchant, loot and mail ]]--
+
+S:AddPage(Page("merchant", L.PAGE_MERCHANT, "INV_Misc_Coin_01", 20), function(P)
+	P:Section(L.SECTION_MERCHANT)
+	P:Check{"bags.sellJunkButton", L.OPT_SELL_JUNK, tip = L.JUNK_HINT, apply = BagsApply}
+	P:Check{"merchant.autoSell", L.OPT_AUTO_SELL}
+	local repair = P:Check{"merchant.autoRepair", L.OPT_AUTO_REPAIR}
+	P:Check{"merchant.guildRepair", L.OPT_GUILD_REPAIR, parent = repair}
+	local restock = P:Check{"merchant.restockEnabled", L.OPT_RESTOCK}
+	-- (the window also with the automatic restock off: its "Buy now" button still works)
+	P:Button{L.RESTOCK_OPEN, onClick = function() ns.Restock:Open() end}
+	P:Note{L.RESTOCK_HELP, parent = restock}
+	P:Note(L.MERCHANT_SHIFT_HINT)
+
+	P:Section(L.SEC_LOOT)
+	P:Check{"automation.fasterLoot", L.OPT_FASTER_LOOT}
+	P:Check{"automation.lootLimit", L.OPT_LOOT_LIMIT}
+	P:Check{"automation.autoRes", L.OPT_AUTO_RES}
+	P:Check{"automation.hideErrors", L.OPT_HIDE_ERRORS, tip = L.OPT_HIDE_ERRORS_TIP,
+		apply = function() ns.Automation:RefreshErrors() end}
+
+	P:Section(L.SEC_MAIL)
+	local function Mail() ns.Mail:Refresh() end
+	P:Check{"qol.mailTakeAll", L.OPT_MAIL_TAKE_ALL, tip = L.OPT_MAIL_TAKE_ALL_TIP, apply = Mail}
+	P:Check{"qol.mailRecipients", L.OPT_MAIL_RECIPIENTS, tip = L.OPT_MAIL_RECIPIENTS_TIP, apply = Mail}
+end)
+
+
+--[[ Character and quests ]]--
+
+S:AddPage(Page("character", L.PAGE_CHARACTER, "INV_Chest_Plate01", 30), function(P)
+	P:Section(L.SECTION_EQUIPMENT)
+	P:Check{"qol.slotLevels", L.OPT_SLOT_LEVELS, apply = function() ns.ItemSlots:Refresh() end}
+	local function Durability() ns.Durability:Refresh() end
+	P:Check{"durability.show", L.OPT_DURABILITY_SHOW, apply = Durability}
+	local warn = P:Check{"durability.warn", L.OPT_DURABILITY_WARN, apply = Durability}
+	P:Slider{"durability.threshold", L.OPT_DURABILITY_THRESHOLD, 5, 50, 5, format = "%d%%", parent = warn}
+	P:Check{"durability.repairCost", L.OPT_REPAIR_COST, tip = L.OPT_REPAIR_COST_TIP}
+
+	P:Section(L.SEC_XP)
+	local xp = P:Check{"xp.show", L.OPT_XP_SHOW, tip = L.XP_HINT, apply = function() ns.Experience:Refresh() end}
+	P:Check{"qol.readyXP", L.OPT_READY_XP, tip = L.OPT_READY_XP_TIP, parent = xp,
+		apply = function() ns.Experience:UpdateText() end}
+	P:Button{L.OPT_XP_RESET_POSITION, parent = xp, onClick = function() ns.Experience:ResetPosition() end}
+
+	P:Section(L.SEC_QUESTS)
+	P:Check{"qol.questLevels", L.OPT_QUEST_LEVELS, apply = function() ns.Quests:Refresh() end}
+	P:Check{"qol.bestReward", L.OPT_BEST_REWARD, tip = L.OPT_BEST_REWARD_TIP}
+
+	P:Section(L.SEC_REMINDERS, {note = L.REMINDERS_HINT})
+	local function Reminders() ns.Reminders:Refresh() end
+	P:Check{"qol.buffReminders", L.OPT_BUFF_REMINDERS, apply = Reminders}
+	P:Check{"qol.petReminders", L.OPT_PET_REMINDERS, apply = Reminders}
+end)
+
+
+--[[ Chat ]]--
+
+S:AddPage(Page("chat", L.PAGE_CHAT, "INV_Letter_15", 40), function(P)
+	P:Section(L.SEC_CHAT_READ)
+	P:Check{"chat.copyButton", L.OPT_CHAT_COPY, apply = function() ns.Chat:Refresh() end}
+	P:Check{"chat.urls", L.OPT_CHAT_URLS}
+	P:Check{"chat.tooltips", L.OPT_CHAT_TOOLTIPS}
+	P:Check{"chat.itemInfo", L.OPT_CHAT_ITEMINFO}
+	P:Check{"chat.terms", L.OPT_CHAT_TERMS, tip = L.OPT_CHAT_TERMS_TIP}
+	P:Check{"chat.filterButton", L.OPT_CHAT_FILTER, tip = L.OPT_CHAT_BAR_TIP, apply = function() ns.ChatTabs:Refresh() end}
+	P:Check{"chat.shortChannels", L.OPT_CHAT_SHORT}
+	P:Check{"chat.playerInfo", L.OPT_CHAT_PLAYERINFO}
+
+	P:Section(L.SEC_CHAT_HIGHLIGHT)
+	local highlight = P:Check{"chat.highlight", L.OPT_CHAT_HIGHLIGHT}
+	-- words to highlight, besides the character's name
+	P:Input{"chat.keywords", L.OPT_CHAT_KEYWORDS, parent = highlight, maxLetters = 200, width = 360,
+		apply = function() ns.Chat:UpdateKeywords() end}
+	P:Check{"chat.highlightSound", L.OPT_CHAT_SOUND, parent = highlight}
+
+	P:Section(L.SEC_CHAT_COMFORT)
+	P:Check{"chat.history", L.OPT_CHAT_HISTORY}
+	P:Check{"chat.arrows", L.OPT_CHAT_ARROWS, apply = function() ns.ChatFrames:Refresh() end}
+	P:Check{"chat.altInvite", L.OPT_CHAT_INVITE}
+	P:Check{"chat.compactLoot", L.OPT_CHAT_COMPACT_LOOT, tip = L.OPT_CHAT_COMPACT_LOOT_TIP}
+	P:Check{"chat.channelBar", L.OPT_CHAT_BAR, tip = L.OPT_CHAT_BAR_TIP, apply = function() ns.ChatBar:Refresh() end}
+
+	P:Section(L.SEC_CHAT_LOOK)
+	P:Check{"chat.hideButtons", L.OPT_CHAT_BUTTONS, reload = true}
+	P:Check{"chat.skin", L.OPT_CHAT_SKIN, tip = L.OPT_CHAT_SKIN_TIP, reload = true}
+end)
+
+
+--[[ Tooltips ]]--
+
+S:AddPage(Page("tooltips", L.PAGE_TOOLTIPS, "INV_Misc_QuestionMark", 50), function(P)
+	P:Section(L.SECTION_TOOLTIPS)
+	P:Check{"tooltip.itemLevel", L.OPT_TIP_ITEM_LEVEL, tip = L.OPT_TIP_ITEM_LEVEL_TIP}
+	P:Check{"tooltip.ids", L.OPT_TIP_IDS}
+	P:Check{"tooltip.unitPrice", L.OPT_TIP_UNIT_PRICE}
+	P:Check{"tooltip.targetOfTarget", L.OPT_TIP_TARGET}
+	P:Check{"tooltip.questItem", L.OPT_TIP_QUEST_ITEM, tip = L.OPT_TIP_QUEST_ITEM_TIP}
+	P:Check{"gold.show", L.OPT_GOLD_SHOW, tip = L.GOLD_HINT}
+	P:Note(L.TIP_ELSEWHERE)
+end)
+
+
+--[[ Screen and glow (was "Interface") ]]--
+
+S:AddPage(Page("interface", F.L.PAGE_SCREEN, "INV_Misc_Gear_01", 60), function(P)
+	local perf, sparkles = "performance.", "sparkles."
+	P:Section(L.SECTION_PERFORMANCE)
 	local function Perf() ns.Performance:Refresh() end
-	local show = p:Option(L.OPT_PERF_SHOW, perf, "show", {tip = L.PERF_HINT, after = Perf})
-	p:Grid({
-		{L.OPT_PERF_FPS, "fps"},
-		{L.OPT_PERF_LATENCY, "latency"},
-		{L.OPT_PERF_MEMORY, "memory"},
-		{L.OPT_PERF_CLOCK, "clock"},
-	}, perf, Perf, show)
-	p:Button(L.OPT_PERF_RESET_POSITION, 280, function() ns.Performance:ResetPosition() end, {parent = show})
+	local show = P:Check{perf .. "show", L.OPT_PERF_SHOW, tip = L.PERF_HINT, apply = Perf}
+	P:Check{perf .. "fps", L.OPT_PERF_FPS, half = true, parent = show, apply = Perf}
+	P:Check{perf .. "latency", L.OPT_PERF_LATENCY, half = true, parent = show, apply = Perf}
+	P:Check{perf .. "memory", L.OPT_PERF_MEMORY, half = true, parent = show, apply = Perf}
+	P:Check{perf .. "clock", L.OPT_PERF_CLOCK, half = true, parent = show, apply = Perf}
+	P:Button{L.OPT_PERF_RESET_POSITION, parent = show, onClick = function() ns.Performance:ResetPosition() end}
 
-	p:Header(L.SECTION_ACTIONBARS)
-	p:Option(L.OPT_MANA_COST, ns.db.actionbars, "manaCost", {tip = L.OPT_MANA_COST_DESC,
-		after = function() ns.ActionBars:Refresh() end})
+	P:Section(L.SECTION_ACTIONBARS)
+	P:Check{"actionbars.manaCost", L.OPT_MANA_COST, tip = L.OPT_MANA_COST_DESC,
+		apply = function() ns.ActionBars:Refresh() end}
 
-	p:Header(L.SECTION_SPARKLES)
+	P:Section(L.SECTION_SPARKLES)
 	local function Beacon() ns.QuestGlow:Refresh() end
-	local function Refresh() ns.Sparkles:Refresh(); Beacon() end
-	local module = p:Module("sparkles", L.ENABLE_SPARKLES, nil, {reload = false, after = Refresh})
-	p:Note(L.GLOW_SECTION_HINT, true)
-	p:Button(L.GLOW_OPEN, 300, function()
-		-- the game's options window would cover it
-		if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then pcall(HideUIPanel, SettingsPanel) end
+	local module = P:Check{"modules.sparkles", L.ENABLE_SPARKLES,
+		apply = function() ns.Sparkles:Refresh(); Beacon() end}
+	P:Note{L.GLOW_SECTION_HINT, parent = module}
+	P:Button{L.GLOW_OPEN, parent = module, tip = L.GLOW_OPEN_TIP, onClick = function()
+		-- (its own window, with the preview: ours steps aside)
+		S:Close()
 		ns.GlowWindow:Open()
-	end, {parent = module, tip = L.GLOW_OPEN_TIP})
-	p:Option(L.OPT_SPARKLE_QUEST, sparkles, "questLoot", {tip = L.OPT_SPARKLE_QUEST_TIP, parent = module,
-		after = function(value) ns.Sparkles:SetQuestLoot(value) end})
+	end}
+	P:Check{sparkles .. "questLoot", L.OPT_SPARKLE_QUEST, tip = L.OPT_SPARKLE_QUEST_TIP, parent = module,
+		apply = function(value) ns.Sparkles:SetQuestLoot(value) end}
 
-	p:Header(L.SECTION_QUEST_GLOW)
-	p:Option(L.OPT_QUEST_MOBS, sparkles, "questMobs", {tip = L.OPT_QUEST_MOBS_TIP, after = Beacon, parent = module})
-	p:Option(L.OPT_QUEST_PROGRESS, sparkles, "questProgress", {after = Beacon, parent = module})
-	p:Option(L.OPT_QUEST_BEAM, sparkles, "questBeam", {after = Beacon, parent = module})
+	P:Section(L.SECTION_QUEST_GLOW)
+	P:Check{sparkles .. "questMobs", L.OPT_QUEST_MOBS, tip = L.OPT_QUEST_MOBS_TIP, parent = module, apply = Beacon}
+	P:Check{sparkles .. "questProgress", L.OPT_QUEST_PROGRESS, parent = module, apply = Beacon}
+	P:Check{sparkles .. "questBeam", L.OPT_QUEST_BEAM, parent = module, apply = Beacon}
 	local colors = {}
 	for _, color in ipairs(ns.QuestGlow.COLORS) do
 		colors[#colors + 1] = {color[1], L["GLOW_COLOR_" .. color[1]:upper()]}
 	end
-	p:Cycle(L.OPT_QUEST_COLOR, colors, function() return sparkles.questColor end,
-		function(value) sparkles.questColor = value; Beacon() end, {parent = module})
-	p:Slider(L.OPT_QUEST_SCALE, 60, 160, 10, function() return sparkles.questScale end,
-		function(value) sparkles.questScale = value; Beacon() end, "%d%%", {parent = module, column = 1})
-	p:Slider(L.OPT_QUEST_INTENSITY, 10, 100, 10, function() return sparkles.questIntensity end,
-		function(value) sparkles.questIntensity = value; Beacon() end, "%d%%", {column = 2, parent = module})
-	p:Note(L.QUEST_GLOW_HINT, true)
-end
+	P:Choice{sparkles .. "questColor", L.OPT_QUEST_COLOR, colors, parent = module, apply = Beacon}
+	P:Slider{sparkles .. "questScale", L.OPT_QUEST_SCALE, 60, 160, 10, format = "%d%%", half = true, parent = module, apply = Beacon}
+	P:Slider{sparkles .. "questIntensity", L.OPT_QUEST_INTENSITY, 10, 100, 10, format = "%d%%", half = true, parent = module, apply = Beacon}
+	P:Note{L.QUEST_GLOW_HINT, parent = module}
+end)
 
-local function BuildWindows(p)
-	local mover, errors = ns.db.mover, ns.db.errors
-	p:Header(L.MODULE_MOVER)
-	local moverModule = p:Module("mover", L.ENABLE_MOVER, L.MODULE_MOVER_DESC)
-	p:Note(L.MOVER_HINT, true)
-	p:Cycle(L.OPT_MOVER_SAVE, {
+
+--[[ Windows and errors ]]--
+
+S:AddPage(Page("windows", L.PAGE_WINDOWS, "INV_Misc_Spyglass_02", 70), function(P)
+	P:Section(L.MODULE_MOVER)
+	local mover = P:Check{"modules.mover", L.ENABLE_MOVER, tip = L.MODULE_MOVER_DESC, reload = true}
+	P:Note{L.MOVER_HINT, parent = mover}
+	P:Choice{"mover.save", L.OPT_MOVER_SAVE, {
 		{"off", L.OPT_MOVER_SAVE_OFF},
 		{"session", L.OPT_MOVER_SAVE_SESSION},
 		{"always", L.OPT_MOVER_SAVE_ALWAYS},
-	}, function() return mover.save end, function(value) ns.Mover:SetSaveMode(value) end,
-		{column = 1, parent = moverModule, width = 240})
-	p:Cycle(L.OPT_MOVER_MODIFIER, {
-		{"NONE", L.MOD_NONE},
-		{"SHIFT", SHIFT_KEY_TEXT or "Shift"},
-		{"CTRL", CTRL_KEY_TEXT or "Ctrl"},
-		{"ALT", ALT_KEY_TEXT or "Alt"},
-	}, function() return mover.modifier end, function(value) mover.modifier = value end,
-		{column = 2, parent = moverModule, width = 250})
-	p:Option(L.OPT_MOVER_SCALING, mover, "scaling", {reload = true, parent = moverModule})
-	p:Button(L.OPT_MOVER_RESET, 220, function()
+	}, parent = mover, apply = function(value) ns.Mover:SetSaveMode(value) end}
+	P:Choice{"mover.modifier", L.OPT_MOVER_MODIFIER, Modifiers(L.MOD_NONE), parent = mover}
+	P:Check{"mover.scaling", L.OPT_MOVER_SCALING, reload = true, parent = mover}
+	P:Button{L.OPT_MOVER_RESET, parent = mover, onClick = function()
 		if ns.Mover.active then ns.Mover:ResetAll() end
-	end, {parent = moverModule})
+	end}
 
-	p:Header(L.MODULE_ERRORS)
-	local errorsModule = p:Module("errors", L.ENABLE_ERRORS, L.MODULE_ERRORS_DESC)
-	p:Option(L.OPT_ERR_CHAT, errors, "chat", {parent = errorsModule})
-	p:Option(L.OPT_ERR_SOUND, errors, "sound", {parent = errorsModule})
-	p:Option(L.OPT_ERR_POPUP, errors, "popup", {parent = errorsModule})
-	p:Option(L.OPT_ERR_SUPPRESS, errors, "suppressBlizzard", {reload = true, parent = errorsModule})
-	p:Button(L.OPT_ERR_OPEN, 220, function()
+	P:Section(L.MODULE_ERRORS)
+	local errors = P:Check{"modules.errors", L.ENABLE_ERRORS, tip = L.MODULE_ERRORS_DESC, reload = true}
+	P:Check{"errors.chat", L.OPT_ERR_CHAT, parent = errors}
+	P:Check{"errors.sound", L.OPT_ERR_SOUND, parent = errors}
+	P:Check{"errors.popup", L.OPT_ERR_POPUP, parent = errors}
+	P:Check{"errors.suppressBlizzard", L.OPT_ERR_SUPPRESS, reload = true, parent = errors}
+	P:Button{L.OPT_ERR_OPEN, parent = errors, onClick = function()
 		if ns.Errors:IsActive() and ns.db.modules.errors then ns.ErrorWindow:Open() end
-	end, {parent = errorsModule})
-end
+	end}
+end)
 
-local function BuildProfessions(p)
-	local prof = ns.db.professions
-	p:Note(L.PROF_NOTE)
-	local shopping = p:Option(L.OPT_PROF_SHOPPING, prof, "shopping", {tip = L.OPT_PROF_SHOPPING_TIP,
-		after = function() ns.Shopping:Refresh() end})
-	p:Button(L.OPT_PROF_RESET_POSITION, 280, function() ns.Shopping:ResetPosition() end, {parent = shopping})
-	p:Option(L.OPT_PROF_GUIDE, prof, "guide", {tip = L.OPT_PROF_GUIDE_TIP,
-		after = function() ns.ProfessionGuide:Refresh() end})
-	p:Option(L.OPT_PROF_TOOLTIP, prof, "tooltip")
-	p:Option(L.OPT_PROF_SKINNING, prof, "skinning")
-end
 
-local COST_COLOR = {cpu = "ffff9040", gpu = "ff7fd0ff", both = "ffffd200"}
+--[[ Professions ]]--
 
--- The caption under a graphics value: what it does, then what it costs and the
--- suggested value.
+S:AddPage(Page("professions", L.PAGE_PROFESSIONS, "Trade_BlackSmithing", 80), function(P)
+	P:Section(L.PAGE_PROFESSIONS, {note = L.PROF_NOTE})
+	local shopping = P:Check{"professions.shopping", L.OPT_PROF_SHOPPING, tip = L.OPT_PROF_SHOPPING_TIP,
+		apply = function() ns.Shopping:Refresh() end}
+	P:Button{L.OPT_PROF_RESET_POSITION, parent = shopping, onClick = function() ns.Shopping:ResetPosition() end}
+	P:Check{"professions.guide", L.OPT_PROF_GUIDE, tip = L.OPT_PROF_GUIDE_TIP,
+		apply = function() ns.ProfessionGuide:Refresh() end}
+	P:Check{"professions.tooltip", L.OPT_PROF_TOOLTIP}
+	P:Check{"professions.skinning", L.OPT_PROF_SKINNING}
+end)
+
+
+--[[ Graphics and camera: console variables (CVars.lua) ]]--
+
+local COST_COLOR = {cpu = "warning", gpu = "accent", both = "gold"}
+local INDENT_LEGEND = 26 -- the legend under the control, in line with a check box's text
+
+-- What a value does, then what it costs and the suggested value.
 local function Legend(info)
 	local CVars = ns.CVars
 	local text = L[info.desc]
 	if info.impact then
-		local line = ("|c%s%s|r  %s"):format(COST_COLOR[info.cost] or "ffffffff", L["CV_COST_" .. info.cost:upper()], L[info.impact])
+		local line = T.Paint(COST_COLOR[info.cost] or "text", L["CV_COST_" .. info.cost:upper()]) .. "  " .. L[info.impact]
 		if info.suggest ~= nil then
-			line = line .. "  |cff4fc3f7" .. L.CV_SUGGESTED:format(CVars:Format(info, info.suggest)) .. "|r"
+			line = line .. "  " .. T.Paint("accent", L.CV_SUGGESTED:format(CVars:Format(info, info.suggest)))
 		end
-		text = text .. "|n" .. line
+		text = text .. "\n" .. line
 	end
 	return text
 end
 
--- Builds the sections of CVars.groups that belong to one options page.
-local function BuildCVars(p, page, desc)
+-- One console variable: its control, a "Default" button, what the game kept and the legend.
+local function CVarRow(info)
+	return function(parent, width)
+		local CVars = ns.CVars
+		local name = info.name
+		local exists = CVars:Exists(name)
+		local frame = CreateFrame("Frame", nil, parent)
+		local control, status
+		local tip = {L[info.label], T.Paint("textMuted", "/console " .. name)}
+
+		local function Status(requested)
+			if not status then return end
+			if not CVars:Exists(name) then
+				status:SetText(L.CV_MISSING)
+				return
+			end
+			local current = CVars:Get(name)
+			if requested and InCombatLockdown() then
+				status:SetText(L.CV_COMBAT)
+			elseif requested and current and math.abs(current - requested) > info.step / 2 then
+				status:SetText(L.CV_CLAMPED:format(CVars:Format(info, current)))
+			else
+				local default = CVars:GetDefault(name)
+				local text = default and (L.CV_DEFAULT .. ": " .. CVars:Format(info, default)) or ""
+				if CVars:IsManaged(name) then text = text .. "  " .. T.Paint("accent", L.CV_MANAGED) end
+				status:SetText(text)
+			end
+		end
+
+		if info.bool then
+			control = UI.Check(frame, {label = L[info.label], tooltip = tip,
+				onChange = function(value) CVars:Set(name, value and 1 or 0) end})
+		else
+			control = UI.Slider(frame, {label = L[info.label], min = info.min, max = info.max, step = info.step,
+				width = 340, tooltip = tip, format = function(value) return CVars:Format(info, value) end,
+				onCommit = function(value)
+					CVars:Set(name, value)
+					Status(value) -- (says so when the game kept another value)
+				end})
+		end
+		control:SetPoint("TOPLEFT")
+		local default = UI.Button(frame, {text = L.CV_DEFAULT, style = "ghost", tooltip = L.CV_DEFAULT_TIP,
+			onClick = function()
+				CVars:Reset(name)
+				frame:Refresh()
+			end})
+		default:SetPoint("BOTTOMLEFT", control, "BOTTOMRIGHT", T.space.md, info.bool and -2 or -4)
+		if not info.bool then
+			status = UI.Label(frame, nil, "Small")
+			status:SetPoint("LEFT", default, "RIGHT", T.space.md, 0)
+			status:SetPoint("RIGHT", frame, "RIGHT")
+			status:SetJustifyH("LEFT")
+		end
+		local legend = UI.Note(frame, Legend(info), width - INDENT_LEGEND)
+		legend:SetPoint("TOPLEFT", control, "BOTTOMLEFT", INDENT_LEGEND, -T.space.xs)
+		frame:SetSize(width, control:GetHeight() + T.space.xs + legend:GetHeight())
+
+		function frame:Refresh()
+			local value = CVars:Get(name)
+			if info.bool then
+				control:SetValue(value == 1, true)
+			else
+				control:SetValue(value or info.min, true)
+			end
+			Status()
+		end
+		if not exists then
+			control:SetEnabled(false)
+			default:SetEnabled(false)
+		end
+		frame:Refresh()
+		return frame
+	end
+end
+
+local function CVarPage(P, page)
 	local CVars = ns.CVars
-	p:Note(desc)
-	local refreshers = {} -- re-read every control after "apply suggested"
 	for _, group in ipairs(CVars.groups) do
 		if group.page == page then
-			p:Header(L[group.title])
-			if group.note then p:Note(L[group.note]) end
+			P:Section(L[group.title], {note = group.note and L[group.note] or nil})
 			if group.key == "perf" then
-				p:Button(L.CV_APPLY_SUGGESTED, 260, function()
+				P:Button{L.CV_APPLY_SUGGESTED, tip = L.CV_APPLY_SUGGESTED_TIP, onClick = function()
 					CVars:ApplySuggested()
-					for _, refresh in ipairs(refreshers) do refresh() end
-				end, {tip = L.CV_APPLY_SUGGESTED_TIP})
-				p:Space(4)
+					S:RefreshShown()
+				end}
 			end
 			for _, info in ipairs(CVars.list) do
 				if info.group == group.key then
-					local name = info.name
-					local tip = "|cff888888/console " .. name .. "|r"
-					if info.bool then
-						local check = p:Check(L[info.label], function() return CVars:Get(name) == 1 end,
-							function(value) CVars:Set(name, value and 1 or 0) end, {tip = tip, column = 1})
-						if not CVars:Exists(name) then
-							check:Disable()
-							check:SetAlpha(0.4)
-						end
-						local default = W.CreateButton(p.content, L.CV_DEFAULT, 70, function()
-							CVars:Reset(name)
-							check:SetChecked(CVars:Get(name) == 1)
-						end)
-						default:SetPoint("TOPLEFT", 400, p.y - 2)
-						W.AttachTooltip(default, L.CV_DEFAULT_TIP)
-						p:Space(ROW)
-						p:Note(Legend(info), true)
-						refreshers[#refreshers + 1] = function() check:SetChecked(CVars:Get(name) == 1) end
-					else
-						local status = p.content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-						status:SetPoint("TOPLEFT", 340, p.y - 20)
-						status:SetTextColor(0.75, 0.75, 0.75)
-
-						-- requested: the value just written, to tell when the game clamped it
-						local function Status(requested)
-							if not CVars:Exists(name) then
-								return status:SetText(L.CV_MISSING)
-							end
-							local current = CVars:Get(name)
-							if requested and InCombatLockdown() then
-								status:SetText(L.CV_COMBAT)
-							elseif requested and math.abs(current - requested) > info.step / 2 then
-								status:SetText(L.CV_CLAMPED:format(CVars:Format(info, current)))
-							else
-								local default = CVars:GetDefault(name)
-								local text = default and (L.CV_DEFAULT .. ": " .. CVars:Format(info, default)) or ""
-								if CVars:IsManaged(name) then
-									text = text .. "  |cff4fc3f7" .. L.CV_MANAGED .. "|r"
-								end
-								status:SetText(text)
-							end
-						end
-
-						local y = p.y
-						local slider = p:Slider(L[info.label], info.min, info.max, info.step,
-							function()
-								Status()
-								return CVars:Get(name) or info.min
-							end,
-							function(value)
-								CVars:Set(name, value)
-								Status(value)
-							end,
-							info.format, {tip = tip})
-						local default = W.CreateButton(p.content, L.CV_DEFAULT, 70, function()
-							CVars:Reset(name)
-							slider.Slider:SetValue(CVars:Get(name) or info.min)
-							Status()
-						end)
-						default:SetPoint("TOPLEFT", 252, y - 16)
-						W.AttachTooltip(default, L.CV_DEFAULT_TIP)
-
-						if not CVars:Exists(name) then
-							slider.Slider:EnableMouse(false)
-							slider.Slider:EnableMouseWheel(false)
-							slider:SetAlpha(0.4)
-							default:Disable()
-						end
-						p:Note(Legend(info), true)
-						p:Space(6)
-						refreshers[#refreshers + 1] = function()
-							slider.Slider:SetValue(CVars:Get(name) or info.min)
-							Status()
-						end
-					end
+					P:Custom{label = L[info.label], keywords = info.name .. " " .. L[info.desc], build = CVarRow(info)}
 				end
 			end
 		end
 	end
 end
 
-local function BuildGraphics(p)
-	BuildCVars(p, "graphics", L.GRAPHICS_DESC)
-end
+local graphics = Page("graphics", L.PAGE_GRAPHICS, "Spell_Holy_MindVision", 10, "game")
+graphics.desc = L.GRAPHICS_DESC
+S:AddPage(graphics, function(P) CVarPage(P, "graphics") end)
 
-local function BuildCamera(p)
-	BuildCVars(p, "camera", L.CAMERA_DESC)
-end
+local camera = Page("camera", L.PAGE_CAMERA, "INV_Misc_Eye_01", 20, "game")
+camera.desc = L.CAMERA_DESC
+S:AddPage(camera, function(P) CVarPage(P, "camera") end)
 
-
---[[ Registration ]]--
-
-local PAGES = {
-	{"bags", "PAGE_BAGS", BuildBags},
-	{"merchant", "PAGE_MERCHANT", BuildMerchant},
-	{"character", "PAGE_CHARACTER", BuildCharacter},
-	{"chat", "PAGE_CHAT", BuildChat},
-	{"tooltips", "PAGE_TOOLTIPS", BuildTooltips},
-	{"interface", "PAGE_INTERFACE", BuildInterface},
-	{"windows", "PAGE_WINDOWS", BuildWindows},
-	{"professions", "PAGE_PROFESSIONS", BuildProfessions},
-	{"graphics", "PAGE_GRAPHICS", BuildGraphics},
-	{"camera", "PAGE_CAMERA", BuildCamera},
-}
-
--- A frame that builds its page the first time it is shown.
-local function LazyFrame(title, build)
-	local frame = CreateFrame("Frame")
-	frame:Hide()
-	frame:SetScript("OnShow", function(self)
-		self:SetScript("OnShow", nil)
-		local page = NewPage(self, title)
-		build(page)
-		page:Finish()
-	end)
-	return frame
-end
-
-function Options:OnLogin()
-	-- the root of ForeverUI's options: the Map and Groups pages follow these (the core publishes
-	-- them all to Options > AddOns once every part added its own, Core/Finish.lua)
-	local title = F.title .. "  |cff888888" .. F.version .. "|r"
-	category = F:SetSettingsRoot(LazyFrame(title, BuildGeneral), F.name)
-	if not category then return end
-	for _, info in ipairs(PAGES) do
-		local name = L[info[2]]
-		local frame = LazyFrame(name, info[3])
-		pages[info[1]] = {category = F:AddSettingsPage(frame, name), frame = frame}
-	end
-end
 
 -- Opens the options, on a page when given ("bags", "chat"...).
 function ns:OpenOptions(page)
-	OpenPage(page)
+	F:OpenOptions(page)
 end

@@ -18,7 +18,7 @@
 Core\Core.lua
 Core\Locale.lua
 Core\Data.lua
-Core\Compartment.lua
+Core\Reload.lua
 
 # Theme and widgets: the look (tokens, fonts, art) and the controls every part builds with
 Theme\Tokens.lua
@@ -37,6 +37,14 @@ Widgets\List.lua
 Widgets\Window.lua
 Widgets\Dialog.lua
 Widgets\Gallery.lua
+
+# Options window (declared by every part), its page in the game's options, and the launcher
+Settings\Registry.lua
+Settings\Panel.lua
+Settings\General.lua
+Settings\Profiles.lua
+Settings\Bridge.lua
+Launcher\Launcher.lua
 
 # Hub (was ForeverHub): bags, chat, errors, mover, glow and comforts
 Hub\Core.lua
@@ -89,7 +97,6 @@ Hub\Mail.lua
 Hub\BagExtras.lua
 Hub\ItemSlots.lua
 Hub\Reminders.lua
-Hub\Minimap.lua
 Hub\Options.lua
 
 # Map (was ForeverMap): world map, minimap, pins and waypoints
@@ -139,8 +146,7 @@ Groups\UI\WhisperLog.lua
 Groups\UI\Filters.lua
 Groups\UI\Window.lua
 Groups\BlizzardTab.lua
-Groups\Minimap.lua
 Groups\Settings.lua
 
-# Last: publishes the options once every part added its pages
+# Last: publishes the options page to the game's list, once every part has logged in
 Core\Finish.lua

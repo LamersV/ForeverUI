@@ -488,6 +488,8 @@ Só os valores mudados aqui ficam guardados em `db.cvars` e são aplicados de no
 
 ## Lançadores (minimapa, compartimento, atalho)
 
+Na fase 2 estes itens mudaram (janela de opções própria e um lançador só): ver "Mudanças da fase 2".
+
 | ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
 |---|---|---|---|---|---|
 | LAUNCH-01 | Botão do minimapa do Hub (besouro): esquerdo abre os erros, direito as opções | `Hub/Minimap.lua:77`, `Hub/Core.lua:540` | Clique no botão | Esquerdo → janela de erros; direito → opções | ⬜ |
@@ -577,6 +579,37 @@ Só os valores mudados aqui ficam guardados em `db.cvars` e são aplicados de no
 | F0-10 | Checagem de carga | Logar normalmente → nenhum aviso de "arquivos que não carregaram" | ⬜ |
 | F0-11 | Pontes não carregam depois da migração | Depois de logar todos, `/foui migrate` → tudo "trazido"; apagar as 3 pastas não muda nada | ⬜ |
 
+## Mudanças da fase 2 (o que testar além das linhas acima)
+
+As opções saíram do painel do jogo para uma janela própria, e os três lançadores viraram um só. Os itens LAUNCH-01 a LAUNCH-18 acima descrevem o comportamento antigo; o que vale agora está aqui.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| F2-01 | Janela de opções própria (`/foui`) | `/foui` → janela "ForeverUI" com a navegação: Geral; Interface (Bolsas e banco, Vendedor/saque/correio, Personagem e missões, Chat, Dicas, Tela e brilho, Janelas e erros, Profissões); Jogo (Gráficos, Câmera e jogo); Mapa (Mapa-múndi, Minimapa); Grupo (Procurar grupo); ForeverUI (Perfis). Abrir cada página: nenhuma dá erro e os valores são os de antes | ⬜ |
+| F2-02 | Todas as opções antigas estão lá, com o mesmo efeito | Percorrer as seções de cada página comparando com as linhas BAG/VEND/CHAT/MAP/MINI/GRP acima; mudar algumas e ver o efeito na hora | ⬜ |
+| F2-03 | Busca em todas as páginas | Digitar "colunas" → resultados com a trilha ("Bolsas e banco › Aparência"); clicar → abre a página e a linha pisca em dourado. "camera" (sem acento) acha "Câmera". Texto sem resultado → "Nada encontrado". O X limpa e volta à página | ⬜ |
+| F2-04 | Dica de cada opção: descrição, aviso de recarregar e valor padrão | Mouse sobre uma opção → título, texto, "Vale depois de recarregar" em laranja (quando for o caso) e "Padrão: ..." | ⬜ |
+| F2-05 | Sub-opções cinza enquanto a opção de cima está desligada | Desligar "Mostrar a barra de XP" → as de baixo ficam cinza e sem clique | ⬜ |
+| F2-06 | Restaurar por seção | Mudar "Colunas das bolsas" → o "Restaurar" da seção acende → confirmar → volta ao padrão; seção já no padrão → botão apagado | ⬜ |
+| F2-07 | Recarregar inteligente | Ligar uma opção "(recarregar)", como Minimapa quadrado → faixa laranja no rodapé; voltar ao valor de antes → a faixa some | ⬜ |
+| F2-08 | Botão Recarregar funciona (botão seguro) | Com a faixa à mostra, clicar em Recarregar → a interface recarrega, sem aviso de "ação bloqueada". Mover a janela e clicar de novo → continua funcionando | ⬜ |
+| F2-09 | Em combate a página fica coberta | Abrir as opções em combate → janela abre, página coberta com "Em combate..."; a navegação e a busca funcionam; ao sair do combate a página libera. Recarregar em combate → aviso no chat | ⬜ |
+| F2-10 | Perfis: salvar, aplicar, apagar | Perfis → "Salvar as opções atuais..." → nome → aparece na lista com "N opções mudadas · data". Mudar algo, Aplicar o perfil → volta ao salvo. Apagar → some (opções em uso não mudam). Nome repetido → pergunta se substitui | ⬜ |
+| F2-11 | Exportar e importar | "Exportar as opções atuais" → código "FOUI1:..." selecionado, Ctrl+C. "Importar um código..." → colar → vira o perfil "Importado dd/mm hh:mm" (não aplica sozinho). Código quebrado → aviso | ⬜ |
+| F2-12 | Restaurar todas as opções | Perfis → "Restaurar todas as opções..." → confirmar → tudo no padrão; bolsas dos outros personagens, ouro, posições e marcadores continuam | ⬜ |
+| F2-13 | Página em Opções > AddOns | Opções > AddOns > ForeverUI → uma página só, com o botão "Abrir as opções" (fecha o painel do jogo e abre a janela); sem as subpáginas de antes | ⬜ |
+| F2-14 | Um botão no minimapa para tudo | Os botões antigos (besouro e procurar grupo) sumiram; um botão ForeverUI no lugar do besouro. Clique → procurar grupo; Shift+clique → opções; clique direito → menu (Procurar grupo, Erros, Opções, Brilho dos objetos, Lista de reabastecer, Esconder este botão); arrastar → move | ⬜ |
+| F2-15 | Contagens no botão | `/foui test` → número vermelho no alto; sussurro recebido no procurar grupo → número dourado embaixo; desligar "Mostrar sussurros não lidos" → o dourado some | ⬜ |
+| F2-16 | Minimapa quadrado | Com o minimapa quadrado, o botão fica no canto de cima à direita (onde ficava o besouro); o canto de baixo à esquerda ficou livre | ⬜ |
+| F2-17 | Esconder e mostrar o botão | Menu → "Esconder este botão" → some e o chat explica; Opções > Geral → "Mostrar o botão no minimapa" volta; `/foui minimap` alterna | ⬜ |
+| F2-18 | Menu de addons do jogo | Mesmos cliques do botão; dica com versão, erros e sussurros não lidos | ⬜ |
+| F2-19 | Tecla para as opções | Opções > Teclas de atalho > ForeverUI → "Abrir ou fechar as opções" (e a do procurar grupo, que continua) | ⬜ |
+| F2-20 | Página Geral | Mostra o botão do minimapa, as partes com estado (Ligado/Desligado) e "Abrir", os comandos, as teclas e os créditos dos dados do mapa | ⬜ |
+| F2-21 | Gráficos e Câmera | Cada valor com controle, "Padrão", o que o jogo guardou e a legenda de custo; "Aplicar valores sugeridos" atualiza a página | ⬜ |
+| F2-22 | Procurar grupo: mensagens por idioma | Trocar o idioma → as duas mensagens mostradas mudam; editar e apertar Enter ou clicar fora → salva; Esc → volta ao texto de antes | ⬜ |
+| F2-23 | Controles deslizantes aceitam número digitado | Digitar "80" na caixa do "Tamanho do minimapa" → 80%; "1,25" num valor com decimais → aceita a vírgula | ⬜ |
+| F2-24 | Barra de rolagem só quando precisa | Página curta (Dicas) → sem barra; página longa (Bolsas) → barra fina e neutra | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |
@@ -604,7 +637,7 @@ Só os valores mudados aqui ficam guardados em `db.cvars` e são aplicados de no
 | `/fh chattabs` | `/foui chattabs` | Diagnóstico |
 | `/fh cvars` · `/fh cvars reset` | `/foui cvars` · `/foui cvars reset` | |
 | `/fh taintlog` | `/foui taintlog` | Diagnóstico |
-| `/fh minimap` | `/foui minimap` | Botão do minimapa do Hub (não confundir com `/foui map minimapa`) |
+| `/fh minimap` | `/foui minimap` | Desde a fase 2: o botão único do ForeverUI (não confundir com `/foui map minimapa`) |
 | `/fh lista` · `/fh lista limpar` | `/foui lista` · `/foui lista limpar` | |
 | `/fh disableold` | (removido) | Ver "Removido de propósito" |
 | `/fmap` | `/foui map` | Opções do mapa |

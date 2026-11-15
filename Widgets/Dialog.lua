@@ -5,7 +5,8 @@
 		opts.title (optional), opts.text
 		opts.accept (text of the main button, default OKAY), opts.cancel (default CANCEL;
 		false: no cancel button), opts.onAccept(), opts.onCancel()
-		opts.input = true: a text field (opts.value, opts.placeholder); onAccept(text)
+		opts.input = true: a text field (opts.value, opts.placeholder, opts.maxLetters (255; 0: no
+		limit), opts.select: its text comes selected, ready for Ctrl+C); onAccept(text)
 		opts.danger = true: the main button says so in red (deleting something)
 
 	Our own frame, not the game's StaticPopup: those hang the client in the gamepad
@@ -73,11 +74,29 @@ local function Build()
 
 	-- Escape: the game closes the frames listed in UISpecialFrames (no keyboard capture of our
 	-- own: SetPropagateKeyboardInput is blocked in combat). Hidden any way = cancelled.
+	-- While the dialog is up, our other windows leave that list, so Escape closes only it.
 	tinsert(UISpecialFrames, "ForeverUIDialog")
+	local stepped = {}
+	overlay:SetScript("OnShow", function()
+		for index = #UISpecialFrames, 1, -1 do
+			local name = UISpecialFrames[index]
+			if name ~= "ForeverUIDialog" and type(name) == "string" and name:find("^ForeverUI") and _G[name] and _G[name]:IsShown() then
+				table.remove(UISpecialFrames, index)
+				stepped[#stepped + 1] = name
+			end
+		end
+	end)
 	overlay:SetScript("OnHide", function(self)
+		for _, name in ipairs(stepped) do tinsert(UISpecialFrames, name) end
+		wipe(stepped)
 		if self.opts then self:Finish(false) end
 	end)
 	return overlay
+end
+
+-- Closes the open dialog (as cancelled), if any.
+function UI.CloseConfirm()
+	if dialog and dialog:IsShown() then dialog:Hide() end
 end
 
 function UI.Confirm(opts)
@@ -101,6 +120,7 @@ function UI.Confirm(opts)
 	if opts.input then
 		dialog.input:ClearAllPoints()
 		dialog.input:SetPoint("TOPLEFT", T.space.lg, -y)
+		dialog.input:SetMaxLetters(opts.maxLetters or 255)
 		dialog.input:SetValue(opts.value or "", true)
 		dialog.input:SetPlaceholder(opts.placeholder)
 		y = y + T.size.control + T.space.md
@@ -124,7 +144,10 @@ function UI.Confirm(opts)
 	dialog.box:SetHeight(y + T.size.control + T.space.lg)
 
 	dialog:Show()
-	if opts.input then dialog.input:SetFocus() end
+	if opts.input then
+		dialog.input:SetFocus()
+		if opts.select then dialog.input:HighlightText() end
+	end
 	T.Play("open")
 	return dialog
 end

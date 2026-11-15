@@ -600,8 +600,7 @@ local BLIZZARD_NAMES = {
 	ExpansionLandingPageMinimapButton = true, GarrisonLandingPageMinimapButton = true,
 	AddonCompartmentFrame = true, MinimapBackdrop = true, MinimapCluster = true, HybridMinimap = true,
 	MinimapToggleButton = true, LFGMinimapFrame = true,
-	ForeverGroupsMinimapButton = true, -- the group finder stays in sight
-	ForeverHubMinimapButton = true, -- and so do the errors (top left corner)
+	ForeverUIMinimapButton = true, -- ForeverUI's own launcher stays in sight (top right corner)
 }
 
 local holder, handle -- holder: never shown; the addons' own minimap buttons wait there
@@ -1153,20 +1152,13 @@ local function PlaceCorners()
 		indicator:SetPoint("TOPLEFT", Minimap, "TOPLEFT", EDGE * ratio, -(EDGE + below) * ratio)
 		indicator:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
-	-- ForeverHub's errors in the top right corner
-	local hub = _G.ForeverHubMinimapButton
-	if hub then
-		local slot = Slot("hub", 1, 1)
-		Adopt(hub, slot, 1, true)
+	-- ForeverUI's launcher (Launcher/Launcher.lua) in the top right corner
+	local launcher = _G.ForeverUIMinimapButton
+	if launcher then
+		local slot = Slot("launcher", 1, 1)
+		Adopt(launcher, slot, 1, true)
 		-- paintedIcon: the addon's own painted art (thin margin of its own), not a game icon to crop
-		SquareButton(hub, slot, not hub.paintedIcon)
-	end
-	local groups = _G.ForeverGroupsMinimapButton
-	if groups then
-		local slot = Slot("groups", -1, -1)
-		Adopt(groups, slot, 1, true)
-		-- the game's eye leaves an empty margin: a thinner edge than the others' fills alike
-		SquareButton(groups, slot, false, not groups.paintedIcon and 1 or nil)
+		SquareButton(launcher, slot, not launcher.paintedIcon)
 	end
 	if handle then
 		handle:SetSize(slotSize, slotSize)

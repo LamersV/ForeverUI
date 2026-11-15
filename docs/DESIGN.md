@@ -120,12 +120,12 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.IconButton(pai, opts)` | `icon` (nome da arte ou arquivo; `atlas = true`), `size`, `iconSize`, `color`, `onClick` | |
 | `UI.Check(pai, opts)` | `label`, `value`, `onChange`, `width` | A linha inteira clica |
 | `UI.RadioGroup(pai, opts)` | `options = {{valor, texto}}`, `value`, `vertical`, `onChange` | |
-| `UI.Slider(pai, opts)` | `label`, `min`, `max`, `step`, `value`, `format`, `onChange` (ao arrastar), `onCommit` (ao soltar ou digitar), `wheel` | A caixa aceita qualquer número (vírgula ou ponto), limitado e arredondado ao passo |
+| `UI.Slider(pai, opts)` | `label`, `min`, `max`, `step`, `value`, `format`, `parse` (texto digitado → valor), `onChange` (ao arrastar), `onCommit` (ao soltar ou digitar), `wheel` | A caixa aceita qualquer número (vírgula ou ponto), limitado e arredondado ao passo |
 | `UI.Input(pai, opts)` / `UI.SearchBox` | `value`, `placeholder`, `numeric`, `maxLetters`, `onChange`, `onCommit`, `search` | Enter confirma; Esc volta ao texto de antes |
 | `UI.Dropdown(pai, opts)` | `options` (lista ou função), `value`, `placeholder`, `onChange`, `menu(root)` | O menu é o do jogo (teclado e controle funcionam), com a nossa caixa |
 | `UI.ColorSwatch(pai, opts)` | `label`, `color = {r,g,b,a}`, `hasAlpha`, `onChange` | Abre o seletor de cor do jogo; Cancelar volta a cor |
 | `UI.Tabs(pai, opts)` | `tabs = {{chave, texto}}`, `selected`, `onSelect` | `:Select(chave)` |
-| `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}`, `width`, `selected`, `onSelect` | Navegação lateral das janelas com seções |
+| `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}` ou `{heading = texto}`, `width`, `selected`, `onSelect` | Navegação lateral das janelas com seções; `heading` é um título cinza de grupo |
 | `UI.List(pai, opts)` | `rowHeight`, `build(row)`, `update(row, dado)`, `onClick`, `empty` | Linhas recicladas (ScrollBox do jogo); `:SetData(lista)`, `:Refresh()` |
 | `UI.ScrollArea(pai)` | | Conteúdo livre com rolagem; devolve a área e o conteúdo |
 | `UI.SkinScrollBar(barra)` | | A barra fina do jogo (`MinimalScrollBar`) com o nosso visual: trilho neutro, polegar cinza (ciano ao arrastar), setas em chevron. Lista e área com rolagem já usam |
@@ -133,9 +133,28 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.Separator`, `UI.Note`, `UI.Label` | | Linha, texto cinza com quebra, texto numa fonte do tema |
 | `UI.Card(pai, opts)` | `width`, `height`, `title` | `card.content` |
 | `UI.ProgressBar(pai, opts)` | `width`, `height`, `color`, `min`, `max`, `value` | |
-| `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input`, `danger` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas |
+| `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input` (`value`, `placeholder`, `maxLetters`, `select`), `danger` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas |
 | `UI.Stack(pai, x, y, espaço)` | | Empilha widgets: `:Add(w, espaço, recuo)`, `:Space(n)`, `:Height()` |
 | `UI.ShowTooltip`, `UI.AttachTooltip` | | Dica com título dourado e texto |
+
+## Opções declaradas (`Settings/`)
+
+Nenhuma página de opções é desenhada à mão: cada parte declara as suas e a janela desenha.
+
+```lua
+F.Settings:AddPage({key = "bags", title = L.PAGE_BAGS, icon = "...", group = "interface", order = 10,
+	domain = "hub", db = function() return ns.db end, defaults = ns.defaults}, function(P)
+	local module = P:Check{"modules.bags", L.ENABLE_BAGS, tip = L.MODULE_BAGS_DESC, reload = true}
+	P:Section(L.SEC_LOOK)
+	P:Slider{"bags.columns", L.OPT_BAG_COLUMNS, 6, 24, 1, half = true, parent = module, apply = Apply}
+end)
+```
+
+- O primeiro valor é o caminho no dado salvo; o segundo, o texto. `get`/`set` substituem o caminho quando o valor mora em outro lugar.
+- `parent` deixa a linha cinza enquanto a de cima estiver desligada (e recua a linha quando as duas estão na mesma seção).
+- `reload` liga o aviso de recarregar; `apply(valor)` roda a cada mudança; `live` faz o controle deslizante aplicar enquanto arrasta.
+- `half` põe duas por linha; `hidden()` esconde; `keywords` ajuda a busca; `percent` mostra 0..1 como 0..100%.
+- O padrão vem da tabela `defaults` da página, pelo mesmo caminho: é dele que saem o "Restaurar", a dica "Padrão: ..." e o que entra num perfil.
 
 ## Regras de uso
 

@@ -19,6 +19,7 @@ globals = {
 	"StaticPopupDialogs",
 	"BINDING_HEADER_FOREVERGROUPS", "BINDING_NAME_FOREVERGROUPS_TOGGLE", "ForeverGroups_Toggle",
 	"ForeverUI_OnCompartmentClick", "ForeverUI_OnCompartmentEnter", "ForeverUI_OnCompartmentLeave",
+	"BINDING_NAME_FOREVERUI_OPTIONS", "ForeverUI_ToggleOptions",
 	"ForeverUICharDB", "ForeverUIDB", "GetMinimapShape", "seterrorhandler", "SLASH_FOREVERMAPWAY1",
 	"SLASH_FOREVERUI1", "SLASH_FOREVERUI2", "SlashCmdList",
 }
@@ -30,7 +31,7 @@ read_globals = {
 	"BackpackTokenFrame", "BAGSLOT", "BANK", "BANK_CONTAINER", "BankButtonIDToInvSlotID", "BankFrame", "bit",
 	"BNET_CLIENT_WOW", "BNGetNumFriends", "BreakUpLargeNumbers", "BugGrabber",
 	"ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "BuyMerchantItem",
-	"C_AddOnProfiler", "C_AddOns", "C_AreaPoiInfo", "C_Bank", "C_BattleNet", "C_ChatInfo", "C_Container",
+	"C_AddOnProfiler", "C_AddOns", "C_EncodingUtil", "RegisterStateDriver", "ReloadUI", "C_AreaPoiInfo", "C_Bank", "C_BattleNet", "C_ChatInfo", "C_Container",
 	"C_CreatureInfo", "C_CurrencyInfo", "C_CVar", "C_DeathInfo", "C_FriendList", "C_GameRules", "C_GossipInfo",
 	"C_GuildInfo", "C_Item", "C_KeyBindings", "C_LFGList", "C_LFGListRoles", "C_Mail", "C_Map",
 	"C_MapExplorationInfo", "C_MerchantFrame", "C_Minimap", "C_NamePlate", "C_NewItems", "C_PartyInfo",

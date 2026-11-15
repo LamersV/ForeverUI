@@ -5,7 +5,8 @@
 		opts.tabs = {{key, text}, ...}, opts.selected, opts.onSelect(key)
 
 	UI.SideNav(parent, opts)   a column of rows (a window's sections); the chosen one is lit
-		opts.items = {{key, text, icon}, ...} (icon: a file or an atlas name, optional)
+		opts.items = {{key, text, icon}, ...} (icon: a file or an atlas name, optional);
+		             {heading = text} is a small grey title over the items that follow
 		opts.width (180), opts.selected, opts.onSelect(key)
 
 	Both: widget:Select(key, silent), widget:GetSelected().
@@ -103,46 +104,57 @@ function UI.SideNav(parent, opts)
 	local width = opts.width or 180
 	nav.fuiItems, nav.fuiOnSelect = {}, opts.onSelect
 	local height = T.size.row + 2
+	local y = 0
 
-	for index, info in ipairs(opts.items or {}) do
-		local item = CreateFrame("Button", nil, nav)
-		item.fuiKey = info[1]
-		item:SetSize(width, height)
-		item:SetPoint("TOPLEFT", 0, -(index - 1) * (height + 2))
-		Skin.Box(item, "row")
-		local bar = item:CreateTexture(nil, "OVERLAY")
-		bar:SetColorTexture(T.RGBA("accent"))
-		bar:SetPoint("TOPLEFT", 0, -5)
-		bar:SetPoint("BOTTOMLEFT", 0, 5)
-		bar:SetWidth(2)
-		item.fuiBar = bar
-		local x = T.space.md
-		if info[3] then
-			local icon = item:CreateTexture(nil, "ARTWORK")
-			icon:SetSize(T.size.icon, T.size.icon)
-			icon:SetPoint("LEFT", x, 0)
-			if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(info[3]) then
-				icon:SetAtlas(info[3])
-			else
-				icon:SetTexture(info[3])
+	for _, info in ipairs(opts.items or {}) do
+		if info.heading then
+			if y > 0 then y = y + T.space.sm end
+			local heading = UI.Label(nav, info.heading, "Small")
+			heading:SetPoint("TOPLEFT", T.space.md, -(y + 6))
+			heading:SetPoint("RIGHT", -T.space.sm, 0)
+			heading:SetJustifyH("LEFT")
+			y = y + 22
+		else
+			local item = CreateFrame("Button", nil, nav)
+			item.fuiKey = info[1]
+			item:SetSize(width, height)
+			item:SetPoint("TOPLEFT", 0, -y)
+			y = y + height + 2
+			Skin.Box(item, "row")
+			local bar = item:CreateTexture(nil, "OVERLAY")
+			bar:SetColorTexture(T.RGBA("accent"))
+			bar:SetPoint("TOPLEFT", 0, -5)
+			bar:SetPoint("BOTTOMLEFT", 0, 5)
+			bar:SetWidth(2)
+			item.fuiBar = bar
+			local x = T.space.md
+			if info[3] then
+				local icon = item:CreateTexture(nil, "ARTWORK")
+				icon:SetSize(T.size.icon, T.size.icon)
+				icon:SetPoint("LEFT", x, 0)
+				if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(info[3]) then
+					icon:SetAtlas(info[3])
+				else
+					icon:SetTexture(info[3])
+				end
+				item.fuiIcon = icon
+				x = x + T.size.icon + T.space.sm
 			end
-			item.fuiIcon = icon
-			x = x + T.size.icon + T.space.sm
+			local label = UI.Label(item, info[2], "Body")
+			label:SetPoint("LEFT", x, 0)
+			label:SetPoint("RIGHT", -T.space.sm, 0)
+			item.fuiLabel = label
+			item:SetScript("OnEnter", function(self) self.fuiHover = true; PaintItem(self) end)
+			item:SetScript("OnLeave", function(self) self.fuiHover = false; PaintItem(self) end)
+			item:SetScript("OnClick", function(self)
+				if nav.fuiSelected == self.fuiKey then return end
+				T.Play("tab")
+				nav:Select(self.fuiKey)
+			end)
+			nav.fuiItems[#nav.fuiItems + 1] = item
 		end
-		local label = UI.Label(item, info[2], "Body")
-		label:SetPoint("LEFT", x, 0)
-		label:SetPoint("RIGHT", -T.space.sm, 0)
-		item.fuiLabel = label
-		item:SetScript("OnEnter", function(self) self.fuiHover = true; PaintItem(self) end)
-		item:SetScript("OnLeave", function(self) self.fuiHover = false; PaintItem(self) end)
-		item:SetScript("OnClick", function(self)
-			if nav.fuiSelected == self.fuiKey then return end
-			T.Play("tab")
-			nav:Select(self.fuiKey)
-		end)
-		nav.fuiItems[#nav.fuiItems + 1] = item
 	end
-	nav:SetSize(width, math.max(1, #nav.fuiItems * (height + 2) - 2))
+	nav:SetSize(width, math.max(1, y - 2))
 
 	nav.Select, nav.GetSelected = NavSelect, function(self) return self.fuiSelected end
 	nav:Select(opts.selected or (opts.items and opts.items[1] and opts.items[1][1]), true)

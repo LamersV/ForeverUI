@@ -4,6 +4,7 @@
 	UI.Slider(parent, opts)
 		opts.label, opts.min (0), opts.max (100), opts.step (1), opts.value
 		opts.width (240), opts.format(value) -> text shown in the box (default: the number)
+		opts.parse(text) -> value typed in the box (default: the number; a "%" is ignored)
 		opts.onChange(value)   while dragging and on every accepted value
 		opts.onCommit(value)   when the player lets go of the thumb or types a value
 		opts.wheel             the mouse wheel moves it a step (off by default: the wheel
@@ -88,7 +89,12 @@ function UI.Slider(parent, opts)
 	local input = UI.Input(frame, {width = BOX_WIDTH, height = 20, font = "Number",
 		onCommit = function(text)
 			-- (a decimal comma is fine; the extra parentheses keep gsub's count out of tonumber)
-			local number = tonumber(((text or ""):gsub(",", ".")))
+			local number
+			if opts.parse then
+				number = opts.parse(text)
+			else
+				number = tonumber(((text or ""):gsub("%%", ""):gsub(",", ".")))
+			end
 			if number then
 				frame:SetValue(number)
 				Commit(frame)
