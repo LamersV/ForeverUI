@@ -46,42 +46,57 @@ local function Wheel(_, delta)
 	Minimap:SetZoom(zoom)
 end
 
--- A left click on the minimap pings where it was clicked. Past the game's widest zoom the
--- game would read the spot at its own zoom (nearer to you than where you clicked): the
--- click is sent scaled to ours.
-local function PingScaled(self)
+-- A click on the minimap pings where it was clicked. Past the game's widest zoom the game
+-- would read the spot at its own zoom (nearer to you than where you clicked): the click is
+-- sent scaled to ours.
+local function PingScaled()
+	if not Minimap.PingLocation then return end
 	local x, y = GetCursorPosition()
-	local scale = self:GetEffectiveScale()
-	local cx, cy = self:GetCenter()
+	local scale = Minimap:GetEffectiveScale()
+	local cx, cy = Minimap:GetCenter()
 	if not (cx and scale and scale > 0) then return end
 	local k = MiniMap.Diameter(0, false) / MiniMap.OUTDOOR[1]
-	pcall(self.PingLocation, self, (x / scale - cx) * k, (y / scale - cy) * k)
+	Minimap:PingLocation((x / scale - cx) * k, (y / scale - cy) * k)
+end
+
+-- Our own frame over the minimap (no script of the game's Minimap is set: its wheel and click
+-- stay the game's). It takes the wheel while our wheel option is on (its clicks pass through:
+-- no mouse), and past the game's widest zoom, where our minimap covers the game's (whose
+-- blips mean nothing at that scale), the clicks too: a ping where clicked, scaled to our zoom;
+-- the right button opens the tracking menu as the minimap's does.
+local catcher
+
+local function SyncCatcher()
+	if not catcher then return end
+	local clicks = MiniMap:IsZoomedOutMore() and true or false
+	if catcher.clicks ~= clicks then
+		catcher.clicks = clicks
+		catcher:EnableMouse(clicks)
+	end
+end
+
+local function CatcherUp(_, button)
+	if button == "RightButton" and ns.db.miniTracking and S.ShowTrackingMenu then
+		S.ShowTrackingMenu()
+		return
+	end
+	PingScaled()
 end
 
 function S.SetupZoom()
-	Minimap:EnableMouseWheel(true)
-	-- ours, also over the game's own wheel (on this client the minimap has one: the extra
-	-- zoom-out would never be reached); the game's again when the option is off
-	local gameWheel = Minimap:GetScript("OnMouseWheel")
-	Minimap:SetScript("OnMouseWheel", function(self, delta)
-		if ns.db.miniWheel then
-			Wheel(self, delta)
-		elseif gameWheel then
-			gameWheel(self, delta)
-		end
-	end)
-	local gameMouseUp = Minimap:GetScript("OnMouseUp")
-	if gameMouseUp and Minimap.PingLocation then
-		Minimap:SetScript("OnMouseUp", function(self, button, ...)
-			if button == "LeftButton" and MiniMap:IsZoomedOutMore() then
-				return PingScaled(self)
-			end
-			return gameMouseUp(self, button, ...)
-		end)
-	end
+	catcher = CreateFrame("Frame", nil, Minimap)
+	catcher:SetAllPoints(Minimap)
+	catcher:SetFrameLevel(Minimap:GetFrameLevel() + 1) -- (under our pins and the minimap's buttons)
+	catcher:EnableMouse(false)
+	catcher.clicks = false
+	catcher:EnableMouseWheel(ns.db.miniWheel and true or false) -- (the option asks for a reload)
+	catcher:SetScript("OnMouseWheel", Wheel)
+	catcher:SetScript("OnMouseUp", CatcherUp)
+	hooksecurefunc(MiniMap, "SetExtraOut", SyncCatcher)
 	-- any zoom (wheel, buttons, keys) goes back after the chosen time
 	hooksecurefunc(Minimap, "SetZoom", function(_, zoom)
 		if zoom ~= 0 then MiniMap.extraOut = 0 end -- (zoomed in by the game's keys or buttons)
+		SyncCatcher()
 		SyncZoomButtons(zoom)
 		local seconds = ns.db.miniZoomReset
 		if zoom ~= 0 and seconds > 0 then

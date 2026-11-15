@@ -164,7 +164,7 @@ local function PlaceBar()
 		clock = blizzard.clock,
 	}
 	for _, frame in pairs(replaced) do
-		frame.fmapReplaced = true -- never shown again by the hover option
+		ns.Own(frame).replaced = true -- never shown again by the hover option
 		frame:SetAlpha(0)
 		frame:EnableMouse(false)
 	end
@@ -175,8 +175,8 @@ local function PlaceBar()
 		zone:SetPoint("TOPLEFT", weatherHome, "TOPRIGHT", 4, 2)
 		zone:SetPoint("BOTTOMRIGHT", clock, "BOTTOMLEFT", -6, 0)
 		zone:SetFrameLevel(bar:GetFrameLevel() + 2)
-		if not zone.fmapFaded then
-			zone.fmapFaded = true
+		if not ns.Own(zone).faded then
+			ns.Own(zone).faded = true
 			S.FadeTextures(zone)
 			local text = MinimapZoneText or (zone.GetFontString and zone:GetFontString())
 			if text then

@@ -45,12 +45,12 @@ end
 
 -- Keeps a collected button out of sight; some addons later put it back on the minimap.
 local function Keep(button)
-	if button.fmapBusy then return end
-	button.fmapBusy = true
+	if ns.Own(button).busy then return end
+	ns.Own(button).busy = true
 	if button:GetParent() ~= holder then
 		button:SetParent(holder)
 	end
-	button.fmapBusy = nil
+	ns.Own(button).busy = nil
 end
 
 local function KeepSelf(self)
@@ -296,12 +296,12 @@ end
 
 -- Keeps an adopted button centered on its home, at its size, above the map.
 local function Fit(frame)
-	local home = frame.fmapHome
-	if frame.fmapFitting or not home then return end
-	frame.fmapFitting = true
+	local home = ns.Own(frame).home
+	if ns.Own(frame).fitting or not home then return end
+	ns.Own(frame).fitting = true
 	local parent, width = frame:GetParent(), frame:GetWidth()
 	if parent and width > 0 then
-		frame:SetScale(frame.fmapSize * home:GetWidth() * home:GetEffectiveScale() / (width * parent:GetEffectiveScale()))
+		frame:SetScale(ns.Own(frame).size * home:GetWidth() * home:GetEffectiveScale() / (width * parent:GetEffectiveScale()))
 	end
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", home, "CENTER")
@@ -311,7 +311,7 @@ local function Fit(frame)
 	end
 	frame:SetFrameStrata(home:GetFrameStrata())
 	frame:SetFrameLevel(home:GetFrameLevel() + 1)
-	frame.fmapFitting = nil
+	ns.Own(frame).fitting = nil
 end
 
 -- A button of the game or of an addon set on a home frame (a corner slot or a
@@ -319,9 +319,9 @@ end
 -- round: its round art is faded.
 function S.Adopt(frame, home, size, round)
 	if not frame then return end
-	frame.fmapHome, frame.fmapSize = home, size
-	if not frame.fmapAdopted then
-		frame.fmapAdopted = true
+	ns.Own(frame).home, ns.Own(frame).size = home, size
+	if not ns.Own(frame).adopted then
+		ns.Own(frame).adopted = true
 		if round then FadeRound(frame) end
 		pcall(frame.RegisterForDrag, frame) -- stays in its place
 		hooksecurefunc(frame, "SetPoint", Fit)
@@ -345,16 +345,16 @@ end
 local function SquareButton(button, slot, crop, inset)
 	slot:SetShown(button:IsShown())
 	-- again on each layout: the icon's edge depends on the button's scale
-	button.fmapIcon = button.fmapIcon or ButtonIconOf(button)
-	UniformLook(button, button.fmapIcon, crop, inset)
-	if button.fmapSquare then return end
-	button.fmapSquare = true
+	ns.Own(button).icon = ns.Own(button).icon or ButtonIconOf(button)
+	UniformLook(button, ns.Own(button).icon, crop, inset)
+	if ns.Own(button).square then return end
+	ns.Own(button).square = true
 	for _, region in ipairs({button:GetRegions()}) do
 		if region:GetObjectType() == "Texture" and region:GetDrawLayer() == "BACKGROUND" then
 			region:SetAlpha(0)
 		end
 	end
-	local icon = button.fmapIcon
+	local icon = ns.Own(button).icon
 	if crop and icon then
 		-- a pressed look that changes the crop is undone on release
 		button:HookScript("OnMouseUp", function() icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end)

@@ -173,7 +173,7 @@ end
 function S.UniformLook(button, icon, crop, inset)
 	if not icon then return end
 	-- an adopted button is scaled to its slot: the edge is given in the slot's units
-	local home = button.fmapHome
+	local home = ns.Own(button).home
 	inset = inset or ICON_INSET
 	if home and button:GetEffectiveScale() > 0 then
 		inset = inset * home:GetEffectiveScale() / button:GetEffectiveScale()
@@ -281,7 +281,7 @@ local hovering = false
 local function SetHover(shown)
 	hovering = shown
 	for _, frame in ipairs(hoverFrames) do
-		if not frame.fmapReplaced then
+		if not ns.Own(frame).replaced then
 			frame:SetAlpha(shown and 1 or 0)
 		end
 	end

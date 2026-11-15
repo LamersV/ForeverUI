@@ -15,6 +15,18 @@ ns.title = "|cff4fc3f7Forever|rMap"
 local issecretvalue = issecretvalue or function() return false end
 ns.issecret = issecretvalue
 
+-- What we keep about a frame that is not ours (the game's map pins and minimap buttons, other
+-- addons' minimap buttons): in this weak table, never a field written on the frame.
+local owned = setmetatable({}, {__mode = "k"})
+function ns.Own(frame)
+	local data = owned[frame]
+	if not data then
+		data = {}
+		owned[frame] = data
+	end
+	return data
+end
+
 -- Zooming and dragging our own map (OwnMap.lua; the game's map is not zoomed by us, MapZoom.lua).
 ns.ZOOM_STEP = 1.35 -- zoom of each wheel notch or button click
 ns.CENTER_ZOOM = 2 -- the center button zooms in this far when the map is whole

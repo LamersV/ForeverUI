@@ -49,10 +49,10 @@ local styled = setmetatable({}, {__mode = "k"}) -- pins showing our art
 -- The game's art of a pin: faded (each part's alpha kept to give it back) or given back.
 -- Fading again catches what the game showed since.
 local function FadeGame(pin, fade)
-	local alphas = pin.fmapAlphas
+	local alphas = ns.Own(pin).alphas
 	if not fade then
-		if not pin.fmapFaded then return end
-		pin.fmapFaded = false
+		if not ns.Own(pin).faded then return end
+		ns.Own(pin).faded = false
 		-- (only the parts still faded: the game may have set others itself since, on a reused pin)
 		for object, alpha in pairs(alphas) do
 			if object:GetAlpha() == 0 then object:SetAlpha(alpha) end
@@ -62,11 +62,11 @@ local function FadeGame(pin, fade)
 	end
 	if not alphas then
 		alphas = {}
-		pin.fmapAlphas = alphas
+		ns.Own(pin).alphas = alphas
 	end
-	pin.fmapFaded = true
+	ns.Own(pin).faded = true
 	local function Each(object)
-		if object == pin.fmapArt or object == pin.fmapRing then return end
+		if object == ns.Own(pin).art or object == ns.Own(pin).ring then return end
 		-- (the alpha it has now, each time it is faded again: the game may have changed it)
 		local alpha = object:GetAlpha()
 		if alpha ~= 0 then
@@ -101,22 +101,22 @@ local function Restyle(pin)
 	if not icon then
 		styled[pin] = nil
 		FadeGame(pin, false)
-		if pin.fmapArt then pin.fmapArt:Hide() end
+		if ns.Own(pin).art then ns.Own(pin).art:Hide() end
 		ns.ShowRing(pin, false)
 		return
 	end
-	if not pin.fmapArt then
-		pin.fmapArt = pin:CreateTexture(nil, "OVERLAY", nil, 7)
-		pin.fmapArt:SetPoint("CENTER")
+	if not ns.Own(pin).art then
+		ns.Own(pin).art = pin:CreateTexture(nil, "OVERLAY", nil, 7)
+		ns.Own(pin).art:SetPoint("CENTER")
 	end
 	styled[pin] = true
 	FadeGame(pin, true)
 	local side = Side(pin)
-	pin.fmapArt:SetSize(side, side)
-	pin.fmapArt:SetTexture(icon)
-	pin.fmapArt:Show()
-	ns.ShowRing(pin, selected or pin.fmapHover, side * ns.RING_SIZE)
-	if pin.fmapRing then pin.fmapRing:SetDrawLayer("OVERLAY", 6) end
+	ns.Own(pin).art:SetSize(side, side)
+	ns.Own(pin).art:SetTexture(icon)
+	ns.Own(pin).art:Show()
+	ns.ShowRing(pin, selected or ns.Own(pin).hover, side * ns.RING_SIZE)
+	if ns.Own(pin).ring then ns.Own(pin).ring:SetDrawLayer("OVERLAY", 6) end
 end
 
 -- The game restyles a pin on hover, selection and updates: ours follows.
@@ -125,8 +125,8 @@ end
 local RESTYLED_BY = {"UpdateButtonStyle", "Refresh", "RefreshVisuals", "OnAcquired", "SetStyle"}
 
 local function Watch(pin)
-	if pin.fmapWatched then return end
-	pin.fmapWatched = true
+	if ns.Own(pin).watched then return end
+	ns.Own(pin).watched = true
 	for _, method in ipairs(RESTYLED_BY) do
 		if type(pin[method]) == "function" then
 			hooksecurefunc(pin, method, Restyle)
@@ -134,11 +134,11 @@ local function Watch(pin)
 	end
 	pin:HookScript("OnSizeChanged", Restyle)
 	pin:HookScript("OnEnter", function(self)
-		self.fmapHover = true
+		ns.Own(self).hover = true
 		if styled[self] then Restyle(self) end
 	end)
 	pin:HookScript("OnLeave", function(self)
-		self.fmapHover = nil
+		ns.Own(self).hover = nil
 		if styled[self] then Restyle(self) end
 	end)
 end
@@ -163,11 +163,11 @@ end
 local function Resize()
 	if OwnMapOn() then return end
 	for pin in pairs(styled) do
-		if pin:IsShown() and pin.fmapArt then
+		if pin:IsShown() and ns.Own(pin).art then
 			local side = Side(pin)
-			pin.fmapArt:SetSize(side, side)
-			if pin.fmapRing and pin.fmapRing:IsShown() then
-				pin.fmapRing:SetSize(side * ns.RING_SIZE, side * ns.RING_SIZE)
+			ns.Own(pin).art:SetSize(side, side)
+			if ns.Own(pin).ring and ns.Own(pin).ring:IsShown() then
+				ns.Own(pin).ring:SetSize(side * ns.RING_SIZE, side * ns.RING_SIZE)
 			end
 		end
 	end

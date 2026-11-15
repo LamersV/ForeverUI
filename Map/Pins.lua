@@ -95,7 +95,7 @@ ns.RING_SIZE = 1.5 -- times the mark
 
 -- Shows or hides the selection ring of a frame (a pin), made on first use. size: its side.
 function ns.ShowRing(frame, shown, size)
-	local ring = frame.fmapRing
+	local ring = ns.Own(frame).ring
 	if not shown then
 		if ring then ring:Hide() end
 		return
@@ -104,7 +104,7 @@ function ns.ShowRing(frame, shown, size)
 		ring = ns.NoSnap(frame:CreateTexture(nil, "ARTWORK", nil, -1))
 		ring:SetTexture(ns.RING)
 		ring:SetPoint("CENTER")
-		frame.fmapRing = ring
+		ns.Own(frame).ring = ring
 	end
 	ring:SetSize(size, size)
 	ring:Show()
