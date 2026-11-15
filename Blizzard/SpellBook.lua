@@ -4,8 +4,8 @@
 	One window like ours: dark body, thin gold rim, a soft line under the title bar, our close
 	and maximize/minimize buttons; the parchment and the book's art go, the page title in our
 	heading font and gold, spell names in the theme's text colour and subtexts muted, the
-	spell icons in our boxes (as the action buttons), the skill-line tabs as our boxes with the
-	selected one in cyan, the search box like our inputs, the page arrows as our buttons.
+	spell icons in our boxes (as the action buttons), the skill-line tabs as one row of joined
+	boxes (Kit.TabBox, the game's pitch: neighbours share an edge) with the selected one in cyan, the search box like our inputs, the page arrows as our buttons.
 
 	What this client's code is (Blizzard_PlayerSpells, load on demand, with its Camelot files,
 	build 1.60.1.70938; not the classic SpellBookFrame / SpellButton1..12):
@@ -103,6 +103,7 @@ local PANEL_TOP, PANEL_BOTTOM = 72, 16
 local PANEL_LEFT, PANEL_RIGHT = 70, 20
 local CROP = Kit.CROP
 local PAGE_BUTTON = 24
+local TAB_W, TAB_SPACING = 44, 1 -- an icon tab (its 36 icon + 8) and the tab system's spacing
 local ROW_H = 22 -- the search box and the settings box
 local SETTINGS_W = 20
 -- The pages (the rows stay the game's: 60 high, 10 apart). The icon as large as its button
@@ -169,30 +170,38 @@ end
 
 --[[ Skill-line tabs ]]--
 
+-- One row of joined boxes (Kit.TabBox): a square the row's pitch wide (an icon tab is 44 wide,
+-- 32 high, the tab system lays them 1 apart), centred on the tab, neighbours sharing an edge; our
+-- copy of the icon in it (the game's is masked, set again on a pooled tab's Init, which then
+-- calls SetTabSelected: our copy follows there).
 local function PaintTab(tab)
-	local rim = parts[tab]
-	if not rim then return end
-	local selected = type(tab.IsSelected) == "function" and tab:IsSelected()
-	rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
+	local box = parts[tab]
+	if not box then return end
+	Kit.CopyIcon(box.icon, tab.Icon)
+	Kit.PaintTabBox(box, type(tab.IsSelected) == "function" and tab:IsSelected())
 end
 
-local function DressTab(tab)
+local function DressTab(tab, spacing)
 	if not IsFrame(tab) or parts[tab] then return end
 	local icon = tab.Icon
 	if not IsFrame(icon) then return end
 	Fade(tab.SquareBackground)
 	Fade(tab.SquareBackgroundActive)
 	Fade(tab.SquareBackgroundActiveGlow)
-	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
-	parts[tab] = Kit.IconBox(tab, icon) -- (a selected tab is disabled: no hover)
+	Fade(icon)
+	local width = tab:GetWidth()
+	if not (type(width) == "number" and width > 20) then width = TAB_W end
+	-- (a selected tab is disabled: no hover)
+	parts[tab] = Kit.TabBox(tab, math.floor(width + spacing + 0.5) + Kit.TAB_JOIN, nil, 0, 0, true)
 	if type(tab.SetTabSelected) == "function" then hooksecurefunc(tab, "SetTabSelected", PaintTab) end
 	PaintTab(tab)
 end
 
 local function DressTabs(system)
 	if type(system.tabs) ~= "table" then return end
+	local spacing = type(system.spacing) == "number" and system.spacing or TAB_SPACING
 	for _, tab in ipairs(system.tabs) do
-		if not parts[tab] then F.Call(DressTab, tab) end
+		if not parts[tab] then F.Call(DressTab, tab, spacing) end
 	end
 end
 

@@ -19,6 +19,9 @@
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
+		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (the row's
+		                                pitch + TAB_JOIN: neighbours share an edge); Kit.PaintTabBox(box,
+		                                selected); Kit.CopyIcon(ours, gameIcon) cropped evenly
 		Kit.ItemButton(button)          an item button's icon in our box, its rim in the item's quality colour
 		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
 		                                writing fields or scripts on the game's bar)
@@ -206,6 +209,63 @@ function Kit.IconBox(owner, region)
 	Around(Sliced(owner, "rim", "HIGHLIGHT", 0, "rimStrong"), region)
 	return rim
 end
+
+--[[ Tabs: a row or column of boxes, joined ]]--
+
+Kit.TAB_INSET = 3 -- our copy of a tab's icon inside its box (the rim's 1.5 and a little air)
+Kit.TAB_JOIN = 1 -- a box past the pitch: two neighbours overlap 1, one shared edge, no gap
+
+-- A tab's box (the tab itself stays the game's: its click area, size and place): our fill, rim
+-- (soft gold, Kit.PaintTabBox: cyan when selected) and a gold rim on hover (HIGHLIGHT), a square
+-- of size at point (default CENTER) of the tab, x, y from it. For boxes that touch, size is the
+-- row's pitch (the tab's width or height plus the game's gap between two tabs) + TAB_JOIN.
+-- withIcon: our own icon in it, TAB_INSET in (filled by Kit.CopyIcon). Returns {fill, rim, icon}.
+function Kit.TabBox(tab, size, point, x, y, withIcon)
+	point = point or "CENTER"
+	local fill = Sliced(tab, "fill", "BACKGROUND", -8, "control")
+	fill:SetSize(size, size)
+	fill:SetPoint(point, tab, point, x or 0, y or 0)
+	local rim = Sliced(tab, "rim", "BORDER", -8, "rimSoft")
+	rim:SetAllPoints(fill)
+	Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	local box = {fill = fill, rim = rim}
+	if withIcon then
+		local icon = tab:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(size - 2 * Kit.TAB_INSET, size - 2 * Kit.TAB_INSET)
+		icon:SetPoint("CENTER", fill)
+		box.icon = icon
+	end
+	return box
+end
+
+function Kit.PaintTabBox(box, selected)
+	if type(box) == "table" and box.rim then
+		box.rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
+	end
+end
+
+-- texture's coordinates cropped evenly by Kit.CROP of what they show now
+local function CropShown(texture)
+	local left, top, _, bottom, right = texture:GetTexCoord()
+	local dx, dy = (right - left) * Kit.CROP, (bottom - top) * Kit.CROP
+	texture:SetTexCoord(left + dx, right - dx, top + dy, bottom - dy)
+end
+
+-- The game's icon (atlas or file) on ours, cropped evenly (of the atlas' part, else of the whole
+-- file: the game's own zoom on its icon is not copied).
+function Kit.CopyIcon(ours, source)
+	if not (ours and IsFrame(source)) then return end
+	local atlas = source.GetAtlas and source:GetAtlas()
+	if atlas then
+		ours:SetAtlas(atlas)
+		CropShown(ours)
+	else
+		ours:SetTexture(source:GetTexture())
+		ours:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	end
+	if source.IsDesaturated then ours:SetDesaturated(source:IsDesaturated()) end
+end
+
 
 -- The rim in the colour the game gives the item's border (shown for a quality), else ours.
 local function PaintItem(button)
