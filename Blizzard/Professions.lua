@@ -801,9 +801,54 @@ local function DressSchematic(form)
 	end
 end
 
+-- The crafting page's "link to chat" button (LinkButton: a DropdownButton, XML-anchored to the
+-- rank bar's right end, 4 down; OnButtonStateChanged sets its Background / Icon atlases on
+-- every state): moved LINK_GAP right of our bar and centred on it, the game's art held out of
+-- sight, our square box (gold rim under the mouse) with our painted speech bubble (grey while
+-- disabled).
+local LINK_GAP, LINK_SIZE = 6, 22
+local function HoldHidden(region, alpha)
+	if alpha ~= 0 then region:SetAlpha(0) end
+end
+
+local function DressLinkButton(button, bar)
+	local rank = IsFrame(bar) and bar.Rank
+	if not (IsFrame(button) and IsFrame(rank)) or parts[button] then return end
+	for _, region in ipairs({button.Background, button.Icon}) do
+		if IsFrame(region) then
+			region:SetAlpha(0)
+			hooksecurefunc(region, "SetAlpha", HoldHidden)
+		end
+	end
+	if not InCombatLockdown() and not button:IsProtected() then
+		button:ClearAllPoints()
+		button:SetPoint("LEFT", rank, "RIGHT", LINK_GAP, 0)
+		button:SetSize(LINK_SIZE, LINK_SIZE)
+	end
+	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
+	fill:SetAllPoints(button)
+	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
+	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	local icon = button:CreateTexture(nil, "ARTWORK", nil, 7)
+	icon:SetTexture(F.media .. "Media\\Tabs\\guild_chat")
+	icon:SetPoint("TOPLEFT", fill, "TOPLEFT", 2, -2)
+	icon:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", -2, 2)
+	parts[button] = icon
+	local function Paint(self)
+		local enabled = self:IsEnabled()
+		icon:SetDesaturated(not enabled)
+		icon:SetVertexColor(1, 1, 1, enabled and 1 or 0.5)
+	end
+	Paint(button)
+	if type(button.OnButtonStateChanged) == "function" then
+		hooksecurefunc(button, "OnButtonStateChanged", function(self) F.Call(Paint, self) end)
+	end
+end
+
 local function DressCrafting(page)
 	FadeRegions(page) -- Camelot's background (the page's only texture of its own)
 	F.Call(DressBar, page.RankBar)
+	F.Call(DressLinkButton, page.LinkButton, page.RankBar)
 	F.Call(DressRecipeList, page.RecipeList)
 	F.Call(DressSchematic, page.SchematicForm)
 	F.Call(DressThreeSlice, page.CreateButton)
