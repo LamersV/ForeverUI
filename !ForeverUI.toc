@@ -58,6 +58,7 @@ Blizzard\ActionBars.lua
 Blizzard\TotemBar.lua
 Blizzard\StatusBars.lua
 Blizzard\HudBars.lua
+Blizzard\BagBar.lua
 Blizzard\CastBars.lua
 Blizzard\Auras.lua
 Blizzard\Nameplates.lua

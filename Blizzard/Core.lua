@@ -50,6 +50,7 @@ Skins.defaults = {
 	tracker = true, -- the quest / objective tracker in our look (Blizzard/ObjectiveTracker.lua)
 	nameplates = true, -- the nameplates over units in our look (Blizzard/Nameplates.lua)
 	bagbar = true, -- the bag buttons next to the micro menu in our look (Blizzard/HudBars.lua)
+	bagcompact = true, -- only the backpack, with our icon, gauge and key ring (Blizzard/BagBar.lua, live)
 	micromenu = true, -- the micro menu buttons in our look (Blizzard/HudBars.lua)
 	vehicleleave = true, -- the taxi / vehicle leave button in our look (Blizzard/VehicleLeave.lua)
 	spellbook = true, -- the spellbook window in our look (Blizzard/SpellBook.lua)
@@ -104,7 +105,7 @@ end)
 --[[ Options: Interface > The game's look ]]--
 
 -- The buttons' opacity acts only on a skin dressed since login and still on.
-local BUTTON_SKINS = {"actionbars", "bagbar", "micromenu", "vehicleleave"}
+local BUTTON_SKINS = {"actionbars", "bagbar", "bagcompact", "micromenu", "vehicleleave"}
 local function ButtonAlphaOff()
 	local db = Skins:DB()
 	for _, key in ipairs(BUTTON_SKINS) do
@@ -185,6 +186,13 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		if Skins.modules.bagbar then
 			P:Check{"bagbar", L.OPT_SKIN_BAGBAR, tip = L.OPT_SKIN_BAGBAR_TIP, reload = true}
 		end
+		if Skins.modules.bagcompact then
+			-- live both ways: the module dresses the backpack the first time it is turned on
+			P:Check{"bagcompact", L.OPT_SKIN_BAGCOMPACT, tip = L.OPT_SKIN_BAGCOMPACT_TIP, apply = function()
+				Skins.applied.bagcompact = true
+				Skins:Refresh("bagcompact")
+			end}
+		end
 		if Skins.modules.micromenu then
 			P:Check{"micromenu", L.OPT_SKIN_MICROMENU, tip = L.OPT_SKIN_MICROMENU_TIP, reload = true}
 		end
@@ -211,6 +219,7 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 			tip = L.OPT_SKIN_BUTTON_ALPHA_TIP, disabled = ButtonAlphaOff, apply = function()
 				Skins:Refresh("actionbars")
 				Skins:Refresh("bagbar")
+				Skins:Refresh("bagcompact")
 				Skins:Refresh("micromenu")
 				Skins:Refresh("vehicleleave")
 			end}
