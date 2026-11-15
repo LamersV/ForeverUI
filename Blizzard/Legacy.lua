@@ -4,8 +4,8 @@
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our title font and close button; the shield portrait as a medallion in the top left corner
 	(our dark disc and gold ring, a copy of the game's shield in it); the side tabs as one column
-	of bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; a copy of
-	their icons), the same as Blizzard/GroupFinder.lua and Blizzard/Professions.lua.
+	of bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; our painted
+	icons), the same as Blizzard/GroupFinder.lua and Blizzard/Professions.lua.
 	  * the progress track ("Trilha de progresso"): the crown / shield emblem and its points
 	    stay the game's art (on our body: the page's background goes), the label in our font;
 	    the progress bar as our bars (Blizzard/StatusBars.lua: a dark track with a neutral rim,
@@ -226,6 +226,14 @@ local function PaintTab(tab)
 	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
 end
 
+-- Our painted icon per tab (keys of LegacySystemFrame, Kit.SetTabIcon); a tab not listed keeps
+-- a copy of the game's.
+local TAB_ICONS = {
+	LegacyRewardTrackTab = "legacy_track",
+	LegacyChallengeTab = "legacy_challenges",
+	LegacyTreeTab = "legacy_tree",
+}
+
 local function DressTab(tab)
 	if not IsSideTab(tab) or parts[tab] then return end
 	Fade(tab.Background)
@@ -235,6 +243,9 @@ local function DressTab(tab)
 	Fade(tab.Icon)
 	-- (the tabs start at the window's right edge, where our body's rim is)
 	parts[tab] = Kit.SideTabBox(tab, 0, true)
+	for key, name in pairs(TAB_ICONS) do
+		if window[key] == tab then Kit.SetTabIcon(parts[tab], name) end
+	end
 	hooksecurefunc(tab, "SetChecked", PaintTab)
 	PaintTab(tab)
 end

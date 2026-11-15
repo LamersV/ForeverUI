@@ -5,7 +5,7 @@
 	our close and maximize / minimize buttons; the portrait (guild tabard or community avatar)
 	as a medallion in the top left corner (our dark disc under it, our gold ring over its edge);
 	the side tabs as one column of bookmarks on our body's right edge, glued together (Kit.SideTabBox;
-	the selected one cyan; a copy of their icons); the community list, the chat, the member list
+	the selected one cyan; our painted icons); the community list, the chat, the member list
 	and the guild info / news / benefits / play settings panes in our cards; the community list's
 	buttons as our row boxes (cyan when selected, a gold rim under the mouse), the member and news
 	rows with our gold hover band; the dropdowns, the buttons (invite, guild control, log...), the
@@ -88,6 +88,15 @@ local TITLE_H = 22 -- the title bar (the game's Bg starts 21 down, the community
 local PAD = 5 -- the guild info and news cards past their content (top and sides)
 local TAB_GAP = 2 -- between two bookmarks (the game chains its tabs 20 apart)
 local TAB_KEYS = {"ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab"}
+-- our painted icon per tab (keys of the window, Kit.SetTabIcon); a tab not listed keeps a copy
+-- of the game's
+local TAB_ICONS = {
+	ChatTab = "guild_chat",
+	RosterTab = "guild_roster",
+	GuildBenefitsTab = "guild_benefits",
+	GuildInfoTab = "guild_info",
+	GuildPreferredPlaySettingsTab = "guild_playstyle",
+}
 -- the portrait (60 x 60 at TOPLEFT -5, 8: its centre 25, -22) inside our dark disc and gold ring
 -- of MEDALLION px (dot.tga's disc is 26 of its 32 px, ring.tga's ring 25)
 local PORTRAIT_X, PORTRAIT_Y, MEDALLION = 25, -22, 60
@@ -261,10 +270,11 @@ local function Tabs()
 	return list
 end
 
--- Our copy of the tab's icon: its iconTexture (a key value of the XML), else the game's icon.
+-- Our copy of the tab's icon: its iconTexture (a key value of the XML), else the game's icon
+-- (not over our painted one).
 local function SyncTabIcon(tab)
 	local box = parts[tab]
-	if not (type(box) == "table" and box.icon) then return end
+	if not (type(box) == "table" and box.icon) or box.custom then return end
 	local file = tab.iconTexture
 	if type(file) == "string" or type(file) == "number" then
 		box.icon:SetTexture(file)
@@ -297,6 +307,9 @@ local function DressTab(tab)
 	Fade(tab:GetDisabledTexture())
 	-- (the tabs start at the window's right edge, where our body's rim is)
 	parts[tab] = Kit.SideTabBox(tab, 0, true)
+	for key, name in pairs(TAB_ICONS) do
+		if window[key] == tab then Kit.SetTabIcon(parts[tab], name) end
+	end
 	SyncTabIcon(tab)
 	hooksecurefunc(tab, "SetChecked", PaintTab)
 	-- (a click on the shown tab toggles its checked state without SetChecked)

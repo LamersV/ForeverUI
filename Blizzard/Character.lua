@@ -6,8 +6,8 @@
 	follows UpdateSize in both states), thin gold rim, the title centred over the whole window, a
 	line under it and one between the two panes, our close button; the side tabs as one column
 	of bookmarks on our body's right edge (Kit.SideTabBox: rounded outside, our body's rim their
-	inner side; the selected one in cyan, brighter and 2 further out; a copy of their icons
-	cropped evenly), the paper doll's sidebar tabs as
+	inner side; the selected one in cyan, brighter and 2 further out; our painted icons, the
+	character tab's the player's portrait), the paper doll's sidebar tabs as
 	one row of separate boxes, the item slots as our boxes with the rim in the
 	item's quality colour, the stats' section headers in our heading look and their rows in quiet stripes, the
 	list headers (+/-) like ours, the reputation and skill bars as our bars (dark rounded box,
@@ -218,13 +218,23 @@ end
 --[[ Side tabs ]]--
 
 -- Each tab's icon is the game's 50 x 50 Icon, 4 left of the tab's centre (Camelot), its size and
--- texture coordinates set again by every SetChecked, moved 1 on a press: our own copy instead,
+-- texture coordinates set again by every SetChecked, moved 1 on a press: our own icon instead,
 -- in our square bookmark (Kit.SideTabBox: the tab made as high, the column closes up), so
--- the column keeps the game's pitch (equal bookmarks, equal gaps).
+-- the column keeps the game's pitch (equal bookmarks, equal gaps). Our painted icon per tab
+-- (keys of ModeTabs, Kit.SetTabIcon); the character tab keeps the player's portrait, a tab not
+-- listed a copy of the game's.
+local TAB_ICONS = {
+	ReputationTab = "char_reputation",
+	SkillsTab = "char_skills",
+	PvPTab = "char_pvp",
+	CurrencyTab = "char_currency",
+	StatisticsTab = "char_statistics",
+}
+
 local function SyncModeTabIcon(tab)
 	local box = parts[tab]
 	local ours = box and box.icon
-	if not ours then return end
+	if not ours or box.custom then return end
 	if tab == window.ModeTabs.CharacterTab then
 		SetPortraitTexture(ours, "player") -- (as UpdateCharacterModeTabPortrait does to the game's)
 		ours:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
@@ -250,6 +260,9 @@ local function DressModeTab(tab)
 	Fade(icon)
 	-- (the tab starts at the window's right edge, our body EDGE past it)
 	parts[tab] = Kit.SideTabBox(tab, EDGE, true)
+	for key, name in pairs(TAB_ICONS) do
+		if window.ModeTabs[key] == tab then Kit.SetTabIcon(parts[tab], name) end
+	end
 	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", PaintModeTab) end
 	PaintModeTab(tab)
 end

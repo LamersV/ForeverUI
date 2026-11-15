@@ -4,7 +4,7 @@
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, the title centred over
 	the whole window in our title font and gold, a line under it, our close button; the side
 	tabs as one column of bookmarks on our body's right edge (Kit.SideTabBox, one pitch apart
-	less 1 px: Kit.SideTabHeight; the selected one cyan, a copy of their icons cropped evenly).
+	less 1 px: Kit.SideTabHeight; the selected one cyan, our painted icons, by profession).
 	  * the overview ("Professions") page: the two primary rows and three secondary cards
 	    (Cooking, Fishing, First Aid) as our cards (surface fill, neutral rim) with the
 	    profession's icon as a large faint watermark in the corner, the spell buttons' icons in
@@ -186,10 +186,40 @@ local function Tabs()
 	return list
 end
 
--- The game's Icon is masked and sized again by every SetChecked: our own copy instead.
+-- Our painted icon per profession, by its base skill line (tab.skillLine, set by
+-- RefreshRightTab from GetProfessionInfo: the tabs are reused as the professions change).
+local PROFESSION_ICONS = {
+	[171] = "prof_alchemy",
+	[164] = "prof_blacksmithing",
+	[333] = "prof_enchanting",
+	[202] = "prof_engineering",
+	[182] = "prof_herbalism",
+	[165] = "prof_leatherworking",
+	[186] = "prof_mining",
+	[393] = "prof_skinning",
+	[197] = "prof_tailoring",
+	[185] = "prof_cooking",
+	[129] = "prof_firstaid",
+	[356] = "prof_fishing",
+}
+
+-- The game's Icon is masked and sized again by every SetChecked: our own icon instead (the
+-- overview's and each known profession's painted one, Kit.SetTabIcon; else a copy of the game's).
 local function SyncTabIcon(tab)
 	local box = parts[tab]
-	if box and box.icon then Kit.CopyIcon(box.icon, tab.Icon) end
+	if not (box and box.icon) then return end
+	local name
+	if tab == window.ProfessionsOverviewTab then
+		name = "prof_overview"
+	else
+		name = PROFESSION_ICONS[tab.skillLine]
+	end
+	if name then
+		Kit.SetTabIcon(box, name)
+	else
+		Kit.ClearTabIcon(box)
+		Kit.CopyIcon(box.icon, tab.Icon)
+	end
 end
 
 local function PaintTab(tab)

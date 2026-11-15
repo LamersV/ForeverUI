@@ -97,13 +97,14 @@ local SQUARE = 24 -- our box on the page arrows (32 x 32)
 local PAGE = 4 -- the letter's page: past the scroll frame's edges
 local RADIO = 14 -- our round box under a radio (16 x 16)
 -- the tabs as side bookmarks (as the character window's): the first TAB_TOP under the window's
--- top right corner, each TAB_GAP under the one above, our icon in each (TAB_ICONS: the game's
--- letter icons until our painted ones), the name in a tooltip
+-- top right corner, each TAB_GAP under the one above, our painted icon in each (TAB_ICONS, by
+-- the tab's id: MailFrameTab1 the inbox, MailFrameTab2 send; Kit.SetTabIcon), the name in a
+-- tooltip
 local TAB_TOP, TAB_GAP = -36, 2
 -- the inbox's header (the band between the title line and the first letter, 70 down): how
 -- many letters, right of the medallion, centred in the band
 local COUNT_X, COUNT_Y = 60, -46
-local TAB_ICONS = {"Interface\\Icons\\INV_Letter_15", "Interface\\Icons\\INV_Scroll_03"}
+local TAB_ICONS = {"mail_inbox", "mail_send"}
 -- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
 -- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
 -- circle mask is 4 px narrower and sits MASK_SHIFT px above its centre: TOPLEFT 2, 0 /
@@ -317,11 +318,8 @@ local function DressTab(tab)
 		end
 	end
 	local box = Kit.SideTabBox(tab, 0, true)
-	local file = TAB_ICONS[tab:GetID()]
-	if file and box.icon then
-		box.icon:SetTexture(file)
-		box.icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
-	end
+	local name = TAB_ICONS[tab:GetID()]
+	if name then Kit.SetTabIcon(box, name) end
 	parts[tab] = box
 	-- (the selected tab is disabled: motion scripts only while enabled, as the game's own)
 	tab:HookScript("OnEnter", TabTooltip)

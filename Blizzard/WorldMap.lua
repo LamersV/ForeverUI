@@ -59,7 +59,7 @@
 	  * quest log toggle: a rail button (same size and margin as the rail), chevron
 	    pointing where the log goes, a tooltip
 	  * the log's side tabs: bookmarks on our body's right edge (Blizzard/Window.lua's
-	    Kit.SideTabBox, as the character window's), our copy of the icon; the art goes
+	    Kit.SideTabBox, as the character window's), our painted icon; the art goes
 
 	Moved (all non-protected children of WorldMapFrame / QuestMapFrame, nothing in them is
 	protected or anchored by protected frames; checked again before each move in combat):
@@ -733,8 +733,10 @@ end
 -- character window's) as bookmarks on our body's right edge (Blizzard/Window.lua's
 -- Kit.SideTabBox): the first tab's left is the map's right edge (QuestMapFrame at TOPRIGHT -3,
 -- the tab at its TOPRIGHT +3, -28), so the bookmark starts there. SetChecked (by SetDisplayMode)
--- swaps the icon's atlas and shows SelectedTexture: our copy and colour follow it.
+-- swaps the icon's atlas and shows SelectedTexture: our colour follows it. Our painted icon per
+-- tab (keys of QuestMapFrame, Kit.SetTabIcon); a tab not listed keeps a copy of the game's.
 local QUEST_TAB_EDGE = 0
+local QUEST_TAB_ICONS = {QuestsTab = "map_quests", EventsTab = "map_events", MapLegendTab = "map_legend"}
 
 local function PaintQuestTab(tab)
 	local Kit = F.SkinKit
@@ -754,6 +756,9 @@ local function DressQuestTab(tab)
 	FadeArt(tab) -- (Background, Icon, SelectedTexture, HighlightTexture; before ours exist)
 	Fade(tab.TabGlow, true) -- (its alpha is animated)
 	parts[tab] = Kit.SideTabBox(tab, QUEST_TAB_EDGE, true)
+	for key, name in pairs(QUEST_TAB_ICONS) do
+		if QuestMapFrame[key] == tab then Kit.SetTabIcon(parts[tab], name) end
+	end
 	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", OnQuestTabChecked) end
 	PaintQuestTab(tab)
 end

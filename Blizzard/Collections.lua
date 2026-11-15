@@ -4,8 +4,8 @@
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our close button; the portrait as a medallion in the top left corner (our dark disc and gold
 	ring around the game's round portrait, as Blizzard/GroupFinder.lua's eye); the side tabs as
-	one column of bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; a
-	copy of their icons). Each tab's content:
+	one column of bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; our
+	painted icons). Each tab's content:
 	  * mounts and pets: the list's rows in our boxes (cyan when selected, a red tint when the
 	    game marks one unusable, gold rim under the mouse), their icons in our box (pets: the
 	    rim in the quality colour), our scroll bar, the insets and the model panel as our cards,
@@ -350,6 +350,10 @@ local function PaintTab(tab)
 	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
 end
 
+-- Our painted icon per tab, by the tab's id (TABS_DATA's index: mounts, pets, toys, heirlooms,
+-- appearances; Kit.SetTabIcon); a tab not listed (warband scenes, 6) keeps a copy of the game's.
+local TAB_ICONS = {"coll_mounts", "coll_pets", "coll_toys", "coll_heirlooms", "coll_appearances"}
+
 local function DressTab(tab)
 	if not (IsFrame(tab) and IsFrame(tab.Icon) and IsFrame(tab.SelectedTexture)) or parts[tab] then return end
 	Fade(tab.Background)
@@ -359,6 +363,8 @@ local function DressTab(tab)
 	Fade(tab.Icon)
 	-- (the column starts at the window's right edge, where our body's rim is)
 	parts[tab] = Kit.SideTabBox(tab, 0, true)
+	local name = TAB_ICONS[tab:GetID()]
+	if name then Kit.SetTabIcon(parts[tab], name) end
 	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", PaintTab) end
 	PaintTab(tab)
 end

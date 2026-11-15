@@ -4,7 +4,7 @@
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title
 	and one over each tab's list, our close button; the side tabs as one column of bookmarks on
 	our body's right edge, glued together (Kit.SideTabBox at the column's pitch less 1; the
-	selected one cyan; a copy of their icons), ForeverGroups' tab too; the role check boxes in
+	selected one cyan; our painted icons), ForeverGroups' tab too; the role check boxes in
 	our boxes (the role art stays the game's), the category buttons with their art in our rounded
 	rim and a gold hover, the bottom buttons in our button boxes, the lists' rows in our boxes
 	(cyan when selected, gold rim under the mouse), our scroll bars. The LFG eye (the portrait
@@ -240,6 +240,17 @@ local function MeasureTabs()
 	end
 end
 
+-- Our painted icon per tab (Kit.SetTabIcon): the window's three (keys of LFGParentFrame) and
+-- ForeverGroups' (by its name); another addon's tab keeps a copy of the game's.
+local TAB_ICONS = {ListingTab = "lfg_listing", BrowsingTab = "lfg_browse", WhoListingTab = "lfg_who"}
+
+local function TabIcon(tab)
+	if tab == _G.ForeverGroupsBlizzardTab then return "lfg_groups" end
+	for key, name in pairs(TAB_ICONS) do
+		if window[key] == tab then return name end
+	end
+end
+
 local function DressTab(tab)
 	Fade(tab.Background)
 	Fade(tab.SelectedTexture) -- (SetShown by SetChecked: our rim follows it)
@@ -248,6 +259,8 @@ local function DressTab(tab)
 	Fade(tab.Icon)
 	-- (the tabs start at the window's right edge, where our body's rim is)
 	parts[tab] = Kit.SideTabBox(tab, 0, true, tabHeight)
+	local name = TabIcon(tab)
+	if name then Kit.SetTabIcon(parts[tab], name) end
 	hooksecurefunc(tab, "SetChecked", PaintTab)
 	PaintTab(tab)
 end

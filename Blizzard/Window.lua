@@ -341,6 +341,14 @@ function Kit.SetTabIcon(box, name)
 	return true
 end
 
+-- The mark dropped (a reused tab whose new content has no painted icon): Kit.CopyIcon copies
+-- the game's icon on it again.
+function Kit.ClearTabIcon(box)
+	if type(box) ~= "table" then return end
+	if box.icon then customIcons[box.icon] = nil end
+	box.custom = nil
+end
+
 function Kit.CopyIcon(ours, source)
 	if not (ours and IsFrame(source)) or customIcons[ours] then return end
 	local atlas = source.GetAtlas and source:GetAtlas()
