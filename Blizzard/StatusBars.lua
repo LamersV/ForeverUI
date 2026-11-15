@@ -37,7 +37,11 @@
 	    shows the rested tooltip
 	  * our cover takes no mouse: the bars' and the tick's tooltips work through it. The game's
 	    text is under it: ours shows its text all the time (hooksecurefunc on the
-	    font string's SetText / Show / Hide, and a light check twice a second while shown)
+	    font string's SetText / Show / Hide)
+	  * what we follow: each bar's Show / Hide (the bar shown), its StatusBar's values and fill
+	    atlas, the rested band's Show / Hide (its width follows by anchor), UPDATE_EXHAUSTION and
+	    PLAYER_UPDATE_RESTING (the rest state's colour); a light check every few seconds while
+	    shown stays as a safety net (the fill is painted again only when its colour changes)
 
 	Taint: our frames and textures are our own (kept in weak tables, no field written on the
 	game's frames); hooks are hooksecurefunc only (each StatusBar's SetValue, SetMinMaxValues
@@ -68,7 +72,7 @@ local GLOSS_ALPHA = 0.1 -- the highlight line along the fill's top
 local TICK_ALPHA = 0.10 -- the segment marks (white hairlines) when shown
 local RESTED_ALPHA = 0.3 -- the rested band past the fill
 local TRACK = {0.045, 0.048, 0.056} -- the track (opaque: it hides the game's art)
-local CHECK_EVERY = 0.5 -- seconds: the shown bar, its colour, the rested band and the text
+local CHECK_EVERY = 3 -- seconds: the safety net's check (everything is followed by hooks and events)
 local SEGMENTS = 20 -- when the game's count cannot be read (Camelot: STATUS_BAR_NUM_SEGMENTS)
 local TEXT_SIZE = 11
 local BODY_FONT = T.font.Body:GetFont()
@@ -145,9 +149,10 @@ local function BarColour(bar)
 	return COLOURS.power
 end
 
+local function Lift(c) return math.min(c + (1 - c) * TOP_LIFT, 1) end
+
 local function PaintFill(fill, colour)
 	local r, g, b = colour[1] * MUTE, colour[2] * MUTE, colour[3] * MUTE
-	local function Lift(c) return math.min(c + (1 - c) * TOP_LIFT, 1) end
 	local dim = 1 - BOTTOM_DIM
 	if fill.SetGradient and CreateColor then
 		fill:SetGradient("VERTICAL", CreateColor(r * dim, g * dim, b * dim, 1), CreateColor(Lift(r), Lift(g), Lift(b), 1))
@@ -233,13 +238,17 @@ local function SyncBand(cover)
 	end
 end
 
+local function Whole(n)
+	n = math.floor(n + 0.5)
+	return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
+end
+
 -- "value / needed" of the shown bar (from its StatusBar), or nil
 local function ValueText(bar)
 	local low, high = bar.StatusBar:GetMinMaxValues()
 	local value = bar.StatusBar:GetValue()
 	low, high, value = Number(low), Number(high), Number(value)
 	if not (low and high and value and high > low) then return end
-	local function Whole(n) return BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(n + 0.5)) or tostring(math.floor(n + 0.5)) end
 	return Whole(value - low) .. " / " .. Whole(high - low)
 end
 
@@ -262,7 +271,13 @@ end
 
 local function Refresh(cover)
 	cover.bar = ShownBar(cover.container)
-	if cover.bar then PaintFill(cover.fill, BarColour(cover.bar)) end
+	if cover.bar then
+		local colour = BarColour(cover.bar)
+		if colour ~= cover.colour then
+			cover.colour = colour
+			PaintFill(cover.fill, colour)
+		end
+	end
 	SizeFill(cover)
 	SyncBand(cover)
 	SyncText(cover)
@@ -292,6 +307,18 @@ local function HookBar(cover, bar)
 		hooksecurefunc(text, "SetText", OnText)
 		hooksecurefunc(text, "Show", OnText)
 		hooksecurefunc(text, "Hide", OnText)
+	end
+	-- the bar shown (SetShownBar: Hide / Show) and the rested band shown or not
+	local function Again() Refresh(cover) end
+	if type(bar.Show) == "function" then
+		hooksecurefunc(bar, "Show", Again)
+		hooksecurefunc(bar, "Hide", Again)
+	end
+	local band = bar.ExhaustionLevelFillBar
+	if type(band) == "table" and type(band.Show) == "function" then
+		hooksecurefunc(band, "Show", Again)
+		hooksecurefunc(band, "Hide", Again)
+		if type(band.SetShown) == "function" then hooksecurefunc(band, "SetShown", Again) end
 	end
 	-- the game's art out of sight past our rounded corners (no code sets this alpha)
 	if statusBar.Background then statusBar.Background:SetAlpha(0) end
@@ -364,8 +391,8 @@ local function Cover(container)
 			if type(bar) == "table" then F.Call(HookBar, cover, bar) end
 		end
 	end
-	-- (our own frames) a new size: the marks and the fill again; while shown, a light check
-	-- for what the game changed without a call we follow (the shown bar, the rest state, the band)
+	-- (our own frames) a new size: the marks and the fill again; while shown, a light check every
+	-- few seconds in case something changed without a call we follow
 	clip:SetScript("OnSizeChanged", function()
 		LayoutTicks(cover)
 		SizeFill(cover)
@@ -381,11 +408,18 @@ local function Cover(container)
 	Refresh(cover)
 end
 
+local function RefreshAll()
+	for _, cover in pairs(covers) do F.Call(Refresh, cover) end
+end
+
 local function DressAll()
 	local manager = _G.StatusTrackingBarManager
 	local list = manager and type(manager.barContainers) == "table" and manager.barContainers
 		or {_G.MainStatusTrackingBarContainer, _G.SecondaryStatusTrackingBarContainer}
 	for _, container in pairs(list) do F.Call(Cover, container) end
+	-- the rest state: the experience bar's colour and its rested band
+	F:RegisterEvent("UPDATE_EXHAUSTION", RefreshAll)
+	F:RegisterEvent("PLAYER_UPDATE_RESTING", RefreshAll)
 end
 
 
