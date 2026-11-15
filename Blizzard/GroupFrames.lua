@@ -3,9 +3,11 @@
 
 	Each member of the raid-style frames (party, raid groups, the flat raid list and their pets)
 	sits in our dark rounded box with the thin soft gold rim (a brighter gold rim under the mouse);
-	the health bar gets our flat fill (Blizzard/Nameplates.lua's BAR_TEXTURE, with the soft light
-	of our unit frames' bars) in the game's class / reaction colour, the power bar the same flat
-	fill; the game's light background is faded, our box is the dark behind both bars. The name
+	the health and power bars get our rounded fill (Kit.RoundFill: every bar's look, over the
+	game's fill held at alpha 0; placed out of combat, the game's fill is set in XML only) in the
+	game's class / reaction / power colour as CompactUnitFrame_UpdateHealthColor /
+	_UpdatePowerColor leave it (followed; a secret colour shows the game's fill); the game's light
+	background is faded, our box (the bars' dark track) is behind both bars. The name
 	and the status text (dead, offline, health) are in our font: no outline, full shadow, on the
 	pixel grid. The rim tells the state: cyan on your target (the game's selection highlight is
 	faded, its shown state read), the game's aggro colour while the member has aggro (the game's
@@ -61,7 +63,6 @@ local parts = setmetatable({}, {__mode = "k"}) -- a member frame (or a group / m
 local pending = setmetatable({}, {__mode = "k"}) -- members set up in combat, dressed after it
 
 local OUT = 1 -- our box past the frame (the health bar is 1 px inside it: its corners clear the rim's)
-local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8" -- (Blizzard/Nameplates.lua's)
 local BODY_FONT = T.font.Body:GetFont()
 local NAME_SIZE = 10 -- when the game's size cannot be read (GameFontHighlightSmall)
 
@@ -105,11 +106,9 @@ local function Sharp(text, fallback)
 	T.SharpText(text, BODY_FONT, size)
 end
 
--- our flat fill on a status bar's own fill texture (the game sets it in XML only)
-local function Fill(bar)
-	if not (Usable(bar) and bar.GetStatusBarTexture) then return end
-	local fill = bar:GetStatusBarTexture()
-	if Usable(fill) then fill:SetTexture(BAR_TEXTURE) end
+-- our rounded fill in a bar's colour as the game left it (setters only: safe in combat)
+local function PaintFill(bar, round)
+	if round and Usable(bar) then Kit.PaintRoundFill(round, bar:GetStatusBarColor()) end
 end
 
 
@@ -137,11 +136,12 @@ end
 
 -- setters only (safe in combat): fills, the game's art faded, fonts, the rim
 local function Paint(frame)
-	if not parts[frame] then return end
-	Fill(frame.healthBar)
+	local refs = parts[frame]
+	if not refs then return end
+	PaintFill(frame.healthBar, refs.health)
 	local power = frame.powerBar
 	if Usable(power) then
-		Fill(power)
+		PaintFill(power, refs.power)
 		Fade(power.background)
 	end
 	Fade(frame.background)
@@ -164,20 +164,21 @@ local function Dress(frame)
 	if parts[frame] then return end
 	local healthBar = frame.healthBar
 	local refs = {}
-	local fill = Kit.Sliced(frame, "fill", "BACKGROUND", -8, "control")
+	local fill = Kit.Sliced(frame, "fill", "BACKGROUND", -8, "track")
 	refs.rim = Kit.Sliced(frame, "rim", "OVERLAY", 7, "rimSoft")
 	local hover = Kit.Sliced(frame, "rim", "HIGHLIGHT", 7, "rimStrong")
 	for _, texture in ipairs({fill, refs.rim, hover}) do
 		texture:SetPoint("TOPLEFT", frame, "TOPLEFT", -OUT, OUT)
 		texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", OUT, -OUT)
 	end
-	local barFill = healthBar:GetStatusBarTexture()
-	if Usable(barFill) then
-		-- (over the fill, under the heal predictions: BORDER 5)
-		local gloss = healthBar:CreateTexture(nil, "BORDER", nil, 1)
-		gloss:SetTexture(BAR_TEXTURE)
-		gloss:SetAllPoints(barFill)
-		gloss:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.22), CreateColor(1, 1, 1, 0.12))
+	-- our rounded fills over the game's (under the heal predictions: BORDER 5); anchored here,
+	-- out of combat: the game's fill texture is the XML's, never another
+	refs.health = Kit.RoundFill(healthBar, "BORDER", 1)
+	Kit.RoundFillOn(refs.health, healthBar:GetStatusBarTexture())
+	local power = frame.powerBar
+	if Usable(power) and power.GetStatusBarTexture then
+		refs.power = Kit.RoundFill(power, "BORDER", 1)
+		Kit.RoundFillOn(refs.power, power:GetStatusBarTexture())
 	end
 	-- the role icon: ours while the game shows a tank / healer / damage atlas (synced after
 	-- CompactUnitFrame_UpdateRoleIcon: the game sets it through the metatable, no hook on it)
@@ -225,6 +226,17 @@ end
 local function AfterRoleIcon(frame)
 	local refs = parts[frame]
 	if type(refs) == "table" and refs.role then F.Call(Kit.SyncIcon, frame.roleIcon) end
+end
+
+-- after CompactUnitFrame_UpdateHealthColor / _UpdatePowerColor(frame): our fills in the colour
+-- the game just set (repainted only when it changes)
+local function AfterHealthColor(frame)
+	local refs = parts[frame]
+	if type(refs) == "table" then PaintFill(frame.healthBar, refs.health) end
+end
+local function AfterPowerColor(frame)
+	local refs = parts[frame]
+	if type(refs) == "table" then PaintFill(frame.powerBar, refs.power) end
 end
 
 -- after CompactUnitFrame_UpdateSelectionHighlight / _UpdateAggroHighlight(frame)
@@ -288,6 +300,12 @@ local function Hook()
 	end
 	if type(_G.CompactUnitFrame_UpdateRoleIcon) == "function" then
 		hooksecurefunc("CompactUnitFrame_UpdateRoleIcon", AfterRoleIcon)
+	end
+	if type(_G.CompactUnitFrame_UpdateHealthColor) == "function" then
+		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", AfterHealthColor)
+	end
+	if type(_G.CompactUnitFrame_UpdatePowerColor) == "function" then
+		hooksecurefunc("CompactUnitFrame_UpdatePowerColor", AfterPowerColor)
 	end
 	DressExisting()
 end
