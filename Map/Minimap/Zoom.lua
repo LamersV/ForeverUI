@@ -110,6 +110,7 @@ function S.SetupZoom()
 	catcher.out = false
 	catcher:SetScript("OnMouseWheel", Wheel)
 	catcher:SetScript("OnMouseUp", CatcherUp)
+	S.catcher = catcher -- (OwnMinimap.lua: its quest areas' tooltip while this holds the mouse)
 	Minimap:HookScript("OnMouseWheel", AfterGameWheel)
 	hooksecurefunc(MiniMap, "SetExtraOut", SyncCatcher)
 	-- any zoom (wheel, buttons, keys) goes back after the chosen time

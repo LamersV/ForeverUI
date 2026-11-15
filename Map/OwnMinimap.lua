@@ -387,6 +387,53 @@ local function PlaceAreas(px, py, instance, perYard, facing)
 end
 
 
+-- The quest area under the cursor in the tooltip past the game's widest zoom: there our frame
+-- over the minimap (Minimap/Zoom.lua's catcher) holds the mouse, and the game's minimap shows
+-- its own tooltips only while it holds it. At the game's own zooms the game's tooltip is the one.
+local AREA_TIP_EVERY = 0.05
+local areaTipWait, areaTip = 0, false -- (ours is up)
+
+local function MouseFocus()
+	if GetMouseFoci then
+		local foci = GetMouseFoci()
+		return foci and foci[1]
+	end
+	return GetMouseFocus and GetMouseFocus()
+end
+
+local function UpdateAreaTooltip(elapsed)
+	areaTipWait = areaTipWait - (elapsed or 0)
+	if areaTipWait > 0 then return end
+	areaTipWait = AREA_TIP_EVERY
+	local catcher = ns.MinimapState and ns.MinimapState.catcher
+	local x, y
+	if areas and catcher and areas:IsShown() and MouseFocus() == catcher then
+		local cx, cy = GetCursorPosition()
+		local scale = areas:GetEffectiveScale()
+		local left, top = areas:GetLeft(), areas:GetTop()
+		local w, h = areas:GetWidth(), areas:GetHeight()
+		if scale and scale > 0 and left and top and w and h and w > 0 and h > 0 then
+			x, y = (cx / scale - left) / w, (top - cy / scale) / h
+			if x < 0 or x > 1 or y < 0 or y > 1 then x, y = nil, nil end
+		end
+	end
+	local shown = x and ns.QuestAreas:Tooltip(areas, catcher, x, y)
+	if shown then
+		areaTip = true
+	elseif areaTip then
+		areaTip = false
+		if catcher and GameTooltip:IsOwned(catcher) then GameTooltip:Hide() end
+	end
+end
+
+local function HideAreaTooltip()
+	if not areaTip then return end
+	areaTip = false
+	local catcher = ns.MinimapState and ns.MinimapState.catcher
+	if catcher and GameTooltip:IsOwned(catcher) then GameTooltip:Hide() end
+end
+
+
 --[[ What the game tracks ]]--
 
 -- The world position of the tracked quest: its spot on the map of your zone (or of the maps
@@ -453,9 +500,11 @@ local function OnUpdate(_, elapsed)
 		or (IsIndoors and IsIndoors()) or ns.Minimap:IsUnderground() or UnitIsGhost("player")
 		or (tracking and ns.db.ownMinimapTracking) then
 		Cover(false)
+		HideAreaTooltip()
 		return
 	end
 	Cover(true)
+	UpdateAreaTooltip(elapsed)
 	local facing = ns.Minimap:IsRotating() and playerFacing or 0
 	local width = Minimap:GetWidth()
 	if not (width and width > 0) then return end
@@ -549,7 +598,10 @@ local function Create()
 
 	view:SetScript("OnUpdate", OnUpdate)
 	view:SetScript("OnSizeChanged", function() last.x = nil end)
-	view:SetScript("OnHide", function() Cover(false) end)
+	view:SetScript("OnHide", function()
+		Cover(false)
+		HideAreaTooltip()
+	end)
 end
 
 function OwnMinimap:Apply()
