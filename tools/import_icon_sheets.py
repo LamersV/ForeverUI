@@ -119,6 +119,9 @@ SLOTS_B = folder("../Media/Slots", ["slot_neck", "slot_finger", "slot_trinket", 
 # the auction house window's tabs (temp/prompts/icons/54-auction-icons.md)
 AUCTION = folder("../Media/Tabs", ["auction_buy", "auction_sell", "auction_auctions"]) + [None] * 13
 
+# the spellbook's training tab (temp/prompts/icons/56-training-icon.md)
+TRAINING = folder("../Media/Tabs", ["spell_training"]) + [None] * 15
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -140,6 +143,7 @@ SHEETS = [
     ("novos/merchant-icons-sheet.png", 4, 4, MERCHANT),
     ("novos/auction-icons-sheet.png", 4, 4, AUCTION),
     ("novos/equipment-slots-sheet-b.png", 4, 4, SLOTS_B),
+    ("novos/training-icon-sheet.png", 4, 4, TRAINING),
     ("novos/quest-icons-sheet.png", 4, 4, QUESTS),
     ("novos/death-pins-sheet.png", 4, 4, DEATH),
 ]
