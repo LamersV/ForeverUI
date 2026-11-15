@@ -131,8 +131,9 @@ local ROW_H = 22 -- the search box
 -- 73 below the window's, our title line 25 below it): the tabs' and the search box's middle
 -- BAND_Y above the art's top (half way)
 local BAND_Y = 24
+local ROW_MARGIN = 12 -- the tabs (left) and the search row (right) in from the art's edges
 local SEARCH_GAP = 3 -- the game's search options button: LEFT 3 right of the search box's RIGHT
-local CURRENCY_MARGIN = 8 -- the unspent points inside the art's top right corner
+local CURRENCY_MARGIN = ROW_MARGIN -- the unspent points inside the art's top right corner
 -- talent nodes: our box NODE_OUTSET past the icon; the rank in our number font, in a small box
 local NODE_OUTSET = 1
 local SPEND_SIZE = 13
@@ -206,7 +207,7 @@ end
 -- moves once, out of combat, the tabs and their click areas with it.
 local function PlaceTabs(system)
 	system:ClearAllPoints()
-	system:SetPoint("LEFT", talents.ClassBackground, "TOPLEFT", -TAB_INSET, BAND_Y - TAB_Y)
+	system:SetPoint("LEFT", talents.ClassBackground, "TOPLEFT", ROW_MARGIN - TAB_INSET, BAND_Y - TAB_Y)
 end
 
 
@@ -322,7 +323,7 @@ local function PlaceSearch()
 	local width = options:GetWidth()
 	if type(width) ~= "number" or width <= 0 then return end
 	box:ClearAllPoints()
-	box:SetPoint("RIGHT", talents.ClassBackground, "TOPRIGHT", -(width + SEARCH_GAP), BAND_Y)
+	box:SetPoint("RIGHT", talents.ClassBackground, "TOPRIGHT", -(width + SEARCH_GAP + ROW_MARGIN), BAND_Y)
 end
 
 local function QueuePlaceSearch()
