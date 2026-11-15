@@ -18,7 +18,12 @@
 	  * the profession's rank bar as our bars are drawn (Kit.RoundFill: a dark track, a rounded
 	    cyan fill), the filter button and the train button in our boxes, the player's money (or
 	    the pet's training points) on a dark box
-	What everything does stays the game's.
+	  * ours: a Train all button left of Train, the total cost of what can be learned now on it
+	    (red when the money is short; then the cheapest are learned while it lasts). It leaves out
+	    what the game confirms first (a new profession or a profession rank: those stay with
+	    Train) and the pet trainer (training points). It calls BuyTrainerService for each, from
+	    the last index down. A skill that opens only after the one before needs a second click
+	What everything else does stays the game's.
 
 	What this client's code is (Blizzard_TrainerUI, load on demand; Mainline/Blizzard_TrainerUI.xml
 	/ .lua and the Camelot override Blizzard_TrainerUI_Camelot.lua, which turns categories on for
@@ -68,12 +73,29 @@ local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.Fad
 
 F.AddStrings({
 	OPT_SKIN_TRAINER = "Trainer window in ForeverUI's look",
-	OPT_SKIN_TRAINER_TIP = "The class, profession and pet trainers' window like ForeverUI's windows: dark body, each skill in our row with its icon in our box, the selected one in cyan, our bars, buttons and scroll bar.",
+	OPT_SKIN_TRAINER_TIP = "The class, profession and pet trainers' window like ForeverUI's windows: dark body, each skill in our row with its icon in our box, the selected one in cyan, our bars, buttons and scroll bar. Adds a Train all button with the total cost.",
+	TRAIN_ALL = "Train all",
+	TRAIN_ALL_SHORT = "All",
+	TRAIN_ALL_TIP = "Learn everything this trainer can teach you now.",
+	TRAIN_ALL_COUNT = "%d to learn",
+	TRAIN_ALL_TOTAL = "Total",
+	TRAIN_ALL_POOR = "Not enough money for all: the cheapest are learned until it runs out.",
+	TRAIN_ALL_SKIPPED = "A new profession or profession rank is left out: learn it with Train (the game asks first).",
+	TRAIN_ALL_MORE = "Some skills open only after the one before: click again afterwards.",
 }, {
 	OPT_SKIN_TRAINER = "Janela do treinador no visual do ForeverUI",
-	OPT_SKIN_TRAINER_TIP = "A janela dos treinadores de classe, de profissão e de ajudante como as janelas do ForeverUI: fundo escuro, cada habilidade na nossa linha com o ícone na nossa caixa, a selecionada em ciano, nossas barras, botões e barra de rolagem.",
+	OPT_SKIN_TRAINER_TIP = "A janela dos treinadores de classe, de profissão e de ajudante como as janelas do ForeverUI: fundo escuro, cada habilidade na nossa linha com o ícone na nossa caixa, a selecionada em ciano, nossas barras, botões e barra de rolagem. Acrescenta um botão Treinar tudo com o custo total.",
+	TRAIN_ALL = "Treinar tudo",
+	TRAIN_ALL_SHORT = "Tudo",
+	TRAIN_ALL_TIP = "Aprende tudo o que este treinador pode ensinar agora.",
+	TRAIN_ALL_COUNT = "%d para aprender",
+	TRAIN_ALL_TOTAL = "Total",
+	TRAIN_ALL_POOR = "O dinheiro não basta para tudo: aprende dos mais baratos até acabar.",
+	TRAIN_ALL_SKIPPED = "Profissão nova ou patente de profissão fica de fora: aprenda pelo Treinar (o jogo pergunta antes).",
+	TRAIN_ALL_MORE = "Algumas habilidades só abrem depois da anterior: clique de novo em seguida.",
 })
 
+local L = F.L
 local Trainer = {}
 local parts = Kit.parts
 local window -- ClassTrainerFrame
@@ -89,7 +111,7 @@ local BAR_OUT = 1 -- the rank bar's track past the bar
 -- money border (148 x 34 at BOTTOMLEFT 5, -9), its right edge 161 in and its middle 14 up
 local MONEY_LEFT, MONEY_RIGHT, MONEY_Y, MONEY_H = 6, 166, 14, 20
 local COLLAPSE_X = -14 -- our +/- glyph from the header's right edge (the game's icon: RIGHT -10)
-local WIDTH, HEIGHT = 400, 560 -- the window (the game's: 338 x 424)
+local WIDTH, HEIGHT = 440, 560 -- the window (the game's: 338 x 424; room for Train all)
 -- the list's bottom right corner from its inset's (the game's 302 px list ends 21 in from the
 -- inset's right edge, its scroll bar in that gap, and 3 above its bottom)
 local LIST_RIGHT, LIST_BOTTOM = -21, 3
@@ -183,7 +205,9 @@ end
 
 -- after ClassTrainerFrame_Update: the list's bottom right on its inset's (the update gave it a
 -- fixed height and width), the bottom card with the bottom inset (shown with the rank row)
+local PaintAllAfterUpdate -- (Train all's painter, set in Setup: the update changes what can be learned)
 local function AfterUpdate()
+	if PaintAllAfterUpdate then F.Call(PaintAllAfterUpdate) end
 	local bottom = window.bottomInset
 	local split = IsFrame(bottom) and bottom:IsShown() and true or false
 	ShowCard(cards.bottom, split)
@@ -296,6 +320,123 @@ local function AfterInitCategory(button, node)
 end
 
 
+--[[ Train all: every service the trainer can teach now, the total cost on the button ]]--
+
+local ALL_H, ALL_PAD, ALL_GAP = 22, 10, 6 -- our button: as high as Train, its text's padding, left of Train
+local ALL_ROOM = 6 -- kept clear right of the money's box
+local allButton -- ours
+
+-- The services to learn now (the list as the game filters it) and their total cost. Those the
+-- game confirms first (a new profession or a profession rank: GetTrainerServiceCost's second
+-- value) are left out, as is the pet trainer (its costs are training points).
+local function Learnable()
+	local list, total, skipped = {}, 0, false
+	if not (GetNumTrainerServices and GetTrainerServiceInfo and GetTrainerServiceCost) then return list, total, skipped end
+	local trainer = C_Trainer
+	if trainer and trainer.GetTrainerType and Enum.TrainerType and trainer.GetTrainerType() == Enum.TrainerType.Pet then
+		return list, total, skipped
+	end
+	for index = 1, GetNumTrainerServices() or 0 do
+		local _, kind = GetTrainerServiceInfo(index)
+		if kind == "available" then
+			local cost, isProfession = GetTrainerServiceCost(index)
+			if isProfession then
+				skipped = true
+			elseif type(cost) == "number" then
+				list[#list + 1] = {index = index, cost = cost}
+				total = total + cost
+			end
+		end
+	end
+	return list, total, skipped
+end
+
+local function Coins(amount)
+	if amount <= 0 then return "" end
+	local text = _G.GetCoinTextureString and _G.GetCoinTextureString(amount)
+	return text or tostring(amount)
+end
+
+-- The button's text (the total in coins after the name; the short name when it does not fit
+-- beside the money's box) and state (off with nothing to learn; red when the money is short).
+local function PaintAll()
+	if not allButton then return end
+	local list, total = Learnable()
+	local train = window.TrainButton
+	local room = 0
+	if IsFrame(train) and train:GetLeft() and window:GetLeft() then
+		room = train:GetLeft() - ALL_GAP - (window:GetLeft() + MONEY_RIGHT + ALL_ROOM)
+	end
+	local coins = Coins(total)
+	local label = allButton.label
+	label:SetText(coins ~= "" and (L.TRAIN_ALL .. "  " .. coins) or L.TRAIN_ALL)
+	if room > 0 and label:GetStringWidth() + 2 * ALL_PAD > room then
+		label:SetText(coins ~= "" and (L.TRAIN_ALL_SHORT .. "  " .. coins) or L.TRAIN_ALL_SHORT)
+	end
+	allButton:SetWidth(label:GetStringWidth() + 2 * ALL_PAD)
+	local enabled = #list > 0
+	allButton:SetEnabled(enabled)
+	local short = enabled and total > (GetMoney() or 0)
+	label:SetTextColor(T.RGBA(not enabled and "textDisabled" or short and "danger" or "title"))
+end
+
+local function AllTooltip(button)
+	local list, total, skipped = Learnable()
+	GameTooltip:SetOwner(button, "ANCHOR_TOP")
+	GameTooltip:SetText(L.TRAIN_ALL)
+	GameTooltip:AddLine(L.TRAIN_ALL_TIP, 1, 1, 1, true)
+	if #list > 0 then
+		GameTooltip:AddDoubleLine(L.TRAIN_ALL_COUNT:format(#list), L.TRAIN_ALL_TOTAL .. ": " .. Coins(total),
+			0.8, 0.8, 0.8, 1, 1, 1)
+		if total > (GetMoney() or 0) then GameTooltip:AddLine(L.TRAIN_ALL_POOR, 1, 0.4, 0.4, true) end
+	end
+	if skipped then GameTooltip:AddLine(L.TRAIN_ALL_SKIPPED, 0.7, 0.7, 0.7, true) end
+	GameTooltip:AddLine(L.TRAIN_ALL_MORE, 0.7, 0.7, 0.7, true)
+	GameTooltip:Show()
+end
+
+-- Every service at once, the cheapest first while the money lasts; bought from the last index
+-- down, so a service learned (and dropped from a filtered list) moves none of those still to buy.
+local function TrainAll()
+	local list = Learnable()
+	if #list == 0 then return end
+	local money = GetMoney() or 0
+	table.sort(list, function(a, b) return a.cost < b.cost end)
+	local buy = {}
+	for _, service in ipairs(list) do
+		if service.cost <= money then
+			money = money - service.cost
+			buy[#buy + 1] = service.index
+		end
+	end
+	table.sort(buy, function(a, b) return a > b end)
+	for _, index in ipairs(buy) do BuyTrainerService(index) end
+end
+
+-- Our button left of Train (a frame of ours: our scripts on it), repainted after each update of
+-- the list (AfterUpdate), each change of money and each show.
+local function DressTrainAll()
+	local train = window.TrainButton
+	if allButton or not IsFrame(train) then return end
+	allButton = CreateFrame("Button", nil, window)
+	allButton:SetHeight(ALL_H)
+	allButton:SetPoint("RIGHT", train, "LEFT", -ALL_GAP, 0)
+	Kit.ButtonBox(allButton)
+	local label = allButton:CreateFontString(nil, "OVERLAY")
+	label:SetFontObject(T.font.Body)
+	label:SetPoint("CENTER")
+	allButton.label = label
+	allButton:SetMotionScriptsWhileDisabled(true)
+	allButton:SetScript("OnClick", function() F.Call(TrainAll) end)
+	allButton:SetScript("OnEnter", function(self) F.Call(AllTooltip, self) end)
+	allButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	allButton:RegisterEvent("PLAYER_MONEY")
+	allButton:SetScript("OnEvent", function() F.Call(PaintAll) end)
+	allButton:SetScript("OnShow", function() F.Call(PaintAll) end)
+	PaintAll()
+end
+
+
 --[[ Setup ]]--
 
 local function Setup()
@@ -326,6 +467,8 @@ local function Setup()
 			F.Call(AfterInitCategory, button, node)
 		end)
 	end
+	F.Call(DressTrainAll)
+	PaintAllAfterUpdate = PaintAll
 	hooksecurefunc("ClassTrainerFrame_Update", function() F.Call(AfterUpdate) end)
 	F.Call(AfterUpdate)
 	-- (this runs as the trainer's files load, before its first show: no row is filled yet; every
