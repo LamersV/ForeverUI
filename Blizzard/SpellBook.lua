@@ -4,8 +4,11 @@
 	One window like ours: dark body, thin gold rim, a soft line under the title bar, our close
 	and maximize/minimize buttons; the parchment and the book's art go, the page title in our
 	heading font and gold, spell names in the theme's text colour and subtexts muted, the
-	spell icons in our boxes (as the action buttons), the skill-line tabs as one row of joined
-	boxes (Kit.TabBox, the game's pitch: neighbours share an edge) with the selected one in cyan, the search box like our inputs, the page arrows as our buttons.
+	spell icons in our boxes (as the action buttons) with one soft gold band across the spell on
+	hover, the skill-line tabs as one row of separate boxes (Kit.TabBox, a small gap between two)
+	with the selected one in cyan, the search box like our inputs, the page arrows as our
+	buttons. The window hugs the content (no wide empty margin on the left) and a page holds 7
+	rows of spells under its title (the game's: 6).
 
 	What this client's code is (Blizzard_PlayerSpells, load on demand, with its Camelot files,
 	build 1.60.1.70938; not the classic SpellBookFrame / SpellButton1..12):
@@ -37,44 +40,71 @@
 	    TrainableShadow / TrainableBackplate
 	  * PagingControls (BOTTOMRIGHT -75, 40): PageText (font and colour set once at load),
 	    PrevPageButton / NextPageButton (32 x 32, file textures; UpdateControls enables them)
+	  * PlayerSpellsFrame's size: UpdateSize (from the book's OnShow and from SetMinimized) sets it
+	    to GetDesiredMinimized/MaximizedWidth (Camelot: 577 / 1154 for the book, the talents'
+	    width otherwise) and spellBookHeight (720). It is a UI panel (centerOrLeft, pushable,
+	    checkFit; setMinimizedFunc = SetMinimized, which hides it, resizes it and shows it again):
+	    the panel manager (FramePositionDelegate) reads its GetWidth to place it and the panels
+	    beside it and to fit its scale (UpdateScaleForFit). SpellBookFrame: BOTTOMLEFT 0, 4 of it,
+	    574 / 1148 x 702 (its SetMinimized and ApplyInputModeSizing set widths only; nothing sets
+	    its points again). The views: points from their templates only, heights never set again
+	    (ApplyInputModeSizing sets their width, 448)
+	  * a spell takes the mouse on its icon only: Button (OnEnter -> the spell's OnIconEnter:
+	    tooltip, IconHighlight shown, Backplate's alpha 1; OnIconLeave, OnIconMouseDown / Up set
+	    their alpha again); the spell's frame and texts have no mouse scripts
 
 	What is drawn: our body (Theme/Skin.lua's window) on a frame of ours behind the window, a
 	line under the title bar, a card under the tabs around the pages (from the tabs' left to
-	the settings box's right: the game's margins around the pages, 85 left and 41 right of a
-	one-page book, stay theirs, see below) and a line between the two pages (on frames of
-	ours inside the book and inside View2, so they go with them); our boxes, glyphs and lines
-	as textures on the game's buttons; hover in the HIGHLIGHT layer (the game shows it under
-	the mouse). Every game texture named above goes to alpha 0 (vertex alpha 0 where the game
-	sets its alpha); the spell icons are cropped and their mask taken off (square in our box).
-	The window pieces (body, title, title buttons, boxes) come from Blizzard/Window.lua.
+	the settings box's right) and a line between the two pages (on frames of ours inside the
+	book and inside View2, so they go with them); our boxes, glyphs and lines as textures on the
+	game's buttons; hover in the HIGHLIGHT layer (the game shows it under the mouse; a spell's
+	band is on its icon button, which alone takes the mouse, and spans the whole spell). Every
+	game texture named above goes to alpha 0 (vertex alpha 0 where the game sets its alpha; the
+	spell's Backplate and IconHighlight to 0 again after each of the game's hover calls); the
+	spell icons are cropped and their mask taken off (square in our box). The window pieces
+	(body, title, title buttons, boxes) come from Blizzard/Window.lua.
 
-	Taint: nothing written on the game's frames (our state lives in a weak table), no
-	SetScript / HookScript, nothing shown, hidden or sized of the game's (but a spell's
-	Button.Icon, a texture the game only gives a file, colour and desaturation: drawn as large
-	as its 40 button, the click area); hooks are
-	hooksecurefunc only (SpellBookItemMixin.OnLoad, each tab's SetTabSelected, the tab system's
-	AddTab, each spell's UpdateVisuals, the book's SetMinimized, the paging controls'
-	UpdateControls, the search box globals) and one EventRegistry callback. The first pass
-	waits for the end of combat. Moved: only two pieces no game code places again or reads the
-	position of: a header's Text (title on the content's left edge, just above our line) and the
-	PagingControls frame (its right edge on the content's).
+	Geometry (out of combat only; Setup waits for the end of combat): the book SHIFT left in the
+	window and the window SHIFT narrower while it shows the book (after every UpdateSize, from
+	the width the game just set; back to it on the talents' tab, after SetTab; a resize the
+	game does in combat is followed once combat ends, until then the window is the game's width
+	with the book still SHIFT left); the views a little higher (just under our tab boxes: less
+	gap between the tabs and the page title) and 60 taller (one more row per page). A size or
+	point is not a Lua value: the game's code reading it back (GetWidth, GetHeight, GetRight,
+	the panel manager placing the window) stays untainted, these frames keep no secure state,
+	and all of it happens out of combat (a protected child, as the assisted-combat spell button
+	may be, would only refuse it in combat). The book's frames keep their sizes, so the search box
+	(ResizeSearchBox: tab system's GetRight to the box's) is unchanged.
 
-	Spells per page (not ours to change): PagedCondensedVerticalGridContentFrameMixin splits the
-	spells into views once per data change, from what the game itself reads: each view's height
-	(520: viewFrame:GetHeight), the templates' heights (C_XMLUtil.GetTemplateInfo: spell 60, header
-	60), self.yPadding (10), self.spacerSize (20) and self.columnsPerRow (2, set again by
-	ApplyInputModeSizing on every show). One page (minimized) = 1 view: a header row + 6 rows of 2
-	= 12 spells. Writing any of those fields (or sizing the views) from here would taint the
-	split and ApplyLayout, and so the initFunc (SpellBookItemMixin:Init writes slotIndex /
-	spellBank) that runs in the same pass: the spell's OnClick / OnDragStart would then call
-	C_SpellBook.CastSpellBookItem / PickupSpellBookItem tainted (blocked, in and out of combat).
-	The spells are plain frames (no secure template), so their safety is only that path staying
-	the game's. Likewise the tab system is not moved: ResizeSearchBox reads its GetRight().
-	Nor the window scaled: PlayerSpellsFrame is a UI panel with checkFit (its registration),
-	so the panel manager (FramePositionDelegate, secure) sets its scale itself on every show
-	and position update (UpdateScaleForFit: SetScale(1) or a fit ratio), and places it and the
-	panels beside it from its width; a scale of ours would be undone, or fight that code, and
-	would change the rect of every view the split reads.
+	Taint: nothing written on the game's frames or tables (our state lives in a weak table), no
+	SetScript / HookScript, nothing shown or hidden of the game's; hooks are hooksecurefunc only
+	(SpellBookItemMixin.OnLoad, each spell's UpdateVisuals / OnIconEnter / OnIconLeave /
+	OnIconMouseDown / OnIconMouseUp, each tab's SetTabSelected, the tab system's AddTab, the
+	window's UpdateSize and SetTab, the book's SetMinimized, the paging controls'
+	UpdateControls, the search box globals) and one EventRegistry callback. Sized by us: a
+	spell's Button.Icon (a texture the game only gives a file, colour and desaturation: as
+	large as its 40 button, the click area), the views' height, the window's width (above).
+	Moved: the book and the views (above), a header's Text (title on the content's left edge,
+	just above our line) and the PagingControls frame (its right edge on the content's).
+
+	Spells per page: PagedCondensedVerticalGridContentFrameMixin splits the spells into views
+	once per data change (every show of the book: UpdateAllSpellData) from each view's height
+	(viewFrame:GetHeight: ours, 580), the templates' heights (C_XMLUtil.GetTemplateInfo: spell
+	60, header 60), self.yPadding (10), self.spacerSize (20) and self.columnsPerRow (2, set again
+	by ApplyInputModeSizing on every show). One page (minimized) = 1 view: a header row + 7 rows
+	of 2 = 14 spells. Only the height is ours: it is geometry, read back clean. The other inputs
+	are fields of the game's table: written from here, they would taint the split, ApplyLayout
+	and the initFunc (SpellBookItemMixin:Init writes slotIndex / spellBank) that run in the same
+	pass, and that pass also runs from SetMinimized, which the panel manager calls through
+	setMinimizedFunc inside its secure FramePositionDelegate: the taint would spread into the
+	UI panel code (placing every panel), not only into the book. A spell's OnClick would then
+	call C_SpellBook.CastSpellBookItem tainted (protected: blocked); OnDragStart's
+	C_SpellBook.PickupSpellBookItem is not protected (addons call it), so dragging a spell to the
+	action bars would still work. Not done for that spread: tighter rows (yPadding) or 3
+	columns (columnsPerRow) need those fields; more rows only need a taller view (and, past 7, a
+	taller window: the same UpdateSize hook could do it).
+	Nor the window scaled: the panel manager sets its scale itself on every show and position
+	update (UpdateScaleForFit: SetScale(1) or a fit ratio); a scale of ours would be undone.
 --]]
 
 local _, F = ...
@@ -96,14 +126,21 @@ local Shadowed = Kit.Shadowed
 
 -- The window's geometry on this client (see the header), from its top.
 local TITLE_H = 25 -- the title bar
--- Our content panel in the book (tabs 26..58 from its top, the pages from 95): from the tabs'
--- left (the game's TOPLEFT 70) to the settings box's right (TOPRIGHT -20), so the game's wide
--- margins around the pages read as the window's frame (the views stay where the game puts them)
-local PANEL_TOP, PANEL_BOTTOM = 72, 16
+-- Our content panel in the book (tabs 26..58 from its top, our tab boxes 22..62): from the tabs'
+-- left (the game's TOPLEFT 70) to the settings box's right (TOPRIGHT -20)
+local PANEL_TOP, PANEL_BOTTOM = 70, 16
 local PANEL_LEFT, PANEL_RIGHT = 70, 20
+-- The book moved SHIFT left in the window (its BOTTOMLEFT 0, BOOK_Y) and the window SHIFT
+-- narrower while it shows the book: the margin left of our panel as narrow as the one right of
+-- it (23: the window is 3 wider than the book, PANEL_RIGHT more)
+local SHIFT, BOOK_Y = PANEL_LEFT - PANEL_RIGHT - 3, 4
+-- The views (448 wide, 520 high at TOPLEFT 85, -45 / TOPRIGHT -50, -45 of the paged frame, 50
+-- below the book's top): VIEW_Y below the paged frame's top (just under our tab boxes) and
+-- VIEW_H high, so a page holds 7 rows of 2 under a header (the game's: 6): a row is the
+-- template's 60 + yPadding 10, a header row as much (C_XMLUtil.GetTemplateInfo, the game's)
+local VIEW1_X, VIEW2_X, VIEW_Y, VIEW_H = 85, -50, 12, 580
 local CROP = Kit.CROP
 local PAGE_BUTTON = 24
-local TAB_W, TAB_SPACING = 44, 1 -- an icon tab (its 36 icon + 8) and the tab system's spacing
 local ROW_H = 22 -- the search box and the settings box
 local SETTINGS_W = 20
 -- The pages (the rows stay the game's: 60 high, 10 apart). The icon as large as its button
@@ -114,7 +151,8 @@ local TITLE_SIZE = 18 -- a header's title (the game's SystemFont_Huge2 is much l
 local NAME_SIZE, SUBTEXT_SIZE = 14, 12 -- a spell's name; its rank and required level
 local HEADER_LINE_Y = 6 -- our line under a title, above the header's bottom (the spells start 10 below it)
 local TITLE_GAP = 8 -- from the title's bottom to that line
-local PAGING_Y = 40 -- the paging controls above the pages' bottom (the game's)
+local PAGING_Y = 28 -- the paging controls above the pages' bottom (the game's: 40)
+local BAND_PAD = 4 -- the hover band past our icon box, above and below it
 local PAGE_INSET = 4 -- our page box inside the game's 32-wide arrow button
 
 -- The window glyphs, 1-pixel segments {x, y, width, height} from the bottom left of 12 x 12.
@@ -168,12 +206,75 @@ local function DressBook()
 end
 
 
+--[[ Geometry: the book left, the window narrower, the pages taller ]]--
+
+-- Only geometry, out of combat: a size or point set from here is not a Lua value, so the game's
+-- code reading it back (GetWidth, GetHeight, GetRight, the panel manager) stays untainted.
+
+local gameWidth -- the width the game's UpdateSize last gave the window
+
+local function Near(a, b)
+	return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.5
+end
+
+-- The window SHIFT narrower while it shows the book (the talents keep the game's width). Only
+-- from the width the game gave it, or back to it: a width the game set some other way is left.
+local function Narrow()
+	if not gameWidth then return end
+	local width = window:GetWidth()
+	if book:IsShown() then
+		if Near(width, gameWidth) then window:SetWidth(gameWidth - SHIFT) end
+	elseif Near(width, gameWidth - SHIFT) then
+		window:SetWidth(gameWidth)
+	end
+end
+
+local function QueueNarrow()
+	F:RunOutOfCombat("ForeverUI.SpellBook.Narrow", function() F.Call(Narrow) end)
+end
+
+-- after the game's UpdateSize(self) (the book's OnShow, SetMinimized): the width it just set
+local function AfterUpdateSize(frame)
+	gameWidth = frame:GetWidth()
+	QueueNarrow()
+end
+
+local function PlaceBook()
+	book:ClearAllPoints()
+	book:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", -SHIFT, BOOK_Y)
+	local paged = book.PagedSpellsFrame
+	if not IsFrame(paged) then return end
+	for index, view in ipairs({paged.View1, paged.View2}) do
+		if IsFrame(view) then
+			view:ClearAllPoints()
+			if index == 1 then
+				view:SetPoint("TOPLEFT", paged, "TOPLEFT", VIEW1_X, -VIEW_Y)
+			else
+				view:SetPoint("TOPRIGHT", paged, "TOPRIGHT", VIEW2_X, -VIEW_Y)
+			end
+			view:SetHeight(VIEW_H)
+		end
+	end
+end
+
+local function Reshape()
+	PlaceBook()
+	if type(window.UpdateSize) == "function" then hooksecurefunc(window, "UpdateSize", AfterUpdateSize) end
+	-- the talents' tab (the book hidden): the game's width back
+	if type(window.SetTab) == "function" then hooksecurefunc(window, "SetTab", QueueNarrow) end
+	if book:IsShown() then
+		gameWidth = window:GetWidth()
+		Narrow()
+	end
+end
+
+
 --[[ Skill-line tabs ]]--
 
--- One row of joined boxes (Kit.TabBox): a square the row's pitch wide (an icon tab is 44 wide,
--- 32 high, the tab system lays them 1 apart), centred on the tab, neighbours sharing an edge; our
--- copy of the icon in it (the game's is masked, set again on a pooled tab's Init, which then
--- calls SetTabSelected: our copy follows there).
+-- One row of separate boxes (Kit.TabBox, Kit.TAB_SIZE: an icon tab is 44 wide, 32 high, the tab
+-- system lays them 1 apart, so two boxes keep a small gap), centred on the tab; our copy of the
+-- icon in it (the game's is masked, set again on a pooled tab's Init, which then calls
+-- SetTabSelected: our copy follows there).
 local function PaintTab(tab)
 	local box = parts[tab]
 	if not box then return end
@@ -181,7 +282,7 @@ local function PaintTab(tab)
 	Kit.PaintTabBox(box, type(tab.IsSelected) == "function" and tab:IsSelected())
 end
 
-local function DressTab(tab, spacing)
+local function DressTab(tab)
 	if not IsFrame(tab) or parts[tab] then return end
 	local icon = tab.Icon
 	if not IsFrame(icon) then return end
@@ -189,19 +290,16 @@ local function DressTab(tab, spacing)
 	Fade(tab.SquareBackgroundActive)
 	Fade(tab.SquareBackgroundActiveGlow)
 	Fade(icon)
-	local width = tab:GetWidth()
-	if not (type(width) == "number" and width > 20) then width = TAB_W end
 	-- (a selected tab is disabled: no hover)
-	parts[tab] = Kit.TabBox(tab, math.floor(width + spacing + 0.5) + Kit.TAB_JOIN, nil, 0, 0, true)
+	parts[tab] = Kit.TabBox(tab, nil, nil, 0, 0, true)
 	if type(tab.SetTabSelected) == "function" then hooksecurefunc(tab, "SetTabSelected", PaintTab) end
 	PaintTab(tab)
 end
 
 local function DressTabs(system)
 	if type(system.tabs) ~= "table" then return end
-	local spacing = type(system.spacing) == "number" and system.spacing or TAB_SPACING
 	for _, tab in ipairs(system.tabs) do
-		if not parts[tab] then F.Call(DressTab, tab, spacing) end
+		if not parts[tab] then F.Call(DressTab, tab) end
 	end
 end
 
@@ -299,18 +397,47 @@ local function AfterVisuals(item)
 	rim:SetVertexColor(T.RGBA(item.isUnlearned and "edge" or "rimSoft"))
 end
 
+-- the game's hover art (the smoky backplate behind the name, the icon's glow): its hover, press
+-- and leave set their alpha again, so after each of them they go back to 0
+local function Quiet(item)
+	Fade(item.Backplate, true)
+	local button = item.Button
+	if IsFrame(button) then Fade(button.IconHighlight, true) end
+end
+
+-- Our hover look for the whole spell, icon and text: a soft gold band with a faint gold rim.
+-- Only the icon (Button) takes the mouse in the game (the spell's frame has no mouse scripts),
+-- so the band is in the button's HIGHLIGHT layer (shown by the game while the mouse is on it)
+-- and spans the whole spell: from our icon box's edge to the spell's right.
+local function HoverBand(item, button)
+	local r, g, b = T.RGBA("rimStrong")
+	local band = button:CreateTexture(nil, "HIGHLIGHT", nil, -8)
+	band:SetColorTexture(1, 1, 1, 1)
+	band:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.14), CreateColor(r, g, b, 0.03))
+	-- (the button sits at the spell's LEFT: its centre on the spell's middle)
+	local half = ICON_SIZE / 2 + Kit.OUTSET + BAND_PAD
+	band:SetPoint("TOPLEFT", item, "LEFT", BOX_LEFT - BAND_PAD, half)
+	band:SetPoint("BOTTOMRIGHT", item, "RIGHT", 0, -half)
+	local rim = Sliced(button, "rim", "HIGHLIGHT", -7)
+	rim:SetVertexColor(r, g, b, 0.35)
+	rim:SetAllPoints(band)
+end
+
 local function DressItem(item)
 	local button = item.Button
 	local icon = IsFrame(button) and button.Icon
 	if not IsFrame(icon) then return end
-	-- the game's frame art and glows (its hover sets the backplate's and highlight's alpha)
+	-- the game's frame art and glows
 	Fade(button.Border)
 	Fade(button.BorderShadow)
 	Fade(button.BorderSheen, true)
 	Fade(button.TrainableShadow)
 	Fade(button.TrainableBackplate)
-	Fade(button.IconHighlight, true)
-	Fade(item.Backplate, true)
+	Quiet(item)
+	for _, method in ipairs({"OnIconEnter", "OnIconLeave", "OnIconMouseDown", "OnIconMouseUp"}) do
+		if type(item[method]) == "function" then hooksecurefunc(item, method, Quiet) end
+	end
+	HoverBand(item, button)
 	-- the icon square in our box, as the action buttons, as large as the button (a texture the
 	-- game only gives a file, colour and desaturation: nothing reads its size; the layout reads
 	-- the template's height, the clicks are the button's)
@@ -445,6 +572,7 @@ local function Setup()
 	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
 	F.Call(DressTitleButtons)
 	F.Call(DressBook)
+	F.Call(Reshape)
 
 	local tabs = book.CategoryTabSystem
 	if IsFrame(tabs) then
