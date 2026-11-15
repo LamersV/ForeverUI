@@ -90,8 +90,46 @@ local function Progress(text)
 	end
 end
 
--- Kill objectives not yet done, from the quest log: {lowercase text, progress}.
+-- Kill objectives not yet done, from the quest log: {lowercase text, progress, lowercase
+-- creature name when the text has the game's own form, the text as written}.
 local kills = {}
+
+-- The game writes a kill objective as QUEST_MONSTERS_KILLED ("%s slain: %d/%d"; its own words
+-- in each language): that form as a pattern whose capture is the creature's name.
+local killPattern
+local function KillPattern()
+	if killPattern ~= nil then return killPattern end
+	local format = type(_G.QUEST_MONSTERS_KILLED) == "string" and _G.QUEST_MONSTERS_KILLED or "%s slain: %d/%d"
+	format = format:gsub("%%%d+%$", "%%") -- (numbered arguments: "%1$s")
+	local pattern = format:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
+	pattern = pattern:gsub("%%s", "(.-)"):gsub("%%d", "%%d+")
+	killPattern = "^" .. pattern .. "$"
+	return killPattern
+end
+
+-- A byte of a letter (accented letters are several bytes, all 128 and up).
+local function IsLetter(char)
+	return char ~= "" and (char:find("%a") ~= nil or char:byte() >= 128)
+end
+
+-- Whether name is in text (lowercase; original: the same text as written) as whole words (an
+-- "s" / "es" plural allowed) and not the start of a longer name (the next word capitalized):
+-- "pantera" is not in "Pantera Jovem morta", "young panther" is in "Kill 10 Young Panthers".
+local function HasWholeName(text, original, name)
+	local start = 1
+	while true do
+		local first, last = text:find(name, start, true)
+		if not first then return false end
+		local before = first > 1 and text:sub(first - 1, first - 1) or ""
+		local rest = text:sub(last + 1)
+		local tail = rest:match("^es") and 3 or rest:match("^s") and 2 or 1
+		local after = rest:sub(tail, tail)
+		local nextWord = original:sub(last + tail, last + tail + 1)
+		local longer = nextWord:match("^ %u") ~= nil
+		if not IsLetter(before) and not IsLetter(after) and not longer then return true end
+		start = first + 1
+	end
+end
 
 -- Rebuilds the kill objectives and returns a signature of the whole log's progress: the
 -- tooltips of creatures only change when it does.
@@ -116,7 +154,8 @@ local function BuildKills()
 					if not progress and objective.numRequired then
 						progress = (objective.numFulfilled or 0) .. "/" .. objective.numRequired
 					end
-					kills[#kills + 1] = {text:lower(), progress}
+					local creature = text:match(KillPattern())
+					kills[#kills + 1] = {text:lower(), progress, creature and creature:lower(), text}
 				end
 			end
 		end
@@ -159,8 +198,11 @@ function QuestGlow.Read(unit, isObject)
 	local name = Ask(UnitName, unit)
 	if type(name) ~= "string" or #name < 3 then return false end
 	name = name:lower()
+	-- the game's own form names the creature: that name, whole; a quest's own wording: the name
+	-- as whole words in it (a shorter name inside a longer one does not count)
 	for _, kill in ipairs(kills) do
-		if kill[1]:find(name, 1, true) then
+		local creature = kill[3]
+		if (creature and creature == name) or (not creature and HasWholeName(kill[1], kill[4], name)) then
 			return true, kill[2]
 		end
 	end
