@@ -98,7 +98,7 @@ local PANE_TOP = 20 -- the panes start 20 down (LeftPaneHost at TOPLEFT 0, -20)
 -- (CharacterModelScene, to LeftPaneHost's left, right and bottom) then sits inside our rim
 local EDGE = T.space.xs
 local TITLE_SIDE = 28 -- the title's text kept clear of the close box, the same on both sides
--- the side tabs (55 high, 2 apart: UpdateTabLayout) as bookmarks on our body's right edge
+-- the side tabs (chained 2 apart by UpdateTabLayout) as square bookmarks on our body's right edge
 -- (Kit.SideTabBox); the paper doll's sidebar tabs (42 x 42, edge to edge) in boxes of
 -- Kit.TAB_SIZE centred on each (their icons: 36 x 33, or 42 x 42 with the art's own margin,
 -- under our rim)
@@ -210,7 +210,7 @@ end
 
 -- Each tab's icon is the game's 50 x 50 Icon, 4 left of the tab's centre (Camelot), its size and
 -- texture coordinates set again by every SetChecked, moved 1 on a press: our own copy instead,
--- in our bookmark (Kit.SideTabBox): from our body's right edge out, as high as the tab (55), so
+-- in our square bookmark (Kit.SideTabBox: the tab made as high, the column closes up), so
 -- the column keeps the game's pitch (equal bookmarks, equal gaps).
 local function SyncModeTabIcon(tab)
 	local box = parts[tab]
