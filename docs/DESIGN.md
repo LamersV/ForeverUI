@@ -1,0 +1,156 @@
+# Sistema de design do ForeverUI
+
+O visual de toda janela, página de opções e controle do ForeverUI vem daqui. Código em `Theme/` (tokens, fontes, arte e primitivas) e `Widgets/` (os controles). `/foui ui` abre a galeria com todos os widgets em todos os estados.
+
+## Princípios
+
+1. **Parente da interface do WoW, mas nova.** Painéis escuros quase pretos, filete dourado fino nas janelas, o amarelo do jogo nos títulos e a fonte do jogo (Friz Quadrata). Nada de pergaminho nem molduras pesadas.
+2. **Dourado = estrutura, ciano = estado.**
+   - O dourado marca o que é janela e título: filete da janela, cabeçalhos de seção, botão principal e o realce das linhas clicáveis.
+   - O ciano (#4FC3F7, a cor da marca Forever) marca o que é escolha do jogador: caixa marcada, opção selecionada, aba ativa, campo com foco e a parte cheia do controle deslizante.
+3. **Uma fonte de verdade.** Nenhum código escreve cor, tamanho ou fonte à mão: tudo sai dos tokens (`F.Theme`). Mudar um token muda em todo lugar.
+4. **Todo controle tem os mesmos estados**, sempre com o mesmo visual: repouso, mouse em cima, pressionado, foco, marcado e desligado.
+5. **Arte própria.** As texturas são formas brancas geradas por `tools/make_ui_media.py` (`Theme/Media`) e pintadas em jogo com as cores dos tokens. Os ícones de itens e magias são os do jogo. Nada do FlareUI.
+
+## Tokens (`Theme/Tokens.lua`)
+
+### Cores (`T.color`, lidas com `T.RGBA(nome)`, `T.Hex(nome)`, `T.Paint(nome, texto)`)
+
+| Token | Uso | Valor |
+|---|---|---|
+| `window` / `windowTop` | corpo da janela (degradê de baixo para cima) | #0E0F11 → #1A1A1D, 96% |
+| `surface` | cartões, listas, áreas internas | #16171A, 92% |
+| `control` | dentro de campos, caixas e controles deslizantes | #090A0B, 90% |
+| `raised` / `hover` / `pressed` | botão em repouso / com o mouse em cima / pressionado | #242529 / #303237 / #141618 |
+| `primary` / `primaryHover` / `primaryPressed` | botão principal (dourado escuro) | #4D3812 / #664D1A / #38290D |
+| `overlay` | fundo escurecido atrás de um diálogo | preto, 55% |
+| `rim` | filete dourado da janela | #C7A157, 85% |
+| `rimSoft` | separador dourado, filete do botão em repouso | #C7A157, 35% |
+| `rimStrong` | filete do botão com o mouse em cima | #FFD161 |
+| `line` / `edge` / `edgeHover` | separador neutro / borda de cartões e campos / borda com o mouse em cima | branco 8% / 10% / 24% |
+| `title` | títulos (o amarelo do jogo) | #FFD100 |
+| `text` / `textMuted` / `textDisabled` | texto / secundário / desligado | #EDEDED / #A3A6B0 / #66696F |
+| `textOnAccent` | texto escuro sobre o ciano (marca da caixa marcada) | #0A0D0F |
+| `accent` / `accentSoft` | estado: marcado, selecionado, foco / fundo de linha selecionada | #4FC3F7 / 16% |
+| `gold` / `goldSoft` | destaque dourado / realce de linha com o mouse em cima | #FFD161 / 14% |
+| `success` / `warning` / `danger` | verde / laranja / vermelho | #4DC763 / #FFB03B / #F2545C |
+
+### Espaços (`T.space`), sempre em múltiplos de 4
+
+`xs` 4 · `sm` 8 · `md` 12 · `lg` 16 · `xl` 24 · `xxl` 32.
+
+- Entre controles da mesma seção: `md` (12).
+- Antes de um cabeçalho de seção: `lg` (16).
+- Margem interna de janelas e cartões: `md`.
+- Recuo de uma sub-opção: 26 (alinha o texto com o da opção de cima).
+
+### Tamanhos (`T.size`)
+
+| Token | Valor | Uso |
+|---|---|---|
+| `control` | 24 | botões, campos, menus |
+| `controlSmall` | 20 | caixa de valor do controle deslizante, botões pequenos |
+| `check` | 18 | caixa de marcar e botão de opção |
+| `icon` / `iconButton` | 16 / 24 | ícones / botão de ícone |
+| `titleBar` | 30 | barra de título das janelas |
+| `tab` | 28 | abas |
+| `row` | 26 | linhas de lista e de página de opções |
+| `slider` / `sliderTrack` | 16 / 4 | altura do controle deslizante / do trilho |
+
+### Fontes (`Theme/Fonts.lua`)
+
+São objetos de fonte próprios, feitos com a fonte do jogo no idioma do cliente. Nenhuma fonte da Blizzard é alterada.
+
+| Nome (`T.font.X`, `UI.Label(pai, texto, "X")`) | Tamanho | Cor | Uso |
+|---|---|---|---|
+| `Title` | 16 | `title` | título de janela |
+| `Heading` | 13 | `title` | cabeçalho de seção |
+| `Body` | 12 | `text` | rótulos, botões, valores |
+| `BodyMuted` | 12 | `textMuted` | rótulo secundário |
+| `Small` | 11 | `textMuted` | notas, dicas, descrições |
+| `SmallText` | 11 | `text` | listas densas |
+| `Number` | 12 | `text` | números (Arial Narrow: estreita, alinha bem) |
+| `Disabled` | 12 | `textDisabled` | texto desligado |
+
+### Sons (`T.Play(nome)`)
+
+- `click`: botões.
+- `checkOn` / `checkOff`: caixas e opções.
+- `tab`: abas e navegação.
+- `open` / `close`: janelas e diálogos.
+
+## Arte (`Theme/Media`, gerada por `python tools/make_ui_media.py Theme/Media`)
+
+| Arquivo | Forma | Uso |
+|---|---|---|
+| `fill`, `rim` | retângulo arredondado (raio 6) e o filete de 1,5 px; nine-slice de 8 px | toda caixa |
+| `shadow` | sombra suave, 20 px além da forma; nine-slice de 24 px | janelas e diálogos |
+| `check`, `close`, `chevron`, `plus`, `minus`, `search` | ícones de traço (2 a 3 px) com pontas redondas | controles |
+| `dot`, `ring` | círculo cheio e contorno | botão de opção, polegar do controle deslizante |
+| `glow` | luz redonda suave | halos de foco e destaque |
+
+## Primitivas (`Theme/Skin.lua`)
+
+- `Skin.Box(frame, estilo)`: fundo arredondado mais filete, pintados pelo estado.
+- `Skin.SetState(frame, estado)` e `Skin.SetStyle(frame, estilo)`.
+- `Skin.Window(frame)`: sombra, degradê escuro e filete dourado.
+- `Skin.Line(pai, cor, vertical)`: linha de 1 pixel real (nítida em qualquer escala).
+- `Skin.Icon(pai, arquivo, tamanho, cor)` e `Skin.Glow(frame, cor)`.
+
+Estilos (`Skin.styles`):
+- `button`, `primary`, `ghost`: botões.
+- `control`: campos, menus, caixas de marcar.
+- `card`: caixas de agrupar.
+- `row`: linha clicável, dourada com o mouse em cima.
+- `selected`: linha selecionada, ciano.
+
+## Widgets (`Widgets/`, todos em `F.UI`)
+
+Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
+- `:SetValue(v, silencioso)` e `:GetValue()`;
+- `:SetEnabled(b)`;
+- `:SetLabel(texto)`;
+- `opts.onChange(valor, widget)`, chamado quando o jogador muda o valor;
+- `opts.tooltip`: texto ou `{título, texto}`.
+
+| Widget | Opções principais | Observações |
+|---|---|---|
+| `UI.Window(opts)` | `name`, `title`, `icon`, `width`, `height`, `store`+`key`, `resizable`, `minWidth/minHeight`, `strata`, `onClose`, `onResize` | Arrasta pela barra de título, fecha com Esc (precisa de `name`), lembra posição e tamanho; `window.content`, `window.titleBar`, `:SetTitle`, `:Toggle`, `:ResetPosition` |
+| `UI.Button(pai, opts)` | `text`, `style` (`button`, `primary`, `ghost`), `width`, `onClick` | Sem `width`, a largura acompanha o texto (mínimo 80); só um `primary` por janela |
+| `UI.IconButton(pai, opts)` | `icon` (nome da arte ou arquivo; `atlas = true`), `size`, `iconSize`, `color`, `onClick` | |
+| `UI.Check(pai, opts)` | `label`, `value`, `onChange`, `width` | A linha inteira clica |
+| `UI.RadioGroup(pai, opts)` | `options = {{valor, texto}}`, `value`, `vertical`, `onChange` | |
+| `UI.Slider(pai, opts)` | `label`, `min`, `max`, `step`, `value`, `format`, `onChange` (ao arrastar), `onCommit` (ao soltar ou digitar), `wheel` | A caixa aceita qualquer número (vírgula ou ponto), limitado e arredondado ao passo |
+| `UI.Input(pai, opts)` / `UI.SearchBox` | `value`, `placeholder`, `numeric`, `maxLetters`, `onChange`, `onCommit`, `search` | Enter confirma; Esc volta ao texto de antes |
+| `UI.Dropdown(pai, opts)` | `options` (lista ou função), `value`, `placeholder`, `onChange`, `menu(root)` | O menu é o do jogo (teclado e controle funcionam), com a nossa caixa |
+| `UI.ColorSwatch(pai, opts)` | `label`, `color = {r,g,b,a}`, `hasAlpha`, `onChange` | Abre o seletor de cor do jogo; Cancelar volta a cor |
+| `UI.Tabs(pai, opts)` | `tabs = {{chave, texto}}`, `selected`, `onSelect` | `:Select(chave)` |
+| `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}`, `width`, `selected`, `onSelect` | Navegação lateral das janelas com seções |
+| `UI.List(pai, opts)` | `rowHeight`, `build(row)`, `update(row, dado)`, `onClick`, `empty` | Linhas recicladas (ScrollBox do jogo); `:SetData(lista)`, `:Refresh()` |
+| `UI.ScrollArea(pai)` | | Conteúdo livre com rolagem; devolve a área e o conteúdo |
+| `UI.Header(pai, texto, largura)` | | Cabeçalho de seção (dourado com filete) |
+| `UI.Separator`, `UI.Note`, `UI.Label` | | Linha, texto cinza com quebra, texto numa fonte do tema |
+| `UI.Card(pai, opts)` | `width`, `height`, `title` | `card.content` |
+| `UI.ProgressBar(pai, opts)` | `width`, `height`, `color`, `min`, `max`, `value` | |
+| `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input`, `danger` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas |
+| `UI.Stack(pai, x, y, espaço)` | | Empilha widgets: `:Add(w, espaço, recuo)`, `:Space(n)`, `:Height()` |
+| `UI.ShowTooltip`, `UI.AttachTooltip` | | Dica com título dourado e texto |
+
+## Regras de uso
+
+1. **Uma janela, um botão principal.** O resto é `button` ou `ghost`.
+2. **Sub-opção recuada 26 px** e desligada enquanto a opção de cima estiver desligada (`SetEnabled`).
+3. **Textos em `L`.** Nenhum texto visível fixo no código dos widgets: quem cria o widget passa o texto traduzido.
+4. **Nada protegido nos widgets.** Eles não são seguros: ações que o jogo reserva aos próprios botões (usar item, lançar magia, recarregar a interface) usam botões seguros à parte.
+5. **Medir antes de enfeitar.** Nenhum `OnUpdate` permanente: os estados mudam por eventos de mouse e foco.
+
+## O que confirmar no jogo (fase 1)
+
+Itens que dependem do cliente e só aparecem no jogo; a galeria (`/foui ui`) mostra todos:
+
+- os cantos arredondados (nine-slice) e a nitidez do filete na sua escala de interface;
+- a sombra das janelas;
+- o menu suspenso sem a arte original por baixo;
+- o seletor de cor;
+- a lista com rolagem;
+- o diálogo fechando com Esc.

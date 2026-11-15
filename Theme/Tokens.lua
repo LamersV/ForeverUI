@@ -1,0 +1,117 @@
+--[[
+	ForeverUI - design tokens
+
+	The one place for the look: colours, spacing, sizes, radii and sounds. Widgets and windows
+	read these names; nothing else writes a colour or a size by hand. Changing a token
+	changes it everywhere.
+
+	The look: dark panels close to black, a thin gold rim on windows (the WoW frame), the
+	game's yellow for titles, and Forever's cyan for what is selected, focused or on.
+	Gold means "this is a window / a title"; cyan means "this is your choice / the state".
+--]]
+
+local _, F = ...
+
+local T = {}
+F.Theme = T
+
+-- {r, g, b, a}
+T.color = {
+	-- surfaces, from the back to the front
+	window = {0.055, 0.058, 0.066, 0.96}, -- window body
+	windowTop = {0.10, 0.10, 0.115, 0.96}, -- top of the window's gradient
+	surface = {0.085, 0.09, 0.10, 0.92}, -- cards, insets, lists
+	control = {0.035, 0.038, 0.045, 0.90}, -- inside of inputs, checks, sliders
+	raised = {0.14, 0.145, 0.16, 0.95}, -- buttons
+	hover = {0.19, 0.195, 0.215, 0.98}, -- a button under the mouse
+	pressed = {0.08, 0.085, 0.095, 0.98},
+	primary = {0.30, 0.22, 0.07, 0.95}, -- the main button of a window (gold)
+	primaryHover = {0.40, 0.30, 0.10, 0.98},
+	primaryPressed = {0.22, 0.16, 0.05, 0.98},
+	none = {0, 0, 0, 0},
+	overlay = {0, 0, 0, 0.55}, -- behind a dialog
+
+	-- lines and rims
+	rim = {0.78, 0.63, 0.34, 0.85}, -- the gold rim of a window
+	rimSoft = {0.78, 0.63, 0.34, 0.35}, -- gold separators, rim of a button at rest
+	rimStrong = {1, 0.82, 0.38, 1}, -- gold rim of a button under the mouse
+	line = {1, 1, 1, 0.08}, -- neutral separators
+	edge = {1, 1, 1, 0.10}, -- neutral rim of cards and controls
+	edgeHover = {1, 1, 1, 0.24},
+	shadow = {0, 0, 0, 1},
+
+	-- text
+	title = {1, 0.82, 0, 1}, -- the game's yellow (GameFontNormal)
+	text = {0.93, 0.93, 0.93, 1},
+	textMuted = {0.64, 0.65, 0.69, 1},
+	textDisabled = {0.40, 0.41, 0.44, 1},
+	textOnAccent = {0.04, 0.05, 0.06, 1}, -- dark text on a cyan fill
+
+	-- accent and states
+	accent = {0.31, 0.765, 0.97, 1}, -- Forever's cyan #4FC3F7
+	accentSoft = {0.31, 0.765, 0.97, 0.16}, -- a selected row's fill
+	gold = {1, 0.82, 0.38, 1},
+	goldSoft = {1, 0.82, 0.38, 0.14},
+	success = {0.30, 0.78, 0.39, 1},
+	warning = {1, 0.69, 0.23, 1},
+	danger = {0.95, 0.33, 0.36, 1},
+}
+
+-- 4 px grid
+T.space = {xs = 4, sm = 8, md = 12, lg = 16, xl = 24, xxl = 32}
+
+T.size = {
+	control = 24, -- buttons, inputs, dropdowns
+	controlSmall = 20,
+	check = 18, -- check box and radio
+	icon = 16,
+	iconButton = 24,
+	titleBar = 30, -- a window's title strip
+	tab = 28,
+	row = 26, -- one line of a list or of an options page
+	slider = 16, -- the slider's height (its thumb)
+	sliderTrack = 4,
+	rim = 1.5, -- the rim texture's stroke (texels)
+	scrollBar = 10,
+}
+
+-- the slice margins of the art (Theme/Media, tools/make_ui_media.py)
+T.slice = {box = 8, shadow = 24}
+T.shadowSpread = 20 -- how far a window's shadow reaches past it (matches the art: shape 20 px in)
+
+T.sound = {
+	click = SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115,
+	checkOn = SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856,
+	checkOff = SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF or 857,
+	open = SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN or 839,
+	close = SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_CLOSE or 840,
+	tab = SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB or 841,
+}
+
+T.media = F.media .. "Theme\\Media\\"
+
+function T.Texture(name)
+	return T.media .. name
+end
+
+-- r, g, b, a of a token (alpha replaced when given).
+function T.RGBA(name, alpha)
+	local c = T.color[name]
+	return c[1], c[2], c[3], alpha or c[4]
+end
+
+-- "|cffRRGGBB" for text.
+function T.Hex(name)
+	local c = T.color[name]
+	return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
+end
+
+-- text wrapped in a token's colour
+function T.Paint(name, text)
+	return T.Hex(name) .. tostring(text) .. "|r"
+end
+
+function T.Play(name)
+	local id = T.sound[name]
+	if id then PlaySound(id) end
+end

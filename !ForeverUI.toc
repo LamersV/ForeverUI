@@ -20,6 +20,24 @@ Core\Locale.lua
 Core\Data.lua
 Core\Compartment.lua
 
+# Theme and widgets: the look (tokens, fonts, art) and the controls every part builds with
+Theme\Tokens.lua
+Theme\Fonts.lua
+Theme\Skin.lua
+Widgets\Base.lua
+Widgets\Button.lua
+Widgets\Check.lua
+Widgets\Input.lua
+Widgets\Slider.lua
+Widgets\Dropdown.lua
+Widgets\Color.lua
+Widgets\Tabs.lua
+Widgets\Layout.lua
+Widgets\List.lua
+Widgets\Window.lua
+Widgets\Dialog.lua
+Widgets\Gallery.lua
+
 # Hub (was ForeverHub): bags, chat, errors, mover, glow and comforts
 Hub\Core.lua
 Hub\Locale.lua

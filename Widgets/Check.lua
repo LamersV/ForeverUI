@@ -1,0 +1,170 @@
+--[[
+	ForeverUI - check box, radio button and radio group
+
+	UI.Check(parent, opts)        a box and its label; the whole row clicks
+		opts.label, opts.value (boolean), opts.onChange(checked), opts.tooltip, opts.width
+
+	UI.RadioGroup(parent, opts)   one choice among a few, side by side or stacked
+		opts.options = {{value, text}, ...}, opts.value, opts.onChange(value)
+		opts.vertical (stacked), opts.gap (between the choices)
+
+	Checked is shown in the accent (cyan) with a dark mark; the label dims when disabled.
+--]]
+
+local _, F = ...
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
+
+local BOX = T.size.check
+local GAP = T.space.sm
+
+
+--[[ Check box ]]--
+
+local function CheckSetValue(self, value, silent)
+	value = value and true or false
+	self.fuiChecked = value
+	self.fuiMark:SetShown(value)
+	UI.Refresh(self)
+	if not silent then UI.Notify(self, value) end
+end
+
+-- checked and disabled: the box goes dark, so the mark turns grey instead of dark
+local function CheckOnState(self, state)
+	self.fuiMark:SetVertexColor(T.RGBA(state == "disabled" and "textDisabled" or "textOnAccent"))
+end
+
+local function SetLabel(self, text)
+	self.fuiLabel:SetText(text or "")
+	if not self.fuiFixedWidth then
+		self:SetWidth(BOX + GAP + math.ceil(self.fuiLabel:GetUnboundedStringWidth()) + 2)
+	end
+end
+
+function UI.Check(parent, opts)
+	opts = opts or {}
+	local check = CreateFrame("Button", nil, parent)
+	UI.Mixin(check)
+	check:SetHeight(math.max(BOX, 20))
+
+	local box = CreateFrame("Frame", nil, check)
+	box:SetSize(BOX, BOX)
+	box:SetPoint("LEFT")
+	Skin.Box(box, "control")
+	local mark = Skin.Icon(box, "check", BOX - 2, "textOnAccent", "OVERLAY")
+	mark:SetPoint("CENTER")
+	mark:Hide()
+	check.fuiMark = mark
+
+	local label = UI.Label(check, nil, "Body")
+	label:SetPoint("LEFT", box, "RIGHT", GAP, 0)
+	check.fuiLabel = label
+	if opts.width then
+		check.fuiFixedWidth = true
+		check:SetWidth(opts.width)
+		label:SetPoint("RIGHT")
+	end
+
+	check.SetValue, check.GetValue = CheckSetValue, function(self) return self.fuiChecked end
+	check.SetChecked, check.GetChecked = CheckSetValue, check.GetValue
+	check.SetLabel = SetLabel
+	check.fuiOnState = CheckOnState
+	check.fuiOnChange = opts.onChange
+	check:SetLabel(opts.label)
+
+	UI.Interactive(check, box)
+	check:SetScript("OnClick", function(self)
+		if self.fuiDisabled then return end
+		local value = not self.fuiChecked
+		T.Play(value and "checkOn" or "checkOff")
+		self:SetValue(value)
+	end)
+	UI.AttachTooltip(check, opts.tooltip)
+	check:SetValue(opts.value, true)
+	return check
+end
+
+
+--[[ Radio button ]]--
+
+local function RadioOnState(self, state)
+	local disabled, selected = state == "disabled", self.fuiChecked
+	local hover = self.fuiHover and not disabled
+	local ring = disabled and "line" or (selected and "accent" or (hover and "edgeHover" or "edge"))
+	self.fuiRing:SetVertexColor(T.RGBA(ring))
+	self.fuiDot:SetShown(selected)
+	self.fuiDot:SetVertexColor(T.RGBA(disabled and "textDisabled" or "accent"))
+end
+
+local function Radio(parent, text)
+	local radio = CreateFrame("Button", nil, parent)
+	UI.Mixin(radio)
+	radio:SetHeight(math.max(BOX, 20))
+	local back = Skin.Icon(radio, "dot", BOX, "control", "BACKGROUND")
+	back:SetPoint("LEFT")
+	local ring = Skin.Icon(radio, "ring", BOX, "edge", "BORDER")
+	ring:SetPoint("CENTER", back)
+	local dot = Skin.Icon(radio, "dot", BOX - 10, "accent", "OVERLAY")
+	dot:SetPoint("CENTER", back)
+	radio.fuiRing, radio.fuiDot = ring, dot
+	radio.fuiOnState = RadioOnState
+	local label = UI.Label(radio, text, "Body")
+	label:SetPoint("LEFT", back, "RIGHT", GAP, 0)
+	radio.fuiLabel = label
+	radio:SetWidth(BOX + GAP + math.ceil(label:GetUnboundedStringWidth()) + 2)
+	UI.Interactive(radio)
+	return radio
+end
+
+
+--[[ Radio group ]]--
+
+local function GroupSetValue(self, value, silent)
+	self.fuiValue = value
+	for _, radio in ipairs(self.fuiRadios) do
+		radio.fuiChecked = radio.fuiOptionValue == value
+		UI.Refresh(radio)
+	end
+	if not silent then UI.Notify(self, value) end
+end
+
+local function GroupSetEnabled(self, enabled)
+	self.fuiDisabled = enabled == false
+	for _, radio in ipairs(self.fuiRadios) do UI.SetEnabled(radio, enabled) end
+end
+
+function UI.RadioGroup(parent, opts)
+	opts = opts or {}
+	local group = CreateFrame("Frame", nil, parent)
+	group.fuiRadios = {}
+	group.fuiOnChange = opts.onChange
+	local gap = opts.gap or (opts.vertical and T.space.xs or T.space.lg)
+	local x, y, width = 0, 0, 0
+	for _, option in ipairs(opts.options or {}) do
+		local radio = Radio(group, option[2])
+		radio.fuiOptionValue = option[1]
+		radio:SetPoint("TOPLEFT", x, -y)
+		radio:SetScript("OnClick", function(self)
+			if self.fuiDisabled or group.fuiValue == self.fuiOptionValue then return end
+			T.Play("checkOn")
+			group:SetValue(self.fuiOptionValue)
+		end)
+		group.fuiRadios[#group.fuiRadios + 1] = radio
+		if opts.vertical then
+			y = y + radio:GetHeight() + gap
+			width = math.max(width, radio:GetWidth())
+		else
+			x = x + radio:GetWidth() + gap
+		end
+	end
+	if opts.vertical then
+		group:SetSize(width, math.max(0, y - gap))
+	else
+		group:SetSize(math.max(0, x - gap), math.max(BOX, 20))
+	end
+	group.SetValue, group.GetValue = GroupSetValue, function(self) return self.fuiValue end
+	group.SetEnabled = GroupSetEnabled
+	group:SetValue(opts.value, true)
+	return group
+end

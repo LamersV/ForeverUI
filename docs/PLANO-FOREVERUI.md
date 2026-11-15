@@ -187,3 +187,19 @@ Rodar em três situações: parado numa cidade, em combate e com o mapa aberto. 
 - **Linha de base (0.2) não foi medida antes da troca.** Para medir, basta trocar temporariamente as pastas do `_arquivo` de volta (desligando o ForeverUI).
 
 **Falta para fechar a fase 0:** o teste no jogo (checklist de `FUNCIONALIDADES.md`, incluindo a seção "Mudanças da fase 0") e a medição de memória e CPU.
+
+**Teste no jogo da fase 0 (15/11/2026):** migração confirmada pelo usuário (`/foui migrate`: conta e personagem trazidos nas três partes). Fase 0 fechada.
+
+## 8. Andamento da fase 1: sistema de design (15/11/2026)
+
+**Feito (no código; falta conferir no jogo pela galeria `/foui ui`):**
+- `Theme/Tokens.lua`: cores, espaços, tamanhos, cortes da arte e sons, com `T.RGBA`, `T.Hex`, `T.Paint`, `T.Play`.
+- `Theme/Fonts.lua`: 8 fontes próprias com a fonte do jogo (nenhuma fonte da Blizzard alterada).
+- `Theme/Media` (gerada por `tools/make_ui_media.py`): caixa arredondada e filete (nine-slice), sombra, ícones de traço, círculo, anel e luz.
+- `Theme/Skin.lua`: caixa com estilos por estado, janela (sombra, degradê, filete dourado), linha de 1 pixel, ícone e halo.
+- `Widgets/`: janela, botão (padrão, principal, discreto), botão de ícone, caixa de marcar, grupo de opções, controle deslizante com número livre, campo de texto e busca, menu suspenso (o do jogo com a nossa caixa), seletor de cor, abas, navegação lateral, lista reciclada, área com rolagem, cabeçalho, separador, nota, cartão, barra de progresso, diálogo próprio e empilhador.
+- Galeria `/foui ui` com todos os widgets e estados e uma linha que mostra cada mudança.
+- [DESIGN.md](DESIGN.md): princípios, tokens, arte, widgets e regras.
+- luacheck: 0 avisos em 119 arquivos.
+
+**Decisões:** botão principal dourado (ação da janela) e ciano só para estado (marcado, selecionado, foco); diálogo próprio em vez do `StaticPopup`; nenhum controle seguro na biblioteca.

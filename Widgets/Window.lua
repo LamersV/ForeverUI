@@ -1,0 +1,158 @@
+--[[
+	ForeverUI - window
+
+	UI.Window(opts)
+		opts.name        global name (needed for Escape to close it; also its saved position)
+		opts.title, opts.icon (file or atlas, optional), opts.width (480), opts.height (360)
+		opts.store       table where the position (and size) is kept, e.g. a part's db.positions;
+		                 opts.key: its key there (default opts.name)
+		opts.resizable, opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight
+		opts.strata ("HIGH"), opts.onClose(), opts.onResize(width, height)
+		opts.padding (12): the space between the rim and window.content
+
+	window.content     the area under the title bar, inside the padding
+	window.titleBar    the strip that drags the window (add buttons to it at its right)
+	window:SetTitle(text), window:Toggle(), window:ResetPosition()
+
+	It opens where it was left, stays inside the screen and closes with Escape.
+--]]
+
+local _, F = ...
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
+
+local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
+
+
+local function SavePosition(window)
+	local store = window.fuiStore
+	if not store then return end
+	local point, _, relPoint, x, y = window:GetPoint(1)
+	if type(point) ~= "string" or type(x) ~= "number" then return end
+	local entry = {point, relPoint, x, y}
+	if window.fuiResizable then
+		entry[5], entry[6] = window:GetWidth(), window:GetHeight()
+	end
+	store[window.fuiKey] = entry
+end
+
+local function RestorePosition(window)
+	local entry = window.fuiStore and window.fuiStore[window.fuiKey]
+	window:ClearAllPoints()
+	if type(entry) == "table" and type(entry[1]) == "string" and type(entry[3]) == "number" and type(entry[4]) == "number" then
+		window:SetPoint(entry[1], UIParent, entry[2] or entry[1], entry[3], entry[4])
+		if window.fuiResizable and type(entry[5]) == "number" and type(entry[6]) == "number" then
+			window:SetSize(entry[5], entry[6])
+		end
+	else
+		window:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+	end
+end
+
+local function AddGrip(window, opts)
+	window:SetResizable(true)
+	local minW, minH = opts.minWidth or 320, opts.minHeight or 200
+	if window.SetResizeBounds then
+		window:SetResizeBounds(minW, minH, opts.maxWidth or 2000, opts.maxHeight or 1400)
+	end
+	local grip = CreateFrame("Button", nil, window)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", -3, 3)
+	grip:SetNormalTexture(GRIP .. "Up")
+	grip:SetHighlightTexture(GRIP .. "Highlight")
+	grip:SetPushedTexture(GRIP .. "Down")
+	grip:GetNormalTexture():SetVertexColor(T.RGBA("rim"))
+	grip:SetScript("OnMouseDown", function(_, button)
+		if button == "LeftButton" then window:StartSizing("BOTTOMRIGHT") end
+	end)
+	grip:SetScript("OnMouseUp", function()
+		window:StopMovingOrSizing()
+		SavePosition(window)
+		if opts.onResize then F.Call(opts.onResize, window:GetWidth(), window:GetHeight()) end
+	end)
+	window.fuiGrip = grip
+end
+
+function UI.Window(opts)
+	opts = opts or {}
+	local window = CreateFrame("Frame", opts.name, opts.parent or UIParent)
+	window:SetSize(opts.width or 480, opts.height or 360)
+	window:SetFrameStrata(opts.strata or "HIGH")
+	window:SetToplevel(true)
+	window:SetClampedToScreen(true)
+	window:SetMovable(true)
+	window:EnableMouse(true) -- (clicks do not fall through to the world)
+	window:Hide()
+	Skin.Window(window)
+	window.fuiStore, window.fuiKey = opts.store, opts.key or opts.name or "window"
+	window.fuiResizable = opts.resizable
+
+	-- title bar: drags the window
+	local bar = CreateFrame("Frame", nil, window)
+	bar:SetPoint("TOPLEFT")
+	bar:SetPoint("TOPRIGHT")
+	bar:SetHeight(T.size.titleBar)
+	bar:EnableMouse(true)
+	bar:RegisterForDrag("LeftButton")
+	bar:SetScript("OnDragStart", function() window:StartMoving() end)
+	bar:SetScript("OnDragStop", function()
+		window:StopMovingOrSizing()
+		SavePosition(window)
+	end)
+	window.titleBar = bar
+
+	local x = T.space.md
+	if opts.icon then
+		local icon = bar:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(18, 18)
+		icon:SetPoint("LEFT", x, 0)
+		if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(opts.icon) then
+			icon:SetAtlas(opts.icon)
+		else
+			icon:SetTexture(opts.icon)
+		end
+		window.fuiIcon = icon
+		x = x + 18 + T.space.sm
+	end
+	local title = UI.Label(bar, opts.title, "Title")
+	title:SetPoint("LEFT", x, 0)
+	title:SetPoint("RIGHT", -40, 0)
+	window.fuiTitle = title
+
+	local close = UI.IconButton(bar, {icon = "close", size = 22, iconSize = 14, tooltip = CLOSE,
+		onClick = function() window:Hide() end})
+	close:SetPoint("RIGHT", -5, 0)
+	window.fuiClose = close
+
+	local line = Skin.Line(window, "rimSoft")
+	line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", T.space.sm, 0)
+	line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -T.space.sm, 0)
+
+	local pad = opts.padding or T.space.md
+	local content = CreateFrame("Frame", nil, window)
+	content:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", pad, -pad)
+	content:SetPoint("BOTTOMRIGHT", -pad, pad)
+	window.content = content
+
+	if opts.resizable then AddGrip(window, opts) end
+	if opts.name then tinsert(UISpecialFrames, opts.name) end -- Escape closes it
+
+	window:SetScript("OnShow", function() T.Play("open") end)
+	window:SetScript("OnHide", function()
+		window:StopMovingOrSizing()
+		T.Play("close")
+		if opts.onClose then F.Call(opts.onClose) end
+	end)
+
+	function window:SetTitle(text) self.fuiTitle:SetText(text or "") end
+	function window:Toggle() self:SetShown(not self:IsShown()) end
+	function window:ResetPosition()
+		if self.fuiStore then self.fuiStore[self.fuiKey] = nil end
+		self:SetSize(opts.width or 480, opts.height or 360)
+		RestorePosition(self)
+	end
+
+	RestorePosition(window)
+	return window
+end

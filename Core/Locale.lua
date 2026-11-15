@@ -19,6 +19,7 @@ local L = {
 	CMD_MAP = "Map: options, or /foui map way|rares|map|minimap|pins|buttons|frames",
 	CMD_GROUPS = "Group finder: open or close; /foui groups config|reset",
 	CMD_MIGRATE = "What was brought over from ForeverHub, ForeverMap and ForeverGroups",
+	CMD_UI = "Gallery of the interface widgets (design check)",
 
 	-- addon compartment
 	COMPARTMENT_HINT = "Left-click: errors  ·  Right-click: options  ·  Shift+click: group finder",
@@ -51,6 +52,7 @@ if GetLocale() == "ptBR" then
 		CMD_MAP = "Mapa: opções, ou /foui map way|raros|mapa|minimapa|pinos|botoes|quadros",
 		CMD_GROUPS = "Procurar grupo: abre ou fecha; /foui groups config|reset",
 		CMD_MIGRATE = "O que foi trazido do ForeverHub, ForeverMap e ForeverGroups",
+		CMD_UI = "Galeria dos widgets da interface (conferir o visual)",
 
 		COMPARTMENT_HINT = "Clique: erros  ·  Clique direito: opções  ·  Shift+clique: procurar grupo",
 
