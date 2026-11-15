@@ -39,6 +39,7 @@ local view, canvas, art, marks, label, highlight
 local tiles, overlays, hoverOverlays = {}, {}, {}
 local arrow
 local areas, areasScale, areasDirty -- quest areas (QuestAreas.lua), the scale they were drawn at, a redraw due
+local areasSettle -- drawn while the scale changed: once more at the next frame, laid out by then
 local laidScale -- the canvas' scale the pins were last laid out for
 local exploredDirty -- something was explored while the map was closed
 local members = {}
@@ -105,8 +106,9 @@ local function Place()
 		ns.Pins:Layout()
 		OwnMap:UpdateUnits()
 	end
-	-- the areas are drawn for a size on screen: again at the next frame (as the game's map
-	-- does: the new scale is laid out by then), every frame while the zoom glides
+	-- the areas are drawn for a size on screen (the frame's scale does not scale what it drew):
+	-- again for each new scale, in the same frame (OnUpdate, after this), so they keep with the
+	-- map while the zoom glides
 	if areas and scale ~= areasScale then
 		areasDirty = true
 	end
@@ -115,6 +117,7 @@ end
 function OwnMap.DrawAreas()
 	if not (active and areas and mapID) then return end
 	areasScale = canvas:GetScale()
+	areas:GetRect() -- (its place for the new scale worked out now, not at the frame's end)
 	ns.QuestAreas:Draw(areas, mapID)
 end
 
@@ -440,14 +443,7 @@ local function OnMouseUp(_, button)
 	end
 end
 
-local areasAt = 0
 local function OnUpdate(_, elapsed)
-	-- (while the zoom glides, the areas at most 10 times a second: each draw is every quest's)
-	if areasDirty and (zoom == target or GetTime() - areasAt > 0.1) then
-		areasDirty = false
-		areasAt = GetTime()
-		OwnMap.DrawAreas()
-	end
 	local moved = false
 	if zoom ~= target then
 		zoom = zoom + (target - zoom) * min(1, elapsed * 12)
@@ -484,6 +480,17 @@ local function OnUpdate(_, elapsed)
 		end
 	end
 	if moved then Place() end
+	-- the areas after the map is placed: drawn for the scale shown in this frame. Drawn with the
+	-- scale still changing, once more at the next frame (the client may lay out the new scale
+	-- only by then): the last one is right.
+	if areasDirty then
+		areasDirty = false
+		areasSettle = true
+		OwnMap.DrawAreas()
+	elseif areasSettle then
+		areasSettle = false
+		OwnMap.DrawAreas()
+	end
 	hoverWait = hoverWait - elapsed
 	if hoverWait <= 0 then
 		hoverWait = HOVER_EVERY
@@ -535,11 +542,19 @@ function Quests:IsTracked(entry)
 	return ns.SuperTrackedQuest() == questID or (ns.QuestLog and ns.QuestLog:PointedQuest() == questID)
 end
 
+-- Each quest of the pin: "[31] Title" in the color of its difficulty (as in the quest log),
+-- the selected one marked (a click on a shared pin steps to the next).
+local SELECTED_MARK = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
+
 function Quests:Tooltip(_, list)
+	local selected = #list > 1 and ns.SuperTrackedQuest()
 	for i, entry in ipairs(list) do
 		if i > 1 then GameTooltip:AddLine(" ") end
 		local title = C_QuestLog.GetTitleForQuestID(entry.questID)
-		GameTooltip:AddLine(type(title) == "string" and not issecret(title) and title or ("#" .. entry.questID), 1, 0.82, 0)
+		title = type(title) == "string" and not issecret(title) and title or ("#" .. entry.questID)
+		title = ns.QuestTitleText(title, ns.LogQuestLevel(entry.questID))
+		if entry.questID == selected then title = SELECTED_MARK .. title end
+		GameTooltip:AddLine(title, 1, 0.82, 0)
 		if entry.complete then
 			GameTooltip:AddLine(L.QUEST_READY, 0.2, 1, 0.2)
 		end

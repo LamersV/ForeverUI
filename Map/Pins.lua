@@ -32,7 +32,7 @@ local Pins = {}
 ns.Pins = Pins
 
 local SIZE = 26
-local floor = math.floor
+local floor, abs, sqrt = math.floor, math.abs, math.sqrt
 
 local providers = {}
 local entries = {}
@@ -161,7 +161,10 @@ end
 local function OnClick(pin, button)
 	local entry = pin.list and pin.list[1]
 	if not entry then return end
-	if entry.provider.OnClick and entry.provider:OnClick(pin, button, entry) then return end
+	if entry.provider.OnClick and entry.provider:OnClick(pin, button, entry) then
+		if GameTooltip:IsOwned(pin) then OnEnter(pin) end -- (what the click changed, as the selected quest)
+		return
+	end
 	if button == "RightButton" then
 		ns.ShowParentMap() -- (on our own map; the game's goes up by a right-click beside the icon)
 		return
@@ -212,7 +215,7 @@ local function NearGroup(base, cx, cy, px, py, cell, width, height)
 	for dx = -1, 1 do
 		for dy = -1, 1 do
 			local group = groupByKey[base + (cx + dx) * 1e5 + (cy + dy)]
-			if group and math.abs(group.x * width - px) < cell and math.abs(group.y * height - py) < cell then
+			if group and abs(group.x * width - px) < cell and abs(group.y * height - py) < cell then
 				return group
 			end
 		end
@@ -234,7 +237,7 @@ local function AddGroup(base, entry, cell, width, height)
 			group = {list = {}}
 			groups[groupCount] = group
 		end
-		group.x, group.y, group.n = 0, 0, 0
+		group.x, group.y, group.n, group.base = 0, 0, 0, base
 		wipe(group.list)
 		groupByKey[key] = group
 	end
@@ -242,6 +245,72 @@ local function AddGroup(base, entry, cell, width, height)
 	group.x = group.x + (entry.x - group.x) / group.n
 	group.y = group.y + (entry.y - group.y) / group.n
 	group.list[group.n] = entry
+end
+
+-- Groups closer than a pin once all are made: of one kind, merged (a group's middle drifts
+-- as it grows, and could end on another of its kind); of different kinds (a quest giver on a
+-- quest of the log), pushed apart until side by side, so none hides another. Their places on
+-- screen (px, py, canvas units) are where their pins go.
+local function MergeGroups(a, b)
+	local n = a.n + b.n
+	a.x = (a.x * a.n + b.x * b.n) / n
+	a.y = (a.y * a.n + b.y * b.n) / n
+	for k = 1, b.n do
+		a.list[a.n + k] = b.list[k]
+	end
+	a.n = n
+end
+
+local SETTLE_ROUNDS = 8
+
+local function Settle(cell, width, height)
+	local merged = true
+	while merged do
+		merged = false
+		for i = 1, groupCount do
+			local a = groups[i]
+			local j = i + 1
+			while j <= groupCount do
+				local b = groups[j]
+				if a.base == b.base and abs((a.x - b.x) * width) < cell and abs((a.y - b.y) * height) < cell then
+					MergeGroups(a, b)
+					-- (the last group takes its place; the merged one stays in the pool for reuse)
+					groups[j], groups[groupCount] = groups[groupCount], b
+					groupCount = groupCount - 1
+					merged = true
+				else
+					j = j + 1
+				end
+			end
+		end
+	end
+	for i = 1, groupCount do
+		local group = groups[i]
+		group.px, group.py = group.x * width, group.y * height
+	end
+	for _ = 1, SETTLE_ROUNDS do
+		local moved = false
+		for i = 1, groupCount - 1 do
+			local a = groups[i]
+			for j = i + 1, groupCount do
+				local b = groups[j]
+				local dx, dy = b.px - a.px, b.py - a.py
+				if abs(dx) < cell and abs(dy) < cell then
+					local distance = sqrt(dx * dx + dy * dy)
+					if distance < cell then
+						if distance < cell * 0.01 then -- the same spot: side by side
+							dx, dy, distance = 1, 0, 1
+						end
+						local push = (cell - distance) / 2 / distance
+						a.px, a.py = a.px - dx * push, a.py - dy * push
+						b.px, b.py = b.px + dx * push, b.py + dy * push
+						moved = true
+					end
+				end
+			end
+		end
+		if not moved then break end
+	end
 end
 
 local function GetPin(index)
@@ -296,10 +365,11 @@ function Pins:Layout()
 			ShowPin(index, single, entry.x, entry.y, 1, width, height, scale)
 		end
 	end
+	Settle(cell, width, height)
 	for i = 1, groupCount do
 		local group = groups[i]
 		index = index + 1
-		ShowPin(index, group.list, group.x, group.y, group.n, width, height, scale)
+		ShowPin(index, group.list, group.px / width, group.py / height, group.n, width, height, scale)
 	end
 
 	for i = index + 1, shownCount do

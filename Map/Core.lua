@@ -336,6 +336,25 @@ function ns.SuperTrackedQuest()
 	end
 end
 
+-- The level of a quest of the log (as the log shows it), or nil.
+function ns.LogQuestLevel(questID)
+	local index = C_QuestLog.GetLogIndexForQuestID(questID)
+	local info = index and C_QuestLog.GetInfo(index)
+	local level = info and (info.difficultyLevel or info.level)
+	if type(level) == "number" and not issecretvalue(level) and level > 0 then
+		return level
+	end
+end
+
+-- A quest's title as the quest log shows it: "[31] Title" in the color of its difficulty
+-- (the title alone when its level is not known).
+function ns.QuestTitleText(title, level)
+	if type(level) ~= "number" or level <= 0 then return title end
+	local color = GetQuestDifficultyColor(level)
+	return ("|cff%02x%02x%02x[%d] %s|r"):format(math.floor(color.r * 255 + 0.5),
+		math.floor(color.g * 255 + 0.5), math.floor(color.b * 255 + 0.5), level, title)
+end
+
 -- Whether one of the game's points of interest is a town or a city: by the name of its art,
 -- or (the old art, Interface\Minimap\POIIcons, has no names) by its place in that image.
 local TOWN_INDEXES = {

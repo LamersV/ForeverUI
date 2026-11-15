@@ -454,6 +454,13 @@ local function Title(questID)
 	return quest and quest[3] or tostring(questID)
 end
 
+-- "[31] Title" in the color of its difficulty (as in the quest log): the level the log gives
+-- (turn-ins and quests in progress are in it), else the quest data's.
+local function TitleText(questID)
+	local quest = INFO[questID]
+	return ns.QuestTitleText(Title(questID), ns.LogQuestLevel(questID) or (quest and QuestLevel(quest)))
+end
+
 function Quests:Tooltip(_, list)
 	local seen, shown, hidden = {}, 0, 0
 	for _, entry in ipairs(list) do
@@ -467,16 +474,13 @@ function Quests:Tooltip(_, list)
 				if shown > 1 then GameTooltip:AddLine(" ") end
 				GameTooltip:AddLine(giver[1], 1, 0.82, 0)
 				for _, questID in ipairs(entry.turnins or {}) do
-					GameTooltip:AddLine(L.TURN_IN:format(Title(questID)), 0.25, 1, 0.25, true)
+					GameTooltip:AddLine(L.TURN_IN:format(TitleText(questID)), 0.25, 1, 0.25, true)
 				end
 				for _, questID in ipairs(entry.pending or {}) do
-					GameTooltip:AddLine(L.IN_PROGRESS:format(Title(questID)), 0.62, 0.62, 0.62, true)
+					GameTooltip:AddLine(L.IN_PROGRESS:format(TitleText(questID)), 0.62, 0.62, 0.62, true)
 				end
 				for _, questID in ipairs(entry.quests or {}) do
-					local quest = INFO[questID]
-					local level = QuestLevel(quest)
-					local color = GetQuestDifficultyColor(level)
-					GameTooltip:AddLine(("[%d] %s"):format(level, Title(questID)), color.r, color.g, color.b, true)
+					GameTooltip:AddLine(TitleText(questID), 1, 1, 1, true)
 				end
 			end
 		end
