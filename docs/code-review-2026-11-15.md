@@ -14,6 +14,17 @@
 
 **Stack:** Lua 5.1 (API de addons do WoW, cliente Forever/Camelot, Interface 16001), XML de bindings, luacheck. O luacheck dá 0 avisos no addon inteiro.
 
+## Andamento
+
+| Achado | Situação | Commit |
+|---|---|---|
+| A-01 | Corrigido: domínios `skins` e `unitframes`; perfis antigos com `core.*` continuam aplicando; um id repetido gera erro na janela de erros | `e8d845c` |
+| A-02 | Corrigido: `Kit.SearchBox` (com `HookScript`) no lugar das cinco cópias; a caixa do chat da guilda segue os próprios scripts | `aeaa572` |
+| A-03 | Corrigido: cor de reação em cache por placa, relida em unidade nova, `UNIT_FACTION`, `UNIT_FLAGS` e ameaça | `52ffac9` |
+| A-04 | Corrigido: `Bags:ShowDetached`; o próximo B ou o botão da mochila fecha a janela "aberta por fora", e `CloseAllBags()` também | `c5ff243` |
+
+Nenhuma das correções foi testada no jogo.
+
 ## Resumo executivo
 
 O código está saudável no que mais importa num addon que reveste a interface do jogo. **Nenhum achado crítico.** As regras do projeto são seguidas com disciplina quase total:
