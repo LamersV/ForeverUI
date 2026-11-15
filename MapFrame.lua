@@ -3,7 +3,7 @@
 
 	  * fades while the character moves (opaque again under the mouse)
 	  * the windowed map can be dragged by its title and scaled
-	  (zoom, follow and the resize grip: MapZoom.lua)
+	  (the buttons and the resize grip: MapZoom.lua; zoom and follow: OwnMap.lua)
 
 	ForeverHub already moves and scales Blizzard windows, the map included; while
 	its mover is on, dragging and scaling are left to it so both never fight.
@@ -40,6 +40,11 @@ local function FadeUpdate(_, delta)
 	elapsed = elapsed + delta
 	if elapsed < 0.1 then return end
 	elapsed = 0
+	-- (the game's own fade, same idea at a fixed opacity, would fight ours: off while ours is on,
+	-- also when ours is turned on later)
+	if ns.db.fade and C_CVar.GetCVar("mapFade") == "1" then
+		C_CVar.SetCVar("mapFade", "0")
+	end
 	if ns.db.fade and IsPlayerMoving() and not WorldMapFrame:IsMouseOver() then
 		SetAlpha(ns.db.fadeAlpha)
 	else
@@ -93,12 +98,17 @@ local function SetupMove()
 	handle:SetFrameLevel((WorldMapFrame.BorderFrame or WorldMapFrame):GetFrameLevel() + 10)
 	handle:EnableMouse(true)
 	handle:RegisterForDrag("LeftButton")
+	local moving = false
 	handle:SetScript("OnDragStart", function()
 		if not MapFrame:HubMovesMap() and not Maximized() and not InCombatLockdown() then
+			moving = true
 			WorldMapFrame:StartMoving()
 		end
 	end)
+	-- (saved only after a move that started: a drag on the full-screen map saves nothing)
 	handle:SetScript("OnDragStop", function()
+		if not moving then return end
+		moving = false
 		WorldMapFrame:StopMovingOrSizing()
 		WorldMapFrame:SetUserPlaced(false)
 		MapFrame:SavePosition()

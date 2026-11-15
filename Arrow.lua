@@ -1,9 +1,12 @@
 --[[
-	ForeverMap: the character's arrow on the world map and on the minimap, in our
-	painted look (the option off gives the game's back).
+	ForeverMap: the character's arrow on the minimap (and, drawn by OwnMap.lua, on our own
+	map), in our painted look (the option off gives the game's back).
 
-	World map: the game's group pin is told which texture to use for the player, and
-	our smooth class-colored disc for the group members (Core.lua's PARTY_ICON).
+	World map: nothing on the game's map. Its group pin (player and group) is left as the
+	game made it: every setter on it (SetPinTexture, SetUseClassColor) writes into the
+	pin's update data, which then runs every frame marked as ours, and in combat the map's
+	protected calls were blocked. Our painted arrow and the group's discs are on our own map
+	(OwnMap.lua) and minimap.
 	Minimap: the game's arrow cannot be relied on to take another texture, so ours is
 	drawn over the map's center and turned with the character (it points up when the
 	minimap itself turns); the game's is hidden when the client allows it. Where the
@@ -23,35 +26,6 @@ local MINI_SIZE = 27 -- the art fills about 72% of it
 local GAME_SIZE = 24 -- the game's arrow, drawn by us over our own minimap
 
 local issecret = ns.issecret
-
-
---[[ World map ]]--
-
-local GROUP_UNITS = {"party", "raid"}
-
--- The player's arrow, and our smooth class-colored disc for the group members.
-local function ApplyPin(pin)
-	if not pin.SetPinTexture then return end
-	pcall(pin.SetPinTexture, pin, "player", ns.db.playerArrow and Arrow.TEXTURE or Arrow.GAME_MAP)
-	for _, unit in ipairs(GROUP_UNITS) do
-		pcall(pin.SetPinTexture, pin, unit, ns.PARTY_ICON)
-		if pin.SetUseClassColor then
-			pcall(pin.SetUseClassColor, pin, unit, true)
-		end
-	end
-end
-
-local function ApplyWorldMap()
-	if not (WorldMapFrame and WorldMapFrame.EnumeratePinsByTemplate) then return end
-	for pin in WorldMapFrame:EnumeratePinsByTemplate("GroupMembersPinTemplate") do
-		ApplyPin(pin)
-		-- the game sets its own textures again when the group or the map changes
-		if not pin.foreverMapHooked and type(pin.UpdateAppearanceData) == "function" then
-			pin.foreverMapHooked = true
-			hooksecurefunc(pin, "UpdateAppearanceData", ApplyPin)
-		end
-	end
-end
 
 
 --[[ Minimap ]]--
@@ -120,16 +94,11 @@ end
 Arrow.ApplyMinimap = ApplyMinimap
 
 function Arrow:Apply()
-	ApplyWorldMap()
 	ApplyMinimap()
 end
 
 ns:On("Login", function()
 	ApplyMinimap()
-	if WorldMapFrame then
-		WorldMapFrame:HookScript("OnShow", ApplyWorldMap)
-		hooksecurefunc(WorldMapFrame, "OnMapChanged", ApplyWorldMap)
-	end
 	-- a loading screen may give the minimap its own arrow back
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
 		if gameHidden then

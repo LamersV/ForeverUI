@@ -345,6 +345,12 @@ local function Setup()
 	if not details then return end
 	Fill()
 	FillParchment()
+	-- the details closed: the shared quest text gets the game's fonts back before another
+	-- window (the quest giver's) lays it out with them
+	details:HookScript("OnHide", function()
+		if next(saved) then PlainHeaders(false) end
+		if infoLine then infoLine:Hide() end
+	end)
 	if QuestInfo_Display then
 		hooksecurefunc("QuestInfo_Display", OnDisplay)
 	end

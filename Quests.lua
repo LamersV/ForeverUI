@@ -148,7 +148,8 @@ local function ReadLog()
 		end
 	end
 	for questID in pairs(inLog) do
-		if not seenInLog[questID] then
+		-- (not listed: maybe only under a closed header of the log; still there if the game says so)
+		if not seenInLog[questID] and not (C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(questID)) then
 			inLog[questID] = nil
 			complete[questID] = nil
 			repeatable[questID] = nil
@@ -508,10 +509,22 @@ local function Changed()
 end
 
 ns:RegisterEvent("QUEST_TURNED_IN", function(_, questID)
-	if type(questID) == "number" then turnedIn[questID] = true end
+	if type(questID) == "number" then
+		turnedIn[questID] = true
+		-- a repeatable (turn-ins, bounties) can be taken again at once: not done for long
+		local quest = INFO and INFO[questID]
+		if repeatable[questID] or (quest and quest[5] == REPEATABLE) then
+			C_Timer.After(5, function()
+				turnedIn[questID] = nil
+				Changed()
+			end)
+		end
+	end
 	Changed()
 end)
-for _, event in ipairs({"QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "LEARNED_SPELL_IN_TAB"}) do
+-- (LEARNED_SPELL_IN_SKILL_LINE is the newer name of LEARNED_SPELL_IN_TAB: both, the client has one)
+for _, event in ipairs({"QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "LEARNED_SPELL_IN_TAB",
+	"LEARNED_SPELL_IN_SKILL_LINE"}) do
 	ns:RegisterEvent(event, Changed)
 end
 

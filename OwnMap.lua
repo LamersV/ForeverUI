@@ -440,9 +440,12 @@ local function OnMouseUp(_, button)
 	end
 end
 
+local areasAt = 0
 local function OnUpdate(_, elapsed)
-	if areasDirty then
+	-- (while the zoom glides, the areas at most 10 times a second: each draw is every quest's)
+	if areasDirty and (zoom == target or GetTime() - areasAt > 0.1) then
 		areasDirty = false
+		areasAt = GetTime()
 		OwnMap.DrawAreas()
 	end
 	local moved = false
@@ -762,8 +765,23 @@ function OwnMap:ShowMap(id)
 	LoadMap(false, id)
 end
 
+-- The game's canvas is hidden and shown again only while the map is closed: with the map
+-- open, hiding or showing it runs the scripts of every pin on it from our code, which marks
+-- them as ours (in combat the game then blocks them). Switched with the map open, ours takes
+-- over when the map opens again.
+local pending
+
 local function Switch(on)
-	if on == active then return end
+	if on == active then
+		pending = nil
+		return
+	end
+	if map:IsVisible() then
+		pending = on
+		ns:Print(L.OWN_MAP_REOPEN)
+		return
+	end
+	pending = nil
 	active = on
 	if on then
 		Create()
@@ -779,7 +797,6 @@ local function Switch(on)
 		ns.Pins:SetHost(gameCanvas)
 		ns.GamePins:Apply() -- the game's pins in our look again (left alone while ours was on)
 		ns:Fire("ShownMapChanged", map:GetMapID())
-		ns.MapZoom:Rebuild() -- the game's canvas fitted to the window again (not done while ours was on)
 	end
 	laidScale = nil
 	ns.MapZoom:RefreshButtons()
@@ -793,7 +810,9 @@ end
 function OwnMap:Toggle()
 	ns.db.ownMap = not ns.db.ownMap
 	self:Apply()
-	ns:Print(ns.db.ownMap and L.OWN_MAP_ON or L.OWN_MAP_OFF)
+	if pending == nil then -- (else it told it waits for the map to open again)
+		ns:Print(ns.db.ownMap and L.OWN_MAP_ON or L.OWN_MAP_OFF)
+	end
 end
 
 local function Setup()
@@ -802,20 +821,29 @@ local function Setup()
 	gameCanvas = map and map.GetCanvas and map:GetCanvas()
 	if not (scroll and gameCanvas) then return end
 	hooksecurefunc(map, "OnMapChanged", function() LoadMap() end)
-	-- (opening the map also changes to the map you are in: built by that hook, before this)
+	-- every map the game is set to, the same one too: opening (back to the map you are in),
+	-- its navigation bar, the quest log. (OnMapChanged fires only for another map: ours, which
+	-- moves by itself, would stay where it was browsed.)
+	hooksecurefunc(map, "SetMapID", function(_, id)
+		if type(id) == "number" then LoadMap(false, id) end
+	end)
 	map:HookScript("OnShow", function()
 		if not active then return end
 		follow.paused = false
-		gameCanvas:Hide()
 		if exploredDirty then -- explored while the map was closed
 			exploredDirty = false
 			LoadExplored()
 		end
 		areasDirty = true -- the quests may have changed meanwhile
 	end)
-	-- the game never shows its canvas itself, but keep it hidden if anything does
-	gameCanvas:HookScript("OnShow", function(self)
-		if active then self:Hide() end
+	-- closed: a switch asked for with the map open now (see Switch); the game's canvas kept
+	-- hidden under ours (only now: no script runs on a closed map)
+	map:HookScript("OnHide", function()
+		if pending ~= nil then
+			Switch(pending)
+		elseif active and gameCanvas:IsShown() then
+			gameCanvas:Hide()
+		end
 	end)
 	OwnMap:Apply()
 end

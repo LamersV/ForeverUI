@@ -197,12 +197,14 @@ end
 
 -- Rare vignettes use the "kill" markers (VignetteKill, VignetteKillElite); treasures and events do not.
 local function IsRareVignette(info)
-	local atlas = type(info.atlasName) == "string" and info.atlasName:lower() or ""
+	local name = Value(info.atlasName)
+	local atlas = type(name) == "string" and name:lower() or ""
 	return atlas:find("kill", 1, true) or atlas:find("rare", 1, true)
 end
 
 local function ScanVignettes()
 	if not (C_VignetteInfo and C_VignetteInfo.GetVignettes) then return end
+	if IsInInstance() then return end -- (no rares to map there, and their data may be secret)
 	local mapID = ZoneMap()
 	local list = mapID and C_VignetteInfo.GetVignettes()
 	if type(list) ~= "table" then return end
@@ -212,8 +214,9 @@ local function ScanVignettes()
 		local position = id and C_VignetteInfo.GetVignettePosition and C_VignetteInfo.GetVignettePosition(guid, mapID)
 		if position then
 			local x, y = position:GetXY()
+			x, y = Value(x), Value(y)
 			if x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-				Sight(id, mapID, x, y, true, info.isDead and true or false, Value(info.name))
+				Sight(id, mapID, x, y, true, Value(info.isDead) and true or false, Value(info.name))
 			end
 		end
 	end
@@ -255,7 +258,7 @@ end
 
 handlers.COMBAT_LOG_EVENT_UNFILTERED = function()
 	local _, subEvent, _, _, _, _, _, guid = GetLogInfo()
-	if subEvent == "UNIT_DIED" then
+	if not issecret(subEvent) and subEvent == "UNIT_DIED" then
 		local id = NpcID(guid)
 		if id and seen[id] then MarkDead(id) end
 	end
@@ -268,8 +271,10 @@ handlers.VIGNETTES_UPDATED = VignettesLater
 handlers.VIGNETTE_MINIMAP_UPDATED = VignettesLater
 handlers.ZONE_CHANGED_NEW_AREA = VignettesLater
 
+-- (each event in its own pcall, as Core's: one error does not stop the next events)
 frame:SetScript("OnEvent", function(_, event, ...)
-	handlers[event](...)
+	local ok, err = pcall(handlers[event], ...)
+	if not ok then geterrorhandler()(err) end
 end)
 
 -- Rescans the vignettes and takes expired sightings off the map.

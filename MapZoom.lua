@@ -1,19 +1,15 @@
 --[[
-	ForeverMap: zoom, drag, follow and size on the world map window.
+	ForeverMap: the buttons and the size of the world map window.
 
-	  * zoom: the mouse wheel zooms in and out at the middle of the view (the game's own wheel
-	    zooms toward the cursor: it is turned off for ours), and once zoomed the map is dragged
-	    with the left button. On this client the game only knows each map whole (one zoom level):
-	    the map's own scroll container is given more levels, so the game's wheel, drag, pins,
-	    coordinates and right-click keep working as they are
-	  * buttons: zoom in, zoom out and center on the character, in the map's top right corner
-	  * follow: zoomed in on the map you are in, the view keeps you in the middle as you walk;
-	    dragging the map stops it until the center button is clicked or the map opens again
+	  * buttons in the map's top right corner: zoom in, zoom out and center on the character
+	    (our own map's, OwnMap.lua: the game's map is not zoomed from our code, see below),
+	    our own map on or off, the filter, the markers
 	  * size: a grip in the bottom right corner makes the window bigger or smaller. What is kept
 	    is how much was added to the game's own size, so the quest log beside the map still
-	    opens and closes as the game lays it out (the game sets the window's size each time)
+	    opens and closes as the game lays it out (the game sets the window's size each time,
+	    and fits its map to it right after: never from our code)
 
-	Off while OpenMap is loaded: it builds the same zoom levels its own way.
+	Off while OpenMap is loaded: it zooms and sizes the same window its own way.
 --]]
 
 local _, ns = ...
@@ -22,13 +18,11 @@ local L = ns.L
 local MapZoom = {}
 ns.MapZoom = MapZoom
 
-local STEP, CENTER_ZOOM, FOLLOW_EVERY, DRAG_PIXELS = ns.ZOOM_STEP, ns.CENTER_ZOOM, ns.FOLLOW_EVERY, ns.DRAG_PIXELS
 local MIN_W, MIN_H = 480, 340
 local GRIP = 16
 
 local map, sc
 local openMap = false
-local follow = {paused = false, dragging = false, downX = 0, downY = 0}
 
 local function Maximized()
 	return map.IsMaximized and map:IsMaximized()
@@ -38,261 +32,25 @@ function MapZoom:IsBlocked()
 	return openMap
 end
 
-local function ZoomOn()
-	return ns.db.mapZoom and not openMap
-end
-
 -- Our own map (OwnMap.lua) is drawn over the game's: the buttons and the wheel are its.
 local function Own()
 	return ns.OwnMap and ns.OwnMap:IsActive()
 end
 
 
---[[ Zoom levels ]]--
+--[[ Zoom: our own map's ]]--
 
--- After the game builds the levels of a map: more of them, past its deepest, up to the
--- maximum zoom (times the whole map). The game's table is extended in place.
--- (not while our own map is on: it zooms itself, and the game reads this table as it takes
--- pins for a map, which our entries would mark as an addon's: blocked in combat)
--- In combat the same happens with the game's own map: every pin it takes reads the deepest
--- level (the zoom's range), and with ours there the pin's protected setup is blocked
--- (ADDON_ACTION_BLOCKED, "SetPassThroughButtons"). So ours leave the table when combat
--- starts (TrimZoom) and come back when it ends; a table built in combat stays the game's.
-local gameLevels = setmetatable({}, {__mode = "k"}) -- zoomLevels table -> how many are the game's
-
-local function ExtendZoom(self)
-	if not ZoomOn() or Own() or InCombatLockdown() then return end
-	local levels = self.zoomLevels
-	local count = type(levels) == "table" and #levels or 0
-	if count == 0 then return end
-	gameLevels[levels] = gameLevels[levels] or count
-	local deepest = levels[1].scale * ns.db.mapMaxZoom
-	local last = levels[count]
-	local scale, layer = last.scale, last.layerIndex
-	while scale < deepest - 0.0001 do
-		scale = math.min(scale * STEP, deepest)
-		count = count + 1
-		levels[count] = {scale = scale, layerIndex = layer}
-	end
-end
-
--- Our levels out of the game's table (combat starts): it ends at the game's deepest again.
-local function TrimZoom()
-	local levels = type(sc.zoomLevels) == "table" and sc.zoomLevels
-	local count = levels and gameLevels[levels]
-	if not count then return end
-	for i = #levels, count + 1, -1 do
-		levels[i] = nil
-	end
-	gameLevels[levels] = nil
-end
-
--- Zooming and moving the game's map from our code in combat would mark its scale as an
--- addon's, and the pins it takes next would be blocked: in combat only the game moves it.
-local combatNote = 0
-local function CombatBlocked(quiet)
-	if not InCombatLockdown() then return false end
-	if not quiet and GetTime() - combatNote > 5 then
-		combatNote = GetTime()
-		ns:Print(L.MAP_ZOOM_COMBAT)
-	end
-	return true
-end
-
-local wheelMode -- the game's own wheel mode, given back when the zoom is turned off
-local ownWheel = false -- the wheel is ours: zooms at the middle of the view, not at the cursor
-
-local function ApplyWheel()
-	if not sc.SetMouseWheelZoomMode then return end
-	local none = MAP_CANVAS_MOUSE_WHEEL_ZOOM_BEHAVIOR_NONE
-	local full = MAP_CANVAS_MOUSE_WHEEL_ZOOM_BEHAVIOR_FULL
-	if wheelMode == nil then wheelMode = sc.mouseWheelZoomMode or false end
-	ownWheel = false
-	if ZoomOn() then
-		if none then
-			-- the game's wheel zooms toward the cursor: off, and OnWheel below zooms in place
-			sc:SetMouseWheelZoomMode(none)
-			ownWheel = true
-		elseif full and sc.mouseWheelZoomMode == nil then
-			sc:SetMouseWheelZoomMode(full)
-		end
-	elseif wheelMode then
-		sc:SetMouseWheelZoomMode(wheelMode)
-	end
-end
-
--- Builds the levels again (after a setting changes), as the game does when the window resizes.
--- Built from our code, the game's levels and scale are marked as an addon's until the game
--- builds them again itself (another map): the pins it takes read the scale, and in combat
--- their protected setup is then blocked. So never while our own map is on (the game's canvas
--- is hidden: nothing to fit), only when it goes off (OwnMap.lua).
-local function Rebuild()
-	if map:IsShown() and sc.OnCanvasSizeChanged and not InCombatLockdown() and not Own() then
-		sc:OnCanvasSizeChanged()
-	end
-end
-
-function MapZoom:Rebuild()
-	if map and not openMap then Rebuild() end
-end
-
-local function Levels()
-	return type(sc.zoomLevels) == "table" and sc.zoomLevels or nil
-end
-
-local function TargetScale()
-	return sc.targetScale or sc:GetCanvasScale()
-end
-
-local function Zoomed()
-	local levels = Levels()
-	return levels and levels[1] and TargetScale() > levels[1].scale * 1.01 or false
-end
-
--- The next level in a direction (1: in, -1: out), or nil at the end.
-local function NextScale(direction)
-	local levels = Levels()
-	if not levels then return end
-	local current = TargetScale()
-	if direction > 0 then
-		for i = 1, #levels do
-			if levels[i].scale > current + 0.0001 then return levels[i].scale end
-		end
-	else
-		for i = #levels, 1, -1 do
-			if levels[i].scale < current - 0.0001 then return levels[i].scale end
-		end
-	end
-end
-
--- direction (1 or -1) is used only when the game has no zoom target to set
-local function ZoomTo(scale, direction)
-	if not scale or CombatBlocked(true) then return end
-	if sc.SetZoomTarget then
-		sc:SetZoomTarget(scale)
-	elseif direction == 1 and sc.ZoomIn then
-		sc:ZoomIn()
-	elseif direction == -1 and sc.ZoomOut then
-		sc:ZoomOut()
-	end
-end
-
+-- The zoom, the drag and following you are our own map's (OwnMap.lua). The game's map is
+-- never zoomed, moved or rebuilt from our code: the game reads its scale (and writes it only
+-- after reading it) in every pin it takes, so one value written by an addon stays marked as
+-- the addon's for the whole session, and in combat every pin's protected setup is blocked
+-- (ADDON_ACTION_BLOCKED, "SetPassThroughButtons"). The game's map keeps its own zoom.
 function MapZoom:Zoom(direction)
 	if Own() then return ns.OwnMap:Zoom(direction) end
-	if not ZoomOn() or CombatBlocked() then return end
-	ZoomTo(NextScale(direction), direction)
 end
 
--- The wheel over the map: one level per notch, the middle of the view staying where it is
--- (on you while following).
-local function OnWheel(_, delta)
-	if not ownWheel or not ZoomOn() then return end
-	MapZoom:Zoom(delta > 0 and 1 or -1)
-end
-
-
---[[ Follow ]]--
-
-local function PlayerHere()
-	return ns.PlayerPosition(map:GetMapID())
-end
-
--- The view's center kept where the map fills the view at a scale (default: the one being
--- zoomed to). The game changes only the scale when it zooms out: near an edge, the old
--- center then shows past the map, and once the map is whole the game lets nothing drag
--- it back.
-local function Clamp(x, y, scale)
-	scale = scale or TargetScale()
-	local canvas = map.GetCanvas and map:GetCanvas()
-	if not (canvas and scale and scale > 0) then return x, y end
-	local canvasW, canvasH = canvas:GetSize()
-	local viewW, viewH = sc:GetSize()
-	if not (canvasW and canvasW > 0 and canvasH and canvasH > 0) then return x, y end
-	local halfX = math.min(0.5, viewW / (canvasW * scale) / 2)
-	local halfY = math.min(0.5, viewH / (canvasH * scale) / 2)
-	return math.max(halfX, math.min(1 - halfX, x)), math.max(halfY, math.min(1 - halfY, y))
-end
-
-local function PanTo(x, y)
-	if CombatBlocked(true) then return end
-	x, y = Clamp(x, y)
-	if sc.SetPanTarget then
-		sc:SetPanTarget(x, y)
-	elseif map.PanTo then
-		map:PanTo(x, y)
-	end
-end
-
--- After a zoom target is set: the center moved back onto the map for that scale.
-local keeping = false
-local function KeepOnMap(_, scale)
-	if keeping or Own() then return end
-	local x, y = sc.targetScrollX, sc.targetScrollY
-	if type(x) ~= "number" or type(y) ~= "number" then return end
-	local cx, cy = Clamp(x, y, scale)
-	if math.abs(cx - x) > 0.0005 or math.abs(cy - y) > 0.0005 then
-		keeping = true
-		PanTo(cx, cy)
-		keeping = false
-	end
-end
-
--- Centers on the character (zooming in when the map is whole) and follows again, on the map
--- you are in.
 function MapZoom:Center()
 	if Own() then return ns.OwnMap:Center() end
-	if not ZoomOn() or CombatBlocked() then return end
-	follow.paused = false
-	local x, y = PlayerHere()
-	-- (on another map nothing: going to yours would be our code changing the game's map, see
-	-- Core.lua, ShownMapID; its navigation bar does it)
-	if not x then return end
-	if not Zoomed() then
-		local levels = Levels()
-		if levels and levels[1] then
-			local wanted, best = levels[1].scale * CENTER_ZOOM, nil
-			for i = 2, #levels do
-				if not best or math.abs(levels[i].scale - wanted) < math.abs(best - wanted) then best = levels[i].scale end
-			end
-			ZoomTo(best, 1)
-		end
-	end
-	PanTo(x, y)
-end
-
-local wait = 0
-
-local function FollowUpdate(_, elapsed)
-	wait = wait - elapsed
-	if wait > 0 then return end
-	wait = FOLLOW_EVERY
-	-- the press was let go somewhere the map did not see
-	if follow.dragging and not IsMouseButtonDown("LeftButton") then
-		follow.dragging = false
-	end
-	if Own() or not (ZoomOn() and ns.db.mapFollow) or follow.paused or follow.dragging or not Zoomed() then return end
-	local x, y = PlayerHere()
-	if not x then return end
-	local cx, cy = sc.targetScrollX, sc.targetScrollY
-	if not (cx and cy) or math.abs(cx - x) > 0.002 or math.abs(cy - y) > 0.002 then
-		PanTo(x, y)
-	end
-end
-
-local function OnMouseDown(_, button)
-	if button ~= "LeftButton" then return end
-	follow.dragging = true
-	follow.downX, follow.downY = GetCursorPosition()
-end
-
-local function OnMouseUp(_, button)
-	if button ~= "LeftButton" or not follow.dragging then return end
-	follow.dragging = false
-	local x, y = GetCursorPosition()
-	-- (only a zoomed map moves when dragged)
-	if Zoomed() and (math.abs(x - follow.downX) > DRAG_PIXELS or math.abs(y - follow.downY) > DRAG_PIXELS) then
-		follow.paused = true -- the map was dragged somewhere: it stays there
-	end
 end
 
 
@@ -456,7 +214,7 @@ end
 
 local function UpdateButtons()
 	if not buttons then CreateButtons() end
-	local zoomShown = (ZoomOn() or Own()) and ns.db.mapButtons
+	local zoomShown = Own() and ns.db.mapButtons
 	local previous
 	if ownButton then
 		local on = Own()
@@ -526,7 +284,7 @@ local function HeightFor(width)
 end
 
 -- The game's size plus what was added (nothing when the grip is off or the map is full screen).
-local function ApplySize(refit)
+local function ApplySize()
 	if Maximized() or not base.w or InCombatLockdown() then return end
 	local extraW = ns.db.mapResize and ns.db.mapExtraW or 0
 	local w = math.max(MIN_W, base.w + extraW)
@@ -535,7 +293,6 @@ local function ApplySize(refit)
 	ours = true
 	map:SetSize(w, h)
 	ours = false
-	if refit then Rebuild() end
 end
 
 -- The game just sized the window (opening, the quest log, back from full screen): its own
@@ -544,7 +301,7 @@ local function OnGameSize(_, width, height)
 	if ours or Maximized() then return end
 	if type(width) == "number" then base.w = width end
 	if type(height) == "number" then base.h = height end
-	ApplySize(true)
+	ApplySize() -- (the game fits its map to the window itself, right after sizing it)
 end
 
 local function OnGameWidth(_, width)
@@ -582,7 +339,7 @@ local function CreateGrip()
 			ns.db.mapExtraW = math.floor(map:GetWidth() - base.w + 0.5)
 		end
 		if not HubPlaces() then ns.MapFrame:SavePosition() end
-		Rebuild()
+		-- (the game's map fits the new size when the map opens again; our own map at once)
 	end
 	local function Drag()
 		if not IsMouseButtonDown("LeftButton") then return Finish() end
@@ -630,7 +387,6 @@ function MapZoom:ResetSize()
 		ours = true
 		map:SetSize(base.w, base.h)
 		ours = false
-		Rebuild()
 	end
 end
 
@@ -639,31 +395,18 @@ end
 
 function MapZoom:Apply()
 	if not map or openMap then return end
-	ApplyWheel()
 	UpdateButtons()
 	UpdateGrip()
-	ApplySize(true)
-	Rebuild()
+	ApplySize()
 end
 
 local function Setup()
 	map = WorldMapFrame
 	sc = map and map.ScrollContainer
-	if not (sc and sc.CreateZoomLevels) then return end
+	if not sc then return end
 	-- OpenMap zooms and sizes the same window its own way: everything here stays off
 	openMap = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("OpenMap") or false
 	if openMap then return end
-
-	hooksecurefunc(sc, "CreateZoomLevels", ExtendZoom)
-	-- every zoom (ours, the game's buttons and clicks) keeps the view on the map
-	if sc.SetZoomTarget then
-		hooksecurefunc(sc, "SetZoomTarget", KeepOnMap)
-	end
-	sc:HookScript("OnMouseDown", OnMouseDown)
-	sc:HookScript("OnMouseUp", OnMouseUp)
-	sc:HookScript("OnMouseWheel", OnWheel)
-	local ticker = CreateFrame("Frame", nil, map) -- runs only while the map is shown
-	ticker:SetScript("OnUpdate", FollowUpdate)
 
 	-- the game sizes the window when it opens, when the quest log shows or hides and when
 	-- it leaves full screen: what was added goes back on each time
@@ -672,21 +415,14 @@ local function Setup()
 	if map.SetWidth then hooksecurefunc(map, "SetWidth", OnGameWidth) end
 	if map.SetHeight then hooksecurefunc(map, "SetHeight", OnGameHeight) end
 	map:HookScript("OnShow", function()
-		follow.paused, follow.dragging = false, false
 		UpdateGrip()
-		ApplySize(true)
-		KeepOnMap(nil, TargetScale())
+		ApplySize()
 	end)
 	for _, method in ipairs({"Maximize", "Minimize"}) do
 		if map[method] then hooksecurefunc(map, method, UpdateGrip) end
 	end
-	ns:RegisterEvent("PLAYER_REGEN_DISABLED", TrimZoom)
 	ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-		-- our levels back on the table the game has now (ApplySize may build a new one)
-		if type(sc.zoomLevels) == "table" and not gameLevels[sc.zoomLevels] then
-			ExtendZoom(sc)
-		end
-		if map:IsShown() then ApplySize(true) end
+		if map:IsShown() then ApplySize() end
 	end)
 
 	MapZoom:Apply()

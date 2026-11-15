@@ -58,7 +58,9 @@ end
 
 --[[ Pins ]]--
 
-local Provider = {hint = L.MARKER_HINT} -- replaces the pins' usual hint (right-click goes back)
+-- replaces the pins' usual hint (right-click goes back); its right-click menu works on the
+-- game's map too (the usual right-click only on our own map: Pins.lua)
+local Provider = {hint = L.MARKER_HINT, hintAnyMap = true}
 
 function Provider:IsEnabled()
 	return ns.db.markersShown
@@ -213,6 +215,12 @@ local function Place(keep)
 	local mapID = ns.ShownMapID()
 	local x, y = ns.MapCursor()
 	if not (mapID and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
+	-- (only where a waypoint can be set, as its click sets one: not on a continent or the world)
+	if not ns:CanWaypoint(mapID) then
+		ns:Print(L.WAY_INVALID)
+		return
+	end
+	x, y = math.floor(x * 10000 + 0.5) / 10000, math.floor(y * 10000 + 0.5) / 10000
 	local marker = {m = mapID, x = x, y = y, i = placing or 1}
 	table.insert(ns.db.markers, marker)
 	Changed()

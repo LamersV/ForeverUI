@@ -14,20 +14,20 @@ local TRACKING = "Interface\\AddOns\\ForeverMap\\Media\\Tracking\\"
 
 local function Pins() ns.Pins:MarkDirty() end
 
--- {label, saved setting, what to redo after a change}
+-- {label, saved setting, what to redo after a change, the setting it depends on}
 local ENTRIES = {
 	{L.OPT_DUNGEONS, "dungeons", Pins},
 	{L.OPT_PIERS, "piers", Pins},
 	{L.OPT_FLIGHTS, "flights", Pins},
 	{L.OPT_QUESTS, "quests", Pins},
 	{L.OPT_TURNINS, "turnins", Pins},
-	{L.OPT_TURNINS_PENDING, "turninsPending", Pins},
-	{L.OPT_REPEATABLES, "repeatables", function() ns.Quests:Reset() end},
+	{L.OPT_TURNINS_PENDING, "turninsPending", Pins, "turnins"},
+	{L.OPT_REPEATABLES, "repeatables", function() ns.Quests:Reset() end, "quests"},
 	{L.OPT_CONVERGENCES, "convergences", Pins},
 	{L.OPT_RARES, "rares", function() ns.Rares:Apply() end},
 	{L.FILTER_MARKERS, "markersShown", function()
 		ns.Pins:MarkDirty()
-		ns.MapZoom:Apply()
+		ns.MapZoom:RefreshButtons() -- (only the markers button: no rebuild of the game's map)
 	end},
 	{L.OPT_QUEST_AREAS, "questAreas", function() ns:Fire("QuestAreasChanged") end},
 }
@@ -51,7 +51,11 @@ function MapFilter:Open(owner)
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		root:CreateTitle(L.FILTER_TITLE)
 		for _, entry in ipairs(ENTRIES) do
-			Checkbox(root, entry[1], entry[2], entry[3])
+			local box = Checkbox(root, entry[1], entry[2], entry[3])
+			local parentKey = entry[4] -- (a sub-option does nothing while its parent is off)
+			if parentKey and box and box.SetEnabled then
+				box:SetEnabled(function() return ns.db[parentKey] and true or false end)
+			end
 		end
 
 		-- town services, by kind (Services.lua)

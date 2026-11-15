@@ -76,13 +76,18 @@ end
 -- opened and closed. So the game is pointed at the map drawn, unless its own map is open on
 -- another one (it keeps its own; ours draw again when it closes, below). It answers with
 -- QUEST_POI_UPDATE, which draws again.
+-- The game points it back at its own map at its own updates (its quest log syncs to the map
+-- it shows, or to where you are): when it took it back right after we pointed it, it is not
+-- taken again for 2 seconds, so the two never pull it back and forth every frame.
+local pointedMap, pointedAt = nil, 0
 local function PointQuestDataAt(mapID)
 	if not (C_QuestLog.SetMapForQuestPOIs and WorldMapFrame) then return end
 	if WorldMapFrame:IsShown() and mapID ~= ns.ShownMapID() then return end
 	local current = C_QuestLog.GetMapForQuestPOIs and C_QuestLog.GetMapForQuestPOIs()
-	if current ~= mapID then
-		C_QuestLog.SetMapForQuestPOIs(mapID)
-	end
+	if current == mapID then return end
+	if pointedMap == mapID and GetTime() - pointedAt < 2 then return end
+	pointedMap, pointedAt = mapID, GetTime()
+	C_QuestLog.SetMapForQuestPOIs(mapID)
 end
 
 -- Draws on a frame the areas the quests have on a map.
@@ -138,13 +143,18 @@ local function Changed()
 	listDirty = true
 	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
 end
-for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED"}) do
+for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED"}) do
 	ns:RegisterEvent(event, Changed)
 end
+-- (the areas' data arrived: drawn again, the list of quests is the same)
+ns:RegisterEvent("QUEST_POI_UPDATE", function()
+	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
+end)
 -- the game's map closed: the minimap's areas are drawn again for your zone (see above)
 ns:On("Login", function()
 	if WorldMapFrame then
 		WorldMapFrame:HookScript("OnHide", function()
+			pointedMap = nil -- (the minimap's zone is pointed at again at once, not after 2 s)
 			ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
 		end)
 	end

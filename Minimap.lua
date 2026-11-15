@@ -287,6 +287,16 @@ local function ResetZoom()
 	end
 end
 
+-- The game's zoom buttons enable each other only when clicked: after a zoom set by code
+-- (our wheel, the reset) they are put right, or one stays disabled (the wheel through the
+-- game's buttons then stops on that side).
+local function SyncZoomButtons(zoom)
+	local zoomIn, zoomOut = blizzard and blizzard.zoomIn, blizzard and blizzard.zoomOut
+	local levels = Minimap:GetZoomLevels() or 6
+	if zoomIn and zoomIn.SetEnabled then zoomIn:SetEnabled(zoom < levels - 1) end
+	if zoomOut and zoomOut.SetEnabled then zoomOut:SetEnabled(zoom > 0) end
+end
+
 local function Wheel(_, delta)
 	if not ns.db.miniWheel then return end
 	-- past the game's widest zoom, and back (OUTDOOR, EXTRA_OUT below)
@@ -300,14 +310,43 @@ local function Wheel(_, delta)
 	Minimap:SetZoom(zoom)
 end
 
+-- A left click on the minimap pings where it was clicked. Past the game's widest zoom the
+-- game would read the spot at its own zoom (nearer to you than where you clicked): the
+-- click is sent scaled to ours.
+local function PingScaled(self)
+	local x, y = GetCursorPosition()
+	local scale = self:GetEffectiveScale()
+	local cx, cy = self:GetCenter()
+	if not (cx and scale and scale > 0) then return end
+	local k = MiniMap.Diameter(0, false) / MiniMap.OUTDOOR[1]
+	pcall(self.PingLocation, self, (x / scale - cx) * k, (y / scale - cy) * k)
+end
+
 local function SetupZoom()
 	Minimap:EnableMouseWheel(true)
-	if not Minimap:GetScript("OnMouseWheel") then
-		Minimap:SetScript("OnMouseWheel", Wheel)
+	-- ours, also over the game's own wheel (on this client the minimap has one: the extra
+	-- zoom-out would never be reached); the game's again when the option is off
+	local gameWheel = Minimap:GetScript("OnMouseWheel")
+	Minimap:SetScript("OnMouseWheel", function(self, delta)
+		if ns.db.miniWheel then
+			Wheel(self, delta)
+		elseif gameWheel then
+			gameWheel(self, delta)
+		end
+	end)
+	local gameMouseUp = Minimap:GetScript("OnMouseUp")
+	if gameMouseUp and Minimap.PingLocation then
+		Minimap:SetScript("OnMouseUp", function(self, button, ...)
+			if button == "LeftButton" and MiniMap:IsZoomedOutMore() then
+				return PingScaled(self)
+			end
+			return gameMouseUp(self, button, ...)
+		end)
 	end
 	-- any zoom (wheel, buttons, keys) goes back after the chosen time
 	hooksecurefunc(Minimap, "SetZoom", function(_, zoom)
 		if zoom ~= 0 then MiniMap.extraOut = 0 end -- (zoomed in by the game's keys or buttons)
+		SyncZoomButtons(zoom)
 		local seconds = ns.db.miniZoomReset
 		if zoom ~= 0 and seconds > 0 then
 			ns:Defer("miniZoom", ResetZoom, seconds)
@@ -419,14 +458,27 @@ local function OwnFlights()
 	return ns.db.miniOwnFlights and ns.db.flights and ns.db.miniPins
 end
 
+-- On: the game's flight master tracking off (remembered). Off again: it comes back.
 function MiniMap:ApplyOwnFlights()
-	if not OwnFlights() or not C_Minimap.GetNumTrackingTypes then return end
+	if not C_Minimap.GetNumTrackingTypes then return end
+	-- (per character: tracking is each character's own)
+	local own = OwnFlights()
+	if not own and not ns.char.miniFlightsTurnedOff then return end
+	local restored = false
 	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
 		local name, texture, active = TrackingInfo(i)
-		if active == true and name and not issecret(name) and TrackingIcon(i, name, texture) == FLIGHT_ICON then
-			pcall(C_Minimap.SetTracking, i, false)
+		if name and not issecret(name) and TrackingIcon(i, name, texture) == FLIGHT_ICON then
+			if own and active == true then
+				pcall(C_Minimap.SetTracking, i, false)
+				ns.char.miniFlightsTurnedOff = true
+			elseif not own then
+				if active == false then pcall(C_Minimap.SetTracking, i, true) end
+				restored = true
+			end
 		end
 	end
+	-- (kept until the entry was found: the tracking list may not be ready yet)
+	if not own and restored then ns.char.miniFlightsTurnedOff = nil end
 end
 
 -- Keys of our tracking icons (Media\Tracking) whose tracking is on now, as a set.
@@ -913,7 +965,7 @@ local lastClock, lastDay
 local function UpdateClock()
 	if not clock then return end
 	local text = L.MINI_CLOCK:format(date("%H:%M"), GameTimeText())
-	local day = date("%d")
+	local day = tostring(tonumber(date("%d"))) -- (no leading zero)
 	if day ~= lastDay then
 		lastDay = day
 		calendarHome.Day:SetText(day)
@@ -1333,6 +1385,7 @@ function MiniMap:UpdatePins(force)
 	local px, py, _, instance = UnitPosition("player")
 	if not px or issecret(px) or issecret(py) then
 		HidePins(1)
+		last.x, near.x = nil, nil -- (picked again when the position is back)
 		return
 	end
 	if instance and issecret(instance) then instance = nil end
@@ -1348,7 +1401,6 @@ function MiniMap:UpdatePins(force)
 
 	local half = Minimap:GetWidth() / 2
 	local perYard = half * 2 / diameter
-	local limit = half - PIN_SIZE / 2
 	local square = ns.db.miniSquare
 	local s, c = sin(facing), cos(facing)
 	local scale = ns.db.miniPinScale * (MiniMap.iconScale or 1) -- (read here: the size option applies at once)
@@ -1382,11 +1434,13 @@ function MiniMap:UpdatePins(force)
 		if facing ~= 0 then
 			dx, dy = dx * c + dy * s, dy * c - dx * s
 		end
+		-- (inside with room for the pin at its own size)
+		local edge = half - PIN_SIZE * scale * (candidate.entry.miniScale or 1) / 2
 		local inside
 		if square then
-			inside = abs(dx) <= limit and abs(dy) <= limit
+			inside = abs(dx) <= edge and abs(dy) <= edge
 		else
-			inside = dx * dx + dy * dy <= limit * limit
+			inside = dx * dx + dy * dy <= edge * edge
 		end
 		if inside then
 			count = count + 1
@@ -1493,6 +1547,8 @@ local function RebuildPins()
 	for i = numCandidates + 1, before do
 		candidates[i].entry = nil -- let the old entries go
 	end
+	-- the near ones are picked again from the new list (they may hold released entries)
+	near.x, numNear = nil, 0
 	updater:SetShown(numCandidates > 0)
 	if numCandidates == 0 then
 		HidePins(1)

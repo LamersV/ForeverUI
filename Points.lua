@@ -58,7 +58,9 @@ end
 
 -- Entries are rebuilt per map change; their small tables are cheap and short-lived.
 local function NewEntry(item, x, y, sourceMap, icon, level)
-	return {item = item, x = x, y = y, wmap = sourceMap, wx = item.x, wy = item.y, icon = icon, level = level}
+	-- (cluster: the same spot on a bigger map, as Blackrock Mountain from two zones, shares a pin)
+	return {item = item, x = x, y = y, wmap = sourceMap, wx = item.x, wy = item.y, icon = icon, level = level,
+		cluster = true}
 end
 
 
@@ -149,8 +151,8 @@ function Piers:Tooltip(_, list)
 				item.f == "Horde" and 1 or 0.3, item.f == "Horde" and 0.3 or 0.6, item.f == "Horde" and 0.3 or 1)
 		end
 	end
-	GameTooltip:AddLine(L.PIER_HINT, 0.6, 0.6, 0.6)
 end
+Piers.hint = L.PIER_HINT -- (with the click, under the tooltip: Pins.lua)
 
 -- Right-click opens the map at the other end of the route.
 function Piers:OnClick(_, button, entry)
@@ -258,7 +260,7 @@ local function ReadKnownFlights()
 	local mapID = C_Map.GetBestMapForUnit("player")
 	local continent = mapID and Continent(mapID)
 	if not continent then return end
-	local seen = {}
+	local seen, found = {}, 0
 	while mapID and mapID > 0 and not seen[mapID] do
 		seen[mapID] = true
 		local ok, nodes = pcall(C_TaxiMap.GetAllTaxiNodes, mapID)
@@ -266,12 +268,15 @@ local function ReadKnownFlights()
 			for _, node in ipairs(nodes) do
 				if node.nodeID and reachable[node.name] then
 					ns.char.flights[node.nodeID] = true
+					found = found + 1
 				end
 			end
 		end
 		local info = C_Map.GetMapInfo(mapID)
 		mapID = info and info.parentMapID
 	end
+	-- (an empty read, the game not ready, must not gray out every flight master of the continent)
+	if found == 0 then return end
 	ns.char.flightMaps[continent] = true
 	Pins:MarkDirty()
 end

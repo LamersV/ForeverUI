@@ -139,7 +139,14 @@ function Page:Grid(entries, after)
 	for i, entry in ipairs(entries) do
 		local opts = entry[3] or {}
 		opts.after = opts.after or after
-		opts.column = i % 2 == 1 and (i < #entries and 1 or nil) or 2
+		-- two per row; the last of an odd list alone on the left
+		if i % 2 == 0 then
+			opts.column = 2
+		elseif i < #entries then
+			opts.column = 1
+		else
+			opts.column = nil
+		end
 		checks[entry[2]] = self:Check(entry[1], entry[2], opts)
 	end
 	return checks
@@ -162,11 +169,20 @@ function Page:Slider(label, low, high, step, key, onChange, format, opts)
 	end
 	slider:SetValue(ns.db[key])
 	Label(ns.db[key])
+	local syncing = false
 	slider:SetScript("OnValueChanged", function(_, value)
 		value = math.floor(value / step + 0.5) * step
 		Label(value)
+		if syncing then return end
 		ns.db[key] = value
 		if onChange then onChange() end
+	end)
+	-- the saved value again each time the page shows (a reset button may have changed it)
+	holder:SetScript("OnShow", function()
+		syncing = true
+		slider:SetValue(ns.db[key])
+		syncing = false
+		Label(ns.db[key])
 	end)
 	holder.Slider = slider
 	local x = opts.column == 2 and COLUMN + 4 or LEFT + 4 + (opts.parent and INDENT or 0)
@@ -301,7 +317,7 @@ local function BuildWorldMap(p)
 	p:Note(L.MARKERS_DESC)
 	local markers = p:Check(L.OPT_MARKERS, "markersShown", {after = function()
 		ns.Pins:MarkDirty()
-		ns.MapZoom:Apply()
+		ns.MapZoom:RefreshButtons() -- (only the markers button: no rebuild of the game's map)
 	end})
 	local clear
 	clear = p:Button(L.MARKERS_CLEAR:format(ns.Markers:Count()), 240, function()
@@ -343,13 +359,13 @@ local function BuildWorldMap(p)
 		p:Note(L.MAP_ZOOM_OPENMAP)
 		return
 	end
-	local function Apply() ns.MapZoom:Apply() end
-	local zoom = p:Check(L.OPT_MAP_ZOOM, "mapZoom", {tip = L.OPT_MAP_ZOOM_TIP, after = Apply})
-	p:Slider(L.OPT_MAP_MAX_ZOOM, 2, 8, 1, "mapMaxZoom", Apply, function(value) return ("%dx"):format(value) end,
-		{parent = zoom})
-	p:Check(L.OPT_MAP_BUTTONS, "mapButtons", {parent = zoom, after = Apply})
-	p:Check(L.OPT_MAP_FOLLOW, "mapFollow", {parent = zoom, tip = L.OPT_MAP_FOLLOW_TIP})
-	local resize = p:Check(L.OPT_MAP_RESIZE, "mapResize", {tip = L.OPT_MAP_RESIZE_TIP, after = Apply})
+	-- (the zoom is our own map's: the game's map is not zoomed from our code, MapZoom.lua)
+	p:Note(L.MAP_ZOOM_OWN)
+	p:Slider(L.OPT_MAP_MAX_ZOOM, 2, 8, 1, "mapMaxZoom", nil, function(value) return ("%dx"):format(value) end)
+	p:Check(L.OPT_MAP_BUTTONS, "mapButtons", {after = function() ns.MapZoom:RefreshButtons() end})
+	p:Check(L.OPT_MAP_FOLLOW, "mapFollow", {tip = L.OPT_MAP_FOLLOW_TIP})
+	local resize = p:Check(L.OPT_MAP_RESIZE, "mapResize", {tip = L.OPT_MAP_RESIZE_TIP,
+		after = function() ns.MapZoom:Apply() end})
 	p:Button(L.RESET_MAP_SIZE, 200, function() ns.MapZoom:ResetSize() end, {parent = resize})
 end
 

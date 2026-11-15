@@ -43,6 +43,7 @@ local view, content, marks, mask
 local areas, areaMap, areaRect, areaSize, areasDirty -- quest areas (QuestAreas.lua) of the zone you are in
 local tileOf, spareTiles, usedTiles = {}, {}, {} -- square key -> its texture; textures free; keys drawn
 local drawnSize, drawnFacing -- what the shown squares were sized and turned for
+local drawnSet -- the continent's list of squares they came from
 local members = {}
 local waypoint, ripple, targetArrow
 local covering = false
@@ -72,7 +73,9 @@ local function KeepAbove()
 	if container then parents[#parents + 1] = container end
 	for _, parent in ipairs(parents) do
 		for _, child in ipairs({parent:GetChildren()}) do
+			-- (a protected frame, another addon's secure button, is not touched in combat)
 			if child ~= Minimap and child ~= view and child ~= marks and not ns.Minimap.IsOurs(child)
+				and not (InCombatLockdown() and child:IsProtected())
 				and child:GetFrameStrata() == Minimap:GetFrameStrata() and child:GetFrameLevel() <= level then
 				child:SetFrameLevel(level + 3) -- over our squares (+1) and quest areas (+2)
 			end
@@ -128,6 +131,15 @@ local function Draw(px, py, set, facing, diameter, width)
 	local turned = facing ~= 0
 	local resized, returned = size ~= drawnSize, facing ~= drawnFacing
 	drawnSize, drawnFacing = size, facing
+	-- another continent: its squares have the same numbers, none of the shown images is kept
+	if set ~= drawnSet then
+		drawnSet = set
+		for key, tile in pairs(tileOf) do
+			tile:Hide()
+			tileOf[key] = nil
+			spareTiles[#spareTiles + 1] = tile
+		end
+	end
 	wipe(usedTiles)
 	-- columns grow to the east (world y falls), rows to the south (world x falls)
 	for row = floor(32 - (px + reach) / SQUARE), floor(32 - (px - reach) / SQUARE) do

@@ -50,7 +50,7 @@ end
 
 function ns:IsWaypoint(mapID, x, y)
 	local wmap, px, py = self:GetWaypoint()
-	if wmap ~= mapID then return false end
+	if not wmap or wmap ~= mapID then return false end
 	return math.abs(px - x) < TOLERANCE and math.abs(py - y) < TOLERANCE
 end
 

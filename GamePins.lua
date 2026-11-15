@@ -52,8 +52,9 @@ local function FadeGame(pin, fade)
 	if not fade then
 		if not pin.fmapFaded then return end
 		pin.fmapFaded = false
+		-- (only the parts still faded: the game may have set others itself since, on a reused pin)
 		for object, alpha in pairs(alphas) do
-			object:SetAlpha(alpha)
+			if object:GetAlpha() == 0 then object:SetAlpha(alpha) end
 		end
 		wipe(alphas)
 		return
@@ -65,11 +66,13 @@ local function FadeGame(pin, fade)
 	pin.fmapFaded = true
 	local function Each(object)
 		if object == pin.fmapArt or object == pin.fmapRing then return end
-		if alphas[object] == nil then
-			alphas[object] = object:GetAlpha()
-		end
-		if object:GetAlpha() ~= 0 then
+		-- (the alpha it has now, each time it is faded again: the game may have changed it)
+		local alpha = object:GetAlpha()
+		if alpha ~= 0 then
+			alphas[object] = alpha
 			object:SetAlpha(0)
+		elseif alphas[object] == nil then
+			alphas[object] = 0
 		end
 	end
 	for _, region in ipairs({pin:GetRegions()}) do

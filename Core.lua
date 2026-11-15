@@ -14,7 +14,7 @@ ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 local issecretvalue = issecretvalue or function() return false end
 ns.issecret = issecretvalue
 
--- Zooming and dragging the world map, the same on the game's map (MapZoom.lua) and ours (OwnMap.lua).
+-- Zooming and dragging our own map (OwnMap.lua; the game's map is not zoomed by us, MapZoom.lua).
 ns.ZOOM_STEP = 1.35 -- zoom of each wheel notch or button click
 ns.CENTER_ZOOM = 2 -- the center button zooms in this far when the map is whole
 ns.FOLLOW_EVERY = 0.1 -- seconds between follow checks
@@ -134,7 +134,6 @@ ns.defaults = {
 	fade = true, -- world map fades while moving
 	fadeAlpha = 0.5,
 	scale = 1, -- windowed world map (when ForeverHub does not move it)
-	mapZoom = true, -- wheel zoom and drag on the world map (MapZoom.lua)
 	mapMaxZoom = 4, -- times the whole map
 	mapButtons = true, -- zoom in, zoom out and center buttons
 	mapFollow = true, -- zoomed in, the view follows the character
@@ -192,6 +191,7 @@ end
 local OBSOLETE = {
 	"questAreaColor", "questAreaByLevel", "miniZone", "mapExtraH",
 	"coordsMinimapChecked", "coordsMapChecked", "miniClutterChecked", "turninsPendingReset",
+	"mapZoom", -- (the zoom is our own map's now: always on there)
 }
 
 -- One-time changes to saved settings, in order: db.version is the last one applied.
@@ -477,8 +477,14 @@ end
 local function ParseWay(text)
 	-- "45.2 33.1", "45.2,33.1" or "45,2 33,1" (decimal comma), with an optional map ID first
 	-- (a whole number over 100: coordinates are 0-100); what comes after them is ignored
-	if not text:find(".", 1, true) then
+	-- a comma followed by a space separates ("45,2, 33,1"); then, when the numbers are
+	-- separated by spaces, a comma between digits is a decimal comma ("45,2 33,1", "45,5 33");
+	-- otherwise it separates them ("45,33" or "45.2,33.1")
+	text = text:gsub(",%s+", " ")
+	if text:find("%d%s+%d") then
 		text = text:gsub("(%d),(%d)", "%1.%2")
+	else
+		text = text:gsub(",", " ")
 	end
 	local numbers = {}
 	for value in text:gmatch("%d+%.?%d*") do

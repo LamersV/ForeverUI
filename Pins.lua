@@ -141,8 +141,12 @@ local function OnEnter(pin)
 	local provider = list[1].provider
 	provider:Tooltip(pin, list)
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(provider.hint or ns.L.PIN_HINT, 0.6, 0.6, 0.6)
+	-- (right-click works on our own map only: on the game's, our code does not change its map)
+	local own = ns.OwnMap and ns.OwnMap:IsActive()
+	local hint = (own or provider.hintAnyMap) and (provider.hint or ns.L.PIN_HINT) or ns.L.MINI_PIN_HINT
+	GameTooltip:AddLine(hint, 0.6, 0.6, 0.6)
 	GameTooltip:Show()
+	pin.tipEntry, pin.tipCount = list[1], #list
 end
 
 local function OnLeave(pin)
@@ -200,8 +204,28 @@ end
 
 --[[ Layout ]]--
 
-local function AddGroup(key, entry)
-	local group = groupByKey[key]
+-- Entries of one kind closer than a pin share it: the group whose middle is within a pin of
+-- the entry, among those started in its cell and the 8 around it (a grid alone split two
+-- entries a pixel apart on each side of a cell line). base: the kind; cx, cy: the cell.
+local function NearGroup(base, cx, cy, px, py, cell, width, height)
+	for dx = -1, 1 do
+		for dy = -1, 1 do
+			local group = groupByKey[base + (cx + dx) * 1e5 + (cy + dy)]
+			if group and math.abs(group.x * width - px) < cell and math.abs(group.y * height - py) < cell then
+				return group
+			end
+		end
+	end
+end
+
+local function AddGroup(base, entry, cell, width, height)
+	local px, py = entry.x * width, entry.y * height
+	local cx, cy = floor(px / cell), floor(py / cell)
+	local group = NearGroup(base, cx, cy, px, py, cell, width, height)
+	local key = base + cx * 1e5 + cy
+	if not group and groupByKey[key] then
+		group = groupByKey[key] -- (its cell is taken by a group whose middle drifted away)
+	end
 	if not group then
 		groupCount = groupCount + 1
 		group = groups[groupCount]
@@ -242,7 +266,8 @@ local function ShowPin(index, list, x, y, count, width, height, scale)
 	pin:ClearAllPoints()
 	pin:SetPoint("CENTER", canvas, "TOPLEFT", x * width / scale, -y * height / scale)
 	pin:Show()
-	if GameTooltip:IsOwned(pin) then
+	-- (each layout step of a zoom: the tooltip again only when the pin shows something else)
+	if GameTooltip:IsOwned(pin) and (pin.tipEntry ~= entry or pin.tipCount ~= #list) then
 		OnEnter(pin)
 	end
 end
@@ -262,7 +287,7 @@ function Pins:Layout()
 	for i = 1, #entries do
 		local entry = entries[i]
 		if entry.cluster then
-			AddGroup((entry.clusterKey or entry.provider.index) * 1e10 + floor(entry.x * width / cell) * 1e5 + floor(entry.y * height / cell), entry)
+			AddGroup((entry.clusterKey or entry.provider.index) * 1e10, entry, cell, width, height)
 		else
 			index = index + 1
 			local single = GetPin(index).single
@@ -375,8 +400,10 @@ local function PinArtOf(pin)
 	for _, region in ipairs({pin:GetRegions()}) do
 		if region:GetObjectType() == "Texture" and region:IsShown() then
 			local atlas = region.GetAtlas and region:GetAtlas()
+			if ns.issecret(atlas) then return "(secret)" end
 			if atlas and atlas ~= "" then return "atlas " .. tostring(atlas) end
 			local texture = region:GetTexture()
+			if ns.issecret(texture) then return "(secret)" end
 			if texture then return "texture " .. tostring(texture) end
 		end
 	end
@@ -464,11 +491,15 @@ ns:On("Login", function()
 		if not (ns.OwnMap and ns.OwnMap:IsActive()) then Pins:Refresh() end
 	end)
 	ns:On("ShownMapChanged", function() Pins:Refresh() end)
+	-- (the game's canvas: nothing of ours on it while our own map is on)
+	local function GameLayout()
+		if not (ns.OwnMap and ns.OwnMap:IsActive()) then Pins:Layout() end
+	end
 	if WorldMapFrame.OnCanvasScaleChanged then
-		hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() Pins:Layout() end)
+		hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", GameLayout)
 	end
 	if WorldMapFrame.OnCanvasSizeChanged then
-		hooksecurefunc(WorldMapFrame, "OnCanvasSizeChanged", function() Pins:Layout() end)
+		hooksecurefunc(WorldMapFrame, "OnCanvasSizeChanged", GameLayout)
 	end
 	WorldMapFrame:HookScript("OnShow", function()
 		if dirty or ns.ShownMapID() ~= currentMap then
