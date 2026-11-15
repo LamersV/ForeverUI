@@ -24,6 +24,7 @@
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
 		Kit.LargeSideTab(tab, iconName, paint)   a large side tab (its art faded) as that bookmark
 		Kit.MedallionIcon(icon, name, portrait)  our painted icon on a medallion, or the game's portrait
+		Kit.GradientFill(fill, r, g, b, lift, dim)  a bar fill's soft vertical gradient
 		Kit.SideTabBox(tab, edge, withIcon)   a side tab as a square bookmark on the window's right
 		                                edge (the tab made as high: the column closes up)
 		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (default
@@ -345,6 +346,22 @@ function Kit.SideTabBox(tab, edge, withIcon)
 	end
 	Kit.PaintTabBox(box, false)
 	return box
+end
+
+-- A bar fill's soft vertical gradient: (r, g, b) darkened by dim at the bottom, lifted toward
+-- white by lift at the top (flat on a client without gradients). The status, timer and
+-- profession bars' fills.
+local function Lift(c, lift)
+	return math.min(c + (1 - c) * lift, 1)
+end
+function Kit.GradientFill(fill, r, g, b, lift, dim)
+	local low = 1 - dim
+	if fill.SetGradient and CreateColor then
+		fill:SetGradient("VERTICAL", CreateColor(r * low, g * low, b * low, 1),
+			CreateColor(Lift(r, lift), Lift(g, lift), Lift(b, lift), 1))
+	else
+		fill:SetVertexColor(r, g, b, 1)
+	end
 end
 
 -- A medallion's icon: our painted tab icon name (Media/Tabs/<name>) shown, the game's portrait

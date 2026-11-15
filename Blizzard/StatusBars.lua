@@ -137,16 +137,8 @@ local function BarColour(bar)
 	return COLOURS.power
 end
 
-local function Lift(c) return math.min(c + (1 - c) * TOP_LIFT, 1) end
-
 local function PaintFill(fill, colour)
-	local r, g, b = colour[1] * MUTE, colour[2] * MUTE, colour[3] * MUTE
-	local dim = 1 - BOTTOM_DIM
-	if fill.SetGradient and CreateColor then
-		fill:SetGradient("VERTICAL", CreateColor(r * dim, g * dim, b * dim, 1), CreateColor(Lift(r), Lift(g), Lift(b), 1))
-	else
-		fill:SetVertexColor(r, g, b, 1)
-	end
+	Kit.GradientFill(fill, colour[1] * MUTE, colour[2] * MUTE, colour[3] * MUTE, TOP_LIFT, BOTTOM_DIM)
 end
 
 

@@ -90,14 +90,7 @@ end
 
 -- the fill's gradient in colour (r, g, b), muted, the alpha in the colour
 local function PaintFill(fill, r, g, b)
-	r, g, b = r * MUTE, g * MUTE, b * MUTE
-	local function Lift(c) return math.min(c + (1 - c) * TOP_LIFT, 1) end
-	local dim = 1 - BOTTOM_DIM
-	if fill.SetGradient and CreateColor then
-		fill:SetGradient("VERTICAL", CreateColor(r * dim, g * dim, b * dim, 1), CreateColor(Lift(r), Lift(g), Lift(b), 1))
-	else
-		fill:SetVertexColor(r, g, b, 1)
-	end
+	Kit.GradientFill(fill, r * MUTE, g * MUTE, b * MUTE, TOP_LIFT, BOTTOM_DIM)
 end
 
 -- text sharp: our font at size, no outline, a full shadow, on whole screen pixels
