@@ -1,0 +1,480 @@
+--[[
+	ForeverUI - Character: the character window and its tabs in our look (see Blizzard/Core.lua for the rules)
+
+	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title
+	and one between the two panes, our close button; the side tabs as our boxes (the selected one
+	in cyan, their icons kept), the item slots as our boxes with the rim in the item's quality
+	colour, the stats' section headers in our heading look and their rows in quiet stripes, the
+	list headers (+/-) like ours, the reputation and skill bars as our bars (dark rounded box,
+	thin rim, flat fill in the colour the game gives them), the scroll bars and check boxes like
+	ours. The 3D model and its background, the PvP emblem and what everything does stay the game's.
+
+	What this client's code is (Blizzard_UIPanels_Game's Camelot files, build 1.60.1: not the
+	classic CharacterFrameTab1..5 / SkillFrame / HonorFrame):
+	  * CharacterFrame (PortraitFrameBaseTemplate: NineSlice, PortraitContainer, TitleContainer;
+	    no Bg): its body is LeftPaneHost's and RightPaneHost's textures (unnamed atlases, plus
+	    StoneBg, shown / hidden by UpdateRightPaneHeader, and a divider on a child frame).
+	    CloseButton (UIPanelCloseButtonDefaultAnchors). SetTitle / SetTitleColor on every
+	    RefreshDisplay (the player's name in white, the other tabs' names in gold), the title
+	    1 line 13 high (SetTitleMaxLinesAndHeight): our font at the game's size and colour.
+	    RightPaneToggleButton (28 x 28): its Normal / Pushed textures set again by
+	    UpdateRightPaneToggleButton (Prev / Next page art) -> our page button, chevron by
+	    IsRightPaneCollapsed
+	  * ModeTabs.Tabs: the side tabs (LargeSideTabButtonTemplate frames, SidePanelTabButtonMixin):
+	    Background, Icon (masked by Mask; size and texture coordinates set again by SetChecked /
+	    UpdateIconInterior), SelectedTexture (SetShown by SetChecked), TabGlow (alpha animated),
+	    HighlightTexture. SetChecked is followed; children of ModeTabs added later are dressed on
+	    RefreshDisplay
+	  * PaperDollFrame: TopBackgroundStripHost (rock strip), PaperDollItemsFrame's slots
+	    Character<Slot>Slot (ItemButtons: icon, IconBorder coloured by SetItemButtonQuality,
+	    NormalTexture, a BorderFrame child with the gear-slot atlas; the ammo slot's art is in
+	    BACKGROUND), PaperDollSidebarTab1..4 (42 x 42 CheckButtons: Icon, an unnamed frame atlas,
+	    CheckedTexture; SetChecked by the global PaperDollFrame_UpdateSidebarTabs, followed)
+	  * CharacterStatsPaneScrollBox / CharacterStatsPanePetScrollBox: Border, an unnamed scroll
+	    line, ClassBackground; a ScrollBox of CharacterStatFrameCategoryScrollBoxElementTemplate
+	    (Background, Title) and CharacterStatFrameScrollBox*ElementTemplate rows (Background
+	    SetShown every other row, Label, Value; the value's colour codes are the game's)
+	  * ReputationFrame, SkillsFrame, TokenFrame (Blizzard_TokenUI) and StatisticsFrame
+	    (Blizzard_Statistics): a ScrollBox (two unnamed scroll-line frames inside) and a
+	    MinimalScrollBar; headers (Button: unnamed BACKGROUND / HIGHLIGHT atlases, StateIcon set
+	    to common-button-list-plus / -minus by Initialize, Name), sub-headers
+	    (ToggleCollapseButton: Normal / Pushed atlases campaign_headericon_closed / _open),
+	    entries (Content.Name, Content.ReputationBar / Content.SkillsBar)
+	  * the bars (ColoredProgressBarTemplate, Camelot): an unnamed BACKGROUND track, Fill
+	    (BORDER, masked; SetAtlas by SetFillTextureByColorType, SetVertexColor by UpdateBarColor,
+	    width and texture coordinates by SetFillPercent), FillArea (6 in), Text. Both setters
+	    are followed: the fill becomes our flat texture in the colour type's colour times the
+	    game's vertex colour
+	  * the detail panes (CharacterFrameSidePaneTemplate: ReputationDetailFrame, SkillDetailFrame,
+	    TokenDetailFrame, PVPRankFrame.DetailFrame): Title, Divider, DescriptionScrollBar, rows
+	    from pools (LayoutRows followed: category rows and icon rows dressed), the bars and the
+	    check boxes (checkbox-minimal / checkmark-minimal atlases)
+
+	Taint: our textures are made on the game's frames but kept in Blizzard/Window.lua's weak
+	table; hooks are hooksecurefunc only (the side tabs' SetChecked, RefreshDisplay and
+	UpdateRightPaneToggleButton, PaperDollFrame_UpdateSidebarTabs, each scroll box's Update,
+	each bar's SetFillTextureByColorType / UpdateBarColor, each pane's LayoutRows,
+	SetItemButtonQuality); nothing of the game's is shown, hidden, moved, sized or scripted.
+	The first pass waits for the end of combat.
+--]]
+
+local _, F = ...
+local T = F.Theme
+local Skin = T.Skin
+local Kit = F.SkinKit
+local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+
+F.AddStrings({
+	OPT_SKIN_CHARACTER = "Character window in ForeverUI's look",
+	OPT_SKIN_CHARACTER_TIP = "The character window and its tabs (reputation, skills, PvP, currency, statistics) like ForeverUI's windows: dark body, the item slots, side tabs, bars and lists in our boxes. The 3D model stays the game's.",
+}, {
+	OPT_SKIN_CHARACTER = "Janela do personagem no visual do ForeverUI",
+	OPT_SKIN_CHARACTER_TIP = "A janela do personagem e suas abas (reputação, perícias, JxJ, moedas, estatísticas) como as janelas do ForeverUI: fundo escuro, os espaços de itens, as abas laterais, as barras e as listas nas nossas caixas. O modelo 3D continua do jogo.",
+})
+
+local Character = {}
+local parts = Kit.parts
+local window -- CharacterFrame
+local dressed = false
+
+local TITLE_H = 25 -- the title bar (the panes start 20 down)
+local PAGE_BUTTON = 24
+local BAR_H = 19 -- our box around a bar's 15-high fill
+local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
+local STRIPE_ALPHA = 0.04 -- every other stat row
+
+local SLOTS = {"Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist", "Hands", "Waist",
+	"Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged", "Ammo"}
+
+-- The bars' colour types (ColoredProgressBarMixin.ColorType: Red 1, Green 2, Blue 3, White 4),
+-- data colours as Blizzard/StatusBars.lua's.
+local KIND_COLOURS = {
+	{0.82, 0.27, 0.24}, -- red
+	{0.33, 0.74, 0.36}, -- green
+	{0.25, 0.56, 0.98}, -- blue
+	{1, 1, 1}, -- white (the reputation bars: the game's vertex colour alone)
+}
+local KIND_BY_ATLAS = {["common-stat-bar-red"] = 1, ["common-stat-bar-green"] = 2, ["common-stat-bar-blue"] = 3}
+local bars = setmetatable({}, {__mode = "k"}) -- bar -> {kind, r, g, b}
+
+
+--[[ Window ]]--
+
+local function DressWindow()
+	Kit.Body(window, TITLE_H)
+	Kit.FadePortraitFrame(window)
+	Kit.Title(window, {keepSize = true, keepColor = true})
+	Kit.TitleButton(window.CloseButton or _G.CharacterFrameCloseButton, Kit.TITLE_RIGHT, "close")
+	FadeRegions(window.LeftPaneHost)
+	local right = window.RightPaneHost
+	if not IsFrame(right) or parts[right] then return end
+	FadeRegions(right) -- the stats' background and the stone header
+	for _, child in ipairs({right:GetChildren()}) do FadeRegions(child) end -- the divider
+	-- between the panes, on a frame of ours inside the right pane (it goes with it)
+	local holder = CreateFrame("Frame", nil, right)
+	holder:SetAllPoints(right)
+	local line = Skin.Line(holder, "rimSoft", true, "BORDER")
+	line:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -T.space.xs)
+	line:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, T.space.sm)
+	parts[right] = holder
+end
+
+-- The collapse arrow as our page button, pointing where the pane goes.
+local function PaintToggle()
+	local button = window.RightPaneToggleButton
+	local glyph = parts[button]
+	if type(glyph) ~= "table" or glyph == true then return end
+	local collapsed = type(window.IsRightPaneCollapsed) == "function" and window:IsRightPaneCollapsed()
+	Kit.PointChevron(glyph, collapsed and "right" or "left")
+end
+
+local function DressToggle()
+	local button = window.RightPaneToggleButton
+	if not IsFrame(button) or parts[button] then return end
+	FadeRegions(button) -- normal, pushed and highlight art (set again by the game: alpha holds)
+	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
+	fill:SetSize(PAGE_BUTTON, PAGE_BUTTON)
+	fill:SetPoint("CENTER")
+	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
+	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	local glyph = Glyph(button, "chevron", 10, "OVERLAY", 0, "text")
+	glyph:SetPoint("CENTER", fill)
+	parts[button] = glyph
+	PaintToggle()
+	if type(window.UpdateRightPaneToggleButton) == "function" then
+		hooksecurefunc(window, "UpdateRightPaneToggleButton", PaintToggle)
+	end
+end
+
+
+--[[ Side tabs ]]--
+
+local function PaintModeTab(tab)
+	local rim = parts[tab]
+	if not rim then return end
+	local selected = IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown()
+	rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
+end
+
+local function DressModeTab(tab)
+	local icon = tab.Icon
+	if not (IsFrame(icon) and IsFrame(tab.SelectedTexture)) or parts[tab] then return end
+	Fade(tab.Background)
+	Fade(tab.SelectedTexture) -- (SetShown by SetChecked: our rim follows it)
+	Fade(tab.TabGlow, true) -- (its alpha is animated)
+	Fade(tab.HighlightTexture)
+	if IsFrame(tab.Mask) and icon.RemoveMaskTexture then icon:RemoveMaskTexture(tab.Mask) end
+	parts[tab] = Kit.IconBox(tab, icon)
+	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", PaintModeTab) end
+	PaintModeTab(tab)
+end
+
+local function DressModeTabs()
+	local tabs = window.ModeTabs
+	if not IsFrame(tabs) then return end
+	for _, tab in ipairs({tabs:GetChildren()}) do
+		if not parts[tab] then F.Call(DressModeTab, tab) end
+	end
+end
+
+
+--[[ Paper doll: slots, sidebar tabs ]]--
+
+local function DressSlots()
+	for _, slot in ipairs(SLOTS) do
+		local button = _G["Character" .. slot .. "Slot"]
+		if IsFrame(button) then
+			FadeRegions(button.BorderFrame) -- the gear-slot frame
+			F.Call(Kit.ItemButton, button)
+		end
+	end
+end
+
+local function PaintSidebarTabs()
+	for i = 1, 4 do
+		local tab = _G["PaperDollSidebarTab" .. i]
+		local rim = parts[tab]
+		if rim then rim:SetVertexColor(T.RGBA(tab:GetChecked() and "accent" or "rimSoft")) end
+	end
+end
+
+local function DressSidebarTabs()
+	for i = 1, 4 do
+		local tab = _G["PaperDollSidebarTab" .. i]
+		if IsFrame(tab) and not parts[tab] then
+			for _, region in ipairs({tab:GetRegions()}) do
+				if region ~= tab.Icon and region:IsObjectType("Texture") then region:SetAlpha(0) end -- frame, checked
+			end
+			Sliced(tab, "fill", "BACKGROUND", -8, "control"):SetAllPoints(tab)
+			local rim = Sliced(tab, "rim", "BORDER", -8, "rimSoft")
+			rim:SetAllPoints(tab)
+			Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(tab)
+			parts[tab] = rim
+		end
+	end
+	PaintSidebarTabs()
+	if type(_G.PaperDollFrame_UpdateSidebarTabs) == "function" then
+		hooksecurefunc("PaperDollFrame_UpdateSidebarTabs", PaintSidebarTabs)
+	end
+end
+
+
+--[[ Stats ]]--
+
+local function DressStat(frame)
+	if parts[frame] then return end
+	parts[frame] = true
+	local background = frame.Background
+	if IsFrame(frame.Title) then
+		-- a category: our heading with a soft rule under it
+		Fade(background)
+		Kit.Font(frame.Title, "Heading", "title")
+		Kit.Shadowed(frame.Title)
+		local rule = Skin.Line(frame, "rimSoft", false, "BORDER")
+		rule:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", T.space.sm, T.space.xs)
+		rule:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -T.space.sm, T.space.xs)
+	elseif IsFrame(frame.Label) then
+		-- a row: a quiet stripe (the game shows it every other row), the label muted
+		if IsFrame(background) and background:IsObjectType("Texture") then
+			background:SetColorTexture(T.RGBA("text", STRIPE_ALPHA))
+		end
+		Kit.Font(frame.Label, "Body", "textMuted", true)
+	end
+end
+
+local function DressStatsPane(pane)
+	if not IsFrame(pane) or parts[pane] then return end
+	parts[pane] = true
+	FadeRegions(pane) -- its frame, scroll line and class art
+	Kit.ScrollBar(pane.ScrollBar)
+	Kit.EachElement(pane.ScrollBox, DressStat)
+end
+
+
+--[[ Bars (ColoredProgressBarTemplate) ]]--
+
+local function PaintBar(bar)
+	local state = bars[bar]
+	local fill = bar.Fill
+	if not (state and IsFrame(fill)) then return end
+	local kind = KIND_COLOURS[state[1]] or KIND_COLOURS[4]
+	fill:SetVertexColor(kind[1] * state[2], kind[2] * state[3], kind[3] * state[4], 1)
+end
+
+-- after bar:SetFillTextureByColorType(colorType): our flat texture instead of the atlas
+local function AfterKind(bar, kind)
+	local state = bars[bar]
+	if not state then return end
+	bar.Fill:SetTexture(BAR_TEXTURE)
+	state[1] = KIND_COLOURS[kind] and kind or 4
+	PaintBar(bar)
+end
+
+-- after bar:UpdateBarColor(color)
+local function AfterColour(bar, color)
+	local state = bars[bar]
+	if not (state and type(color) == "table" and color.GetRGB) then return end
+	state[2], state[3], state[4] = color:GetRGB()
+	PaintBar(bar)
+end
+
+local function DressBar(bar)
+	local fill, area = bar.Fill, bar.FillArea
+	if not (IsFrame(bar) and IsFrame(fill) and IsFrame(area)) or bars[bar] then return end
+	for _, region in ipairs({bar:GetRegions()}) do
+		if region ~= fill and region:GetObjectType() == "Texture" then region:SetAlpha(0) end -- the track
+	end
+	local box = Sliced(bar, "fill", "BACKGROUND", -8, "control")
+	box:SetPoint("LEFT", area, "LEFT", -Kit.OUTSET, 0)
+	box:SetPoint("RIGHT", area, "RIGHT", Kit.OUTSET, 0)
+	box:SetHeight(BAR_H)
+	Sliced(bar, "rim", "ARTWORK", -8, "rimSoft"):SetAllPoints(box) -- (over the fill, under the text)
+	-- the colour now: the atlas tells the type, the vertex colour the game's last colour
+	local r, g, b = fill:GetVertexColor()
+	bars[bar] = {KIND_BY_ATLAS[fill.GetAtlas and fill:GetAtlas() or ""] or 4, r or 1, g or 1, b or 1}
+	fill:SetTexture(BAR_TEXTURE)
+	PaintBar(bar)
+	if type(bar.SetFillTextureByColorType) == "function" then hooksecurefunc(bar, "SetFillTextureByColorType", AfterKind) end
+	if type(bar.UpdateBarColor) == "function" then hooksecurefunc(bar, "UpdateBarColor", AfterColour) end
+end
+
+
+--[[ Lists: headers, sub-headers, entries ]]--
+
+local function PaintHeader(header)
+	local glyph = parts[header]
+	if type(glyph) ~= "table" or glyph == true then return end
+	local atlas = header.StateIcon:GetAtlas()
+	glyph:SetTexture(T.Texture(type(atlas) == "string" and atlas:find("plus", 1, true) and "plus" or "minus"))
+end
+
+local function DressHeader(header)
+	FadeRegions(header) -- its bar, its hover copy and the +/- (StateIcon)
+	local hover = Sliced(header, "fill", "HIGHLIGHT", 0, "goldSoft")
+	hover:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -2)
+	hover:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 2)
+	local rule = Skin.Line(header, "rimSoft", false, "BORDER")
+	rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", T.space.xs, 2)
+	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -T.space.xs, 2)
+	local glyph = Glyph(header, "minus", 12, "OVERLAY", 0, "title")
+	glyph:SetPoint("CENTER", header.StateIcon, "CENTER")
+	Kit.Font(header.Name, "Heading", "title")
+	parts[header] = glyph
+end
+
+local function PaintCollapse(button)
+	local glyphs = parts[button]
+	if type(glyphs) ~= "table" or not glyphs[1] then return end
+	local normal = button:GetNormalTexture()
+	local atlas = normal and normal:GetAtlas()
+	local file = T.Texture(type(atlas) == "string" and atlas:find("closed", 1, true) and "plus" or "minus")
+	glyphs[1]:SetTexture(file)
+	glyphs[2]:SetTexture(file)
+end
+
+local function DressCollapse(button)
+	FadeRegions(button) -- normal, pushed and highlight art (set again by the game: alpha holds)
+	local glyph = Glyph(button, "minus", 10, "OVERLAY", 0, "textMuted")
+	glyph:SetPoint("CENTER")
+	local hover = Glyph(button, "minus", 10, "HIGHLIGHT", 1, "text")
+	hover:SetPoint("CENTER")
+	parts[button] = {glyph, hover}
+end
+
+local function DressListElement(frame)
+	if IsFrame(frame.StateIcon) and IsFrame(frame.Name) then
+		if not parts[frame] then DressHeader(frame) end
+		PaintHeader(frame)
+		return
+	end
+	local collapse = frame.ToggleCollapseButton
+	if IsFrame(collapse) then
+		if not parts[collapse] then DressCollapse(collapse) end
+		PaintCollapse(collapse)
+	end
+	local content = frame.Content
+	if type(content) == "table" then
+		local bar = content.ReputationBar or content.SkillsBar
+		if IsFrame(bar) and not bars[bar] then DressBar(bar) end
+	end
+end
+
+local function DressList(frame)
+	if not IsFrame(frame) or parts[frame] then return end
+	parts[frame] = true
+	local box = frame.ScrollBox
+	if IsFrame(box) then
+		for _, child in ipairs({box:GetChildren()}) do
+			if child ~= box.ScrollTarget then FadeRegions(child) end -- the scroll lines
+		end
+	end
+	Kit.ScrollBar(frame.ScrollBar)
+	Kit.EachElement(box, DressListElement)
+end
+
+
+--[[ Detail panes ]]--
+
+local function DressRow(row)
+	parts[row] = true
+	local icon = row.Icon
+	if IsFrame(row.IconSlot) and IsFrame(icon) then
+		Fade(row.IconSlot)
+		Kit.IconBox(row, icon)
+	elseif IsFrame(row.Background) and IsFrame(row.Label) then
+		-- a category: our heading look
+		Fade(row.Background)
+		Kit.Font(row.Label, "Heading", "title")
+		local rule = Skin.Line(row, "rimSoft", false, "BORDER")
+		rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", T.space.sm, T.space.xs)
+		rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -T.space.sm, T.space.xs)
+	end
+end
+
+local function DressRows(pane)
+	local pools = pane.rowPools
+	if type(pools) ~= "table" or type(pools.EnumerateActive) ~= "function" then return end
+	for row in pools:EnumerateActive() do
+		if IsFrame(row) and not parts[row] then F.Call(DressRow, row) end
+	end
+end
+
+local function DressPane(pane, checks)
+	if not IsFrame(pane) or parts[pane] then return end
+	parts[pane] = true
+	local divider = pane.Divider
+	if IsFrame(divider) then
+		Fade(divider)
+		local line = Skin.Line(pane, "rimSoft", false, "BORDER")
+		line:SetPoint("LEFT", divider, "LEFT")
+		line:SetPoint("RIGHT", divider, "RIGHT")
+	end
+	Kit.ScrollBar(pane.DescriptionScrollBar)
+	DressBar(pane.StandingBar or pane.RankBar or {})
+	for _, key in ipairs(checks or {}) do F.Call(Kit.Check, pane[key]) end
+	DressRows(pane)
+	if type(pane.LayoutRows) == "function" then hooksecurefunc(pane, "LayoutRows", DressRows) end
+end
+
+
+--[[ Setup ]]--
+
+local function Setup()
+	if dressed then return end
+	window = _G.CharacterFrame
+	-- not the frame we know (Camelot's side tabs): nothing is touched
+	if not (IsFrame(window) and IsFrame(window.ModeTabs) and IsFrame(window.LeftPaneHost)) then return end
+	if InCombatLockdown() then
+		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
+		return
+	end
+	dressed = true
+
+	-- (each part on its own: one that fails leaves the others dressed)
+	F.Call(DressWindow)
+	F.Call(DressToggle)
+	F.Call(DressModeTabs)
+	if type(window.RefreshDisplay) == "function" then
+		hooksecurefunc(window, "RefreshDisplay", function() F.Call(DressModeTabs) end)
+	end
+
+	local paperDoll = _G.PaperDollFrame
+	if IsFrame(paperDoll) then
+		F.Call(FadeRegions, paperDoll.TopBackgroundStripHost)
+		for _, key in ipairs({"TitleManagerPane", "EquipmentManagerPane"}) do
+			local pane = paperDoll[key]
+			if IsFrame(pane) then
+				F.Call(FadeRegions, pane)
+				F.Call(Kit.ScrollBar, pane.ScrollBar)
+			end
+		end
+	end
+	F.Call(DressSlots)
+	F.Call(DressSidebarTabs)
+	F.Call(DressStatsPane, _G.CharacterStatsPaneScrollBox)
+	F.Call(DressStatsPane, _G.CharacterStatsPanePetScrollBox)
+
+	local reputation = _G.ReputationFrame
+	F.Call(DressList, reputation)
+	if IsFrame(reputation) then
+		F.Call(DressPane, reputation.ReputationDetailFrame, {"AtWarCheckbox", "MakeInactiveCheckbox", "WatchFactionCheckbox"})
+	end
+	local skills = _G.SkillsFrame
+	F.Call(DressList, skills)
+	if IsFrame(skills) then F.Call(DressPane, skills.SkillDetailFrame) end
+	local pvp = _G.PVPRankFrame
+	if IsFrame(pvp) then F.Call(DressPane, pvp.DetailFrame) end
+
+	-- (their own addons: loaded with the game, but on their own schedule)
+	Kit.WhenLoaded("Blizzard_TokenUI", function()
+		F.Call(DressList, _G.TokenFrame)
+		F.Call(DressPane, _G.TokenDetailFrame, {"InactiveCheckbox", "BackpackCheckbox"})
+	end)
+	Kit.WhenLoaded("Blizzard_Statistics", function() F.Call(DressList, _G.StatisticsFrame) end)
+end
+
+function Character.Apply()
+	F.Call(Setup)
+end
+
+F.Skins:Register("character", Character)

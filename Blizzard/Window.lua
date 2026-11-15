@@ -1,0 +1,358 @@
+--[[
+	ForeverUI - Window: the pieces every skin of a game window shares (see Blizzard/Core.lua for the rules)
+
+	F.SkinKit holds the small helpers that dress one of the game's windows (PortraitFrameTemplate,
+	DefaultPanelTemplate and their kin) in our look, so SpellBook.lua, Character.lua and Loot.lua
+	draw the same body, title, title buttons, boxes, scroll bars and check boxes:
+
+		Kit.parts                       weak table: a game frame -> what we drew on it (never a field on it)
+		Kit.IsFrame(v)                  a usable (not forbidden) frame or region
+		Kit.Fade(region, vertex)        alpha 0 (vertex: also its vertex alpha, for one whose alpha the game sets)
+		Kit.FadeRegions(frame)          every texture region of frame (not of its children) to alpha 0
+		Kit.Sliced(frame, file, layer, sublevel, color)   a theme texture, nine-sliced
+		Kit.Around(texture, region, outset)               texture over region, outset past its edges
+		Kit.Glyph(frame, file, size, layer, sublevel, color)  a theme icon
+		Kit.PointChevron(icon, direction)                 the chevron turned "left" or "right"
+		Kit.Shadowed(text), Kit.Font(text, font, color, keepSize)
+		Kit.Body(window, titleH)        our window body on a frame of ours behind window, a line under the title
+		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
+		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
+		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
+		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
+		Kit.ItemButton(button)          an item button's icon in our box, its rim in the item's quality colour
+		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
+		                                writing fields or scripts on the game's bar)
+		Kit.Check(button)               a check box with our box, the game's check mark in the accent
+		Kit.EachElement(scrollBox, fn)  fn(frame) for every frame the box shows, now and after each Update
+		Kit.WhenLoaded(addon, fn)       fn now when addon is loaded, else when it loads
+		Kit.OutOfCombat(fn)             fn now, or once combat ends
+
+	Taint: as every skin, only looks; our textures are made on the game's frames but kept in Kit.parts;
+	hooks are hooksecurefunc only (the global SetItemButtonQuality, each scroll box's Update).
+--]]
+
+local _, F = ...
+local T = F.Theme
+local Skin = T.Skin
+
+local Kit = {}
+F.SkinKit = Kit
+
+Kit.OUTSET = 2 -- our box past an icon (Blizzard/ActionBars.lua)
+Kit.CROP = 0.08
+Kit.TITLE_RIGHT = 5 -- the close box from the close button's right edge (Camelot: 28 x 28 at TOPRIGHT 0, +3)
+local TITLE_BUTTON, TITLE_ICON = 22, 14 -- Widgets/Window.lua's close button
+local CHECK_SIZE = T.size.check
+local THUMB_WIDTH = 4
+
+local parts = setmetatable({}, {__mode = "k"})
+Kit.parts = parts
+local items = setmetatable({}, {__mode = "k"}) -- item button -> our rim
+
+
+--[[ Pieces ]]--
+
+function Kit.IsFrame(value)
+	return type(value) == "table" and type(value.GetObjectType) == "function"
+		and not (value.IsForbidden and value:IsForbidden())
+end
+local IsFrame = Kit.IsFrame
+
+function Kit.Fade(region, vertex)
+	if not (IsFrame(region) and region.SetAlpha) then return end
+	region:SetAlpha(0)
+	if vertex and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 0) end
+end
+
+function Kit.FadeRegions(frame)
+	if not (IsFrame(frame) and frame.GetRegions) then return end
+	for _, region in ipairs({frame:GetRegions()}) do
+		if region:IsObjectType("Texture") then region:SetAlpha(0) end
+	end
+end
+
+function Kit.Sliced(frame, file, layer, sublevel, color)
+	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
+	texture:SetTexture(T.Texture(file))
+	local margin = T.slice.box
+	if texture.SetTextureSliceMargins then
+		texture:SetTextureSliceMargins(margin, margin, margin, margin)
+		if Enum.UITextureSliceMode then
+			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+		end
+	elseif file == "fill" then
+		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
+	end
+	if color then texture:SetVertexColor(T.RGBA(color)) end
+	return texture
+end
+local Sliced = Kit.Sliced
+
+function Kit.Around(texture, region, outset)
+	outset = outset or Kit.OUTSET
+	texture:SetPoint("TOPLEFT", region, "TOPLEFT", -outset, outset)
+	texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", outset, -outset)
+	return texture
+end
+local Around = Kit.Around
+
+function Kit.Glyph(frame, file, size, layer, sublevel, color)
+	local icon = frame:CreateTexture(nil, layer or "OVERLAY", nil, sublevel)
+	icon:SetTexture(T.Texture(file))
+	icon:SetSize(size, size)
+	if color then icon:SetVertexColor(T.RGBA(color)) end
+	return icon
+end
+local Glyph = Kit.Glyph
+
+-- the chevron art points down: turned to point left or right (texture corners UL, LL, UR, LR)
+function Kit.PointChevron(icon, direction)
+	if direction == "right" then
+		icon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+	elseif direction == "left" then
+		icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+	end
+end
+
+function Kit.Shadowed(text)
+	text:SetShadowColor(0, 0, 0, 0.9)
+	text:SetShadowOffset(1, -1)
+end
+
+-- text in one of our fonts (T.font[font]), at its size or the game's; color: a token (optional)
+function Kit.Font(text, font, color, keepSize)
+	if not (IsFrame(text) and text:IsObjectType("FontString")) then return end
+	local path, size, flags = T.font[font]:GetFont()
+	if keepSize then
+		local _, own = text:GetFont()
+		if type(own) == "number" and own > 0 then size = own end
+	end
+	if path then text:SetFont(path, size, flags or "") end
+	if color then text:SetTextColor(T.RGBA(color)) end
+	return text
+end
+
+
+--[[ Window: body, title, title buttons ]]--
+
+-- Our body (Theme/Skin.lua's window) on a frame of ours, a line titleH below the top.
+function Kit.Body(window, titleH)
+	if parts[window] then return parts[window] end
+	local body = CreateFrame("Frame", nil, window)
+	body:SetAllPoints(window)
+	body:SetFrameLevel(window:GetFrameLevel())
+	Skin.Window(body)
+	local line = Skin.Line(body, "rimSoft", false, "BORDER")
+	line:SetPoint("TOPLEFT", body, "TOPLEFT", T.space.sm, -titleH)
+	line:SetPoint("TOPRIGHT", body, "TOPRIGHT", -T.space.sm, -titleH)
+	parts[window] = body
+	return body
+end
+
+-- The portrait frame's art (frames and textures; the game never sets their alpha).
+function Kit.FadePortraitFrame(window)
+	Kit.Fade(window.NineSlice)
+	Kit.Fade(window.PortraitContainer) -- (our windows have none)
+	Kit.Fade(window.Bg) -- (a texture, or a frame on the flat panels)
+	Kit.Fade(window.TopTileStreaks)
+end
+
+function Kit.Title(window, opts)
+	opts = opts or {}
+	local container = window.TitleContainer
+	local text = (type(container) == "table" and container.TitleText) or opts.text
+	if not Kit.Font(text, "Title", not opts.keepColor and "title" or nil, opts.keepSize) then return end
+	Kit.Shadowed(text)
+end
+
+-- glyph: "close" or a list of 1-pixel segments {x, y, width, height} from the bottom left of
+-- 12 x 12; drawn in color on layer (the HIGHLIGHT copy is brighter)
+local function TitleGlyph(button, box, glyph, layer, sublevel, color)
+	if glyph == "close" then
+		local icon = Glyph(button, "close", TITLE_ICON, layer, sublevel, color)
+		icon:SetPoint("CENTER", box)
+		return
+	end
+	for _, segment in ipairs(glyph) do
+		local line = button:CreateTexture(nil, layer, nil, sublevel)
+		line:SetColorTexture(T.RGBA(color))
+		line:SetSize(segment[3], segment[4])
+		line:SetPoint("BOTTOMLEFT", box, "CENTER", segment[1] - 6, segment[2] - 6)
+	end
+end
+
+-- Widgets/Window.lua's close button (a ghost box) on a game's title button: right is from the
+-- button's right edge to our box's.
+function Kit.TitleButton(button, right, glyph)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.FadeRegions(button) -- normal, pushed, disabled and highlight art
+	local hover = Sliced(button, "fill", "HIGHLIGHT", 0, "hover")
+	hover:SetSize(TITLE_BUTTON, TITLE_BUTTON)
+	-- (the button reaches 3 above the window: its centre is 11 down, the title's about 13)
+	hover:SetPoint("RIGHT", button, "RIGHT", -right, -1)
+	TitleGlyph(button, hover, glyph, "OVERLAY", 0, "textMuted")
+	TitleGlyph(button, hover, glyph, "HIGHLIGHT", 1, "text")
+	parts[button] = hover
+end
+
+
+--[[ Boxes ]]--
+
+-- Our box around an icon (as the action buttons): the fill under it, the rim (returned) and a
+-- gold rim on hover (HIGHLIGHT: shown by the game under the mouse).
+function Kit.IconBox(owner, region)
+	Around(Sliced(owner, "fill", "BACKGROUND", -8, "control"), region)
+	local rim = Around(Sliced(owner, "rim", "BORDER", -8, "rimSoft"), region)
+	Around(Sliced(owner, "rim", "HIGHLIGHT", 0, "rimStrong"), region)
+	return rim
+end
+
+-- The rim in the colour the game gives the item's border (shown for a quality), else ours.
+local function PaintItem(button)
+	local rim = items[button]
+	if not rim then return end
+	local border = button.IconBorder
+	if IsFrame(border) and border:IsShown() then
+		local r, g, b = border:GetVertexColor()
+		rim:SetVertexColor(r, g, b, 0.9)
+	else
+		rim:SetVertexColor(T.RGBA("rimSoft"))
+	end
+end
+
+local qualityHooked = false
+local function AfterQuality(button)
+	if items[button] then F.Call(PaintItem, button) end
+end
+
+-- An item button (paper doll slot, loot row): the icon cropped in our box, the game's frame art
+-- faded (the quality border too: its colour goes to our rim).
+function Kit.ItemButton(button)
+	if not IsFrame(button) or items[button] then return end
+	local name = button.GetName and button:GetName()
+	local icon = button.icon or button.Icon or (name and _G[name .. "IconTexture"])
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
+	-- the slot art in BACKGROUND (the ammo slot's), the frame, the quality border
+	for _, region in ipairs({button:GetRegions()}) do
+		if region ~= icon and region:IsObjectType("Texture") and region:GetDrawLayer() == "BACKGROUND" then
+			region:SetAlpha(0)
+		end
+	end
+	Kit.Fade(button.GetNormalTexture and button:GetNormalTexture())
+	Kit.Fade(button.IconBorder)
+	local highlight = button.GetHighlightTexture and button:GetHighlightTexture()
+	if highlight then
+		highlight:SetDesaturated(true)
+		highlight:SetVertexColor(T.RGBA("gold"))
+	end
+	icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	items[button] = Kit.IconBox(button, icon)
+	PaintItem(button)
+	if not qualityHooked and type(_G.SetItemButtonQuality) == "function" then
+		qualityHooked = true
+		hooksecurefunc("SetItemButtonQuality", AfterQuality)
+	end
+end
+
+
+--[[ Scroll bar ]]--
+
+local function Stepper(stepper, up)
+	if not IsFrame(stepper) then return end
+	Kit.FadeRegions(stepper)
+	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
+		local icon = Glyph(stepper, "chevron", 10, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
+		icon:SetPoint("CENTER")
+		if up then icon:SetTexCoord(0, 1, 1, 0) end -- (the chevron points down; flipped, it points up)
+	end
+end
+
+function Kit.ScrollBar(bar)
+	if not IsFrame(bar) or parts[bar] then return end
+	parts[bar] = true
+	local track = bar.GetTrack and bar:GetTrack() or bar.Track
+	local thumb = bar.GetThumb and bar:GetThumb() or (track and track.Thumb)
+	-- (alpha 0 survives the atlases the bar swaps on hover)
+	Kit.FadeRegions(bar)
+	if IsFrame(track) then
+		Kit.FadeRegions(track)
+		local line = track:CreateTexture(nil, "BACKGROUND", nil, 1)
+		line:SetColorTexture(T.RGBA("line"))
+		line:SetPoint("TOP")
+		line:SetPoint("BOTTOM")
+		line:SetWidth(2)
+	end
+	if IsFrame(thumb) then
+		Kit.FadeRegions(thumb)
+		for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
+			local texture = thumb:CreateTexture(nil, layer, nil, 1)
+			texture:SetColorTexture(T.RGBA(layer == "OVERLAY" and "edgeHover" or "textMuted"))
+			texture:SetPoint("TOP")
+			texture:SetPoint("BOTTOM")
+			texture:SetWidth(THUMB_WIDTH)
+		end
+	end
+	Stepper(bar.GetBackStepper and bar:GetBackStepper() or bar.Back, true)
+	Stepper(bar.GetForwardStepper and bar:GetForwardStepper() or bar.Forward, false)
+end
+
+
+--[[ Check box ]]--
+
+-- Our box (the control style) under the game's check box; a check mark drawn from an atlas
+-- (checkmark-minimal) goes to the accent, a file one (the "at war" sword) keeps its colours.
+function Kit.Check(button)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.Fade(button:GetNormalTexture())
+	Kit.Fade(button:GetPushedTexture())
+	Kit.Fade(button:GetHighlightTexture())
+	local fill = Sliced(button, "fill", "BACKGROUND", -8, "control")
+	fill:SetSize(CHECK_SIZE, CHECK_SIZE)
+	fill:SetPoint("CENTER")
+	Sliced(button, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
+	Sliced(button, "rim", "HIGHLIGHT", 0, "edgeHover"):SetAllPoints(fill)
+	local checked = button.GetCheckedTexture and button:GetCheckedTexture()
+	if checked and checked.GetAtlas and checked:GetAtlas() then
+		checked:SetDesaturated(true)
+		checked:SetVertexColor(T.RGBA("accent"))
+	end
+	parts[button] = fill
+end
+
+
+--[[ Lists, loading, combat ]]--
+
+-- fn(frame) for every frame scrollBox shows (a ScrollBox list: its frames come from pools and
+-- are initialized again by its Update), now and after every Update. A protected frame waits
+-- out combat (the next Update tries again).
+function Kit.EachElement(scrollBox, fn)
+	if not (IsFrame(scrollBox) and type(scrollBox.Update) == "function") or parts[scrollBox] then return end
+	parts[scrollBox] = true
+	local function Each(box)
+		local view = box.GetView and box:GetView()
+		if not view or type(box.GetFrames) ~= "function" then return end
+		local combat = InCombatLockdown()
+		for _, frame in ipairs(box:GetFrames()) do
+			if IsFrame(frame) and not (combat and frame:IsProtected()) then F.Call(fn, frame) end
+		end
+	end
+	hooksecurefunc(scrollBox, "Update", Each)
+	F.Call(Each, scrollBox)
+end
+
+function Kit.WhenLoaded(addon, fn)
+	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon)
+	if loaded then
+		F.Call(fn)
+	elseif EventUtil and EventUtil.ContinueOnAddOnLoaded then
+		EventUtil.ContinueOnAddOnLoaded(addon, function() F.Call(fn) end)
+	end
+end
+
+function Kit.OutOfCombat(fn)
+	if InCombatLockdown() then
+		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(fn) end)
+	else
+		F.Call(fn)
+	end
+end

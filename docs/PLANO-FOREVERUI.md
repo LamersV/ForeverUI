@@ -301,3 +301,10 @@ Feito no código; falta testar no jogo (roteiro R8 em [FUNCIONALIDADES.md](FUNCI
 - **Mapa**: o caminho afastado 10 px da borda.
 - **Grimório** (`Blizzard/SpellBook.lua`): a janela `PlayerSpellsFrame` (Blizzard_PlayerSpells, arquivos Camelot) no visual do tema; vale também para a aba de talentos, que fica na mesma janela. Ícones das passivas ficam quadrados como os outros.
 - **Cursores** (`Blizzard/Cursor.lua`, experimental): o addon descobre qual cursor o jogo escolheu e põe o nosso ícone por cima (`SetCursor`); falta ver no jogo se o cliente aceita a imagem do addon.
+
+## 16. Quarta rodada de ajustes (15/11/2026)
+
+Feito no código; falta testar no jogo (roteiro R9 em [FUNCIONALIDADES.md](FUNCIONALIDADES.md)).
+- **Quadros de unidade**: o borrado vinha da fonte numérica fina com contorno e sombra em 8-9 px de tela; nome e números passaram à fonte principal com sombra. Espadas de combate cabem no disco do nível.
+- **Janelas do jogo**: base comum `Blizzard/Window.lua` (corpo, título, botões, caixas de ícone e de item com a cor da qualidade, barra de rolagem, caixa de marcar), usada pelo grimório, pela janela do personagem (`Character.lua`: as seis abas da versão Camelot) e pela de saque (`Loot.lua`).
+- **Barras**: todas as barras de ação no tema, inclusive totens (`TotemBar.lua`, filete na cor do elemento), possessão, veículo, botão extra, listas suspensas e a arte da barra principal.

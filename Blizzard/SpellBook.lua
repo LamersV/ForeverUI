@@ -44,6 +44,7 @@
 	as textures on the game's buttons; hover in the HIGHLIGHT layer (the game shows it under
 	the mouse). Every game texture named above goes to alpha 0 (vertex alpha 0 where the game
 	sets its alpha); the spell icons are cropped and their mask taken off (square in our box).
+	The window pieces (body, title, title buttons, boxes) come from Blizzard/Window.lua.
 
 	Taint: nothing written on the game's frames (our state lives in a weak table), no
 	SetScript / HookScript, nothing shown, hidden, moved or sized of the game's; hooks are
@@ -65,13 +66,14 @@ F.AddStrings({
 })
 
 local SpellBook = {}
+local Kit = F.SkinKit
+local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+local Shadowed = Kit.Shadowed
 
 -- The window's geometry on this client (see the header), from its top.
 local TITLE_H = 25 -- the title bar
 local TAB_LINE_Y = 66 -- under the tabs, from the book's top (tabs 26..58, the pages start at 95)
-local TITLE_BUTTON, TITLE_ICON, TITLE_RIGHT = 22, 14, 5 -- Widgets/Window.lua's close button
-local OUTSET = 2 -- our box past an icon (Blizzard/ActionBars.lua)
-local CROP = 0.08
+local CROP = Kit.CROP
 local PAGE_BUTTON = 24
 local ROW_H = 22 -- the search box and the settings box
 local SETTINGS_W = 20
@@ -84,147 +86,19 @@ local RESTORE = {
 }
 
 local window, book -- the game's
-local parts = setmetatable({}, {__mode = "k"}) -- a game frame -> what we drew on it
+local parts = Kit.parts -- a game frame -> what we drew on it (weak)
 local dressed = false
 
 
---[[ Pieces ]]--
-
-local function IsFrame(value)
-	return type(value) == "table" and type(value.GetObjectType) == "function"
-		and not (value.IsForbidden and value:IsForbidden())
-end
-
--- vertex: also its vertex alpha (for a texture whose alpha the game sets)
-local function Fade(texture, vertex)
-	if IsFrame(texture) and texture:IsObjectType("Texture") then
-		texture:SetAlpha(0)
-		if vertex then texture:SetVertexColor(1, 1, 1, 0) end
-	end
-end
-
--- Every texture region of frame (not of its children) to alpha 0.
-local function FadeRegions(frame)
-	if not (IsFrame(frame) and frame.GetRegions) then return end
-	for _, region in ipairs({frame:GetRegions()}) do
-		if region:IsObjectType("Texture") then region:SetAlpha(0) end
-	end
-end
-
-local function Sliced(frame, file, layer, sublevel, color)
-	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	local margin = T.slice.box
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(margin, margin, margin, margin)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-	elseif file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
-	if color then texture:SetVertexColor(T.RGBA(color)) end
-	return texture
-end
-
--- texture over region, OUTSET past its edges
-local function Around(texture, region)
-	texture:SetPoint("TOPLEFT", region, "TOPLEFT", -OUTSET, OUTSET)
-	texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", OUTSET, -OUTSET)
-	return texture
-end
-
-local function Glyph(frame, file, size, layer, sublevel, color)
-	local icon = frame:CreateTexture(nil, layer or "OVERLAY", nil, sublevel)
-	icon:SetTexture(T.Texture(file))
-	icon:SetSize(size, size)
-	if color then icon:SetVertexColor(T.RGBA(color)) end
-	return icon
-end
-
--- the chevron art points down: turned to point left or right (texture corners UL, LL, UR, LR)
-local function PointChevron(icon, direction)
-	if direction == "right" then
-		icon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
-	elseif direction == "left" then
-		icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
-	end
-end
-
-local function Shadowed(text)
-	text:SetShadowColor(0, 0, 0, 0.9)
-	text:SetShadowOffset(1, -1)
-end
-
-
---[[ Window: body, title, title buttons ]]--
-
-local function DressBody()
-	if parts[window] then return end
-	local body = CreateFrame("Frame", nil, window)
-	body:SetAllPoints(window)
-	body:SetFrameLevel(window:GetFrameLevel())
-	Skin.Window(body)
-	local line = Skin.Line(body, "rimSoft", false, "BORDER")
-	line:SetPoint("TOPLEFT", body, "TOPLEFT", T.space.sm, -TITLE_H)
-	line:SetPoint("TOPRIGHT", body, "TOPRIGHT", -T.space.sm, -TITLE_H)
-	parts[window] = body
-end
-
--- The portrait frame's art (frames and textures; the game never sets their alpha).
-local function FadeWindow()
-	if IsFrame(window.NineSlice) then window.NineSlice:SetAlpha(0) end
-	if IsFrame(window.PortraitContainer) then window.PortraitContainer:SetAlpha(0) end -- (our windows have none)
-	Fade(window.Bg)
-	Fade(window.TopTileStreaks)
-end
-
-local function StyleTitle()
-	local container = window.TitleContainer
-	local text = (type(container) == "table" and container.TitleText) or _G.PlayerSpellsFrameTitleText
-	if not (IsFrame(text) and text:IsObjectType("FontString")) then return end
-	local path, size, flags = T.font.Title:GetFont()
-	if path then text:SetFont(path, size, flags or "") end
-	text:SetTextColor(T.RGBA("title"))
-	Shadowed(text)
-end
-
--- glyph: "close" or a list of segments; drawn in color on layer (the HIGHLIGHT copy is brighter)
-local function TitleGlyph(button, box, glyph, layer, sublevel, color)
-	if glyph == "close" then
-		local icon = Glyph(button, "close", TITLE_ICON, layer, sublevel, color)
-		icon:SetPoint("CENTER", box)
-		return
-	end
-	for _, segment in ipairs(glyph) do
-		local line = button:CreateTexture(nil, layer, nil, sublevel)
-		line:SetColorTexture(T.RGBA(color))
-		line:SetSize(segment[3], segment[4])
-		line:SetPoint("BOTTOMLEFT", box, "CENTER", segment[1] - 6, segment[2] - 6)
-	end
-end
-
--- Widgets/Window.lua's close button (a ghost box) on a game's title button: right is from
--- the button's right edge to our box's.
-local function DressTitleButton(button, right, glyph)
-	if not IsFrame(button) or parts[button] then return end
-	FadeRegions(button) -- normal, pushed, disabled and highlight art
-	local hover = Sliced(button, "fill", "HIGHLIGHT", 0, "hover")
-	hover:SetSize(TITLE_BUTTON, TITLE_BUTTON)
-	-- (the button reaches 3 above the window: its centre is 11 down, the title's about 13)
-	hover:SetPoint("RIGHT", button, "RIGHT", -right, -1)
-	TitleGlyph(button, hover, glyph, "OVERLAY", 0, "textMuted")
-	TitleGlyph(button, hover, glyph, "HIGHLIGHT", 1, "text")
-	parts[button] = hover
-end
+--[[ Window: body, title, title buttons (Blizzard/Window.lua) ]]--
 
 local function DressTitleButtons()
-	DressTitleButton(window.CloseButton or _G.PlayerSpellsFrameCloseButton, TITLE_RIGHT, "close")
+	Kit.TitleButton(window.CloseButton or _G.PlayerSpellsFrameCloseButton, Kit.TITLE_RIGHT, "close")
 	local sizer = window.MaximizeMinimizeButton
 	if type(sizer) == "table" then
 		-- (the frame sits right against the close button, whose box starts 1 in: ours 4 apart)
-		DressTitleButton(sizer.MaximizeButton, 3, MAXIMIZE)
-		DressTitleButton(sizer.MinimizeButton, 3, RESTORE)
+		Kit.TitleButton(sizer.MaximizeButton, 3, MAXIMIZE)
+		Kit.TitleButton(sizer.MinimizeButton, 3, RESTORE)
 	end
 end
 
@@ -271,9 +145,7 @@ local function DressTab(tab)
 	Fade(tab.SquareBackgroundActive)
 	Fade(tab.SquareBackgroundActiveGlow)
 	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
-	Around(Sliced(tab, "fill", "BACKGROUND", -8, "control"), icon)
-	parts[tab] = Around(Sliced(tab, "rim", "BORDER", -8), icon)
-	Around(Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong"), icon) -- (a selected tab is disabled: no hover)
+	parts[tab] = Kit.IconBox(tab, icon) -- (a selected tab is disabled: no hover)
 	if type(tab.SetTabSelected) == "function" then hooksecurefunc(tab, "SetTabSelected", PaintTab) end
 	PaintTab(tab)
 end
@@ -392,9 +264,7 @@ local function DressItem(item)
 	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
 	local mask = button.IconMask
 	if IsFrame(mask) and icon.RemoveMaskTexture then icon:RemoveMaskTexture(mask) end
-	Around(Sliced(button, "fill", "BACKGROUND", -8, "control"), icon)
-	local rim = Around(Sliced(button, "rim", "BORDER", -8), icon)
-	Around(Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"), icon)
+	local rim = Kit.IconBox(button, icon)
 	-- texts: on a dark page now (the game only sets their alpha)
 	for _, key in ipairs({"Name", "SubName", "RequiredLevel"}) do
 		local text = item[key]
@@ -449,7 +319,7 @@ local function DressPageButton(button, direction)
 	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
 	local glyph = Glyph(button, "chevron", 10)
 	glyph:SetPoint("CENTER", fill)
-	PointChevron(glyph, direction)
+	Kit.PointChevron(glyph, direction)
 	parts[button] = {fill = fill, rim = rim, glyph = glyph}
 end
 
@@ -483,9 +353,9 @@ local function Setup()
 	dressed = true
 
 	-- (each part on its own: one that fails leaves the others dressed)
-	F.Call(DressBody)
-	F.Call(FadeWindow)
-	F.Call(StyleTitle)
+	F.Call(Kit.Body, window, TITLE_H)
+	F.Call(Kit.FadePortraitFrame, window)
+	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
 	F.Call(DressTitleButtons)
 	F.Call(DressBook)
 

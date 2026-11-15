@@ -750,6 +750,20 @@ Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/SpellBook
 | R8-06 | Grimório no visual do ForeverUI | Abrir o grimório (também pela primeira vez em combate): corpo escuro, filete dourado, abas com a escolhida em ciano, ícones quadrados em caixas, nomes claros, busca e setas de página do tema; clicar e arrastar magias continua; a aba de talentos (mesma janela) também fica no visual | ⬜ |
 | R8-07 | Cursores com os nossos ícones (experimental) | Mouse sobre vendedor, ferreiro, instrutor, estalajadeiro, mestre de voo, estábulo, inimigo, erva, minério, baú, boia de pesca: o cursor vira o nosso ícone (cinza fora de alcance); conversar e missão ficam do jogo. Se nada mudar: `/run print(SetCursor("Interface\\AddOns\\!ForeverUI\\Media\\Cursor\\buy"))` e mandar o resultado | ⬜ |
 
+## Ajustes da quarta rodada de testes (o que testar além das linhas acima)
+
+Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/TotemBar.lua`, `Window.lua`, `Character.lua`, `Loot.lua`).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R9-01 | Quadros: texto nítido | Nome e números na fonte principal do tema, só com sombra; nome 13 (11 nos pequenos). Conferir nitidez sobre barra verde e vermelha, nome longo cortado com "…" e "1.9K 91%" cabendo nos quadros pequenos | ⬜ |
+| R9-02 | Quadros: ícone de combate | Em combate, as espadas cabem dentro do disco do nível; o número volta ao sair | ⬜ |
+| R9-03 | Janela do personagem | Todas as abas (personagem, reputação, perícias, JxJ, moedas, estatísticas): corpo escuro, título, fechar e seta de recolher do tema; abas laterais com a escolhida em ciano; espaços de item com o filete na cor da qualidade; cabeçalhos e linhas dos atributos; barras de reputação e perícia no tema com as cores de sempre; +/− das listas; caixas de marcar | ⬜ |
+| R9-04 | Janela de saque | Saquear vários itens, moedas e item de missão: caixas por linha, filete dourado com o mouse, filete do ícone na cor da qualidade, barra de rolagem do tema; também em combate | ⬜ |
+| R9-05 | Grimório sem mudança | O grimório passou para a base comum de janelas: deve continuar igual | ⬜ |
+| R9-06 | Barras de ação completas | Arte da barra principal (grifos, moldura, divisórias) some; setas e número de página do tema; possessão, veículo, botão extra e listas suspensas (formas, portais) no tema, com o chevron girando junto | ⬜ |
+| R9-07 | Barra de totens (xamã) | Filete de cada botão na cor do elemento; espaço vazio com anel colorido; setas e lista de totens no tema, "sem totem" com o nosso X; invocar/recolher; `/reload` em combate aplica ao sair | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

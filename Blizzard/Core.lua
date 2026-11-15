@@ -49,6 +49,8 @@ Skins.defaults = {
 	micromenu = true, -- the micro menu buttons in our look (Blizzard/HudBars.lua)
 	vehicleleave = true, -- the taxi / vehicle leave button in our look (Blizzard/VehicleLeave.lua)
 	spellbook = true, -- the spellbook window in our look (Blizzard/SpellBook.lua)
+	character = true, -- the character window and its tabs in our look (Blizzard/Character.lua)
+	loot = true, -- the loot window in our look (Blizzard/Loot.lua)
 	cursor = true, -- the world's mouse cursors (vendor, repair, herbs...) in our icons (Blizzard/Cursor.lua)
 }
 
@@ -111,6 +113,12 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		P:Check{"menus", L.OPT_SKIN_MENUS, tip = L.OPT_SKIN_MENUS_TIP, reload = true}
 		if Skins.modules.spellbook then
 			P:Check{"spellbook", L.OPT_SKIN_SPELLBOOK, tip = L.OPT_SKIN_SPELLBOOK_TIP, reload = true}
+		end
+		if Skins.modules.character then
+			P:Check{"character", L.OPT_SKIN_CHARACTER, tip = L.OPT_SKIN_CHARACTER_TIP, reload = true}
+		end
+		if Skins.modules.loot then
+			P:Check{"loot", L.OPT_SKIN_LOOT, tip = L.OPT_SKIN_LOOT_TIP, reload = true}
 		end
 
 		P:Section(L.SEC_SKIN_HUD)
