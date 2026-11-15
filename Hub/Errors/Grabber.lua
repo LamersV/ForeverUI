@@ -1,0 +1,353 @@
+--[[
+	Errors - capture
+	Installed as early as possible (this file runs before almost every other addon)
+	so load-time errors of other addons are caught too.
+--]]
+
+local _, ns = ...
+local L = ns.L
+local Errors = ns:NewModule("Errors")
+
+local MAX_ERRORS = 300
+local RATE = 10 -- errors per second allowed before capture pauses
+local LOCALS_LIMIT = 4000
+
+local tostring, time, GetTime, min = tostring, time, GetTime, math.min
+local tremove = table.remove
+local debugstack, debuglocals = debugstack, debuglocals
+local GetCallstackHeight, GetErrorCallstackHeight = GetCallstackHeight, GetErrorCallstackHeight
+local issecretvalue = issecretvalue or function() return false end
+
+local log = {} -- ordered oldest -> newest; becomes the saved table after login
+local byMessage = {} -- message -> error, makes duplicate detection O(1)
+local session = 0
+local listeners = {}
+local installed, previousHandler
+local realSetErrorHandler = seterrorhandler
+
+
+--[[ Storage ]]--
+
+local function Remove(err)
+	for i = #log, 1, -1 do
+		if log[i] == err then
+			tremove(log, i)
+			return
+		end
+	end
+end
+
+local function Store(err)
+	log[#log + 1] = err
+	while #log > MAX_ERRORS do
+		local old = tremove(log, 1)
+		if byMessage[old.message] == old then
+			byMessage[old.message] = nil
+		end
+	end
+end
+
+
+--[[ Stack inspection ]]--
+
+-- Mirrors how the default handler finds the frame where the error happened.
+-- Must be called directly from Grab so the computed level stays correct.
+local function GetStack()
+	local level = 3
+	local current, errorHeight = GetCallstackHeight and GetCallstackHeight(), GetErrorCallstackHeight and GetErrorCallstackHeight()
+	if current and errorHeight then
+		level = current - (errorHeight - 1)
+	end
+
+	local stack = debugstack(level)
+	if stack == nil then
+		return "debugstack() returned nil", level
+	elseif issecretvalue(stack) then
+		return "debugstack() returned a secret value", level
+	end
+	return stack, level
+end
+
+local function GetLocals(level)
+	local locals = debuglocals(level)
+	if locals == nil or issecretvalue(locals) then
+		return nil
+	elseif #locals > LOCALS_LIMIT then
+		return locals:sub(1, LOCALS_LIMIT) .. "\n..."
+	end
+	return locals
+end
+
+
+--[[ Capture ]]--
+
+local function Fire(err, isNew)
+	for i = 1, #listeners do
+		listeners[i](err, isNew)
+	end
+end
+
+local tokens, lastGrab, throttled, throttledAt = RATE, GetTime(), false, 0
+local lastFired = setmetatable({}, {__mode = "k"}) -- error -> when its listeners were told last
+local REPEAT_NOTIFY = 0.5 -- seconds between two notices of the same repeating error
+local trailing = setmetatable({}, {__mode = "k"}) -- error -> a later notice is planned
+
+-- The same error as text without the memory addresses, which change at each /reload
+-- ("table: 0x1a2b", or on Windows "table: 000001D8A4F3E2B0"): what an ignored error is
+-- remembered by.
+local function IgnoreKey(message)
+	message = message:gsub("0x%x+", "0x")
+	return (message:gsub("(%a+: )%x%x%x%x%x%x%x%x+", "%1?"))
+end
+
+local function Grab(message, simple)
+	if issecretvalue(message) then
+		message = "<error message is a secret value>"
+	else
+		message = tostring(message)
+	end
+	-- ignored for good (before the saved variables load, nothing is ignored yet)
+	local ignored = ns.db and ns.db.errors.ignored
+	if ignored and next(ignored) and ignored[IgnoreKey(message)] then return end
+
+	-- a repeat of this session is only counted (cheap, never throttled): an error repeating
+	-- every frame keeps its true count and leaves room for new ones
+	local now = GetTime()
+	local err = byMessage[message]
+	if err and err.session == session then
+		err.count = err.count + 1
+		err.time = time()
+		if now - (lastFired[err] or 0) >= REPEAT_NOTIFY then
+			lastFired[err] = now
+			Fire(err, false)
+		elseif not trailing[err] then
+			-- one notice a moment later, so the last count of a burst is shown
+			trailing[err] = true
+			C_Timer.After(REPEAT_NOTIFY, function()
+				trailing[err] = nil
+				lastFired[err] = GetTime()
+				Fire(err, false)
+			end)
+		end
+		return
+	end
+
+	-- new errors read the stack and locals (costly): limited
+	tokens = min(RATE, tokens + (now - lastGrab) * RATE)
+	lastGrab = now
+	if tokens < 1 then
+		if not throttled then
+			throttled = true
+			print(ns.color .. ns.name .. "|r:", L.ERRORS_THROTTLED)
+		end
+		throttledAt = now
+		return
+	end
+	tokens = tokens - 1
+	if throttled and now - throttledAt > 5 then
+		throttled = false -- told once per flood
+	end
+
+	if err then
+		Remove(err) -- seen in an older session: move it to the end
+	else
+		err = {message = message}
+		byMessage[message] = err
+	end
+
+	err.session, err.count, err.time = session, 1, time()
+	err.stack, err.locals = nil, nil
+	Store(err) -- store first, in case inspecting the stack fails
+
+	if not simple then
+		local stack, level = GetStack()
+		err.stack = stack
+		err.locals = GetLocals(level)
+	end
+
+	Fire(err, true)
+end
+
+local function Handler(message)
+	Grab(message, false)
+end
+
+-- Respect a BugGrabber that already took over; the module stays off in that case.
+if not BugGrabber then
+	previousHandler = geterrorhandler()
+	realSetErrorHandler(Handler)
+	seterrorhandler = function() end -- keep other addons from stealing the handler
+	installed = true
+end
+
+local function Uninstall()
+	if installed then
+		realSetErrorHandler(previousHandler)
+		seterrorhandler = realSetErrorHandler
+		installed = false
+	end
+end
+
+
+--[[ Game events ]]--
+
+local function OnBlocked(event, addon, func)
+	Grab(L.ERROR_BLOCKED:format(event, addon or "?", func or "?"), true)
+end
+
+local function OnWarning(_, text)
+	Grab("LUA_WARNING: " .. tostring(text or ""), true)
+end
+
+if installed then
+	ns:RegisterEvent("ADDON_ACTION_BLOCKED", OnBlocked)
+	ns:RegisterEvent("ADDON_ACTION_FORBIDDEN", OnBlocked)
+	ns:RegisterEvent("LUA_WARNING", OnWarning)
+end
+
+
+--[[ Module ]]--
+
+function Errors:OnInitialize()
+	local db = ns.db
+	if not installed or not db.modules.errors then
+		Uninstall()
+		ns:UnregisterEvent("ADDON_ACTION_BLOCKED", OnBlocked)
+		ns:UnregisterEvent("ADDON_ACTION_FORBIDDEN", OnBlocked)
+		ns:UnregisterEvent("LUA_WARNING", OnWarning)
+		return
+	end
+
+	db.errorSession = (db.errorSession or 0) + 1
+	session = db.errorSession
+
+	-- Merge errors caught before saved variables were available.
+	local early = log
+	log = type(db.errorLog) == "table" and db.errorLog or {}
+	wipe(byMessage)
+	for i = 1, #log do
+		byMessage[log[i].message] = log[i]
+	end
+	for i = 1, #early do
+		local err = early[i]
+		-- (caught before the ignore list could be read)
+		if not db.errors.ignored[IgnoreKey(err.message)] then
+			local old = byMessage[err.message]
+			if old then
+				Remove(old)
+			end
+			err.session = session
+			byMessage[err.message] = err
+			Store(err)
+		end
+	end
+	db.errorLog = log
+
+	if ScriptErrorsFrame then
+		ScriptErrorsFrame:UnregisterEvent("LUA_WARNING")
+	end
+	if db.errors.suppressBlizzard then
+		UIParent:UnregisterEvent("ADDON_ACTION_FORBIDDEN")
+		UIParent:UnregisterEvent("ADDON_ACTION_BLOCKED")
+		if GameEvent and GameEvent.UnregisterInternalEvent then
+			GameEvent.UnregisterInternalEvent("ADDON_ACTION_BLOCKED")
+			GameEvent.UnregisterInternalEvent("ADDON_ACTION_FORBIDDEN")
+		end
+	end
+end
+
+function Errors:IsActive()
+	return installed
+end
+
+function Errors:RegisterListener(func)
+	listeners[#listeners + 1] = func
+end
+
+function Errors:GetSession()
+	return session
+end
+
+-- The addon an error belongs to: the one a blocked call names, else the first AddOns\<name>\
+-- of the message or the stack. nil for the game's own code (its Blizzard_* folders too) or
+-- when it cannot be told.
+local addonOf = setmetatable({}, {__mode = "k"})
+function Errors:AddonOf(err)
+	local name = addonOf[err]
+	if name == nil then
+		local text = err.message or ""
+		name = text:match("AddOn '([^']+)'") or text:match("AddOns[/\\]([^/\\]+)[/\\]")
+			or (type(err.stack) == "string" and err.stack:match("AddOns[/\\]([^/\\]+)[/\\]")) or false
+		if name and name:find("^Blizzard_") then name = false end
+		addonOf[err] = name
+	end
+	return name or nil
+end
+
+-- Returns a new list of errors for a session filter ("current", "previous" or "all") and,
+-- when given, of one addon (false: the game's own code).
+function Errors:GetErrors(filter, addon)
+	local result = {}
+	local target = filter == "previous" and session - 1 or session
+	for i = 1, #log do
+		local err = log[i]
+		if (filter == "all" or err.session == target)
+			and (addon == nil or (self:AddonOf(err) or false) == addon) then
+			result[#result + 1] = err
+		end
+	end
+	return result
+end
+
+-- Never caught again: this error and the ones already kept with the same text go.
+function Errors:Ignore(err)
+	local key = IgnoreKey(err.message)
+	ns.db.errors.ignored[key] = true
+	for i = #log, 1, -1 do
+		local other = log[i]
+		if IgnoreKey(other.message) == key then
+			tremove(log, i)
+			if byMessage[other.message] == other then byMessage[other.message] = nil end
+		end
+	end
+	Fire(nil, false)
+end
+
+-- Every ignored error is caught again. Returns how many there were.
+function Errors:Unignore()
+	local count = 0
+	for _ in pairs(ns.db.errors.ignored) do count = count + 1 end
+	wipe(ns.db.errors.ignored)
+	return count
+end
+
+function Errors:CountIgnored()
+	local count = 0
+	for _ in pairs(ns.db.errors.ignored) do count = count + 1 end
+	return count
+end
+
+function Errors:CountAll()
+	return #log
+end
+
+function Errors:CountSession()
+	local count = 0
+	for i = #log, 1, -1 do
+		if log[i].session == session then
+			count = count + 1
+		end
+	end
+	return count
+end
+
+function Errors:Clear()
+	wipe(log)
+	wipe(byMessage)
+	Fire(nil, false)
+end
+
+-- Allows other code (and /fh test) to push an error manually.
+function Errors:Report(message)
+	Grab(message, true)
+end

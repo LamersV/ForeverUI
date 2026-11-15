@@ -1,0 +1,91 @@
+--[[
+	Item level on each slot of the character window and of the inspect window, in
+	the item's quality color, at the top of the slot (Durability.lua writes the
+	durability at the bottom).
+--]]
+
+local _, ns = ...
+
+local ItemSlots = ns:NewModule("ItemSlots")
+
+local GetDetailedItemLevelInfo = C_Item and C_Item.GetDetailedItemLevelInfo or GetDetailedItemLevelInfo
+local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+
+-- shirt, tabard and ammo have no level worth showing
+local SKIP = {[0] = true, [4] = true, [19] = true}
+
+local settings
+local labels = {} -- slot button -> {Level}
+
+local function Labels(button)
+	local label = labels[button]
+	if not label then
+		label = {}
+		-- top: the bottom of the slot holds the durability (Durability.lua)
+		label.Level = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+		label.Level:SetPoint("TOPRIGHT", -2, -2)
+		labels[button] = label
+	end
+	return label
+end
+
+local function Fill(button, unit)
+	local slot = button:GetID()
+	-- the bag bar buttons go through the same update (with their bag slot IDs, above 19)
+	if not slot or SKIP[slot] or slot > (INVSLOT_LAST_EQUIPPED or 19) then return end
+	local label = Labels(button)
+	local link = settings.slotLevels and GetInventoryItemLink(unit, slot)
+	local level = link and GetDetailedItemLevelInfo(link)
+	if type(level) == "number" and level > 1 then
+		local quality = select(3, GetItemInfo(link))
+		local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+		label.Level:SetText(level)
+		if color then
+			label.Level:SetTextColor(color.r, color.g, color.b)
+		else
+			label.Level:SetTextColor(1, 1, 1)
+		end
+	else
+		label.Level:SetText("")
+	end
+
+end
+
+local function UpdateCharacter()
+	for _, name in ipairs({"Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs",
+		"Feet", "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged"}) do
+		local button = _G["Character" .. name .. "Slot"]
+		if button then Fill(button, "player") end
+	end
+end
+
+function ItemSlots:Refresh()
+	UpdateCharacter()
+end
+
+function ItemSlots:OnInitialize()
+	settings = ns.db.qol
+end
+
+function ItemSlots:OnLogin()
+	if PaperDollItemSlotButton_Update then
+		hooksecurefunc("PaperDollItemSlotButton_Update", function(button) Fill(button, "player") end)
+	end
+
+	local function HookInspect()
+		if not InspectPaperDollItemSlotButton_Update then return false end
+		hooksecurefunc("InspectPaperDollItemSlotButton_Update", function(button)
+			local unit = InspectFrame and InspectFrame.unit
+			if unit then Fill(button, unit) end
+		end)
+		return true
+	end
+	if not HookInspect() then
+		local function OnLoaded(_, name)
+			if name == "Blizzard_InspectUI" and HookInspect() then
+				ns:UnregisterEvent("ADDON_LOADED", OnLoaded)
+			end
+		end
+		ns:RegisterEvent("ADDON_LOADED", OnLoaded)
+	end
+end
