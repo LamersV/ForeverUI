@@ -12,7 +12,9 @@
 	a TOC with LoadOnDemand and the old SavedVariables lines, without code. The first time a
 	part has nothing brought over yet, its bridge is loaded, its tables are COPIED here, and
 	the old tables are never touched (the old files stay as they were, as a backup). Each
-	character's data comes over on that character's first login.
+	character's data comes over on that character's first login. A part that already has its
+	own data here (it ran while its bridge was missing, then the bridge came back) keeps it:
+	nothing is copied over it, and the login says so.
 --]]
 
 local ADDON, F = ...
@@ -67,21 +69,27 @@ local function Migrate(db, char)
 				local stamp = {at = time(), from = source.addon, version = F.version}
 				if needAccount then
 					local old = _G[source.account]
-					if not IsEmpty(old) then
+					if IsEmpty(old) then
+						stamp.empty = true
+					elseif not IsEmpty(db[source.key]) then
+						stamp.kept = true
+						report.kept = report.kept or {}
+						report.kept[#report.kept + 1] = source.title
+					else
 						db[source.key] = DeepCopy(old)
 						report[#report + 1] = source.title
-					else
-						stamp.empty = true
 					end
 					db.migrated[source.key] = stamp
 				end
 				if needChar then
 					local old = _G[source.char]
 					local charStamp = {at = stamp.at, from = source.addon, version = F.version}
-					if not IsEmpty(old) then
-						char[source.key] = DeepCopy(old)
-					else
+					if IsEmpty(old) then
 						charStamp.empty = true
+					elseif not IsEmpty(char[source.key]) then
+						charStamp.kept = true
+					else
+						char[source.key] = DeepCopy(old)
 					end
 					char.migrated[source.key] = charStamp
 				end
@@ -120,6 +128,9 @@ F:RegisterEventOnce("PLAYER_LOGIN", function()
 	for _, title in ipairs(report) do
 		F:Print(L.MIGRATE_DONE:format(title))
 	end
+	for _, title in ipairs(report.kept or {}) do
+		F:Print(L.MIGRATE_KEPT_NOTE:format(title))
+	end
 	for _, message in ipairs(report.failed or {}) do
 		F:Print(message)
 	end
@@ -131,6 +142,7 @@ end)
 local function Stamp(stamp)
 	if not stamp then return L.MIGRATE_NO end
 	if stamp.empty then return L.MIGRATE_EMPTY end
+	if stamp.kept then return L.MIGRATE_KEPT end
 	return L.MIGRATE_YES:format(date("%d/%m/%Y %H:%M", stamp.at or 0))
 end
 
