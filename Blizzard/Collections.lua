@@ -159,23 +159,10 @@ local function DressBackground(frame)
 end
 
 -- our button box (raised fill, soft gold rim, gold rim on hover) over a button's own rect
-local function ButtonBox(button)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	return fill
-end
+local ButtonBox = Kit.ButtonBox
 
 -- UIPanelButtonTemplate (MagicButtonTemplate): its three pieces faded (given files only), our box
-local function DressPanelButton(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Middle)
-	Fade(button.Right)
-	Fade(button:GetHighlightTexture())
-	parts[button] = ButtonBox(button)
-end
+local DressPanelButton = Kit.PanelButton
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
 local function DressFilter(button)

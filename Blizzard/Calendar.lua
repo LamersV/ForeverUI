@@ -123,19 +123,9 @@ end
 
 -- UIPanelButtonTemplate: its three pieces faded (the game gives them files only), our button
 -- box; the calendar's frame of UI-Button-Borders around it ($parentBorder) faded too.
+-- (only the calendar's buttons with their three-part art; their named $parentBorder too)
 local function DressPanelButton(button)
-	if not (IsFrame(button) and IsFrame(button.Left) and IsFrame(button.Right)) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Middle)
-	Fade(button.Right)
-	Fade(button:GetHighlightTexture())
-	local name = button.GetName and button:GetName()
-	if name then Fade(_G[name .. "Border"]) end
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[button] = fill
+	if IsFrame(button) and IsFrame(button.Left) and IsFrame(button.Right) then Kit.PanelButton(button, true) end
 end
 
 
@@ -143,27 +133,10 @@ end
 
 -- A page arrow: its art faded, our square box and our chevron (dimmed while disabled).
 local function DressPage(button, direction)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button:GetNormalTexture())
-	Fade(button:GetPushedTexture())
-	Fade(button:GetDisabledTexture())
-	Fade(button:GetHighlightTexture())
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetSize(SQUARE, SQUARE)
-	fill:SetPoint("CENTER")
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	local chevron = Kit.Glyph(button, "chevron", 10, "OVERLAY", 1, "text")
-	chevron:SetPoint("CENTER", fill)
-	Kit.PointChevron(chevron, direction)
-	parts[button] = chevron
+	Kit.PageButton(button, direction, SQUARE)
 end
 
-local function PaintPage(button)
-	local chevron = IsFrame(button) and parts[button]
-	if not IsFrame(chevron) then return end
-	chevron:SetVertexColor(T.RGBA(button:IsEnabled() and "text" or "textDisabled"))
-end
+local PaintPage = Kit.PaintPageButton
 
 local function PaintPages()
 	PaintPage(_G.CalendarPrevMonthButton)

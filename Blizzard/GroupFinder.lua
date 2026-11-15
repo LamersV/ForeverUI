@@ -103,18 +103,7 @@ local function LineOnTop(owner, region)
 end
 
 -- UIPanelButtonTemplate: its three pieces faded (the game gives them files only), our button box.
-local function DressPanelButton(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Middle)
-	Fade(button.Right)
-	Fade(button:GetHighlightTexture())
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[button] = fill
-end
+local DressPanelButton = Kit.PanelButton
 
 -- A square button (normal / pushed / disabled / highlight art, its icon a texture of its own):
 -- our box of SQUARE centred on it, the icon kept.

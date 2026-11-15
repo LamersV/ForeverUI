@@ -29,6 +29,10 @@
 		                                Kit.PaintTabBox(box, selected); Kit.CopyIcon(ours, gameIcon) cropped evenly
 		Kit.SetTabIcon(box, name)       our painted tab icon (Media/Tabs/<name>.tga) on a tab box's icon,
 		                                whole; box.custom then true: Kit.CopyIcon leaves that icon alone
+		Kit.ButtonBox(button, fill, rim, size)   our raised box on a button (whole, or a square)
+		Kit.PanelButton(button, withBorder)      a UIPanelButtonTemplate button in our box
+		Kit.PageButton(button, direction, size)  a page arrow: our square box and chevron;
+		                                Kit.PaintPageButton(button) greys it while disabled
 		Kit.ItemButton(button)          an item button's icon in our box, its rim in the item's quality colour
 		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
 		                                writing fields or scripts on the game's bar)
@@ -648,6 +652,60 @@ function Kit.Check(button)
 		checked:SetVertexColor(T.RGBA("accent"))
 	end
 	parts[button] = fill
+end
+
+
+--[[ Buttons ]]--
+
+-- Our raised box on a button: fill (returned), a soft rim, a strong rim on hover; over the whole
+-- button, or a size x size square in its middle.
+function Kit.ButtonBox(button, fillColor, rimColor, size)
+	local fill = Sliced(button, "fill", "BACKGROUND", -8, fillColor or "raised")
+	if size then
+		fill:SetSize(size, size)
+		fill:SetPoint("CENTER")
+	else
+		fill:SetAllPoints(button)
+	end
+	Sliced(button, "rim", "BORDER", -8, rimColor or "rimSoft"):SetAllPoints(fill)
+	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	return fill
+end
+
+-- A UIPanelButtonTemplate button (Left / Middle / Right art and a highlight; withBorder: also a
+-- named one's $parentBorder) in our box. parts[button] = the fill.
+function Kit.PanelButton(button, withBorder)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.Fade(button.Left)
+	Kit.Fade(button.Middle)
+	Kit.Fade(button.Right)
+	Kit.Fade(button.GetHighlightTexture and button:GetHighlightTexture())
+	local name = withBorder and button.GetName and button:GetName()
+	if name then Kit.Fade(_G[name .. "Border"]) end
+	parts[button] = Kit.ButtonBox(button)
+	return parts[button]
+end
+
+-- A page arrow (its four state textures faded) as our square box of size with a chevron pointing
+-- direction. parts[button] = the chevron; Kit.PaintPageButton greys it while disabled.
+function Kit.PageButton(button, direction, size)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.Fade(button:GetNormalTexture())
+	Kit.Fade(button:GetPushedTexture())
+	Kit.Fade(button:GetDisabledTexture())
+	Kit.Fade(button:GetHighlightTexture())
+	local fill = Kit.ButtonBox(button, nil, nil, size)
+	local chevron = Glyph(button, "chevron", 10, "OVERLAY", 1, "text")
+	chevron:SetPoint("CENTER", fill)
+	Kit.PointChevron(chevron, direction)
+	parts[button] = chevron
+	return chevron
+end
+
+function Kit.PaintPageButton(button)
+	local chevron = IsFrame(button) and parts[button]
+	if not IsFrame(chevron) then return end
+	chevron:SetVertexColor(T.RGBA(button:IsEnabled() and "text" or "textDisabled"))
 end
 
 

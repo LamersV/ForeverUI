@@ -159,23 +159,10 @@ local function LineUnder(owner, region)
 end
 
 -- our button box (raised fill, soft gold rim, gold rim on hover) over a button's own rect
-local function ButtonBox(button, fillColor, rimColor)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, fillColor or "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, rimColor or "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	return fill
-end
+local ButtonBox = Kit.ButtonBox
 
 -- UIPanelButtonTemplate (and its dynamic-resize kin): its three pieces faded, our button box.
-local function DressPanelButton(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Middle)
-	Fade(button.Right)
-	Fade(button.GetHighlightTexture and button:GetHighlightTexture())
-	parts[button] = ButtonBox(button)
-end
+local DressPanelButton = Kit.PanelButton
 
 -- WowStyle1DropdownTemplate / WowStyle1ArrowDropdownTemplate: the background and arrow atlases
 -- faded (set again on each state: alpha holds), our control box with our chevron (on the right,
