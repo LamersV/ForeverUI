@@ -71,6 +71,8 @@ local CAST_TOKENS = {
 }
 local EMPOWERED = "empowered"
 
+local SWING_TIME_BONUS = 3 -- the swing time a little larger than the game's (read at a glance)
+
 -- The swing bars: calm data colours (not theme tokens), one per hand.
 local SWING = {
 	{name = "SwingTimerMainHandFrame", colour = {0.45, 0.66, 0.82}}, -- steel blue
@@ -118,13 +120,14 @@ local function Spark(statusBar)
 	return spark
 end
 
--- text in one of our fonts at the game's size, outlined (it sits on the fill or on the world)
-local function Font(text, font)
+-- text in one of our fonts at the game's size (plus bonus px), outlined (it sits on the fill or
+-- on the world)
+local function Font(text, font, bonus)
 	if type(text) ~= "table" or not text.GetFont then return end
 	local _, size = text:GetFont()
 	local path = T.font[font]:GetFont()
 	if type(size) ~= "number" or size <= 0 or not path then return end
-	text:SetFont(path, size, "OUTLINE")
+	text:SetFont(path, size + (bonus or 0), "OUTLINE")
 end
 
 
@@ -215,7 +218,7 @@ local function DressSwing(frame, colour)
 	statusBar:SetStatusBarColor(colour[1], colour[2], colour[3], 1)
 	parts[frame] = {box = box, rim = rim, statusBar = statusBar, spark = Spark(statusBar)}
 	Font(statusBar.TypeLabel, "Body")
-	Font(statusBar.TimeLabel, "Number")
+	Font(statusBar.TimeLabel, "Number", SWING_TIME_BONUS) -- (once: the bar is dressed once)
 
 	SyncSwingSpark(frame)
 	if type(frame.ApplyRangePresentation) == "function" then
