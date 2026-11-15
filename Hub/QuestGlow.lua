@@ -18,7 +18,7 @@
 	    around the plate's box (Blizzard/Nameplates.lua's F.NameplateBox: only on dressed
 	    plates), on a frame of ours at the plate base's level, so the unit frame (one level up)
 	    draws its bar over it; its strength is settings.questHaloAlpha
-	  * "beacon": an aura on the body with a turning star, the quest mark above the name with
+	  * "beacon": an aura on the body with a turning star, our quest badge above the name with
 	    the progress beside it, and a beam of light rising from the mark, seen from afar.
 	    All motion is done by animation groups inside the game engine (no Lua runs per frame);
 	    they stop by themselves when the nameplate leaves the screen.
@@ -31,12 +31,12 @@ local QuestGlow = ns:NewModule("QuestGlow")
 
 local GLOW = "Interface\\GLUES\\Models\\UI_Draenei\\GenericGlow64"
 local STAR = "Interface\\Cooldown\\star4"
-local MARK_ATLAS, MARK_FILE = "QuestNormal", "Interface\\GossipFrame\\AvailableQuestIcon"
 local BODY = -46 -- the creature's body, below its nameplate
 local TAPPED = 0.35 -- alpha of a creature someone else tagged
 local RESCAN_DELAY = 0.4 -- quest updates come in bursts
 local BADGE_ICON = F.media .. "Map\\Media\\Pins\\quest_poi_progress" -- (the quest list's badge)
 local BADGE_SIZE = 16
+local MARK_SIZE = 24 -- the beacon's mark above the name (the same badge, larger)
 local BADGE_GAP = 3 -- from the plate's right end (the level box's, or the bar's)
 local BADGE_TEXT = 10
 local PLATE_FONT = "SystemFont_NamePlate_Outlined" -- slug: sharp on scaled plates
@@ -215,10 +215,6 @@ end
 
 --[[ The beacon ]]--
 
-local function HasAtlas(atlas)
-	return C_Texture and C_Texture.GetAtlasInfo and Ask(C_Texture.GetAtlasInfo, atlas) ~= nil
-end
-
 local function AddGroup(beacon, region, looping)
 	local group = region:CreateAnimationGroup()
 	group:SetLooping(looping)
@@ -299,14 +295,11 @@ local function CreateBeacon()
 	core:SetPoint("CENTER", beacon, "CENTER", 0, BODY)
 	Breathe(beacon, core, 0.45, 0.85, 0.75)
 
-	-- above the name: the quest mark on a glow, the progress, and the beam
+	-- above the name: the quest mark (our badge, as on the icon look and the quest list) on a
+	-- glow, the progress, and the beam
 	local mark = beacon:CreateTexture(nil, "OVERLAY")
-	mark:SetSize(26, 26)
-	if HasAtlas(MARK_ATLAS) then
-		mark:SetAtlas(MARK_ATLAS)
-	else
-		mark:SetTexture(MARK_FILE)
-	end
+	mark:SetSize(MARK_SIZE, MARK_SIZE)
+	mark:SetTexture(BADGE_ICON)
 	beacon.mark = mark
 	Bob(beacon, mark)
 
