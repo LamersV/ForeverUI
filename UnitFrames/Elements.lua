@@ -40,7 +40,9 @@ local COMBAT = {1.0, 0.22, 0.18}
 
 local DEAD_TEXT = _G.DEAD or "Dead"
 local OFFLINE_TEXT = _G.PLAYER_OFFLINE or "Offline"
-local BOTH_FORMAT = "%s  " .. T.Hex("textMuted") .. "%.0f%%|r" -- value, then the percent in the muted grey
+-- the health texts: the value in the text colour (the font string's), the percent in the theme's gold
+local PERCENT_FORMAT = T.Hex("gold") .. "%.0f%%|r"
+local BOTH_FORMAT = "%s  " .. PERCENT_FORMAT
 
 
 --[[ Small readers ]]--
@@ -182,7 +184,7 @@ function UF.UpdateHealth(f)
 	elseif mode == "both" then
 		text:SetFormattedText(BOTH_FORMAT, Short(UnitHealth(unit)), HealthPercent(unit))
 	else
-		text:SetFormattedText("%.0f%%", HealthPercent(unit))
+		text:SetFormattedText(PERCENT_FORMAT, HealthPercent(unit))
 	end
 end
 
@@ -402,7 +404,7 @@ function UF.ApplySample(f)
 	f.Health:SetValue(0.75)
 	f.Health:SetStatusBarColor(f.info.side == "LEFT" and FRIENDLY[1] or HOSTILE[1],
 		f.info.side == "LEFT" and FRIENDLY[2] or HOSTILE[2], f.info.side == "LEFT" and FRIENDLY[3] or HOSTILE[3])
-	f.HealthText:SetText(UF:DB().healthText == "none" and "" or "75%")
+	f.HealthText:SetText(UF:DB().healthText == "none" and "" or T.Paint("gold", "75%"))
 	f.Power:SetMinMaxValues(0, 1)
 	f.Power:SetValue(0.6)
 	f.Power:SetStatusBarColor(MANA[1], MANA[2], MANA[3])

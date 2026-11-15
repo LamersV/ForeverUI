@@ -14,8 +14,9 @@
 		plate     ForeverUI's dark rounded box with the thin gold rim (gold brighter under the
 		          mouse), starting under the ring so its end never shows
 		bars      health on top (name on the ring's side, the health text on the other) and the
-		          thinner power bar (its value on the outer side), from the ring's rim to the
-		          plate's end
+		          thinner power bar (its value on the outer side), from under the ring (where its
+		          black disc still covers their corners, so no plate shows between ring and bars)
+		          to the plate's end; the texts start at the ring's rim
 
 	Sizes ("big": player, target, focus; "small": pet, target of target, focus target) are in
 	UF.SIZES; the big frames' bar width is an option. UF.Layout runs out of combat only (the
@@ -42,6 +43,7 @@ local PORTRAIT_SHARE, PORTRAIT_BACK_SHARE = 0.86, 0.94
 local TINT_SHARE = 1.04 -- the ring's glow, of its size (the rim's outer edge)
 local PLATE_START = 0.6 -- where the plate starts, of the ring's size from the frame's ring end
 local BAR_TEXTURE = "Interface\\Buttons\\WHITE8X8"
+local NUMBER_FLAGS = "OUTLINE" -- the bars' numbers: a thin outline (and a soft shadow) on any bar colour
 local BODY_FONT = T.font.Body:GetFont()
 local NUMBER_FONT = T.font.Number:GetFont()
 
@@ -334,8 +336,13 @@ end
 local function LayoutBars(f, s, width)
 	local left = f.info.side == "LEFT"
 	local D, H, inset = s.D, s.H, s.inset
-	local near = D - 2 -- the bars start just inside the ring's rim
+	local near = D - 2 -- the ring's rim on the bars' side: where the texts start
 	local healthHeight = H - 2 * inset - s.gap - s.power
+	-- the bars start under the ring: where the portrait's black disc (round) still covers the
+	-- bars' top and bottom corners, 1 px in, so the ring's curve never shows the plate
+	local r, y = D * PORTRAIT_BACK_SHARE / 2, H / 2 - inset
+	local start = math.floor(D / 2 + math.sqrt(math.max(0, r * r - y * y))) - 1
+	local pad = 4 + near - start -- the texts' offset from the bars' start
 
 	local plate = f.Plate
 	plate:ClearAllPoints()
@@ -350,10 +357,10 @@ local function LayoutBars(f, s, width)
 	local health, power = f.Health, f.Power
 	health:ClearAllPoints()
 	if left then
-		health:SetPoint("TOPLEFT", f, "LEFT", near, H / 2 - inset)
+		health:SetPoint("TOPLEFT", f, "LEFT", start, H / 2 - inset)
 		health:SetPoint("TOPRIGHT", f, "RIGHT", -inset, H / 2 - inset)
 	else
-		health:SetPoint("TOPRIGHT", f, "RIGHT", -near, H / 2 - inset)
+		health:SetPoint("TOPRIGHT", f, "RIGHT", -start, H / 2 - inset)
 		health:SetPoint("TOPLEFT", f, "LEFT", inset, H / 2 - inset)
 	end
 	health:SetHeight(healthHeight)
@@ -366,25 +373,27 @@ local function LayoutBars(f, s, width)
 	-- texts: the name on the ring's side, the health text on the other, the power value outside
 	local name, value, powerText = f.Name, f.HealthText, f.PowerText
 	name:SetFont(BODY_FONT, s.name, "")
-	value:SetFont(NUMBER_FONT, s.value, "")
+	value:SetFont(NUMBER_FONT, s.value, NUMBER_FLAGS)
+	value:SetShadowColor(0, 0, 0, 0.6)
 	name:ClearAllPoints()
 	value:ClearAllPoints()
 	powerText:ClearAllPoints()
 	if left then
 		value:SetPoint("RIGHT", health, "RIGHT", -4, 0)
 		value:SetJustifyH("RIGHT")
-		name:SetPoint("LEFT", health, "LEFT", 4, 0)
+		name:SetPoint("LEFT", health, "LEFT", pad, 0)
 		name:SetPoint("RIGHT", value, "LEFT", -4, 0)
 		name:SetJustifyH("LEFT")
 	else
 		value:SetPoint("LEFT", health, "LEFT", 4, 0)
 		value:SetJustifyH("LEFT")
-		name:SetPoint("RIGHT", health, "RIGHT", -4, 0)
+		name:SetPoint("RIGHT", health, "RIGHT", -pad, 0)
 		name:SetPoint("LEFT", value, "RIGHT", 4, 0)
 		name:SetJustifyH("RIGHT")
 	end
 	if s.powerText then
-		powerText:SetFont(NUMBER_FONT, s.powerText, "")
+		powerText:SetFont(NUMBER_FONT, s.powerText, NUMBER_FLAGS)
+		powerText:SetShadowColor(0, 0, 0, 0.6)
 		if left then
 			powerText:SetPoint("RIGHT", power, "RIGHT", -4, 0)
 		else
