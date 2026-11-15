@@ -2,8 +2,8 @@
 	ForeverUI - ActionBars: the game's action buttons in our look (see Blizzard/Core.lua for the rules)
 
 	The buttons are secure and used in combat, so this file only changes how they look: the
-	icon cropped a little, the game's frame art at alpha 0, our rounded dark box and thin rim
-	around the icon, the checked/hover glows tinted, and the key, count and macro-name texts in
+	icon cut where the game's frame art ends, that art at alpha 0, our rounded dark box and thin rim
+	on the icon's edge, the checked/hover glows tinted, and the key, count and macro-name texts in
 	the theme's number font. Everything else (pushed state, cooldown swipes, flash, autocast,
 	spell alert glow, equipped-item border, range and usability colours) is the game's.
 
@@ -24,8 +24,8 @@
 	    is the empty Shared/ActionButton.lua base or the Mainline override that swaps the atlas and
 	    shows / hides the slot textures; neither sets their alpha, so alpha 0 holds, and
 	    UpdateButtonArt is followed (hooksecurefunc on each button) to set it again anyway
-	  * the icon's texture coordinates are never set for these buttons (only SetTexture), so the
-	    crop holds; its rounded IconMask is left as it is
+	  * the icon's rounded IconMask is left as it is; our own mask is added next to it (the
+	    game never removes masks from the icon), so the icon shows inside both
 	  * the CheckedTexture's alpha is set by the game (0.5 / 1 for attack and pet actions):
 	    only its colour is changed here; the HighlightTexture is never touched by the game
 	  * the key text's colour is set with SetVertexColor (grey in range, red out of range) by
@@ -86,11 +86,14 @@ local T = F.Theme
 
 local SLICE = T.slice.box
 local OUTSET = 2 -- the small boxes' reach past their frame (arrows, panels)
--- An action button's box is exactly the icon's size (the game's footprint): a box reaching past
--- the icon made the buttons look bigger and closed the gaps between them. Its rim is drawn over
--- the icon's edge instead (OVERLAY, below the texts); the icon's rounded mask keeps its corners in.
-local BUTTON_OUTSET = 0
-local CROP = 0.08 -- of the icon's width, on each side
+-- An action button's visible icon is the game's: its frame art covers the icon's outer few
+-- pixels, and the cooldown swipe is drawn that far inside the icon (ActionButtonTemplate.xml:
+-- 3 px of a 45 px icon). With the frame art at alpha 0 the whole icon showed and the buttons
+-- looked bigger than their cooldown. Our own mask (added to the icon, the game's rounded mask
+-- kept) cuts the icon at the cooldown's edge, and our box (fill and rim) is that same rect.
+-- The cut also takes off the dark border painted in the icon art, so the icon is not cropped.
+local ICON_INSET = 3 -- when the cooldown's inset cannot be read
+local CROP = 0.08 -- of the icon's width, on each side (the totem bar's list icons)
 local NUMBER_FONT = T.font.Number:GetFont()
 local IsSecret = F.IsSecret or function() return false end
 local EMPTY_RIM_ALPHA = 0.16 -- an empty slot's rim: the gold rim (rimSoft, 35%) at about half
@@ -340,22 +343,52 @@ local function AfterRange(button, checksRange, inRange)
 	refs.hotkey:SetVertexColor(T.RGBA("textMuted"))
 end
 
+-- How far inside the icon the game draws the cooldown swipe (its TOPLEFT point on the icon, or
+-- half the difference of their widths), which is where the game's frame art ends.
+local function IconInset(button, icon)
+	local cooldown = button.cooldown
+	if type(cooldown) == "table" and type(cooldown.GetNumPoints) == "function" then
+		for i = 1, cooldown:GetNumPoints() do
+			local point, relativeTo, _, x = cooldown:GetPoint(i)
+			if point == "TOPLEFT" and relativeTo == icon and type(x) == "number" and x > 0 and x < 8 then
+				return x
+			end
+		end
+		local iconWidth, width = icon:GetWidth(), cooldown:GetWidth()
+		if type(iconWidth) == "number" and type(width) == "number" and width > 0 and iconWidth > width
+			and iconWidth - width < 16 then
+			return (iconWidth - width) / 2
+		end
+	end
+	return ICON_INSET
+end
+
 local function Dress(button)
 	if dressed[button] or type(button) ~= "table" or type(button.IsObjectType) ~= "function" then return end
 	if (button.IsForbidden and button:IsForbidden()) or not button:IsObjectType("Button") then return end
 	local icon = button.icon
 	if type(icon) ~= "table" or type(icon.SetTexCoord) ~= "function" then return end
 
-	-- our box: the fill under the icon (BACKGROUND, below its sublevel 0), the rim around it.
-	-- Around the ICON, not the button: on the totem, pet, stance and possess buttons the icon
-	-- (and the cooldown swipe drawn over it) is inset in a larger button, and a box around the
-	-- button looked bigger than the bar and its cooldown (on the 12-button bars both are the same)
-	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, BUTTON_OUTSET, icon)
+	-- our box: the fill under the icon (BACKGROUND, below its sublevel 0), the rim on its edge
+	-- (OVERLAY, below the texts). Placed by the ICON, not the button: on the totem, pet, stance
+	-- and possess buttons the icon is inset in a larger button. Both are the visible icon's
+	-- rect: the icon less the cooldown's inset (see ICON_INSET).
+	local inset = IconInset(button, icon)
+	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, -inset, icon)
 	fill:SetVertexColor(T.RGBA("control", fillAlpha))
 	fills[fill] = true
-	local rim = SlicedTexture(button, "rim", "OVERLAY", -8, BUTTON_OUTSET, icon)
+	local rim = SlicedTexture(button, "rim", "OVERLAY", -8, -inset, icon)
 
-	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
+	-- our mask on the icon (the game's IconMask stays: the icon shows where both let it)
+	if type(button.CreateMaskTexture) == "function" and type(icon.AddMaskTexture) == "function" then
+		local mask = button:CreateMaskTexture()
+		mask:SetTexture(T.Texture("fill"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetPoint("TOPLEFT", icon, "TOPLEFT", inset, -inset)
+		mask:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -inset, inset)
+		icon:AddMaskTexture(mask)
+	else
+		icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) -- (no masks: the old crop)
+	end
 	HideArt(button)
 	TintGlows(button)
 
