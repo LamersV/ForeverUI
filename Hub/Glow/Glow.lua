@@ -523,15 +523,27 @@ end
 -- Object IDs of the ore and herbs met since login: never counted as chests when looted.
 local gathered = {}
 
+-- the objects classified (ClassifyObject below): GUID -> entry; name -> entry for an object
+-- whose GUID cannot be read
+local cache = {}
+local unnamed = {}
+
 local MAX_CONTAINERS = 500 -- the saved list stays small (it only grows otherwise)
 
--- litCategory: the kind of the object lit when the loot opened
+-- the kinds a looted object is never learned as a chest from (it would glow as one everywhere)
+local NOT_A_CHEST = {quest = true, ore = true, herb = true, bobber = true}
+
+-- litCategory: the kind of the object lit when the loot opened. Only an object this module
+-- classified itself, and not as one of NOT_A_CHEST, is learned: the lit object is not always
+-- the one looted (nothing lit when the quest kind is off or the glow paused, or a click on
+-- another object), and a quest object learned so glowed as a chest once its quest was done.
 local function LearnContainers(litCategory)
 	if not (GetNumLootItems and GetLootSourceInfo) then return end
-	-- a quest object looted is not a chest: it would glow as one everywhere afterwards
 	if litCategory == "quest" then return end
 	for slot = 1, Ask(GetNumLootItems) or 0 do
-		local id = ObjectID(Ask(GetLootSourceInfo, slot))
+		local guid = Ask(GetLootSourceInfo, slot)
+		local entry = type(guid) == "string" and cache[guid]
+		local id = entry and not NOT_A_CHEST[entry.category or ""] and ObjectID(guid)
 		if id and not BOBBERS[id] and not gathered[id] and not db.containers[id] then
 			local count = 0
 			for _ in pairs(db.containers) do count = count + 1 end
@@ -551,9 +563,8 @@ local function Fishing()
 end
 
 -- Category of a world object and how it was found; cached per object (GUID) until the
--- target or the quest log changes. The greyed cursor is read again on every check.
-local cache = {}
-local unnamed = {} -- object name -> its entry, for an object whose GUID cannot be read
+-- target or the quest log changes (the cache is declared above LearnContainers, which reads
+-- it). The greyed cursor is read again on every check.
 
 local function QuestOf(unit, name, service)
 	if C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest and Ask(C_QuestLog.UnitIsRelatedToActiveQuest, unit) == true then
@@ -594,6 +605,9 @@ local function ClassifyObject(unit, cursorCategory, hasCursor)
 	if not category and (hasCursor or Ask(UnitIsInteractable, unit) == true) then category = "other" end
 	entry.category = category
 	if entry.id and (category == "ore" or category == "herb") then gathered[entry.id] = true end
+	-- (read before the client gave the object its cursor: not kept, or a vein or herb found
+	-- that way stayed unlit until the next quest event)
+	if not hasCursor and (category == nil or category == "other") then return entry end
 	if guid then
 		cache[guid] = entry
 	elseif type(name) == "string" then
@@ -1431,6 +1445,8 @@ function Glow:SetInteractKey(key)
 	if InCombatLockdown() then return false, L.GLOW_KEY_COMBAT end
 	local context = BindingContext()
 	local first, second = GetBindingKey(INTERACT, nil, context)
+	-- (already one of its keys: unbinding both and binding it again lost the other one)
+	if key ~= nil and (key == first or key == second) then return true end
 	if first then SetBinding(first, nil, context) end
 	if second then SetBinding(second, nil, context) end
 	local bound = key == nil or SetBinding(key, INTERACT, context)
@@ -1581,6 +1597,13 @@ function Glow:OnLogin()
 				local now = ReadCVar(managed)
 				if now ~= nil and not SameValue(now, written[managed]) then
 					db.savedCVars[managed] = now
+					-- ours given again (the gate too: it believed itself open, and the glow went
+					-- dark until the next loading screen); the player's value is given back when
+					-- the glow is turned off or at logout
+					state.gate = nil
+					C_Timer.After(0, function()
+						if state.active and not state.leaving then ApplyCVars() end
+					end)
 				end
 			end
 		end,
