@@ -67,18 +67,41 @@ end
 local colorOf = {} -- button -> bag type whose color tints the slot
 local emptyOf = {} -- button -> the slot is empty
 
--- An empty slot of a profession/special bag: its background (the theme's dark well) mixed
--- with the bag type's colour, the rim the theme's; any other slot the theme's.
-local SLOT_TINT = 0.3 -- share of the bag type's colour in the well
+-- An empty slot of a profession/special bag: a soft wash of the bag type's colour over the
+-- slot's empty art (the art covers our well, so a coloured well would only show at its edges
+-- and read as a rim); the box itself, rim included, stays the theme's.
+local SLOT_TINT_ALPHA = 0.22
+local tintOf = {} -- button -> the wash texture
+local function Tint(button)
+	local tint = tintOf[button]
+	if tint then return tint end
+	tint = button:CreateTexture(nil, "OVERLAY", nil, -8)
+	tint:SetTexture(T.Texture("fill"))
+	if tint.SetTextureSliceMargins then
+		local margin = T.slice.box
+		tint:SetTextureSliceMargins(margin, margin, margin, margin)
+		if Enum.UITextureSliceMode then tint:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
+	else
+		tint:SetColorTexture(1, 1, 1, 1)
+	end
+	tint:SetPoint("TOPLEFT", 1, -1)
+	tint:SetPoint("BOTTOMRIGHT", -1, 1)
+	tint:SetBlendMode("ADD")
+	tint:Hide()
+	tintOf[button] = tint
+	return tint
+end
+
 local function PaintSlot(button)
 	if not button.fuiFill then return end
 	Skin.SetState(button, "normal")
 	local bagType = colorOf[button]
-	local style = button.fuiStyle
-	if bagType and emptyOf[button] and style and style.normal then
-		local r, g, b, a = T.RGBA(style.normal[1])
-		button.fuiFill:SetVertexColor(r + (bagType.r - r) * SLOT_TINT, g + (bagType.g - g) * SLOT_TINT,
-			b + (bagType.b - b) * SLOT_TINT, math.max(a or 1, 0.85))
+	if bagType and emptyOf[button] then
+		local tint = Tint(button)
+		tint:SetVertexColor(bagType.r, bagType.g, bagType.b, SLOT_TINT_ALPHA)
+		tint:Show()
+	elseif tintOf[button] then
+		tintOf[button]:Hide()
 	end
 end
 
