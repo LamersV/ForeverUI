@@ -283,7 +283,15 @@ local function PaintTab(tab)
 	local box = parts[tab]
 	if not box then return end
 	Kit.CopyIcon(box.icon, tab.Icon)
-	Kit.PaintTabBox(box, type(tab.IsSelected) == "function" and tab:IsSelected())
+	-- (unselected while our training page shows over the book: Blizzard/Training/Tab.lua)
+	local training = F.Training and F.Training.IsOpen and F.Training.IsOpen()
+	Kit.PaintTabBox(box, not training and type(tab.IsSelected) == "function" and tab:IsSelected())
+end
+
+local function RepaintTabs()
+	local system = book and book.CategoryTabSystem
+	if not (IsFrame(system) and type(system.tabs) == "table") then return end
+	for _, tab in ipairs(system.tabs) do PaintTab(tab) end
 end
 
 local function DressTab(tab)
@@ -610,6 +618,8 @@ local function Setup()
 		F.Call(DressTabs, tabs)
 		if type(tabs.AddTab) == "function" then hooksecurefunc(tabs, "AddTab", DressTabs) end
 	end
+	-- our "what to train" tab and page (Blizzard/Training/Tab.lua), on our card
+	if F.Training and F.Training.Attach then F.Call(F.Training.Attach, book, parts[book], RepaintTabs) end
 
 	F.Call(DressSearch, book.SearchBox)
 	F.Call(DressSettings, book.SettingsDropdown, book.SearchBox)

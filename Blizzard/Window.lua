@@ -33,6 +33,7 @@
 		Kit.ModelBackdrop(scene, fade, hold)   our backdrop under a 3D model (the game's picture faded)
 		Kit.ModelControls(control)      a model's zoom / rotate / reset buttons in our boxes and glyphs
 		Kit.QuestBadge(button, size)    a quest button (POIButtonTemplate) as our map's quest pin
+		Kit.Coins(amount)               copper as gold / silver / copper with the coin icons
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
 		Kit.RowHover(owner, fill)       a row's hover: a soft gold wash and a gold rim over our row box
 		Kit.CoverRect(button, area, out)   a button's click area grown over a whole row (hit rect insets)
@@ -1237,6 +1238,27 @@ function Kit.ModelControls(control)
 			parts[button] = fill
 		end
 	end
+end
+
+
+--[[ Money ]]--
+
+-- An amount in copper as gold / silver / copper with the coin icons ("" for none): the game's
+-- C_CurrencyInfo.GetCoinTextureString when there, else ours (this client has no global
+-- GetCoinTextureString: a fallback to it showed the raw copper).
+local COIN_ICON = "|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"
+function Kit.Coins(amount)
+	if type(amount) ~= "number" or amount <= 0 then return "" end
+	local currency = C_CurrencyInfo
+	if currency and currency.GetCoinTextureString then return currency.GetCoinTextureString(amount) end
+	local gold = math.floor(amount / 10000)
+	local silver = math.floor(amount / 100) % 100
+	local copper = amount % 100
+	local out = {}
+	if gold > 0 then out[#out + 1] = gold .. COIN_ICON:format("Gold") end
+	if silver > 0 then out[#out + 1] = silver .. COIN_ICON:format("Silver") end
+	if copper > 0 then out[#out + 1] = copper .. COIN_ICON:format("Copper") end
+	return table.concat(out, " ")
 end
 
 
