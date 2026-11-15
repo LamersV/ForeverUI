@@ -22,6 +22,7 @@
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
+		Kit.LargeSideTab(tab, iconName, paint)   a large side tab (its art faded) as that bookmark
 		Kit.SideTabBox(tab, edge, withIcon)   a side tab as a square bookmark on the window's right
 		                                edge (the tab made as high: the column closes up)
 		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (default
@@ -345,10 +346,23 @@ function Kit.SideTabBox(tab, edge, withIcon)
 	return box
 end
 
--- The bookmarks' height (kept for the callers: the tabs are now made that high, so the column
--- closes up by itself).
-function Kit.SideTabHeight()
-	return Kit.SIDE_TAB_HEIGHT
+-- A large side tab (LargeSideTabButtonTemplate: Background, SelectedTexture, TabGlow,
+-- HighlightTexture, Icon) as our bookmark at the window's right edge (Kit.SideTabBox), with our
+-- painted icon iconName when given; paint(tab) paints it now and after each SetChecked (the
+-- game shows SelectedTexture there: read it, faded). parts[tab] = the box.
+function Kit.LargeSideTab(tab, iconName, paint)
+	Kit.Fade(tab.Background)
+	Kit.Fade(tab.SelectedTexture)
+	Kit.Fade(tab.TabGlow, true) -- (its alpha is animated)
+	Kit.Fade(tab.HighlightTexture)
+	Kit.Fade(tab.Icon)
+	-- (the tabs start at the window's right edge, where our body's rim is)
+	local box = Kit.SideTabBox(tab, 0, true)
+	parts[tab] = box
+	if iconName then Kit.SetTabIcon(box, iconName) end
+	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", paint) end
+	paint(tab)
+	return box
 end
 
 function Kit.PaintTabBox(box, selected)

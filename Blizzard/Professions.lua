@@ -3,8 +3,8 @@
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, the title centred over
 	the whole window in our title font and gold, a line under it, our close button; the side
-	tabs as one column of bookmarks on our body's right edge (Kit.SideTabBox, one pitch apart
-	less 1 px: Kit.SideTabHeight; the selected one cyan, our painted icons, by profession).
+	tabs as one column of bookmarks on our body's right edge (Kit.LargeSideTab; the selected
+	one cyan, our painted icons, by profession).
 	  * the overview ("Professions") page: the two primary rows and three secondary cards
 	    (Cooking, Fishing, First Aid) as our cards (surface fill, neutral rim) with the
 	    profession's icon as a large faint watermark in the corner, the spell buttons' icons in
@@ -56,7 +56,7 @@
 	  * the side tabs: ProfessionsOverviewTab and rightProfessionTabs (LargeSideTabButtonTemplate,
 	    2 apart from the window's TOPRIGHT, 60 down): Icon (set by RefreshRightTab, sized again by
 	    SetChecked), SelectedTexture (SetShown by SetChecked), TabGlow, Background,
-	    HighlightTexture. SetChecked, RefreshRightTab and RefreshRightTabs are followed
+	    HighlightTexture. SetChecked and RefreshRightTab are followed
 	  * CraftingPage (ProfessionsCraftingPageTemplate; Camelot adds an unnamed BACKGROUND -3
 	    texture, "Profession-Background-Template2": faded): RecipeList
 	    (ProfessionsRecipeListTemplate: Background atlas, BackgroundNineSlice hidden by
@@ -106,7 +106,6 @@ local Professions = {}
 local parts = Kit.parts
 local window -- ProfessionsFrame
 local dressed = false
-local columnHeight -- the side tabs' bookmark height, once the column's pitch can be read
 local marks = setmetatable({}, {__mode = "k"}) -- card -> our watermark
 local reagents = setmetatable({}, {__mode = "k"}) -- reagent button -> our rim
 local spellIcons = setmetatable({}, {__mode = "k"}) -- spell button -> our painted icon
@@ -238,45 +237,18 @@ local function PaintTab(tab)
 	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
 end
 
--- The column's bookmarks one pitch apart less 1 px (the tabs are 2 apart); once the pitch can
--- be read (the window laid out), the bookmarks dressed before take that height too.
-local function MeasureColumn()
-	if columnHeight then return end
-	local tabs = window.rightProfessionTabs
-	columnHeight = Kit.SideTabHeight(window.ProfessionsOverviewTab, type(tabs) == "table" and tabs[1] or nil)
-	if not columnHeight then return end
-	for _, tab in ipairs(Tabs()) do
-		local box = parts[tab]
-		if box and box.side then
-			box.side.height = columnHeight
-			PaintTab(tab)
-		end
-	end
-end
-
+-- (its icon: ours by profession, SyncTabIcon in PaintTab)
 local function DressTab(tab)
 	if not (IsFrame(tab) and IsFrame(tab.Icon) and IsFrame(tab.SelectedTexture)) or parts[tab] then return end
-	Fade(tab.Background)
-	Fade(tab.SelectedTexture) -- (SetShown by SetChecked: our rim follows it)
-	Fade(tab.TabGlow, true) -- (its alpha is animated)
-	Fade(tab.HighlightTexture)
-	Fade(tab.Icon)
-	-- (the tab starts at the window's right edge, which is our body's)
-	parts[tab] = Kit.SideTabBox(tab, 0, true, columnHeight)
-	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", PaintTab) end
-	PaintTab(tab)
+	Kit.LargeSideTab(tab, nil, PaintTab)
 end
 
 local function DressTabs()
-	MeasureColumn()
 	for _, tab in ipairs(Tabs()) do F.Call(DressTab, tab) end
 	if type(window.RefreshRightTab) == "function" then
 		hooksecurefunc(window, "RefreshRightTab", function(_, tab)
 			if parts[tab] then F.Call(SyncTabIcon, tab) end
 		end)
-	end
-	if type(window.RefreshRightTabs) == "function" then
-		hooksecurefunc(window, "RefreshRightTabs", function() F.Call(MeasureColumn) end)
 	end
 end
 

@@ -26,6 +26,7 @@ local function Build()
 		-- Blizzard's panel manager refuses addon code in combat
 		if not InCombatLockdown() then HideUIPanel(LFGParentFrame) end
 	end)
+	ns:Fire("BlizzardTabBuilt", tab) -- (Blizzard/GroupFinder.lua dresses it)
 end
 
 -- one frame later, so another addon's tab built on the same load already exists

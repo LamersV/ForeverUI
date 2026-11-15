@@ -3,8 +3,8 @@
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title
 	and one over each tab's list, our close button; the side tabs as one column of bookmarks on
-	our body's right edge, glued together (Kit.SideTabBox at the column's pitch less 1; the
-	selected one cyan; our painted icons), ForeverGroups' tab too; the role check boxes in
+	our body's right edge, glued together (Kit.LargeSideTab; the selected one cyan; our
+	painted icons), ForeverGroups' tab too; the role check boxes in
 	our boxes (the role art stays the game's), the category buttons with their art in our rounded
 	rim and a gold hover, the bottom buttons in our button boxes, the lists' rows in our boxes
 	(cyan when selected, gold rim under the mouse), our scroll bars. The LFG eye (the portrait
@@ -73,7 +73,6 @@ local GroupFinder = {}
 local parts = Kit.parts
 local window -- LFGParentFrame
 local dressed = false
-local tabHeight -- the side tabs' bookmarks: the column's pitch less 1, once it can be read
 
 local TITLE_H = 22 -- the title bar (the panes' art starts 21 down)
 local SQUARE = 26 -- our box on the game's square buttons (32 / 36)
@@ -214,21 +213,6 @@ local function PaintTab(tab)
 	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
 end
 
--- The column's pitch less 1 (Kit.SideTabHeight), read once the window is laid out; the
--- bookmarks already made take it.
-local function MeasureTabs()
-	if tabHeight then return end
-	tabHeight = Kit.SideTabHeight(window.ListingTab, window.BrowsingTab)
-	if not tabHeight then return end
-	for _, tab in ipairs({window:GetChildren()}) do
-		local box = parts[tab]
-		if type(box) == "table" and box.side then
-			box.side.height = tabHeight
-			PaintTab(tab)
-		end
-	end
-end
-
 -- Our painted icon per tab (Kit.SetTabIcon): the window's three (keys of LFGParentFrame) and
 -- ForeverGroups' (by its name); another addon's tab keeps a copy of the game's.
 local TAB_ICONS = {ListingTab = "lfg_listing", BrowsingTab = "lfg_browse", WhoListingTab = "lfg_who"}
@@ -241,22 +225,11 @@ local function TabIcon(tab)
 end
 
 local function DressTab(tab)
-	Fade(tab.Background)
-	Fade(tab.SelectedTexture) -- (SetShown by SetChecked: our rim follows it)
-	Fade(tab.TabGlow, true) -- (its alpha may be animated)
-	Fade(tab.HighlightTexture)
-	Fade(tab.Icon)
-	-- (the tabs start at the window's right edge, where our body's rim is)
-	parts[tab] = Kit.SideTabBox(tab, 0, true, tabHeight)
-	local name = TabIcon(tab)
-	if name then Kit.SetTabIcon(parts[tab], name) end
-	hooksecurefunc(tab, "SetChecked", PaintTab)
-	PaintTab(tab)
+	Kit.LargeSideTab(tab, TabIcon(tab), PaintTab)
 end
 
 -- every side tab of the window not dressed yet (ours and another addon's come later)
 local function DressTabs()
-	MeasureTabs()
 	for _, tab in ipairs({window:GetChildren()}) do
 		if not parts[tab] and IsSideTab(tab) then F.Call(DressTab, tab) end
 	end
@@ -464,8 +437,9 @@ local function Setup()
 	if type(window.UpdateTabs) == "function" then
 		hooksecurefunc(window, "UpdateTabs", function() F.Call(DressTabs) end)
 	end
-	-- ForeverGroups' tab is made one frame after the addon loads: two frames later it is there
-	C_Timer.After(0, function() C_Timer.After(0, function() F.Call(DressTabs) end) end)
+	-- ForeverGroups' tab is made one frame after the game's finder loads (Groups/BlizzardTab.lua):
+	-- dressed when it says so (made before this, DressTabs above found it)
+	if F.Groups then F.Groups:On("BlizzardTabBuilt", function() F.Call(DressTabs) end) end
 	F.Call(DressListing, _G.LFGListingFrame)
 	F.Call(DressBrowse, _G.LFGBrowseFrame)
 	F.Call(DressWho, _G.LFGWhoListFrame)

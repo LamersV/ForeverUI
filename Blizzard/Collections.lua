@@ -350,17 +350,7 @@ end
 
 local function DressTab(tab)
 	if not (IsFrame(tab) and IsFrame(tab.Icon) and IsFrame(tab.SelectedTexture)) or parts[tab] then return end
-	Fade(tab.Background)
-	Fade(tab.SelectedTexture) -- (SetShown by SetChecked: our rim follows it)
-	Fade(tab.TabGlow, true) -- (its alpha may be animated)
-	Fade(tab.HighlightTexture)
-	Fade(tab.Icon)
-	-- (the column starts at the window's right edge, where our body's rim is)
-	parts[tab] = Kit.SideTabBox(tab, 0, true)
-	local name = TAB_ICONS[tab:GetID()]
-	if name then Kit.SetTabIcon(parts[tab], name) end
-	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", PaintTab) end
-	PaintTab(tab)
+	Kit.LargeSideTab(tab, TAB_ICONS[tab:GetID()], PaintTab)
 end
 
 local function DressTabs()
