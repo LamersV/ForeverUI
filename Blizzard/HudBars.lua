@@ -85,7 +85,7 @@ local MICRO_INSET_X, MICRO_INSET_Y = 5, 4
 -- the game's icon atlases (Normal / Pushed / Disabled / Highlight) held at alpha 0 (the game
 -- sets their alpha itself: OnEnter / OnLeave, SetPushed / SetNormal), ours MICRO_ICON_INSET in
 -- from our box, 1 px down while pushed, grey while disabled. The character portrait stays.
-local MICRO_ICON_INSET = 2
+local MICRO_ICON_INSET, MICRO_ICON_SIZE = 1, 20 -- (the size until the button has its width)
 local MICRO_ICONS = {
 	ProfessionMicroButton = "micro_professions",
 	SpellbookMicroButton = "micro_spellbook",
@@ -257,9 +257,12 @@ local function PaintMicroIcon(button, pushed)
 	local icon = refs and refs.icon
 	if not icon then return end
 	local y = pushed and -1 or 0
+	-- a square as wide as our box less the inset (the tile is taller than wide), centred on it
+	local width = (button:GetWidth() or 0) - 2 * MICRO_INSET_X - 2 * MICRO_ICON_INSET
+	if width <= 0 then width = MICRO_ICON_SIZE end
 	icon:ClearAllPoints()
-	icon:SetPoint("TOPLEFT", refs.fill, "TOPLEFT", MICRO_ICON_INSET, -MICRO_ICON_INSET + y)
-	icon:SetPoint("BOTTOMRIGHT", refs.fill, "BOTTOMRIGHT", -MICRO_ICON_INSET, MICRO_ICON_INSET + y)
+	icon:SetSize(width, width)
+	icon:SetPoint("CENTER", refs.fill, "CENTER", 0, y)
 	local enabled = not button.IsEnabled or button:IsEnabled()
 	icon:SetDesaturated(not enabled)
 	icon:SetVertexColor(1, 1, 1, enabled and 1 or 0.6)

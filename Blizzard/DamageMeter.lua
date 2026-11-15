@@ -61,9 +61,13 @@ local IsFrame, Fade, Sliced = Kit.IsFrame, Kit.Fade, Kit.Sliced
 F.AddStrings({
 	OPT_SKIN_DAMAGEMETER = "Damage meter in ForeverUI's look",
 	OPT_SKIN_DAMAGEMETER_TIP = "The game's damage meter like ForeverUI's windows: dark body with a thin gold rim, the header's buttons in our boxes, each row's bar as our dark track with a rounded fill in the game's colour, the names and amounts in sharp text, the breakdown window and the scroll bars in our look. What the meter shows stays the game's.",
+	OPT_SKIN_DAMAGEMETER_ALPHA = "Damage meter background opacity",
+	OPT_SKIN_DAMAGEMETER_ALPHA_TIP = "How solid the damage meter's background and rim are: lower lets the world show through. The bars and texts stay solid.",
 }, {
 	OPT_SKIN_DAMAGEMETER = "Medidor de dano no visual do ForeverUI",
 	OPT_SKIN_DAMAGEMETER_TIP = "O medidor de dano do jogo como as janelas do ForeverUI: fundo escuro com filete dourado fino, os botões do cabeçalho nas nossas caixas, a barra de cada linha como nosso trilho escuro com preenchimento arredondado na cor do jogo, os nomes e valores em texto nítido, a janela de detalhes e as barras de rolagem no nosso visual. O que o medidor mostra continua do jogo.",
+	OPT_SKIN_DAMAGEMETER_ALPHA = "Opacidade do fundo do medidor de dano",
+	OPT_SKIN_DAMAGEMETER_ALPHA_TIP = "Quão sólidos são o fundo e o filete do medidor de dano: menos deixa o mundo aparecer por trás. As barras e os textos continuam sólidos.",
 })
 
 local DamageMeter = {}
@@ -92,6 +96,20 @@ local BODY_FONT = T.font.Body:GetFont()
 
 --[[ Pieces ]]--
 
+-- The bodies' opacity (the option damageMeterAlpha, live): the body's gradient, its shadow and
+-- its rim at that share of their own alpha (the rim the soft gold: the full one drew the eye).
+local bodies = setmetatable({}, {__mode = "k"})
+local bodyAlpha = 0.6
+
+local function PaintBody(body)
+	local top, bottom = T.color.windowTop, T.color.window
+	body.fuiFill:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], bottom[4] * bodyAlpha),
+		CreateColor(top[1], top[2], top[3], top[4] * bodyAlpha))
+	local r, g, b, a = T.RGBA("rim")
+	body.fuiRim:SetVertexColor(r, g, b, a * (0.3 + 0.4 * bodyAlpha))
+	if body.fuiShadow then body.fuiShadow:SetVertexColor(T.RGBA("shadow", 0.9 * bodyAlpha)) end
+end
+
 -- Our window body on a frame of ours one level under owner (owner's own texts and art stay
 -- over it), a thin gold line under the header when titleH is given.
 local function Body(owner, titleH)
@@ -100,6 +118,8 @@ local function Body(owner, titleH)
 	body:SetFrameLevel(level > 0 and level - 1 or 0)
 	body:EnableMouse(false)
 	Skin.Window(body)
+	bodies[body] = true
+	PaintBody(body)
 	local line
 	if titleH then
 		line = Skin.Line(body, "rimSoft", false, "BORDER")
@@ -374,8 +394,14 @@ local function Setup()
 	end
 end
 
-function DamageMeter.Apply()
+function DamageMeter.Apply(_, db)
+	bodyAlpha = tonumber(db and db.damageMeterAlpha) or bodyAlpha
 	Kit.WhenLoaded("Blizzard_DamageMeter", function() Kit.OutOfCombat(Setup) end)
+end
+
+function DamageMeter.Refresh(_, db)
+	bodyAlpha = tonumber(db and db.damageMeterAlpha) or bodyAlpha
+	for body in pairs(bodies) do PaintBody(body) end
 end
 
 F.Skins:Register("damagemeter", DamageMeter)
