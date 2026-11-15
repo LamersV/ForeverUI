@@ -62,6 +62,10 @@ FILL = {
 # the bag and bank windows' buttons and the leave-flight button (temp/prompts/icons/04-hud-icons.md)
 HUD = ["../Hub/Media/sort", "../Hub/Media/buyslot", "../Hub/Media/bank", "../Hub/Media/leave"] + [None] * 12
 
+# the object glow's categories (temp/prompts/icons/43-glow-category-icons.md)
+GLOW = folder("../Hub/Glow/Media", ["cat_ore", "cat_herb", "cat_quest", "cat_chest", "cat_bobber", "cat_loot",
+    "cat_other"]) + [None] * 9
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -70,6 +74,7 @@ SHEETS = [
     ("novos/tiny-map-icons-sheet-a.png", 4, 4, TINY_A),
     ("novos/tiny-map-icons-sheet-b.png", 4, 4, TINY_B),
     ("novos/hud-icons-sheet.png", 4, 4, HUD),
+    ("novos/glow-category-icons-sheet.png", 4, 4, GLOW),
 ]
 
 

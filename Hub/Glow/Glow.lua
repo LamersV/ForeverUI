@@ -39,15 +39,16 @@ local STATE_HOLD, LOCK_HOLD = 0.15, 0.6 -- a state shows once it held this long 
 local SILHOUETTE_RATE = 1 / 30
 
 Glow.CATEGORIES = {"ore", "herb", "quest", "chest", "bobber", "loot", "other"}
--- The category's icon on the label and in the window. One table to swap: painted icons of our
--- own (temp/prompts/icons/43-glow-category-icons.md) go here as F.media .. "Hub\Glow\Media\cat_<category>"
--- once they exist (the game cannot test whether a file exists).
-Glow.ICONS = {
-	ore = "Interface\\Icons\\Trade_Mining", herb = "Interface\\Icons\\Trade_Herbalism",
-	quest = "Interface\\Icons\\INV_Misc_Note_01", chest = "Interface\\Icons\\INV_Box_01",
-	bobber = "Interface\\Icons\\Trade_Fishing", loot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
-	other = "Interface\\Icons\\INV_Misc_Gear_01",
-}
+-- The category's icon on the label and in the window: our painted icons
+-- (temp/prompts/icons/43-glow-category-icons.md, tools/import_icon_sheets.py), drawn whole
+-- (a game icon, Interface\Icons, would be cropped: Glow.IsGameIcon).
+local ICON_PATH = F.media .. "Hub\\Glow\\Media\\cat_"
+Glow.ICONS = {}
+for _, category in ipairs(Glow.CATEGORIES) do Glow.ICONS[category] = ICON_PATH .. category end
+
+function Glow.IsGameIcon(path)
+	return type(path) == "string" and path:lower():find("^interface\\icons\\") ~= nil
+end
 
 Glow.LIMITS = {
 	range = {5, 15}, -- the game loses the interaction target past 15 yards
@@ -748,7 +749,10 @@ function Label:Show(anchor, unit, name, category, progress, followAlpha, iconCat
 	end
 	local frame = self.frame
 	local height = (self.height or 12) * Look(category, "textSize") / 100
-	local hasIcon = showIcon and self.icon:SetTexture(Glow.ICONS[iconCategory or category or "other"] or Glow.ICONS.other) ~= false
+	local iconPath = Glow.ICONS[iconCategory or category or "other"] or Glow.ICONS.other
+	local hasIcon = showIcon and self.icon:SetTexture(iconPath) ~= false
+	local crop = Glow.IsGameIcon(iconPath) and ICON_CROP or 0
+	self.icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
 	self.box:SetShown(hasIcon)
 	self.name:SetText(name or "")
 	self.name:SetShown(showName)

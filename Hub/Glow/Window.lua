@@ -314,7 +314,9 @@ local function AddEntry(parent, x, width, text, icon, category)
 	local image = slot:CreateTexture(nil, "ARTWORK")
 	image:SetPoint("TOPLEFT", 2, -2)
 	image:SetPoint("BOTTOMRIGHT", -2, 2)
-	image:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	if type(icon) == "string" and icon:lower():find("^interface\\icons\\") then
+		image:SetTexCoord(0.07, 0.93, 0.07, 0.93) -- (a game icon: its border cut)
+	end
 	if image:SetTexture(icon) == false then image:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
 	local title = UI.Label(row, text, "SmallText")
 	title:SetPoint("BOTTOMLEFT", T.space.xs, T.space.sm)
