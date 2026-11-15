@@ -118,6 +118,7 @@ ns.defaults = {
 		questProgress = true, questBeam = true, -- "3/8" beside the mark, beam rising from it
 		questColor = "gold", questScale = 100, -- beacon color and size (%)
 		questIntensity = 50, -- strength of the light (%); the mark and progress stay sharp
+		questHalo = true, questHaloAlpha = 50, -- icon style: soft light around the plate, its strength (%)
 	},
 	qol = {
 		questLevels = true, -- [16] before quest names (tracker and log)

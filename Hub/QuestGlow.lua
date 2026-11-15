@@ -14,6 +14,10 @@
 	    unit frame fills it, SetAllPoints), at the health bar's height read from
 	    NamePlateSetupOptions (the cast bars' height, the spacing, the bar's height, the inset):
 	    the unit frames are pooled and change plates, the plate base does not
+	    With settings.questHalo, a soft light in the quest colour (settings.questColor) lies
+	    around the plate's box (Blizzard/Nameplates.lua's F.NameplateBox: only on dressed
+	    plates), on a frame of ours at the plate base's level, so the unit frame (one level up)
+	    draws its bar over it; its strength is settings.questHaloAlpha
 	  * "beacon": an aura on the body with a turning star, the quest mark above the name with
 	    the progress beside it, and a beam of light rising from the mark, seen from afar.
 	    All motion is done by animation groups inside the game engine (no Lua runs per frame);
@@ -36,6 +40,9 @@ local BADGE_SIZE = 16
 local BADGE_GAP = 3 -- from the plate's right end (the level box's, or the bar's)
 local BADGE_TEXT = 10
 local PLATE_FONT = "SystemFont_NamePlate_Outlined" -- slug: sharp on scaled plates
+local HALO_TEXTURE = F.media .. "Theme\\Media\\glow"
+local HALO_SPREAD_X, HALO_SPREAD_Y = 10, 8 -- the halo past the plate's box
+local HALO_ALPHA = 0.7 -- at 100% (settings.questHaloAlpha)
 
 QuestGlow.COLORS = {
 	{"gold", 1, 0.78, 0.2},
@@ -357,6 +364,13 @@ local function CreateBadge()
 	text:SetShadowOffset(1, -1)
 	text:SetPoint("LEFT", icon, "RIGHT", 1, 0)
 	badge.text = text
+	-- the halo: its own frame, placed under the plate's unit frame by PlaceHalo
+	local halo = CreateFrame("Frame")
+	halo:Hide()
+	local light = halo:CreateTexture(nil, "BACKGROUND")
+	light:SetTexture(HALO_TEXTURE)
+	light:SetBlendMode("ADD")
+	badge.halo, badge.light = halo, light
 	return badge
 end
 
@@ -387,6 +401,34 @@ local function PlaceBadge(badge, plate)
 	badge:SetPoint("LEFT", plate, "RIGHT", BADGE_GAP, 0)
 end
 
+-- the soft light around the plate's box, when on and the plate is dressed
+local function PlaceHalo(badge, plate)
+	local halo, light = badge.halo, badge.light
+	local box = settings.questHalo and plate and F.NameplateBox and F.NameplateBox(plate)
+	local level = box and Ask(plate.GetFrameLevel, plate)
+	if not (box and type(level) == "number") then
+		halo:Hide()
+		return
+	end
+	halo:SetParent(plate)
+	halo:SetFrameLevel(level)
+	halo:SetAllPoints(plate)
+	light:ClearAllPoints()
+	light:SetPoint("TOPLEFT", box, "TOPLEFT", -HALO_SPREAD_X, HALO_SPREAD_Y)
+	light:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", HALO_SPREAD_X, -HALO_SPREAD_Y)
+	local color = colorOf[settings.questColor] or QuestGlow.COLORS[1]
+	local strength = math.min(math.max(settings.questHaloAlpha or 50, 10), 100) / 100
+	light:SetVertexColor(color[2], color[3], color[4], HALO_ALPHA * strength)
+	halo:SetAlpha(badge:GetAlpha())
+	halo:Show()
+end
+
+-- a beacon's alpha (a creature someone else tagged is dimmer), its halo with it
+local function SetBeaconAlpha(beacon, alpha)
+	beacon:SetAlpha(alpha)
+	if beacon.halo then beacon.halo:SetAlpha(alpha) end
+end
+
 local badges = {}
 
 local function AcquireBadge()
@@ -397,6 +439,9 @@ end
 
 local function Release(object)
 	if object.isBadge then
+		object.halo:Hide()
+		object.halo:ClearAllPoints()
+		object.halo:SetParent(nil)
 		object:Hide()
 		object:ClearAllPoints()
 		object:SetParent(nil)
@@ -478,9 +523,12 @@ local function Update(unit)
 		end
 		lit[unit] = beacon
 	end
-	if icon then PlaceBadge(beacon, plate) end
+	SetBeaconAlpha(beacon, Tapped(unit) and TAPPED or 1)
+	if icon then
+		PlaceBadge(beacon, plate)
+		PlaceHalo(beacon, plate)
+	end
 	SetProgress(beacon, progress)
-	beacon:SetAlpha(Tapped(unit) and TAPPED or 1)
 end
 
 local pending
@@ -526,6 +574,7 @@ function QuestGlow:Refresh()
 	for _, beacon in pairs(lit) do
 		if beacon.isBadge then
 			beacon.text:SetShown(settings.questProgress and true or false)
+			PlaceHalo(beacon, beacon.plate)
 		else
 			Style(beacon)
 		end
@@ -584,7 +633,7 @@ function QuestGlow:OnLogin()
 	ns:RegisterEvent("UNIT_FLAGS", function(_, unit)
 		local beacon = lit[unit]
 		if beacon then
-			beacon:SetAlpha(Tapped(unit) and TAPPED or 1)
+			SetBeaconAlpha(beacon, Tapped(unit) and TAPPED or 1)
 		end
 	end)
 	-- an objective done: what it needed stops glowing; one taken: what it needs starts

@@ -8,8 +8,9 @@
 	The fill of an NPC is recoloured in our unit frames' palette (hostile / neutral / friendly,
 	grey when tapped); players keep the game's (class) colours, threat-coloured bars the game's.
 	The name, the health texts, the level and the cast texts are in the game's nameplate font
-	(Friz Quadrata, outlined, slug-rendered) with a full shadow, the name larger and in a light
-	tint of its reaction. The health value is on the left of the bar, the percent (gold, as on
+	(Friz Quadrata, outlined, slug-rendered) with a full shadow, the name larger, in a light
+	tint of its reaction and a little higher than the game puts it (clear of our rim; its points
+	are set again by every UpdateAnchors, which is followed). The health value is on the left of the bar, the percent (gold, as on
 	our unit frames) on the right. Raid marks, threat glow and flash, auras and widgets stay the game's.
 
 	What the game does with them (read from this client's Blizzard_NamePlates, Camelot build):
@@ -89,6 +90,9 @@ local BODY_FONT = T.font.Body:GetFont() -- only if that font object is missing
 local NAME_BONUS = 1 -- the name this much larger than the health texts
 local TEXT_DELTA = -1 -- the health texts (value, percent) and the level against the game's size
 local NAME_LIGHT = 0.55 -- the name's tint: its reaction colour this far toward white
+-- the name above the bar: this much higher than the game puts it (2 above the bar, which is our
+-- box's rim: OUT_Y), so it clears the rim
+local NAME_LIFT = 3
 local TEXT_INSET = 4 -- our value text from the bar's left end (the game's percent: 4 from the right)
 local GLOW_SPREAD = 5
 local LEVEL_GAP = 2 -- between the bar's box and the level box
@@ -122,6 +126,13 @@ function F.NameplateRightEnd(plate)
 	local level = frame.PlayerLevelDiffFrame
 	if refs.levelRim and level and level.IsShown and level:IsShown() then return refs.levelRim end
 	return refs.rim
+end
+
+-- The bar's box (our rim) of a plate, for Hub/QuestGlow.lua's halo; nil when not dressed.
+function F.NameplateBox(plate)
+	local frame = type(plate) == "table" and plate.UnitFrame
+	local refs = frame and parts[frame]
+	return refs and refs.rim
 end
 
 
@@ -450,6 +461,24 @@ local function MirrorValue(healthBar)
 	refs.value:SetShown(source:IsShown())
 end
 
+-- The name, when the game put it above the bar (a BOTTOM point on HealthBarsContainer's TOP,
+-- set again from scratch by every UpdateAnchors), NAME_LIFT higher: the same points, y raised.
+-- Inside the bar (its LEFT / RIGHT points) it stays. Unreadable anchors are left alone.
+local function LiftName(frame)
+	local name, container = frame.name, frame.HealthBarsContainer
+	if not (Usable(name) and Usable(container)) then return end
+	local lifted = {}
+	for i = 1, name:GetNumPoints() do
+		local point, relativeTo, relativePoint, x, y = name:GetPoint(i)
+		if relativeTo == container and type(point) == "string" and point:find("^BOTTOM")
+			and type(relativePoint) == "string" and relativePoint:find("^TOP")
+			and type(x) == "number" and type(y) == "number" and Readable(y) then
+			lifted[#lifted + 1] = {point, relativePoint, x, y + NAME_LIFT}
+		end
+	end
+	for _, p in ipairs(lifted) do pcall(name.SetPoint, name, p[1], container, p[2], p[3], p[4]) end
+end
+
 -- after frame:UpdateAnchors() (the end of ApplyFrameOptions): fill, art and fonts again
 local function Paint(frame)
 	local refs = parts[frame]
@@ -464,6 +493,7 @@ local function Paint(frame)
 	local name = size and size + NAME_BONUS + TEXT_DELTA
 	size = size and size + TEXT_DELTA
 	Font(frame.name, name)
+	LiftName(frame)
 	Font(healthBar.Text, size)
 	Font(healthBar.LeftText, size)
 	Font(healthBar.RightText, size)

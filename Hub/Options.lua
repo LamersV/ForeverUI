@@ -231,6 +231,9 @@ S:AddPage(Page("interface", F.L.PAGE_SCREEN, "INV_Misc_Gear_01", 60), function(P
 	P:Choice{sparkles .. "questStyle", L.OPT_QUEST_STYLE, {{"icon", L.OPT_QUEST_STYLE_ICON}, {"beacon", L.OPT_QUEST_STYLE_BEACON}},
 		tip = L.OPT_QUEST_STYLE_TIP, parent = module, apply = Beacon}
 	P:Check{sparkles .. "questProgress", L.OPT_QUEST_PROGRESS, parent = module, apply = Beacon}
+	local halo = P:Check{sparkles .. "questHalo", L.OPT_QUEST_HALO, tip = L.OPT_QUEST_HALO_TIP, parent = module, apply = Beacon}
+	P:Slider{sparkles .. "questHaloAlpha", L.OPT_QUEST_HALO_ALPHA, 10, 100, 10, format = "%d%%", half = true,
+		parent = halo, apply = Beacon}
 	P:Check{sparkles .. "questBeam", L.OPT_QUEST_BEAM, parent = module, apply = Beacon}
 	local colors = {}
 	for _, color in ipairs(ns.QuestGlow.COLORS) do
