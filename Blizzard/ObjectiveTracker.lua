@@ -45,8 +45,10 @@
 	fonts, colours and alphas are set on the game's regions; hooks are hooksecurefunc only
 	(each module's EndLayout, each header's SetCollapsed, each block's UpdateHighlight); a
 	protected button met in combat waits for the next layout. One anchor more: each block's
-	HeaderButton is stretched down over the objectives (out of combat), so the whole quest
-	takes the hover and the clicks through the game's own scripts; none is called from here.
+	HeaderButton is stretched down over the objectives and its click area left over the quest
+	button's column (out of combat), so the whole quest takes the hover and the clicks through
+	the game's own scripts; none is called from here. The pooled quest button is put one frame
+	level over that title button, so it keeps its own clicks.
 --]]
 
 local _, F = ...
@@ -61,8 +63,7 @@ F.AddStrings({
 })
 
 local PINS = F.media .. "Map\\Media\\Pins\\"
-local POI_SIZE = 20 -- our pin on a quest button (the button is 20 x 20)
-local RING_SIZE = 1.5 -- the selection ring, times the pin (as on the map)
+local POI_SIZE = 20 -- our badge on a quest button (the button is 20 x 20)
 local HOVER_LEFT, HOVER_PAD = 30, 3 -- the hover band past a block: left over its quest button
 local GLYPH, TOGGLE_BOX = 10, 16 -- the headers' + / -
 local RULE_LIFT_TRACKER, RULE_LIFT_MODULE = 5, 2 -- the headers' rule over their bottom (32 / 26 high)
@@ -193,6 +194,35 @@ local function DressBackground(tracker)
 end
 
 
+--[[ The hover band ]]--
+
+-- A soft band behind the quest while the mouse is on it: on the HIGHLIGHT layer of a button
+-- that takes the mouse over the quest (the title button, stretched over the block and, by its
+-- click area, over the column of the quest button; the quest button itself), so the game shows
+-- it under the mouse, no script of ours. Placed on the block (again when a pooled quest button
+-- goes to another block: AnchorBand).
+local function AnchorBand(refs, block)
+	refs.band:ClearAllPoints()
+	refs.band:SetPoint("TOPLEFT", block, "TOPLEFT", -HOVER_LEFT, HOVER_PAD)
+	refs.band:SetPoint("BOTTOMRIGHT", block, "BOTTOMRIGHT", HOVER_PAD, -HOVER_PAD)
+end
+
+local function HoverBand(block, button)
+	local r, g, b = T.RGBA("gold")
+	local band = button:CreateTexture(nil, "HIGHLIGHT", nil, -8)
+	band:SetColorTexture(1, 1, 1, 1)
+	band:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.10), CreateColor(r, g, b, 0))
+	local edge = button:CreateTexture(nil, "HIGHLIGHT", nil, -7)
+	edge:SetColorTexture(T.RGBA("gold", 0.7))
+	edge:SetWidth(2)
+	edge:SetPoint("TOPLEFT", band, "TOPLEFT")
+	edge:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT")
+	local refs = {band = band, edge = edge}
+	AnchorBand(refs, block)
+	return refs
+end
+
+
 --[[ Quest buttons: our map's quest pins ]]--
 
 local function PoiIcon(button)
@@ -240,23 +270,32 @@ local function HideDuringAdd(button, refs)
 	end
 end
 
-local function PaintPoi(button)
+-- The quest button (pooled: it goes from block to block): our badge, the block's hover band on
+-- its own HIGHLIGHT layer (the mouse on the badge lights the quest as on its title; no ring
+-- around the badge, whose rim is enough), one level over the block's title button (whose click
+-- area reaches under the badge: the badge keeps its own clicks).
+local function PaintPoi(button, block)
 	if not IsFrame(button) then return end
 	local refs = parts[button]
 	local fresh = not refs
 	if not refs then
 		refs = {}
-		refs.ring = NoSnap(button:CreateTexture(nil, "ARTWORK", nil, -1))
-		refs.ring:SetTexture(PINS .. "selection_ring")
-		refs.ring:SetSize(POI_SIZE * RING_SIZE, POI_SIZE * RING_SIZE)
-		refs.ring:SetPoint("CENTER")
 		refs.icon = NoSnap(button:CreateTexture(nil, "OVERLAY", nil, 7))
 		refs.icon:SetSize(POI_SIZE, POI_SIZE)
 		refs.icon:SetPoint("CENTER")
-		refs.hover = NoSnap(button:CreateTexture(nil, "HIGHLIGHT", nil, 0))
-		refs.hover:SetTexture(PINS .. "selection_ring")
-		refs.hover:SetAllPoints(refs.ring)
 		parts[button] = refs
+	end
+	if IsFrame(block) then
+		if refs.hover then
+			if refs.block ~= block then AnchorBand(refs.hover, block) end
+		else
+			refs.hover = HoverBand(block, button)
+		end
+		refs.block = block
+		local title = block.HeaderButton
+		if IsFrame(title) and not button:IsProtected() and button:GetFrameLevel() <= title:GetFrameLevel() then
+			button:SetFrameLevel(title:GetFrameLevel() + 1)
+		end
 	end
 	local icon, selectedIcon = PoiIcon(button)
 	if not icon then
@@ -264,8 +303,6 @@ local function PaintPoi(button)
 		if refs.ours then PoiArt(button, true) end
 		refs.ours = false
 		refs.icon:Hide()
-		refs.ring:Hide()
-		refs.hover:SetAlpha(0)
 		return
 	end
 	refs.ours = true
@@ -273,8 +310,6 @@ local function PaintPoi(button)
 	local selected = type(button.IsSelected) == "function" and button:IsSelected()
 	refs.icon:SetTexture(selected and selectedIcon or icon)
 	refs.icon:Show()
-	refs.ring:Hide()
-	refs.hover:SetAlpha(selected and 0 or 0.6)
 	if fresh then HideDuringAdd(button, refs) end
 end
 
@@ -377,21 +412,6 @@ local function PaintBlock(block)
 	end
 end
 
--- A soft band behind the quest while the mouse is on it (the title button's HIGHLIGHT layer,
--- the button stretched over the block: the game shows it under the mouse, no script of ours).
-local function HoverBand(block, button)
-	local r, g, b = T.RGBA("gold")
-	local band = button:CreateTexture(nil, "HIGHLIGHT", nil, -8)
-	band:SetColorTexture(1, 1, 1, 1)
-	band:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.10), CreateColor(r, g, b, 0))
-	band:SetPoint("TOPLEFT", block, "TOPLEFT", -HOVER_LEFT, HOVER_PAD)
-	band:SetPoint("BOTTOMRIGHT", block, "BOTTOMRIGHT", HOVER_PAD, -HOVER_PAD)
-	local edge = button:CreateTexture(nil, "HIGHLIGHT", nil, -7)
-	edge:SetColorTexture(T.RGBA("gold", 0.7))
-	edge:SetWidth(2)
-	edge:SetPoint("TOPLEFT", band, "TOPLEFT")
-	edge:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT")
-end
 
 -- The title button over the whole quest: the game's own HeaderButton (its OnEnter / OnLeave /
 -- OnClick: highlight, party tooltip, open the quest / super-track, menu, untrack) is given the
@@ -411,6 +431,9 @@ local function StretchHeaderButton(block)
 	button:SetPoint("TOPLEFT", title, "TOPLEFT")
 	button:SetPoint("TOPRIGHT", title, "TOPRIGHT")
 	button:SetPoint("BOTTOMLEFT", block, "BOTTOMLEFT")
+	-- (its click area also over the quest button's column, left of the title: the mouse under the
+	-- badge lights the quest too; the badge, one level up, keeps its own)
+	button:SetHitRectInsets(-HOVER_LEFT, 0, 0, 0)
 end
 
 local function DressBlock(block)
@@ -418,7 +441,7 @@ local function DressBlock(block)
 	if parts[block] then return end
 	parts[block] = true
 	Font(block.HeaderText, "Body")
-	if IsFrame(block.HeaderButton) then HoverBand(block, block.HeaderButton) end
+	if IsFrame(block.HeaderButton) then HoverBand(block, block.HeaderButton) end -- (a block's band stays on it)
 	if type(block.UpdateHighlight) == "function" then
 		hooksecurefunc(block, "UpdateHighlight", function(self) F.Call(PaintBlock, self) end)
 	end
@@ -433,7 +456,7 @@ local function DressModule(module)
 					if IsFrame(block) and block.used then
 						DressBlock(block)
 						PaintBlock(block)
-						if block.poiButton then PaintPoi(block.poiButton) end
+						if block.poiButton then PaintPoi(block.poiButton, block) end
 					end
 				end
 			end
