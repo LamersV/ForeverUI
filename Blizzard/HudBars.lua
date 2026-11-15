@@ -81,20 +81,32 @@ local OUTSET = 1 -- the bag buttons' box reaches this far past the icon (BagsBar
 -- the game's tile shows about 22x32 in the middle (measured on a screenshot of this client):
 -- our box sits there, this far inside the button
 local MICRO_INSET_X, MICRO_INSET_Y = 5, 4
--- Our painted icon per micro button (Media/<path>.tga): the game's icon atlases (Normal /
--- Pushed / Disabled / Highlight) at alpha 0, ours MICRO_ICON_INSET in from our box, 1 px down
--- while pushed, grey while disabled. Buttons not listed keep the game's icon (the character
--- portrait; those waiting for the micro menu's own sheet: temp/prompts/icons/46-micro-menu-icons.md).
+-- Our painted icon per micro button (Media/Micro/<name>.tga, temp/prompts/icons/46-micro-menu-icons.md):
+-- the game's icon atlases (Normal / Pushed / Disabled / Highlight) held at alpha 0 (the game
+-- sets their alpha itself: OnEnter / OnLeave, SetPushed / SetNormal), ours MICRO_ICON_INSET in
+-- from our box, 1 px down while pushed, grey while disabled. The character portrait stays.
 local MICRO_ICON_INSET = 2
 local MICRO_ICONS = {
-	ProfessionMicroButton = "Tabs\\prof_overview",
-	AchievementMicroButton = "Tabs\\legacy_challenges",
-	LegacyMicroButton = "Tabs\\legacy_track",
-	QuestLogMicroButton = "Tabs\\map_quests",
-	GuildMicroButton = "Tabs\\guild_info",
-	LFDMicroButton = "Tabs\\lfg_browse",
-	CollectionsMicroButton = "Tabs\\coll_mounts",
+	ProfessionMicroButton = "micro_professions",
+	SpellbookMicroButton = "micro_spellbook",
+	TalentMicroButton = "micro_talents",
+	PlayerSpellsMicroButton = "micro_talents",
+	AchievementMicroButton = "micro_achievements",
+	LegacyMicroButton = "micro_legacy",
+	QuestLogMicroButton = "micro_questlog",
+	HousingMicroButton = "micro_housing",
+	GuildMicroButton = "micro_guild",
+	LFDMicroButton = "micro_groupfinder",
+	CollectionsMicroButton = "micro_collections",
+	EJMicroButton = "micro_journal",
+	HelpMicroButton = "micro_help",
+	StoreMicroButton = "micro_store",
+	MainMenuMicroButton = "micro_menu",
 }
+
+local function HoldHidden(texture, alpha)
+	if alpha ~= 0 then texture:SetAlpha(0) end
+end
 local CROP = 0.08 -- of the icon's width, on each side
 local NUMBER_FONT = T.font.Number:GetFont()
 
@@ -264,10 +276,13 @@ local function DressMicroIcon(button, refs)
 	if not path then return end
 	for _, method in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture"}) do
 		local texture = button[method] and button[method](button)
-		if texture then texture:SetAlpha(0) end
+		if texture then
+			texture:SetAlpha(0)
+			hooksecurefunc(texture, "SetAlpha", HoldHidden)
+		end
 	end
 	local icon = button:CreateTexture(nil, "ARTWORK", nil, 7)
-	icon:SetTexture(F.media .. "Media\\" .. path)
+	icon:SetTexture(F.media .. "Media\\Micro\\" .. path)
 	refs.icon = icon
 	PaintMicroIcon(button, button.GetButtonState and button:GetButtonState() == "PUSHED")
 	for _, method in ipairs({"Enable", "Disable", "SetEnabled"}) do
