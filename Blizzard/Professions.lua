@@ -118,6 +118,7 @@ local BODY_FONT = T.font.Body:GetFont()
 local SEARCH_H = 22 -- the search box and the quantity input (as Blizzard/SpellBook.lua's)
 local STEP_BOX = 18 -- the quantity input's arrows
 local MARKER_W = 2 -- the selected recipe's cyan marker
+local ICON_OUTSET = 1 -- the recipe and reagent icons' box: the rim hugs the icon (no dark gap)
 
 local CARDS = {"PrimaryProfession1", "PrimaryProfession2", "SecondaryProfession1", "SecondaryProfession2", "SecondaryProfession3"}
 
@@ -632,11 +633,7 @@ local function AfterSlotQuality(button, quality)
 	if type(quality) == "number" and C_Item and C_Item.GetItemQualityColor then
 		r, g, b = C_Item.GetItemQualityColor(quality)
 	end
-	if type(r) == "number" then
-		rim:SetVertexColor(r, g, b, 0.9)
-	else
-		rim:SetVertexColor(T.RGBA("rimSoft"))
-	end
+	Kit.PaintQualityRim(rim, r, g, b)
 end
 
 local function DressReagentButton(button)
@@ -649,7 +646,7 @@ local function DressReagentButton(button)
 	Fade(button:GetPushedTexture())
 	Fade(button:GetHighlightTexture())
 	icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
-	reagents[button] = Kit.IconBox(button, icon)
+	reagents[button] = Kit.IconBox(button, icon, ICON_OUTSET)
 	if type(button.SetSlotQuality) == "function" then hooksecurefunc(button, "SetSlotQuality", AfterSlotQuality) end
 end
 
@@ -674,7 +671,7 @@ local function DressOutput(button)
 	if not IsFrame(icon) or parts[button] then return end
 	parts[button] = true
 	if IsFrame(button.CircleMask) and icon.RemoveMaskTexture then icon:RemoveMaskTexture(button.CircleMask) end
-	Kit.ItemButton(button)
+	Kit.ItemButton(button, ICON_OUTSET)
 	Fade(button:GetHighlightTexture()) -- (our box lights gold)
 end
 

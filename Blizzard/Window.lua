@@ -204,12 +204,23 @@ end
 --[[ Boxes ]]--
 
 -- Our box around an icon (as the action buttons): the fill under it, the rim (returned) and a
--- gold rim on hover (HIGHLIGHT: shown by the game under the mouse).
-function Kit.IconBox(owner, region)
-	Around(Sliced(owner, "fill", "BACKGROUND", -8, "control"), region)
-	local rim = Around(Sliced(owner, "rim", "BORDER", -8, "rimSoft"), region)
-	Around(Sliced(owner, "rim", "HIGHLIGHT", 0, "rimStrong"), region)
+-- gold rim on hover (HIGHLIGHT: shown by the game under the mouse); outset past the icon
+-- (default Kit.OUTSET).
+function Kit.IconBox(owner, region, outset)
+	Around(Sliced(owner, "fill", "BACKGROUND", -8, "control"), region, outset)
+	local rim = Around(Sliced(owner, "rim", "BORDER", -8, "rimSoft"), region, outset)
+	Around(Sliced(owner, "rim", "HIGHLIGHT", 0, "rimStrong"), region, outset)
 	return rim
+end
+
+-- An item quality's colour for our rim: poor and common (grey / white) get the soft gold rim
+-- (a white rim shouted louder than the icon), the others their colour a little softened.
+function Kit.PaintQualityRim(rim, r, g, b)
+	if type(r) ~= "number" or (math.abs(r - g) < 0.05 and math.abs(g - b) < 0.05) then
+		rim:SetVertexColor(T.RGBA("rimSoft"))
+	else
+		rim:SetVertexColor(r, g, b, 0.75)
+	end
 end
 
 --[[ Tabs: a row or column of separate boxes, or a column of bookmarks on a window's side ]]--
@@ -333,8 +344,7 @@ local function PaintItem(button)
 	if not rim then return end
 	local border = button.IconBorder
 	if IsFrame(border) and border:IsShown() then
-		local r, g, b = border:GetVertexColor()
-		rim:SetVertexColor(r, g, b, 0.9)
+		Kit.PaintQualityRim(rim, border:GetVertexColor())
 	else
 		rim:SetVertexColor(T.RGBA("rimSoft"))
 	end
@@ -347,7 +357,7 @@ end
 
 -- An item button (paper doll slot, loot row): the icon cropped in our box, the game's frame art
 -- faded (the quality border too: its colour goes to our rim).
-function Kit.ItemButton(button)
+function Kit.ItemButton(button, outset)
 	if not IsFrame(button) or items[button] then return end
 	local name = button.GetName and button:GetName()
 	local icon = button.icon or button.Icon or (name and _G[name .. "IconTexture"])
@@ -366,7 +376,7 @@ function Kit.ItemButton(button)
 		highlight:SetVertexColor(T.RGBA("gold"))
 	end
 	icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
-	items[button] = Kit.IconBox(button, icon)
+	items[button] = Kit.IconBox(button, icon, outset)
 	PaintItem(button)
 	if not qualityHooked and type(_G.SetItemButtonQuality) == "function" then
 		qualityHooked = true
