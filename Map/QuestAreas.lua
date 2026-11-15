@@ -116,8 +116,13 @@ end
 -- The game points it back at its own map at its own updates (its quest log syncs to the map
 -- it shows, or to where you are): when it took it back right after we pointed it, it is not
 -- taken again for 2 seconds, so the two never pull it back and forth every frame.
+-- When it keeps taking it back (its own updates while our map shows another one), we point it
+-- again at most REPOINTS times within REPOINT_WINDOW seconds of the last time, then rest until
+-- that window is over: no tug of war every 2 seconds for as long as the map is open.
 local pointedMap, pointedAt = nil, 0
 local GUARD = 2
+local REPOINTS, REPOINT_WINDOW = 2, 15
+local repoints = 0
 local function Redraw() ns:Fire("QuestAreasChanged") end
 
 -- True when the game's data is for mapID (now, or pointed at it just now), so it can be drawn.
@@ -136,7 +141,17 @@ local function PointQuestDataAt(mapID)
 		ns:Defer("questAreas", Redraw, wait + 0.05)
 		return false
 	end
-	pointedMap, pointedAt = mapID, GetTime()
+	local now = GetTime()
+	if pointedMap == mapID and now - pointedAt < REPOINT_WINDOW then
+		if repoints >= REPOINTS then
+			ns:Defer("questAreas", Redraw, REPOINT_WINDOW - (now - pointedAt) + 0.05)
+			return false
+		end
+		repoints = repoints + 1
+	else
+		repoints = 0
+	end
+	pointedMap, pointedAt = mapID, now
 	C_QuestLog.SetMapForQuestPOIs(mapID)
 	-- (its data may come a moment later: drawn once more then, also if no QUEST_POI_UPDATE says so)
 	ns:Defer("questAreas", Redraw, 0.3)
