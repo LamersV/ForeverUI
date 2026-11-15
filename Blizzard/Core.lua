@@ -62,6 +62,7 @@ Skins.defaults = {
 	collections = true, -- the collections window in our look (Blizzard/Collections.lua)
 	legacy = true, -- the legacy window (progress track, tree, challenges) in our look (Blizzard/Legacy.lua)
 	mail = true, -- the mailbox window (inbox, send, open mail) in our look (Blizzard/Mail.lua)
+	calendar = true, -- the calendar window in our look (Blizzard/Calendar.lua)
 	cursor = true, -- the world's mouse cursors (vendor, repair, herbs...) in our icons (Blizzard/Cursor.lua)
 }
 
@@ -151,6 +152,9 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.mail then
 			P:Check{"mail", L.OPT_SKIN_MAIL, tip = L.OPT_SKIN_MAIL_TIP, reload = true}
+		end
+		if Skins.modules.calendar then
+			P:Check{"calendar", L.OPT_SKIN_CALENDAR, tip = L.OPT_SKIN_CALENDAR_TIP, reload = true}
 		end
 
 		P:Section(L.SEC_SKIN_HUD)
