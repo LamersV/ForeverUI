@@ -97,10 +97,23 @@ local function UpdateButton(button, slot)
 			-- light mana blue on a dark tag
 			label = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 			F.Theme.IconTextFixed(label, 13)
-			label:SetPoint("BOTTOMLEFT", 3, 3)
 			label:SetTextColor(0.5, 0.78, 1)
 			label.tag = F.Theme.IconTag(label)
 			labels[button] = label
+		end
+		-- a macro's name takes the bottom strip (the game's Name, BOTTOM 0, 2): the cost goes up
+		-- to the middle of the left side then
+		local name = button.Name
+		local text = name and name:IsShown() and name:GetText()
+		local raised = type(text) == "string" and not F.IsSecret(text) and text ~= ""
+		if label.raised ~= raised then
+			label.raised = raised
+			label:ClearAllPoints()
+			if raised then
+				label:SetPoint("LEFT", 3, 0)
+			else
+				label:SetPoint("BOTTOMLEFT", 3, 3)
+			end
 		end
 		if label.cost ~= cost then
 			label.cost = cost

@@ -669,8 +669,8 @@ local function Build()
 		backpack:HookScript("OnEnter", AfterTooltip)
 	end
 
-	-- right-click: sort (never on a protected button)
-	if not (backpack.IsProtected and backpack:IsProtected()) then
+	-- right-click: sort (never on a protected button; only on a client that can sort the bags)
+	if C_Container.SortBags and not (backpack.IsProtected and backpack:IsProtected()) then
 		backpack:HookScript("OnMouseDown", BackpackMouseDown)
 		backpack:HookScript("OnClick", BackpackClicked)
 		BagBar.sorts = true

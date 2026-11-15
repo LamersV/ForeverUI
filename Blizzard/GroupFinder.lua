@@ -50,8 +50,10 @@
 	Blizzard/Window.lua's weak table; art is faded with alpha 0 (the game only sets its texture
 	or shows / hides it); hooks are hooksecurefunc only (LFGParentFrame.UpdateTabs, each side
 	tab's SetChecked, each who row's SetSelected, LFGListingCategorySelection_UpdateCategoryButtons,
-	LFGBrowseSearchEntry_SetSelection, each scroll box's Update); no script, attribute, size,
-	place or visibility of the game's is touched (listing a group stays the game's alone).
+	LFGBrowseSearchEntry_SetSelection, each scroll box's Update); no script, attribute or
+	visibility of the game's is touched (listing a group stays the game's alone). Geometry, out
+	of combat only: the side tabs made as high as our bookmarks (Kit.SideTabBox) and the LFG
+	eye scaled and placed as the medallion.
 	The first pass waits for the end of combat.
 --]]
 

@@ -124,8 +124,15 @@ local function Wanted()
 	if name and name == Ask(UnitName, "softinteract") then return UnitIcon("softinteract") end
 end
 
+-- When we last set or reset the cursor: CURSOR_CHANGED may come inside the call (setting) or
+-- a frame later; that echo of ours is not someone else's change (taken as one, ours was set
+-- again every frame over a vendor).
+local ownSetAt = -math.huge
+local OWN_ECHO = 0.05 -- seconds (a few frames)
+
 local function Reset()
 	setting = true
+	ownSetAt = GetTime()
 	pcall(ResetCursor)
 	setting = false
 	current = nil
@@ -139,6 +146,7 @@ local function Update(reassert, foreign)
 	if want then
 		if want == current and not reassert then return end
 		setting = true
+		ownSetAt = GetTime()
 		local ok = Ask(SetCursor, want)
 		setting = false
 		if ok then
@@ -162,7 +170,7 @@ local function Soon()
 end
 
 local function OnCursorChanged()
-	if setting then return end
+	if setting or GetTime() - ownSetAt < OWN_ECHO then return end
 	Update(true, true)
 	Soon()
 end

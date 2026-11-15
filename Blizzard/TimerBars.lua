@@ -256,10 +256,16 @@ local function DressBuffIcon(iconFrame)
 	if IsFrame(count) and T.IconText then T.IconText(count, 12) end
 end
 
--- after the Pip's SetShown(shown): our spark along
+-- after the Pip's SetShown(shown): our spark along. The game sets it on every refresh of the
+-- bar (RefreshCooldownInfo, from its OnUpdate): ours only changes when the state does.
 local function SyncBuffSpark(pip, shown)
 	local refs = parts[pip]
-	if refs then refs.spark:SetShown(shown) end -- (straight to the setter)
+	if not refs or F.IsSecret(shown) then return end
+	shown = shown and true or false
+	if refs.sparkShown ~= shown then
+		refs.sparkShown = shown
+		refs.spark:SetShown(shown)
+	end
 end
 
 local function DressBuffBar(item)
@@ -273,18 +279,14 @@ local function DressBuffBar(item)
 	K.Fade(bar.BarBG) -- (never set by code)
 	local colour = BuffColour(bar)
 	AnchorFill(refs)
-	PaintFill(refs.fill, colour[1], colour[2], colour[3])
-	if bar.SetStatusBarColor then
-		hooksecurefunc(bar, "SetStatusBarColor", function(_, r, g, b)
-			if Readable(r) and Readable(g) and Readable(b) then PaintFill(refs.fill, r, g, b) end
-		end)
-	end
+	PaintFill(refs.fill, colour[1], colour[2], colour[3]) -- (the viewer never sets the bar's colour)
 
 	local pip = bar.Pip
 	if IsFrame(pip) and pip.SetShown then
 		pip:SetAlpha(0) -- (the game only shows / hides it)
 		parts[pip] = refs
-		refs.spark:SetShown(pip:IsShown())
+		refs.sparkShown = pip:IsShown() and true or false
+		refs.spark:SetShown(refs.sparkShown)
 		hooksecurefunc(pip, "SetShown", SyncBuffSpark)
 	else
 		refs.spark:Hide()

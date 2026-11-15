@@ -129,11 +129,12 @@ local function Curve()
 end
 
 -- the rim of a debuff whose type is secret: the game's colour through the curve, or none
-local function SecretDebuffRim(rim, info)
+local function SecretDebuffRim(rim, info, unit)
 	local id = info.auraInstanceID
 	local c = Curve()
 	if c and type(id) == "number" and not IsSecret(id) then
-		local ok, colour = pcall(C_UnitAuras.GetAuraDispelTypeColor, (_G.PlayerFrame and _G.PlayerFrame.unit) or "player", id, c)
+		unit = unit or (_G.PlayerFrame and _G.PlayerFrame.unit) or "player"
+		local ok, colour = pcall(C_UnitAuras.GetAuraDispelTypeColor, unit, id, c)
 		if ok and colour and colour.GetRGB then
 			local r, g, b = colour:GetRGB()
 			if pcall(rim.SetVertexColor, rim, r, g, b, DEBUFF_ALPHA) then return end
@@ -142,6 +143,8 @@ local function SecretDebuffRim(rim, info)
 	local r, g, b = TypeRGB(nil)
 	rim:SetVertexColor(r, g, b, DEBUFF_ALPHA)
 end
+-- (rim, aura, unit): for the nameplates' auras too
+F.AuraLook.SecretDebuffRim = SecretDebuffRim
 
 
 --[[ Buttons ]]--
@@ -248,6 +251,10 @@ local function DressDuration(button)
 	if type(button.UpdateDuration) == "function" then hooksecurefunc(button, "UpdateDuration", Safe(ShortDuration)) end
 end
 
+local function PaintSampleRim(button)
+	if button.isExample then PaintRim(button) end
+end
+
 local function Dress(button)
 	if dressed[button] or type(button) ~= "table" or button.isAuraAnchor then return end
 	if type(button.IsForbidden) == "function" and button:IsForbidden() then return end
@@ -273,7 +280,9 @@ local function Dress(button)
 	dressed[button] = {fill = fill, rim = rim}
 	PaintRim(button)
 	if type(button.Update) == "function" then hooksecurefunc(button, "Update", Safe(PaintRim)) end
-	if type(button.UpdateAuraType) == "function" then hooksecurefunc(button, "UpdateAuraType", Safe(PaintRim)) end
+	-- (Update runs UpdateAuraType before it keeps the new buttonInfo: only Edit Mode's samples,
+	-- which go through UpdateAuraType alone, are painted from it)
+	if type(button.UpdateAuraType) == "function" then hooksecurefunc(button, "UpdateAuraType", Safe(PaintSampleRim)) end
 end
 
 -- after TryEditModeUpdateAuraButtons(self): the samples' duration font again

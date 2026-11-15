@@ -405,6 +405,12 @@ local function DressListRow(row)
 end
 
 -- the init functions the list views call (through the global, at call time) for each row
+-- A row the list shows: dressed the first time (painted each time the game initializes it:
+-- FollowInit, the journals' element initializers call it by name, so no paint here)
+local function DressNewRow(row)
+	if not parts[row] then DressListRow(row) end
+end
+
 local function FollowInit(name)
 	if type(_G[name]) ~= "function" then return end
 	hooksecurefunc(name, function(row)
@@ -441,7 +447,7 @@ local function DressMounts(journal)
 		if IsFrame(scene) then F.Call(Kit.Check, scene.TogglePlayer) end
 	end
 	F.Call(Kit.ScrollBar, journal.ScrollBar)
-	Kit.EachElement(journal.ScrollBox, DressListRow)
+	Kit.EachElement(journal.ScrollBox, DressNewRow)
 	FollowInit("MountJournal_InitMountButton")
 end
 
@@ -459,7 +465,7 @@ local function DressPets(journal)
 		F.Call(DressDisplay, card, {card.PetBackground}, IsFrame(info) and info.icon)
 	end
 	F.Call(Kit.ScrollBar, journal.ScrollBar)
-	Kit.EachElement(journal.ScrollBox, DressListRow)
+	Kit.EachElement(journal.ScrollBox, DressNewRow)
 	FollowInit("PetJournal_InitPetButton")
 end
 

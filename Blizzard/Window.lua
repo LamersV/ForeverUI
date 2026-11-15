@@ -593,8 +593,20 @@ local swaps = setmetatable({}, {__mode = "k"}) -- game texture -> our texture
 local resolvers = setmetatable({}, {__mode = "k"}) -- game texture -> function(texture): our file or nil
 local held = setmetatable({}, {__mode = "k"}) -- game texture -> true while ours stands in
 
+local gameAlpha = setmetatable({}, {__mode = "k"}) -- game texture -> the alpha the game wants for it
+
+-- (the game dims a swapped icon: ours takes that alpha, the game's stays at 0; a secret alpha
+-- is never compared)
 local function HoldSwapped(texture, alpha)
-	if held[texture] and alpha ~= 0 then texture:SetAlpha(0) end
+	if not held[texture] then return end
+	if F.IsSecret(alpha) then
+		texture:SetAlpha(0)
+	elseif alpha ~= 0 then
+		gameAlpha[texture] = alpha
+		local ours = swaps[texture]
+		if ours then ours:SetAlpha(alpha) end
+		texture:SetAlpha(0)
+	end
 end
 
 -- the class whose part of the class circles (CLASS_ICON_TCOORDS) the texture shows, or nil
@@ -657,6 +669,12 @@ function Kit.SyncIcon(texture)
 		ours:SetTexture(file)
 		local desaturated = texture.IsDesaturated and texture:IsDesaturated()
 		ours:SetDesaturated(grey or (not F.IsSecret(desaturated) and desaturated) or false)
+		if not held[texture] then
+			-- the alpha the game had for it (0, or unreadable: taken as 1)
+			local alpha = texture:GetAlpha()
+			gameAlpha[texture] = (not F.IsSecret(alpha) and alpha > 0) and alpha or 1
+		end
+		ours:SetAlpha(gameAlpha[texture] or 1)
 		ours:Show()
 		held[texture] = true
 		texture:SetAlpha(0)
@@ -664,7 +682,7 @@ function Kit.SyncIcon(texture)
 		ours:Hide()
 		if held[texture] then
 			held[texture] = nil
-			texture:SetAlpha(1)
+			texture:SetAlpha(gameAlpha[texture] or 1) -- (the game's own again)
 		end
 	end
 end

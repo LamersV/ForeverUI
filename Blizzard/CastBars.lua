@@ -5,9 +5,9 @@
 	The player's cast bar (PlayerCastingBarFrame) and the swing bars of this client
 	(SwingTimerMainHandFrame / SwingTimerOffHandFrame / SwingTimerRangedFrame, the "Mão
 	principal" bar) get the look of Blizzard/StatusBars.lua: our dark rounded box with the thin
-	soft rim, a flat fill in our colours (a cast gold, a channel cyan, a cast that cannot be
-	interrupted grey, an interrupted / failed one red; the swings calm blues and greens), a
-	thin spark of ours at the fill's end, the texts in the theme's fonts and the game's art
+	soft rim, our rounded fill (Kit.RoundFill: every bar's look) in our colours (a cast gold, a
+	channel cyan, a cast that cannot be interrupted grey, an interrupted / failed one red; the
+	swings calm blues and greens), a thin spark of ours at the fill's end, the texts in the theme's fonts and the game's art
 	faded. When and where the bars show, their timing, texts, fades and colours of the
 	texts stay the game's.
 
@@ -17,8 +17,9 @@
 	    whose fill is set per state by CastingBarMixin:UpdateBarFillTexture(isFull) (on cast
 	    start, delay, the interruptible state changing, stop, interrupt / failure and finish:
 	    SetStatusBarTexture(atlas) and SetStatusBarColor(1, 1, 1), the state in self.barType).
-	    It is followed (hooksecurefunc on the bar) to put our flat texture and colour back. The
-	    empowered state (an empty atlas: the stage tiers draw it) is left to the game
+	    It is followed (hooksecurefunc on the bar) to put our rounded fill over the game's (held at
+	    alpha 0) in the state's colour. The empowered state (an empty atlas: the stage tiers draw
+	    it) is left to the game: its fill shows
 	  * its art (Border, Background, TextBorder, DropShadow, BorderShield) is never touched by
 	    code after the XML; the spark (Spark: SetAtlas in ShowSpark, an alpha animation on
 	    interrupt), the end flash (Flash: SetAtlas and alpha animations) and the cast effects

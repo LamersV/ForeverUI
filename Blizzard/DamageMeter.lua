@@ -46,8 +46,7 @@
 	Blizzard/Window.lua's weak table; the game's art is faded with alpha 0 (the regions whose
 	alpha the game sets also get vertex alpha 0, and the bar backgrounds' SetAlpha is followed);
 	hooks are hooksecurefunc only (DamageMeter.SetupSessionWindow, each window's SetMinimized,
-	each bar texture's SetVertexColor and background's SetAlpha, the settings icon's SetAtlas,
-	Kit's scroll box Update). No geometry of the game's frames or regions is touched: our boxes,
+	each bar texture's SetVertexColor and background's SetAlpha, Kit's scroll box Update). No geometry of the game's frames or regions is touched: our boxes,
 	track and fill are anchored on them, our bodies are frames of ours one level under the
 	windows (they take no mouse). The first pass waits for the end of combat.
 --]]

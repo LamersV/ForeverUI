@@ -43,7 +43,7 @@ local NAMES = {
 
 local Tooltips = {}
 local db -- F.saved.skins
-local boxes = {} -- tooltip -> {fill = texture, rim = texture, item = bool, quality = number}
+local boxes = setmetatable({}, {__mode = "k"}) -- tooltip -> {fill = texture, rim = texture, item = bool, quality = number}
 local IsSecret = F.IsSecret
 
 

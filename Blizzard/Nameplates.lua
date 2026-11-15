@@ -109,6 +109,8 @@ local CAST_ART = {"Background", "Border"}
 local Nameplates = {}
 local parts = setmetatable({}, {__mode = "k"}) -- a unit frame (or its health / cast bar) -> what we drew on it
 local auras = setmetatable({}, {__mode = "k"}) -- a plate aura item -> its rim
+local auraData = setmetatable({}, {__mode = "k"}) -- ... -> the aura it shows (SetAura)
+local auraOwners = setmetatable({}, {__mode = "k"}) -- ... -> its plate's auras frame
 
 -- What a plate's right end is now, for Hub/QuestGlow.lua's quest icon: our level box while the
 -- game's level frame shows, else the bar's box; nil when the plate is not dressed.
@@ -294,22 +296,43 @@ end
 --[[ Auras ]]--
 
 -- after item:SetAura(aura): the rim by the aura's kind
-local function PaintAura(item, aura)
-	local rim = auras[item]
-	-- the aura data itself can be a secret table (in instances): not indexed then, soft rim
-	if rim and type(aura) == "table" and ((_G.canaccesstable and not _G.canaccesstable(aura)) or not Readable(aura)) then
-		rim:SetVertexColor(T.RGBA("rimSoft"))
-		return
-	end
-	if not rim or type(aura) ~= "table" then return end
+-- An item's rim by the list it is in (the flags of a secret aura cannot be read one by one): a
+-- buff soft gold; a debuff or crowd control in its dispel type's colour, a secret type through
+-- the colour curve (F.AuraLook.SecretDebuffRim) with the plate's unit. Out of any list (a loss
+-- of control aura) the flags decide when readable.
+local function PaintAuraRim(item)
+	local rim, aura, aurasFrame = auras[item], auraData[item], auraOwners[item]
+	if not rim then return end
 	local look = F.AuraLook
-	if Readable(aura.isHarmful) == false or Readable(aura.isHelpful) == true then
+	local readable = type(aura) == "table" and not (_G.canaccesstable and not _G.canaccesstable(aura))
+		and Readable(aura) ~= nil
+	local parent = item:GetParent()
+	local isBuff
+	if aurasFrame and parent == aurasFrame.BuffListFrame then
+		isBuff = true
+	elseif aurasFrame and (parent == aurasFrame.DebuffListFrame or parent == aurasFrame.CrowdControlListFrame) then
+		isBuff = false
+	elseif readable then
+		isBuff = Readable(aura.isHarmful) == false or Readable(aura.isHelpful) == true
+	end
+	if isBuff or isBuff == nil and not readable then
 		rim:SetVertexColor(T.RGBA("rimSoft"))
 		return
 	end
-	local name = Readable(aura.dispelName)
+	local name = readable and aura.dispelName
+	if readable and name ~= nil and F.IsSecret(name) then
+		look.SecretDebuffRim(rim, aura, aurasFrame and Readable(aurasFrame.unitToken))
+		return
+	end
 	local r, g, b = look.TypeRGB(type(name) == "string" and name ~= "" and name or nil)
 	rim:SetVertexColor(r, g, b, look.DEBUFF_ALPHA)
+end
+
+-- after item:SetAura(aura): kept, painted now (in RefreshList the item is put in its list after
+-- SetAura: painted again then, DressAuras)
+local function PaintAura(item, aura)
+	auraData[item] = aura
+	PaintAuraRim(item)
 end
 
 local function DressAura(item, aurasFrame)
@@ -325,13 +348,7 @@ local function DressAura(item, aurasFrame)
 	end
 	local countFrame = item.CountFrame
 	if Usable(countFrame) then Font(countFrame.Count) end
-	-- a first rim by its list (SetAura ran before we dressed it); SetAura sets it from now on
-	if item:GetParent() == aurasFrame.BuffListFrame then
-		rim:SetVertexColor(T.RGBA("rimSoft"))
-	else
-		local r, g, b = look.TypeRGB(nil)
-		rim:SetVertexColor(r, g, b, look.DEBUFF_ALPHA)
-	end
+	auraOwners[item] = aurasFrame -- (the pool's items stay with their plate's auras frame)
 	if type(item.SetAura) == "function" then hooksecurefunc(item, "SetAura", Safe(PaintAura)) end
 end
 
@@ -341,6 +358,7 @@ local function DressAuras(aurasFrame)
 	if not (F.AuraLook and type(pool) == "table" and type(pool.EnumerateActive) == "function") then return end
 	for item in pool:EnumerateActive() do
 		if not auras[item] then DressAura(item, aurasFrame) end
+		PaintAuraRim(item) -- (now in its list: SetAura ran before RefreshList put it there)
 	end
 end
 
