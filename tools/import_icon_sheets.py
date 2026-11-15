@@ -66,6 +66,9 @@ HUD = ["../Hub/Media/sort", "../Hub/Media/buyslot", "../Hub/Media/bank", "../Hub
 GLOW = folder("../Hub/Glow/Media", ["cat_ore", "cat_herb", "cat_quest", "cat_chest", "cat_bobber", "cat_loot",
     "cat_other"]) + [None] * 9
 
+# the character window's sub-tabs (temp/prompts/icons/44-character-tab-icons.md)
+CHARACTER = folder("../Media/Character", ["tab_stats", "tab_titles", "tab_equipment"]) + [None] * 13
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -75,6 +78,7 @@ SHEETS = [
     ("novos/tiny-map-icons-sheet-b.png", 4, 4, TINY_B),
     ("novos/hud-icons-sheet.png", 4, 4, HUD),
     ("novos/glow-category-icons-sheet.png", 4, 4, GLOW),
+    ("novos/character-tab-icons-sheet.png", 4, 4, CHARACTER),
 ]
 
 

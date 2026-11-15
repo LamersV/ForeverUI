@@ -140,10 +140,19 @@ local function DressTitle(body)
 	title:SetWordWrap(false)
 	title:SetPoint("LEFT", window, "TOPLEFT", TITLE_SIDE, -TITLE_H / 2)
 	title:SetPoint("RIGHT", window, "TOPRIGHT", -TITLE_SIDE, -TITLE_H / 2)
+	-- the game's text out of sight twice over (it showed again under ours): alpha 0, kept 0 if
+	-- anything sets it back, and its colour's alpha 0 (SetTitleColor sets the colour again:
+	-- Mirror follows it)
 	Fade(game)
+	hooksecurefunc(game, "SetAlpha", function(self, alpha)
+		if alpha ~= 0 then self:SetAlpha(0) end
+	end)
 	local function Mirror()
 		title:SetText(game:GetText() or "")
-		title:SetTextColor(game:GetTextColor())
+		local r, g, b = game:GetTextColor()
+		title:SetTextColor(r, g, b, 1)
+		game:SetTextColor(r, g, b, 0)
+		game:SetAlpha(0)
 	end
 	for _, method in ipairs({"SetTitle", "SetTitleColor", "SetTitleFormatted"}) do
 		if type(window[method]) == "function" then
