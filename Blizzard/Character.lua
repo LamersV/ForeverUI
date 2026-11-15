@@ -1,9 +1,12 @@
 --[[
 	ForeverUI - Character: the character window and its tabs in our look (see Blizzard/Core.lua for the rules)
 
-	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title
-	and one between the two panes, our close button; the side tabs as our boxes (the selected one
-	in cyan, their icons kept), the item slots as our boxes with the rim in the item's quality
+	One window like ours (Blizzard/Window.lua): dark body (EDGE past the window's left, right and
+	bottom, so the model's square background sits inside our rim; anchored to the window, it
+	follows UpdateSize in both states), thin gold rim, the title centred over the whole window, a
+	line under it and one between the two panes, our close button; the side tabs as square boxes
+	of one size flush with our body (the selected one in cyan, a copy of their icons cropped
+	evenly), the item slots as our boxes with the rim in the item's quality
 	colour, the stats' section headers in our heading look and their rows in quiet stripes, the
 	list headers (+/-) like ours, the reputation and skill bars as our bars (dark rounded box,
 	thin rim, flat fill in the colour the game gives them), the scroll bars and check boxes like
@@ -15,16 +18,25 @@
 	    no Bg): its body is LeftPaneHost's and RightPaneHost's textures (unnamed atlases, plus
 	    StoneBg, shown / hidden by UpdateRightPaneHeader, and a divider on a child frame).
 	    CloseButton (UIPanelCloseButtonDefaultAnchors). SetTitle / SetTitleColor on every
-	    RefreshDisplay (the player's name in white, the other tabs' names in gold), the title
-	    1 line 13 high (SetTitleMaxLinesAndHeight): our font at the game's size and colour.
+	    RefreshDisplay and UNIT_NAME_UPDATE (the player's name in white, the other tabs' names in
+	    gold), the title 1 line 13 high (SetTitleMaxLinesAndHeight), in TitleContainer (58 in on
+	    the left, 24 on the right: off centre) -> faded, our copy centred, at the game's size and
+	    colour. UpdateSize (from RefreshDisplay; SetRightPaneCollapsed -> RefreshRightPane +
+	    RefreshDisplay) sets 631 x 484, or 398 x 484 collapsed (RightPaneHost hidden).
+	    CharacterModelScene runs from the rock strip's bottom (36 below LeftPaneHost's top) to
+	    LeftPaneHost's bottom right, its race background edge to edge (frame level 50).
+	    PaperDollLevelInfo and the toggle button are both centred 40 below the window's top.
 	    RightPaneToggleButton (28 x 28): its Normal / Pushed textures set again by
 	    UpdateRightPaneToggleButton (Prev / Next page art) -> our page button, chevron by
 	    IsRightPaneCollapsed
 	  * ModeTabs.Tabs: the side tabs (LargeSideTabButtonTemplate frames, SidePanelTabButtonMixin):
-	    Background, Icon (masked by Mask; size and texture coordinates set again by SetChecked /
-	    UpdateIconInterior), SelectedTexture (SetShown by SetChecked), TabGlow (alpha animated),
-	    HighlightTexture. SetChecked is followed; children of ModeTabs added later are dressed on
-	    RefreshDisplay
+	    sized to the common-sidetab atlas (its height less 5), stacked 2 apart by UpdateTabLayout
+	    from ModeTabs' top (at the window's TOPRIGHT, 30 down). Background, Icon (masked by Mask;
+	    50 x 50 at CENTER -4, 0, moved 1 on a press; size and texture coordinates set again by
+	    SetChecked / UpdateIconInterior; the first tab's set by UpdateCharacterModeTabPortrait),
+	    SelectedTexture (SetShown by SetChecked), TabGlow (alpha animated), HighlightTexture.
+	    SetChecked and UpdateCharacterModeTabPortrait are followed; children of ModeTabs added
+	    later are dressed on RefreshDisplay
 	  * PaperDollFrame: TopBackgroundStripHost (rock strip), PaperDollItemsFrame's slots
 	    Character<Slot>Slot (ItemButtons: icon, IconBorder coloured by SetItemButtonQuality,
 	    NormalTexture, a BorderFrame child with the gear-slot atlas; the ammo slot's art is in
@@ -51,8 +63,9 @@
 	    check boxes (checkbox-minimal / checkmark-minimal atlases)
 
 	Taint: our textures are made on the game's frames but kept in Blizzard/Window.lua's weak
-	table; hooks are hooksecurefunc only (the side tabs' SetChecked, RefreshDisplay and
-	UpdateRightPaneToggleButton, PaperDollFrame_UpdateSidebarTabs, each scroll box's Update,
+	table; hooks are hooksecurefunc only (the side tabs' SetChecked, RefreshDisplay,
+	UpdateRightPaneToggleButton, UpdateCharacterModeTabPortrait, SetTitle / SetTitleColor /
+	SetTitleFormatted, PaperDollFrame_UpdateSidebarTabs, each scroll box's Update,
 	each bar's SetFillTextureByColorType / UpdateBarColor, each pane's LayoutRows,
 	SetItemButtonQuality); nothing of the game's is shown, hidden, moved, sized or scripted.
 	The first pass waits for the end of combat.
@@ -77,7 +90,13 @@ local parts = Kit.parts
 local window -- CharacterFrame
 local dressed = false
 
-local TITLE_H = 25 -- the title bar (the panes start 20 down)
+local TITLE_H = 25 -- the title bar
+local PANE_TOP = 20 -- the panes start 20 down (LeftPaneHost at TOPLEFT 0, -20)
+-- our body past the window's left, right and bottom edges: the model's square background
+-- (CharacterModelScene, to LeftPaneHost's left, right and bottom) then sits inside our rim
+local EDGE = T.space.xs
+local TITLE_SIDE = 28 -- the title's text kept clear of the close box, the same on both sides
+local TAB_GAP = T.space.xs -- between two side tabs' boxes (the game stacks the tabs 2 apart)
 local PAGE_BUTTON = 24
 local BAR_H = 19 -- our box around a bar's 15-high fill
 local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
@@ -100,22 +119,57 @@ local bars = setmetatable({}, {__mode = "k"}) -- bar -> {kind, r, g, b}
 
 --[[ Window ]]--
 
+-- The title on our body, centred over the whole window (the game's TitleContainer runs from 58
+-- in to 24 from the right: off centre), a copy of the game's text and colour (faded).
+local function DressTitle(body)
+	local container = window.TitleContainer
+	local game = type(container) == "table" and container.TitleText
+	if not (IsFrame(game) and game:IsObjectType("FontString")) then return end
+	local title = body:CreateFontString(nil, "OVERLAY")
+	local path, size, flags = T.font.Title:GetFont()
+	local _, own = game:GetFont()
+	if type(own) == "number" and own > 0 then size = own end -- (the game's size: 1 line 13 high)
+	title:SetFont(path, size, flags or "")
+	Kit.Shadowed(title)
+	title:SetJustifyH("CENTER")
+	title:SetWordWrap(false)
+	title:SetPoint("LEFT", window, "TOPLEFT", TITLE_SIDE, -TITLE_H / 2)
+	title:SetPoint("RIGHT", window, "TOPRIGHT", -TITLE_SIDE, -TITLE_H / 2)
+	Fade(game)
+	local function Mirror()
+		title:SetText(game:GetText() or "")
+		title:SetTextColor(game:GetTextColor())
+	end
+	for _, method in ipairs({"SetTitle", "SetTitleColor", "SetTitleFormatted"}) do
+		if type(window[method]) == "function" then
+			hooksecurefunc(window, method, function() F.Call(Mirror) end)
+		end
+	end
+	Mirror()
+end
+
 local function DressWindow()
-	Kit.Body(window, TITLE_H)
+	-- (anchored to the window: it follows UpdateSize's 631 / 398 wide, expanded / collapsed)
+	local body = Kit.Body(window, TITLE_H)
+	body:ClearAllPoints()
+	body:SetPoint("TOPLEFT", window, "TOPLEFT", -EDGE, 0)
+	body:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", EDGE, -EDGE)
 	Kit.FadePortraitFrame(window)
-	Kit.Title(window, {keepSize = true, keepColor = true})
-	Kit.TitleButton(window.CloseButton or _G.CharacterFrameCloseButton, Kit.TITLE_RIGHT, "close")
+	F.Call(DressTitle, body)
+	-- (our close box as far from our rim as on the other windows)
+	Kit.TitleButton(window.CloseButton or _G.CharacterFrameCloseButton, Kit.TITLE_RIGHT - EDGE, "close")
 	FadeRegions(window.LeftPaneHost)
 	local right = window.RightPaneHost
 	if not IsFrame(right) or parts[right] then return end
 	FadeRegions(right) -- the stats' background and the stone header
 	for _, child in ipairs({right:GetChildren()}) do FadeRegions(child) end -- the divider
-	-- between the panes, on a frame of ours inside the right pane (it goes with it)
+	-- between the panes, from the title's line down to the model's bottom, on a frame of ours
+	-- inside the right pane (it goes with it when the pane is collapsed)
 	local holder = CreateFrame("Frame", nil, right)
 	holder:SetAllPoints(right)
 	local line = Skin.Line(holder, "rimSoft", true, "BORDER")
-	line:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -T.space.xs)
-	line:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, T.space.sm)
+	line:SetPoint("TOPLEFT", right, "TOPLEFT", 0, PANE_TOP - TITLE_H)
+	line:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 0)
 	parts[right] = holder
 end
 
@@ -149,9 +203,31 @@ end
 
 --[[ Side tabs ]]--
 
+-- Each tab's icon is the game's 50 x 50 Icon, 4 left of the tab's centre (Camelot), its size and
+-- texture coordinates set again by every SetChecked, moved 1 on a press: our own copy instead,
+-- in a square box of one size, flush with our body's right edge, cropped evenly.
+local tabIcons = setmetatable({}, {__mode = "k"}) -- tab -> our icon
+
+local function SyncModeTabIcon(tab)
+	local ours, icon = tabIcons[tab], tab.Icon
+	if not ours then return end
+	if tab == window.ModeTabs.CharacterTab then
+		SetPortraitTexture(ours, "player") -- (as UpdateCharacterModeTabPortrait does to the game's)
+	else
+		local atlas = icon.GetAtlas and icon:GetAtlas()
+		if atlas then
+			ours:SetAtlas(atlas)
+			return
+		end
+		ours:SetTexture(icon:GetTexture())
+	end
+	ours:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+end
+
 local function PaintModeTab(tab)
 	local rim = parts[tab]
 	if not rim then return end
+	SyncModeTabIcon(tab)
 	local selected = IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown()
 	rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
 end
@@ -163,8 +239,16 @@ local function DressModeTab(tab)
 	Fade(tab.SelectedTexture) -- (SetShown by SetChecked: our rim follows it)
 	Fade(tab.TabGlow, true) -- (its alpha is animated)
 	Fade(tab.HighlightTexture)
-	if IsFrame(tab.Mask) and icon.RemoveMaskTexture then icon:RemoveMaskTexture(tab.Mask) end
-	parts[tab] = Kit.IconBox(tab, icon)
+	Fade(icon)
+	-- the box: the tab's height less the gap (the game stacks them 2 apart), centred on the tab
+	local height = tab:GetHeight()
+	local box = (type(height) == "number" and height > 20) and math.floor(height + 2 - TAB_GAP + 0.5) or 52
+	local size = box - 2 * Kit.OUTSET
+	local ours = tab:CreateTexture(nil, "ARTWORK")
+	ours:SetSize(size, size)
+	ours:SetPoint("LEFT", tab, "LEFT", EDGE + Kit.OUTSET, 0) -- (the tab starts at the window's right edge)
+	tabIcons[tab] = ours
+	parts[tab] = Kit.IconBox(tab, ours)
 	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", PaintModeTab) end
 	PaintModeTab(tab)
 end
@@ -436,6 +520,12 @@ local function Setup()
 	F.Call(DressModeTabs)
 	if type(window.RefreshDisplay) == "function" then
 		hooksecurefunc(window, "RefreshDisplay", function() F.Call(DressModeTabs) end)
+	end
+	if type(window.UpdateCharacterModeTabPortrait) == "function" then
+		hooksecurefunc(window, "UpdateCharacterModeTabPortrait", function()
+			local tab = window.ModeTabs.CharacterTab
+			if tab then F.Call(SyncModeTabIcon, tab) end
+		end)
 	end
 
 	local paperDoll = _G.PaperDollFrame

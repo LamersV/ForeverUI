@@ -1,7 +1,7 @@
 --[[
 	Item level on each slot of the character window and of the inspect window, in
-	the item's quality color, at the top of the slot (Durability.lua writes the
-	durability at the bottom).
+	the item's quality color, in the slot's top right corner (Durability.lua writes the
+	durability at the bottom, centred).
 --]]
 
 local _, F = ...
@@ -15,6 +15,10 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 -- shirt, tabard and ammo have no level worth showing
 local SKIP = {[0] = true, [4] = true, [19] = true}
 
+-- the game's number font (ARIALN on Latin clients), small: a slot is 37 across
+local NUMBER_FONT = (_G.NumberFontNormal and _G.NumberFontNormal:GetFont()) or "Fonts\\ARIALN.TTF"
+local LEVEL_SIZE = 11
+
 local settings
 local labels = {} -- slot button -> {Level}
 
@@ -22,9 +26,12 @@ local function Labels(button)
 	local label = labels[button]
 	if not label then
 		label = {}
-		-- top: the bottom of the slot holds the durability (Durability.lua)
-		label.Level = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-		label.Level:SetPoint("TOPRIGHT", -2, -2)
+		-- the top right corner, small and outlined: the bottom holds the durability
+		-- (Durability.lua); both stay inside the icon, clear of each other
+		label.Level = button:CreateFontString(nil, "OVERLAY")
+		label.Level:SetFont(NUMBER_FONT, LEVEL_SIZE, "OUTLINE")
+		label.Level:SetJustifyH("RIGHT")
+		label.Level:SetPoint("TOPRIGHT", -1, -2)
 		labels[button] = label
 	end
 	return label

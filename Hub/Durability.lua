@@ -43,7 +43,10 @@ local function UpdateLabels()
 		local label = labels[name]
 		if percent and percent < 100 and button then
 			if not label then
-				label = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+				-- small and outlined at the bottom, like the item level at the top right
+				-- (ItemSlots.lua): both stay inside the icon, clear of each other
+				label = button:CreateFontString(nil, "OVERLAY")
+				label:SetFont((NumberFontNormal and NumberFontNormal:GetFont()) or "Fonts\\ARIALN.TTF", 10, "OUTLINE")
 				label:SetPoint("BOTTOM", 0, 2)
 				labels[name] = label
 			end
