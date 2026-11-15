@@ -9,7 +9,7 @@
 	QuestGlow.Read below.
 
 	Two looks (settings.questStyle):
-	  * "icon" (the default): our quest icon (Map/Media/Pins/quest_progress) just right of the
+	  * "icon" (the default): our quest badge (Map/Media/Pins/quest_poi_progress, as on the quest list) just right of the
 	    plate's level box, the progress small beside it. It is anchored to the plate base (the
 	    unit frame fills it, SetAllPoints), at the health bar's height read from
 	    NamePlateSetupOptions (the cast bars' height, the spacing, the bar's height, the inset):
@@ -35,7 +35,7 @@ local MARK_ATLAS, MARK_FILE = "QuestNormal", "Interface\\GossipFrame\\AvailableQ
 local BODY = -46 -- the creature's body, below its nameplate
 local TAPPED = 0.35 -- alpha of a creature someone else tagged
 local RESCAN_DELAY = 0.4 -- quest updates come in bursts
-local BADGE_ICON = F.media .. "Map\\Media\\Pins\\quest_progress"
+local BADGE_ICON = F.media .. "Map\\Media\\Pins\\quest_poi_progress" -- (the quest list's badge)
 local BADGE_SIZE = 16
 local BADGE_GAP = 3 -- from the plate's right end (the level box's, or the bar's)
 local BADGE_TEXT = 10
