@@ -89,6 +89,11 @@ MICRO = folder("../Media/Micro", ["micro_professions", "micro_spellbook", "micro
 PROF_SPELLS = folder("../Media/Tabs", ["sec_disenchant", "sec_smelting", "sec_findminerals", "sec_findherbs",
     "sec_tanning", "sec_baittackle", "sec_campfire", "sec_lockpicking", "sec_survey", "sec_other"]) + [None] * 6
 
+# the equipment slots (temp/prompts/icons/48-equipment-slot-icons.md)
+SLOTS = folder("../Media/Slots", ["slot_head", "slot_shoulder", "slot_back", "slot_chest", "slot_shirt",
+    "slot_tabard", "slot_wrist", "slot_hands", "slot_waist", "slot_legs", "slot_feet", "slot_mainhand",
+    "slot_offhand", "slot_ranged"]) + [None] * 2
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -104,6 +109,7 @@ SHEETS = [
     ("novos/window-tabs-sheet-c.png", 4, 4, TABS_C),
     ("novos/micro-menu-icons-sheet.png", 4, 4, MICRO),
     ("novos/profession-spells-sheet.png", 4, 4, PROF_SPELLS),
+    ("novos/equipment-slots-sheet.png", 4, 4, SLOTS),
 ]
 
 
