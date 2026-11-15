@@ -34,6 +34,35 @@ local function OwnCovers()
 end
 
 -- The minimap's width in yards now (ours, past the game's zoom, included).
+-- Maps under the ground that the game counts as outdoors (IsIndoors is false there) while its
+-- minimap shows the city's own map at its indoor scale: our own minimap stays off there
+-- (OwnMinimap.lua), and the pins and the ping use the indoor scale too (at the outdoor one the
+-- pins sat at about two thirds of their distance and seemed to follow the player).
+local UNDERGROUND = {
+	[1458] = true, -- Undercity (classic map ID)
+	[90] = true, -- Undercity (later clients)
+}
+local underground = false
+
+function MiniMap:CheckUnderground()
+	local mapID = C_Map.GetBestMapForUnit("player")
+	underground = type(mapID) == "number" and not issecret(mapID) and UNDERGROUND[mapID] or false
+	return underground
+end
+
+function MiniMap:IsUnderground()
+	return underground
+end
+
+-- The game's minimap at its indoor scale: indoors, or under the ground
+function MiniMap:IsIndoorView()
+	return (IsIndoors and IsIndoors()) or underground
+end
+
+for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD"}) do
+	ns:RegisterEvent(event, function() MiniMap:CheckUnderground() end)
+end
+
 function MiniMap.Diameter(zoom, indoor)
 	if indoor then
 		return INDOOR[zoom + 1] or INDOOR[1]
@@ -164,7 +193,7 @@ function MiniMap:UpdatePins(force)
 	end
 	if instance and issecret(instance) then instance = nil end
 	local zoom = Minimap:GetZoom()
-	local indoor = IsIndoors and IsIndoors() or false
+	local indoor = MiniMap:IsIndoorView() and true or false
 	local facing = rotate and GetPlayerFacing and GetPlayerFacing() or 0
 	if issecret(facing) then facing = 0 end
 	local diameter = MiniMap.Diameter(zoom, indoor)

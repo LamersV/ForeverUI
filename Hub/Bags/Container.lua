@@ -99,7 +99,7 @@ end
 -- Describes everything that affects the grid; a change means a relayout.
 function Container:GetSignature()
 	local parts = {tostring(self.owner), tostring(self:IsLive()), self:GetColumns(), tostring(settings.reverseBags), settings.spacing,
-		tostring(self:IsBagBarShown()), tostring(settings.splitBags), tostring(settings.colorBags)}
+		tostring(self:IsBagBarShown()), tostring(settings.splitBags), tostring(settings.colorBags), tostring(self.showKeyring)}
 	for _, bag in ipairs(self:GetBags()) do
 		local bagType = self:GetBagType(bag)
 		parts[#parts + 1] = bag .. ":" .. self:GetBagSize(bag) .. (settings.hiddenBags[bag] and "h" or "") .. (bagType and bagType.key or "")
@@ -158,7 +158,9 @@ function Container:GetGroups(bags)
 	local byKey = {}
 	for i = first, last, dir do
 		local bag = bags[i]
-		if not settings.hiddenBags[bag] and self:GetBagSize(bag) > 0 then
+		-- (the key ring shown by the HUD's key ring button even when hidden in the bag bar)
+		local shown = not settings.hiddenBags[bag] or (bag == KEYRING_CONTAINER and self.showKeyring)
+		if shown and self:GetBagSize(bag) > 0 then
 			local bagType = settings.splitBags and self:GetBagType(bag)
 			local group = normal
 			if bagType then
@@ -1132,6 +1134,7 @@ local function CreateContainer(kind)
 		self:StopMovingOrSizing()
 		PlaySound(SOUNDKIT.IG_BACKPACK_CLOSE)
 		self.Search:ClearFocus()
+		self.showKeyring = nil -- (the key ring button's: only while the window stays open)
 		local hadOwner = self.owner
 		self.owner = nil
 		if hadOwner then
@@ -1167,6 +1170,29 @@ end
 function Bags:Toggle(kind)
 	local frame = self:GetFrame(kind, true)
 	frame:SetShown(not frame:IsShown())
+end
+
+-- The inventory window with the key ring in it (shown even when hidden in its bag bar, while the
+-- window stays open) and in focus for seconds: the HUD's key ring button (Blizzard/BagBar.lua).
+-- False when this character has no key ring to show.
+function Bags:ShowKeyring(seconds)
+	if not Data:AddKeyring() then return false end
+	local frame = self:GetFrame("inventory", true)
+	if not frame:IsShown() then self:ShowDetached() end
+	frame.showKeyring = true
+	frame.focusBag = KEYRING_CONTAINER
+	if frame:GetSignature() ~= frame.signature then
+		frame:Layout() -- (the key ring's slots laid out: they may not have been)
+	else
+		frame:UpdateMatches()
+	end
+	C_Timer.After(seconds or 3, function()
+		if frame.focusBag == KEYRING_CONTAINER then
+			frame.focusBag = nil
+			if frame:IsShown() then frame:UpdateMatches() end
+		end
+	end)
+	return true
 end
 
 function Bags:IsShown(kind)

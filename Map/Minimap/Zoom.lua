@@ -491,7 +491,7 @@ local function ShowPing(unit, x, y)
 	local width, height = Minimap:GetWidth(), Minimap:GetHeight()
 	-- the game gives the spot on its own zoom; ours may be wider (past its widest zoom)
 	local zoom = Minimap:GetZoom()
-	local indoor = IsIndoors and IsIndoors() or false
+	local indoor = MiniMap:IsIndoorView() and true or false
 	local k = (indoor and 1) or (OUTDOOR[zoom + 1] or OUTDOOR[1]) / MiniMap.Diameter(zoom, false)
 	x, y = (x or 0) * k, (y or 0) * k
 	local limitX = width / 2 - ping.Text:GetStringWidth() / 2 - 2

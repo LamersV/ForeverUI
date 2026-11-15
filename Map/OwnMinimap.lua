@@ -437,18 +437,8 @@ end
 
 --[[ Update ]]--
 
--- Maps under the ground that the game counts as outdoors (IsIndoors is false there): our
--- squares would show the surface above, the game's minimap shows the city's own map.
-local UNDERGROUND = {
-	[1458] = true, -- Undercity (classic map ID)
-	[90] = true, -- Undercity (later clients)
-}
-local underground = false
-
-local function CheckUnderground()
-	local mapID = C_Map.GetBestMapForUnit("player")
-	underground = type(mapID) == "number" and not issecret(mapID) and UNDERGROUND[mapID] or false
-end
+-- Under the ground (Minimap/Pins.lua's MiniMap:IsUnderground: the game counts it as outdoors)
+-- our squares would show the surface above; the game's minimap shows the city's own map.
 
 local function OnUpdate(_, elapsed)
 	if areasDirty then
@@ -460,7 +450,7 @@ local function OnUpdate(_, elapsed)
 	-- (the arrow over ours needs the facing even when the minimap does not turn)
 	local playerFacing = GetPlayerFacing and GetPlayerFacing()
 	if not set or issecret(px) or issecret(py) or type(playerFacing) ~= "number" or issecret(playerFacing)
-		or (IsIndoors and IsIndoors()) or underground or UnitIsGhost("player")
+		or (IsIndoors and IsIndoors()) or ns.Minimap:IsUnderground() or UnitIsGhost("player")
 		or (tracking and ns.db.ownMinimapTracking) then
 		Cover(false)
 		return
@@ -594,7 +584,7 @@ ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
 end)
 for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD"}) do
 	ns:RegisterEvent(event, function(event)
-		CheckUnderground()
+		ns.Minimap:CheckUnderground() -- (also done by Minimap/Pins.lua's own handler: either may run first)
 		if event == "ZONE_CHANGED_INDOORS" then return end
 		if covering then
 			LoadAreas() -- (a new zone's areas are drawn once placed; a subzone keeps them)

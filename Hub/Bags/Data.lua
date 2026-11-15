@@ -47,13 +47,21 @@ for bag = 0, NUM_BAGS do
 	Data.inventoryBags[#Data.inventoryBags + 1] = bag
 end
 
--- The keyring is only known after login (HasKey answers "no" while files load).
+-- The keyring is only known after login (HasKey answers "no" while files load). True when it
+-- is one of the inventory's bags (added now: read at once).
 local function AddKeyring()
-	if not (HasKey and HasKey()) then return end
+	if not (HasKey and HasKey()) then return false end
 	for _, bag in ipairs(Data.inventoryBags) do
-		if bag == KEYRING_CONTAINER then return end
+		if bag == KEYRING_CONTAINER then return true end
 	end
 	Data.inventoryBags[#Data.inventoryBags + 1] = KEYRING_CONTAINER
+	if Data.ScanAll then Data:ScanAll({KEYRING_CONTAINER}) end
+	return true
+end
+
+-- (the HUD's key ring button asks again: a keyring the login missed)
+function Data:AddKeyring()
+	return AddKeyring()
 end
 
 -- Bank layout differs between clients: tabs (modern) or the classic bank plus bag slots.

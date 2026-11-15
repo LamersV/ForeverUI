@@ -504,15 +504,9 @@ local function OpenKeyring(button)
 			Bags:Hide("inventory")
 			return
 		end
-		if not frame:IsShown() then Bags:ShowDetached() end
-		frame.focusBag = KEYRING_CONTAINER
-		frame:UpdateMatches()
-		C_Timer.After(KEYRING_FOCUS, function()
-			if frame.focusBag == KEYRING_CONTAINER then
-				frame.focusBag = nil
-				if frame:IsShown() then frame:UpdateMatches() end
-			end
-		end)
+		-- (shown in the window even when hidden in its bag bar, and in focus for a moment; no key
+		-- ring on this character: the bags alone)
+		if not Bags:ShowKeyring(KEYRING_FOCUS) and not frame:IsShown() then Bags:ShowDetached() end
 	elseif _G.ToggleBag and not InCombatLockdown() then
 		_G.ToggleBag(KEYRING_CONTAINER)
 	end
