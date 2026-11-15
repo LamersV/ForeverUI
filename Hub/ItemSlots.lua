@@ -16,7 +16,7 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 local SKIP = {[0] = true, [4] = true, [19] = true}
 
 -- the game's number font (ARIALN on Latin clients), small: a slot is 37 across
-local LEVEL_SIZE = 12
+local LEVEL_SIZE = 13
 
 local settings
 local labels = {} -- slot button -> {Level}
@@ -30,7 +30,8 @@ local function Labels(button)
 		label.Level = button:CreateFontString(nil, "OVERLAY")
 		F.Theme.IconText(label.Level, LEVEL_SIZE)
 		label.Level:SetJustifyH("RIGHT")
-		label.Level:SetPoint("TOPRIGHT", -1, -2)
+		label.Level:SetPoint("TOPRIGHT", -3, -3)
+		label.tag = F.Theme.IconTag(label.Level) -- (the quality colour on a dark tag)
 		labels[button] = label
 	end
 	return label
@@ -47,6 +48,7 @@ local function Fill(button, unit)
 		local quality = select(3, GetItemInfo(link))
 		local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
 		label.Level:SetText(level)
+		label.tag:Show()
 		if color then
 			label.Level:SetTextColor(color.r, color.g, color.b)
 		else
@@ -54,6 +56,7 @@ local function Fill(button, unit)
 		end
 	else
 		label.Level:SetText("")
+		label.tag:Hide()
 	end
 
 end

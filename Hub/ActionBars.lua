@@ -93,10 +93,13 @@ local function UpdateButton(button, slot)
 	local label = labels[button]
 	if cost then
 		if not label then
+			-- bottom left (the key binding takes the top right: the two ran together), 13, a
+			-- light mana blue on a dark tag
 			label = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-			F.Theme.IconText(label, 12)
-			label:SetPoint("TOPLEFT", 2, -2)
-			label:SetTextColor(0.35, 0.65, 1)
+			F.Theme.IconText(label, 13)
+			label:SetPoint("BOTTOMLEFT", 3, 3)
+			label:SetTextColor(0.5, 0.78, 1)
+			label.tag = F.Theme.IconTag(label)
 			labels[button] = label
 		end
 		if label.cost ~= cost then
@@ -104,8 +107,10 @@ local function UpdateButton(button, slot)
 			label:SetText(cost)
 		end
 		label:Show()
+		label.tag:Show()
 	elseif label then
 		label:Hide()
+		label.tag:Hide()
 	end
 end
 

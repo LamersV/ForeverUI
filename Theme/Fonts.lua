@@ -64,6 +64,18 @@ function T.IconText(text, size, flags)
 	return text
 end
 
+-- A dark tag behind an icon text (a coloured number, mana blue or an item's quality, on a busy
+-- icon: the tag gives it the contrast), as wide as the text with a little air; owner: the
+-- region's parent (default the text's). The caller shows / hides it with the text.
+T.ICON_TAG_ALPHA = 0.7
+function T.IconTag(text, owner)
+	local tag = (owner or text:GetParent()):CreateTexture(nil, "OVERLAY", nil, -1)
+	tag:SetColorTexture(0, 0, 0, T.ICON_TAG_ALPHA)
+	tag:SetPoint("TOPLEFT", text, "TOPLEFT", -2, 1)
+	tag:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", 2, -1)
+	return tag
+end
+
 -- A font string in a theme font: T.Text(parent, "Body", layer).
 function T.Text(parent, key, layer)
 	local text = parent:CreateFontString(nil, layer or "OVERLAY")
