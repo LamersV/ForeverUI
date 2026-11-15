@@ -292,3 +292,12 @@ Feito no código; falta testar no jogo (roteiro R7 em [FUNCIONALIDADES.md](FUNCI
 - **Minimapa em lugares fechados**: este cliente não deixa trocar os ícones do minimapa do jogo (não há `Minimap:SetBlipTexture`; são atlas do motor). Como já era feito com os mestres de voo, o rastreamento desses serviços no jogo fica desligado e os nossos pinos são desenhados também no minimapa do jogo; o que o jogador escolhe no menu de rastreamento fica guardado à parte. Ervas, minérios e peixes (magias de rastreamento) continuam com os ícones do jogo: as posições deles não chegam aos addons.
 - **Coordenadas no mapa-múndi**: estavam desligadas por engano (o jogo deste cliente não as mostra); agora ligadas e no visual do tema.
 - Ícones novos pedidos por prompt (`temp/prompts/icons/04-hud-icons.md`); até lá, provisórios.
+
+## 15. Terceira rodada de ajustes (15/11/2026)
+
+Feito no código; falta testar no jogo (roteiro R8 em [FUNCIONALIDADES.md](FUNCIONALIDADES.md)).
+- **Quadros de unidade**: barras começam sob o retrato (sem cunha escura); números na fonte numérica com contorno, percentual dourado.
+- **Missões no mapa**: uma seleção só, a mesma do jogo (a missão "super acompanhada"): clicar no pino seleciona e rola a lista até ela; a lista aponta o pino e a área. Acompanhar passou para Shift+clique.
+- **Mapa**: o caminho afastado 10 px da borda.
+- **Grimório** (`Blizzard/SpellBook.lua`): a janela `PlayerSpellsFrame` (Blizzard_PlayerSpells, arquivos Camelot) no visual do tema; vale também para a aba de talentos, que fica na mesma janela. Ícones das passivas ficam quadrados como os outros.
+- **Cursores** (`Blizzard/Cursor.lua`, experimental): o addon descobre qual cursor o jogo escolheu e põe o nosso ícone por cima (`SetCursor`); falta ver no jogo se o cliente aceita a imagem do addon.

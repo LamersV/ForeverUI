@@ -736,6 +736,20 @@ Pedidos de 15/11/2026 (capturas do banco, do minimapa em casa e do botão de sai
 
 Ícones: vassoura (ordenar), bolsa com "+" (comprar espaço), baú (banco) e seta sobre a pedra (sair do voo), gerados pelo prompt `temp/prompts/icons/04-hud-icons.md` e importados com `python -I tools/import_icon_sheets.py temp novos/hud-icons-sheet.png`.
 
+## Ajustes da terceira rodada de testes (o que testar além das linhas acima)
+
+Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/SpellBook.lua`, `Blizzard/Cursor.lua`, `Media/Cursor/`).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R8-01 | Quadros: barras sob o retrato | Personagem, alvo, foco, ajudante, alvo do alvo, em mais de uma largura: sem área preta entre o rosto e as barras; nome e números não entram embaixo do anel | ⬜ |
+| R8-02 | Quadros: números | Valor de vida e mana na fonte numérica com contorno, em branco; percentual em dourado, legível nas barras azul, vermelha, verde e amarela | ⬜ |
+| R8-03 | Missão: mapa → lista | Clicar num pino "…" de missão: a lista rola até ela (abrindo o cabeçalho), a linha fica marcada e a área fica mais forte; clicar de novo desfaz. Pinos juntos mostram a contagem e cada clique passa para a próxima. Shift+clique acompanha/para. Em combate: seleciona sem rolar, sem "ação bloqueada" | ⬜ |
+| R8-04 | Missão: lista → mapa | Passar o mouse numa missão da lista: anel no pino e área mais forte; abrir os detalhes mantém o destaque. Com as áreas desligadas, só a da missão escolhida aparece | ⬜ |
+| R8-05 | Mapa: "Mundo" | O caminho começa 10 px depois da borda esquerda, em janela e maximizado | ⬜ |
+| R8-06 | Grimório no visual do ForeverUI | Abrir o grimório (também pela primeira vez em combate): corpo escuro, filete dourado, abas com a escolhida em ciano, ícones quadrados em caixas, nomes claros, busca e setas de página do tema; clicar e arrastar magias continua; a aba de talentos (mesma janela) também fica no visual | ⬜ |
+| R8-07 | Cursores com os nossos ícones (experimental) | Mouse sobre vendedor, ferreiro, instrutor, estalajadeiro, mestre de voo, estábulo, inimigo, erva, minério, baú, boia de pesca: o cursor vira o nosso ícone (cinza fora de alcance); conversar e missão ficam do jogo. Se nada mudar: `/run print(SetCursor("Interface\\AddOns\\!ForeverUI\\Media\\Cursor\\buy"))` e mandar o resultado | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |
