@@ -9,7 +9,7 @@
 	    (Cooking, Fishing, First Aid) as our cards (surface fill, neutral rim) with the
 	    profession's icon as a large faint watermark in the corner, the spell buttons' icons in
 	    our box (the profession's own spell, the one named like the card, with our painted
-	    prof_* icon over the game's, faded; the other spells keep the game's icon), the unlearn
+	    prof_* icon over the game's, faded; the other spells their sec_* one), the unlearn
 	    "X" as our small ghost box with our close glyph (red under the mouse)
 	  * the crafting page: the recipe list as our card (our scroll bar, search box and filter
 	    button; category headers in our heading look with our +/- glyph, recipe rows with our
@@ -403,9 +403,36 @@ local function DressSpellButton(button)
 	Kit.Font(button.subSpellString, "Small", nil, true)
 end
 
--- The profession's own spell (the button named like the card's profession: the book's order
--- varies) shows our painted icon (PROFESSION_ICONS, by the card's skill line), the game's
--- faded; the other spells, and a profession we have no icon for, keep the game's icon.
+-- The professions' other spells (temp/prompts/icons/47-profession-spell-icons.md), told by
+-- their name as the game writes it: the names of the spells we know by id (the client's
+-- language), and Camelot's own by their English and Portuguese names; any other spell on a
+-- card: sec_other.
+local SECONDARY_IDS = {
+	[13262] = "sec_disenchant", [2656] = "sec_smelting", [2580] = "sec_findminerals",
+	[2383] = "sec_findherbs", [818] = "sec_campfire", [1804] = "sec_lockpicking",
+	[31252] = "sec_survey", [80451] = "sec_survey",
+}
+local SECONDARY_NAMES = {
+	["tanning"] = "sec_tanning", ["curtimento"] = "sec_tanning",
+	["bait and tackle"] = "sec_baittackle", ["isca e apetrechos"] = "sec_baittackle",
+}
+local secondaryBuilt
+local function SecondaryIcon(text)
+	if not secondaryBuilt then
+		secondaryBuilt = true
+		for id, icon in pairs(SECONDARY_IDS) do
+			local spell = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id))
+				or (GetSpellInfo and GetSpellInfo(id))
+			if type(spell) == "string" and spell ~= "" then SECONDARY_NAMES[spell:lower()] = icon end
+		end
+	end
+	return SECONDARY_NAMES[text:lower()] or "sec_other"
+end
+
+-- Each spell button shows our painted icon, the game's faded: the profession's own spell (the
+-- button named like the card's profession: the book's order varies) its PROFESSION_ICONS one
+-- (by the card's skill line), the other spells theirs (SecondaryIcon). A profession we have no
+-- icon for keeps the game's icons.
 local function PaintSpellIcons(card)
 	if type(card.spellButtons) ~= "table" then return end
 	local name = PROFESSION_ICONS[card.skillLine]
@@ -414,8 +441,12 @@ local function PaintSpellIcons(card)
 		local ours, icon = spellIcons[button], button.IconTexture
 		if ours and IsFrame(icon) then
 			local text = IsFrame(button.spellString) and button.spellString:GetText()
-			if name and type(skill) == "string" and skill ~= "" and text == skill then
-				ours:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+			local file
+			if name and type(text) == "string" and text ~= "" and not (F.IsSecret and F.IsSecret(text)) then
+				file = (type(skill) == "string" and text == skill) and name or SecondaryIcon(text)
+			end
+			if file and button:IsShown() then
+				ours:SetTexture(F.media .. "Media\\Tabs\\" .. file)
 				ours:SetVertexColor(icon:GetVertexColor()) -- (greyed as the game greys its icon)
 				ours:Show()
 				icon:SetAlpha(0)
