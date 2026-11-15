@@ -85,6 +85,10 @@ MICRO = folder("../Media/Micro", ["micro_professions", "micro_spellbook", "micro
     "micro_legacy", "micro_questlog", "micro_guild", "micro_groupfinder", "micro_collections", "micro_journal",
     "micro_help", "micro_store", "micro_menu", "micro_housing"]) + [None] * 2
 
+# the professions' secondary spells (temp/prompts/icons/47-profession-spell-icons.md)
+PROF_SPELLS = folder("../Media/Tabs", ["sec_disenchant", "sec_smelting", "sec_findminerals", "sec_findherbs",
+    "sec_tanning", "sec_baittackle", "sec_campfire", "sec_lockpicking", "sec_survey", "sec_other"]) + [None] * 6
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -99,6 +103,7 @@ SHEETS = [
     ("novos/window-tabs-sheet-b.png", 4, 4, TABS_B),
     ("novos/window-tabs-sheet-c.png", 4, 4, TABS_C),
     ("novos/micro-menu-icons-sheet.png", 4, 4, MICRO),
+    ("novos/profession-spells-sheet.png", 4, 4, PROF_SPELLS),
 ]
 
 
