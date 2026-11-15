@@ -75,6 +75,9 @@ Blizzard\Collections.lua
 Blizzard\Legacy.lua
 Blizzard\Mail.lua
 Blizzard\Calendar.lua
+Blizzard\DamageMeter.lua
+Blizzard\GroupFrames.lua
+Blizzard\TimerBars.lua
 Blizzard\Cursor.lua
 # Unit frames: player, pet, target, target of target, focus, focus target
 UnitFrames\Core.lua

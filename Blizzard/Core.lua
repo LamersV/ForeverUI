@@ -63,6 +63,9 @@ Skins.defaults = {
 	legacy = true, -- the legacy window (progress track, tree, challenges) in our look (Blizzard/Legacy.lua)
 	mail = true, -- the mailbox window (inbox, send, open mail) in our look (Blizzard/Mail.lua)
 	calendar = true, -- the calendar window in our look (Blizzard/Calendar.lua)
+	damagemeter = true, -- the game's damage meter in our look (Blizzard/DamageMeter.lua)
+	groupframes = true, -- the party and raid frames in our look (Blizzard/GroupFrames.lua)
+	timerbars = true, -- the timer bars (breath, fatigue; tracked buff bars) in our look (Blizzard/TimerBars.lua)
 	cursor = true, -- the world's mouse cursors (vendor, repair, herbs...) in our icons (Blizzard/Cursor.lua)
 }
 
@@ -186,6 +189,15 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.vehicleleave then
 			P:Check{"vehicleleave", L.OPT_SKIN_VEHICLELEAVE, tip = L.OPT_SKIN_VEHICLELEAVE_TIP, reload = true}
+		end
+		if Skins.modules.damagemeter then
+			P:Check{"damagemeter", L.OPT_SKIN_DAMAGEMETER, tip = L.OPT_SKIN_DAMAGEMETER_TIP, reload = true}
+		end
+		if Skins.modules.groupframes then
+			P:Check{"groupframes", L.OPT_SKIN_GROUPFRAMES, tip = L.OPT_SKIN_GROUPFRAMES_TIP, reload = true}
+		end
+		if Skins.modules.timerbars then
+			P:Check{"timerbars", L.OPT_SKIN_TIMERBARS, tip = L.OPT_SKIN_TIMERBARS_TIP, reload = true}
 		end
 		if Skins.modules.cursor then
 			P:Check{"cursor", L.OPT_SKIN_CURSOR, tip = L.OPT_SKIN_CURSOR_TIP, reload = true}
