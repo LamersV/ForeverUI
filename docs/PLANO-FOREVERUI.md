@@ -316,3 +316,13 @@ Feito no código; falta testar no jogo (roteiro R10 em [FUNCIONALIDADES.md](FUNC
 - **Grimório**: textos, título e paginação alinhados. A quantidade de magias por página continua a do jogo: a disposição lê alturas de modelo e campos próprios, e alterá-los pelo addon contaminaria o lançar magias pelo grimório.
 - **Quadros de unidade**: cura chegando, custo da magia, ameaça mais visível no personagem e % de ameaça no alvo/foco (APIs que o FlareUI usa neste cliente).
 - **Barras** (`Blizzard/CastBars.lua`): barra de lançamento e as de ataque da arma (`Blizzard_SwingTimer`, exclusivo Camelot) no tema; XP e reputação com preenchimento e divisões nossos, recortados dentro das pontas arredondadas.
+
+## 18. Sexta e sétima rodadas de ajustes (15/11/2026)
+
+Feito no código; falta testar no jogo (roteiro R11 em [FUNCIONALIDADES.md](FUNCIONALIDADES.md)).
+- **Janela do personagem** alinhada nos dois estados; **abas** com borda e grudadas (peça comum em `Blizzard/Window.lua`). Menores e grudadas ao mesmo tempo não dá: a área de clique e o passo entre as abas são do jogo, e caixas grudadas precisam ter o tamanho do passo.
+- **Mapa**: zoom no cursor; seguir o personagem para quando o jogador assume o mapa.
+- **Grimório**: ícones e textos maiores e um cartão em volta das páginas; o espaçamento entre linhas continua o do jogo (mexer nele bloqueia lançar pelo grimório; a escala da janela é do gerenciador de painéis do jogo).
+- **Minimapa**: as áreas de missão não somem mais quando o jogo move os dados das áreas para o mapa dele (esfolar, rajadas do registro).
+- **Visual do jogo**: placas de identificação (`Nameplates.lua`), lista de missões lateral (`ObjectiveTracker.lua`), buffs e debuffs (`Auras.lua`, também nas auras dos quadros de unidade).
+- Correção: "Font not set" no exemplo do quadro do ajudante no Modo de Edição.

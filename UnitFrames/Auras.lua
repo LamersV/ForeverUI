@@ -5,9 +5,10 @@
 	containers (Blizzard_AuraContainer, CustomAuraContainerTemplate) per frame, tracking the unit
 	itself. The containers are made at PLAYER_LOGIN even when a /reload in a fight delays our
 	frames (made later they would be access-restricted: FlareUI's finding), on a plain holder of
-	ours that the frame adopts when it is built. Their buttons take our look in initializeFrame:
-	the icon cropped on a dark square, the cooldown swipe, the stack count in the number font
-	and, on debuffs, a border in the debuff type's colour. The game's own code gives every button
+	ours that the frame adopts when it is built. Their buttons take our look in initializeFrame
+	(the player's buffs' look, Blizzard/Auras.lua): the icon cropped on our rounded dark box, the
+	cooldown swipe, the stack count in the number font and a thin rim, in the debuff type's
+	colour on debuffs (set by the game, so secret auras keep it). The game's own code gives every button
 	its tooltip (and keeps it working with secret auras). Adapted from FlareUI (InitAuraButton,
 	ConfigureAuraCorner, AuraPolicy.UpdateSide).
 
@@ -40,12 +41,43 @@ local NUMBER_FONT = F.Theme.font.Number:GetFont()
 local NO_FILTER = {}
 local NOT_PLAYERS = {isFromPlayerOrPlayerPet = false}
 
--- A pooled button's look, built once; the game fills it (FlareUI's plain aura style)
+-- A debuff's rim in the debuff type's colour, set by the game (also for a secret aura): our rim
+-- art with the PreserveAsset style (the game only colours it), or, on a client without that
+-- style, the game's own border (Border). true when it is our rim.
+local function DebuffRim(button, overlay, icon, look)
+	local styles = Enum.CustomAuraButtonDispelTypeTextureStyle
+	if not styles then return false end
+	if styles.PreserveAsset and look then
+		local rim = look.Sliced(overlay, icon, "rim", "OVERLAY", 1, look.OUTSET)
+		local r, g, b = look.TypeRGB(nil)
+		rim:SetVertexColor(r, g, b, look.DEBUFF_ALPHA)
+		if pcall(button.AddDispelTypeTexture, button, rim, {
+			style = styles.PreserveAsset,
+			showWhenHarmful = true,
+			showWhenHelpful = false,
+			showWithoutDispelType = true,
+		}) then return true end
+		rim:Hide()
+	end
+	local dispel = overlay:CreateTexture(nil, "OVERLAY", nil, 1)
+	dispel:SetPoint("TOPLEFT", -1, 1)
+	dispel:SetPoint("BOTTOMRIGHT", 1, -1)
+	pcall(button.AddDispelTypeTexture, button, dispel, {
+		style = styles.Border,
+		showWhenHarmful = true,
+		showWhenHelpful = false,
+	})
+	return false
+end
+
+-- A pooled button's look, built once; the game fills it. The look of the player's buffs
+-- (F.AuraLook, Blizzard/Auras.lua) and of the action buttons: the cropped icon on our rounded
+-- dark box (1 px past the button: the icon's corners stay inside the rounded rim), a thin rim
+-- above it (soft gold on buffs, the debuff type's colour on debuffs), the count in the number
+-- font. Without F.AuraLook: FlareUI's plain aura style (a dark square).
 local function InitButton(button, size, isDebuff)
 	button:SetSize(size, size)
-	local bg = button:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0, 0, 0, 1)
+	local look = F.AuraLook
 
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetPoint("TOPLEFT", 1, -1)
@@ -71,15 +103,17 @@ local function InitButton(button, size, isDebuff)
 	pcall(button.SetIcon, button, icon)
 	pcall(button.SetDurationCooldown, button, cooldown)
 	pcall(button.SetApplicationCount, button, count, {})
-	if isDebuff and Enum.CustomAuraButtonDispelTypeTextureStyle then
-		local dispel = overlay:CreateTexture(nil, "OVERLAY", nil, 1)
-		dispel:SetPoint("TOPLEFT", -1, 1)
-		dispel:SetPoint("BOTTOMRIGHT", 1, -1)
-		pcall(button.AddDispelTypeTexture, button, dispel, {
-			style = Enum.CustomAuraButtonDispelTypeTextureStyle.Border,
-			showWhenHarmful = true,
-			showWhenHelpful = false,
-		})
+
+	if look then
+		look.Sliced(button, icon, "fill", "BACKGROUND", -8, look.OUTSET):SetVertexColor(F.Theme.RGBA("control"))
+	else
+		local bg = button:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		bg:SetColorTexture(0, 0, 0, 1)
+	end
+	local ours = isDebuff and DebuffRim(button, overlay, icon, look)
+	if look and not ours then
+		look.Sliced(overlay, icon, "rim", "OVERLAY", 0, look.OUTSET):SetVertexColor(F.Theme.RGBA("rimSoft"))
 	end
 end
 

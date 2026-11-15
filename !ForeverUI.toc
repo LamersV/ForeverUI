@@ -59,6 +59,7 @@ Blizzard\TotemBar.lua
 Blizzard\StatusBars.lua
 Blizzard\HudBars.lua
 Blizzard\CastBars.lua
+Blizzard\Auras.lua
 Blizzard\Nameplates.lua
 Blizzard\ObjectiveTracker.lua
 Blizzard\VehicleLeave.lua

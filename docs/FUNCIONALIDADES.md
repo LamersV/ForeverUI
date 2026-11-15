@@ -780,6 +780,22 @@ Pedidos de 15/11/2026. Reiniciar o jogo: há um arquivo novo (`Blizzard/CastBars
 | R10-08 | Barras de ataque da arma | Mão principal, secundária e à distância: caixa do tema, preenchimento calmo, faísca, rótulos do tema; fora de alcance esmaece | ⬜ |
 | R10-09 | Pontas das barras de XP e reputação | Preenchimento, faixa de descanso e divisões dentro das pontas arredondadas; ganhar XP anima; marcas de divisão ligam/desligam na hora | ⬜ |
 
+## Ajustes da sexta e sétima rodadas de testes (o que testar além das linhas acima)
+
+Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Nameplates.lua`, `ObjectiveTracker.lua`, `Auras.lua`).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R11-01 | Janela do personagem alinhada | Aberta e recolhida, nas seis abas: borda em volta de tudo, modelo dentro dela, título centralizado, linha entre os painéis; nível do item no canto de cima e durabilidade embaixo, sem se encostar | ⬜ |
+| R11-02 | Abas com borda e grudadas | Abas laterais do personagem, abinhas do topo do personagem e abas do grimório: caixas com borda, grudadas, escolhida em ciano, dourada com o mouse; clicar perto da borda pega a aba certa | ⬜ |
+| R11-03 | Zoom do mapa | A roda dá zoom no cursor e para de seguir o personagem; o botão de centralizar, reabrir o mapa ou trocar de mapa voltam a seguir | ⬜ |
+| R11-04 | Grimório mais cheio | Ícones 40 px, nomes 14, cartão em volta das páginas. Lançar e arrastar magias do grimório, dentro e fora de combate | ⬜ |
+| R11-05 | Áreas de missão no minimapa | Com uma missão escolhida, esfolar vários bichos numa zona com outras áreas: as outras continuam no minimapa (no pior caso se atualizam em ~2 s) | ⬜ |
+| R11-06 | Placas de identificação | Inimigo, neutro, aliado, jogador (cor da classe), sem dono: caixa, preenchimento, fontes, caixinha do nível, alvo ciano, foco dourado, barra de lançamento; estilos padrão e clássico; em masmorra sem erro | ⬜ |
+| R11-07 | Lista de missões lateral | Cabeçalhos do tema com +/−, títulos nas cores de dificuldade, objetivos discretos (concluídos em verde), botões redondos com os nossos pinos, faixa ao passar o mouse; usar item de missão pela lista dentro e fora de combate | ⬜ |
+| R11-08 | Buffs e debuffs | Ícones no canto com a caixa do tema: debuff na cor do tipo, buff dourado, encantamento de arma roxo; cancelar buff com clique direito (também em combate); seta de recolher; auras dos quadros de unidade iguais | ⬜ |
+| R11-09 | Sem "Font not set" | Abrir o Modo de Edição com o quadro do ajudante: nenhum erro | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |
