@@ -19,6 +19,8 @@
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
+		Kit.SideTabBox(tab, edge, withIcon, height)   a side tab as a bookmark on the window's right
+		                                edge (Kit.SideTabHeight(first, second): a column's height)
 		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (default
 		                                TAB_SIZE, under the game's pitch: a small gap between two);
 		                                Kit.PaintTabBox(box, selected); Kit.CopyIcon(ours, gameIcon) cropped evenly
@@ -215,7 +217,10 @@ end
 Kit.TAB_SIZE = 40 -- a tab's box (a square), unless the caller gives one
 Kit.TAB_INSET = 3 -- our copy of a tab's icon inside its box (the rim's 1.5 and a little air)
 -- a side tab's bookmark: its width out from the window's edge (at most: never past the tab's
--- click area) and its height (centred on the tab's)
+-- click area) and its height (centred on the tab's): the tab's own height, so a column's bookmarks
+-- are only the game's gap apart (2 on LargeSideTabButtonTemplate's columns), or a column's pitch
+-- less SIDE_TAB_GAP (Kit.SideTabHeight); SIDE_TAB_HEIGHT when the tab's height cannot be read
+Kit.SIDE_TAB_GAP = 1
 Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT = 42, 50
 -- the selected bookmark: TAB_GROW further out, and TAB_TUCK in over the window's rim (1.5)
 local TAB_GROW, TAB_TUCK = 2, 2
@@ -261,16 +266,20 @@ end
 
 -- A side tab (hanging right of a window) as a bookmark on the window: a box from the window's
 -- edge (edge: its x from the tab's left) out, Kit.SIDE_TAB_WIDTH wide (less when the tab's click
--- area ends sooner) and Kit.SIDE_TAB_HEIGHT high, centred on the tab's height (all tabs of a
+-- area ends sooner) and the tab's height high, centred on the tab's height (all tabs of a
 -- column the same size, the game's pitch between them); rounded on its outer side only, its
 -- inner side the window's rim. Kit.PaintTabBox: the selected one cyan, brighter, TAB_GROW
 -- further out and over the window's rim. withIcon: our icon centred on the box at rest, the
--- same inset. Returns {fill, rim, icon, side}.
-function Kit.SideTabBox(tab, edge, withIcon)
+-- same inset. height: the bookmark's (default: the tab's own; Kit.SideTabHeight measures a
+-- column's pitch). Returns {fill, rim, icon, side}.
+function Kit.SideTabBox(tab, edge, withIcon, height)
 	local width = Kit.SIDE_TAB_WIDTH
 	local room = tab:GetWidth() - edge
 	if room >= Kit.TAB_SIZE and room < width then width = room end
-	local height = Kit.SIDE_TAB_HEIGHT
+	if not height then
+		height = tab:GetHeight()
+		if type(height) ~= "number" or height < Kit.TAB_SIZE or height > 80 then height = Kit.SIDE_TAB_HEIGHT end
+	end
 	local box = TabTextures(tab, true)
 	box.side = {tab = tab, edge = edge, width = width, height = height}
 	if withIcon then
@@ -278,6 +287,17 @@ function Kit.SideTabBox(tab, edge, withIcon)
 	end
 	Kit.PaintTabBox(box, false)
 	return box
+end
+
+-- The height of a column's bookmarks that almost touch: the pitch between two neighbouring tabs
+-- (their tops, laid out) less SIDE_TAB_GAP; nil when it cannot be read (then the default).
+function Kit.SideTabHeight(first, second)
+	if not (IsFrame(first) and IsFrame(second)) then return end
+	local top, nextTop = first:GetTop(), second:GetTop()
+	if type(top) ~= "number" or type(nextTop) ~= "number" then return end
+	local pitch = math.abs(top - nextTop)
+	if pitch < Kit.TAB_SIZE or pitch > 80 then return end
+	return pitch - Kit.SIDE_TAB_GAP
 end
 
 function Kit.PaintTabBox(box, selected)

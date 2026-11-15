@@ -210,7 +210,7 @@ end
 
 -- Each tab's icon is the game's 50 x 50 Icon, 4 left of the tab's centre (Camelot), its size and
 -- texture coordinates set again by every SetChecked, moved 1 on a press: our own copy instead,
--- in our bookmark (Kit.SideTabBox): from our body's right edge out, centred on the tab's 55, so
+-- in our bookmark (Kit.SideTabBox): from our body's right edge out, as high as the tab (55), so
 -- the column keeps the game's pitch (equal bookmarks, equal gaps).
 local function SyncModeTabIcon(tab)
 	local box = parts[tab]
