@@ -182,7 +182,7 @@ def render(layers, glow=None):
 
 
 def main():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Map")  # the Map part of ForeverUI
     for name, layers, glow in (("graveyard", graveyard_layers(), graveyard_glow), ("corpse", corpse_layers(), None)):
         path = os.path.join(root, "Media", "Pins", name + ".tga")
         with open(path, "wb") as f:

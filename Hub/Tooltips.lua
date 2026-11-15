@@ -5,7 +5,8 @@
 	are never compared or colored, and the whole unit addition is protected.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Tooltips = ns:NewModule("Tooltips")

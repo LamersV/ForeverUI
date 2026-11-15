@@ -7,7 +7,8 @@
 	    tab opens (selected, so typing replaces it).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Mail = ns:NewModule("Mail")

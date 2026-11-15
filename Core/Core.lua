@@ -1,0 +1,428 @@
+--[[
+	ForeverUI - core
+
+	The root namespace (F) and the services every part of the addon shares: one event
+	dispatcher, a combat queue, timers, domains, slash commands and the allocation profile.
+
+	Domains: the parts that were separate addons (Hub, Map, Groups) each get a table of their
+	own (F.Hub, F.Map, F.Groups) that reads every core service through F. A domain keeps its
+	own settings (db, char), strings (L), messages (On/Fire) and deferred calls, so the files
+	that came from each addon run unchanged on top of one core.
+--]]
+
+local ADDON, F = ...
+
+F.name = "ForeverUI"
+F.title = "|cff4fc3f7Forever|rUI"
+F.color = "|cff4fc3f7"
+F.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
+F.addon = ADDON -- folder name, for media paths and ADDON_LOADED
+F.media = "Interface\\AddOns\\" .. ADDON .. "\\"
+
+local pairs, type, next, select, pcall = pairs, type, next, select, pcall
+
+-- Calls func(...) and returns its results; an error is reported (to the error window) and the
+-- caller goes on, so one handler's failure does not stop the others.
+local Call = securecallfunction or function(func, ...)
+	return select(2, xpcall(func, geterrorhandler(), ...))
+end
+F.Call = Call
+
+
+--[[ Secret values ]]--
+
+-- In dungeons, raids and encounters many values come back "secret": they can be shown but
+-- never compared, concatenated, saved or used as table keys.
+local issecretvalue = issecretvalue or function() return false end
+local canaccessvalue = canaccessvalue or function() return true end
+
+F.IsSecret = issecretvalue
+
+-- value when it can be read, else fallback.
+function F.Readable(value, fallback)
+	if value == nil or not canaccessvalue(value) then
+		return fallback
+	end
+	return value
+end
+
+
+--[[ Allocation profile (/foui mem) ]]--
+
+-- While on, every event, deferred call and tracked function adds up the Lua memory it
+-- allocates (KB), to find what fills the addon's memory with garbage. Off it costs one test.
+-- Approximate: a garbage collection step inside a call hides part of what it allocated.
+local gcCount = collectgarbage
+local profile -- {at = start time, kb = {key -> KB}, calls = {key -> count}}
+
+local function Finish(key, before, ...)
+	local delta = gcCount("count") - before
+	local kb, calls = profile.kb, profile.calls
+	if delta > 0 then kb[key] = (kb[key] or 0) + delta end
+	calls[key] = (calls[key] or 0) + 1
+	return ...
+end
+
+-- Wraps func so its allocations are counted under key while the profile runs.
+function F:Track(key, func)
+	return function(...)
+		if not profile then return func(...) end
+		local before = gcCount("count")
+		return Finish(key, before, func(...))
+	end
+end
+
+function F:StartProfile()
+	profile = {at = GetTime(), kb = {}, calls = {}}
+end
+
+-- Stops the profile and returns what it measured (nil when it was not running).
+function F:StopProfile()
+	local result = profile
+	profile = nil
+	return result
+end
+
+-- Where a handler was registered ("Hub/QuestGlow.lua:456"), to tell apart the modules that
+-- listen to the same event.
+local origins = setmetatable({}, {__mode = "k"})
+local ORIGIN_PATTERN = "AddOns[/\\]" .. ADDON:gsub("%p", "%%%0") .. "[/\\]([^:]+:%d+)"
+
+local function Origin()
+	local stack = debugstack and debugstack(3, 4, 0)
+	for file in (stack or ""):gmatch(ORIGIN_PATTERN) do
+		file = file:gsub("[\"%]]", "")
+		if not file:find("^Core[/\\]") then return file end
+	end
+	return "?"
+end
+
+
+--[[ Events ]]--
+
+-- One dispatcher frame for the whole addon. Handlers receive (event, ...).
+local dispatcher = CreateFrame("Frame")
+local handlers = {}
+
+dispatcher:SetScript("OnEvent", function(_, event, ...)
+	local list = handlers[event]
+	if profile then
+		for i = 1, #list do
+			local func = list[i]
+			local before = gcCount("count")
+			Finish(event .. " @" .. (origins[func] or "?"), before, Call(func, event, ...))
+		end
+		return
+	end
+	for i = 1, #list do
+		Call(list[i], event, ...)
+	end
+end)
+
+-- Returns false when this client has no such event (it is then skipped quietly).
+function F:RegisterEvent(event, func)
+	origins[func] = origins[func] or Origin()
+	local list = handlers[event]
+	if not list then
+		if not pcall(dispatcher.RegisterEvent, dispatcher, event) then return false end
+		list = {}
+		handlers[event] = list
+	end
+	list[#list + 1] = func
+	return true
+end
+
+-- Copy-on-write so that unregistering from inside a handler is safe.
+function F:UnregisterEvent(event, func)
+	local list = handlers[event]
+	if not list then return end
+
+	local copy = {}
+	for i = 1, #list do
+		if list[i] ~= func then
+			copy[#copy + 1] = list[i]
+		end
+	end
+
+	if #copy == 0 then
+		handlers[event] = nil
+		dispatcher:UnregisterEvent(event)
+	else
+		handlers[event] = copy
+	end
+end
+
+-- Runs func once when event fires, then unregisters it.
+function F:RegisterEventOnce(event, func)
+	local function once(...)
+		F:UnregisterEvent(event, once)
+		func(...)
+	end
+	F:RegisterEvent(event, once)
+end
+
+
+--[[ Combat queue ]]--
+
+-- Protected frame operations requested during combat are replayed afterwards; a newer
+-- request with the same key replaces the older one.
+local combatQueue = {}
+
+function F:RunOutOfCombat(key, func)
+	if InCombatLockdown() then
+		combatQueue[key] = func
+	else
+		func()
+	end
+end
+
+F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	local key, func = next(combatQueue)
+	while key do
+		combatQueue[key] = nil
+		Call(func)
+		key, func = next(combatQueue)
+	end
+end)
+
+
+--[[ Timers ]]--
+
+-- F:NextFrame(key, func): func on the next frame; repeated requests with the same key
+-- coalesce. What a call asks for while the batch runs goes to the following frame.
+do
+	local pending, spare = {}, {}
+	local runner = CreateFrame("Frame")
+	runner:Hide()
+	runner:SetScript("OnUpdate", function(self)
+		self:Hide()
+		local batch = pending
+		pending = spare
+		for key, func in pairs(batch) do
+			if profile then
+				local before = gcCount("count")
+				Finish("defer:" .. key, before, Call(func))
+			else
+				Call(func)
+			end
+		end
+		wipe(batch)
+		spare = batch
+	end)
+
+	function F:NextFrame(key, func)
+		pending[key] = func
+		runner:Show()
+	end
+end
+
+-- F:After(key, func, delay): func after delay seconds; asking again with the same key
+-- restarts the wait. One frame checks the deadlines and is shown only while something waits.
+do
+	local due, funcs, ready = {}, {}, {}
+	local frame = CreateFrame("Frame")
+	frame:Hide()
+	frame:SetScript("OnUpdate", function(self)
+		local now = GetTime()
+		local count = 0
+		for key, time in pairs(due) do
+			if now >= time then
+				count = count + 1
+				ready[count] = key
+			end
+		end
+		for i = 1, count do
+			local key = ready[i]
+			ready[i] = nil
+			local func = funcs[key]
+			due[key], funcs[key] = nil, nil
+			Call(func)
+		end
+		if next(due) == nil then
+			self:Hide()
+		end
+	end)
+
+	function F:After(key, func, delay)
+		due[key] = GetTime() + (delay or 0)
+		funcs[key] = func
+		frame:Show()
+	end
+
+	function F:CancelAfter(key)
+		due[key], funcs[key] = nil, nil
+	end
+end
+
+
+--[[ Domains ]]--
+
+-- Missing keys are filled from defaults; a table in the defaults replaces a non-table value.
+function F.MergeDefaults(target, defaults)
+	for key, value in pairs(defaults) do
+		if type(value) == "table" then
+			if type(target[key]) ~= "table" then
+				target[key] = {}
+			end
+			F.MergeDefaults(target[key], value)
+		elseif target[key] == nil then
+			target[key] = value
+		end
+	end
+	return target
+end
+
+local domainMeta = {__index = F}
+
+-- opts.defer: "frame" (ns:Defer(key, func) runs on the next frame, as ForeverHub's did) or
+-- "timer" (ns:Defer(key, func, delay) waits delay seconds, as ForeverMap's and ForeverGroups'
+-- did). Keys are kept apart per domain.
+function F:NewDomain(key, opts)
+	opts = opts or {}
+	local domain = setmetatable({key = key}, domainMeta)
+	local prefix = key .. ":"
+
+	if opts.defer == "frame" then
+		function domain:Defer(name, func)
+			F:NextFrame(prefix .. name, func)
+		end
+	else
+		function domain:Defer(name, func, delay)
+			F:After(prefix .. name, func, delay)
+		end
+	end
+
+	-- messages between the domain's files, each listener on its own
+	local listeners = {}
+	function domain:On(message, func)
+		local list = listeners[message]
+		if not list then
+			list = {}
+			listeners[message] = list
+		end
+		list[#list + 1] = func
+	end
+	function domain:Fire(message, ...)
+		local list = listeners[message]
+		if not list then return end
+		for i = 1, #list do
+			Call(list[i], ...)
+		end
+	end
+
+	F[key] = domain
+	return domain
+end
+
+
+--[[ Output ]]--
+
+function F:Print(...)
+	print(F.title .. ":", ...)
+end
+
+
+--[[ Slash commands: /foui ]]--
+
+local commands = {}
+
+-- name: the word after /foui; help: one line for the command list (localized by the caller).
+function F:RegisterCommand(name, func, help)
+	commands[name:lower()] = {func = func, help = help}
+end
+
+local function ListCommands()
+	F:Print(F.L.COMMANDS)
+	local names = {}
+	for name in pairs(commands) do
+		names[#names + 1] = name
+	end
+	table.sort(names)
+	for _, name in ipairs(names) do
+		print(("  |cffffd200/foui %s|r - %s"):format(name, commands[name].help or ""))
+	end
+end
+
+SLASH_FOREVERUI1 = "/foui"
+SLASH_FOREVERUI2 = "/foreverui"
+SlashCmdList.FOREVERUI = function(msg)
+	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	cmd = cmd:lower()
+
+	local entry = commands[cmd]
+	if entry then
+		entry.func(rest)
+	elseif cmd == "" or cmd == "config" or cmd == "options" then
+		F:OpenOptions()
+	else
+		ListCommands()
+	end
+end
+
+
+--[[ Options: one category in Options > AddOns, every part's pages under it ]]--
+
+local settingsRoot
+local settingsPages = {}
+
+-- The root page (built by the Hub's options). Pages added before it wait for it.
+function F:SetSettingsRoot(frame, name)
+	if not (Settings and Settings.RegisterCanvasLayoutCategory) then return end
+	settingsRoot = Settings.RegisterCanvasLayoutCategory(frame, name)
+	return settingsRoot
+end
+
+-- A page under the root; returns its category (for Settings.OpenToCategory).
+function F:AddSettingsPage(frame, name)
+	if not (settingsRoot and Settings.RegisterCanvasLayoutSubcategory) then return end
+	local category = Settings.RegisterCanvasLayoutSubcategory(settingsRoot, frame, name)
+	settingsPages[#settingsPages + 1] = category
+	return category
+end
+
+-- Called once, after every part added its pages (Core/Finish.lua).
+function F:PublishSettings()
+	if settingsRoot and Settings.RegisterAddOnCategory then
+		Settings.RegisterAddOnCategory(settingsRoot)
+	end
+end
+
+-- The game's options window cannot be opened by an addon in combat: it opens when the fight ends.
+function F:OpenSettingsCategory(category)
+	category = category or settingsRoot
+	if not (category and Settings and Settings.OpenToCategory) then return end
+	if InCombatLockdown() then
+		F:Print(F.L.SETTINGS_COMBAT)
+		F:RunOutOfCombat("settings", function() Settings.OpenToCategory(category:GetID()) end)
+		return
+	end
+	Settings.OpenToCategory(category:GetID())
+end
+
+function F:OpenOptions()
+	F:OpenSettingsCategory(settingsRoot)
+end
+
+
+--[[ Load check ]]--
+
+-- A /reload after an update that added or renamed files loads only part of the addon (the
+-- game reads the TOC again only when it restarts). Each part and the last file leave a mark;
+-- a missing one is reported once, a frame after login, instead of failing in odd ways later.
+local REQUIRED = {
+	function() return F.loadComplete end, -- Core/Finish.lua, the last file
+	function() return F.Hub and F.Hub.Options and F.Hub.ErrorWindow end,
+	function() return F.Map and F.Map.OwnMap and F.Map.OpenSettings end,
+	function() return F.Groups and F.Groups.ToggleWindow and F.Groups.OpenSettings end,
+}
+
+F:RegisterEventOnce("PLAYER_LOGIN", function()
+	C_Timer.After(0, function()
+		for _, check in ipairs(REQUIRED) do
+			if not check() then
+				F:Print(F.L.LOAD_INCOMPLETE)
+				return
+			end
+		end
+	end)
+end)

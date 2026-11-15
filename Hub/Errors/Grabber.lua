@@ -4,7 +4,8 @@
 	so load-time errors of other addons are caught too.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 local Errors = ns:NewModule("Errors")
 
@@ -347,7 +348,7 @@ function Errors:Clear()
 	Fire(nil, false)
 end
 
--- Allows other code (and /fh test) to push an error manually.
+-- Allows other code (and /foui test) to push an error manually.
 function Errors:Report(message)
 	Grab(message, true)
 end

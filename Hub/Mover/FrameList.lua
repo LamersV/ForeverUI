@@ -7,7 +7,8 @@
 	Frames that do not exist in this client are skipped silently.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 ns.MoverFrames = {
 	[""] = {

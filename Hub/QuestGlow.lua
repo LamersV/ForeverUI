@@ -14,7 +14,8 @@
 	they stop by themselves when the nameplate leaves the screen.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local QuestGlow = ns:NewModule("QuestGlow")
 
@@ -413,7 +414,7 @@ local function Rescan(force)
 	end
 end
 
-local TrackedRescan = ns:Track("questglow:rescan", Rescan) -- /fh mem
+local TrackedRescan = ns:Track("questglow:rescan", Rescan) -- /foui mem
 
 local function Schedule(event)
 	if event == "GROUP_ROSTER_UPDATE" then forced = true end

@@ -3,7 +3,8 @@
 	(C_Map user waypoint + super tracking). One waypoint at a time.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 local TOLERANCE = 0.002
 

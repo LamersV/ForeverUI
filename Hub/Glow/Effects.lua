@@ -21,12 +21,13 @@
 	  trigger      one-shot played when the object comes in reach ("flash", "lockon")
 --]]
 
-local ADDON, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local FX = {}
 ns.GlowFX = FX
 
-local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Glow\\Media\\"
+local MEDIA = F.media .. "Hub\\Glow\\Media\\"
 FX.MEDIA = MEDIA
 
 local REF = 100 -- effects are drawn for a size of 100, then the whole frame is scaled
@@ -838,7 +839,7 @@ local function OnUpdate(frame, elapsed)
 	if not busy then frame:SetScript("OnUpdate", nil) end
 end
 
-local TrackedUpdate = ns:Track("glow:blend", OnUpdate) -- /fh mem
+local TrackedUpdate = ns:Track("glow:blend", OnUpdate) -- /foui mem
 
 local function Wake(glow)
 	glow.root:SetScript("OnUpdate", TrackedUpdate)

@@ -13,7 +13,8 @@
 	when they change, it refreshes its controls.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L, W = ns.L, ns.Widgets
 local FX = ns.GlowFX
 
@@ -753,10 +754,7 @@ local function Build()
 	status:SetWidth(column.width)
 	status:SetJustifyH("LEFT")
 	refreshers[#refreshers + 1] = function()
-		local conflict = ns:GetConflict("sparkles")
-		if conflict then
-			status:SetText(L.CONFLICT_ACTIVE:format(conflict))
-		elseif not ns.db.modules.sparkles then
+		if not ns.db.modules.sparkles then
 			status:SetText("|cffff8040" .. L.GLOW_MODULE_OFF .. "|r")
 		else
 			status:SetText("")

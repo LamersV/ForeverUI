@@ -1,17 +1,18 @@
 --[[
-	Texts of the object glow, merged into ForeverHub's locale table.
+	Texts of the object glow, merged into the Hub's locale table.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local en = {
-	GLOW_TITLE = "ForeverHub · Object glow",
+	GLOW_TITLE = "ForeverUI · Object glow",
 	GLOW_TAB_LOOK = "Look",
 	GLOW_SETTINGS = "Settings",
 	GLOW_LOOK_OF = "Look: %s",
 	GLOW_ALL = "All",
-	GLOW_FOOTER = "ForeverHub %s  ·  /fh glow debug · status · ignore",
+	GLOW_FOOTER = "ForeverUI %s  ·  /foui glow debug · status · ignore",
 	GLOW_OPEN = "Open the object glow window",
 	GLOW_OPEN_TIP = "Effects, colors and sizes for each kind of object, with a 3D preview.",
 	GLOW_SECTION_HINT = "Lights up the object you are about to use (ore, herbs, quest objects, chests, the fishing bobber, corpses with loot), using the game's own soft targeting.",
@@ -81,7 +82,7 @@ local en = {
 	GLOW_IGNORED_COUNT = "Ignored objects: %d",
 	GLOW_IGNORED_TIP = "Objects that never glow, by name. Shift+right-click here forgets them all.",
 	GLOW_IGNORE_TARGET = "Ignore the target",
-	GLOW_IGNORE_TARGET_TIP = "Ignores the object targeted now (every object of that name), or stops ignoring it. Also /fh glow ignore.",
+	GLOW_IGNORE_TARGET_TIP = "Ignores the object targeted now (every object of that name), or stops ignoring it. Also /foui glow ignore.",
 	GLOW_IGNORE_NONE = "no object targeted to ignore: walk up to it first.",
 	GLOW_IGNORED = "%s will no longer glow.",
 	GLOW_UNIGNORED = "%s glows again.",
@@ -90,7 +91,7 @@ local en = {
 	GLOW_ENABLE = "Light up objects", GLOW_ENABLE_TIP = "Switches the glow on or off. The game's own settings come back when it is off.",
 	GLOW_ONLY = "Light only", GLOW_ONLY_TIP = "No name or icon of ours: the game's nameplate stays as it is.",
 	GLOW_OPT_DEBUG = "Debug messages", GLOW_OPT_DEBUG_TIP = "Writes in the chat what each targeted object was taken for, and why.",
-	GLOW_MODULE_OFF = "|cffff6060The \"Object glow\" module is off in the ForeverHub options (Interface page).|r",
+	GLOW_MODULE_OFF = "|cffff6060The \"Object glow\" module is off in the ForeverUI options (Interface page).|r",
 
 	GLOW_HEADER_HIDE = "Hide the light",
 	GLOW_HIDE_COMBAT = "In combat", GLOW_HIDE_COMBAT_TIP = "No light while you are in combat.",
@@ -128,12 +129,12 @@ local en = {
 }
 
 local pt = {
-	GLOW_TITLE = "ForeverHub · Brilho dos objetos",
+	GLOW_TITLE = "ForeverUI · Brilho dos objetos",
 	GLOW_TAB_LOOK = "Aparência",
 	GLOW_SETTINGS = "Ajustes",
 	GLOW_LOOK_OF = "Aparência: %s",
 	GLOW_ALL = "Todos",
-	GLOW_FOOTER = "ForeverHub %s  ·  /fh glow debug · status · ignore",
+	GLOW_FOOTER = "ForeverUI %s  ·  /foui glow debug · status · ignore",
 	GLOW_OPEN = "Abrir a janela do brilho dos objetos",
 	GLOW_OPEN_TIP = "Efeitos, cores e tamanhos para cada tipo de objeto, com prévia em 3D.",
 	GLOW_SECTION_HINT = "Ilumina o objeto que você está prestes a usar (minério, ervas, objetos de missão, baús, a boia de pesca, corpos com saque), usando o alvo suave do próprio jogo.",
@@ -203,7 +204,7 @@ local pt = {
 	GLOW_IGNORED_COUNT = "Objetos ignorados: %d",
 	GLOW_IGNORED_TIP = "Objetos que nunca brilham, pelo nome. Shift+clique direito aqui esquece todos.",
 	GLOW_IGNORE_TARGET = "Ignorar o alvo",
-	GLOW_IGNORE_TARGET_TIP = "Ignora o objeto que está no alvo agora (todos com esse nome), ou volta a mostrá-lo. Também /fh glow ignore.",
+	GLOW_IGNORE_TARGET_TIP = "Ignora o objeto que está no alvo agora (todos com esse nome), ou volta a mostrá-lo. Também /foui glow ignore.",
 	GLOW_IGNORE_NONE = "nenhum objeto no alvo para ignorar: chegue perto dele antes.",
 	GLOW_IGNORED = "%s não vai mais brilhar.",
 	GLOW_UNIGNORED = "%s volta a brilhar.",
@@ -212,7 +213,7 @@ local pt = {
 	GLOW_ENABLE = "Iluminar objetos", GLOW_ENABLE_TIP = "Liga ou desliga o brilho. Os ajustes do próprio jogo voltam quando ele é desligado.",
 	GLOW_ONLY = "Só a luz", GLOW_ONLY_TIP = "Sem nome nem ícone nossos: a placa de nome do jogo fica como está.",
 	GLOW_OPT_DEBUG = "Mensagens de diagnóstico", GLOW_OPT_DEBUG_TIP = "Escreve no chat como cada objeto no alvo foi classificado, e por quê.",
-	GLOW_MODULE_OFF = "|cffff6060O módulo \"Brilho dos objetos\" está desligado nas opções do ForeverHub (página Interface).|r",
+	GLOW_MODULE_OFF = "|cffff6060O módulo \"Brilho dos objetos\" está desligado nas opções do ForeverUI (página Interface).|r",
 
 	GLOW_HEADER_HIDE = "Esconder a luz",
 	GLOW_HIDE_COMBAT = "Em combate", GLOW_HIDE_COMBAT_TIP = "Sem luz enquanto você está em combate.",

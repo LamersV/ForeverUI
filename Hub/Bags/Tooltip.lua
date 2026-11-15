@@ -3,7 +3,8 @@
 	Item counts across characters, and a taint-safe sell price line.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L, Data = ns.L, ns.BagData
 
 local Tooltip = ns:NewModule("BagTooltip")

@@ -4,13 +4,14 @@
 	a change shows on the map at once and the menu stays open.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local MapFilter = {}
 ns.MapFilter = MapFilter
 
-local TRACKING = "Interface\\AddOns\\ForeverMap\\Media\\Tracking\\"
+local TRACKING = ns.MEDIA .. "Tracking\\"
 
 local function Pins() ns.Pins:MarkDirty() end
 

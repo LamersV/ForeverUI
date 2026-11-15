@@ -7,7 +7,8 @@
 	changes. A sub-option is greyed out while the option it depends on is off.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local LEFT, COLUMN, INDENT = 16, 300, 28
@@ -420,37 +421,18 @@ local function LazyFrame(title, build)
 	return frame
 end
 
+-- Three pages under ForeverUI's root (Hub/Options.lua makes it, on its own login first):
+-- the map's general page, the world map and the minimap.
 ns:On("Login", function()
-	if not (Settings and Settings.RegisterCanvasLayoutCategory) then return end
-	category = Settings.RegisterCanvasLayoutCategory(LazyFrame(ns.title .. "  |cff888888" .. ns.version .. "|r",
-		BuildGeneral), ns.name)
+	local general = F.L.PAGE_MAP
+	category = F:AddSettingsPage(LazyFrame(ns.title .. "  |cff888888" .. ns.version .. "|r", BuildGeneral), general)
 	for _, info in ipairs({{"map", L.SECTION_MAP, BuildWorldMap}, {"minimap", L.SECTION_MINIMAP, BuildMinimap}}) do
-		local sub = Settings.RegisterCanvasLayoutSubcategory
-			and Settings.RegisterCanvasLayoutSubcategory(category, LazyFrame(info[2], info[3]), info[2])
-		pages[info[1]] = sub
+		pages[info[1]] = F:AddSettingsPage(LazyFrame(info[2], info[3]), info[2])
 	end
-	Settings.RegisterAddOnCategory(category)
 end)
 
--- Opens the options, on a page when given ("map" or "minimap").
--- The game's options window cannot be opened by an addon in combat: then it opens when the
--- fight is over.
-local waitingPage
+-- Opens the options, on a page when given ("map" or "minimap"). In combat the game's options
+-- window cannot open: it opens when the fight is over (the core waits).
 function ns:OpenSettings(page)
-	if InCombatLockdown() then
-		if waitingPage == nil then ns:Print(L.SETTINGS_COMBAT) end
-		waitingPage = page or false
-		return
-	end
-	local target = page and pages[page] or category
-	if target and Settings.OpenToCategory then
-		Settings.OpenToCategory(target:GetID())
-	end
+	F:OpenSettingsCategory(page and pages[page] or category)
 end
-
-ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-	if waitingPage == nil then return end
-	local page = waitingPage or nil
-	waitingPage = nil
-	ns:OpenSettings(page)
-end)

@@ -6,7 +6,8 @@
 	five times a second, writing the text only when it changes.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local format = string.format

@@ -6,7 +6,8 @@
 	ones this character knows are read at each flight master.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local Pins = ns.Pins

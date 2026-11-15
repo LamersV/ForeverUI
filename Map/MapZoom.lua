@@ -12,7 +12,8 @@
 	Off while OpenMap is loaded: it zooms and sizes the same window its own way.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local MapZoom = {}
@@ -171,7 +172,7 @@ local function CreateButtons()
 	local ownIcon = own:CreateTexture(nil, "ARTWORK")
 	ownIcon:SetPoint("CENTER")
 	ownIcon:SetSize(20, 20)
-	ownIcon:SetTexture("Interface\\AddOns\\ForeverMap\\Media\\icon")
+	ownIcon:SetTexture(ns.MEDIA .. "icon")
 	own.Icon = ownIcon
 	own:SetScript("OnClick", function() ns.OwnMap:Toggle() end)
 	own:SetScript("OnEnter", function(self)
@@ -191,7 +192,7 @@ local function CreateButtons()
 	local filterIcon = filter:CreateTexture(nil, "ARTWORK")
 	filterIcon:SetPoint("CENTER")
 	filterIcon:SetSize(20, 20)
-	filterIcon:SetTexture("Interface\\AddOns\\ForeverMap\\Media\\Minimap\\tracking")
+	filterIcon:SetTexture(ns.MEDIA .. "Minimap\\tracking")
 	filter:SetScript("OnClick", function(self) ns.MapFilter:Open(self) end)
 	Tip(filter, L.FILTER_TITLE, L.FILTER_TIP)
 	filter.filter = true
@@ -243,7 +244,7 @@ function MapZoom:RefreshButtons()
 	if buttons then UpdateButtons() end
 end
 
--- /fmap botoes: what is on the map window, to find a button the game made.
+-- /foui map botoes: what is on the map window, to find a button the game made.
 function MapZoom:DumpButtons()
 	if not map then return end
 	ns:Print(("pin button: %s"):format(pinButton and "found" or "not found"))

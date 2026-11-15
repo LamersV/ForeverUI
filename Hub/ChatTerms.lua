@@ -7,7 +7,8 @@
 	(GetRealZoneText), so they are in the game's language.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local ChatTerms = ns:NewModule("ChatTerms")

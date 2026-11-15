@@ -17,7 +17,8 @@
 	/reload and are shared by alts. Everything stops while the option is off.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 local Pins = ns.Pins
 local issecret = ns.issecret
@@ -370,7 +371,7 @@ end
 Pins:Register(Provider)
 
 
---[[ /fmap raros: what the game gives, to check the vignettes in this client ]]--
+--[[ /foui map raros: what the game gives, to check the vignettes in this client ]]--
 
 function Rares:Report(args)
 	if args and args:lower():match("^limpar") or args and args:lower():match("^clear") then

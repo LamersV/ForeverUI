@@ -10,7 +10,8 @@
 	A pin is looked at when the game hands it out, restyles it, or the map zooms.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 local GamePins = {}
 ns.GamePins = GamePins
@@ -31,7 +32,7 @@ local function QuestArt(pin)
 	return icon, ns.SuperTrackedQuest() == questID
 end
 
--- Towns and cities (ns.IsTownPOI, Core.lua; /fmap pinos todos shows the art of a pin).
+-- Towns and cities (ns.IsTownPOI, Core.lua; /foui map pinos todos shows the art of a pin).
 local function PoiArt(pin)
 	if ns.IsTownPOI(pin.poiInfo) then
 		return ICONS.capital, false

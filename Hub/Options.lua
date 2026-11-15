@@ -1,13 +1,14 @@
 --[[
-	Options: one page per context, listed under ForeverHub in the game's Options >
-	AddOns. The first page sums up the replaced addons and the shortcuts.
+	Options: one page per context, listed under ForeverUI in the game's Options >
+	AddOns. The first page is ForeverUI's root: the parts with their state and the shortcuts.
 
 	Each page is built the first time it is shown. Options that only take effect after
 	/reload show a bar with the Reload button at the bottom of every page once one of
 	them changes. A sub-option is greyed out while the option it depends on is off.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L, W = ns.L, ns.Widgets
 
 local Options = ns:NewModule("Options")
@@ -29,10 +30,7 @@ end
 
 local function OpenPage(key)
 	local page = key and pages[key]
-	local target = page and page.category or category
-	if target and Settings and Settings.OpenToCategory then
-		Settings.OpenToCategory(target:GetID())
-	end
+	F:OpenSettingsCategory(page and page.category or category)
 end
 
 
@@ -191,16 +189,12 @@ function Page:Button(label, width, onClick, opts)
 	return button
 end
 
--- The module's own switch at the top of its page, with the conflicting addon if any.
+-- The module's own switch at the top of its page.
 function Page:Module(key, label, desc, opts)
 	opts = opts or {}
 	opts.tip = desc
 	if opts.reload == nil then opts.reload = true end
 	local check = self:Option(label, ns.db.modules, key, opts)
-	local conflict = ns:GetConflict(key)
-	if conflict then
-		self:Note(L.CONFLICT_ACTIVE:format(conflict), true)
-	end
 	return check
 end
 
@@ -250,47 +244,39 @@ local function BuildGeneral(p)
 	local db = ns.db
 	p:Note(L.GEN_INTRO)
 
-	p:Header(L.GEN_REPLACED)
+	p:Header(L.GEN_MODULES)
+	-- {module key or nil, name, open}: the parts that turn off as a whole show their state
 	local modules = {
-		{"bags", L.MODULE_BAGS, "bags"},
-		{"mover", L.MODULE_MOVER, "windows"},
-		{"errors", L.MODULE_ERRORS, "windows"},
-		{"disenchant", L.SEC_DISENCHANT, "bags"},
-		{"sparkles", L.SECTION_SPARKLES, "interface"},
+		{"bags", L.MODULE_BAGS, function() OpenPage("bags") end},
+		{"mover", L.MODULE_MOVER, function() OpenPage("windows") end},
+		{"errors", L.MODULE_ERRORS, function() OpenPage("windows") end},
+		{"disenchant", L.SEC_DISENCHANT, function() OpenPage("bags") end},
+		{"sparkles", L.SECTION_SPARKLES, function() OpenPage("interface") end},
+		{nil, F.L.PAGE_MAP, function() F.Map:OpenSettings() end},
+		{nil, F.L.PAGE_GROUPS, function() F.Groups:OpenSettings() end},
 	}
 	local lines = {}
 	for _, info in ipairs(modules) do
 		local key = info[1]
-		-- name and state on one line, the replaced addons below in grey
 		local name = p.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		name:SetPoint("TOPLEFT", LEFT + 4, p.y - 2)
 		name:SetText(info[2])
-		local replaced = p.content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-		replaced:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
-		replaced:SetText(L.GEN_LINE:format(table.concat(ns.replaces[key] or {}, ", ")))
 		local status = p.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		status:SetPoint("TOPLEFT", 230, p.y - 2)
-		local open = W.CreateButton(p.content, L.GEN_OPEN, 70, function() OpenPage(info[3]) end)
+		local open = W.CreateButton(p.content, L.GEN_OPEN, 70, info[3])
 		open:SetPoint("TOPLEFT", 500, p.y + 2)
-		lines[#lines + 1] = function()
-			local conflict = ns:GetConflict(key)
-			if conflict then
-				status:SetText(L.GEN_CONFLICT:format(conflict))
-			elseif db.modules[key] == false then
-				status:SetText(L.GEN_OFF)
-			else
-				status:SetText(L.GEN_ON)
+		if key then
+			lines[#lines + 1] = function()
+				status:SetText(db.modules[key] == false and L.GEN_OFF or L.GEN_ON)
 			end
 		end
-		p:Space(36)
+		p:Space(28)
 	end
 	local function Refresh()
 		for _, line in ipairs(lines) do line() end
 	end
 	p.frame:HookScript("OnShow", Refresh)
 	Refresh()
-	p:Space(4)
-	p:Button(L.DISABLE_OLD, 220, function() ns:DisableReplacedAddons() end)
 
 	p:Header(L.GEN_SHORTCUTS)
 	p:Check(L.OPT_MINIMAP, function() return not db.minimap.hide end,
@@ -386,7 +372,6 @@ local function BuildMerchant(p)
 	p:Note(L.MERCHANT_SHIFT_HINT)
 
 	p:Header(L.SEC_LOOT)
-	p:Note(L.AUTOMATION_HINT)
 	local automation = ns.db.automation
 	local function Errors() ns.Automation:RefreshErrors() end
 	p:Option(L.OPT_FASTER_LOOT, automation, "fasterLoot")
@@ -742,17 +727,16 @@ local function LazyFrame(title, build)
 end
 
 function Options:OnLogin()
-	if not (Settings and Settings.RegisterCanvasLayoutCategory) then return end
-	local title = ns.color .. "Forever|rHub  |cff888888" .. ns.version .. "|r"
-	category = Settings.RegisterCanvasLayoutCategory(LazyFrame(title, BuildGeneral), ns.name)
+	-- the root of ForeverUI's options: the Map and Groups pages follow these (the core publishes
+	-- them all to Options > AddOns once every part added its own, Core/Finish.lua)
+	local title = F.title .. "  |cff888888" .. F.version .. "|r"
+	category = F:SetSettingsRoot(LazyFrame(title, BuildGeneral), F.name)
+	if not category then return end
 	for _, info in ipairs(PAGES) do
 		local name = L[info[2]]
 		local frame = LazyFrame(name, info[3])
-		local sub = Settings.RegisterCanvasLayoutSubcategory
-			and Settings.RegisterCanvasLayoutSubcategory(category, frame, name)
-		pages[info[1]] = {category = sub, frame = frame}
+		pages[info[1]] = {category = F:AddSettingsPage(frame, name), frame = frame}
 	end
-	Settings.RegisterAddOnCategory(category)
 end
 
 -- Opens the options, on a page when given ("bags", "chat"...).

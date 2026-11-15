@@ -1,5 +1,6 @@
 -- Generated from MapUtils (D4KiR, all rights reserved) for personal use. Do not distribute.
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 if GetLocale() ~= "ptBR" then return end
 ns.names = {
 	["Aerie Peak"] = "Ninho da Águia",

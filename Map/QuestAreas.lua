@@ -14,7 +14,8 @@
 	game (archaeology, bonus objective, button fills: dark shapes with no soft edge).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 local QuestAreas = {}
 ns.QuestAreas = QuestAreas

@@ -7,7 +7,8 @@
 	them; otherwise the usual ranges of the original zones below.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 local ZoneLevels = {}
 ns.ZoneLevels = ZoneLevels

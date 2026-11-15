@@ -1,5 +1,6 @@
 -- Generated from MapUtils (D4KiR, all rights reserved) for personal use. Do not distribute.
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 ns.dungeons = {
 	[1413] = {
 		{n = "Wailing Caverns", x = 0.46, y = 0.364, min = 17, max = 24},

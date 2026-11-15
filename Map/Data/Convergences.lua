@@ -10,7 +10,8 @@
 	replaces the own ones within 40 yards). coord = x * 100000000 + y * 10000 (ten-thousandths).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 ns.convergences = {
 	[1411] = {e = {45121575}, we = {45101570}},

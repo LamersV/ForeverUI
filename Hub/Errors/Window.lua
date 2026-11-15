@@ -3,7 +3,8 @@
 	The window is only built the first time it is opened.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 local W = ns.Widgets
 local Errors = ns.Errors
@@ -345,6 +346,6 @@ function Window:OnLogin()
 	if not Errors:IsActive() then return end
 	local count = Errors:CountSession()
 	if count > 0 and ns.db.errors.chat then
-		ns:Print(ns:Plural("ERRORS_COUNT", count) .. " - |cffffd200/fh errors|r")
+		ns:Print(ns:Plural("ERRORS_COUNT", count) .. " - |cffffd200/foui errors|r")
 	end
 end

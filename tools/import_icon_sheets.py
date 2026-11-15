@@ -7,7 +7,7 @@ shrunk with area averaging. Plain Python, no Pillow needed.
     python tools/import_icon_sheets.py temp
 
 reads temp/<sheet>.png for every sheet in SHEETS and writes each icon to its path
-(relative to this addon's folder; the other addons' icons go to their own folders).
+(relative to ForeverUI's Map folder; the Hub's and Groups' icons go to their own folders).
 """
 
 import os
@@ -35,8 +35,8 @@ UI_A = folder("Media/Tracking", [
     "transmog", "lowquest", "poi", "target"])
 UI_B = [
     "Media/Tracking/focus", "Media/Tracking/questpoi", "Media/Minimap/tracking", "Media/Minimap/calendar",
-    "Media/Minimap/addons", "../!ForeverHub/Media/icon", "Media/icon", "../ForeverGroups/Media/icon",
-    "../!ForeverHub/Media/bug", "Media/Pins/player_arrow",
+    "Media/Minimap/addons", "../Hub/Media/icon", "Media/icon", "../Groups/Media/icon",
+    "../Hub/Media/bug", "Media/Pins/player_arrow",
 ] + [None] * 6
 # map markers (Markers.lua keeps them by number: the order is fixed)
 UI_C = folder("Media/Markers", [
@@ -237,7 +237,7 @@ def write_tga(path, size, pixels):
 
 def main():
     source = sys.argv[1] if len(sys.argv) > 1 else "temp"
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Map")  # the Map part of ForeverUI
     only = sys.argv[2:]  # sheet files to import (default: all)
     for file, cols, rows, names in SHEETS:
         if only and file not in only:

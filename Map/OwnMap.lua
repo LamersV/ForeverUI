@@ -1,7 +1,7 @@
 --[[
 	ForeverMap: our own map, drawn over the game's.
 
-	On and off by the option "ownMap", the button by the zoom buttons or /fmap mapa. The
+	On and off by the option "ownMap", the button by the zoom buttons or /foui map mapa. The
 	game's window stays as it is (title, navigation bar, quest log, its buttons, which map is
 	shown); only the map inside is ours: the game's canvas is hidden and ours shows in its
 	place, built from the same art the game uses (the map's art layer, the explored areas,
@@ -18,7 +18,8 @@
 	and the fog of war of the maps that have it.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local OwnMap = {}
@@ -661,7 +662,7 @@ function Waypoint:Collect(id, _, add)
 		x, y = rect[1] + wx * (rect[2] - rect[1]), rect[3] + wy * (rect[4] - rect[3])
 	end
 	add({x = x, y = y, wmap = wmap, wx = wx, wy = wy, level = 6,
-		icon = ns.PickIcon("Interface\\AddOns\\ForeverMap\\Media\\Tracking\\focus", "Waypoint-MapPin-Tracked")})
+		icon = ns.PickIcon(ns.MEDIA .. "Tracking\\focus", "Waypoint-MapPin-Tracked")})
 end
 
 function Waypoint:Tooltip(_, list)

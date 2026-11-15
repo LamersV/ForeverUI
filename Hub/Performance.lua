@@ -10,7 +10,8 @@
 	share of the frame it takes and the heaviest addons.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Performance = ns:NewModule("Performance")

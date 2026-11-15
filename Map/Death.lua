@@ -14,7 +14,8 @@
 	game's canvas, and on the minimap, not over the game's map.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local Pins = ns.Pins

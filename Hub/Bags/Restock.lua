@@ -6,10 +6,11 @@
 	  - each row: the item, how many to keep (Enter applies, 0 removes), how many the bags
 	    hold now, and a button to remove it;
 	  - at the bottom: the automatic restock on or off, and "Buy now" at a merchant.
-	/fh restock opens it; /fh restock [item] [amount] still works.
+	/foui restock opens it; /foui restock [item] [amount] still works.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 local W = ns.Widgets
 

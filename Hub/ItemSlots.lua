@@ -4,7 +4,8 @@
 	durability at the bottom).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local ItemSlots = ns:NewModule("ItemSlots")
 

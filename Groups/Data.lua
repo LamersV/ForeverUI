@@ -10,7 +10,8 @@
 	members are only read when the "hide groups with class" filter is on.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 local L
 
 local Data = {}

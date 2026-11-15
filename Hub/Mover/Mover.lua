@@ -5,7 +5,8 @@
 	manager (and anything else) repositioning a window, with no polling.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Mover = ns:NewModule("Mover")
@@ -179,7 +180,7 @@ local function OnHide(frame)
 	end
 end
 
-local OnSetPoint = ns:Track("mover:setpoint", function(frame) -- /fh mem
+local OnSetPoint = ns:Track("mover:setpoint", function(frame) -- /foui mem
 	local data = registry[frame]
 	if not data.applying and moving ~= frame then
 		Apply(frame)

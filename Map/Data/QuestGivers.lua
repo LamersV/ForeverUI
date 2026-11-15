@@ -1,5 +1,6 @@
 -- Generated from MapUtils (D4KiR, all rights reserved) for personal use. Do not distribute.
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 -- Wrapped in a function: the tables only exist once quest givers are first shown,
 -- so the memory is not spent when the option is off.
 function ns.LoadQuestData()

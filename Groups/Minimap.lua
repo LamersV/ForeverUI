@@ -4,7 +4,8 @@
 	Shows the number of unread whispers in the log.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 
 local button
 

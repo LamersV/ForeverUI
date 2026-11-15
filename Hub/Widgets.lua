@@ -2,7 +2,8 @@
 	Small UI building blocks shared by the windows and the options panel.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local Widgets = {}
 ns.Widgets = Widgets
 

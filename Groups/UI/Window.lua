@@ -7,7 +7,8 @@
 	(create a listing, browse, who list). Built on first open.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 local L
 
 local WIDTH, HEIGHT = 1000, 600

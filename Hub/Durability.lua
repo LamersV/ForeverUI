@@ -5,7 +5,8 @@
 	in the tooltip of the bag window's money and in the warning.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Durability = ns:NewModule("Durability")

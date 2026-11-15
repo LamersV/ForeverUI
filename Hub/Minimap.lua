@@ -4,7 +4,8 @@
 	errors of this session.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local MinimapButton = ns:NewModule("MinimapButton")
 local button, settings
@@ -41,7 +42,7 @@ end
 -- A painted beetle: the button opens the error ("bug") viewer. Its art keeps a thin
 -- margin of its own, so it is not cropped like a game icon (paintedIcon tells ForeverMap's
 -- square minimap the same).
-local ICON = "Interface\\AddOns\\!ForeverHub\\Media\\bug"
+local ICON = F.media .. "Hub\\Media\\bug"
 
 local function Create()
 	button = CreateFrame("Button", "ForeverHubMinimapButton", Minimap)
@@ -75,12 +76,12 @@ local function Create()
 	button.Count = count
 
 	button:SetScript("OnClick", function(self, mouse)
-		ForeverHub_OnCompartmentClick(nil, mouse)
+		ForeverUI_OnCompartmentClick(nil, mouse)
 	end)
 	button:SetScript("OnEnter", function(self)
-		ForeverHub_OnCompartmentEnter(nil, self)
+		ForeverUI_OnCompartmentEnter(nil, self)
 	end)
-	button:SetScript("OnLeave", ForeverHub_OnCompartmentLeave)
+	button:SetScript("OnLeave", ForeverUI_OnCompartmentLeave)
 	button:SetScript("OnDragStart", function(self)
 		self:LockHighlight()
 		self:SetScript("OnUpdate", OnDragUpdate)

@@ -19,7 +19,8 @@
 	Each one stays off while Leatrix Plus has the same option on.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Automation = ns:NewModule("Automation")
@@ -95,7 +96,7 @@ end
 local lastLoot = 0
 
 local function OnLootReady()
-	local faster = settings.fasterLoot and not ns:LeatrixHas("FasterLooting")
+	local faster = settings.fasterLoot
 	if not (faster or settings.lootLimit) then return end -- (no tooltip reading for nothing)
 	local blocked = CheckLimits()
 	if not faster then return end
@@ -117,7 +118,7 @@ end
 --[[ Resurrection ]]--
 
 local function OnResurrectRequest(_, caster)
-	if not settings.autoRes or ns:LeatrixHas("AutoAcceptRes") then return end
+	if not settings.autoRes then return end
 	if select(8, GetInstanceInfo()) == ZULGURUB then return end
 	if caster and not issecretvalue(caster) then
 		local ok, inCombat = pcall(UnitAffectingCombat, caster)
@@ -148,7 +149,7 @@ end
 local hiding = false
 
 function Automation:RefreshErrors()
-	local hide = settings.hideErrors and not ns:LeatrixHas("HideErrorMessages")
+	local hide = settings.hideErrors
 	if hide == hiding or not UIErrorsFrame then return end
 	hiding = hide
 	if hide then

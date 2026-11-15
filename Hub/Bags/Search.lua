@@ -9,7 +9,8 @@
 	A leading ! negates a term. All terms must match.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local Search = {}
 ns.Search = Search
 

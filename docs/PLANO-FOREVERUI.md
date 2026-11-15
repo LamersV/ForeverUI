@@ -1,0 +1,168 @@
+# Plano: ForeverUI (addon único)
+
+Data: 15/11/2026. Base: [LEVANTAMENTO-NOVA-UI.md](LEVANTAMENTO-NOVA-UI.md).
+
+## 1. Decisões consolidadas
+
+| # | Decisão |
+|---|---|
+| D1 | Feito **em fases**. A UI completa (quadros de unidade, barras de ação) fica para o fim, como fase opcional |
+| D2 | Visual de painéis modernos da Blizzard: fundo escuro, filete dourado fino, atlases do cliente e **ciano #4FC3F7** como destaque da marca |
+| D3 | **Um addon só.** O ForeverHub, o ForeverMap e o ForeverGroups viram módulos do ForeverUI |
+| D4 | Edit Mode para os elementos de HUD; mover próprio para as janelas |
+| D8 | Comando **`/foui`** |
+| — | **Nada de menu radial** |
+| — | **Toda funcionalidade existente é mantida**, adaptada ao novo visual e evoluída. Nada some sem decisão explícita |
+| — | **Bagnon, BlizzMove, BugSack, Leatrix e afins serão removidos e não são considerados.** Cai toda a lógica de convivência com eles: `IsModuleActive` por addon original, `/fh disableold` e o aviso `CONFLICTS` |
+| — | O FlareUI é só referência; código adaptado dele leva o aviso MIT no cabeçalho do arquivo |
+
+## 2. Arquitetura
+
+### 2.1 Identidade do addon
+
+- **Pasta `!ForeverUI`, título "ForeverUI".** O `!` mantém o carregamento antes de todos os outros addons, o que o capturador de erros exige. É o mesmo motivo do `!ForeverHub` hoje.
+- **SavedVariables:**
+  - `ForeverUIDB` (conta): opções, perfis, dados de todos os personagens (bolsas, banco, ouro, correio) e erros.
+  - `ForeverUICharDB` (por personagem, arquivo gerido pelo próprio jogo): voos conhecidos (vem do Map), mensagens do Groups e o estado da migração do personagem.
+- **Identidade de personagem por GUID.** Hoje o Hub usa o primeiro nome mais o reino (`!ForeverHub/Bags/Data.lua:579`, `Gold.lua:98`), mas no Forever `UnitName` devolve só o primeiro nome (há sobrenomes). Dois personagens com o mesmo primeiro nome no mesmo reino se misturam. O nome completo fica guardado só para exibição.
+- **Globais:** só o indispensável, ou seja, as funções do compartimento, os nomes de atalho de teclado e os nomes de frames que o jogo exige (`UISpecialFrames`, botões seguros). **O namespace não é exposto** (hoje `ForeverHub = ns`).
+
+### 2.2 Estrutura de pastas
+
+```
+!ForeverUI/
+  !ForeverUI.toc
+  Core/        Boot, LoadCheck, Events, Messages, Timers, Combat, Modules, Errors (1º arquivo),
+               Locale, Secret, Character, Data, Migrations, Commands, Perf, Compat
+  Locales/     enUS.lua (base), ptBR.lua
+  Theme/       Tokens, Fonts, Media, Skin (fase 1)
+  Widgets/     Window, Button, Check, Slider, Dropdown, Color, Input, List, Tabs, Tooltip, Dialog (fase 1)
+  Settings/    Registry, Panel, Search, Preview, Pages/ (fase 2)
+  Launcher/    MinimapButton, Compartment, Bindings (fase 2)
+  Layout/      EditMode (LibEditMode), Mover
+  Modules/     organizados por função, não por origem:
+               Bags, Merchant, Chat, Tooltips, Glow, Quests, Mail, Professions, Info (XP, durabilidade,
+               desempenho, ouro), Automation, Reminders, CVars, Errors (janela),
+               WorldMap, Minimap, Pins, Groups ...
+  Data/        tabelas do Map (missões, serviços, cemitérios, masmorras...)
+  Media/       .tga próprios
+  Libs/        LibStub, LibEditMode (original, sem modificação)
+  tools/       luacheck, geradores de mídia (Python)
+  docs/
+```
+
+**Regra de tamanho:** nenhum arquivo acima de cerca de 800 linhas, por causa dos limites do Lua 5.1 (200 locais, 60 upvalues por função) e por legibilidade. Hoje o maior arquivo seu é o `Minimap.lua` do Map, com 1686 linhas, que será dividido.
+
+### 2.3 Colisões medidas entre os três
+
+| O quê | Colisões | Tratamento |
+|---|---|---|
+| Campos de `ns` | `db`, `L`, `Print`, `Defer`, `RegisterEvent`, `defaults`, `name`, `version`, `Widgets`, `On`, `Fire`, `OpenSettings`, `char`, `title` | Todos são infraestrutura e serão substituídos pelo núcleo. **Nenhuma colisão em módulos de funcionalidade** |
+| Chaves de tradução (891 no total) | 6: `GEN_INTRO`, `RELOAD`, `RELOAD_NEEDED`, `RELOAD_TIP` (Hub e Map), `CLEAR`, `SEARCH` (Hub e Groups) | Unificar quando o sentido é o mesmo; `GEN_INTRO` ganha prefixo por página |
+| `ns:Defer` | Mesmo nome, três comportamentos | Dois nomes distintos: `ns:NextFrame(key, fn)` (o do Hub) e `ns:After(key, delay, fn)` (o do Map e do Groups) |
+| Comandos | `/fh`, `/fmap`, `/fg`, `/way` | `/foui <subcomando>` e `/way` (ver a decisão C3) |
+| Botões do minimapa | Hub e Groups, adotados pelo Map por nome global | Na fase 0 continuam como estão, falando pela API interna; na fase 2 viram um lançador único |
+
+### 2.4 Migração dos dados salvos
+
+O arquivo de dados salvos tem o nome da pasta do addon. Uma pasta nova não enxerga `!ForeverHub.lua` (104 KB), `ForeverMap.lua` (18 KB), `ForeverGroups.lua` nem os arquivos por personagem dos seis personagens.
+
+**Solução: pastas-ponte.**
+1. As pastas `!ForeverHub`, `ForeverMap` e `ForeverGroups` em `AddOns` passam a conter **só um TOC** com `## LoadOnDemand: 1` e as mesmas linhas `SavedVariables` e `SavedVariablesPerCharacter` de antes. Não têm nenhum código. O código antigo vai para o histórico do novo repositório (ver C1 e C2).
+2. No `ADDON_LOADED` do ForeverUI, se a migração daquela fonte ainda não foi feita, ele chama `C_AddOns.LoadAddOn("<ponte>")`. O jogo carrega o arquivo antigo, e o ForeverUI lê `ForeverHubDB`, `ForeverMapDB` e `ForeverGroupsDB`, converte e grava em `ForeverUIDB` com a marca `migrated.<fonte> = <versão>`.
+3. **Os dados por personagem** (`ForeverMapCharDB`, `ForeverGroupsCharDB`) migram no primeiro login de cada personagem e são marcados em `ForeverUICharDB`.
+4. **As tabelas antigas nunca são alteradas**, então os arquivos antigos ficam intactos como cópia de segurança.
+5. **Personagens indexados por nome** nos dados do Hub ficam guardados como estão até aquele personagem logar. Aí passam para a chave GUID.
+6. `/foui migrate` mostra o que já foi migrado e quais personagens ainda faltam logar. Depois que todos logarem uma vez, as pontes podem ser apagadas.
+
+### 2.5 Ciclo de vida dos módulos
+
+O ponto de partida é o modelo do Hub (o mais maduro dos três), com estas regras:
+- `ns:NewModule(name)` e início na **ordem do TOC**.
+- `OnInitialize` roda no `ADDON_LOADED`, depois de mesclar os padrões e migrar.
+- `OnLogin` roda no `PLAYER_LOGIN`.
+- `OnEnable`/`OnDisable` são opcionais, para módulos que conseguem ligar e desligar sem recarregar; os outros marcam `reload = true`.
+- Cada chamada é isolada com `xpcall`, e um módulo com erro não derruba os outros. Isso corrige de graça o despachante do Groups, que hoje não isola erros.
+- `db.modules[name]` liga ou desliga cada módulo, de um jeito só para todos (hoje o Hub tem 5 interruptores de módulo e o resto são booleanos soltos).
+
+## 3. Fase 0: Fundação (detalhada)
+
+**Objetivo:** um addon só com **as mesmas funções e o mesmo visual de hoje**, sobre um núcleo único e limpo. Nenhuma mudança visual nesta fase. Assim, qualquer problema que aparecer vem da fusão e não do redesenho.
+
+| Passo | Entrega | Detalhes |
+|---|---|---|
+| **0.1 Inventário** | `docs/FUNCIONALIDADES.md` | Checklist de **cada** função dos três addons (README + código): origem, comando ou opção, como testar no jogo e estado (mantida, adaptada, evoluída). É o contrato do "nada se perde" e o roteiro de teste de todas as fases |
+| **0.2 Linha de base** | Números de antes | No jogo, com os três addons atuais: memória (`/fh mem`), CPU via `C_AddOnProfiler` (macro abaixo), tempo de login e tamanho dos dados salvos. Serve para provar que o ForeverUI não ficou mais pesado |
+| **0.3 Repositório e esqueleto** | Pasta `!ForeverUI`, TOC, `.luacheckrc` unificado, `.gitignore`, `tools/` | Histórico dos três preservado (C2). luacheck rodando com zero avisos desde o primeiro commit |
+| **0.4 Núcleo** | `Core/*` | Ver tabela 3.1 |
+| **0.5 Dados e migração** | `Core/Data`, `Core/Migrations`, `Core/Character` | Padrões, migrações versionadas (o esquema do Map, `ForeverMap/Core.lua:193-211`, como base), pontes, chave GUID e um formato de posição único `{point, relPoint, x, y, scale?, w?, h?}` |
+| **0.6 Portar o Hub** | `Modules/*` | Trocar a infraestrutura pelo núcleo; tirar a convivência com Bagnon e afins (`IsModuleActive` por addon, `disableold`, `CONFLICTS`); passar os subcomandos para `/foui` |
+| **0.7 Portar o Map** | `Modules/WorldMap`, `Minimap`, `Pins`..., `Data/` | Trocar `_G.ForeverHub:IsModuleActive("mover")` (`ForeverMap/MapFrame.lua:17-20`), `_G.ForeverHub.Chat:OpenCopy` e a adoção dos botões por nome global por chamadas internas; dividir o `Minimap.lua` de 1686 linhas |
+| **0.8 Portar o Groups** | `Modules/Groups` | Trocar o barramento e o `Defer`; manter o atalho de teclado (`Bindings.xml`) |
+| **0.9 Opções provisórias** | Uma categoria raiz "ForeverUI" em Opções > AddOns com as páginas atuais como subcategorias | As páginas atuais continuam até a fase 2 |
+| **0.10 Pontes e troca** | Pastas-ponte e as originais arquivadas | Ver C1 |
+| **0.11 Verificação** | Checklist da 0.1 completo no jogo, luacheck limpo, números da 0.2 comparados | Critério de pronto abaixo |
+
+### 3.1 Serviços do núcleo: de onde vem cada um
+
+| Serviço | Base | Evolução |
+|---|---|---|
+| Eventos | Hub (`!ForeverHub/Core.lua:17-81`, isolamento por handler) | Ignorar em silêncio eventos que o cliente não tem (como o Map faz, `ForeverMap/Core.lua:33-52`) |
+| Mensagens internas | Map/Groups `On`/`Fire` | Com isolamento de erro |
+| Fila fora de combate | Hub `RunOutOfCombat` (`!ForeverHub/Core.lua:129-144`) | Uma fila só para todo o addon |
+| Tempo | Hub `Defer` → `NextFrame`; Map/Groups → `After` | Nomes distintos, sem ambiguidade |
+| Erros | Hub `Errors/Grabber.lua`, como **primeiro arquivo do TOC** | Sem mudança de comportamento |
+| Tradução | Os três | Metatabela com **fallback para o inglês** (hoje uma chave ausente vira `nil`); corrigir o texto em português dentro da tabela inglesa do Glow (`Glow/Locale.lua:9-10`); os 21 textos de ajuda de comando passam para o `L` |
+| Valores secretos | `ns.issecret` (Map), `ns.Readable` (Groups), testes soltos (Hub) | Uma função só, `ns.Readable(v)`, e `ns.IsSecret(v)` |
+| Personagem | — | GUID, nome completo, reino, classe, facção |
+| Checagem de carga | Ideia do FlareUI (`LoadCheck.lua`) | Avisa se um `/reload` pegou uma atualização pela metade |
+| Comandos | Hub `RegisterCommand` | `/foui` com ajuda traduzida e subcomandos dos três |
+| Medição | Hub `/fh mem` | Mais `/foui perf` com `C_AddOnProfiler` (picos, média, combate e fora de combate) |
+| Recarregar | — | Botão seguro com `/reload` (R1 do levantamento); necessário já na 0.9 |
+| `Print` | Os três | Um prefixo só: `ForeverUI:` com "Forever" em ciano |
+
+### 3.2 Macro para a linha de base (passo 0.2)
+
+```
+/run local m=Enum.AddOnProfilerMetric for _,a in ipairs({"!ForeverHub","ForeverMap","ForeverGroups"}) do print(a, ("média %.3f ms  pico %.1f ms"):format(C_AddOnProfiler.GetAddOnMetric(a,m.RecentAverageTime), C_AddOnProfiler.GetAddOnMetric(a,m.PeakTime))) end
+```
+
+Rodar em três situações: parado numa cidade, em combate e com o mapa aberto. Os nomes exatos das métricas precisam ser confirmados no jogo; o FlareUI usa `Enum.AddOnProfilerMetric` (`FlareUI/Perf.lua:26-27`).
+
+### 3.3 Critério de pronto da fase 0
+
+1. Todas as linhas do `FUNCIONALIDADES.md` testadas no jogo e funcionando como antes.
+2. Dados migrados nos seis personagens, sem perda: bolsas e banco dos outros personagens, ouro, posições, opções, voos, mensagens do Groups.
+3. Zero erros no capturador durante uma sessão normal (cidade, combate, masmorra, mapa, bolsas, banco, correio, vendedor, procurar grupo).
+4. Zero avisos de "AddOn bloqueado" em combate.
+5. Memória e CPU iguais ou menores que a soma dos três da linha de base.
+6. luacheck com zero avisos.
+
+## 4. Fases seguintes (resumo)
+
+| Fase | Entrega | Observação |
+|---|---|---|
+| **1. Sistema de design** | Tokens (cores, fontes, espaçamentos, bordas, sons), arte própria, biblioteca de widgets **completa** (incluindo número livre, cor e texto, que faltam no FlareUI), página de amostras | Nenhuma janela migrada ainda, só a fundação visual |
+| **2. Configurações e lançador** | Janela própria de opções (declarativa, com busca, prévia sem gravar, recarregar inteligente, reset por seção), página-ponte em Opções > AddOns, **um** botão de minimapa e **uma** entrada no compartimento, atalho de teclado e perfis com exportar e importar | Unifica as três páginas de opções e os três lançadores |
+| **3. Janelas** | Bolsas, banco, erros, reabastecer, copiar chat, Brilho, guia e lista de compras de profissões, janela do Groups e painéis do mapa no novo visual | Cada janela passa pelo checklist antes e depois |
+| **4. Interface da Blizzard** | Dicas, chat (o ChatSkin atual evoluído), minimapa (pele do Map mais botões do Hub e do Groups unificados), mapa-múndi, menus | Medir taint em combate e em instância |
+| **5. Expansão (opcional)** | XP e status, barras de ação, quadros de unidade, conforme decidir | **Sem menu radial** |
+
+## 5. Riscos específicos da fusão
+
+| Risco | Mitigação |
+|---|---|
+| **Perder dados na migração** | Pontes de só leitura; tabelas antigas intocadas; marca por fonte e por personagem; `/foui migrate` para conferir |
+| **Regressão escondida** ao mexer em 33 mil linhas de uma vez | A fase 0 não muda o visual; checklist da 0.1; portar um addon por vez (Hub → Map → Groups), com teste no jogo entre cada um |
+| **Ordem de carga** (o Map dependia do Hub carregar antes) | Ordem explícita no TOC; o núcleo antes de tudo; `OnLogin` para o que depende de outros módulos |
+| **Custo de carga** com tudo sempre carregado (os dados do Map têm 676 KB) | Aceitável, porque você usa os três. Se a linha de base mostrar peso, os dados do mapa podem carregar só quando o mapa abrir pela primeira vez |
+| **Teste só no jogo** (eu não consigo rodar o cliente) | Commits pequenos, luacheck a cada passo e roteiro de teste claro para você executar |
+
+## 6. Pontos a confirmar antes de começar
+
+| # | Ponto | Proposta |
+|---|---|---|
+| **C1** | O que fazer com as pastas atuais em `AddOns` | Mover as três para fora do jogo (por exemplo `_forever_\_arquivo\`, com o `.git` junto) e criar no lugar as pastas-ponte só com o TOC. Nada é apagado |
+| **C2** | Histórico do git | Novo repositório `!ForeverUI` com o histórico dos três trazido por `git subtree` (cada um na sua pasta de módulo), para o `git log` e o `blame` continuarem funcionando |
+| **C3** | Comandos antigos | Só `/foui` e `/way`. Os antigos (`/fh`, `/fmap`, `/fg`) saem; o atalho de teclado do Groups continua |
+| **C4** | `tools/lint.ps1` aparece apagado nos três repositórios, sem commit | Se foi de propósito, uso o `luacheck.exe` direto; se não, restauro uma versão única no ForeverUI |

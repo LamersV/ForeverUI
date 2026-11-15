@@ -8,7 +8,8 @@
 	the game gives addons), loaded before Chat.lua's: the item icon and level are still added.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local ChatLoot = ns:NewModule("ChatLoot")
 
@@ -109,7 +110,7 @@ function ChatLoot:OnLogin()
 	Build()
 	local addFilter = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
 	if not addFilter then return end
-	local tracked = ns:Track("chat:loot", Filter) -- /fh mem
+	local tracked = ns:Track("chat:loot", Filter) -- /foui mem
 	addFilter("CHAT_MSG_LOOT", tracked)
 	addFilter("CHAT_MSG_MONEY", tracked)
 end

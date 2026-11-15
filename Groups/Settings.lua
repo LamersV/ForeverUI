@@ -3,7 +3,8 @@
 	Controls are built the first time the page is shown.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 local L, W
 
 local category
@@ -158,12 +159,12 @@ local function Build(page)
 	content:SetHeight(-y)
 end
 
+-- In combat the game's options window cannot open: it opens when the fight is over (the core waits).
 function ns:OpenSettings()
-	if category and Settings and Settings.OpenToCategory then
-		Settings.OpenToCategory(category:GetID())
-	end
+	F:OpenSettingsCategory(category)
 end
 
+-- A page under ForeverUI's root (Hub/Options.lua makes it, on its own login first).
 ns:On("Login", function()
 	local page = CreateFrame("Frame")
 	page:Hide()
@@ -171,8 +172,5 @@ ns:On("Login", function()
 		self:SetScript("OnShow", nil)
 		Build(self)
 	end)
-	if Settings and Settings.RegisterCanvasLayoutCategory then
-		category = Settings.RegisterCanvasLayoutCategory(page, ns.name)
-		Settings.RegisterAddOnCategory(category)
-	end
+	category = F:AddSettingsPage(page, F.L.PAGE_GROUPS)
 end)

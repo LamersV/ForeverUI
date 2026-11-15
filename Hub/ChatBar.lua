@@ -8,7 +8,8 @@
 	where they can be used (party when in a group...).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local ChatBar = ns:NewModule("ChatBar")

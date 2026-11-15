@@ -10,7 +10,8 @@
 	its OnShow/OnHide (which talk to the server) keep running normally.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local Bags, Data = ns.Bags, ns.BagData
 
 local Hooks = ns:NewModule("BagHooks")

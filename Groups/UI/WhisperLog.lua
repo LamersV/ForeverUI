@@ -7,7 +7,8 @@
 	never combined with other text.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 local L, W, Data
 local Readable = ns.Readable
 

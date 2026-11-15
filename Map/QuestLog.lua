@@ -17,7 +17,8 @@
 	map's pins are not affected (see MapZoom.lua for why that matters in combat).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local QuestLog = {}

@@ -16,7 +16,8 @@
 	merchant that sells one of them opens, the missing amount is bought.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Merchant = ns:NewModule("Merchant")
@@ -234,7 +235,7 @@ function Merchant:RestockNow()
 	return Restock(0, true)
 end
 
--- /fh restock [item] [amount]
+-- /foui restock [item] [amount]
 local function RestockCommand(rest)
 	-- no arguments: the window
 	if rest == "" and ns.Restock then
@@ -278,7 +279,7 @@ end
 
 -- Returns the money to keep for the repair (see Restock).
 local function Repair()
-	if not ns.db.merchant.autoRepair or ns:LeatrixHas("AutoRepairGear") then return 0 end
+	if not ns.db.merchant.autoRepair then return 0 end
 	if not Merchant.atMerchant or not (CanMerchantRepair and CanMerchantRepair()) then return 0 end
 	local cost, needed = GetRepairAllCost()
 	if not needed or not cost or cost <= 0 then return 0 end
@@ -311,7 +312,7 @@ local function OnMerchantShow()
 	local function AfterSale()
 		Restock(Repair())
 	end
-	if ns.db.merchant.autoSell and not ns:LeatrixHas("AutoSellJunk") then
+	if ns.db.merchant.autoSell then
 		Merchant:SellJunk(true, AfterSale)
 	else
 		AfterSale()
@@ -342,5 +343,5 @@ function Merchant:OnLogin()
 	ns:RegisterEvent("MERCHANT_CLOSED", function() SetAtMerchant(false) end)
 
 	ns:RegisterCommand("junk", function() Merchant:SellJunk() end, "Sell junk (at a merchant)")
-	ns:RegisterCommand("restock", RestockCommand, "Items to keep stocked: the window, or /fh restock [item link] [amount]")
+	ns:RegisterCommand("restock", RestockCommand, "Items to keep stocked: the window, or /foui restock [item link] [amount]")
 end

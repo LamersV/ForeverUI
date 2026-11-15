@@ -1,8 +1,10 @@
 --[[
-	ForeverGroups: core
+	ForeverUI - Groups (what was ForeverGroups): saved settings and the helpers every file
+	of the group finder shares.
 
-	One event frame for the whole addon, a tiny message bus between the files,
-	the saved settings and the helpers every file shares.
+	Events, messages (ns:On/Fire) and deferred calls (ns:Defer(key, func, delay)) are the
+	core's (Core/Core.lua), kept apart for this domain; each handler runs on its own, so one
+	error no longer stops the others.
 
 	Secret values: in dungeons, raids and encounters most search-result and chat
 	fields come back "secret". They can be shown (SetText) but never compared,
@@ -10,13 +12,13 @@
 	every filter and sort fails open instead of erroring.
 --]]
 
-local ADDON, ns = ...
+local ADDON, F = ...
+local ns = F:NewDomain("Groups", {defer = "timer"})
 
 ns.name = "ForeverGroups"
 ns.title = "|cff4fc3f7Forever|rGroups"
-ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
--- our painted icon (a dungeon portal); ForeverMap's tools\import_icon_sheets.py makes it
-ns.icon = "Interface\\AddOns\\ForeverGroups\\Media\\icon"
+-- our painted icon (a dungeon portal); tools\import_icon_sheets.py makes it
+ns.icon = F.media .. "Groups\\Media\\icon"
 
 
 --[[ Secret values ]]--
@@ -29,47 +31,6 @@ function ns.Readable(value, fallback)
 		return fallback
 	end
 	return value
-end
-
-
---[[ Game events ]]--
-
-local frame = CreateFrame("Frame")
-local handlers = {}
-
-frame:SetScript("OnEvent", function(_, event, ...)
-	local list = handlers[event]
-	for i = 1, #list do
-		list[i](event, ...)
-	end
-end)
-
-function ns:RegisterEvent(event, func)
-	local list = handlers[event]
-	if not list then
-		list = {}
-		handlers[event] = list
-		frame:RegisterEvent(event)
-	end
-	list[#list + 1] = func
-end
-
-
---[[ Messages between files ]]--
-
-local listeners = {}
-
-function ns:On(message, func)
-	listeners[message] = listeners[message] or {}
-	table.insert(listeners[message], func)
-end
-
-function ns:Fire(message, ...)
-	local list = listeners[message]
-	if not list then return end
-	for i = 1, #list do
-		list[i](...)
-	end
 end
 
 
@@ -99,26 +60,13 @@ ns.defaults = {
 	},
 }
 
-local function Merge(target, defaults)
-	for key, value in pairs(defaults) do
-		if type(value) == "table" then
-			if type(target[key]) ~= "table" then
-				target[key] = {}
-			end
-			Merge(target[key], value)
-		elseif target[key] == nil then
-			target[key] = value
-		end
-	end
-end
-
+-- After the core opened the saved data (Core/Data.lua registers its handler first).
 ns:RegisterEvent("ADDON_LOADED", function(_, name)
 	if name ~= ADDON then return end
-	ForeverGroupsDB = type(ForeverGroupsDB) == "table" and ForeverGroupsDB or {}
-	ForeverGroupsCharDB = type(ForeverGroupsCharDB) == "table" and ForeverGroupsCharDB or {}
-	Merge(ForeverGroupsDB, ns.defaults.account)
-	Merge(ForeverGroupsCharDB, ns.defaults.char)
-	ns.db, ns.char = ForeverGroupsDB, ForeverGroupsCharDB
+	local db, char = F:DomainData("groups")
+	F.MergeDefaults(db, ns.defaults.account)
+	F.MergeDefaults(char, ns.defaults.char)
+	ns.db, ns.char = db, char
 	ns:Fire("Loaded")
 end)
 
@@ -128,10 +76,6 @@ end)
 
 
 --[[ Helpers ]]--
-
-function ns:Print(...)
-	print(ns.title .. ":", ...)
-end
 
 function ns.PlayClick()
 	PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
@@ -151,16 +95,6 @@ end
 
 function ns.ClassName(class)
 	return LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class
-end
-
--- Runs func once after delay seconds; asking again with the same key restarts the wait.
-local timers = {}
-function ns:Defer(key, func, delay)
-	if timers[key] then timers[key]:Cancel() end
-	timers[key] = C_Timer.NewTimer(delay or 0, function()
-		timers[key] = nil
-		func()
-	end)
 end
 
 function ns.Whisper(name, text)
@@ -219,17 +153,18 @@ function ns.RunAction(func)
 end
 
 
---[[ Slash command, key binding and the AddOns menu ]]--
+--[[ Command and key binding ]]--
 
-BINDING_HEADER_FOREVERGROUPS = "ForeverGroups"
+-- The key binding keeps its old name (FOREVERGROUPS_TOGGLE in Bindings.xml), so a key the
+-- player set for it still works.
+BINDING_HEADER_FOREVERGROUPS = "ForeverUI"
 
 function ForeverGroups_Toggle()
 	ns:ToggleWindow()
 end
 
-SLASH_FOREVERGROUPS1 = "/fg"
-SLASH_FOREVERGROUPS2 = "/forevergroups"
-SlashCmdList.FOREVERGROUPS = function(message)
+-- /foui groups [config | reset | help]
+ns:RegisterCommand("groups", function(message)
 	local command = (message or ""):lower():match("^%s*(%S*)")
 	if command == "config" or command == "options" then
 		ns:OpenSettings()
@@ -240,20 +175,4 @@ SlashCmdList.FOREVERGROUPS = function(message)
 	else
 		ns:ToggleWindow()
 	end
-end
-
-function ForeverGroups_OnCompartmentClick(_, button)
-	if button == "RightButton" then
-		ns:OpenSettings()
-	else
-		ns:ToggleWindow()
-	end
-end
-
-function ForeverGroups_OnCompartmentEnter(_, owner)
-	ns.ShowTooltip(owner, ns.title, ns.L.MINIMAP_HINT, "ANCHOR_LEFT")
-end
-
-function ForeverGroups_OnCompartmentLeave()
-	GameTooltip:Hide()
-end
+end, F.L.CMD_GROUPS)

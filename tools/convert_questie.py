@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 import cbor  # noqa: E402
 import lualit  # noqa: E402
 
-OUT = os.path.join(HERE, "..", "Data", "Services.lua")
+OUT = os.path.join(HERE, "..", "Map", "Data", "Services.lua")
 TOC = "QuestieDB/QuestieDB_Forever.toc"
 ZONES = "QuestieDB/support/Forever/Zones/areaIdToUiMapId.lua"
 

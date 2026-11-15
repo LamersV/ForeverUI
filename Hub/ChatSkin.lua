@@ -12,7 +12,8 @@
 	glow of the tabs is kept. Switching it off takes a /reload.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local ChatSkin = ns:NewModule("ChatSkin")
 

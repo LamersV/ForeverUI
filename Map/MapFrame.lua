@@ -9,14 +9,15 @@
 	its mover is on, dragging and scaling are left to it so both never fight.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 local MapFrame = {}
 ns.MapFrame = MapFrame
 
 function MapFrame:HubMovesMap()
-	local hub = _G.ForeverHub
-	return hub and hub.IsModuleActive and hub.db and hub:IsModuleActive("mover") or false
+	local hub = F.Hub
+	return hub and hub.db and hub:IsModuleActive("mover") or false
 end
 
 local function Maximized()

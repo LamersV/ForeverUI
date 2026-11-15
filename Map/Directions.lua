@@ -10,11 +10,12 @@
 	A click sets the waypoint there, as on the other pins.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local Pins = ns.Pins
-local ICON = "Interface\\AddOns\\ForeverMap\\Media\\Tracking\\poi"
+local ICON = ns.MEDIA .. "Tracking\\poi"
 local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
 local issecret = ns.issecret
 

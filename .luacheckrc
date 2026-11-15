@@ -1,0 +1,122 @@
+-- luacheck configuration: run toolsin\luacheck.exe . from the addon folder.
+--
+-- The point is the class of bug only the game would show: a local used before the line that
+-- defines it reads a global of the same name (nil). Every global the addon reads is listed in
+-- read_globals; a new name luacheck calls "undefined" is either a WoW API to add here (after
+-- checking it exists in this client) or a mistake in the code.
+
+std = "lua51"
+max_line_length = false
+exclude_files = {"tools/**", "temp/**"}
+ignore = {
+	"212", -- unused argument: event handlers and callbacks receive more than they use
+	"431", "432", "433", -- shadowing: "self" of a closure inside a method, on purpose
+}
+
+-- written by the addon (GetMinimapShape: the square minimap tells other addons its shape;
+-- seterrorhandler: the error catcher keeps other addons from replacing it)
+globals = {
+	"StaticPopupDialogs",
+	"BINDING_HEADER_FOREVERGROUPS", "BINDING_NAME_FOREVERGROUPS_TOGGLE", "ForeverGroups_Toggle",
+	"ForeverUI_OnCompartmentClick", "ForeverUI_OnCompartmentEnter", "ForeverUI_OnCompartmentLeave",
+	"ForeverUICharDB", "ForeverUIDB", "GetMinimapShape", "seterrorhandler", "SLASH_FOREVERMAPWAY1",
+	"SLASH_FOREVERUI1", "SLASH_FOREVERUI2", "SlashCmdList",
+}
+
+-- read: the WoW API and Blizzard frames/strings the addon uses
+read_globals = {
+	"AcceptResurrect", "AddonCompartmentFrame", "ALT_KEY_TEXT", "Ambiguate", "ATTACHMENTS_MAX_RECEIVE",
+	"AttemptToSaveBindings", "AuctionFrame", "AuctionHouseFrame", "BackdropTemplateMixin", "BACKPACK_TOOLTIP",
+	"BackpackTokenFrame", "BAGSLOT", "BANK", "BANK_CONTAINER", "BankButtonIDToInvSlotID", "BankFrame", "bit",
+	"BNET_CLIENT_WOW", "BNGetNumFriends", "BreakUpLargeNumbers", "BugGrabber",
+	"ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "BuyMerchantItem",
+	"C_AddOnProfiler", "C_AddOns", "C_AreaPoiInfo", "C_Bank", "C_BattleNet", "C_ChatInfo", "C_Container",
+	"C_CreatureInfo", "C_CurrencyInfo", "C_CVar", "C_DeathInfo", "C_FriendList", "C_GameRules", "C_GossipInfo",
+	"C_GuildInfo", "C_Item", "C_KeyBindings", "C_LFGList", "C_LFGListRoles", "C_Mail", "C_Map",
+	"C_MapExplorationInfo", "C_MerchantFrame", "C_Minimap", "C_NamePlate", "C_NewItems", "C_PartyInfo",
+	"C_QuestLog", "C_Reputation", "C_Secrets", "C_SpecializationInfo", "C_Spell", "C_SpellBook", "C_SuperTrack",
+	"C_TaxiMap", "C_Texture", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Traits", "C_UI", "C_UnitAuras",
+	"C_VignetteInfo", "canaccessvalue", "CANCEL", "CanDualWield", "CanGuildBankRepair", "CanLootUnit",
+	"CanMerchantRepair", "CharacterFrame", "CHAT_FRAME_TEXTURES", "CHAT_FRAMES", "CHAT_MSG_GUILD",
+	"CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY",
+	"CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_SAY",
+	"CHAT_MSG_YELL", "ChatEdit_InsertLink", "ChatFontNormal", "ChatFrame1", "ChatFrame1Background",
+	"ChatFrame1Tab", "ChatFrame2", "ChatFrame_AddMessageEventFilter", "ChatFrameUtil", "ChatTypeInfo",
+	"CLASS_ICON_TCOORDS", "CLASS_SORT_ORDER", "ClearCursor", "CloseBankFrame", "ColorPickerFrame",
+	"CombatLogGetCurrentEventInfo", "Constants", "ContainerFrameCombinedBags", "CooldownFrame_Set",
+	"COPY_CHARACTER_NAME", "CopyTable", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView",
+	"CreateScrollBoxListTreeListView", "CreateTreeDataProvider", "CreateVector2D", "CTRL_KEY_TEXT",
+	"CursorHasItem", "CursorUpdate", "date", "debuglocals", "debugstack", "DEFAULT_CHAT_FRAME", "DELETE",
+	"ENCHANTED_TOOLTIP_LINE", "Enum", "ERR_NOT_ENOUGH_MONEY", "EventRegistry", "EventUtil",
+	"ExpandCurrencyList", "ExpansionLandingPageMinimapButton", "FACTION_ALLIANCE", "FACTION_HORDE",
+	"FCF_OpenNewWindow", "FCF_OpenTemporaryWindow", "FCFDock_GetSelectedWindow", "FCFDock_SelectWindow",
+	"FCFDock_UpdateTabs", "FCFTab_UpdateColors", "floor", "ForeverGroupsCharDB", "ForeverGroupsDB",
+	"ForeverHubDB", "ForeverMapCharDB", "ForeverMapDB", "FrameUtil", "GameEvent", "GameFontDisable",
+	"GameFontDisableSmall", "GameFontHighlight", "GameFontHighlightMed2", "GameFontHighlightSmall",
+	"GameFontNormal", "GameFontNormalMed2", "GameFontNormalSmall", "GameTimeFrame", "GameTooltip",
+	"GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTooltip_SetTitle",
+	"GENERAL_CHAT_DOCK", "GeneralDockManager", "GetActionInfo", "GetAddOnMemoryUsage",
+	"GetBackpackCurrencyInfo", "GetBankSlotCost", "GetBindingAction", "GetBindingKey", "GetBindingText",
+	"GetBuildInfo", "GetCallstackHeight", "GetCameraZoom", "GetChannelList", "GetChatWindowInfo",
+	"GetCurrencyListInfo", "GetCurrencyListLink", "GetCurrencyListSize", "GetCurrentBindingSet",
+	"GetCursorInfo", "GetCursorPosition", "GetCVar", "GetCVarBool", "GetCVarDefault",
+	"GetDetailedItemLevelInfo", "GetErrorCallstackHeight", "geterrorhandler", "GetFileIDFromPath",
+	"GetFramerate", "GetGameTime", "GetGeneralPlaystyleString", "GetGuildBankWithdrawMoney",
+	"GetGuildRosterInfo", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems",
+	"GetInstanceInfo", "GetInventoryItemCount", "GetInventoryItemDurability", "GetInventoryItemID",
+	"GetInventoryItemLink", "GetInventoryItemTexture", "GetInventorySlotInfo", "GetItemCount", "GetItemIcon",
+	"GetItemInfo", "GetItemInfoInstant", "GetItemSpell", "GetItemStats", "GetLFGDungeonInfo", "GetLocale",
+	"GetLootSlotInfo", "GetLootSlotLink", "GetLootSlotType", "GetLootSourceInfo", "GetMacroSpell",
+	"GetMaxLevelForPlayerExpansion", "GetMerchantItemID", "GetMerchantItemInfo", "GetMerchantItemLink",
+	"GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString", "GetNetStats",
+	"GetNumBankSlots", "GetNumGroupMembers", "GetNumGuildMembers", "GetNumLootItems", "GetNumQuestChoices",
+	"GetNumQuestLeaderBoards", "GetNumSkillLines", "GetNumSubgroupMembers", "GetNumTalentTabs",
+	"GetPetHappiness", "GetPlayerFacing", "GetPlayerInfoByGUID", "GetProfessionInfo", "GetProfessions",
+	"GetQuestDifficultyColor", "GetQuestGreenRange", "GetQuestItemInfo", "GetQuestItemLink",
+	"GetQuestLogLeaderBoard", "GetQuestLogRewardXP", "GetQuestLogTitle", "GetQuestUiMapID", "GetRealmName",
+	"GetRealZoneText", "GetRepairAllCost", "GetSkillLineInfo", "GetSpellInfo", "GetSpellPowerCost",
+	"GetSpellTexture", "GetTalentTabInfo", "GetTime", "GetWeaponEnchantInfo", "GetXPExhaustion",
+	"GRAY_FONT_COLOR", "GroupFinderVanillaStyle_LoadUI", "HandleModifiedItemClick", "HasKey", "HideUIPanel",
+	"hooksecurefunc", "InboxFrame", "InCombatLockdown", "InitiateRolePoll", "InspectFrame",
+	"InspectPaperDollItemSlotButton_Update", "InviteUnit", "INVSLOT_LAST_EQUIPPED", "IsAltKeyDown",
+	"IsBuiltinChatWindow", "IsControlKeyDown", "IsEquippableItem", "IsGuildMember", "IsIndoors", "IsInGroup",
+	"IsInGuild", "IsInInstance", "IsInRaid", "IsModifiedClick", "IsMounted", "IsMouseButtonDown",
+	"IsPlayerMoving", "IsPlayerSpell", "issecretvalue", "IsShiftKeyDown", "IsSpellKnown", "IsXPUserDisabled",
+	"ITEM_DISENCHANT_NOT_DISENCHANTABLE", "ITEM_LEVEL", "ITEM_QUALITY_COLORS", "ITEM_UNIQUE",
+	"ITEM_UNIQUE_MULTIPLE", "ItemRefTooltip", "KEYRING_CONTAINER", "KeyRingButtonIDToInvSlotID",
+	"LE_PARTY_CATEGORY_HOME", "LE_PARTY_CATEGORY_INSTANCE", "LeaPlusDB", "LEVEL", "LFGBrowseFrame",
+	"LFGBrowseGroupDataDisplay_Update", "LFGBrowseSearchEntryTooltip",
+	"LFGBrowseSearchEntryTooltip_UpdateAndShow", "LFGBrowseUtil_GetBestDisplayTypeForActivityIDs",
+	"LFGBrowseUtil_GetInviteActionForResult", "LFGParentFrame", "LFGUtil_GetActivityInfoName",
+	"LFGUtil_SortActivityGroupIDs", "LFGVanilla_ToggleFrame", "LOCALIZED_CLASS_NAMES_MALE", "LOCKED",
+	"LootSlot", "MailFrame", "MAX_PLAYER_LEVEL", "MAX_WATCHED_TOKENS", "MAXIMUM", "Menu", "MenuResponse",
+	"MenuUtil", "MerchantFrame", "MinimalSliderWithSteppersMixin", "Minimap", "MinimapBackdrop",
+	"MinimapBorder", "MinimapBorderTop", "MinimapCluster", "MinimapCompassTexture", "MinimapNorthTag",
+	"MinimapToggleButton", "MiniMapTracking", "MiniMapWorldMapButton", "MinimapZoneText", "MinimapZoomIn",
+	"MinimapZoomOut", "MINIMUM", "Mixin", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS",
+	"NUM_CHAT_WINDOWS", "NUM_CONTAINER_FRAMES", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "NumTaxiNodes",
+	"ObjectiveTrackerBlockMixin", "OKAY", "PaperDollItemSlotButton_Update", "PetFrame", "PickupBagFromSlot",
+	"PlaySound", "PROFESSIONS_FISHING", "ProfessionsFrame", "PurchaseSlot", "PutItemInBag", "QUEST_DASH",
+	"QUEST_OBJECTIVE_COMPLETED_FONT_COLOR", "QUEST_TEMPLATE_MAP_DETAILS", "QUEST_TEMPLATE_MAP_REWARDS",
+	"QUEST_TRACKER_MODULE", "QuestDifficultyColors", "QuestInfo_Display", "QuestInfoDescriptionHeader",
+	"QuestInfoFrame", "QuestInfoObjectivesFrame", "QuestInfoObjectivesHeader", "QuestInfoRewardsFrame",
+	"QuestInfoTitleHeader", "QuestLog_Update", "QuestLogQuests_Update", "QuestMapFrame", "QUESTS_DISPLAYED",
+	"QuestScrollFrame", "RAID_CLASS_COLORS", "RaidNotice_AddMessage", "RaidWarningFrame", "RepairAllItems",
+	"SAVE", "SaveBindings", "ScriptErrorsFrame", "ScrollBoxConstants", "ScrollUtil", "SEARCH",
+	"securecallfunction", "SELECTED_CHAT_FRAME", "SELL_PRICE", "SendMailFrame", "SendMailNameEditBox",
+	"SendMailSubjectEditBox", "SetBinding", "SetCurrencyBackpack", "SetCVar", "SetItemButtonCount",
+	"SetItemButtonDesaturated", "SetItemButtonQuality", "SetItemButtonTexture", "SetPortraitTexture",
+	"Settings", "SettingsPanel", "SetUnitCursorTexture", "SHIFT_KEY_TEXT", "SOUNDKIT", "StackSplitFrame",
+	"STANDARD_TEXT_FONT", "StaticPopup_Show", "strsplit", "strtrim", "TabSystemMixin",
+	"TabSystemOwnerMixin", "TakeInboxItem", "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "tContains",
+	"tDeleteItem", "time", "TIMEMANAGER_TITLE", "TimeManager_Toggle", "TimeManagerClockButton", "tIndexOf",
+	"tinsert", "ToggleCalendar", "ToggleCharacter", "TokenFrame", "TooltipDataProcessor", "TradeFrame",
+	"TreeDataProviderConstants", "tremove", "UIErrorsFrame", "UiMapPoint", "UIParent", "UISpecialFrames",
+	"UNIT_SKINNABLE_LEATHER", "UnitAffectingCombat", "UnitBuff", "UnitCanAttack", "UnitChannelInfo",
+	"UnitClass", "UnitClassification", "UnitCreatureType", "UnitExists", "UnitFactionGroup", "UnitGUID",
+	"UnitInVehicle", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGameObject", "UnitIsGhost",
+	"UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsInInteractRange", "UnitIsInteractable", "UnitIsPlayer",
+	"UnitIsTapDenied", "UnitIsUnit", "UnitLevel", "UnitName", "UnitOnTaxi", "UnitPopup_OpenMenu",
+	"UnitPosition", "UnitRace", "UnitSex", "UnitXP", "UnitXPMax", "UpdateAddOnMemoryUsage", "WhoFrameEditBox",
+	"wipe", "WorldFrame", "WorldMapFrame", "WOW_PROJECT_ID",
+}

@@ -9,7 +9,8 @@
 	Secret lines and the history restored after /reload are left untouched.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local ChatNames = ns:NewModule("ChatNames")
 
@@ -199,7 +200,7 @@ function ChatNames:OnLogin()
 	-- a filter runs before the line is written, so even the first line of someone gets its icon
 	local addFilter = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
 	if addFilter then
-		local tracked = ns:Track("chat:names", LearnFromLine) -- /fh mem
+		local tracked = ns:Track("chat:names", LearnFromLine) -- /foui mem
 		for _, event in ipairs(EVENTS) do
 			addFilter(event, tracked)
 		end

@@ -4,7 +4,8 @@
 	added when it does.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 
 local tab
 

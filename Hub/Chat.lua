@@ -10,7 +10,8 @@
 	ChatBar.lua: buttons to talk in each channel.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L, W = ns.L, ns.Widgets
 
 local Chat = ns:NewModule("Chat")
@@ -374,7 +375,7 @@ function Chat:OnLogin()
 
 	local addFilter = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
 	if addFilter then
-		local tracked = ns:Track("chat:filter", Filter) -- /fh mem
+		local tracked = ns:Track("chat:filter", Filter) -- /foui mem
 		for _, event in ipairs(EVENTS) do
 			addFilter(event, tracked)
 		end

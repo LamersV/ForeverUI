@@ -12,7 +12,8 @@
 	after login nor in combat). Availability is kept until something that changes it happens.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local Pins = ns.Pins

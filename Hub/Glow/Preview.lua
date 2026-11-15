@@ -13,7 +13,8 @@
 	The preview has its own glow, so the light on a real target stays where it is.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 local FX = ns.GlowFX
 

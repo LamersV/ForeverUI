@@ -1,154 +1,21 @@
 --[[
-	ForeverHub - core
-	Namespace, event dispatch, saved variables, slash commands and shared helpers.
+	ForeverUI - Hub (what was ForeverHub): its settings, modules and shared helpers.
+
+	The events, the combat queue, deferred calls, slash commands and the allocation profile
+	are the core's (Core/Core.lua); this domain reads them through F.
 --]]
 
-local ADDON, ns = ...
-ForeverHub = ns
+local ADDON, F = ...
+local ns = F:NewDomain("Hub", {defer = "frame"})
 
-ns.name = "ForeverHub"
-ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
-ns.color = "|cff4fc3f7"
-
-local pairs, type, next, select = pairs, type, next, select
-
--- Calls func(...) and returns its results; an error is reported (to the error window) and the
--- caller goes on, so one module's failure does not stop the others listening to the same event.
-local Call = securecallfunction or function(func, ...)
-	return select(2, xpcall(func, geterrorhandler(), ...))
-end
-
-
---[[ Allocation profile (/fh mem) ]]--
-
--- While on, every event, deferred call and tracked function adds up the Lua memory it
--- allocates (KB), to find what fills the addon's memory with garbage. Off it costs one test.
--- Approximate: a garbage collection step inside a call hides part of what it allocated.
-local gcCount = collectgarbage
-local profile -- {at = start time, kb = {key -> KB}, calls = {key -> count}}
-
-local function Finish(key, before, ...)
-	local delta = gcCount("count") - before
-	local kb, calls = profile.kb, profile.calls
-	if delta > 0 then kb[key] = (kb[key] or 0) + delta end
-	calls[key] = (calls[key] or 0) + 1
-	return ...
-end
-
--- Wraps func so its allocations are counted under key while the profile runs.
-function ns:Track(key, func)
-	return function(...)
-		if not profile then return func(...) end
-		local before = gcCount("count")
-		return Finish(key, before, func(...))
-	end
-end
-
--- Where a handler was registered ("QuestGlow.lua:456"), to tell apart the modules that
--- listen to the same event.
-local origins = setmetatable({}, {__mode = "k"})
-
-local function Origin()
-	local stack = debugstack and debugstack(3, 4, 0)
-	-- lines look like Interface/AddOns/!ForeverHub/QuestGlow.lua:456: or [string "@...lua"]:456:
-	for file in (stack or ""):gmatch("AddOns[/\\]!ForeverHub[/\\]([^:]+:%d+)") do
-		file = file:gsub("[\"%]]", "")
-		if not file:find("^Core%.lua") then return file end
-	end
-	return "?"
-end
-
-
---[[ Events ]]--
-
--- One dispatcher frame for the whole addon. Handlers receive (event, ...).
-local dispatcher = CreateFrame("Frame")
-local handlers = {}
-
-dispatcher:SetScript("OnEvent", function(_, event, ...)
-	local list = handlers[event]
-	if profile then
-		for i = 1, #list do
-			local func = list[i]
-			local before = gcCount("count")
-			Finish(event .. " @" .. (origins[func] or "?"), before, Call(func, event, ...))
-		end
-		return
-	end
-	for i = 1, #list do
-		Call(list[i], event, ...)
-	end
-end)
-
-function ns:RegisterEvent(event, func)
-	origins[func] = origins[func] or Origin()
-	local list = handlers[event]
-	if not list then
-		list = {}
-		handlers[event] = list
-		dispatcher:RegisterEvent(event)
-	end
-	list[#list + 1] = func
-end
-
--- Copy-on-write so that unregistering from inside a handler is safe.
-function ns:UnregisterEvent(event, func)
-	local list = handlers[event]
-	if not list then return end
-
-	local copy = {}
-	for i = 1, #list do
-		if list[i] ~= func then
-			copy[#copy + 1] = list[i]
-		end
-	end
-
-	if #copy == 0 then
-		handlers[event] = nil
-		dispatcher:UnregisterEvent(event)
-	else
-		handlers[event] = copy
-	end
-end
-
--- Runs func once when event fires, then unregisters it.
-function ns:RegisterEventOnce(event, func)
-	local function once(...)
-		ns:UnregisterEvent(event, once)
-		func(...)
-	end
-	ns:RegisterEvent(event, once)
-end
-
-
---[[ Combat queue ]]--
-
--- Protected frame operations requested during combat are replayed afterwards.
-local combatQueue = {}
-
-function ns:RunOutOfCombat(key, func)
-	if InCombatLockdown() then
-		combatQueue[key] = func
-	else
-		func()
-	end
-end
-
-ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-	local key, func = next(combatQueue)
-	while key do
-		combatQueue[key] = nil
-		Call(func)
-		key, func = next(combatQueue)
-	end
-end)
+local type = type
 
 
 --[[ Saved variables ]]--
 
 ns.defaults = {
 	modules = {bags = true, mover = true, errors = true, disenchant = true, sparkles = true},
-	positions = {}, -- ForeverHub's own windows
+	positions = {}, -- the Hub's own windows
 	errors = {
 		chat = true,
 		sound = false,
@@ -264,19 +131,6 @@ ns.defaults = {
 	cvars = {}, -- console variable -> value chosen in the options (only these are managed)
 }
 
-local function MergeDefaults(target, defaults)
-	for k, v in pairs(defaults) do
-		if type(v) == "table" then
-			if type(target[k]) ~= "table" then
-				target[k] = {}
-			end
-			MergeDefaults(target[k], v)
-		elseif target[k] == nil then
-			target[k] = v
-		end
-	end
-end
-
 -- Modules register themselves here and are initialised in TOC order.
 local modules = {}
 
@@ -295,12 +149,11 @@ local function SafeCall(module, method)
 	end
 end
 
+-- After the core opened the saved data (Core/Data.lua registers its handler first).
 ns:RegisterEvent("ADDON_LOADED", function(_, name)
 	if name ~= ADDON then return end
 
-	ForeverHubDB = ForeverHubDB or {}
-	MergeDefaults(ForeverHubDB, ns.defaults)
-	ns.db = ForeverHubDB
+	ns.db = F.MergeDefaults((F:DomainData("hub")), ns.defaults)
 
 	for i = 1, #modules do
 		SafeCall(modules[i], "OnInitialize")
@@ -311,76 +164,11 @@ ns:RegisterEventOnce("PLAYER_LOGIN", function()
 	for i = 1, #modules do
 		SafeCall(modules[i], "OnLogin")
 	end
-	ns:CheckConflicts()
 end)
 
-
---[[ Conflicts with the addons this one replaces ]]--
-
--- BugSack cannot run without !BugGrabber, so the grabber is what matters for errors.
-ns.replaces = {
-	bags = {"Bagnon", "BagBrother"},
-	mover = {"BlizzMove"},
-	errors = {"!BugGrabber"},
-	disenchant = {"DisenchantBuddy"},
-	sparkles = {"ForeverLootSparkles", "Lueur"},
-}
-
--- Returns the first loaded addon that conflicts with a module, if any.
-function ns:GetConflict(module)
-	for _, addon in ipairs(ns.replaces[module]) do
-		if C_AddOns.IsAddOnLoaded(addon) then
-			return addon
-		end
-	end
-end
-
-function ns:CheckConflicts()
-	local found = {}
-	for module in pairs(ns.replaces) do
-		local addon = ns:GetConflict(module)
-		if addon and ns.db.modules[module] then
-			found[#found + 1] = addon
-		end
-	end
-	if #found > 0 then
-		ns:Print(ns.L.CONFLICTS:format(table.concat(found, ", ")))
-	end
-end
-
--- The parts that come with a replaced addon.
-local SATELLITES = {
-	bags = {"Bagnon_Bank", "Bagnon_Config", "Bagnon_GuildBank"},
-	mover = {"BlizzMove_Debug"},
-	errors = {"BugSack"},
-}
-
--- Only for the modules turned on here: one turned off keeps the addon it would replace.
--- (Leatrix Plus is not replaced: it lives alongside, see ns:LeatrixHas.)
-function ns:DisableReplacedAddons()
-	local character = UnitName("player")
-	for module, list in pairs(ns.replaces) do
-		if ns.db.modules[module] ~= false then
-			for _, group in ipairs({list, SATELLITES[module] or {}}) do
-				for _, addon in ipairs(group) do
-					if C_AddOns.DoesAddOnExist(addon) then
-						C_AddOns.DisableAddOn(addon, character)
-					end
-				end
-			end
-		end
-	end
-	C_UI.Reload()
-end
-
--- Leatrix Plus option turned on (ForeverHub then leaves that job to it, never doing it twice).
-function ns:LeatrixHas(option)
-	return LeaPlusDB ~= nil and LeaPlusDB[option] == "On" and C_AddOns.IsAddOnLoaded("Leatrix_Plus")
-end
-
--- A module is active when enabled in settings and the original addon is not running.
+-- The parts that can be turned off as a whole (bags, mover, errors, disenchant, sparkles).
 function ns:IsModuleActive(module)
-	return ns.db.modules[module] and not ns:GetConflict(module)
+	return ns.db.modules[module] and true or false
 end
 
 
@@ -409,10 +197,6 @@ function ns:Plural(key, count, ...)
 	return text:format(count, ...)
 end
 
-function ns:Print(...)
-	print(ns.color .. ns.name .. "|r:", ...)
-end
-
 ns.playerName = UnitName("player")
 ns.realm = GetRealmName()
 
@@ -439,73 +223,12 @@ function ns:ApplyPosition(store, key, frame)
 	return false
 end
 
--- Calls func on the next frame, coalescing repeated requests with the same key.
-do
-	-- what a deferred call asks for while the batch runs goes to the next frame
-	local pending, spare = {}, {}
-	local runner = CreateFrame("Frame")
-	runner:Hide()
-	runner:SetScript("OnUpdate", function(self)
-		self:Hide()
-		local batch = pending
-		pending = spare
-		for key, func in pairs(batch) do
-			if profile then
-				local before = gcCount("count")
-				Finish("defer:" .. key, before, Call(func))
-			else
-				Call(func)
-			end
-		end
-		wipe(batch)
-		spare = batch
-	end)
 
-	function ns:Defer(key, func)
-		pending[key] = func
-		runner:Show()
-	end
-end
+--[[ /foui mem: what allocates memory ]]--
 
-
---[[ Slash commands ]]--
-
-local commands = {}
-
-function ns:RegisterCommand(name, func, help)
-	commands[name] = {func = func, help = help}
-end
-
-SLASH_FOREVERHUB1 = "/fh"
-SLASH_FOREVERHUB2 = "/foreverhub"
-SlashCmdList.FOREVERHUB = function(msg)
-	local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")
-	cmd = cmd:lower()
-
-	local entry = commands[cmd]
-	if entry then
-		entry.func(rest)
-	elseif cmd == "" or cmd == "config" or cmd == "options" then
-		ns:OpenOptions()
-	else
-		ns:Print(ns.L.COMMANDS)
-		local names = {}
-		for name in pairs(commands) do
-			names[#names + 1] = name
-		end
-		table.sort(names)
-		for _, name in ipairs(names) do
-			print(("  |cffffd200/fh %s|r - %s"):format(name, commands[name].help))
-		end
-	end
-end
-
-ns:RegisterCommand("disableold", function() ns:DisableReplacedAddons() end, "Disable Bagnon, BlizzMove and BugSack and reload")
-
--- /fh mem: starts the allocation profile; run again to see what allocated most and stop.
 local PROFILE_ROWS = 15
 
-local function ProfileReport()
+local function ProfileReport(profile)
 	local L = ns.L
 	local minutes = math.max((GetTime() - profile.at) / 60, 1 / 60)
 	local keys, total = {}, 0
@@ -524,39 +247,16 @@ local function ProfileReport()
 	if #keys == 0 then print("  " .. L.MEM_NOTHING) end
 end
 
+local profiling = false
+
 ns:RegisterCommand("mem", function()
-	if profile then
-		ProfileReport()
-		profile = nil
+	if profiling then
+		profiling = false
+		local profile = F:StopProfile()
+		if profile then ProfileReport(profile) end
 	else
-		profile = {at = GetTime(), kb = {}, calls = {}}
+		profiling = true
+		F:StartProfile()
 		ns:Print(ns.L.MEM_STARTED)
 	end
 end, "Measure what allocates memory (run again to see the result)")
-
-
---[[ Addon compartment (minimap addon menu) ]]--
-
-function ForeverHub_OnCompartmentClick(_, button)
-	if button == "RightButton" then
-		ns:OpenOptions()
-	elseif ns.ErrorWindow and ns:IsModuleActive("errors") then
-		ns.ErrorWindow:Toggle()
-	else
-		ns:OpenOptions()
-	end
-end
-
-function ForeverHub_OnCompartmentEnter(_, frame)
-	GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
-	GameTooltip:AddLine(ns.color .. ns.name .. "|r " .. ns.version)
-	if ns.Errors and ns:IsModuleActive("errors") then
-		GameTooltip:AddLine(ns:Plural("ERRORS_COUNT", ns.Errors:CountSession()), 1, 1, 1)
-	end
-	GameTooltip:AddLine(ns.L.COMPARTMENT_HINT, 0.7, 0.7, 0.7)
-	GameTooltip:Show()
-end
-
-function ForeverHub_OnCompartmentLeave()
-	GameTooltip:Hide()
-end

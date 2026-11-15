@@ -25,7 +25,8 @@
 	The pins sit on the game's map canvas, or on our own map's (OwnMap.lua) while it is on.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 local Pins = {}
 ns.Pins = Pins
@@ -394,7 +395,7 @@ function Pins:SetHost(frame, level)
 end
 
 
--- /fmap pinos: the game's pins under the cursor on the world map (to tell where an icon
+-- /foui map pinos: the game's pins under the cursor on the world map (to tell where an icon
 -- comes from): template, art and what the pin knows about itself.
 local function PinArtOf(pin)
 	for _, region in ipairs({pin:GetRegions()}) do

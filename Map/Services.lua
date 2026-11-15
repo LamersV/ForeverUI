@@ -11,13 +11,14 @@
 	character's class. An NPC with several services shows one icon, the first tracked.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local Services = {miniOnly = true}
 ns.ServicePins = Services
 
-local MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Tracking\\"
+local MEDIA = ns.MEDIA .. "Tracking\\"
 local LABELS = {
 	innkeeper = L.SVC_INNKEEPER, banker = L.SVC_BANKER, auctioneer = L.SVC_AUCTIONEER,
 	stablemaster = L.SVC_STABLEMASTER, repair = L.SVC_REPAIR, battlemaster = L.SVC_BATTLEMASTER,

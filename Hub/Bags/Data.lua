@@ -5,7 +5,8 @@
 	used for offline viewing and tooltip counts.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local Data = ns:NewModule("BagData")
 
 local C_Container = C_Container

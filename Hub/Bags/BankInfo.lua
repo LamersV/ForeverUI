@@ -1,10 +1,11 @@
 --[[
-	/fh bankinfo: dumps how this client's bank works (bank tabs, classic bag
+	/foui bankinfo: dumps how this client's bank works (bank tabs, classic bag
 	slots, purchase costs, Blizzard's bank frame) into a window to copy.
 	Read-only; used to support the bank of the WoW Forever client.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local lines
 

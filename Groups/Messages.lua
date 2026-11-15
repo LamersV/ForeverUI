@@ -6,7 +6,8 @@
 	in the game's language.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 
 local Messages = {}
 ns.Messages = Messages

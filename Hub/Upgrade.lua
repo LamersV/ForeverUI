@@ -13,7 +13,8 @@
 	talents change.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local Upgrade = ns:NewModule("Upgrade")
 

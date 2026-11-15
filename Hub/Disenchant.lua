@@ -11,7 +11,8 @@
 	between the upgrade line and the IDs.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Disenchant = ns:NewModule("Disenchant")
@@ -279,7 +280,6 @@ end
 --]]
 function Disenchant:IsWorth(link, unusable)
 	local settings = ns.db.bags
-	-- (the module off; with DisenchantBuddy loaded only the tooltip steps aside)
 	if not ns.db.modules.disenchant then return false end
 	if not settings.disenchantMark or not link or issecretvalue(link) then return false end
 	local id = tonumber(link:match("item:(%d+)"))
@@ -303,11 +303,6 @@ function Disenchant:OnLogin()
 	-- a new rank or learning Enchanting changes what can be disenchanted
 	for _, event in ipairs({"SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_TAB", "SPELLS_CHANGED"}) do
 		pcall(ns.RegisterEvent, ns, event, function() skillCache = nil end)
-	end
-	-- the original addon would add the same tooltip lines a second time (the bag marker stays)
-	if C_AddOns.IsAddOnLoaded("DisenchantBuddy") then
-		self.disabled = true
-		return
 	end
 	-- cache the material names so the first tooltip already shows them
 	for _, id in pairs(M) do

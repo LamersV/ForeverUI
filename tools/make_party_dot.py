@@ -48,7 +48,7 @@ def main():
             body += bytes((v, v, v, round(alpha * 255)))  # BGRA
     # 32-bit uncompressed, top-left origin, 8 alpha bits
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, SIZE, SIZE, 32, 0x28)
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Map")  # the Map part of ForeverUI
     path = os.path.join(root, "Media", "Pins", "party_dot.tga")
     with open(path, "wb") as f:
         f.write(header + bytes(body))

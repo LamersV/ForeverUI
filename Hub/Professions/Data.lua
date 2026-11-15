@@ -11,7 +11,8 @@
 	with the window closed.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local Prof = ns:NewModule("Professions")
 

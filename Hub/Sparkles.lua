@@ -8,7 +8,8 @@
 	stays off while ForeverLootSparkles or Lueur is enabled.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local Sparkles = ns:NewModule("Sparkles")
 

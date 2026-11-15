@@ -9,7 +9,8 @@
 	name used for actions (invite, /who) is kept only when it is readable.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 
 local Whispers = {entries = {}, unread = 0}
 ns.Whispers = Whispers

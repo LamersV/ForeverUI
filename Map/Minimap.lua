@@ -19,7 +19,8 @@
 	at most 20 times a second and only when the player moved, turned or zoomed.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local MiniMap = {}
@@ -117,7 +118,7 @@ local ICON_INSET = 3
 
 -- Our painted icons of the bar and corner buttons (tools\import_icon_sheets.py): their
 -- art keeps its own thin margin, so unlike the game's square icons they are not cropped.
-local MINIMAP_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Minimap\\"
+local MINIMAP_MEDIA = ns.MEDIA .. "Minimap\\"
 
 -- One look for the corner buttons (tracking, ForeverGroups, ForeverHub, the addon
 -- menu): the icon fills the square but for a thin edge, and the hover light covers
@@ -403,7 +404,7 @@ end
 -- game's: found by the filter's name in the game's list when the client tells it, else
 -- by the shown name (English or Portuguese). The first match wins, so the narrower
 -- words come first (quest points before points, focus before target, poison before poi).
-local TRACKING_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Tracking\\"
+local TRACKING_MEDIA = ns.MEDIA .. "Tracking\\"
 local TRACKING_ICONS = {
 	{"lowquest", "trivial", "low", "nível baixo", "nivel baixo"},
 	{"questpoi", "questpoi", "quest poi", "interesse de miss"},
@@ -1202,7 +1203,7 @@ function MiniMap:Align()
 end
 
 
---[[ /fmap quadros: what is around the minimap, to copy ]]--
+--[[ /foui map quadros: what is around the minimap, to copy ]]--
 
 local function Describe(frame, label, cx, cy, ms)
 	local ok, key = pcall(function() return frame.GetParentKey and frame:GetParentKey() end)
@@ -1250,9 +1251,9 @@ local function Dump()
 		lines[#lines + 1] = frame and frame.GetObjectType and Describe(frame, "", cx, cy, ms) or (name .. " (não existe)")
 	end
 	local text = table.concat(lines, "\n")
-	local hub = _G.ForeverHub
+	local hub = F.Hub
 	if hub and hub.Chat and hub.Chat.OpenCopy then
-		hub.Chat:OpenCopy("ForeverMap: minimapa", text)
+		hub.Chat:OpenCopy("ForeverUI: minimapa", text)
 	else
 		for _, line in ipairs(lines) do print(line) end
 	end

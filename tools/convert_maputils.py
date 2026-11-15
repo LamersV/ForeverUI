@@ -1,6 +1,6 @@
 """Regenerates ForeverMap's Data files from an installed MapUtils (personal use only).
 
-    python -I convert_maputils.py [MapUtils dir] [ForeverMap dir]
+    python -I convert_maputils.py [MapUtils dir] [ForeverUI Map dir]
 
 Writes Data\\Dungeons.lua, Piers.lua, Graveyards.lua, Names.lua, QuestGivers.lua and Convergences.lua with
 MapUtils' Forever rules applied (forever-only entries kept, TBC and build-gated ones left out,
@@ -16,7 +16,7 @@ from lualit import Parser, table_at  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "MapUtils")
-OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..")
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..", "Map")
 HEADER = "-- Generated from MapUtils (D4KiR, all rights reserved) for personal use. Do not distribute.\n"
 QUEST_FIELDS = 17  # the quest info fields ForeverMap reads (level, side, requirements...)
 

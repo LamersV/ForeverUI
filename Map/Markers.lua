@@ -9,7 +9,8 @@
 	(Shift+click places several). Right-click a marker to rename it, change its icon or remove it.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 local Pins = ns.Pins
 
@@ -18,7 +19,7 @@ ns.Markers = Markers
 
 local CONTINENT = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
 -- our own painted icons (tools\import_icon_sheets.py)
-local MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Markers\\"
+local MEDIA = ns.MEDIA .. "Markers\\"
 
 -- Kept by number in the saved markers: the list may grow, never reorder. The first eight
 -- are the raid markers' (named by the game).

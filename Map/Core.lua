@@ -1,15 +1,16 @@
 --[[
-	ForeverMap: core
+	ForeverUI - Map (what was ForeverMap): saved settings, map helpers shared by the pins
+	and the coordinates, and the /foui map commands.
 
-	One event frame, a small message bus between the files, saved settings,
-	map helpers shared by the pins and the coordinates, and slash commands.
+	Events, messages (ns:On/Fire) and deferred calls (ns:Defer(key, func, delay)) are the
+	core's (Core/Core.lua), kept apart for this domain.
 --]]
 
-local ADDON, ns = ...
+local ADDON, F = ...
+local ns = F:NewDomain("Map", {defer = "timer"})
 
 ns.name = "ForeverMap"
 ns.title = "|cff4fc3f7Forever|rMap"
-ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 
 local issecretvalue = issecretvalue or function() return false end
 ns.issecret = issecretvalue
@@ -21,90 +22,8 @@ ns.FOLLOW_EVERY = 0.1 -- seconds between follow checks
 ns.DRAG_PIXELS = 4 -- a press that moves farther is a drag, not a click (it stops following)
 
 -- Our painted pin icons (tools\import_icon_sheets.py).
-ns.PIN_MEDIA = "Interface\\AddOns\\ForeverMap\\Media\\Pins\\"
-
-
---[[ Events and messages ]]--
-
-local eventFrame = CreateFrame("Frame")
-local handlers = {}
-
--- Each handler on its own: one failing (an error in one file) leaves the others running.
-eventFrame:SetScript("OnEvent", function(_, event, ...)
-	local list = handlers[event]
-	for i = 1, #list do
-		local ok, err = pcall(list[i], event, ...)
-		if not ok then
-			geterrorhandler()(err)
-		end
-	end
-end)
-
--- Some events may not exist in this client: those are skipped quietly.
-function ns:RegisterEvent(event, func)
-	local list = handlers[event]
-	if not list then
-		if not pcall(eventFrame.RegisterEvent, eventFrame, event) then return end
-		list = {}
-		handlers[event] = list
-	end
-	list[#list + 1] = func
-end
-
-local listeners = {}
-
-function ns:On(message, func)
-	listeners[message] = listeners[message] or {}
-	table.insert(listeners[message], func)
-end
-
-function ns:Fire(message, ...)
-	local list = listeners[message]
-	if not list then return end
-	for i = 1, #list do
-		local ok, err = pcall(list[i], ...)
-		if not ok then
-			geterrorhandler()(err)
-		end
-	end
-end
-
--- Runs func after `delay` seconds; repeated calls with the same key restart the wait.
--- One frame checks the deadlines and is shown only while something waits: no timer per call.
-do
-	local due, funcs, ready = {}, {}, {}
-	local frame = CreateFrame("Frame")
-	frame:Hide()
-	frame:SetScript("OnUpdate", function(self)
-		local now = GetTime()
-		local count = 0
-		for key, time in pairs(due) do
-			if now >= time then
-				count = count + 1
-				ready[count] = key
-			end
-		end
-		for i = 1, count do
-			local key = ready[i]
-			ready[i] = nil
-			local func = funcs[key]
-			due[key], funcs[key] = nil, nil
-			local ok, err = pcall(func)
-			if not ok then
-				geterrorhandler()(err)
-			end
-		end
-		if next(due) == nil then
-			self:Hide()
-		end
-	end)
-
-	function ns:Defer(key, func, delay)
-		due[key] = GetTime() + (delay or 0)
-		funcs[key] = func
-		frame:Show()
-	end
-end
+ns.MEDIA = F.media .. "Map\\Media\\"
+ns.PIN_MEDIA = ns.MEDIA .. "Pins\\"
 
 
 --[[ Saved settings ]]--
@@ -175,19 +94,6 @@ ns.charDefaults = {
 	flightMaps = {}, -- continent mapID -> true: known nodes were read there
 }
 
-local function Merge(target, defaults)
-	for key, value in pairs(defaults) do
-		if type(value) == "table" then
-			if type(target[key]) ~= "table" then
-				target[key] = {}
-			end
-			Merge(target[key], value)
-		elseif target[key] == nil then
-			target[key] = value
-		end
-	end
-end
-
 -- Settings no longer used (features removed or changed) and the marks of one-time changes
 -- of old versions, now in the defaults: dropped from the saved file.
 local OBSOLETE = {
@@ -210,24 +116,20 @@ local function Migrate(db)
 	db.version = #MIGRATIONS
 end
 
+-- After the core opened the saved data (Core/Data.lua registers its handler first).
 ns:RegisterEvent("ADDON_LOADED", function(_, name)
 	if name ~= ADDON then return end
-	ForeverMapDB = type(ForeverMapDB) == "table" and ForeverMapDB or {}
-	ForeverMapCharDB = type(ForeverMapCharDB) == "table" and ForeverMapCharDB or {}
-	Migrate(ForeverMapDB)
-	Merge(ForeverMapDB, ns.defaults)
-	Merge(ForeverMapCharDB, ns.charDefaults)
-	ns.db, ns.char = ForeverMapDB, ForeverMapCharDB
+	local db, char = F:DomainData("map")
+	Migrate(db)
+	F.MergeDefaults(db, ns.defaults)
+	F.MergeDefaults(char, ns.charDefaults)
+	ns.db, ns.char = db, char
 	ns:Fire("Loaded")
 end)
 
 ns:RegisterEvent("PLAYER_LOGIN", function()
 	ns:Fire("Login")
 end)
-
-function ns:Print(...)
-	print(ns.title .. ":", ...)
-end
 
 
 --[[ Map helpers ]]--
@@ -518,9 +420,8 @@ local function Way(text)
 	end
 end
 
-SLASH_FOREVERMAP1 = "/fmap"
-SLASH_FOREVERMAP2 = "/forevermap"
-SlashCmdList.FOREVERMAP = function(msg)
+-- /foui map [command]
+ns:RegisterCommand("map", function(msg)
 	local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = cmd:lower()
 	if cmd == "way" then
@@ -542,7 +443,7 @@ SlashCmdList.FOREVERMAP = function(msg)
 	else
 		ns:Print(ns.L.HELP)
 	end
-end
+end, F.L.CMD_MAP)
 
 -- /way is TomTom's; take it only when no other addon has it.
 ns:On("Login", function()
@@ -552,9 +453,3 @@ ns:On("Login", function()
 	end
 end)
 
-
---[[ Addon compartment ]]--
-
-function ForeverMap_OnCompartmentClick()
-	ns:OpenSettings()
-end

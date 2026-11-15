@@ -2,7 +2,8 @@
 -- github.com/Questie/Questie): do not edit.
 -- maps[uiMapID] = "kind,x,y,faction,npcID[,class];...": x and y in hundredths of a percent,
 -- faction A, H or N (both); kind is the index in kinds (the icon in Media\Tracking).
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 ns.Services = {
 	kinds = {"innkeeper", "banker", "auctioneer", "stablemaster", "repair", "battlemaster", "classtrainer", "professiontrainer", "food", "reagents", "mailbox"},
 	names = {

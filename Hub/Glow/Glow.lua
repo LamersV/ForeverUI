@@ -19,7 +19,8 @@
 	reference for the game's behaviour. ForeverHub stays off while Lueur is enabled.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 local FX = ns.GlowFX
 
@@ -1152,7 +1153,7 @@ function Evaluate()
 	end
 end
 
-local TrackedEvaluate = ns:Track("glow:check", function() Evaluate() end) -- /fh mem
+local TrackedEvaluate = ns:Track("glow:check", function() Evaluate() end) -- /foui mem
 driver:SetScript("OnUpdate", function(self, elapsed)
 	self.wait = self.wait - elapsed
 	if self.wait > 0 then return end

@@ -11,7 +11,8 @@
 	from 21 level x 5.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 local Prof = ns.Professions
 

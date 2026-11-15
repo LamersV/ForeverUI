@@ -12,7 +12,8 @@
 	exists); a click on a letter of the chat bar (ChatBar.lua) opens that tab.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local ChatTabs = ns:NewModule("ChatTabs")
@@ -101,7 +102,7 @@ local function Lines(frame)
 	end
 end
 
-local seen = {lines = 0, events = 0, kept = 0} -- for /fh chattabs
+local seen = {lines = 0, events = 0, kept = 0} -- for /foui chattabs
 
 -- Called by ChatFrames for every line written to a chat window.
 function ChatTabs:Capture(frame, text, r, g, b, ...)

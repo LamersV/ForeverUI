@@ -7,7 +7,8 @@
 	Buttons are recycled, never destroyed.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local Item = {}
 ns.Item = Item
 

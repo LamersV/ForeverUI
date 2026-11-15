@@ -6,7 +6,8 @@
 	frame, when Blizzard has already updated each button's action slot.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 
 local ActionBars = ns:NewModule("ActionBars")
 

@@ -1,5 +1,6 @@
 -- Generated from MapUtils (D4KiR, all rights reserved) for personal use. Do not distribute.
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 ns.graveyards = {
 	[1411] = {
 		{x = 0.442, y = 0.694},

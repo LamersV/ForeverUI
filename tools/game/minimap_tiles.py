@@ -19,7 +19,7 @@ CONTINENTS = [
     (0, "Eastern Kingdoms", 775971),  # world/maps/azeroth/azeroth.wdt
     (1, "Kalimdor", 782779),  # world/maps/kalimdor/kalimdor.wdt
 ]
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Data", "MinimapTiles.lua")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Map", "Data", "MinimapTiles.lua")
 
 
 def chunks(data):

@@ -9,7 +9,8 @@
 	saved and restored next session.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 local L, W, Data
 
 local Filters = {}

@@ -1,7 +1,7 @@
 --[[
 	ForeverMap: our own minimap, drawn over the game's.
 
-	On and off by the option "ownMinimap" or /fmap minimapa. The game's minimap stays
+	On and off by the option "ownMinimap" or /foui map minimapa. The game's minimap stays
 	where it is and keeps working underneath (zoom, clicks that ping, the tracking menu):
 	only what it draws is covered. Ours is built from the same images the game uses (one
 	per map square of 533.33 yards, listed in Data\MinimapTiles.lua), at the game's zoom
@@ -20,7 +20,8 @@
 	  * while a tracking spell (herbs, minerals, creatures...) is on, by option
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local OwnMinimap = {}
@@ -527,7 +528,7 @@ local function Create()
 	marks:Hide()
 	waypoint = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY"))
 	waypoint:SetSize(WAYPOINT_SIZE, WAYPOINT_SIZE)
-	ns.SetIcon(waypoint, ns.PickIcon("Interface\\AddOns\\ForeverMap\\Media\\Tracking\\focus", "Waypoint-MapPin-Tracked"))
+	ns.SetIcon(waypoint, ns.PickIcon(ns.MEDIA .. "Tracking\\focus", "Waypoint-MapPin-Tracked"))
 	waypoint:Hide()
 	targetArrow = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY", nil, 2))
 	targetArrow:SetTexture(QUEST_ARROW)

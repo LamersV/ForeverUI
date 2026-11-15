@@ -8,7 +8,8 @@
 	  * while shown, only the bags/slots reported as changed are touched
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L, W = ns.L, ns.Widgets
 local Data, Item, Search = ns.BagData, ns.Item, ns.Search
 

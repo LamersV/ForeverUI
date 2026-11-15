@@ -13,7 +13,8 @@
 	game keeps the facing secret (some instances), ours steps aside for the game's.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 
 local Arrow = {}
 ns.Arrow = Arrow

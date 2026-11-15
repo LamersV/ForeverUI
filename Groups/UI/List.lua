@@ -10,7 +10,8 @@
 	sort or a reported listing only marks the list as stale.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 local L, W, Data
 local Readable, canaccess = ns.Readable, ns.canaccess
 

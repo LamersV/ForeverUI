@@ -1,8 +1,9 @@
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 
 local L = {
 	-- general
-	SLASH_HELP = "/fg: open or close  ·  /fg config: settings  ·  /fg reset: window position",
+	SLASH_HELP = "/foui groups: open or close  ·  /foui groups config: settings  ·  /foui groups reset: window position",
 	MINIMAP_HINT = "Left-click: open or close\nRight-click: settings\nDrag: move",
 	UNREAD_WHISPERS = "%d new whisper(s) in the log",
 	SETTINGS = "Settings",
@@ -123,12 +124,12 @@ local L = {
 	SET_INTERFACE = "Interface",
 	SET_MINIMAP = "Minimap button",
 	SET_RESET_WINDOW = "Reset window position and size",
-	SET_KEYBIND = "Key to open the window: Options > Keybindings > ForeverGroups.",
+	SET_KEYBIND = "Key to open the window: Options > Keybindings > ForeverUI.",
 }
 
 if GetLocale() == "ptBR" then
 	local pt = {
-		SLASH_HELP = "/fg: abrir ou fechar  ·  /fg config: opções  ·  /fg reset: posição da janela",
+		SLASH_HELP = "/foui groups: abrir ou fechar  ·  /foui groups config: opções  ·  /foui groups reset: posição da janela",
 		MINIMAP_HINT = "Clique esquerdo: abrir ou fechar\nClique direito: opções\nArrastar: mover",
 		UNREAD_WHISPERS = "%d sussurro(s) novo(s) no registro",
 		SETTINGS = "Opções",
@@ -242,13 +243,13 @@ if GetLocale() == "ptBR" then
 		SET_INTERFACE = "Interface",
 		SET_MINIMAP = "Botão no minimapa",
 		SET_RESET_WINDOW = "Restaurar posição e tamanho da janela",
-		SET_KEYBIND = "Tecla para abrir a janela: Opções > Teclas de atalho > ForeverGroups.",
+		SET_KEYBIND = "Tecla para abrir a janela: Opções > Teclas de atalho > ForeverUI.",
 	}
 	for key, value in pairs(pt) do
 		L[key] = value
 	end
 end
 
-BINDING_NAME_FOREVERGROUPS_TOGGLE = GetLocale() == "ptBR" and "Abrir ou fechar o ForeverGroups" or "Open or close ForeverGroups"
+BINDING_NAME_FOREVERGROUPS_TOGGLE = GetLocale() == "ptBR" and "Abrir ou fechar o procurar grupo" or "Open or close the group finder"
 
 ns.L = L

@@ -8,7 +8,8 @@
 	moves the icons. They hide when combat starts and come back after it.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Reminders = ns:NewModule("Reminders")

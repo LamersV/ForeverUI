@@ -4,7 +4,8 @@
 	those load on demand with Blizzard's finder).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Groups
 
 local W = {}
 ns.Widgets = W

@@ -1,7 +1,7 @@
-"""Generates ForeverHub's glow textures (original art) as 32-bit TGA files.
+"""Generates the Hub's glow textures (original art) as 32-bit TGA files.
 
 White shapes on alpha: the addon tints them with SetVertexColor. Run:
-    python tools/make_glow_media.py Glow/Media
+    python tools/make_glow_media.py Hub/Glow/Media
 """
 import math
 import os

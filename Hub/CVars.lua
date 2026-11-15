@@ -6,7 +6,8 @@
 	overwrite them. Untouched variables keep whatever the game decides.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local CVars = ns:NewModule("CVars")
@@ -269,7 +270,7 @@ function CVars:OnLogin()
 			ns:Print(L.MODULE_GRAPHICS)
 			PrintValues()
 		end
-	end, "Show graphics/camera values (\"/fh cvars reset\" restores the game defaults)")
+	end, "Show graphics/camera values (\"/foui cvars reset\" restores the game defaults)")
 
 	-- The game's own taint log (Logs\taint.log) names which addon code tainted a blocked call.
 	ns:RegisterCommand("taintlog", function()

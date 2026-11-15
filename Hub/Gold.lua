@@ -1,10 +1,11 @@
 --[[
 	Gold of the session and of the day: gained, spent, net and net gold per hour.
 	The day is kept per character in the saved variables and restarts at midnight
-	(local time). Shown in the bags' money tooltip and with /fh gold.
+	(local time). Shown in the bags' money tooltip and with /foui gold.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Gold = ns:NewModule("Gold")

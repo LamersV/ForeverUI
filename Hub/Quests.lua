@@ -8,7 +8,8 @@
 	    window, so the chat line is what is always seen).
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Quests = ns:NewModule("Quests")
@@ -86,7 +87,7 @@ local function TagClassicLog()
 end
 
 local function HookTracker()
-	local tag = ns:Track("quests:tracker", TagBlock) -- /fh mem
+	local tag = ns:Track("quests:tracker", TagBlock) -- /foui mem
 	for _, name in ipairs({"QuestObjectiveTracker", "CampaignQuestObjectiveTracker"}) do
 		local module = _G[name]
 		if module then

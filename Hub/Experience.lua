@@ -4,7 +4,8 @@
 	resets them). Hidden at the level cap.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local Experience = ns:NewModule("Experience")

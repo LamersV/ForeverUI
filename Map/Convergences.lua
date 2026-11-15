@@ -7,7 +7,8 @@
 	the minimap.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 local L = ns.L
 
 local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3

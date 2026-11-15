@@ -5,7 +5,8 @@
 	  - ammo (the equipped kind) and soul shards, with a warning when they run low.
 --]]
 
-local _, ns = ...
+local _, F = ...
+local ns = F.Hub
 local L = ns.L
 
 local BagExtras = ns:NewModule("BagExtras")

@@ -1,5 +1,6 @@
 -- Generated from MapUtils (D4KiR, all rights reserved) for personal use. Do not distribute.
-local _, ns = ...
+local _, F = ...
+local ns = F.Map
 ns.piers = {
 	[1411] = {
 		{n = "Orgrimmar", x = 0.509, y = 0.139, f = "Horde", t = "zeppelin", r = {{m = 1420, d = "Undercity"}}},

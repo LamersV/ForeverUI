@@ -1,0 +1,128 @@
+## Interface: 16001
+## Title: |cff4fc3f7Forever|rUI
+## Notes: The whole interface of WoW Forever in one addon: bags, chat, error catcher, frame mover, world map and minimap, group finder and many comforts.
+## Notes-ptBR: Toda a interface do WoW Forever em um addon: bolsas, chat, capturador de erros, mover janelas, mapa-múndi e minimapa, procurar grupo e várias comodidades.
+## Author: Lamers
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\!ForeverUI\Hub\Media\icon
+## SavedVariables: ForeverUIDB
+## SavedVariablesPerCharacter: ForeverUICharDB
+## LoadSavedVariablesFirst: 1
+## AddonCompartmentFunc: ForeverUI_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: ForeverUI_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: ForeverUI_OnCompartmentLeave
+## Category: User Interface
+## Category-ptBR: Interface do usuário
+
+# Core: namespace, events, timers, commands, saved data and the migration from the old addons
+Core\Core.lua
+Core\Locale.lua
+Core\Data.lua
+Core\Compartment.lua
+
+# Hub (was ForeverHub): bags, chat, errors, mover, glow and comforts
+Hub\Core.lua
+Hub\Locale.lua
+Hub\Errors\Grabber.lua
+Hub\Widgets.lua
+Hub\Errors\Window.lua
+Hub\Mover\FrameList.lua
+Hub\Mover\Mover.lua
+Hub\Bags\Data.lua
+Hub\Bags\Search.lua
+Hub\Bags\Item.lua
+Hub\Bags\Container.lua
+Hub\Bags\Blizzard.lua
+Hub\Bags\Tooltip.lua
+Hub\Bags\Merchant.lua
+Hub\Bags\Restock.lua
+Hub\Bags\BankInfo.lua
+Hub\Upgrade.lua
+Hub\Durability.lua
+Hub\Experience.lua
+Hub\Performance.lua
+Hub\ActionBars.lua
+Hub\Gold.lua
+Hub\Automation.lua
+Hub\Disenchant.lua
+Hub\Tooltips.lua
+Hub\Professions\Data.lua
+Hub\Professions\Shopping.lua
+Hub\Professions\Guide.lua
+Hub\Professions\Tooltip.lua
+Hub\ChatLoot.lua
+Hub\Chat.lua
+Hub\ChatFrames.lua
+Hub\ChatNames.lua
+Hub\ChatBar.lua
+Hub\ChatTabs.lua
+Hub\ChatSkin.lua
+Hub\ChatTerms.lua
+Hub\CVars.lua
+Hub\Sparkles.lua
+Hub\QuestGlow.lua
+Hub\Glow\Locale.lua
+Hub\Glow\Effects.lua
+Hub\Glow\Glow.lua
+Hub\Glow\Preview.lua
+Hub\Glow\Window.lua
+Hub\Quests.lua
+Hub\Mail.lua
+Hub\BagExtras.lua
+Hub\ItemSlots.lua
+Hub\Reminders.lua
+Hub\Minimap.lua
+Hub\Options.lua
+
+# Map (was ForeverMap): world map, minimap, pins and waypoints
+Map\Core.lua
+Map\Locale.lua
+Map\Data\Names.lua
+Map\Data\Dungeons.lua
+Map\Data\Piers.lua
+Map\Data\Graveyards.lua
+Map\Data\QuestGivers.lua
+Map\Data\Convergences.lua
+Map\Data\MinimapTiles.lua
+Map\Data\Services.lua
+Map\Waypoint.lua
+Map\Pins.lua
+Map\Arrow.lua
+Map\GamePins.lua
+Map\Points.lua
+Map\Death.lua
+Map\Directions.lua
+Map\Rares.lua
+Map\Markers.lua
+Map\QuestAreas.lua
+Map\OwnMap.lua
+Map\Quests.lua
+Map\Convergences.lua
+Map\Minimap.lua
+Map\Services.lua
+Map\OwnMinimap.lua
+Map\Coords.lua
+Map\ZoneLevels.lua
+Map\MapFrame.lua
+Map\MapZoom.lua
+Map\QuestLog.lua
+Map\MapFilter.lua
+Map\Settings.lua
+
+# Groups (was ForeverGroups): group finder
+Groups\Core.lua
+Groups\Locale.lua
+Groups\Messages.lua
+Groups\Data.lua
+Groups\Whispers.lua
+Groups\UI\Widgets.lua
+Groups\UI\List.lua
+Groups\UI\WhisperLog.lua
+Groups\UI\Filters.lua
+Groups\UI\Window.lua
+Groups\BlizzardTab.lua
+Groups\Minimap.lua
+Groups\Settings.lua
+
+# Last: publishes the options once every part added its pages
+Core\Finish.lua
