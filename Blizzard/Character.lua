@@ -12,7 +12,10 @@
 	item's quality colour, the stats' section headers in our heading look and their rows in quiet stripes, the
 	list headers (+/-) like ours, the reputation and skill bars as our bars (dark rounded box,
 	thin rim, flat fill in the colour the game gives them), the scroll bars and check boxes like
-	ours. The 3D model and its background, the PvP emblem and what everything does stay the game's.
+	ours; an empty slot shows our painted slot icon (Media/Slots), greyed. The model's race picture
+	gives way to our backdrop (a dark gradient, a soft cyan halo behind the figure, a shadow on
+	the floor); its zoom / rotate / reset buttons are our square boxes with our glyphs. The 3D
+	model, the PvP emblem and what everything does stay the game's.
 
 	What this client's code is (Blizzard_UIPanels_Game's Camelot files, build 1.60.1: not the
 	classic CharacterFrameTab1..5 / SkillFrame / HonorFrame):
@@ -44,6 +47,13 @@
 	    NormalTexture, a BorderFrame child with the gear-slot atlas; the ammo slot's art is in
 	    BACKGROUND), PaperDollSidebarTab1..4 (42 x 42 CheckButtons: Icon, an unnamed frame atlas,
 	    CheckedTexture; SetChecked by the global PaperDollFrame_UpdateSidebarTabs, followed)
+	  * CharacterModelScene (Camelot/PaperDollFrame.xml): BackgroundTopLeft / TopRight / BotLeft /
+	    BotRight (SetTexture and SetDesaturated by SetPaperDollBackground / PaperDollBgDesaturate),
+	    BackgroundOverlay (its alpha set by race); ControlFrame (ModelSceneControlFrameTemplate:
+	    zoomIn / zoomOut / rotateLeft / rotateRight / resetButton, 32 x 32: NormalTexture,
+	    PushedTexture, HighlightTexture atlases, Icon (SetAtlas by Init); the frame's alpha 0.5 /
+	    1 on leave / enter). Each slot's picture is set by PaperDollItemSlotButton_Update (an item's
+	    icon, or the slot's background file when empty: followed)
 	  * CharacterStatsPaneScrollBox / CharacterStatsPanePetScrollBox: Border, an unnamed scroll
 	    line, ClassBackground; a ScrollBox of CharacterStatFrameCategoryScrollBoxElementTemplate
 	    (Background, Title) and CharacterStatFrameScrollBox*ElementTemplate rows (Background
@@ -69,7 +79,8 @@
 	UpdateRightPaneToggleButton, UpdateCharacterModeTabPortrait, SetTitle / SetTitleColor /
 	SetTitleFormatted, PaperDollFrame_UpdateSidebarTabs, each scroll box's Update,
 	each bar's SetFillTextureByColorType / UpdateBarColor, each pane's LayoutRows,
-	SetItemButtonQuality); nothing of the game's is shown, hidden, moved, sized or scripted.
+	SetItemButtonQuality, PaperDollItemSlotButton_Update; the model's overlay and the empty slots' icons
+	alpha held / set after the game's); nothing of the game's is shown, hidden, moved, sized or scripted.
 	The first pass waits for the end of combat.
 --]]
 
@@ -276,13 +287,131 @@ end
 
 --[[ Paper doll: slots, sidebar tabs ]]--
 
+-- an empty slot's painted icon (Media/Slots) by inventory slot id; the neck, rings, trinkets and
+-- ammo have none yet: they keep the game's empty-slot picture
+local SLOT_ICONS = {
+	[1] = "slot_head", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
+	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
+	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [16] = "slot_mainhand",
+	[17] = "slot_offhand", [18] = "slot_ranged",
+}
+local EMPTY_INSET = 3 -- our icon inside an empty slot's box
+local EMPTY_ALPHA = 0.5 -- ... greyed and dimmed: a place, not an item
+local emptyIcons = setmetatable({}, {__mode = "k"}) -- slot button -> our painted icon
+
+-- after each PaperDollItemSlotButton_Update: an empty slot shows our painted icon, the game's
+-- empty-slot picture (its icon, given the slot's background file) at alpha 0; an item, the game's
+-- icon back
+local function PaintSlot(button)
+	local ours = emptyIcons[button]
+	local icon = button.icon or button.Icon
+	if not (ours and IsFrame(icon)) then return end
+	local id = button:GetID()
+	local empty = type(id) == "number" and not GetInventoryItemTexture("player", id)
+	ours:SetShown(empty and true or false)
+	icon:SetAlpha(empty and 0 or 1)
+end
+
 local function DressSlots()
 	for _, slot in ipairs(SLOTS) do
 		local button = _G["Character" .. slot .. "Slot"]
 		if IsFrame(button) then
 			FadeRegions(button.BorderFrame) -- the gear-slot frame
 			F.Call(Kit.ItemButton, button)
+			local file = SLOT_ICONS[button:GetID()]
+			local icon = button.icon or button.Icon
+			if file and IsFrame(icon) and not emptyIcons[button] then
+				local ours = button:CreateTexture(nil, "BORDER", nil, 1)
+				ours:SetTexture(F.media .. "Media\\Slots\\" .. file)
+				ours:SetPoint("TOPLEFT", icon, "TOPLEFT", EMPTY_INSET, -EMPTY_INSET)
+				ours:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -EMPTY_INSET, EMPTY_INSET)
+				ours:SetDesaturated(true)
+				ours:SetVertexColor(1, 1, 1, EMPTY_ALPHA)
+				ours:Hide()
+				emptyIcons[button] = ours
+				PaintSlot(button)
+			end
 		end
+	end
+	if type(_G.PaperDollItemSlotButton_Update) == "function" then
+		hooksecurefunc("PaperDollItemSlotButton_Update", function(button)
+			if emptyIcons[button] then F.Call(PaintSlot, button) end
+		end)
+	end
+end
+
+
+--[[ Model: our backdrop, the control buttons ]]--
+
+-- our backdrop on the model scene, under the 3D model: a dark vertical gradient (BACKDROP_TOP at
+-- the top to BACKDROP_BOTTOM), a soft cyan halo behind the figure (HALO wide, HALO_Y above the
+-- centre) and a shadow on the floor (FLOOR_W x FLOOR_H, FLOOR_Y above the bottom)
+local BACKDROP_TOP, BACKDROP_BOTTOM = {0.115, 0.12, 0.135, 1}, {0.03, 0.032, 0.038, 1}
+local HALO, HALO_Y, HALO_ALPHA = 320, 10, 0.16
+local FLOOR_W, FLOOR_H, FLOOR_Y, FLOOR_ALPHA = 230, 46, 34, 0.7
+local MODEL_BACKGROUNDS = {"BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight"}
+-- the control buttons (zoom, rotate, reset: 32 x 32, 26 apart): our square box and glyph
+local CONTROL_BOX, CONTROL_GLYPH = 22, 10
+local CONTROL_GLYPHS = {
+	zoomInButton = {"plus"}, zoomOutButton = {"minus"},
+	rotateLeftButton = {"chevron", "left"}, rotateRightButton = {"chevron", "right"},
+	resetButton = {"ring"},
+}
+
+-- The race picture (four textures, desaturated by the game) and its overlay (its alpha set by
+-- race: held) faded; ours under the model.
+local function DressModelBackdrop(scene)
+	if not IsFrame(scene) or parts[scene] then return end
+	for _, key in ipairs(MODEL_BACKGROUNDS) do Fade(scene[key]) end
+	Kit.Hold(scene.BackgroundOverlay)
+	local base = scene:CreateTexture(nil, "BACKGROUND", nil, -8)
+	base:SetAllPoints(scene)
+	base:SetColorTexture(1, 1, 1, 1)
+	if base.SetGradient and CreateColor then
+		base:SetGradient("VERTICAL", CreateColor(unpack(BACKDROP_BOTTOM)), CreateColor(unpack(BACKDROP_TOP)))
+	else
+		base:SetVertexColor(unpack(BACKDROP_BOTTOM))
+	end
+	local accent = T.color.accent
+	local halo = scene:CreateTexture(nil, "BACKGROUND", nil, -7)
+	halo:SetTexture(T.Texture("glow"))
+	halo:SetBlendMode("ADD")
+	halo:SetSize(HALO, HALO)
+	halo:SetPoint("CENTER", scene, "CENTER", 0, HALO_Y)
+	halo:SetVertexColor(accent[1], accent[2], accent[3], HALO_ALPHA)
+	local floor = scene:CreateTexture(nil, "BACKGROUND", nil, -6)
+	floor:SetTexture(T.Texture("glow"))
+	floor:SetSize(FLOOR_W, FLOOR_H)
+	floor:SetPoint("BOTTOM", scene, "BOTTOM", 0, FLOOR_Y)
+	floor:SetVertexColor(0, 0, 0, FLOOR_ALPHA)
+	parts[scene] = {base = base, halo = halo, floor = floor}
+end
+
+-- A control button: the game's square art, highlight and icon faded (its atlas set once, by
+-- Init), our square box (gold rim under the mouse) with our glyph. The frame's half alpha at
+-- rest stays the game's.
+local function DressControl(button, glyph)
+	if not IsFrame(button) or parts[button] then return end
+	Fade(button:GetNormalTexture())
+	Fade(button:GetPushedTexture())
+	Fade(button:GetHighlightTexture())
+	Fade(button.Icon)
+	local fill = Kit.ButtonBox(button, nil, nil, CONTROL_BOX)
+	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
+		local mark = Glyph(button, glyph[1], CONTROL_GLYPH, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
+		mark:SetPoint("CENTER", fill)
+		if glyph[2] then Kit.PointChevron(mark, glyph[2]) end
+	end
+	parts[button] = fill
+end
+
+local function DressModel()
+	local scene = _G.CharacterModelScene
+	if not IsFrame(scene) then return end
+	F.Call(DressModelBackdrop, scene)
+	local control = scene.ControlFrame
+	if IsFrame(control) then
+		for key, glyph in pairs(CONTROL_GLYPHS) do F.Call(DressControl, control[key], glyph) end
 	end
 end
 
@@ -570,6 +699,7 @@ local function Setup()
 		end
 	end
 	F.Call(DressSlots)
+	F.Call(DressModel)
 	F.Call(DressSidebarTabs)
 	F.Call(DressStatsPane, _G.CharacterStatsPaneScrollBox)
 	F.Call(DressStatsPane, _G.CharacterStatsPanePetScrollBox)
