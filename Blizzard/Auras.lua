@@ -187,8 +187,8 @@ local function UseGame(button, d, game)
 end
 
 -- after button:UpdateDuration(timeLeft), every frame of a timed aura: the game's "52 min" (wider
--- than the icon: two neighbours ran together) shows as "52m", "2h", "3d", seconds as the bare
--- number, in our own text (the game's held at alpha 0), written only when it changes; white
+-- than the icon: two neighbours ran together) shows as "52m", "2h", "3d", "45s"
+-- in our own text (the game's held at alpha 0), written only when it changes; white
 -- under the game's warning time, gold above, as the game's.
 local function ShortDuration(button, timeLeft)
 	local d = durations[button]
@@ -212,7 +212,7 @@ local function ShortDuration(button, timeLeft)
 	elseif timeLeft >= 60 then
 		n, unit = math.ceil(timeLeft / 60), "m"
 	else
-		n, unit = math.floor(timeLeft + 0.5), ""
+		n, unit = math.floor(timeLeft + 0.5), "s"
 	end
 	if n ~= d.n or unit ~= d.unit then
 		d.n, d.unit = n, unit
