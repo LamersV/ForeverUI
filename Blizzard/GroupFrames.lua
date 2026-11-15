@@ -102,13 +102,7 @@ local function Sharp(text, fallback)
 	local _, size = text:GetFont()
 	size = Readable(size)
 	if type(size) ~= "number" or size <= 0 then size = fallback or NAME_SIZE end
-	text:SetFont(BODY_FONT, size, "")
-	text:SetShadowColor(0, 0, 0, 1)
-	text:SetShadowOffset(1, -1)
-	if text.SetSnapToPixelGrid then
-		text:SetSnapToPixelGrid(true)
-		if text.SetTexelSnappingBias then text:SetTexelSnappingBias(0) end
-	end
+	T.SharpText(text, BODY_FONT, size)
 end
 
 -- our flat fill on a status bar's own fill texture (the game sets it in XML only)

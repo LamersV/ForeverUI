@@ -167,12 +167,7 @@ local function PaintRim(button)
 end
 
 -- Sharp small text: no outline (blurry at this size), a full shadow, on the pixel grid.
-local function Crisp(text, font, size)
-	text:SetFont(font, size, "")
-	text:SetShadowColor(0, 0, 0, 1)
-	text:SetShadowOffset(1, -1)
-	if text.SetSnapToPixelGrid then text:SetSnapToPixelGrid(true) end
-end
+local Crisp = T.SharpText
 
 local function SetFonts(button)
 	local duration = button.Duration

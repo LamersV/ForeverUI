@@ -64,6 +64,21 @@ function T.IconText(text, size, flags)
 	return text
 end
 
+-- Small text kept sharp: a font file at size with no outline (at small sizes an outline smears
+-- into blurry glyphs), a full shadow, on whole screen pixels. The look of the bars', the
+-- auras' and the meters' small texts.
+function T.SharpText(text, path, size)
+	if not (text and text.SetFont and path) then return end
+	text:SetFont(path, size, "")
+	text:SetShadowColor(0, 0, 0, 1)
+	text:SetShadowOffset(1, -1)
+	if text.SetSnapToPixelGrid then
+		text:SetSnapToPixelGrid(true)
+		if text.SetTexelSnappingBias then text:SetTexelSnappingBias(0) end
+	end
+	return text
+end
+
 -- T.IconText at a size kept on screen: a text whose owner is scaled down (a smaller action bar:
 -- Edit Mode's icon size scales the bar) is made larger by as much, so it shows as large as on
 -- a full-size bar (at most ICON_TEXT_GROW times its size). Fitted again when the scale may have

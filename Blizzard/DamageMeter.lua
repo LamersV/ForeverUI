@@ -170,11 +170,8 @@ end
 -- Only the font: the text itself stays what the game gives it (it may be secret).
 local function Sharp(text)
 	if not (IsFrame(text) and text:IsObjectType("FontString")) then return end
-	text:SetFont(BODY_FONT, TEXT_SIZE, "")
+	T.SharpText(text, BODY_FONT, TEXT_SIZE)
 	text:SetTextColor(T.RGBA("text"))
-	text:SetShadowColor(0, 0, 0, 1)
-	text:SetShadowOffset(1, -1)
-	if text.SetSnapToPixelGrid then text:SetSnapToPixelGrid(true) end
 end
 
 

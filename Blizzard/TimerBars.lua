@@ -102,14 +102,7 @@ end
 
 -- text sharp: our font at size, no outline, a full shadow, on whole screen pixels
 local function Sharp(text, path, size)
-	if not (IsFrame(text) and text.SetFont and path) then return end
-	text:SetFont(path, size, "")
-	text:SetShadowColor(0, 0, 0, 1)
-	text:SetShadowOffset(1, -1)
-	if text.SetSnapToPixelGrid then
-		text:SetSnapToPixelGrid(true)
-		if text.SetTexelSnappingBias then text:SetTexelSnappingBias(0) end
-	end
+	if IsFrame(text) then T.SharpText(text, path, size) end
 end
 
 -- the game's whole font size of text, or fallback
