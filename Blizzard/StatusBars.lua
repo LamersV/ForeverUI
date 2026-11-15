@@ -346,11 +346,14 @@ local function Cover(container)
 	top:SetAllPoints(cover)
 	top:SetFrameLevel(clip:GetFrameLevel() + 2)
 	local text = top:CreateFontString(nil, "OVERLAY")
-	text:SetFont(BODY_FONT, TEXT_SIZE, "OUTLINE")
-	text:SetTextColor(0.86, 0.86, 0.86, 0.95)
-	text:SetShadowColor(0, 0, 0, 0.8)
+	-- the theme's font with a full shadow and no outline (as the unit frames: an outline at this
+	-- size smeared into blurry glyphs), on whole screen pixels
+	text:SetFont(BODY_FONT, TEXT_SIZE, "")
+	text:SetTextColor(0.9, 0.9, 0.9, 1)
+	text:SetShadowColor(0, 0, 0, 1)
 	text:SetShadowOffset(1, -1)
-	text:SetPoint("CENTER", cover, "CENTER", 0, 0)
+	if text.SetSnapToPixelGrid then text:SetSnapToPixelGrid(true) end
+	text:SetPoint("CENTER", cover, "CENTER", 0, 0.5)
 	text:SetWordWrap(false)
 	text:Hide()
 	cover.text = text
