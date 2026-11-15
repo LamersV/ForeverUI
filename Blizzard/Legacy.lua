@@ -351,6 +351,17 @@ local function CropCardIcon(card)
 	if not (icon.GetAtlas and icon:GetAtlas()) then icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) end
 end
 
+-- Our textures in their colours, each colour's alpha times the card's (box.alpha, from
+-- ApplyAlpha). (A texture's SetAlpha is its vertex colour's alpha: setting it would turn the
+-- 10% white rim into a solid white one.)
+local function ColourCard(box)
+	local alpha = box.alpha or 1
+	for texture, token in pairs(box.tokens) do
+		local r, g, b, a = T.RGBA(token)
+		texture:SetVertexColor(r, g, b, a * alpha)
+	end
+end
+
 -- after card:Refresh(actualLevel, displayLevel, selected): the art faded again, our rims in the
 -- card's state (a selected card on a scrolling track cyan too)
 local function PaintCard(card, actualLevel, _, selected)
@@ -361,10 +372,11 @@ local function PaintCard(card, actualLevel, _, selected)
 	local state = CardState(card, actualLevel)
 	if selected == true then state = "last" end
 	local colour = STATE_RIM[state]
-	box.rim:SetVertexColor(T.RGBA(colour))
-	box.badgeRim:SetVertexColor(T.RGBA(colour))
-	box.iconRim:SetVertexColor(T.RGBA(state == "locked" and "edge" or colour))
+	box.tokens[box.rim] = colour
+	box.tokens[box.badgeRim] = colour
+	box.tokens[box.iconRim] = state == "locked" and "edge" or colour
 	box.wash:SetShown(state == "last")
+	ColourCard(box)
 end
 
 -- after card:ApplyAlpha(alpha): the art faded again, ours at the same alpha
@@ -373,7 +385,8 @@ local function AlphaCard(card, alpha)
 	if type(box) ~= "table" or not box.card then return end
 	FadeCardArt(card)
 	if type(alpha) ~= "number" then return end
-	for _, texture in ipairs(box.ours) do texture:SetAlpha(alpha) end
+	box.alpha = alpha
+	ColourCard(box)
 end
 
 local function DressCard(card)
@@ -399,7 +412,8 @@ local function DressCard(card)
 	local badgeRim = Sliced(card, "rim", "ARTWORK", 7, "edge")
 	badgeRim:SetAllPoints(badge)
 	parts[card] = {card = true, rim = rim, wash = wash, iconRim = iconRim, badgeRim = badgeRim,
-		ours = {fill, wash, rim, iconFill, iconRim, badge, badgeRim}}
+		tokens = {[fill] = "surface", [wash] = "accentSoft", [rim] = "edge", [iconFill] = "control",
+			[iconRim] = "rimSoft", [badge] = "raised", [badgeRim] = "edge"}}
 	NumberFont(card.Level)
 	Kit.Font(card.RewardName, "Body", nil, true) -- (its colour is the game's: earned or not)
 	if type(card.Refresh) == "function" then hooksecurefunc(card, "Refresh", PaintCard) end
