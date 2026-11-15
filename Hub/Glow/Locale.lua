@@ -91,7 +91,7 @@ local en = {
 	GLOW_ENABLE = "Light up objects", GLOW_ENABLE_TIP = "Switches the glow on or off. The game's own settings come back when it is off.",
 	GLOW_ONLY = "Light only", GLOW_ONLY_TIP = "No name or icon of ours: the game's nameplate stays as it is.",
 	GLOW_OPT_DEBUG = "Debug messages", GLOW_OPT_DEBUG_TIP = "Writes in the chat what each targeted object was taken for, and why.",
-	GLOW_MODULE_OFF = "|cffff6060The \"Object glow\" module is off in the ForeverUI options (Interface page).|r",
+	GLOW_MODULE_OFF = "The \"Object glow\" module is off in the ForeverUI options (page Screen and glow).",
 
 	GLOW_HEADER_HIDE = "Hide the light",
 	GLOW_HIDE_COMBAT = "In combat", GLOW_HIDE_COMBAT_TIP = "No light while you are in combat.",
@@ -213,7 +213,7 @@ local pt = {
 	GLOW_ENABLE = "Iluminar objetos", GLOW_ENABLE_TIP = "Liga ou desliga o brilho. Os ajustes do próprio jogo voltam quando ele é desligado.",
 	GLOW_ONLY = "Só a luz", GLOW_ONLY_TIP = "Sem nome nem ícone nossos: a placa de nome do jogo fica como está.",
 	GLOW_OPT_DEBUG = "Mensagens de diagnóstico", GLOW_OPT_DEBUG_TIP = "Escreve no chat como cada objeto no alvo foi classificado, e por quê.",
-	GLOW_MODULE_OFF = "|cffff6060O módulo \"Brilho dos objetos\" está desligado nas opções do ForeverUI (página Interface).|r",
+	GLOW_MODULE_OFF = "O módulo \"Brilho dos objetos\" está desligado nas opções do ForeverUI (página Tela e brilho).",
 
 	GLOW_HEADER_HIDE = "Esconder a luz",
 	GLOW_HIDE_COMBAT = "Em combate", GLOW_HIDE_COMBAT_TIP = "Sem luz enquanto você está em combate.",

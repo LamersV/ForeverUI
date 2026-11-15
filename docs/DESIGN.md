@@ -116,7 +116,7 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | Widget | Opções principais | Observações |
 |---|---|---|
 | `UI.Window(opts)` | `name`, `title`, `icon`, `width`, `height`, `store`+`key`, `resizable`, `minWidth/minHeight`, `strata`, `onClose`, `onResize` | Arrasta pela barra de título, fecha com Esc (precisa de `name`), lembra posição e tamanho; `window.content`, `window.titleBar`, `:SetTitle`, `:Toggle`, `:ResetPosition` |
-| `UI.Button(pai, opts)` | `text`, `style` (`button`, `primary`, `ghost`), `width`, `onClick` | Sem `width`, a largura acompanha o texto (mínimo 80); só um `primary` por janela |
+| `UI.Button(pai, opts)` | `text`, `style` (`button`, `primary`, `ghost`), `width`, `onClick`, `rightClick` | Sem `width`, a largura acompanha o texto (mínimo 80); só um `primary` por janela |
 | `UI.IconButton(pai, opts)` | `icon` (nome da arte ou arquivo; `atlas = true`), `size`, `iconSize`, `color`, `onClick` | |
 | `UI.Check(pai, opts)` | `label`, `value`, `onChange`, `width` | A linha inteira clica |
 | `UI.RadioGroup(pai, opts)` | `options = {{valor, texto}}`, `value`, `vertical`, `onChange` | |

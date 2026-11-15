@@ -1,18 +1,24 @@
 --[[
 	ForeverGroups: the window
 
-	A plain frame (not a Blizzard "UI panel"), so it can be moved, opened in
-	combat and never closes other windows. Escape closes it. Results on the
-	left, filters on the right; side tabs jump to Blizzard's own finder tabs
-	(create a listing, browse, who list). Built on first open.
+	A ForeverUI window (UI.Window: dark body, gold rim, our title bar), not a Blizzard "UI
+	panel", so it can be moved, opened in combat and never closes other windows. Escape
+	closes it. A narrow navigation rail on the left (this finder, then Blizzard's own finder
+	tabs: create a listing, browse, who list), results in the middle, filters on the right.
+	Built on first open.
 --]]
 
 local _, F = ...
 local ns = F.Groups
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 local L
 
-local WIDTH, HEIGHT = 1000, 600
-local INSET_LEFT, INSET_TOP, INSET_RIGHT, INSET_BOTTOM = 4, -60, -6, 26
+local WIDTH, HEIGHT = 1000, 620 -- (the filters, every section open, fit in the card)
+local RAIL_WIDTH = 40
+local FOOTER = 16 -- the line under the panels: counts, message language, hint
+local OWN = "own" -- the rail's item for this window
 
 local window
 
@@ -71,85 +77,33 @@ end
 
 --[[ Build ]]--
 
-local function SideTabs(frame)
-	local previous
-	local function Add()
-		local tab = CreateFrame("Frame", nil, frame, "LargeSideTabButtonTemplate")
-		tab.Icon:SetSize(30, 30)
-		tab:SetFillToInterior(true)
-		if previous then
-			tab:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -2)
-		else
-			tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -60)
-		end
-		previous = tab
-		return tab
-	end
+-- The rail: this finder (always the chosen one) and Blizzard's tabs, which open its finder.
+local function Rail(parent)
+	local items = {{OWN, "", ns.icon}}
 	for _, info in ipairs(BLIZZARD_TABS) do
-		local tab = Add()
-		tab.Icon:SetTexture(info.icon)
-		tab.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
-		tab.tooltipText = L[info.key]
-		tab:SetChecked(false)
-		tab:SetCustomOnMouseUpHandler(function(_, button, inside)
-			if button == "LeftButton" and inside then ns:OpenBlizzardTab(info.tab) end
-		end)
+		items[#items + 1] = {info.tab, "", info.icon}
 	end
-	local own = Add()
-	own.Icon:SetTexture(ns.icon)
-	own.tooltipText = ns.name
-	own:SetChecked(true)
+	local nav
+	nav = UI.SideNav(parent, {items = items, width = RAIL_WIDTH, selected = OWN,
+		onSelect = function(key)
+			nav:Select(OWN, true)
+			if key ~= OWN then ns:OpenBlizzardTab(key) end
+		end})
+	for index, item in ipairs(nav.fuiItems) do
+		local info = BLIZZARD_TABS[index - 1]
+		local icon = item.fuiIcon
+		icon:ClearAllPoints()
+		icon:SetPoint("CENTER")
+		icon:SetSize(20, 20)
+		if info then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end -- (the icons' own border goes)
+		UI.AttachTooltip(item, info and L[info.key] or F.L.PAGE_GROUPS)
+	end
+	return nav
 end
 
-local function Build()
-	L = ns.L
-	local frame = CreateFrame("Frame", "ForeverGroupsFrame", UIParent)
-	frame:SetToplevel(true)
-	frame:EnableMouse(true)
-	frame:SetMovable(true)
-	frame:SetResizable(true)
-	frame:SetResizeBounds(WIDTH, HEIGHT)
-	frame:SetClampedToScreen(true)
-	frame:Hide()
-
-	local content = CreateFrame("Frame", nil, frame, "PortraitFrameTemplateNoCloseButton")
-	content:SetAllPoints()
-	content:SetTitle(ns.name)
-	content:SetPortraitTextureRaw(ns.icon)
-
-	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButtonNoScripts")
-	close:SetPoint("TOPRIGHT")
-	close:SetScript("OnClick", function() frame:Hide() end)
-
-	local drag = CreateFrame("Button", nil, content, "PanelDragBarTemplate")
-	drag:SetAllPoints(content.TitleContainer)
-	drag:Init(frame)
-	-- the drag bar moves the window on mouse down/up (it has no drag events)
-	drag:HookScript("OnMouseUp", function() SaveGeometry(frame) end)
-
-	local grip = CreateFrame("Button", nil, content, "PanelResizeButtonTemplate")
-	grip:SetPoint("BOTTOMRIGHT", -4, 4)
-	grip:Init(frame, WIDTH, HEIGHT)
-	grip:SetOnResizeStoppedCallback(function() SaveGeometry(frame) end)
-
-	local filters = ns.Filters:Create(content)
-	filters:SetPoint("TOPRIGHT", INSET_RIGHT, INSET_TOP)
-	filters:SetPoint("BOTTOMRIGHT", INSET_RIGHT, INSET_BOTTOM)
-
-	local list = ns.List:Create(content)
-	list:SetPoint("TOPLEFT", INSET_LEFT, INSET_TOP)
-	list:SetPoint("BOTTOMRIGHT", filters, "BOTTOMLEFT", -9, 0)
-
-	local footer = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	footer:SetPoint("BOTTOMLEFT", 14, 8)
-	list.Footer = footer
-
-	local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	hint:SetPoint("BOTTOMRIGHT", -28, 8)
-	hint:SetText(L.LIST_HINT)
-
+local function LanguageLink(parent)
 	-- language of the whispers sent by "Invite" and "Ask to join"
-	local language = ns.Widgets.Link(content, "", function(self)
+	local language = ns.Widgets.Link(parent, "", function(self)
 		MenuUtil.CreateContextMenu(self, function(_, root)
 			root:SetTag("MENU_FOREVERGROUPS_MESSAGE_LANGUAGE")
 			for _, code in ipairs(ns.Messages.order) do
@@ -159,35 +113,56 @@ local function Build()
 			end
 		end)
 	end)
-	language:SetPoint("RIGHT", hint, "LEFT", -18, 0)
 	local function ShowLanguage()
 		local code = ns.Data:MessageLanguage()
 		language:SetText(L.MESSAGE_LANGUAGE:format(ns.Messages.languages[code].name))
-		language:SetWidth(language:GetFontString():GetStringWidth() + 2)
 	end
 	ShowLanguage()
 	ns:On("MessageLanguageChanged", ShowLanguage)
-	language:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(L.MESSAGE_LANGUAGE_TITLE, 1, 1, 1)
-		GameTooltip:AddLine(L.MESSAGE_LANGUAGE_TIP, nil, nil, nil, true)
-		GameTooltip:Show()
-	end)
-	language:SetScript("OnLeave", GameTooltip_Hide)
+	UI.AttachTooltip(language, {L.MESSAGE_LANGUAGE_TITLE, L.MESSAGE_LANGUAGE_TIP}, "ANCHOR_TOP")
+	return language
+end
 
-	SideTabs(frame)
+local function Build()
+	L = ns.L
+	local frame
+	frame = UI.Window({name = "ForeverGroupsFrame", title = F.L.PAGE_GROUPS, icon = ns.icon,
+		width = WIDTH, height = HEIGHT, resizable = true, minWidth = WIDTH, minHeight = HEIGHT,
+		strata = "MEDIUM",
+		onMove = function() SaveGeometry(frame) end,
+		onResize = function() SaveGeometry(frame) end,
+		onClose = function() SaveGeometry(frame) end})
+	local content = frame.content
 
-	frame:SetScript("OnShow", function()
+	local rail = Rail(content)
+	rail:SetPoint("TOPLEFT")
+	local divider = Skin.Line(content, "line", true)
+	divider:SetPoint("TOPLEFT", rail, "TOPRIGHT", T.space.sm / 2 + 2, 0)
+	divider:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", RAIL_WIDTH + T.space.sm / 2 + 2, 0)
+
+	local filters = ns.Filters:Create(content)
+	filters:SetPoint("TOPRIGHT")
+	filters:SetPoint("BOTTOMRIGHT", 0, FOOTER + T.space.sm)
+
+	local list = ns.List:Create(content)
+	list:SetPoint("TOPLEFT", RAIL_WIDTH + T.space.md, 0)
+	list:SetPoint("BOTTOMRIGHT", filters, "BOTTOMLEFT", -T.space.md, 0)
+
+	local footer = UI.Label(content, nil, "Small")
+	footer:SetPoint("BOTTOMLEFT", RAIL_WIDTH + T.space.md + T.space.xs, 2)
+	list.Footer = footer
+
+	local hint = UI.Label(content, L.LIST_HINT, "Small")
+	hint:SetPoint("BOTTOMRIGHT", -T.space.sm, 2) -- (clear of the resize grip)
+
+	local language = LanguageLink(content)
+	language:SetPoint("RIGHT", hint, "LEFT", -T.space.md, 0)
+
+	frame:HookScript("OnShow", function()
 		Place(frame)
-		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
 		ns.Data:RequestGuildRoster()
 		if not ns.Data:EnsureFinder() then ns:Print(L.FINDER_COMBAT) end
 	end)
-	frame:SetScript("OnHide", function(self)
-		SaveGeometry(self)
-		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
-	end)
-	tinsert(UISpecialFrames, "ForeverGroupsFrame")
 	return frame
 end
 

@@ -1,8 +1,8 @@
 --[[
 	ForeverGroups: filter panel (right side of the window)
 
-	Top: category, activities, Search; text filter, Role Check, settings.
-	Tabs: "Filters" (groups, players, classes, more) and "Whispers".
+	A card of the window. Top: category, activities, Search; text filter, Role Check,
+	settings. Tabs (UI.Tabs): "Filters" (groups, players, classes, more) and "Whispers".
 
 	Ticking a box changes nothing until Search, except the text box, which
 	narrows the current list as you type. The filters of the last search are
@@ -11,15 +11,20 @@
 
 local _, F = ...
 local ns = F.Groups
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 local L, W, Data
 
 local Filters = {}
 ns.Filters = Filters
 
-local PADDING = 12
+local PADDING = T.space.md
 local PANEL_WIDTH = 440
 local COLUMN = 138
 local ROW = 26
+local SECTION_GAP = 10
+local LEVEL_BOX = 40
 
 local ROLE_ATLAS = {
 	tank = "groupfinder-icon-role-large-tank",
@@ -130,12 +135,24 @@ local function SetupCategoryMenu()
 	end)
 end
 
+-- The chosen category's name on the dropdown (or "Category" while there is none).
+local function UpdateCategoryText()
+	for _, category in ipairs(Data:Categories()) do
+		if category.id == panel.category then
+			panel.Category:OverrideText(category.name)
+			return
+		end
+	end
+	panel.Category:OverrideText(L.CATEGORY)
+end
+
 function SelectCategory(id)
 	if panel.category ~= id then
 		panel.activities = {}
 	end
 	panel.category = id
 	SetupCategoryMenu()
+	UpdateCategoryText()
 	SetupActivityMenu()
 	Filters:UpdateSearchButton()
 end
@@ -300,7 +317,7 @@ local function LayOutSections()
 	local above = panel.SectionsTop
 	for _, section in ipairs(panel.sections) do
 		section:ClearAllPoints()
-		section:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, above == panel.SectionsTop and 0 or -14)
+		section:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, above == panel.SectionsTop and 0 or -SECTION_GAP)
 		section:SetPoint("RIGHT", panel, "RIGHT", -PADDING, 0)
 		above = section
 	end
@@ -320,8 +337,9 @@ local function NewSection(key, title, rows)
 	return section
 end
 
+-- (a check is 20 high: centred in its 26-pixel row)
 local function Cell(section, column, row)
-	return (column - 1) * COLUMN, -(row - 1) * ROW
+	return (column - 1) * COLUMN, -(row - 1) * ROW - (ROW - 20) / 2
 end
 
 local function HeaderLinks(section, links)
@@ -344,46 +362,23 @@ end
 
 --[[ My filters ]]--
 
-local POPUP = "FOREVERGROUPS_SAVE_FILTER"
-
-local function PopupEditBox(dialog)
-	return dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox or dialog.EditBox
-end
-
-local function SaveFromPopup(dialog)
-	local name = PopupEditBox(dialog):GetText()
-	local problem = Data:MyFilterProblem(name)
-	if problem then
-		ns:Print(problem)
-		return true -- keep the popup open
-	end
-	Data:SaveMyFilter(name, Snapshot())
-	ns:Print(L.MY_FILTER_SAVED:format(strtrim(name)))
-	Filters:UpdateMyFilters()
-end
-
-local function RegisterPopup()
-	StaticPopupDialogs[POPUP] = {
-		text = L.MY_FILTER_PROMPT,
-		button1 = SAVE or OKAY,
-		button2 = CANCEL,
-		hasEditBox = 1,
-		maxLetters = Data.MY_FILTER_NAME_MAX,
-		OnShow = function(dialog)
-			local box = PopupEditBox(dialog)
-			box:SetText("")
-			box:SetFocus()
-		end,
-		OnAccept = SaveFromPopup,
-		EditBoxOnEnterPressed = function(box)
-			local dialog = box:GetParent()
-			if not SaveFromPopup(dialog) then dialog:Hide() end
-		end,
-		EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
-		hideOnEscape = 1,
-		timeout = 0,
-		whileDead = 1,
-	}
+-- The name of the filters to save, in the ForeverUI dialog (Enter saves, Escape cancels).
+-- A name that cannot be used is reported and asked again, with the text typed.
+local function AskFilterName(value)
+	UI.Confirm({title = L.MY_FILTERS, text = L.MY_FILTER_PROMPT, accept = SAVE or OKAY,
+		input = true, value = value or "", maxLetters = Data.MY_FILTER_NAME_MAX,
+		onAccept = function(name)
+			name = name or ""
+			local problem = Data:MyFilterProblem(name)
+			if problem then
+				ns:Print(problem)
+				AskFilterName(name)
+				return
+			end
+			Data:SaveMyFilter(name, Snapshot())
+			ns:Print(L.MY_FILTER_SAVED:format(strtrim(name)))
+			Filters:UpdateMyFilters()
+		end})
 end
 
 function Filters:UpdateMyFilters()
@@ -431,7 +426,8 @@ local function CanRoleCheck()
 end
 
 local function UpdateRoleCheck()
-	panel.RoleCheck:SetEnabled(not panel.RoleCheck.cooling and CanRoleCheck())
+	-- (a boolean: the widget's SetEnabled takes nil as "on")
+	panel.RoleCheck:SetEnabled((not panel.RoleCheck.cooling and CanRoleCheck()) and true or false)
 end
 
 
@@ -443,77 +439,52 @@ local function BuildSearchRow()
 	panel.Activity = W.Dropdown(panel, 180, L.ALL_ACTIVITIES)
 	panel.Activity:SetPoint("LEFT", panel.Category, "RIGHT", 6, 0)
 
-	local search = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-	search:SetSize(96, 26)
-	search:SetText(SEARCH or L.SEARCH)
+	-- the window's main action
+	local search = UI.Button(panel, {text = SEARCH or L.SEARCH, style = "primary", width = 96,
+		onClick = function()
+			Data:Search(panel.category, CopyTable(panel.activities), Snapshot())
+			Filters:UpdateSearchButton()
+		end})
+	search:RegisterForClicks("LeftButtonUp")
 	search:SetPoint("LEFT", panel.Activity, "RIGHT", 6, 0)
-	search:SetScript("OnClick", function()
-		ns.PlayClick()
-		Data:Search(panel.category, CopyTable(panel.activities), Snapshot())
-		Filters:UpdateSearchButton()
-	end)
 	panel.Search = search
 
-	local text = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
-	text:SetSize(230, 22)
-	text:SetPoint("TOPLEFT", panel.Category, "BOTTOMLEFT", 6, -8)
-	if text.Instructions then text.Instructions:SetText(L.TEXT_FILTER) end
-	text:HookScript("OnTextChanged", function(self)
-		ns.List:SetQuery(self:GetText())
-	end)
-	text:SetScript("OnEnter", function(self) ns.ShowTooltip(self, L.TEXT_FILTER, L.TEXT_FILTER_TIP) end)
-	text:SetScript("OnLeave", GameTooltip_Hide)
-	panel.Text = text
+	local gear = UI.IconButton(panel, {icon = "OptionsIcon-Brown", atlas = true, size = T.size.iconButton,
+		iconSize = T.size.icon, tooltip = L.SETTINGS, onClick = function() ns:OpenSettings() end})
+	gear.fuiIcon:SetDesaturated(true) -- (the theme's tint, not the atlas' brown)
+	gear:RegisterForClicks("LeftButtonUp")
+	gear:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -8)
 
-	local roleCheck = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-	roleCheck:SetSize(130, 22)
-	roleCheck:SetText(L.ROLE_CHECK)
-	roleCheck:SetPoint("LEFT", text, "RIGHT", 8, 0)
-	roleCheck:SetMotionScriptsWhileDisabled(true)
-	roleCheck:SetScript("OnClick", function(self)
-		if self.cooling or not CanRoleCheck() then return end
-		ns.PlayClick()
-		InitiateRolePoll()
-		self.cooling = true
-		UpdateRoleCheck()
-		C_Timer.After(2, function()
-			self.cooling = false
+	local roleCheck = UI.Button(panel, {text = L.ROLE_CHECK, width = 130, sound = false,
+		onClick = function(self)
+			if self.cooling or not CanRoleCheck() then return end
+			T.Play("click")
+			InitiateRolePoll()
+			self.cooling = true
 			UpdateRoleCheck()
-		end)
+			C_Timer.After(2, function()
+				self.cooling = false
+				UpdateRoleCheck()
+			end)
+		end})
+	roleCheck:RegisterForClicks("LeftButtonUp")
+	roleCheck:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+	roleCheck:SetMotionScriptsWhileDisabled(true)
+	roleCheck:HookScript("OnEnter", function(self)
+		if not CanRoleCheck() then UI.ShowTooltip(self, L.ROLE_CHECK, L.ROLE_CHECK_LEADER) end
 	end)
-	roleCheck:SetScript("OnEnter", function(self)
-		if not CanRoleCheck() then ns.ShowTooltip(self, L.ROLE_CHECK, L.ROLE_CHECK_LEADER) end
-	end)
-	roleCheck:SetScript("OnLeave", GameTooltip_Hide)
+	roleCheck:HookScript("OnLeave", GameTooltip_Hide)
 	panel.RoleCheck = roleCheck
 	for _, event in ipairs({"GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "PLAYER_ROLES_ASSIGNED"}) do
 		ns:RegisterEvent(event, function() if panel then UpdateRoleCheck() end end)
 	end
 
-	local gear = CreateFrame("Button", nil, panel)
-	gear:SetSize(18, 18)
-	gear:SetPoint("LEFT", roleCheck, "RIGHT", 8, 0)
-	gear.Icon = gear:CreateTexture(nil, "ARTWORK")
-	gear.Icon:SetAllPoints()
-	gear.Icon:SetAtlas("OptionsIcon-Brown")
-	gear.Icon:SetAlpha(0.8)
-	gear:SetScript("OnEnter", function(self)
-		self.Icon:SetAlpha(1)
-		ns.ShowTooltip(self, L.SETTINGS)
-	end)
-	gear:SetScript("OnLeave", function(self)
-		self.Icon:SetAlpha(0.8)
-		GameTooltip:Hide()
-	end)
-	gear:SetScript("OnClick", function()
-		ns.PlayClick()
-		ns:OpenSettings()
-	end)
-
-	local top = CreateFrame("Frame", nil, panel)
-	top:SetPoint("TOPLEFT", panel.Category, "BOTTOMLEFT", 0, -46)
-	top:SetSize(1, 1)
-	panel.SectionsTop = top
+	-- narrows the current list as the player types (no new search)
+	local text = UI.SearchBox(panel, {placeholder = L.TEXT_FILTER, tooltip = {L.TEXT_FILTER, L.TEXT_FILTER_TIP},
+		onChange = function(value) ns.List:SetQuery(value) end})
+	text:SetPoint("TOPLEFT", panel.Category, "BOTTOMLEFT", 0, -8)
+	text:SetPoint("RIGHT", roleCheck, "LEFT", -8, 0)
+	panel.Text = text
 end
 
 local function BuildGroupSection()
@@ -528,13 +499,12 @@ local function BuildGroupSection()
 		{"hasHealer", "healer", L.GROUP_HAS_HEALER, 2, 2},
 	}
 	for _, cell in ipairs(cells) do
-		local check = W.IconCheck(content, ROLE_ATLAS[cell[2]], cell[3], function() section:Refresh() end)
+		local check = W.IconCheck(content, ROLE_ATLAS[cell[2]], cell[3], function() section:Refresh() end, COLUMN - 6)
 		check:SetPoint("TOPLEFT", Cell(section, cell[4], cell[5]))
 		panel.groupChecks[cell[1]] = check
 	end
-	local label = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	local label = UI.Label(content, L.HIDE_GROUPS_WITH, "Body")
 	label:SetPoint("TOPLEFT", 4, -2 * ROW - 6)
-	label:SetText(L.HIDE_GROUPS_WITH)
 	panel.HideClasses = W.Dropdown(content, 170)
 	panel.HideClasses:SetPoint("LEFT", label, "RIGHT", 8, 0)
 
@@ -542,19 +512,62 @@ local function BuildGroupSection()
 		return ChecksChanged(panel.groupChecks, function() return false end) or next(panel.hideClasses) ~= nil
 	end
 
-	-- header: My filters ▾ | Save filter | Reset
-	panel.MyFilters = CreateFrame("DropdownButton", nil, section.Header)
-	local myLabel = panel.MyFilters:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	myLabel:SetPoint("LEFT")
-	myLabel:SetText(L.MY_FILTERS .. " ▾")
-	panel.MyFilters:SetSize(myLabel:GetStringWidth() + 2, 16)
-	panel.MyFilters:SetScript("OnEnter", function() myLabel:SetFontObject(GameFontHighlightSmall) end)
-	panel.MyFilters:SetScript("OnLeave", function() myLabel:SetFontObject(GameFontNormalSmall) end)
-	panel.SaveFilter = W.Link(section.Header, L.SAVE_FILTER, function()
-		StaticPopup_Show(POPUP)
-	end)
+	-- header: My filters v | Save | Reset
+	local my = CreateFrame("DropdownButton", nil, section.Header)
+	Skin.Box(my, "ghost")
+	local myLabel = UI.Label(my, L.MY_FILTERS, "Small")
+	myLabel:SetPoint("LEFT", T.space.sm, 0)
+	local chevron = Skin.Icon(my, "chevron", 10, "textMuted", "OVERLAY")
+	chevron:SetPoint("LEFT", myLabel, "RIGHT", 3, 0)
+	my:SetSize(math.ceil(myLabel:GetUnboundedStringWidth()) + 3 + 10 + T.space.sm * 2, 16)
+	local function PaintMy(hover)
+		local token = hover and "text" or "textMuted"
+		myLabel:SetTextColor(T.RGBA(token))
+		chevron:SetVertexColor(T.RGBA(token))
+		Skin.SetState(my, hover and "hover" or "normal")
+	end
+	my:HookScript("OnEnter", function() PaintMy(true) end)
+	my:HookScript("OnLeave", function() PaintMy(false) end)
+	PaintMy(false)
+	panel.MyFilters = my
+	panel.SaveFilter = W.Link(section.Header, L.SAVE_FILTER, function() AskFilterName() end)
 	local reset = W.Link(section.Header, L.RESET, function() Filters:Reset() end)
 	HeaderLinks(section, {panel.MyFilters, panel.SaveFilter, reset})
+end
+
+-- Two level boxes, "from" and "to" (empty: no limit), with the calls the filters read.
+local function LevelRange(parent, onChange)
+	local range = CreateFrame("Frame", nil, parent)
+	range:SetSize(LEVEL_BOX * 2 + 20, T.size.control)
+	local function Box()
+		local box = UI.Input(range, {width = LEVEL_BOX, numeric = true, maxLetters = 2, onChange = onChange})
+		box:SetJustifyH("CENTER")
+		box:SetTextInsets(4, 4, 0, 0)
+		return box
+	end
+	range.MinLevel = Box()
+	range.MinLevel:SetPoint("LEFT")
+	local dash = UI.Label(range, "-", "Body")
+	dash:SetPoint("LEFT", range.MinLevel, "RIGHT", 6, 0)
+	range.MaxLevel = Box()
+	range.MaxLevel:SetPoint("LEFT", dash, "RIGHT", 6, 0)
+	range.MinLevel:SetScript("OnTabPressed", function() range.MaxLevel:SetFocus() end)
+	range.MaxLevel:SetScript("OnTabPressed", function() range.MinLevel:SetFocus() end)
+
+	-- nil for an empty box
+	function range:GetLevelRange()
+		return tonumber(self.MinLevel:GetText()), tonumber(self.MaxLevel:GetText())
+	end
+
+	-- "30 - 20" becomes "20 - 30"
+	function range:FixLevelRange()
+		local low, high = self:GetLevelRange()
+		if low and high and low > 0 and high > 0 and low > high then
+			self.MinLevel:SetNumber(high)
+			self.MaxLevel:SetNumber(low)
+		end
+	end
+	return range
 end
 
 local function BuildPlayerSection()
@@ -563,19 +576,14 @@ local function BuildPlayerSection()
 	panel.roleChecks = {}
 	local roles = {{"tank", L.ROLE_TANK}, {"healer", L.ROLE_HEALER}, {"dps", L.ROLE_DAMAGE}}
 	for index, role in ipairs(roles) do
-		local check = W.IconCheck(content, ROLE_ATLAS[role[1]], role[2], function() section:Refresh() end)
+		local check = W.IconCheck(content, ROLE_ATLAS[role[1]], role[2], function() section:Refresh() end, COLUMN - 6)
 		check:SetPoint("TOPLEFT", Cell(section, index, 1))
 		panel.roleChecks[role[1]] = check
 	end
-	local label = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	local label = UI.Label(content, L.LEVEL, "Body")
 	label:SetPoint("TOPLEFT", 4, -ROW - 6)
-	label:SetText(L.LEVEL)
-	local range = CreateFrame("Frame", nil, content, "LevelRangeFrameTemplate")
+	local range = LevelRange(content, function() section:Refresh() end)
 	range:SetPoint("LEFT", label, "RIGHT", 8, 0)
-	for _, box in ipairs({range.MinLevel, range.MaxLevel}) do
-		box:HookScript("OnEnterPressed", function(self) self:ClearFocus() end)
-		box:HookScript("OnTextChanged", function() section:Refresh() end)
-	end
 	panel.Level = range
 
 	section.IsChanged = function()
@@ -590,7 +598,7 @@ local function BuildClassSection()
 	panel.classChecks = {}
 	for index, class in ipairs(ns.classes) do
 		local color = RAID_CLASS_COLORS[class]
-		local check = W.IconCheck(content, ns.ClassAtlas(class), ns.ClassName(class), function() section:Refresh() end)
+		local check = W.IconCheck(content, ns.ClassAtlas(class), ns.ClassName(class), function() section:Refresh() end, COLUMN - 6)
 		if color then check.Text:SetTextColor(color.r, color.g, color.b) end
 		check:SetPoint("TOPLEFT", Cell(section, (index - 1) % 3 + 1, math.floor((index - 1) / 3) + 1))
 		panel.classChecks[class] = check
@@ -612,11 +620,10 @@ local function BuildMoreSection()
 	local section = NewSection("more", L.SECTION_MORE, 2)
 	local content = section.Content
 	local function Row(index, text, width)
-		local label = content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		local label = UI.Label(content, text, "Body")
 		label:SetPoint("TOPLEFT", 4, -(index - 1) * ROW - 6)
 		label:SetWidth(90)
 		label:SetJustifyH("LEFT")
-		label:SetText(text)
 		local dropdown = W.Dropdown(content, width)
 		dropdown:SetPoint("LEFT", label, "RIGHT", 4, 0)
 		return dropdown
@@ -628,42 +635,47 @@ local function BuildMoreSection()
 	end
 end
 
-local function BuildTabs(log)
-	local tabs = CreateFrame("Frame", nil, panel, "TabSystemTemplate")
-	tabs.tabTemplate = "TabSystemTopButtonTemplate"
-	TabSystemMixin.OnLoad(tabs)
-	tabs:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", 18, 0)
-	Mixin(panel, TabSystemOwnerMixin)
-	TabSystemOwnerMixin.OnLoad(panel)
-	panel:SetTabSystem(tabs)
+-- Shows the sections of a tab ("filters" or "whispers").
+local function SetTab(key)
+	panel.currentTab = key
+	local filters = key == panel.filtersTab
+	for _, section in ipairs(panel.sections) do section:SetShown(filters) end
+	panel.WhispersHeader:SetShown(not filters)
+	panel.Log:SetShown(not filters)
+	if key == panel.whispersTab then ns.Whispers:MarkRead() end
+	Filters:UpdateBadge()
+end
 
-	local whispers = W.Section(panel, L.WHISPERS, 0)
-	whispers.Header:SetScript("OnClick", nil)
-	whispers.Header.Icon:Hide()
-	whispers:SetPoint("TOPLEFT", panel.Category, "BOTTOMLEFT", 0, -46)
+local function BuildTabs(log)
+	panel.filtersTab, panel.whispersTab = "filters", "whispers"
+	local tabs = UI.Tabs(panel, {tabs = {{panel.filtersTab, L.FILTERS}, {panel.whispersTab, L.WHISPERS}},
+		selected = panel.filtersTab, onSelect = SetTab})
+	tabs:SetPoint("TOPLEFT", panel.Text, "BOTTOMLEFT", 0, -8)
+	tabs:SetPoint("RIGHT", panel, "RIGHT", -PADDING, 0)
+	panel.TabSystem = tabs
+
+	local top = CreateFrame("Frame", nil, panel)
+	top:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 0, -8)
+	top:SetSize(1, 1)
+	panel.SectionsTop = top
+
+	local whispers = W.Section(panel, L.WHISPERS, 0, nil, true)
+	whispers:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
 	whispers:SetPoint("RIGHT", panel, "RIGHT", -PADDING, 0)
 	HeaderLinks(whispers, {W.Link(whispers.Header, L.CLEAR, function() ns.Whispers:Clear() end)})
 	log:SetPoint("TOPLEFT", whispers.Rule, "BOTTOMLEFT", 0, -6)
 	log:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PADDING + 4, PADDING)
-
-	panel.filtersTab = panel:AddNamedTab(L.FILTERS, unpack(panel.sections))
-	panel.whispersTab = panel:AddNamedTab(L.WHISPERS, whispers, log)
-	panel.TabSystem = tabs
+	panel.WhispersHeader, panel.Log = whispers, log
 
 	-- unread whispers: a small counter on the Whispers tab
-	local button = tabs.GetTabButton and tabs:GetTabButton(panel.whispersTab)
-	if button then
-		local badge = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		badge:SetPoint("TOPRIGHT", -4, -2)
-		badge:SetTextColor(1, 0.82, 0)
-		panel.Badge = badge
+	for _, button in ipairs(tabs.fuiTabs) do
+		if button.fuiKey == panel.whispersTab then
+			local badge = T.Text(button, "Small", "OVERLAY")
+			badge:SetPoint("TOPRIGHT", -4, -3)
+			badge:SetTextColor(T.RGBA("gold"))
+			panel.Badge = badge
+		end
 	end
-	hooksecurefunc(panel, "SetTab", function(_, tabID)
-		panel.currentTab = tabID
-		if tabID == panel.whispersTab then ns.Whispers:MarkRead() end
-		Filters:UpdateBadge()
-	end)
-	panel:SetTab(panel.filtersTab)
 end
 
 function Filters:UpdateBadge()
@@ -674,13 +686,15 @@ end
 
 function Filters:Create(parent)
 	L, W, Data = ns.L, ns.Widgets, ns.Data
-	panel = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+	panel = CreateFrame("Frame", nil, parent)
+	Skin.Box(panel, "card")
 	panel:SetWidth(PANEL_WIDTH)
 	panel.activities = {}
 	panel.sections = {}
 	panel.hideClasses, panel.playstyles, panel.languages = {}, {}, {}
 
 	BuildSearchRow()
+	BuildTabs(ns.WhisperLog:Create(panel))
 	BuildGroupSection()
 	BuildPlayerSection()
 	BuildClassSection()
@@ -689,9 +703,8 @@ function Filters:Create(parent)
 		section:SetCollapsed(ns.db.collapsed[section.key])
 	end
 	LayOutSections()
-	BuildTabs(ns.WhisperLog:Create(panel))
+	SetTab(panel.filtersTab)
 
-	RegisterPopup()
 	SetupMultiMenus()
 	SetupMyFiltersMenu()
 	SetupCategoryMenu()

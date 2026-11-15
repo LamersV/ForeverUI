@@ -62,7 +62,7 @@ ns.defaults = {
 	minimap = {hide = false, angle = 205},
 	merchant = {
 		restockEnabled = true,
-		restock = {}, -- "Name-Realm" -> {itemID -> amount to keep in the bags}
+		restock = {}, -- character key (F:CharKey) -> {itemID -> amount to keep in the bags}
 		autoSell = true, -- sell junk when a merchant opens
 		autoRepair = true,
 		guildRepair = true, -- use guild funds first when allowed
@@ -83,14 +83,14 @@ ns.defaults = {
 		tooltip = true, -- recipes that use a material
 		skinning = true, -- Skinning skill on creature tooltips
 		recipes = {}, -- recipeID -> {n = name, r = {itemID, amount...}, o = product, i = icon}
-		chars = {}, -- "Name-Realm" -> {[skill line] = {name, skill, max, known = {[recipeID] = difficulty}}}
-		list = {}, -- "Name-Realm" -> {[recipeID] = crafts}
+		chars = {}, -- character key (F:CharKey) -> {[skill line] = {name, skill, max, known = {[recipeID] = difficulty}}}
+		list = {}, -- character key (F:CharKey) -> {[recipeID] = crafts}
 		vendor = {}, -- itemID -> unit price at a vendor
 	},
 	performance = {show = true, fps = true, latency = true, memory = false, clock = false},
 	gold = {
 		show = true,
-		days = {}, -- "Name-Realm" -> {day = "YYYY-MM-DD", gained, spent}
+		days = {}, -- character key (F:CharKey) -> {day = "YYYY-MM-DD", gained, spent}
 	},
 	tooltip = {itemLevel = true, ids = false, unitPrice = true, targetOfTarget = true, disenchant = true, disenchantModifier = "NONE",
 		questItem = true}, -- questItem: the quests that ask for an item
@@ -154,13 +154,18 @@ ns:RegisterEvent("ADDON_LOADED", function(_, name)
 	if name ~= ADDON then return end
 
 	ns.db = F.MergeDefaults((F:DomainData("hub")), ns.defaults)
+	ns.playerName = F.me.name or ns.playerName
+	ns.playerKey = F:CharKey() -- this character's key, nil while unknown (see ns.playerName)
 
 	for i = 1, #modules do
 		SafeCall(modules[i], "OnInitialize")
 	end
 end)
 
+-- (after Core/Character.lua's PLAYER_LOGIN: the GUID is known and old keys can be adopted)
 ns:RegisterEventOnce("PLAYER_LOGIN", function()
+	ns.playerName = F.me.name or ns.playerName
+	ns.playerKey = F:CharKey()
 	for i = 1, #modules do
 		SafeCall(modules[i], "OnLogin")
 	end
@@ -197,8 +202,14 @@ function ns:Plural(key, count, ...)
 	return text:format(count, ...)
 end
 
-ns.playerName = UnitName("player")
-ns.realm = GetRealmName()
+-- This character's first name and realm, for what is shown and matched by name (chat, quest
+-- credit). Per-character data is keyed by F:CharKey() (the GUID, Core/Character.lua), never by
+-- the name: on this server two characters can share a first name. Keys that were written
+-- before ("Name-Realm"; "Name" in realms[realm]) are moved to the GUID on that character's
+-- login (F:CharData / F:AdoptCharData, from OnLogin: nothing is adopted before PLAYER_LOGIN);
+-- until then they are shown with F:CharName. Without a GUID nothing is saved (session tables).
+ns.playerName = F.me.name -- (Core/Character.lua already asked UnitName and skipped a secret value)
+ns.realm = F.me.realm or GetRealmName()
 
 -- Window positions are saved as {point, relPoint, x, y}. Only complete entries are
 -- saved and applied: a bad one (saved while the frame had no anchor) used to break

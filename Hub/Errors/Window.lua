@@ -7,6 +7,9 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 local W = ns.Widgets
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 local Errors = ns.Errors
 
 local Window = ns:NewModule("ErrorWindow")
@@ -25,8 +28,10 @@ local function Clean(text)
 	return (text:gsub("|", "||"))
 end
 
+-- file names in gold, line numbers in green
 local function Colorize(text)
-	text = text:gsub("([%w_%-%.!/\\]+%.lua)(%]?):(%d+)", "|cffffd200%1|r%2:|cff80ff80%3|r")
+	local replace = T.Hex("title") .. "%1|r%2:" .. T.Hex("success") .. "%3|r"
+	text = text:gsub("([%w_%-%.!/\\]+%.lua)(%]?):(%d+)", replace)
 	return text
 end
 
@@ -37,10 +42,10 @@ local function Format(err, colored)
 	local locals = ns.db.errors.showLocals and err.locals and Clean(err.locals)
 
 	if colored then
-		header = "|cffff7070" .. Colorize(header) .. "|r"
-		meta = "|cff999999" .. meta .. "|r"
-		stack = stack and "|cffc8c8c8" .. Colorize(stack) .. "|r"
-		locals = locals and "|cff7fb2ff" .. L.LOCALS .. ":|r\n|cffb0b0b0" .. locals .. "|r"
+		header = T.Hex("danger") .. Colorize(header) .. "|r"
+		meta = T.Paint("textMuted", meta)
+		stack = stack and T.Hex("text") .. Colorize(stack) .. "|r"
+		locals = locals and T.Paint("title", L.LOCALS .. ":") .. "\n" .. T.Paint("textMuted", locals)
 	elseif locals then
 		locals = L.LOCALS .. ":\n" .. locals
 	end
@@ -62,7 +67,7 @@ local function Refresh()
 	if not frame or not frame:IsShown() then return end
 
 	local err = list[index]
-	frame.colored = err and Format(err, true) or L.ERROR_NONE
+	frame.colored = err and Format(err, true) or T.Paint("textMuted", L.ERROR_NONE)
 	frame.plain = err and Format(err, false) or ""
 	-- the same error again (its count went up): the text is kept where the reader is, and
 	-- left alone while it is being selected for copying
@@ -81,14 +86,13 @@ local function Refresh()
 	frame.Index:SetText(#list > 0 and L.ERROR_INDEX:format(index, #list) or "")
 	frame.Prev:SetEnabled(index > 1)
 	frame.Next:SetEnabled(index < #list)
-	for key, tab in pairs(frame.Tabs) do
-		tab:SetEnabled(key ~= filter)
-	end
-	frame.Addon:SetText(L.ERR_ADDON_FILTER:format(addonFilter == nil and L.ERR_ADDON_ALL
-		or addonFilter == false and L.ERR_ADDON_GAME or addonFilter))
+	frame.Tabs:Select(filter, true)
+	-- (the dropdown shows the filter as its text; the menu is built from the errors when opened)
+	frame.Addon:SetValue(L.ERR_ADDON_FILTER:format(addonFilter == nil and L.ERR_ADDON_ALL
+		or addonFilter == false and L.ERR_ADDON_GAME or addonFilter), true)
 	frame.Ignore:SetEnabled(err ~= nil)
 	local counts = ns:Plural("ERRORS_COUNT", Errors:CountSession()) .. " · " .. L.ERRORS_TOTAL:format(Errors:CountAll())
-	W.SetTitle(frame, ("%s%s|r %s  |cffaaaaaa(%s)|r"):format(ns.color, ns.name, L.ERRORS_TITLE, counts))
+	W.SetTitle(frame, ("%s  %s"):format(L.ERRORS_TITLE, T.Paint("textMuted", "(" .. counts .. ")")))
 end
 
 local function Reload(jumpToEnd)
@@ -99,64 +103,133 @@ local function Reload(jumpToEnd)
 	Refresh()
 end
 
+-- the chevron art points down: turned to point left or right (texture corners UL, LL, UR, LR)
+local function PointChevron(button, left)
+	if left then
+		button.fuiIcon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+	else
+		button.fuiIcon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+	end
+end
+
+-- The addon filter's menu: the addons with errors in the session shown, with their count.
+local function AddonMenu(root)
+	local counts, names = {}, {}
+	for _, err in ipairs(Errors:GetErrors(filter)) do
+		local name = Errors:AddonOf(err) or false
+		if not counts[name] then names[#names + 1] = name end
+		counts[name] = (counts[name] or 0) + 1
+	end
+	table.sort(names, function(a, b)
+		if a == false or b == false then return b == false and a ~= false end
+		return a:lower() < b:lower()
+	end)
+	root:CreateRadio(L.ERR_ADDON_ALL, function() return addonFilter == nil end,
+		function() addonFilter = nil; Reload(true) end)
+	for _, name in ipairs(names) do
+		local label = ("%s  %s"):format(name == false and L.ERR_ADDON_GAME or name, T.Paint("textMuted", "(" .. counts[name] .. ")"))
+		root:CreateRadio(label, function() return addonFilter == name end,
+			function() addonFilter = name; Reload(true) end)
+	end
+end
+
 local function Build()
 	frame = W.CreateWindow("ForeverHubErrorFrame", UIParent, ns.db.positions, true)
 	frame:SetSize(620, 440)
 	frame:RestorePosition("CENTER", 0, 60)
+	local pad, gap = W.PAD, T.space.sm
 
-	-- session filter tabs
-	frame.Tabs = {}
-	local tabs = {{"current", L.SESSION_CURRENT}, {"previous", L.SESSION_PREVIOUS}, {"all", L.SESSION_ALL}}
-	local anchor
-	for _, info in ipairs(tabs) do
-		local tab = W.CreateButton(frame, info[2], 90, function()
-			filter = info[1]
+	-- top: the session tabs, with the addon filter and the locals at their right
+	frame.Tabs = UI.Tabs(frame, {
+		tabs = {{"current", L.SESSION_CURRENT}, {"previous", L.SESSION_PREVIOUS}, {"all", L.SESSION_ALL}},
+		selected = filter,
+		onSelect = function(key)
+			filter = key
 			Reload(true)
-		end)
-		if anchor then
-			tab:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
-		else
-			tab:SetPoint("TOPLEFT", 14, -30)
-		end
-		frame.Tabs[info[1]] = tab
-		anchor = tab
-	end
-
-	-- one addon only: a menu of the addons with errors in the session shown, with their count
-	frame.Addon = W.CreateButton(frame, "", 150, function(self)
-		if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
-		local counts, names = {}, {}
-		for _, err in ipairs(Errors:GetErrors(filter)) do
-			local name = Errors:AddonOf(err) or false
-			if not counts[name] then names[#names + 1] = name end
-			counts[name] = (counts[name] or 0) + 1
-		end
-		table.sort(names, function(a, b)
-			if a == false or b == false then return b == false and a ~= false end
-			return a:lower() < b:lower()
-		end)
-		MenuUtil.CreateContextMenu(self, function(_, root)
-			root:CreateRadio(L.ERR_ADDON_ALL, function() return addonFilter == nil end,
-				function() addonFilter = nil; Reload(true) end)
-			for _, name in ipairs(names) do
-				local label = ("%s  |cff999999(%d)|r"):format(name == false and L.ERR_ADDON_GAME or name, counts[name])
-				root:CreateRadio(label, function() return addonFilter == name end,
-					function() addonFilter = name; Reload(true) end)
-			end
-		end)
-	end)
-	frame.Addon:SetPoint("LEFT", anchor, "RIGHT", 10, 0)
+		end,
+	})
+	frame.Tabs:SetPoint("TOPLEFT", pad, W.CONTENT_TOP)
+	frame.Tabs:SetPoint("TOPRIGHT", -pad, W.CONTENT_TOP)
 
 	local locals = W.CreateCheck(frame, L.LOCALS,
 		function() return ns.db.errors.showLocals end,
 		function(value) ns.db.errors.showLocals = value; Refresh() end)
-	locals:SetPoint("TOPRIGHT", -70, -28)
+	locals:SetPoint("RIGHT", frame.Tabs, "RIGHT", 0, 2)
 
-	-- text area: the edit box itself is the scroll child, with an explicit width, so
-	-- it grows with its text (a wrapper frame stays 1px tall and clips everything)
-	local scroll = W.CreateWithTemplates("ScrollFrame", nil, frame, "ScrollFrameTemplate", "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 14, -60)
-	scroll:SetPoint("BOTTOMRIGHT", -32, 42)
+	frame.Addon = UI.Dropdown(frame, {width = 180, menu = function(root) AddonMenu(root) end})
+	frame.Addon:SetPoint("RIGHT", locals, "LEFT", -T.space.md, 0)
+
+	-- bottom: navigation at the left, actions at the right
+	frame.Prev = UI.IconButton(frame, {icon = "chevron", style = "button", size = 22, iconSize = 12,
+		onClick = function()
+			index = index - 1
+			Refresh()
+		end})
+	PointChevron(frame.Prev, true)
+	frame.Prev:SetPoint("BOTTOMLEFT", pad, pad)
+
+	frame.Next = UI.IconButton(frame, {icon = "chevron", style = "button", size = 22, iconSize = 12,
+		onClick = function()
+			index = index + 1
+			Refresh()
+		end})
+	PointChevron(frame.Next, false)
+	frame.Next:SetPoint("LEFT", frame.Prev, "RIGHT", T.space.xs, 0)
+
+	frame.Index = UI.Label(frame, nil, "Number")
+	frame.Index:SetPoint("LEFT", frame.Next, "RIGHT", T.space.md, 0)
+
+	-- copy as plain text in a separate window, already selected for Ctrl+C
+	local copy = W.CreateButton(frame, L.ERR_COPY, 90, function()
+		local err = list[index]
+		if err then
+			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", 1), Format(err, false))
+		end
+	end, "primary")
+	copy:SetPoint("BOTTOMRIGHT", -pad, pad)
+
+	local copyAll = W.CreateButton(frame, L.ERR_COPY_ALL, 110, function()
+		local texts = {}
+		for i, err in ipairs(list) do
+			texts[i] = Format(err, false)
+		end
+		if #texts > 0 then
+			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", #texts), table.concat(texts, "\n\n----------\n\n"))
+		end
+	end)
+	copyAll:SetPoint("RIGHT", copy, "LEFT", -gap, 0)
+
+	-- a known error that is not worth seeing again
+	frame.Ignore = W.CreateButton(frame, L.ERR_IGNORE, 90, function()
+		local err = list[index]
+		if err then
+			Errors:Ignore(err)
+			ns:Print(L.ERR_IGNORED)
+		end
+	end)
+	frame.Ignore:SetPoint("RIGHT", copyAll, "LEFT", -T.space.lg, 0)
+	-- (hooked: the button's own scripts keep its hover look)
+	frame.Ignore:HookScript("OnEnter", function(self)
+		UI.ShowTooltip(self, L.ERR_IGNORE, L.ERR_IGNORE_TIP:format(Errors:CountIgnored()), "ANCHOR_TOP")
+	end)
+	frame.Ignore:HookScript("OnLeave", UI.HideTooltip)
+
+	local clear = W.CreateButton(frame, L.CLEAR, 90, function()
+		Errors:Clear()
+		ns:Print(L.ERRORS_CLEARED)
+	end)
+	clear:SetPoint("RIGHT", frame.Ignore, "LEFT", -gap, 0)
+
+	-- middle: the error's text on a card. The edit box itself is the scroll child, with an
+	-- explicit width, so it grows with its text (a wrapper frame stays 1px tall and clips)
+	local card = CreateFrame("Frame", nil, frame)
+	card:SetPoint("TOPLEFT", frame.Tabs, "BOTTOMLEFT", 0, -gap)
+	card:SetPoint("BOTTOMRIGHT", -pad, pad + copy:GetHeight() + gap)
+	Skin.Box(card, "card")
+
+	local scroll = W.CreateScrollFrame(card)
+	scroll:SetPoint("TOPLEFT", gap, -gap)
+	scroll:SetPoint("BOTTOMRIGHT", -(gap + T.size.scrollBar + 6), gap) -- (the bar sits 6 px right of it)
 	frame.Scroll = scroll
 
 	local text = CreateFrame("EditBox", nil, scroll)
@@ -165,9 +238,9 @@ local function Build()
 	text:SetAutoFocus(false)
 	text:SetMaxLetters(0)
 	text:EnableMouse(true)
-	text:SetFontObject(GameFontHighlightSmall)
-	text:SetTextColor(1, 1, 1, 1)
-	text:SetWidth(frame:GetWidth() - 46)
+	text:SetFontObject(T.font.SmallText)
+	text:SetTextColor(T.RGBA("text"))
+	text:SetWidth(frame:GetWidth() - 2 * pad - 2 * gap - T.size.scrollBar - 6)
 	text:SetTextInsets(2, 2, 2, 2)
 	scroll:HookScript("OnSizeChanged", function(_, width)
 		if width and width > 0 then
@@ -189,70 +262,11 @@ local function Build()
 		self:HighlightText(0, 0)
 		self:SetText(frame.colored)
 	end)
-	W.AttachTooltip(text, L.CLICK_TO_COPY)
-	text.tooltipAnchor = "ANCHOR_CURSOR"
+	UI.AttachTooltip(text, L.CLICK_TO_COPY, "ANCHOR_CURSOR")
 	frame.Text = text
 
-	-- bottom bar
-	frame.Prev = W.CreateButton(frame, "<", 40, function()
-		index = index - 1
-		Refresh()
-	end)
-	frame.Prev:SetPoint("BOTTOMLEFT", 14, 12)
-
-	frame.Next = W.CreateButton(frame, ">", 40, function()
-		index = index + 1
-		Refresh()
-	end)
-	frame.Next:SetPoint("LEFT", frame.Prev, "RIGHT", 4, 0)
-
-	frame.Index = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	frame.Index:SetPoint("LEFT", frame.Next, "RIGHT", 12, 0)
-
-	local clear = W.CreateButton(frame, L.CLEAR, 90, function()
-		Errors:Clear()
-		ns:Print(L.ERRORS_CLEARED)
-	end)
-	clear:SetPoint("BOTTOMRIGHT", -14, 12)
-
-	-- copy as plain text in a separate window, already selected for Ctrl+C
-	local copyAll = W.CreateButton(frame, L.ERR_COPY_ALL, 110, function()
-		local texts = {}
-		for i, err in ipairs(list) do
-			texts[i] = Format(err, false)
-		end
-		if #texts > 0 then
-			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", #texts), table.concat(texts, "\n\n----------\n\n"))
-		end
-	end)
-	copyAll:SetPoint("RIGHT", clear, "LEFT", -6, 0)
-
-	local copy = W.CreateButton(frame, L.ERR_COPY, 90, function()
-		local err = list[index]
-		if err then
-			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", 1), Format(err, false))
-		end
-	end)
-	copy:SetPoint("RIGHT", copyAll, "LEFT", -6, 0)
-
-	-- a known error that is not worth seeing again
-	frame.Ignore = W.CreateButton(frame, L.ERR_IGNORE, 90, function()
-		local err = list[index]
-		if err then
-			Errors:Ignore(err)
-			ns:Print(L.ERR_IGNORED)
-		end
-	end)
-	frame.Ignore:SetPoint("RIGHT", copy, "LEFT", -6, 0)
-	frame.Ignore:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(L.ERR_IGNORE, 1, 1, 1)
-		GameTooltip:AddLine(L.ERR_IGNORE_TIP:format(Errors:CountIgnored()), nil, nil, nil, true)
-		GameTooltip:Show()
-	end)
-	frame.Ignore:SetScript("OnLeave", GameTooltip_Hide)
-
-	frame:SetScript("OnShow", function() Reload(true) end)
+	-- (hooked: the window's own OnShow plays its sound)
+	frame:HookScript("OnShow", function() Reload(true) end)
 end
 
 function Window:Open(err)
@@ -291,7 +305,7 @@ end
 local function ChatLink(err)
 	local id = tostring(err):match("0x%x+") or tostring(err):sub(8)
 	linked[id] = err
-	return ("|Haddon:ForeverHub:err:%s|h|cffff4040[%s]|r|h"):format(id, L.ERRORS_TITLE)
+	return ("|Haddon:ForeverHub:err:%s|h%s[%s]|r|h"):format(id, T.Hex("danger"), L.ERRORS_TITLE)
 end
 
 local lastChat = 0
@@ -307,7 +321,7 @@ local function OnError(err, isNew)
 	if settings.chat and now - lastChat > 2 then
 		lastChat = now
 		local first = err.message:gsub("Interface[/\\]AddOns[/\\]", ""):match("^[^\n]*"):sub(1, 120)
-		ns:Print(L.ERROR_CAUGHT:format(ChatLink(err) .. " |cffaaaaaa" .. first:gsub("|", "||") .. "|r"))
+		ns:Print(L.ERROR_CAUGHT:format(ChatLink(err) .. " " .. T.Paint("textMuted", (first:gsub("|", "||")))))
 	end
 	if settings.sound then
 		PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master")
@@ -346,6 +360,6 @@ function Window:OnLogin()
 	if not Errors:IsActive() then return end
 	local count = Errors:CountSession()
 	if count > 0 and ns.db.errors.chat then
-		ns:Print(ns:Plural("ERRORS_COUNT", count) .. " - |cffffd200/foui errors|r")
+		ns:Print(ns:Plural("ERRORS_COUNT", count) .. " - " .. T.Paint("title", "/foui errors"))
 	end
 end

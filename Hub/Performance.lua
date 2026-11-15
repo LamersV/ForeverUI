@@ -13,6 +13,8 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
+local Skin = T.Skin
 
 local Performance = ns:NewModule("Performance")
 
@@ -22,7 +24,9 @@ local floor, max, min = math.floor, math.max, math.min
 local POSITION = "ForeverHubPerformance"
 local SAMPLES = 60 -- seconds of FPS kept for the average
 local ADDON_ROWS = 8
-local GREEN, YELLOW, RED = "|cff40ff40", "|cffffd200", "|cffff4030"
+local GREEN, YELLOW, RED = T.Hex("success"), T.Hex("warning"), T.Hex("danger")
+-- the HUD's box: the theme's surface with a soft gold rim, brighter under the mouse
+local HUD_STYLE = {normal = {"surface", "rimSoft"}, hover = {"surface", "rim"}}
 
 local frame, settings, ticker
 local samples, sampleIndex, sampleCount = {}, 0, 0
@@ -106,7 +110,7 @@ local function Update()
 	end
 
 	frame.Text:SetText(table.concat(parts, "  ·  "))
-	frame:SetSize(floor(frame.Text:GetStringWidth() + 16), 20)
+	frame:SetSize(floor(frame.Text:GetStringWidth() + 2 * T.space.sm + 0.5), T.size.controlSmall)
 end
 
 
@@ -191,10 +195,22 @@ local function ReadCpu()
 	table.sort(cpuRows, SortByTime)
 end
 
+-- tooltip lines in the theme's colours: label and value (tokens, default text), grey notes
+local function Pair(label, value, valueToken, labelToken)
+	local r, g, b = T.RGBA(labelToken or "text")
+	local vr, vg, vb = T.RGBA(valueToken or "text")
+	GameTooltip:AddDoubleLine(label, value, r, g, b, vr, vg, vb)
+end
+
+local function Note(text, wrap)
+	local r, g, b = T.RGBA("textMuted")
+	GameTooltip:AddLine(text, r, g, b, wrap)
+end
+
 local function AddCpu()
 	GameTooltip:AddLine(" ")
 	if not ProfilerReady() then
-		GameTooltip:AddDoubleLine(L.PERF_CPU, L.PERF_CPU_NONE, 1, 1, 1, 0.6, 0.6, 0.6)
+		Pair(L.PERF_CPU, L.PERF_CPU_NONE, "textMuted")
 	else
 		local overall = Profiler.GetOverallMetric(METRIC.RecentAverageTime) or 0
 		local app = Profiler.GetApplicationMetric and Profiler.GetApplicationMetric(METRIC.RecentAverageTime)
@@ -203,21 +219,21 @@ local function AddCpu()
 			local percent = overall / app * 100
 			value = value .. (" (%s%.1f%%|r)"):format(ShareColor(percent), percent)
 		end
-		GameTooltip:AddDoubleLine(L.PERF_CPU, value, 1, 1, 1, 1, 1, 1)
+		Pair(L.PERF_CPU, value)
 		local peak = METRIC.PeakTime and Profiler.GetOverallMetric(METRIC.PeakTime)
 		if peak then
-			GameTooltip:AddDoubleLine(L.PERF_CPU_PEAK, ("%.1f ms"):format(peak), 1, 1, 1, 1, 1, 1)
+			Pair(L.PERF_CPU_PEAK, ("%.1f ms"):format(peak))
 		end
 		ReadCpu()
 		for i = 1, min(cpuCount, CPU_ROWS) do
 			local row = cpuRows[i]
-			GameTooltip:AddDoubleLine("   " .. row.name, ("%.2f ms"):format(row.ms), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
+			Pair("   " .. row.name, ("%.2f ms"):format(row.ms), "textMuted", "textMuted")
 		end
 		if cpuCount > CPU_ROWS then
-			GameTooltip:AddLine("   " .. ns:Plural("PERF_MORE", cpuCount - CPU_ROWS), 0.6, 0.6, 0.6)
+			Note("   " .. ns:Plural("PERF_MORE", cpuCount - CPU_ROWS))
 		end
 	end
-	GameTooltip:AddLine(L.PERF_CPU_SYSTEM, 0.6, 0.6, 0.6, true)
+	Note(L.PERF_CPU_SYSTEM, true)
 end
 
 local function OnEnter(self)
@@ -226,43 +242,43 @@ local function OnEnter(self)
 
 	local fps = GetFramerate()
 	local average = Average()
-	GameTooltip:AddDoubleLine(L.PERF_FPS, ("%s%.0f|r"):format(FpsColor(fps), fps), 1, 1, 1)
+	Pair(L.PERF_FPS, ("%s%.0f|r"):format(FpsColor(fps), fps))
 	if average then
-		GameTooltip:AddDoubleLine(L.PERF_FPS_AVERAGE, ("%.0f"):format(average), 1, 1, 1, 1, 1, 1)
+		Pair(L.PERF_FPS_AVERAGE, ("%.0f"):format(average))
 	end
 	if lowest then
-		GameTooltip:AddDoubleLine(L.PERF_FPS_LOWEST, ("%.0f"):format(lowest), 1, 1, 1, 1, 1, 1)
+		Pair(L.PERF_FPS_LOWEST, ("%.0f"):format(lowest))
 	end
 	if fps > 0 then
-		GameTooltip:AddDoubleLine(L.PERF_FRAME_TIME, ("%.1f ms"):format(1000 / fps), 1, 1, 1, 1, 1, 1)
+		Pair(L.PERF_FRAME_TIME, ("%.1f ms"):format(1000 / fps))
 	end
 	AddCpu()
 
 	local home, world = Latency()
 	local bandwidthIn, bandwidthOut = GetNetStats()
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddDoubleLine(L.PERF_LATENCY_HOME, ("%s%d|r ms"):format(MsColor(home), home), 1, 1, 1)
-	GameTooltip:AddDoubleLine(L.PERF_LATENCY_WORLD, ("%s%d|r ms"):format(MsColor(world), world), 1, 1, 1)
+	Pair(L.PERF_LATENCY_HOME, ("%s%d|r ms"):format(MsColor(home), home))
+	Pair(L.PERF_LATENCY_WORLD, ("%s%d|r ms"):format(MsColor(world), world))
 	if bandwidthIn then
-		GameTooltip:AddDoubleLine(L.PERF_BANDWIDTH, ("%.1f / %.1f KB/s"):format(bandwidthIn, bandwidthOut or 0), 1, 1, 1, 1, 1, 1)
+		Pair(L.PERF_BANDWIDTH, ("%.1f / %.1f KB/s"):format(bandwidthIn, bandwidthOut or 0))
 	end
 
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddDoubleLine(L.PERF_MEMORY, Memory(collectgarbage("count")), 1, 1, 1, 1, 1, 1)
+	Pair(L.PERF_MEMORY, Memory(collectgarbage("count")))
 	if ReadAddons() then
 		for i = 1, min(addonCount, ADDON_ROWS) do
 			local row = addons[i]
-			GameTooltip:AddDoubleLine("   " .. row.name, Memory(row.kb), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
+			Pair("   " .. row.name, Memory(row.kb), "textMuted", "textMuted")
 		end
 		if addonCount > ADDON_ROWS then
-			GameTooltip:AddLine("   " .. ns:Plural("PERF_MORE", addonCount - ADDON_ROWS), 0.6, 0.6, 0.6)
+			Note("   " .. ns:Plural("PERF_MORE", addonCount - ADDON_ROWS))
 		end
 	elseif InCombatLockdown() then
-		GameTooltip:AddLine("   " .. L.PERF_ADDONS_COMBAT, 0.6, 0.6, 0.6)
+		Note("   " .. L.PERF_ADDONS_COMBAT)
 	end
 
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(L.PERF_HINT, 0.7, 0.7, 0.7, true)
+	Note(L.PERF_HINT, true)
 	GameTooltip:Show()
 end
 
@@ -298,16 +314,17 @@ local function CollectGarbage()
 end
 
 local function Create()
-	frame = CreateFrame("Frame", "ForeverHubPerformance", UIParent, "BackdropTemplate")
+	frame = CreateFrame("Frame", "ForeverHubPerformance", UIParent)
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
-	frame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8x8"})
-	frame:SetBackdropColor(0, 0, 0, 0.45)
+	Skin.Box(frame, "card")
+	frame.fuiStyle = HUD_STYLE
+	Skin.SetState(frame, "normal")
 
-	frame.Text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	frame.Text = T.Text(frame, "SmallText")
 	frame.Text:SetPoint("CENTER")
 
 	if not ns:ApplyPosition(ns.db.positions, POSITION, frame) then
@@ -330,8 +347,14 @@ local function Create()
 			CollectGarbage()
 		end
 	end)
-	frame:SetScript("OnEnter", OnEnter)
-	frame:SetScript("OnLeave", GameTooltip_Hide)
+	frame:SetScript("OnEnter", function(self)
+		Skin.SetState(self, "hover")
+		OnEnter(self)
+	end)
+	frame:SetScript("OnLeave", function(self)
+		Skin.SetState(self, "normal")
+		GameTooltip_Hide()
+	end)
 	frame:SetScript("OnShow", function()
 		Update()
 		ticker = ticker or C_Timer.NewTicker(1, ns:Track("performance:tick", Tick))

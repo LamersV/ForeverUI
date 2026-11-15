@@ -376,14 +376,16 @@ end
 
 function Reminders:OnInitialize()
 	settings = ns.db.qol
-	local key = UnitName("player") .. "-" .. GetRealmName()
-	ns.db.reminders = ns.db.reminders or {}
-	ns.db.reminders[key] = ns.db.reminders[key] or {last = {}}
-	store = ns.db.reminders[key]
-	store.last = store.last or {}
+	store = {last = {}} -- this character's entry comes at login (OnLogin)
 end
 
 function Reminders:OnLogin()
+	-- under this character's key (the GUID; the entry under the old "Name-Realm" key moves to
+	-- it, which can only be decided at login); without the key, an entry of this session only
+	ns.db.reminders = ns.db.reminders or {}
+	store = F:CharData(ns.db.reminders) or store
+	store.last = store.last or {}
+
 	holder = CreateFrame("Frame", "ForeverHubReminders", UIParent)
 	holder:SetSize(SIZE, SIZE)
 	holder:SetMovable(true)

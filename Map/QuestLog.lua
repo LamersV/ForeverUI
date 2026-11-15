@@ -10,7 +10,9 @@
 	  * list: the quests ready to hand in get a green band; the others show how many of
 	    their objectives are done (2/3)
 	  * look: the parchment stays, down to the rewards on a taller window; the quest's
-	    title, headers and text in the game's standard font instead of the quest font
+	    title, headers and text in the game's standard font instead of the quest font. What
+	    is ours (the line, the band, the count) takes the theme's fonts and colors; on the
+	    parchment, as inks darkened from the theme's tokens
 
 	Only looks and anchors are touched: buttons, clicks, tracking and the quest data are the
 	game's. Nothing here writes into the game's tables (our marks are kept apart), so the
@@ -20,26 +22,42 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+local T = F.Theme
 
 local QuestLog = {}
 ns.QuestLog = QuestLog
 
-local READY = {0.3, 0.85, 0.35} -- the list's band (on its dark background)
--- the line under the title, on the parchment: dark ink
--- (dark and saturated: the lighter inks were lost on the parchment)
-local INK = {0.18, 0.1, 0.03}
-local INK_SOFT = {0.22, 0.15, 0.07}
-local INK_XP = {0.32, 0.04, 0.5}
-local INK_READY = {0, 0.36, 0}
--- the quest's level by its difficulty for you, in inks that read on the parchment (the
--- game's difficulty colors are made for dark backgrounds: its yellow is lost on it)
+-- The list's band (on its dark background): the theme's green.
+local READY = "success"
+
+-- Inks for the line under the title, on the game's parchment. The theme's colors are made for
+-- dark panels (their yellow and light greens were lost on the parchment), so each ink is a
+-- token darkened (and saturated) to read there; a token changed still changes its ink.
+-- other: a second token mixed half and half before darkening.
+local function Ink(token, depth, other)
+	local r, g, b = T.RGBA(token)
+	if other then
+		local r2, g2, b2 = T.RGBA(other)
+		r, g, b = (r + r2) / 2, (g + g2) / 2, (b + b2) / 2
+	end
+	return {r * depth, g * depth, b * depth}
+end
+local INK = Ink("warning", 0.18) -- dark brown: the separators, the objectives still to do
+local INK_SOFT = Ink("warning", 0.22) -- the zone
+local INK_XP = Ink("accent", 0.5)
+local INK_READY = Ink("success", 0.45)
+-- the quest's level by its difficulty for you (the game's difficulty colors are made for dark
+-- backgrounds: its yellow is lost on the parchment)
 local LEVEL_INK = {
-	impossible = {0.62, 0, 0},
-	difficult = {0.62, 0.2, 0},
-	fair = {0.36, 0.22, 0},
-	easy = {0, 0.36, 0},
-	trivial = {0.28, 0.26, 0.24},
+	impossible = Ink("danger", 0.65),
+	difficult = Ink("danger", 0.62, "warning"),
+	fair = Ink("title", 0.38),
+	easy = INK_READY,
+	trivial = Ink("textMuted", 0.4),
 }
+-- the plain font of the quest's headers and text: the theme's (the game's own font for the
+-- client's language)
+local PLAIN_FONT = (T.font.Body and T.font.Body:GetFont()) or STANDARD_TEXT_FONT
 local floor = math.floor
 
 local frame, details, infoLine
@@ -114,7 +132,7 @@ local function PlainFont(region, plain, scale)
 		saved[region] = font
 	end
 	if plain then
-		region:SetFont(STANDARD_TEXT_FONT, floor(font[2] * (scale or HEADER_SCALE) + 0.5), font[3])
+		region:SetFont(PLAIN_FONT, floor(font[2] * (scale or HEADER_SCALE) + 0.5), font[3])
 	else
 		region:SetFont(font[1], font[2], font[3])
 	end
@@ -268,7 +286,8 @@ local function OnDisplay(template)
 	end
 	if not infoLine then
 		-- (the size of the text below it: the small font was hard to read in color)
-		infoLine = contents:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		infoLine = contents:CreateFontString(nil, "ARTWORK")
+		infoLine:SetFontObject(T.font.Body)
 		infoLine:SetJustifyH("LEFT")
 		infoLine:SetWordWrap(true)
 		infoLine:SetTextColor(INK[1], INK[2], INK[3]) -- (the separators; each part has its own color)
@@ -290,15 +309,16 @@ local function Mark(button)
 	if mark then return mark end
 	mark = {}
 	mark.band = button:CreateTexture(nil, "BACKGROUND")
-	mark.band:SetColorTexture(READY[1], READY[2], READY[3], 0.1)
+	mark.band:SetColorTexture(T.RGBA(READY, 0.1))
 	mark.band:SetPoint("TOPLEFT", 2, -2)
 	mark.band:SetPoint("BOTTOMRIGHT", -2, 2)
 	mark.edge = button:CreateTexture(nil, "ARTWORK")
-	mark.edge:SetColorTexture(READY[1], READY[2], READY[3], 0.9)
+	mark.edge:SetColorTexture(T.RGBA(READY, 0.9))
 	mark.edge:SetWidth(2)
 	mark.edge:SetPoint("TOPLEFT", 2, -2)
 	mark.edge:SetPoint("BOTTOMLEFT", 2, 2)
-	mark.count = button:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	mark.count = button:CreateFontString(nil, "ARTWORK")
+	mark.count:SetFontObject(T.font.Small)
 	mark.count:SetPoint("TOPRIGHT", button, "TOPRIGHT", -6, -28)
 	mark.count:SetJustifyH("RIGHT")
 	marks[button] = mark
@@ -339,11 +359,7 @@ local function UpdateList()
 					local done, total = Progress(index)
 					if done then
 						mark.count:SetText(("%d/%d"):format(done, total))
-						if done > 0 then
-							mark.count:SetTextColor(1, 0.82, 0)
-						else
-							mark.count:SetTextColor(0.6, 0.6, 0.6)
-						end
+						mark.count:SetTextColor(T.RGBA(done > 0 and "gold" or "textMuted"))
 						mark.count:Show()
 					end
 				end

@@ -3,6 +3,11 @@
 	Single source of item data: live slot info for the current character (read once
 	per change and shared by the windows), plus a saved snapshot of every character
 	used for offline viewing and tooltip counts.
+
+	Snapshots: db.realms[realm][key] = {name, realm, class, level, faction, money, bags, equip,
+	currencies}. key is the character's GUID (F:CharKey); snapshots written before are under
+	the first name and are moved to the GUID at that character's next login. Until then both
+	kinds are listed side by side (Data:GetCharacterName gives the name to show).
 --]]
 
 local _, F = ...
@@ -26,7 +31,7 @@ Data.atBank = false
 local dirty = {}
 local listeners = {}
 local player, realmChars
-local countsCache = {} -- character name -> {[itemID] = {bags, bank, equip}}
+local countsCache = {} -- character key -> {[itemID] = {bags, bank, equip}}
 Data.countsVersion = 0 -- grows each time a character's counts change (tooltips keep their lines until then)
 
 local function ClearCounts(name)
@@ -258,7 +263,7 @@ local function ScanBag(bag)
 	local invSlot = Data:GetBagInventorySlot(bag)
 	saved.link = invSlot and GetInventoryItemLink("player", invSlot) or nil
 	player.bags[bag] = size > 0 and saved or nil
-	ClearCounts(ns.playerName)
+	ClearCounts(ns.playerKey)
 	return diff
 end
 
@@ -316,21 +321,38 @@ local function ScanEquipment()
 	for slot = 1, 19 do
 		equip[slot] = GetInventoryItemLink("player", slot)
 	end
-	ClearCounts(ns.playerName)
+	ClearCounts(ns.playerKey)
 end
 
+-- The snapshots of this realm: character key -> snapshot. Keys are GUIDs, or first names for
+-- characters that have not logged in since the change of key.
 function Data:GetCharacters()
 	return realmChars
 end
 
-function Data:GetCharacter(name)
-	return realmChars[name or ns.playerName]
+-- key: a key of GetCharacters(); nil for this character (whose snapshot is kept even when it
+-- could not be saved: no GUID).
+function Data:GetCharacter(key)
+	if key == nil or key == ns.playerKey then return player end
+	return realmChars[key]
 end
 
-function Data:DeleteCharacter(name)
-	if name ~= ns.playerName then
-		realmChars[name] = nil
-		ClearCounts(name)
+-- Name and class to show for a character key, and whether its snapshot is still under the
+-- old key (first name).
+function Data:GetCharacterName(key)
+	local char = realmChars and realmChars[key]
+	local name, class, legacy = F:CharName(key)
+	if type(char) == "table" then
+		if type(char.name) == "string" and char.name ~= "" then name = char.name end
+		class = char.class or class
+	end
+	return name, class, legacy
+end
+
+function Data:DeleteCharacter(key)
+	if key ~= nil and key ~= ns.playerKey and realmChars[key] ~= player then
+		realmChars[key] = nil
+		ClearCounts(key)
 	end
 end
 
@@ -377,19 +399,23 @@ local function BuildCounts(char)
 	return counts
 end
 
--- Returns an iterator-friendly list of {name, class, bags, bank, equip} for an item.
+-- Returns an iterator-friendly list of {key, name, class, bags, bank, equip} for an item
+-- (every snapshot of the realm: GUID keys and the old first-name keys alike).
 function Data:GetItemCounts(itemID)
 	local result
-	for name, char in pairs(realmChars) do
-		local counts = countsCache[name]
-		if not counts then
-			counts = BuildCounts(char)
-			countsCache[name] = counts
-		end
-		local entry = counts[itemID]
-		if entry then
-			result = result or {}
-			result[#result + 1] = {name = name, class = char.class, bags = entry[1], bank = entry[2], equip = entry[3]}
+	for key, char in pairs(realmChars) do
+		if type(char) == "table" and type(char.bags) == "table" then
+			local counts = countsCache[key]
+			if not counts then
+				counts = BuildCounts(char)
+				countsCache[key] = counts
+			end
+			local entry = counts[itemID]
+			if entry then
+				local name, class = self:GetCharacterName(key)
+				result = result or {}
+				result[#result + 1] = {key = key, name = name, class = class, bags = entry[1], bank = entry[2], equip = entry[3]}
+			end
 		end
 	end
 	return result
@@ -577,18 +603,24 @@ function Data:OnLogin()
 	if not ns:IsModuleActive("bags") then return end
 	self.active = true
 
-	ns.playerName = UnitName("player")
-	ns.realm = GetRealmName()
+	ns.playerName = F.me.name or ns.playerName
+	ns.realm = F.me.realm or GetRealmName()
+	ns.playerKey = F:CharKey()
 
 	local db = ns.db
 	db.realms = db.realms or {}
 	db.realms[ns.realm] = db.realms[ns.realm] or {}
 	realmChars = db.realms[ns.realm]
-	realmChars[ns.playerName] = realmChars[ns.playerName] or {}
-	player = realmChars[ns.playerName]
+	-- under this character's key (the GUID): the snapshot under the first name (written before)
+	-- moves to it when it is this character's. Without the key, a snapshot of this session only
+	-- (never saved under a placeholder).
+	player = F:CharData(realmChars) or {}
 	player.bags = player.bags or {}
 	player.equip = player.equip or {}
-	player.class = select(2, UnitClass("player"))
+	player.name = ns.playerName
+	player.realm = ns.realm
+	player.class = F.me.class or select(2, UnitClass("player"))
+	player.level = F.me.level or player.level
 	player.faction = UnitFactionGroup("player")
 	player.money = GetMoney()
 
@@ -642,6 +674,10 @@ function Data:OnLogin()
 		if success and itemID then
 			Fire("ITEM_INFO", itemID)
 		end
+	end)
+	-- (Core/Character.lua's handler runs first and keeps F.me.level)
+	ns:RegisterEvent("PLAYER_LEVEL_UP", function()
+		player.level = F.me.level or player.level
 	end)
 	ns:RegisterEvent("PLAYER_MONEY", function()
 		player.money = GetMoney()

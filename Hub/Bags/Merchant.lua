@@ -332,9 +332,9 @@ local function SetAtMerchant(value)
 end
 
 function Merchant:OnLogin()
-	local key = UnitName("player") .. "-" .. GetRealmName()
-	ns.db.merchant.restock[key] = ns.db.merchant.restock[key] or {}
-	restock = ns.db.merchant.restock[key]
+	-- under this character's key (the GUID; the list under the old "Name-Realm" key moves to
+	-- it); without the key, a list of this session only
+	restock = F:CharData(ns.db.merchant.restock) or {}
 
 	ns:RegisterEvent("MERCHANT_SHOW", function()
 		SetAtMerchant(true)

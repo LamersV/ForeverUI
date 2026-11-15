@@ -9,6 +9,8 @@
 
 local _, F = ...
 local ns = F.Groups
+local T = F.Theme
+local Skin = T.Skin
 local L, W, Data
 local Readable = ns.Readable
 
@@ -59,27 +61,22 @@ local function WhoListAvailable()
 end
 
 local function BuildRow(row)
-	local bg = row:CreateTexture(nil, "BACKGROUND")
-	bg:SetColorTexture(1, 1, 1, 0.04)
-	bg:SetPoint("TOPLEFT", 3, -2)
-	bg:SetPoint("BOTTOMRIGHT", -3, 0)
-	local highlight = row:CreateTexture(nil, "HIGHLIGHT")
-	highlight:SetAtlas("groupfinder-highlightbar-blue")
-	highlight:SetBlendMode("ADD")
-	highlight:SetAllPoints(bg)
+	-- the theme's row: gold under the mouse, a thin line between whispers
+	Skin.Box(row, "row", 2)
+	local line = Skin.Line(row, "line")
+	line:SetPoint("BOTTOMLEFT", 4, 0)
+	line:SetPoint("BOTTOMRIGHT", -4, 0)
 
 	row.Relation = row:CreateTexture(nil, "ARTWORK")
 	row.Relation:SetSize(16, 16)
-	row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontNormalLeft")
-	row.Name:SetWordWrap(false)
-	row.Level = row:CreateFontString(nil, "ARTWORK", "GameFontDisableLeft")
+	row.Name = T.Text(row, "Body", "ARTWORK")
+	row.Level = T.Text(row, "Small", "ARTWORK")
 	row.Level:SetPoint("LEFT", row.Name, "RIGHT", 4, 0)
 	row.ClassIcon = row:CreateTexture(nil, "ARTWORK")
 	row.ClassIcon:SetSize(20, 20)
 	row.ClassIcon:SetPoint("LEFT", row.Level, "RIGHT", 3, 0)
-	row.Message = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightLeft")
-	row.Message:SetWordWrap(false)
-	row.Time = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	row.Message = T.Text(row, "Body", "ARTWORK")
+	row.Time = T.Text(row, "Small", "ARTWORK")
 	row.Time:SetPoint("BOTTOMLEFT", 8, 4)
 
 	local actions = CreateFrame("Frame", nil, row)
@@ -98,16 +95,21 @@ local function BuildRow(row)
 
 	row:RegisterForClicks("RightButtonUp")
 	row:SetScript("OnClick", function(self)
-		ns.PlayClick()
+		T.Play("click")
 		OpenMenu(self)
 	end)
 	row:SetScript("OnEnter", function(self)
+		Skin.SetState(self, "hover")
 		if not self.entry or self.entry.text == nil then return end
+		local r, g, b = T.RGBA("text")
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.entry.text, 1, 1, 1, 1, true)
+		GameTooltip:SetText(self.entry.text, r, g, b, 1, true)
 		GameTooltip:Show()
 	end)
-	row:SetScript("OnLeave", GameTooltip_Hide)
+	row:SetScript("OnLeave", function(self)
+		Skin.SetState(self, "normal")
+		GameTooltip:Hide()
+	end)
 end
 
 local function LayOutActions(row, links)
@@ -150,8 +152,12 @@ local function FillRow(row, entry)
 	row.Name:SetText(entry.name)
 	local width = row.Name:GetWidth()
 	if not ns.canaccess(width) or width > 140 then row.Name:SetWidth(140) end
-	local color = ns.ClassColor(entry.class) or NORMAL_FONT_COLOR
-	row.Name:SetTextColor(color.r, color.g, color.b)
+	local color = ns.ClassColor(entry.class)
+	if color then
+		row.Name:SetTextColor(color.r, color.g, color.b)
+	else
+		row.Name:SetTextColor(T.RGBA("title"))
+	end
 
 	local atlas = ns.ClassAtlas(entry.class)
 	local decorated = atlas ~= nil and entry.level ~= nil
@@ -214,6 +220,7 @@ function WhisperLog:Create(parent)
 	view:SetElementExtent(ROW_HEIGHT + ACTION_HEIGHT + 2)
 	view:SetElementInitializer("Button", FillRow)
 	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+	W.ManageScrollBar(box, bar)
 
 	log:SetScript("OnShow", function() WhisperLog:Refresh() end)
 	ns:On("WhisperReceived", function() WhisperLog:Refresh() end)

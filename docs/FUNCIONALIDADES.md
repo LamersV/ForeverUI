@@ -201,7 +201,7 @@ Esta lista é o contrato de que nada se perde ao juntar o ForeverHub, o ForeverM
 | GLOW-03 | Objeto de missão com o progresso (3/8) | `Hub/QuestGlow.lua:111`, `Hub/Glow/Glow.lua:461` · `db.glow.questObjects` | Perto de objeto de missão | Luz dourada com "3/8" | ⬜ |
 | GLOW-04 | Boia de pesca, até 60 m enquanto a linha está na água | `Hub/Glow/Glow.lua:30`, `:524`, `:1550` | Pescar | Lançar a linha longe → a boia brilha | ⬜ |
 | GLOW-05 | Baús aprendidos pelo saque | `Hub/Glow/Glow.lua:508`, `:1542` · `db.glow.containers` | Saquear um baú | Depois de saquear, baús iguais ganham a cor de baú | ⬜ |
-| GLOW-06 | Janela do brilho (páginas Aparência e Ajustes) | `Hub/Glow/Window.lua:643`, `:659` | `/foui glow` ou botão em Opções > Interface | Abre a janela; as abas na borda direita trocam a página | ⬜ |
+| GLOW-06 | Janela do brilho (páginas Aparência e Ajustes) | `Hub/Glow/Window.lua:643`, `:659` | `/foui glow` ou botão em Opções > Tela e brilho | Abre a janela; as abas no topo (desde a fase 3) trocam a página | ⬜ |
 | GLOW-07 | Faixa de tipos: ligar/desligar cada tipo e escolher qual editar | `Hub/Glow/Window.lua:405`, `:682` · `db.glow.categories` | Faixa no topo | Desmarcar "Ervas" → ervas param de brilhar | ⬜ |
 | GLOW-08 | Cor de cada tipo (clique escolhe, clique direito volta ao padrão) | `Hub/Glow/Window.lua:368` · `db.glow.colors` | Quadradinho de cor | Mudar a cor do minério → a luz muda na hora | ⬜ |
 | GLOW-09 | Prévia 3D do objeto (arrastar gira, clique direito move, roda dá zoom) | `Hub/Glow/Preview.lua:290`, `:297` | Prévia na página Aparência | Arrastar → modelo gira; a luz passa pelos estados em ciclo | ⬜ |
@@ -609,6 +609,52 @@ As opções saíram do painel do jogo para uma janela própria, e os três lanç
 | F2-22 | Procurar grupo: mensagens por idioma | Trocar o idioma → as duas mensagens mostradas mudam; editar e apertar Enter ou clicar fora → salva; Esc → volta ao texto de antes | ⬜ |
 | F2-23 | Controles deslizantes aceitam número digitado | Digitar "80" na caixa do "Tamanho do minimapa" → 80%; "1,25" num valor com decimais → aceita a vírgula | ⬜ |
 | F2-24 | Barra de rolagem só quando precisa | Página curta (Dicas) → sem barra; página longa (Bolsas) → barra fina e neutra | ⬜ |
+
+## Mudanças da fase 3: janelas no novo visual (o que testar além das linhas acima)
+
+Todas as janelas próprias passaram para o sistema de design (corpo escuro, filete dourado, barra de título nova, botões, caixas, menus e barras de rolagem do tema). As funções são as mesmas; aqui está o que mudou de aparência ou de jeito de usar.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| F3-01 | Bolsas e banco | B → janela nova: barra com a busca e os botões (opções, depositar, ordenar, bolsas); rodapé com espaços livres, ouro, moedas e botões do banco. O retrato no título abre o menu de personagens. Espaços vazios são poços arredondados; marcas (lixo, missão, inutilizável, nível, BoE) continuam | ⬜ |
+| F3-02 | Busca das bolsas | Digitar filtra; Esc limpa; o X limpa; a busca do inventário e a do banco ficam iguais | ⬜ |
+| F3-03 | Barra de bolsas | Cada bolsa num poço com realce; clicar, arrastar e soltar funcionam como antes | ⬜ |
+| F3-04 | Reabastecer | `/foui restock` → espaço para soltar o item, colunas "Manter"/"Tem", lista em cartão, X por linha, "Comprar agora" como botão principal | ⬜ |
+| F3-05 | Erros | `/foui test` → `/foui errors`: abas Sessão/Anterior/Tudo, filtro por addon (menu), "Locais", setas anterior/próximo com "2 / 5", Limpar, Ignorar, Copiar tudo e Copiar | ⬜ |
+| F3-06 | Copiar chat | Botão do chat → janela com o texto num cartão com rolagem; também a versão curta dos links da web | ⬜ |
+| F3-07 | Lista de compras e guia de profissões | Lista em cartão escuro com título dourado; botão de comprar no mercador (texto vermelho quando falta ouro); guia ao lado da janela de profissão com +/− e dica em duas linhas quando precisar | ⬜ |
+| F3-08 | Linhas de XP e desempenho | Caixa escura com filete dourado suave que acende com o mouse; arrastar, clique direito e Shift+clique como antes | ⬜ |
+| F3-09 | Brilho dos objetos | `/foui glow` → abas "Aparência"/"Ajustes" no topo (não mais na borda direita); tipos de objeto em quadros (o escolhido em ciano), efeitos em quadros, controles deslizantes com caixa de número, menu de fontes, cartões de ajustes | ⬜ |
+| F3-10 | Procurar grupo | `/foui groups` → janela nova com o trilho de ícones à esquerda (o próprio e as abas da Blizzard), filtros num cartão (Procurar é o botão principal), busca por texto, nível em duas caixas, abas com o número de sussurros, lista em cartão com realce dourado | ⬜ |
+| F3-11 | Salvar filtro | "Salvar filtro" abre o diálogo do ForeverUI (não mais a janela do jogo); nome repetido ou inválido pede de novo; Esc fecha só o diálogo | ⬜ |
+| F3-12 | Botões do mapa | Zoom +/−, centralizar, mapa próprio (filete ciano quando ligado), marcadores e filtro em caixas escuras; dicas com título dourado; alça de redimensionar dourada | ⬜ |
+| F3-13 | Marcadores | Paleta e caixa de nome no visual novo; Enter salva, Esc não salva; "Remover" em vermelho no menu | ⬜ |
+| F3-14 | Painel de missões do mapa | Linha de informação, contagem 2/3 e faixa verde com as cores do tema, legíveis sobre o pergaminho (inclusive o XP, agora azul-petróleo escuro) | ⬜ |
+| F3-15 | Clique direito não aciona botões | Clique direito em Limpar (erros), Comprar agora, Ordenar etc. → não faz nada; os que usam o direito de propósito (moedas, quadrado de cor do brilho, tecla do brilho, linhas da lista de compras) continuam | ⬜ |
+
+## Mudanças da fase 3: chave dos personagens
+
+No WoW Forever os personagens têm sobrenome, mas o jogo só dá o primeiro nome. Os dados de cada personagem eram guardados pelo primeiro nome ("Nome" nas bolsas, "Nome-Reino" no resto), e dois personagens com o mesmo primeiro nome no mesmo reino se sobrescreviam. Agora a chave é o GUID do personagem (`Core/Character.lua`: `F:CharKey`, `F:AdoptCharData`, `F:CharName`), e `ForeverUIDB.characters[guid]` guarda nome, reino, classe e nível de cada um.
+
+- **Migração:** no login de cada personagem, a entrada antiga dele ("Nome-Reino" ou "Nome") passa para o GUID em: bolsas/banco/dinheiro (`db.realms[reino]`), ouro do dia (`db.gold.days`), profissões e lista de compras (`db.professions.chars`, `.list`), reabastecer (`db.merchant.restock`), lembretes (`db.reminders`), histórico do chat (`db.chatHistory`) e abas por canal (`db.chatTabs`). Nunca sobrescreve: se já houver dados no GUID, a entrada antiga fica onde está, intacta.
+- **Quando:** a decisão é tomada uma vez, no login (`PLAYER_LOGIN`), antes de qualquer parte ler seus dados; nada é adotado antes disso, e sem GUID nada é salvo (só tabelas da sessão, nunca uma chave provisória).
+- **Mesmo primeiro nome:** os dados antigos guardam o que os dois escreveram. Quem adota o nome antigo fica registrado (`ForeverUIDB.legacyClaims[reino][nome] = guid`), e daí em diante as sobras desse nome só vão para ele. Sem registro, vale a foto das bolsas sob o nome antigo (a última escrita): precisa ser da mesma classe e, se o dinheiro dela for diferente do dinheiro do personagem, ter a maior parte do equipamento que ele veste. Sem essa foto, o primeiro dos dois a logar fica com os dados antigos; o outro começa do zero. O que não é do personagem fica onde está.
+- Personagens que ainda não logaram nesta versão continuam aparecendo com o nome certo (seletor das bolsas, dinheiro, dicas de contagem, dicas de profissão, destinatários do correio).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| F3-G1 | Nada se perde na troca de chave | Antes de logar os outros personagens, abrir as bolsas → o seletor (retrato) lista todos com o nome e a cor da classe de antes; ver o banco offline e o dinheiro de um deles | ⬜ |
+| F3-G2 | Migração no login de cada personagem | Logar cada personagem uma vez → bolsas, banco, dinheiro, ouro do dia (`/foui gold`), reabastecer (`/foui restock`), lista de compras e receitas conhecidas, lembretes, histórico do chat e abas por canal continuam como estavam | ⬜ |
+| F3-G3 | Seletor das bolsas sem repetidos | Depois de logar um personagem, o seletor mostra ele uma vez só (não aparece mais um "Nome" velho ao lado) | ⬜ |
+| F3-G4 | Mesmo primeiro nome não sobrescreve mais | Dois personagens com o mesmo primeiro nome no mesmo reino: logar um, guardar itens; logar o outro, guardar outros itens → o seletor mostra os dois ("Nome (nível N)"), cada um com suas bolsas, banco e dinheiro; `/foui gold` e `/foui restock` de cada um são separados | ⬜ |
+| F3-G5 | Dados antigos de outro personagem ficam com ele | No caso acima, se havia dados antigos do mesmo nome: o personagem da outra classe não fica com eles (o seletor mostra "Nome (dados antigos)"); ao logar o dono, eles passam para ele e o "(dados antigos)" some | ⬜ |
+| F3-G6 | Esquecer um personagem | Seletor → "Esquecer Nome" funciona tanto para quem já logou nesta versão quanto para quem ainda não; o personagem atual não aparece para esquecer; a janela do banco que mostrava esse personagem volta para o atual | ⬜ |
+| F3-G7 | Contagens nas dicas dos itens | Passar o mouse num item que outros personagens têm → uma linha por personagem com o nome (não um código "Player-...") e a cor da classe, para os já migrados e os ainda não | ⬜ |
+| F3-G8 | Dica de material de profissão | Material usado por receita de outro personagem → "(Nome)" depois da receita, não um código | ⬜ |
+| F3-G9 | Destinatários do correio | Correio → seta ao lado do destinatário → lista os outros personagens da facção pelo nome (sem o atual, sem códigos, sem repetidos) | ⬜ |
+| F3-G10 | Nível acompanha | Subir de nível → `ForeverUIDB.characters[guid].level` e o nível da foto das bolsas acompanham (visível no seletor quando há dois com o mesmo nome) | ⬜ |
+| F3-G11 | Gêmeos da mesma classe | Dois personagens da mesma classe e mesmo primeiro nome, com dados antigos: logar o que NÃO foi o último a jogar antes da troca (dinheiro e equipamento diferentes da foto antiga) → ele começa sem as bolsas antigas, e o seletor mostra "Nome (dados antigos)"; logar o outro → ele fica com tudo e o "(dados antigos)" some | ⬜ |
+| F3-G12 | Registro de quem adotou | Depois de F3-G11, `/dump ForeverUIDB.legacyClaims` → o reino com o nome apontando para o GUID de quem adotou; `/dump ForeverUIDB.characters` → esse personagem com `legacy = {realm, name}` | ⬜ |
 
 ## Comandos (antes → depois)
 

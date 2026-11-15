@@ -13,6 +13,9 @@
 local _, F = ...
 local ns = F.Hub
 local L, W = ns.L, ns.Widgets
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 
 local Chat = ns:NewModule("Chat")
 
@@ -28,10 +31,17 @@ local function CreateCopy()
 	copy = W.CreateWindow("ForeverHubCopyFrame", UIParent, ns.db.positions, true)
 	copy:SetSize(600, 420)
 	copy:RestorePosition("CENTER", 0, 40)
+	local pad, gap = W.PAD, T.space.sm
 
-	local scroll = W.CreateWithTemplates("ScrollFrame", nil, copy, "ScrollFrameTemplate", "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 14, -32)
-	scroll:SetPoint("BOTTOMRIGHT", -32, 14)
+	-- the text on a card under the title bar
+	local card = CreateFrame("Frame", nil, copy)
+	card:SetPoint("TOPLEFT", pad, W.CONTENT_TOP)
+	card:SetPoint("BOTTOMRIGHT", -pad, pad)
+	Skin.Box(card, "card")
+
+	local scroll = W.CreateScrollFrame(card)
+	scroll:SetPoint("TOPLEFT", gap, -gap)
+	scroll:SetPoint("BOTTOMRIGHT", -(gap + T.size.scrollBar + 6), gap) -- (the bar sits 6 px right of it)
 
 	-- like the error window: the edit box is the scroll child, with an explicit width
 	local edit = CreateFrame("EditBox", nil, scroll)
@@ -39,8 +49,10 @@ local function CreateCopy()
 	edit:SetMultiLine(true)
 	edit:SetAutoFocus(false)
 	edit:SetMaxLetters(0)
-	edit:SetFontObject(ChatFontNormal)
-	edit:SetWidth(copy:GetWidth() - 46)
+	edit:SetFontObject(T.font.Body)
+	edit:SetTextColor(T.RGBA("text"))
+	edit:SetTextInsets(2, 2, 2, 2)
+	edit:SetWidth(copy:GetWidth() - 2 * pad - 2 * gap - T.size.scrollBar - 6)
 	edit:SetScript("OnEscapePressed", function() copy:Hide() end)
 	edit:SetScript("OnTextChanged", function(self, userInput)
 		if userInput then -- read-only
@@ -104,25 +116,17 @@ end
 
 --[[ Copy buttons ]]--
 
+local REST_ALPHA = 0.35 -- dim until the mouse is over it
+
 local function CreateButton(chatFrame)
-	local button = CreateFrame("Button", nil, chatFrame)
-	button:SetSize(18, 18)
+	local button = UI.IconButton(chatFrame, {icon = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",
+		size = 18, iconSize = 14, onClick = function() CopyChat(chatFrame) end})
 	button:SetPoint("TOPRIGHT", chatFrame, "TOPRIGHT", -2, -2)
 	button:SetFrameLevel(chatFrame:GetFrameLevel() + 5)
-	button:SetNormalTexture("Interface\\Buttons\\UI-GuildButton-PublicNote-Up")
-	button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-	button:SetAlpha(0.35)
-	button:SetScript("OnClick", function() CopyChat(chatFrame) end)
-	button:SetScript("OnEnter", function(self)
-		self:SetAlpha(1)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(L.CHAT_COPY)
-		GameTooltip:Show()
-	end)
-	button:SetScript("OnLeave", function(self)
-		self:SetAlpha(0.35)
-		GameTooltip:Hide()
-	end)
+	button:SetAlpha(REST_ALPHA)
+	UI.AttachTooltip(button, L.CHAT_COPY, "ANCHOR_LEFT")
+	button:HookScript("OnEnter", function(self) self:SetAlpha(1) end)
+	button:HookScript("OnLeave", function(self) self:SetAlpha(REST_ALPHA) end)
 	buttons[#buttons + 1] = button
 end
 

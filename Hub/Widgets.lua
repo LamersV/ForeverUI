@@ -1,11 +1,26 @@
 --[[
-	Small UI building blocks shared by the windows and the options panel.
+	Building blocks of the Hub's windows, in ForeverUI's look (Theme/, Widgets/).
+
+	The API is the one the windows were written against (CreateWindow, CreateButton,
+	CreateCheck...), now drawn with the design system: dark body, thin gold rim, our title
+	bar, buttons and check boxes. New code uses F.UI directly; these stay for the windows
+	that call them.
+
+	Window geometry: title bar of T.size.titleBar (30) px; Widgets.CONTENT_TOP is the y where
+	a window's content starts (below the bar and its line), Widgets.PAD the side margin.
 --]]
 
 local _, F = ...
 local ns = F.Hub
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
+
 local Widgets = {}
 ns.Widgets = Widgets
+
+Widgets.PAD = T.space.md
+Widgets.CONTENT_TOP = -(T.size.titleBar + T.space.sm)
 
 -- Creates a frame with the first template that exists in this client.
 function Widgets.CreateWithTemplates(frameType, name, parent, ...)
@@ -21,34 +36,30 @@ end
 function Widgets.SetTitle(frame, text)
 	if frame.SetTitle then
 		frame:SetTitle(text)
-	else
-		local title = frame.TitleText or (frame.TitleContainer and frame.TitleContainer.TitleText)
-		if title then
-			title:SetText(text)
-		end
+	elseif frame.TitleText then
+		frame.TitleText:SetText(text)
 	end
 end
 
--- A standard Blizzard-looking window that can be dragged and remembers its position.
--- positions: table where the point is stored, under key name.
-function Widgets.CreateWindow(name, parent, positions, noPortrait)
-	local frame = CreateFrame("Frame", name, parent or UIParent, "ButtonFrameTemplate")
-	if ButtonFrameTemplate_HideButtonBar then
-		ButtonFrameTemplate_HideButtonBar(frame)
-	end
-	if noPortrait and ButtonFrameTemplate_HidePortrait then
-		ButtonFrameTemplate_HidePortrait(frame)
-	end
-	if frame.Inset then
-		frame.Inset:Hide()
-	end
 
+--[[ Window ]]--
+
+--[[
+	A window that drags, stays on screen, closes with Escape and remembers its position
+	(positions: the table where it is stored, under key name).
+	Fields kept from the old template: frame.TitleText, frame.CloseButton, frame.portrait
+	(a small icon at the left of the title; nil with noPortrait), frame:SetTitle(text),
+	frame:RestorePosition(point, x, y). New: frame.titleBar.
+--]]
+function Widgets.CreateWindow(name, parent, positions, noPortrait)
+	local frame = CreateFrame("Frame", name, parent or UIParent)
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
+	Skin.Window(frame)
 	frame:SetScript("OnDragStart", frame.StartMoving)
 	frame:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
@@ -58,146 +69,125 @@ function Widgets.CreateWindow(name, parent, positions, noPortrait)
 		end
 	end)
 
-	function frame:RestorePosition(defaultPoint, x, y)
+	local bar = CreateFrame("Frame", nil, frame)
+	bar:SetPoint("TOPLEFT")
+	bar:SetPoint("TOPRIGHT")
+	bar:SetHeight(T.size.titleBar)
+	frame.titleBar = bar
+
+	local x = T.space.md
+	if not noPortrait then
+		local portrait = bar:CreateTexture(nil, "ARTWORK")
+		portrait:SetSize(20, 20)
+		portrait:SetPoint("LEFT", x, 0)
+		frame.portrait = portrait
+		x = x + 20 + T.space.sm
+	end
+	local title = UI.Label(bar, nil, "Title")
+	title:SetPoint("LEFT", x, 0)
+	title:SetPoint("RIGHT", -64, 0)
+	title:SetJustifyH("LEFT")
+	frame.TitleText = title
+	function frame:SetTitle(text) self.TitleText:SetText(text or "") end
+
+	local close = UI.IconButton(bar, {icon = "close", size = 22, iconSize = 14, tooltip = CLOSE,
+		onClick = function() frame:Hide() end})
+	close:SetPoint("RIGHT", -5, 0)
+	frame.CloseButton = close
+
+	local line = Skin.Line(frame, "rimSoft")
+	line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", T.space.sm, 0)
+	line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -T.space.sm, 0)
+
+	function frame:RestorePosition(defaultPoint, px, py)
 		self:ClearAllPoints()
 		if not ns:ApplyPosition(positions, name, self) then
-			self:SetPoint(defaultPoint, UIParent, defaultPoint, x, y)
+			self:SetPoint(defaultPoint, UIParent, defaultPoint, px, py)
 		end
 	end
+
+	frame:HookScript("OnShow", function() T.Play("open") end)
+	frame:HookScript("OnHide", function(self)
+		self:StopMovingOrSizing()
+		T.Play("close")
+	end)
 
 	tinsert(UISpecialFrames, name)
 	frame:Hide()
 	return frame
 end
 
-function Widgets.CreateButton(parent, text, width, onClick)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	button:SetSize(width or 90, 22)
-	button:SetText(text)
-	if onClick then
-		button:SetScript("OnClick", onClick)
-	end
+
+--[[ Controls ]]--
+
+local function Enable(self) self:SetEnabled(true) end
+local function Disable(self) self:SetEnabled(false) end
+
+-- A text button (22 px tall, as before). Enable/Disable/SetEnabled grey it out properly.
+function Widgets.CreateButton(parent, text, width, onClick, style)
+	local button = UI.Button(parent, {text = text, width = width or 90, height = 22, style = style,
+		onClick = onClick})
+	button.Enable, button.Disable = Enable, Disable
+	button.GetFontString = function(self) return self.fuiLabel end
 	return button
 end
 
-local function ShowTooltip(self)
-	if self.tooltip then
-		GameTooltip:SetOwner(self, self.tooltipAnchor or "ANCHOR_TOP")
-		GameTooltip:SetText(self.tooltipTitle or self.tooltip, 1, 1, 1)
-		if self.tooltipTitle then
-			GameTooltip:AddLine(self.tooltip, nil, nil, nil, true)
-		end
-		GameTooltip:Show()
+function Widgets.AttachTooltip(frame, text, title)
+	if title then
+		UI.AttachTooltip(frame, {title, text}, "ANCHOR_TOP")
+	else
+		UI.AttachTooltip(frame, text, "ANCHOR_TOP")
 	end
 end
 
-local function HideTooltip()
-	GameTooltip:Hide()
-end
-
-function Widgets.AttachTooltip(frame, text, title)
-	frame.tooltip, frame.tooltipTitle = text, title
-	frame:HookScript("OnEnter", ShowTooltip)
-	frame:HookScript("OnLeave", HideTooltip)
-end
-
--- Square button with an icon, used in window title bars.
+-- Square button with an icon (a file), used in window title bars and toolbars.
 function Widgets.CreateIconButton(parent, icon, size, tooltip)
 	local button = CreateFrame("Button", nil, parent)
 	button:SetSize(size, size)
+	Skin.Box(button, "ghost")
 	button:SetNormalTexture(icon)
 	button:SetPushedTexture(icon)
-	button:GetPushedTexture():SetVertexColor(0.7, 0.7, 0.7)
-	button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	local normal, pushed = button:GetNormalTexture(), button:GetPushedTexture()
+	normal:ClearAllPoints()
+	normal:SetPoint("TOPLEFT", 2, -2)
+	normal:SetPoint("BOTTOMRIGHT", -2, 2)
+	pushed:ClearAllPoints()
+	pushed:SetPoint("TOPLEFT", 3, -3)
+	pushed:SetPoint("BOTTOMRIGHT", -1, 1)
+	pushed:SetVertexColor(0.7, 0.7, 0.7)
+	UI.Mixin(button)
+	UI.Interactive(button)
+	button.Enable, button.Disable = Enable, Disable
 	if tooltip then
 		Widgets.AttachTooltip(button, tooltip)
 	end
 	return button
 end
 
--- Checkbox bound to get/set callbacks.
+-- Check box bound to get/set callbacks; check.Label is its text.
 function Widgets.CreateCheck(parent, label, get, set, tooltip)
-	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	check:SetSize(26, 26)
-
-	local text = check:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	text:SetPoint("LEFT", check, "RIGHT", 2, 1)
-	text:SetText(label)
-	check.Label = text
-	check:SetHitRectInsets(0, -text:GetStringWidth() - 4, 0, 0)
-
-	check:SetScript("OnShow", function(self) self:SetChecked(get()) end)
-	check:SetChecked(get())
-	check:SetScript("OnClick", function(self)
-		set(self:GetChecked() and true or false)
-	end)
-	if tooltip then
-		Widgets.AttachTooltip(check, tooltip, label)
-	end
+	local check = UI.Check(parent, {label = label, value = get(), tooltip = tooltip and {label, tooltip} or nil,
+		onChange = function(value) set(value and true or false) end})
+	check.Label = check.fuiLabel
+	-- (as the old CheckButton: setting the box does not run set())
+	check.SetChecked = function(self, value) self:SetValue(value, true) end
+	check:HookScript("OnShow", function(self) self:SetValue(get(), true) end)
+	check.Enable, check.Disable = Enable, Disable
 	return check
 end
 
--- Horizontal slider without relying on version-specific templates.
+-- Slider with its value box; set(value) runs when the thumb is let go or a value is typed
+-- (a graphics setting would otherwise be rebuilt at every step). holder.Slider: the slider.
 function Widgets.CreateSlider(parent, label, minValue, maxValue, step, get, set, format)
-	local holder = CreateFrame("Frame", nil, parent)
-	holder:SetSize(220, 40)
-
-	local title = holder:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	title:SetPoint("TOPLEFT")
-
-	local slider = CreateFrame("Slider", nil, holder, "BackdropTemplate")
-	slider:SetOrientation("HORIZONTAL")
-	slider:SetPoint("TOPLEFT", 0, -16)
-	slider:SetSize(220, 16)
-	slider:SetHitRectInsets(0, 0, -6, -6)
-	slider:SetBackdrop({
-		bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
-		edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
-		tile = true, tileSize = 8, edgeSize = 8,
-		insets = {left = 3, right = 3, top = 6, bottom = 6},
-	})
-	slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-	slider:SetMinMaxValues(minValue, maxValue)
-	slider:SetValueStep(step)
-	slider:SetObeyStepOnDrag(true)
-	-- no wheel: the wheel scrolls the options page, it must not change what passes under it
-	slider:EnableMouseWheel(false)
-
-	-- format: a printf pattern or a function value -> text
-	local function Refresh(value)
-		local text = type(format) == "function" and format(value) or (format or "%d"):format(value)
-		title:SetText(("%s: |cffffffff%s|r"):format(label, text))
+	local formatter = format
+	if type(format) == "string" or format == nil then
+		local pattern = format or "%d"
+		formatter = function(value) return pattern:format(value) end
 	end
-
-	-- while the thumb is dragged only the label follows; the value is set once, on release
-	-- (a graphics setting would otherwise be rebuilt at every step)
-	local pending
-	local function Flush()
-		if pending ~= nil then
-			local value = pending
-			pending = nil
-			set(value)
-		end
-	end
-	slider:SetScript("OnValueChanged", function(self, value, userInput)
-		value = floor(value / step + 0.5) * step
-		Refresh(value)
-		if userInput then
-			pending = value
-			if not (self.IsDraggingThumb and self:IsDraggingThumb()) then Flush() end
-		end
-	end)
-	slider:SetScript("OnMouseUp", Flush)
-	slider:SetScript("OnHide", Flush)
-	local function Load()
-		local value = get()
-		slider:SetValue(value)
-		Refresh(value)
-	end
-	holder:SetScript("OnShow", Load)
-	Load()
-
-	holder.Slider = slider
+	local holder = UI.Slider(parent, {label = label, min = minValue, max = maxValue, step = step,
+		width = 240, value = get(), format = formatter, onCommit = function(value) set(value) end})
+	holder.Slider = holder.fuiSlider
+	holder:HookScript("OnShow", function(self) self:SetValue(get(), true) end)
 	return holder
 end
 
@@ -209,15 +199,16 @@ function Widgets.CreateCycle(parent, label, choices, get, set, width)
 		local current = get()
 		for _, choice in ipairs(choices) do
 			if choice[1] == current then
-				button:SetText(("%s: |cffffffff%s|r"):format(label, choice[2]))
+				button:SetText(("%s: %s"):format(label, T.Paint("text", choice[2])))
 				return
 			end
 		end
 		button:SetText(label)
 	end
 
-	button:HookScript("OnShow", Refresh) -- (the template's own OnShow kept)
+	button:HookScript("OnShow", Refresh)
 	button:SetScript("OnClick", function()
+		T.Play("click")
 		local current = get()
 		local index = 1
 		for i, choice in ipairs(choices) do
@@ -233,13 +224,8 @@ function Widgets.CreateCycle(parent, label, choices, get, set, width)
 	return button
 end
 
+-- Scrolling content: returns the scroll frame (place it; its bar sits 6 px right of it) and
+-- the child to fill (set the child's height to what it holds).
 function Widgets.CreateScrollFrame(parent)
-	local scroll = Widgets.CreateWithTemplates("ScrollFrame", nil, parent, "ScrollFrameTemplate", "UIPanelScrollFrameTemplate")
-	local child = CreateFrame("Frame", nil, scroll)
-	child:SetSize(1, 1)
-	scroll:SetScrollChild(child)
-	scroll:SetScript("OnSizeChanged", function(self, width)
-		child:SetWidth(width)
-	end)
-	return scroll, child
+	return UI.ScrollArea(parent)
 end

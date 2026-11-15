@@ -10,17 +10,28 @@
 	    and fits its map to it right after: never from our code)
 
 	Off while OpenMap is loaded: it zooms and sizes the same window its own way.
+
+	Look: the theme's buttons (Skin.Box "button": dark box, soft gold rim, brighter under the
+	mouse); a toggle that is on (our own map, the markers while choosing or placing) keeps
+	its rim in the accent.
 --]]
 
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 
 local MapZoom = {}
 ns.MapZoom = MapZoom
 
 local MIN_W, MIN_H = 480, 340
 local GRIP = 16
+local BUTTON = 26 -- the rail's buttons (room for the art icons; easy to hit over the map)
+local ICON = 20 -- art inside them
+local GLYPH = 14 -- the theme's + and -
+local GAP = T.space.xs -- between the rail's buttons
 
 local map, sc
 local openMap = false
@@ -59,38 +70,54 @@ end
 
 local buttons
 
+-- (hooked, not set: the hover and press states use the same scripts)
 local function Tip(button, title, line)
-	button:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(title, 1, 1, 1)
-		if line then GameTooltip:AddLine(line, 1, 0.82, 0, true) end
-		GameTooltip:Show()
-	end)
-	button:SetScript("OnLeave", GameTooltip_Hide)
+	UI.AttachTooltip(button, {title, line}, "ANCHOR_LEFT")
 end
 
-local function MakeButton(parent, size)
-	local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
+-- After the style painted the box: a toggle that is on keeps the accent rim.
+local function RailOnState(self, state)
+	if self.fuiActive and state ~= "disabled" then
+		self.fuiRim:SetVertexColor(T.RGBA("accent"))
+	end
+end
+
+-- A toggle on the rail lit (accent) or not.
+local function SetActive(button, on)
+	button.fuiActive = on and true or false
+	UI.Refresh(button)
+end
+
+-- A rail button: the theme's box with its hover and press states. Scripts that other code
+-- sets on it: OnClick (here, from onClick) and OnHide; OnEnter/OnLeave only hooked.
+local function MakeButton(parent, size, onClick)
+	local button = CreateFrame("Button", nil, parent)
 	button:SetSize(size, size)
-	button:SetBackdrop({
-		bgFile = "Interface\\Buttons\\WHITE8x8",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		edgeSize = 10, insets = {left = 2, right = 2, top = 2, bottom = 2},
-	})
-	button:SetBackdropColor(0, 0, 0, 0.7)
-	button:SetBackdropBorderColor(0.8, 0.65, 0.25, 0.9)
-	local light = button:CreateTexture(nil, "HIGHLIGHT")
-	light:SetPoint("TOPLEFT", 3, -3)
-	light:SetPoint("BOTTOMRIGHT", -3, 3)
-	light:SetColorTexture(1, 1, 1, 0.15)
+	Skin.Box(button, "button")
+	button.fuiOnState = RailOnState
+	button.SetActive = SetActive
+	UI.Interactive(button)
+	if onClick then
+		button:SetScript("OnClick", onClick) -- (silent, as before: zooming clicks a lot)
+	end
+	UI.Refresh(button)
 	return button
 end
 
-local function Glyph(button, text)
-	local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	label:SetPoint("CENTER", 0, 1)
-	label:SetText(text)
-	return label
+-- the theme's + or - in the text colour
+local function Glyph(button, name)
+	local icon = Skin.Icon(button, name, GLYPH, "text")
+	icon:SetPoint("CENTER")
+	return icon
+end
+
+-- art (ours or the game's) in its own colours
+local function Art(button, file, size)
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("CENTER")
+	icon:SetSize(size or ICON, size or ICON)
+	icon:SetTexture(file)
+	return icon
 end
 
 -- The game's own map pin button (one waypoint), found by the mixin it is made from.
@@ -130,7 +157,7 @@ local function PlacePinButton()
 	movingPin = true
 	pinButton:ClearAllPoints()
 	if last then
-		pinButton:SetPoint("TOP", last, "BOTTOM", 0, -2)
+		pinButton:SetPoint("TOP", last, "BOTTOM", 0, -GAP)
 	else
 		pinButton:SetPoint("TOP", buttons, "TOP")
 	end
@@ -139,67 +166,57 @@ end
 
 local function CreateButtons()
 	local holder = CreateFrame("Frame", nil, map)
-	holder:SetSize(26, 26)
-	holder:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -8, -8)
+	holder:SetSize(BUTTON, BUTTON)
+	holder:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -T.space.sm, -T.space.sm)
 	holder:SetFrameLevel(math.min(sc:GetFrameLevel() + 9000, 9900)) -- over the map's icons
 	buttons = holder
 
-	local zoomIn = MakeButton(holder, 26)
-	Glyph(zoomIn, "+")
-	zoomIn:SetScript("OnClick", function() MapZoom:Zoom(1) end)
+	local zoomIn = MakeButton(holder, BUTTON, function() MapZoom:Zoom(1) end)
+	Glyph(zoomIn, "plus")
 	Tip(zoomIn, L.ZOOM_IN, L.ZOOM_WHEEL)
 	zoomIn.zoom = true
 
-	local zoomOut = MakeButton(holder, 26)
-	Glyph(zoomOut, "-")
-	zoomOut:SetScript("OnClick", function() MapZoom:Zoom(-1) end)
+	local zoomOut = MakeButton(holder, BUTTON, function() MapZoom:Zoom(-1) end)
+	Glyph(zoomOut, "minus")
 	Tip(zoomOut, L.ZOOM_OUT, L.ZOOM_WHEEL)
 	zoomOut.zoom = true
 
-	local center = MakeButton(holder, 26)
-	local arrow = center:CreateTexture(nil, "ARTWORK")
-	arrow:SetPoint("CENTER")
-	arrow:SetSize(22, 22)
-	arrow:SetTexture(ns.Arrow.TEXTURE)
-	center:SetScript("OnClick", function() MapZoom:Center() end)
+	local center = MakeButton(holder, BUTTON, function() MapZoom:Center() end)
+	Art(center, ns.Arrow.TEXTURE)
 	Tip(center, L.ZOOM_CENTER, L.ZOOM_CENTER_TIP)
 	center.zoom = true
 
 	rail = {zoomIn, zoomOut, center}
 
-	-- our own map on and off (OwnMap.lua): lit while it is on
-	local own = MakeButton(holder, 26)
-	local ownIcon = own:CreateTexture(nil, "ARTWORK")
-	ownIcon:SetPoint("CENTER")
-	ownIcon:SetSize(20, 20)
-	ownIcon:SetTexture(ns.MEDIA .. "icon")
-	own.Icon = ownIcon
-	own:SetScript("OnClick", function() ns.OwnMap:Toggle() end)
-	own:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(L.OWN_MAP, 1, 1, 1)
-		GameTooltip:AddLine(Own() and L.OWN_MAP_IS_ON or L.OWN_MAP_IS_OFF, 1, 0.82, 0, true)
-		GameTooltip:AddLine(L.OWN_MAP_TIP, 0.8, 0.8, 0.8, true)
+	-- our own map on and off (OwnMap.lua): lit (accent rim, icon in colour) while it is on
+	local own = MakeButton(holder, BUTTON, function() ns.OwnMap:Toggle() end)
+	own.Icon = Art(own, ns.MEDIA .. "icon")
+	own:HookScript("OnEnter", function(self)
+		local on = Own()
+		UI.ShowTooltip(self, L.OWN_MAP, nil, "ANCHOR_LEFT")
+		local r, g, b = T.RGBA(on and "accent" or "textMuted")
+		GameTooltip:AddLine(on and L.OWN_MAP_IS_ON or L.OWN_MAP_IS_OFF, r, g, b, true)
+		r, g, b = T.RGBA("text")
+		GameTooltip:AddLine(L.OWN_MAP_TIP, r, g, b, true)
 		GameTooltip:Show()
 	end)
-	own:SetScript("OnLeave", GameTooltip_Hide)
+	own:HookScript("OnLeave", UI.HideTooltip)
 	own.ownMap = true
 	ownButton = own
 	rail[#rail + 1] = own
 
 	-- what the map shows (MapFilter.lua)
-	local filter = MakeButton(holder, 26)
-	local filterIcon = filter:CreateTexture(nil, "ARTWORK")
-	filterIcon:SetPoint("CENTER")
-	filterIcon:SetSize(20, 20)
-	filterIcon:SetTexture(ns.MEDIA .. "Minimap\\tracking")
-	filter:SetScript("OnClick", function(self) ns.MapFilter:Open(self) end)
+	local filter = MakeButton(holder, BUTTON, function(self) ns.MapFilter:Open(self) end)
+	Art(filter, ns.MEDIA .. "Minimap\\tracking")
 	Tip(filter, L.FILTER_TITLE, L.FILTER_TIP)
 	filter.filter = true
 	rail[#rail + 1] = filter
 
 	if ns.Markers then
-		local markers = ns.Markers:CreateButton(holder, MakeButton)
+		-- (its look and size from here; its icon, click and palette are Markers.lua's)
+		local markers = ns.Markers:CreateButton(holder, function(parent, onClick)
+			return MakeButton(parent, BUTTON, onClick)
+		end)
 		markers.markers = true
 		rail[#rail + 1] = markers
 	end
@@ -218,8 +235,8 @@ local function UpdateButtons()
 	local zoomShown = Own() and ns.db.mapButtons
 	local previous
 	if ownButton then
-		local on = Own()
-		ownButton:SetBackdropBorderColor(on and 1 or 0.5, on and 0.82 or 0.5, on and 0.2 or 0.5, 0.9)
+		local on = Own() and true or false
+		ownButton:SetActive(on)
 		ownButton.Icon:SetDesaturated(not on)
 	end
 	for _, item in ipairs(rail) do
@@ -229,7 +246,7 @@ local function UpdateButtons()
 		if shown then
 			item:ClearAllPoints()
 			if previous then
-				item:SetPoint("TOP", previous, "BOTTOM", 0, -2)
+				item:SetPoint("TOP", previous, "BOTTOM", 0, -GAP)
 			else
 				item:SetPoint("TOP", buttons, "TOP")
 			end
@@ -314,10 +331,7 @@ local function OnGameHeight(_, height)
 end
 
 local function GripTip(self)
-	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText(L.RESIZE_MAP, 1, 1, 1)
-	GameTooltip:AddLine(L.RESIZE_MAP_TIP, 1, 0.82, 0, true)
-	GameTooltip:Show()
+	UI.ShowTooltip(self, L.RESIZE_MAP, L.RESIZE_MAP_TIP, "ANCHOR_RIGHT")
 end
 
 local function CreateGrip()
@@ -330,6 +344,8 @@ local function CreateGrip()
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	-- in the windows' gold, as the theme's own grip (Widgets/Window.lua)
+	grip:GetNormalTexture():SetVertexColor(T.RGBA("rim"))
 
 	local start
 	local function Finish()

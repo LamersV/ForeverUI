@@ -8,6 +8,8 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
+local UI = F.UI
 
 local BagExtras = ns:NewModule("BagExtras")
 
@@ -58,9 +60,8 @@ local function UpdateOpen()
 	if not openButton then return end
 	local first = openable[1]
 	if settings.openBoxes and first and not Busy() then
-		openButton:SetNormalTexture(first[3])
-		openButton:SetPushedTexture(first[3])
-		openButton:GetPushedTexture():SetVertexColor(0.7, 0.7, 0.7)
+		openButton:SetIcon(first[3])
+		openButton.fuiIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		openButton.Count:SetText(#openable > 1 and #openable or "")
 		openButton:Show()
 	else
@@ -102,7 +103,8 @@ end
 local function Warn(key, low, text)
 	if low and not warned[key] then
 		warned[key] = true
-		UIErrorsFrame:AddMessage(text, 1, 0.5, 0.2)
+		local r, g, b = T.RGBA("warning")
+		UIErrorsFrame:AddMessage(text, r, g, b)
 		ns:Print(text)
 	elseif not low then
 		warned[key] = nil
@@ -147,18 +149,23 @@ local function Attach()
 	frame = ns.Bags and ns.Bags.frames and ns.Bags.frames.inventory
 	if not frame then return end
 
-	openButton = ns.Widgets.CreateIconButton(frame, "Interface\\Icons\\INV_Misc_Bag_10", 20)
+	-- a toolbar-style button (the theme's raised box) with the next container's icon
+	local size = 22
+	openButton = UI.IconButton(frame.Footer or frame, {icon = "Interface\\Icons\\INV_Misc_Bag_10", size = size,
+		iconSize = size - 6, style = "button", color = "text", tooltip = {L.OPEN_BOXES, L.OPEN_BOXES_TIP},
+		tooltipAnchor = "ANCHOR_TOP", onClick = OpenNext})
+	openButton.fuiIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	openButton:RegisterForClicks("LeftButtonUp")
 	if frame.Currencies then
 		openButton:SetPoint("RIGHT", frame.Currencies, "LEFT", -10, 0)
 	else
-		openButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -150, 7)
+		openButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -150, 4)
 	end
-	openButton.Count = openButton:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	openButton.Count = openButton:CreateFontString(nil, "OVERLAY")
+	openButton.Count:SetFontObject(ns.Item and ns.Item.overlayFont or T.font.Number)
 	openButton.Count:SetPoint("BOTTOMRIGHT", -1, 1)
-	openButton:SetScript("OnClick", OpenNext)
-	ns.Widgets.AttachTooltip(openButton, L.OPEN_BOXES_TIP, L.OPEN_BOXES)
 
-	counter = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	counter = T.Text(frame.Footer or frame, "SmallText", "ARTWORK")
 	frame:HookScript("OnShow", function() ns:Defer("bag-extras", function() BagExtras:Refresh() end) end)
 
 	UpdateOpen()

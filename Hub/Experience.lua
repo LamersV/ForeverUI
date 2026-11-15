@@ -7,10 +7,14 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
+local Skin = T.Skin
 
 local Experience = ns:NewModule("Experience")
 
 local frame, settings, ticker
+-- the HUD's box: the theme's surface with a soft gold rim, brighter under the mouse
+local HUD_STYLE = {normal = {"surface", "rimSoft"}, hover = {"surface", "rim"}}
 local sessionStart, gained = 0, 0
 local lastXP, lastMax
 
@@ -66,7 +70,7 @@ local function Update()
 		end
 	end
 	frame.Text:SetText(table.concat(parts, "  ·  "))
-	frame:SetSize(frame.Text:GetStringWidth() + 16, 20)
+	frame:SetSize(math.ceil(frame.Text:GetStringWidth()) + 2 * T.space.sm, T.size.controlSmall)
 end
 
 local function OnXPUpdate()
@@ -83,37 +87,52 @@ local function OnXPUpdate()
 	Update()
 end
 
+-- a tooltip line: label in the text colour, value in a token's (default text)
+local function Pair(label, value, token)
+	local r, g, b = T.RGBA("text")
+	local vr, vg, vb = T.RGBA(token or "text")
+	GameTooltip:AddDoubleLine(label, value, r, g, b, vr, vg, vb)
+end
+
 local function OnEnter(self)
+	Skin.SetState(self, "hover")
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	GameTooltip:SetText(L.XP_TITLE)
 	local current, maximum = UnitXP("player"), UnitXPMax("player")
-	GameTooltip:AddDoubleLine(L.XP_CURRENT, ("%s / %s"):format(Number(current), Number(maximum)), 1, 1, 1, 1, 1, 1)
-	GameTooltip:AddDoubleLine(L.XP_MISSING, Number(maximum - current), 1, 1, 1, 1, 1, 1)
-	GameTooltip:AddDoubleLine(L.XP_SESSION, Number(gained), 1, 1, 1, 1, 1, 1)
-	GameTooltip:AddDoubleLine(L.XP_SESSION_TIME, FormatTime(GetTime() - sessionStart), 1, 1, 1, 1, 1, 1)
+	Pair(L.XP_CURRENT, ("%s / %s"):format(Number(current), Number(maximum)))
+	Pair(L.XP_MISSING, Number(maximum - current))
+	Pair(L.XP_SESSION, Number(gained))
+	Pair(L.XP_SESSION_TIME, FormatTime(GetTime() - sessionStart))
 	if ns.db.qol.readyXP and ns.Quests then
 		local xp, count = ns.Quests:ReadyXP()
 		if count > 0 then
 			local after = current + xp >= maximum and L.XP_READY_LEVEL or Number(maximum - current - xp)
-			GameTooltip:AddDoubleLine(L.XP_READY_TIP:format(count), Number(xp), 1, 1, 1, 0.4, 1, 0.4)
-			GameTooltip:AddDoubleLine(L.XP_READY_AFTER, after, 1, 1, 1, 1, 1, 1)
+			Pair(L.XP_READY_TIP:format(count), Number(xp), "success")
+			Pair(L.XP_READY_AFTER, after)
 		end
 	end
-	GameTooltip:AddLine(L.XP_HINT, 0.7, 0.7, 0.7, true)
+	local r, g, b = T.RGBA("textMuted")
+	GameTooltip:AddLine(L.XP_HINT, r, g, b, true)
 	GameTooltip:Show()
 end
 
+local function OnLeave(self)
+	Skin.SetState(self, "normal")
+	GameTooltip_Hide()
+end
+
 local function Create()
-	frame = CreateFrame("Frame", "ForeverHubExperience", UIParent, "BackdropTemplate")
+	frame = CreateFrame("Frame", "ForeverHubExperience", UIParent)
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
-	frame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8x8"})
-	frame:SetBackdropColor(0, 0, 0, 0.45)
+	Skin.Box(frame, "card")
+	frame.fuiStyle = HUD_STYLE
+	Skin.SetState(frame, "normal")
 
-	frame.Text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	frame.Text = T.Text(frame, "SmallText")
 	frame.Text:SetPoint("CENTER")
 
 	if not ns:ApplyPosition(ns.db.positions, "ForeverHubExperience", frame) then
@@ -132,7 +151,7 @@ local function Create()
 		end
 	end)
 	frame:SetScript("OnEnter", OnEnter)
-	frame:SetScript("OnLeave", GameTooltip_Hide)
+	frame:SetScript("OnLeave", OnLeave)
 	frame:SetScript("OnShow", function()
 		Update()
 		ticker = ticker or C_Timer.NewTicker(5, ns:Track("experience:tick", Update))

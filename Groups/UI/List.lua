@@ -1,10 +1,10 @@
 --[[
 	ForeverGroups: results list (left side of the window)
 
-	Rows are Blizzard's own search entries (LFGBrowseSearchEntryTemplate) so a
-	listing looks the same as in the default finder, with Blizzard's role/member
-	display and tooltip. Their own scripts are replaced: the default ones talk
-	to Blizzard's browse panel, which is not ours.
+	Rows are Blizzard's own search entries (LFGBrowseSearchEntryTemplate), for
+	Blizzard's role/member display and tooltip, dressed in the theme's fonts, colours
+	and row highlight (gold under the mouse). Their own scripts are replaced: the
+	default ones talk to Blizzard's browse panel, which is not ours.
 
 	Nothing is rebuilt while the window is closed: a finished search, a changed
 	sort or a reported listing only marks the list as stale.
@@ -12,6 +12,9 @@
 
 local _, F = ...
 local ns = F.Groups
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 local L, W, Data
 local Readable, canaccess = ns.Readable, ns.canaccess
 
@@ -20,10 +23,9 @@ ns.List = List
 
 local ROW_TEMPLATE = "LFGBrowseSearchEntryTemplate"
 local DIVIDER_TEMPLATE = "LFGBrowseSearchEntryGroupingTemplate"
-local INVITE_ATLAS = "common-button-list-plus"
+local INVITE_ICON = "plus" -- a theme icon
 local ASK_ATLAS = "transmog-icon-chat"
 local RELATION_ATLAS = {guild = "friends-icon-tab-guildmates", friend = "friends-icon-tab-friends"}
-local GRAY = {r = 0.3, g = 0.3, b = 0.3}
 
 
 --[[ Row contents ]]--
@@ -155,14 +157,17 @@ end
 
 local function Colorize(row, info, isDelisted)
 	local leader = C_LFGList.GetSearchResultLeaderInfo and C_LFGList.GetSearchResultLeaderInfo(row.resultID)
-	local name = leader and ns.ClassColor(leader.classFilename) or NORMAL_FONT_COLOR
-	local dim = GRAY_FONT_COLOR
+	local color = leader and ns.ClassColor(leader.classFilename)
 	if isDelisted then
-		name, dim = GRAY, GRAY
+		row.Name:SetTextColor(T.RGBA("textDisabled"))
+	elseif color then
+		row.Name:SetTextColor(color.r, color.g, color.b)
+	else
+		row.Name:SetTextColor(T.RGBA("title"))
 	end
-	row.Name:SetTextColor(name.r, name.g, name.b)
+	local dim = isDelisted and "textDisabled" or "textMuted"
 	for _, region in ipairs({row.Level, row.ActivityName, row.FGZone, row.FGStyle}) do
-		region:SetTextColor(dim.r, dim.g, dim.b)
+		region:SetTextColor(T.RGBA(dim))
 	end
 	row.ClassIcon:SetDesaturated(isDelisted)
 	row.NewPlayerFriendlyIcon:SetDesaturated(isDelisted)
@@ -239,7 +244,7 @@ local function SetUpRow(row)
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnClick", function(self, button)
 		if self.isDelisted or self.hasSelf then return end
-		ns.PlayClick()
+		T.Play("click")
 		if button == "RightButton" then
 			if LFGBrowseFrame and LFGBrowseFrame.CreateSearchEntryMenu then
 				LFGBrowseFrame:CreateSearchEntryMenu(self) -- Blizzard's menu: whisper, report...
@@ -251,18 +256,25 @@ local function SetUpRow(row)
 			end
 		end
 	end)
+	-- the theme's row highlight instead of Blizzard's blue bar (above any art of the template)
+	if row.Highlight then row.Highlight:SetAlpha(0) end
+	Skin.Box(row, "row")
+	row.fuiFill:SetDrawLayer("BACKGROUND", 7)
 	row:SetScript("OnEnter", function(self)
-		if not (self.Selected and self.Selected:IsShown()) then self.Highlight:Show() end
+		Skin.SetState(self, "hover")
 		ShowRowTooltip(self)
 	end)
 	row:SetScript("OnLeave", function(self)
-		self.Highlight:Hide()
+		Skin.SetState(self, "normal")
 		HideTooltips()
 	end)
+	row.Name:SetFontObject(T.font.Body)
+	row.Level:SetFontObject(T.font.Small)
+	row.ActivityName:SetFontObject(T.font.Small)
 
-	row.FGInvite = W.ActionButton(row, INVITE_ATLAS, L.INVITE)
+	row.FGInvite = W.ActionButton(row, INVITE_ICON, L.INVITE)
 	row.FGInvite:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-	row.FGAsk = W.ActionButton(row, ASK_ATLAS, L.ASK_TO_JOIN)
+	row.FGAsk = W.ActionButton(row, ASK_ATLAS, L.ASK_TO_JOIN, true)
 
 	local relation = CreateFrame("Frame", nil, row)
 	relation:SetSize(16, 16)
@@ -276,14 +288,44 @@ local function SetUpRow(row)
 	row.FGRelation = relation
 
 	for _, key in ipairs({"FGZone", "FGStyle"}) do
-		local text = row:CreateFontString(nil, "ARTWORK", "GameFontDisableLeft")
+		local text = T.Text(row, "Small", "ARTWORK")
 		text:SetHeight(15)
-		text:SetWordWrap(false)
 		text:SetMaxLines(1)
 		row[key] = text
 	end
 	row.FGZone:SetPoint("BOTTOMLEFT", row.ActivityName, "BOTTOMRIGHT", 4, 0)
-	row.FGZone:SetWidth(180)
+	if row.DataDisplay then
+		-- (up to the template's data column: the list is narrower beside the side rail)
+		row.FGZone:SetPoint("RIGHT", row.DataDisplay, "LEFT", -4, 0)
+	else
+		row.FGZone:SetWidth(180)
+	end
+end
+
+
+-- The "Groups" / "Players" divider: a gold heading with +/- and a rule, like a section.
+local function SetUpDivider(frame)
+	if frame.FGReady then return end
+	frame.FGReady = true
+	for _, region in ipairs({frame:GetRegions()}) do
+		if region:IsObjectType("Texture") then region:SetAlpha(0) end -- (Blizzard's art)
+	end
+	-- (its +/- may be child frames rather than textures)
+	if frame.ExpandIcon then frame.ExpandIcon:SetAlpha(0) end
+	if frame.CollapseIcon then frame.CollapseIcon:SetAlpha(0) end
+	Skin.Box(frame, "row")
+	frame:SetScript("OnEnter", function(self) Skin.SetState(self, "hover") end)
+	frame:SetScript("OnLeave", function(self) Skin.SetState(self, "normal") end)
+	local icon = Skin.Icon(frame, "minus", 12, "title", "OVERLAY")
+	icon:SetPoint("LEFT", T.space.sm, 0)
+	frame.FGIcon = icon
+	local label = frame.CategoryLabel
+	label:SetFontObject(T.font.Heading)
+	label:ClearAllPoints()
+	label:SetPoint("LEFT", icon, "RIGHT", T.space.xs + 2, 0)
+	local rule = Skin.Line(frame, "rimSoft")
+	rule:SetPoint("LEFT", label, "RIGHT", T.space.sm, 0)
+	rule:SetPoint("RIGHT", -T.space.sm, 0)
 end
 
 
@@ -366,16 +408,16 @@ end
 
 function List:Create(parent)
 	L, W, Data = ns.L, ns.Widgets, ns.Data
-	panel = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+	panel = CreateFrame("Frame", nil, parent)
+	Skin.Box(panel, "card")
 	local box, bar, notice = W.ScrollList(panel)
 	panel.ScrollBox, panel.ScrollBar, panel.Notice = box, bar, notice
 
 	local spinner = CreateFrame("Frame", nil, panel, "LoadingSpinnerTemplate")
 	spinner:SetPoint("CENTER")
 	spinner:Hide()
-	local label = spinner:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-	label:SetPoint("BOTTOM", spinner, "TOP")
-	label:SetText(L.SEARCHING)
+	local label = UI.Label(spinner, L.SEARCHING, "Title")
+	label:SetPoint("BOTTOM", spinner, "TOP", 0, T.space.xs)
 	panel.Spinner = spinner
 
 	local view = CreateScrollBoxListTreeListView(0, 0, 0, 0, 0, 0)
@@ -383,12 +425,12 @@ function List:Create(parent)
 		local data = elementData.data
 		if data.divider then
 			factory(DIVIDER_TEMPLATE, function(frame, node)
+				SetUpDivider(frame)
 				frame.CategoryLabel:SetText(data.divider == "solo" and L.PLAYERS or L.GROUPS)
 				frame.CategoryLabel:Show()
-				frame.ExpandIcon:SetShown(node:IsCollapsed())
-				frame.CollapseIcon:SetShown(not node:IsCollapsed())
+				frame.FGIcon:SetTexture(T.Texture(node:IsCollapsed() and "plus" or "minus"))
 				frame:SetScript("OnClick", function()
-					ns.PlayClick()
+					T.Play("click")
 					collapsed[data.divider] = node:ToggleCollapsed()
 					panel.ScrollBox:SetDataProvider(provider, ScrollBoxConstants.RetainScrollPosition)
 				end)
@@ -401,6 +443,7 @@ function List:Create(parent)
 		end
 	end)
 	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+	W.ManageScrollBar(box, bar)
 
 	panel:HookScript("OnShow", function()
 		if Data.searching then return end

@@ -96,9 +96,9 @@ function Gold:OnInitialize()
 end
 
 function Gold:OnLogin()
-	local key = UnitName("player") .. "-" .. GetRealmName()
-	settings.days[key] = settings.days[key] or {}
-	record = settings.days[key]
+	-- under this character's key (the GUID; the record under the old "Name-Realm" key moves to
+	-- it); without the key, a record of this session only
+	record = F:CharData(settings.days) or {}
 	Today()
 
 	sessionStart, lastMoney = GetTime(), GetMoney()

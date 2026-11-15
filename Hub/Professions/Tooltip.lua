@@ -61,7 +61,7 @@ local function AddMaterial(tooltip, data)
 				break
 			end
 		end
-		local who = use.key ~= Prof.key and (" |cff888888(" .. use.key:match("^[^-]+") .. ")|r") or ""
+		local who = use.key ~= Prof.key and (" |cff888888(" .. (F:CharName(use.key)) .. ")|r") or ""
 		tooltip:AddDoubleLine("   " .. (recipe.n or "?") .. who, "x" .. amount, color[1], color[2], color[3], 0.8, 0.8, 0.8)
 	end
 	if #uses > MAX_RECIPES then

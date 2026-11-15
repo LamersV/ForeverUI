@@ -271,7 +271,7 @@ local function BuildIndex()
 end
 
 -- Known recipes (of any character on the realm) that use an item:
--- {recipe = id, key = "Name-Realm", line = skill line}.
+-- {recipe = id, key = character key (F:CharKey; F:CharName shows it), line = skill line}.
 function Prof:GetRecipesUsing(itemID)
 	if not index then BuildIndex() end
 	return index[itemID]
@@ -322,15 +322,20 @@ end
 
 function Prof:OnInitialize()
 	db = ns.db.professions
-	self.key = UnitName("player") .. "-" .. GetRealmName()
-	db.chars[self.key] = db.chars[self.key] or {}
-	char = db.chars[self.key]
-	db.list[self.key] = db.list[self.key] or {}
-	self.list = db.list[self.key]
+	-- this character's entries come at login (OnLogin): until then, tables saved nowhere
+	char, self.list = {}, {}
 	self.settings = db
 end
 
 function Prof:OnLogin()
+	-- under this character's key (the GUID); the entries under the old "Name-Realm" key move
+	-- to it, which can only be decided at login. Other characters' old entries stay as they
+	-- are until they log in (F:CharName names them). Without the key: this session's only.
+	self.key = ns.playerKey
+	char = F:CharData(db.chars) or char
+	self.list = F:CharData(db.list) or self.list
+	index, producers = nil, nil -- (rebuilt with this character's recipes)
+
 	local function Rescan()
 		Prof:Schedule("scan", 0.3, function() Prof:Scan() end)
 	end

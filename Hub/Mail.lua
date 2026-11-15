@@ -139,12 +139,17 @@ local function Remember(name)
 	store.last = name
 end
 
--- Other characters on this realm with the same faction, from the bags' saved data.
+-- Other characters on this realm with the same faction, from the bags' saved data. The
+-- snapshots are kept by character key (the GUID, or the first name for those not moved yet):
+-- the name to send to is the one kept in the snapshot, or the one F:CharName finds.
 local function Alts()
-	local list, faction = {}, UnitFactionGroup("player")
+	local list, seen, faction = {}, {}, UnitFactionGroup("player")
 	local chars = ns.db.realms and ns.db.realms[GetRealmName()] or {}
-	for name, char in pairs(chars) do
-		if name ~= UnitName("player") and (not char.faction or char.faction == faction) then
+	for key, char in pairs(chars) do
+		local name = type(char) == "table" and type(char.name) == "string" and char.name or F:CharName(key)
+		if type(char) == "table" and key ~= ns.playerKey and name ~= ns.playerName and not seen[name]
+			and (not char.faction or char.faction == faction) then
+			seen[name] = true
 			list[#list + 1] = name
 		end
 	end

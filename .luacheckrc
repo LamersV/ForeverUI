@@ -118,6 +118,6 @@ read_globals = {
 	"UnitInVehicle", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGameObject", "UnitIsGhost",
 	"UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsInInteractRange", "UnitIsInteractable", "UnitIsPlayer",
 	"UnitIsTapDenied", "UnitIsUnit", "UnitLevel", "UnitName", "UnitOnTaxi", "UnitPopup_OpenMenu",
-	"UnitPosition", "UnitRace", "UnitSex", "UnitXP", "UnitXPMax", "UpdateAddOnMemoryUsage", "WhoFrameEditBox",
+	"UnitPosition", "UnitRace", "UnitSex", "UNKNOWNOBJECT", "UnitXP", "UnitXPMax", "UpdateAddOnMemoryUsage", "WhoFrameEditBox",
 	"wipe", "WorldFrame", "WorldMapFrame", "WOW_PROJECT_ID",
 }

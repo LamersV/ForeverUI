@@ -18,6 +18,7 @@
 Core\Core.lua
 Core\Locale.lua
 Core\Data.lua
+Core\Character.lua
 Core\Reload.lua
 
 # Theme and widgets: the look (tokens, fonts, art) and the controls every part builds with

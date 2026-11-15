@@ -1,72 +1,96 @@
 --[[
-	ForeverGroups: small UI building blocks shared by the window and the settings.
-	Only templates that exist in the base UI are used here (no LFG templates:
-	those load on demand with Blizzard's finder).
+	ForeverGroups: the group finder's own building blocks, as thin wrappers over the
+	ForeverUI widgets (F.UI, Widgets/*.lua), so the look is the design system's
+	(docs/DESIGN.md) and the window's files keep calling the same names.
+
+	Only templates that exist in the base UI are used here (no LFG templates: those load on
+	demand with Blizzard's finder).
 --]]
 
 local _, F = ...
 local ns = F.Groups
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 
 local W = {}
 ns.Widgets = W
 
+local LINK_HEIGHT = 16
+local ICON = 18
 
---[[ Text link: "Reset filters", "Select all"... ]]--
 
-function W.Link(parent, label, onClick)
-	local link = CreateFrame("Button", nil, parent)
-	local text = link:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	link:SetFontString(text)
-	link:SetNormalFontObject(GameFontNormalSmall)
-	link:SetHighlightFontObject(GameFontHighlightSmall)
-	link:SetDisabledFontObject(GameFontDisableSmall)
-	link:SetText(label)
-	link:SetSize(text:GetStringWidth() + 2, 16)
-	if onClick then
-		link:SetScript("OnClick", function(self, ...)
-			ns.PlayClick()
+--[[ Text link: "Reset filters", "Select all"... (a small ghost button) ]]--
+
+local function LinkOnState(self, state)
+	local token = state == "disabled" and "textDisabled"
+		or ((state == "hover" or state == "pressed") and "text" or self.fuiLabelColor)
+	self.fuiLabel:SetTextColor(T.RGBA(token))
+end
+
+-- the width follows the text
+local function LinkSetText(self, text)
+	self.fuiLabel:SetText(text or "")
+	self:SetWidth(math.ceil(self.fuiLabel:GetUnboundedStringWidth()) + T.space.sm * 2)
+end
+
+function W.Link(parent, label, onClick, height)
+	local link = UI.Button(parent, {style = "ghost", height = height or LINK_HEIGHT, sound = false,
+		onClick = onClick and function(self, ...)
+			T.Play("click")
 			onClick(self, ...)
-		end)
-	end
+		end})
+	link:RegisterForClicks("LeftButtonUp")
+	link.fuiAutoWidth = false
+	link.fuiLabel:SetFontObject(T.font.Small)
+	link.fuiLabelColor = "textMuted"
+	link.fuiOnState = LinkOnState
+	link.SetText, link.SetLabel = LinkSetText, LinkSetText
+	link:SetText(label)
+	UI.Refresh(link)
 	return link
 end
 
+-- A thin vertical line between two links.
 function W.Separator(parent)
-	local separator = parent:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	separator:SetText("||")
-	return separator
+	local line = Skin.Line(parent, "edgeHover", true, "OVERLAY")
+	line:SetHeight(10)
+	return line
 end
 
 
---[[ Checkbox with an icon (roles, classes) ]]--
+--[[ Check box with an icon (roles, classes) ]]--
 
-function W.IconCheck(parent, atlas, label, onClick)
-	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	check:SetSize(26, 26)
+-- onClick(check, checked) when the player clicks it; check:SetChecked(value) is silent.
+-- width: a fixed width (the label is cut with "..." past it).
+function W.IconCheck(parent, atlas, label, onClick, width)
+	local check = UI.Check(parent, {label = label, width = width,
+		onChange = onClick and function(value, widget) onClick(widget, value) end})
 	local icon = check:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(18, 18)
-	icon:SetPoint("LEFT", check, "RIGHT", 1, 0)
+	icon:SetSize(ICON, ICON)
+	icon:SetPoint("LEFT", check.fuiBox, "RIGHT", T.space.xs, 0)
 	if atlas then icon:SetAtlas(atlas, false) end
 	check.Icon = icon
-	check.Text:ClearAllPoints()
-	check.Text:SetPoint("LEFT", icon, "RIGHT", 3, 0)
-	check.Text:SetFontObject(GameFontHighlightSmall)
-	check.Text:SetText(label)
-	check:SetScript("OnClick", function(self)
-		ns.PlayClick()
-		if onClick then onClick(self, self:GetChecked()) end
-	end)
+
+	local text = check.fuiLabel
+	text:ClearAllPoints()
+	text:SetPoint("LEFT", icon, "RIGHT", T.space.xs, 0)
+	if width then
+		text:SetPoint("RIGHT")
+	else
+		check:SetWidth(check:GetWidth() + ICON + T.space.xs)
+	end
+	check.Text = text
+	check.SetChecked = function(self, value) self:SetValue(value, true) end
 	return check
 end
 
 
---[[ Dropdown (the modern menu system) ]]--
+--[[ Dropdown (the game's menu system in our box) ]]--
 
+-- The text is set by the caller (dropdown:OverrideText) or comes from the menu's choices.
 function W.Dropdown(parent, width, defaultText)
-	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-	dropdown:SetWidth(width)
-	if defaultText then dropdown:SetDefaultText(defaultText) end
-	return dropdown
+	return UI.Dropdown(parent, {width = width, placeholder = defaultText})
 end
 
 
@@ -75,41 +99,45 @@ end
 function W.ScrollList(parent)
 	local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
 	box:SetPoint("TOPLEFT", 4, -4)
-	box:SetPoint("BOTTOMRIGHT", -22, 4)
+	box:SetPoint("BOTTOMRIGHT", -(4 + T.size.scrollBar + 6), 4)
 	local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
-	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 4, 0)
-	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 4, 0)
-	local notice = parent:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-	notice:SetPoint("LEFT", box, 8, 0)
-	notice:SetPoint("RIGHT", box, -8, 0)
+	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, -2)
+	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 2)
+	UI.SkinScrollBar(bar)
+	local notice = UI.Label(parent, nil, "BodyMuted")
+	notice:SetPoint("LEFT", box, T.space.sm, 0)
+	notice:SetPoint("RIGHT", box, -T.space.sm, 0)
+	notice:SetJustifyH("CENTER")
 	notice:SetWordWrap(true)
 	notice:Hide()
 	return box, bar, notice
 end
 
+-- The bar only while there is something to scroll (call after ScrollUtil.InitScrollBoxListWithScrollBar).
+function W.ManageScrollBar(box, bar)
+	if ScrollUtil.AddManagedScrollBarVisibilityBehavior then
+		ScrollUtil.AddManagedScrollBarVisibilityBehavior(box, bar)
+	end
+end
+
 
 --[[ Small square action button on a row (invite, ask to join) ]]--
 
-function W.ActionButton(parent, atlas, tooltip)
-	local button = CreateFrame("Button", nil, parent, "UIMenuButtonStretchTemplate")
-	button:SetSize(24, 22)
-	local icon = button:CreateTexture(nil, "ARTWORK")
-	icon:SetAtlas(atlas)
-	icon:SetSize(13, 13)
-	icon:SetPoint("CENTER")
-	button.Icon = icon
-	button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-	button:SetScript("OnClick", function(self) ns.RunAction(self.action) end)
-	button:SetScript("OnEnter", function(self) ns.ShowTooltip(self, tooltip) end)
-	button:SetScript("OnLeave", GameTooltip_Hide)
+-- icon: a theme icon name ("plus"), or an atlas with atlas = true.
+function W.ActionButton(parent, icon, tooltip, atlas)
+	local button = UI.IconButton(parent, {icon = icon, atlas = atlas, size = 22, iconSize = 14,
+		style = "button", color = "text", sound = false, tooltip = tooltip,
+		onClick = function(self) ns.RunAction(self.action) end})
+	button:RegisterForClicks("LeftButtonUp")
+	button.Icon = button.fuiIcon
 	ns.RegisterActionButton(button)
 	button:Hide()
 	return button
 end
 
 -- A text link that runs through the shared action cooldown.
-function W.ActionLink(parent, label)
-	local link = W.Link(parent, label)
+function W.ActionLink(parent, label, height)
+	local link = W.Link(parent, label, nil, height)
 	link:SetScript("OnClick", function(self) ns.RunAction(self.action) end)
 	ns.RegisterActionButton(link)
 	return link
@@ -117,14 +145,20 @@ end
 
 
 --[[
-	Collapsible section: a clickable title with +/- and a rule under it, and a
-	Content frame of a fixed height. A folded section whose filters differ from
-	the defaults shows a warning icon, since those filters still apply.
+	Collapsible section: a gold title with +/- and a gold rule under it, and a Content frame
+	of a fixed height. A folded section whose filters differ from the defaults shows a
+	warning dot, since those filters still apply. static: a plain title (no folding).
 --]]
 
 local HEADER_HEIGHT, RULE_GAP = 18, 4
 
-function W.Section(parent, title, contentHeight, onToggle)
+local function PaintHeader(header)
+	local token = header.fuiHover and "text" or "title"
+	header.Text:SetTextColor(T.RGBA(token))
+	header.Icon:SetVertexColor(T.RGBA(token))
+end
+
+function W.Section(parent, title, contentHeight, onToggle, static)
 	local section = CreateFrame("Frame", nil, parent)
 	section.contentHeight = contentHeight
 
@@ -132,32 +166,30 @@ function W.Section(parent, title, contentHeight, onToggle)
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
 	header:SetHeight(HEADER_HEIGHT)
-	local icon = header:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(13, 13)
+	local icon = Skin.Icon(header, "minus", 12, "title")
 	icon:SetPoint("LEFT")
 	header.Icon = icon
-	local text = header:CreateFontString(nil, "ARTWORK", "GameFontNormalMed2")
-	text:SetPoint("LEFT", icon, "RIGHT", 4, 0)
-	header:SetFontString(text)
-	header:SetNormalFontObject(GameFontNormalMed2)
-	header:SetHighlightFontObject(GameFontHighlightMed2)
-	header:SetText(title)
+	local text = UI.Label(header, title, "Heading")
+	if static then
+		icon:Hide()
+		text:SetPoint("LEFT")
+	else
+		text:SetPoint("LEFT", icon, "RIGHT", T.space.xs + 2, 0)
+	end
+	header.Text = text
 	section.Header = header
 
 	local warning = CreateFrame("Frame", nil, header)
 	warning:SetSize(14, 14)
-	warning:SetPoint("LEFT", text, "RIGHT", 4, 0)
-	local warningIcon = warning:CreateTexture(nil, "ARTWORK")
-	warningIcon:SetAllPoints()
-	warningIcon:SetTexture("Interface\\EncounterJournal\\UI-EJ-WarningTextIcon")
+	warning:SetPoint("LEFT", text, "RIGHT", T.space.xs, 0)
+	local dot = Skin.Icon(warning, "dot", 8, "warning")
+	dot:SetPoint("CENTER")
 	warning:SetScript("OnEnter", function(self) ns.ShowTooltip(self, ns.L.SECTION_CHANGED) end)
 	warning:SetScript("OnLeave", GameTooltip_Hide)
 	warning:Hide()
 	section.Warning = warning
 
-	local rule = section:CreateTexture(nil, "ARTWORK")
-	rule:SetAtlas("Options_HorizontalDivider", false)
-	rule:SetHeight(1)
+	local rule = Skin.Line(section, "rimSoft")
 	rule:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -RULE_GAP)
 	rule:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -RULE_GAP)
 	section.Rule = rule
@@ -173,7 +205,7 @@ function W.Section(parent, title, contentHeight, onToggle)
 
 	function section:Refresh()
 		local collapsed = self.collapsed
-		header.Icon:SetAtlas(collapsed and "common-button-list-plus" or "common-button-list-minus")
+		icon:SetTexture(T.Texture(collapsed and "plus" or "minus"))
 		content:SetShown(not collapsed)
 		warning:SetShown(collapsed and self:IsChanged() or false)
 		self:SetHeight(HEADER_HEIGHT + RULE_GAP + 1 + (collapsed and 0 or (4 + self.contentHeight)))
@@ -184,130 +216,83 @@ function W.Section(parent, title, contentHeight, onToggle)
 		self:Refresh()
 	end
 
-	header:SetScript("OnClick", function()
-		ns.PlayClick()
-		section:SetCollapsed(not section.collapsed)
-		if onToggle then onToggle(section) end
-	end)
+	if not static then
+		header:SetScript("OnEnter", function(self) self.fuiHover = true; PaintHeader(self) end)
+		header:SetScript("OnLeave", function(self) self.fuiHover = false; PaintHeader(self) end)
+		header:SetScript("OnClick", function()
+			T.Play("click")
+			section:SetCollapsed(not section.collapsed)
+			if onToggle then onToggle(section) end
+		end)
+	end
 
 	section:SetCollapsed(false)
 	return section
 end
 
 
---[[ Settings controls ]]--
+--[[ Settings controls (the options page is Groups/Settings.lua now; kept for old callers) ]]--
 
 function W.Check(parent, label, get, set, tooltip)
-	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	check.Text:SetText(label)
-	check.Text:SetFontObject(GameFontHighlight)
-	check:SetScript("OnShow", function(self) self:SetChecked(get()) end)
-	check:SetScript("OnClick", function(self)
-		ns.PlayClick()
-		set(self:GetChecked())
-	end)
-	if tooltip then
-		check:SetScript("OnEnter", function(self) ns.ShowTooltip(self, label, tooltip) end)
-		check:SetScript("OnLeave", GameTooltip_Hide)
-	end
-	check:SetChecked(get())
+	local check = UI.Check(parent, {label = label, value = get(), tooltip = tooltip and {label, tooltip} or nil,
+		onChange = function(value) set(value) end})
+	check.Text = check.fuiLabel
+	check:HookScript("OnShow", function(self) self:SetValue(get(), true) end)
 	return check
 end
 
 function W.Button(parent, label, width, onClick)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	button:SetSize(width or 140, 22)
-	button:SetText(label)
-	button:SetScript("OnClick", function(self)
-		ns.PlayClick()
-		onClick(self)
-	end)
-	return button
+	return UI.Button(parent, {text = label, width = width or 140, onClick = function(self) onClick(self) end})
 end
 
--- Multi-line message box with a label; saves when focus leaves or Enter is pressed.
+-- A one-line message box with a label; saves when focus leaves or Enter is pressed.
 function W.MessageBox(parent, label, width, get, set)
 	local holder = CreateFrame("Frame", nil, parent)
-	holder:SetSize(width, 44)
-	local title = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	holder:SetSize(width, 18 + T.space.xs + T.size.control)
+	local title = UI.Label(holder, label, "Body")
 	title:SetPoint("TOPLEFT")
-	title:SetText(label)
-	local box = CreateFrame("EditBox", nil, holder, "InputBoxTemplate")
-	box:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 6, -4)
-	box:SetSize(width - 6, 22)
-	box:SetAutoFocus(false)
-	box:SetMaxLetters(255)
-	local function Save(self)
-		set(self:GetText())
-		self:SetText(get())
-		self:SetCursorPosition(0)
-	end
-	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-	box:SetScript("OnEscapePressed", function(self)
-		self:SetText(get())
-		self:ClearFocus()
-	end)
-	box:SetScript("OnEditFocusLost", Save)
-	holder:SetScript("OnShow", function()
-		box:SetText(get())
-		box:SetCursorPosition(0)
-	end)
+	local box
+	box = UI.Input(holder, {width = width, maxLetters = 255, value = get(),
+		onCommit = function(text)
+			set(text)
+			box:SetValue(get(), true)
+		end})
+	box:SetPoint("BOTTOMLEFT")
+	holder:SetScript("OnShow", function() box:SetValue(get(), true) end)
 	holder.EditBox = box
 	return holder
 end
 
 function W.Slider(parent, label, low, high, step, get, set, format)
-	local holder = CreateFrame("Frame", nil, parent)
-	holder:SetSize(260, 40)
-	local title = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	title:SetPoint("TOPLEFT")
-	local slider = CreateFrame("Slider", nil, holder, "MinimalSliderTemplate")
-	slider:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-	slider:SetSize(200, 16)
-	slider:SetMinMaxValues(low, high)
-	slider:SetValueStep(step)
-	slider:SetObeyStepOnDrag(true)
-	local function Label(value)
-		title:SetText(label .. ": |cffffffff" .. (format or "%d"):format(value) .. "|r")
-	end
-	slider:SetScript("OnValueChanged", function(_, value)
-		value = math.floor(value / step + 0.5) * step
-		Label(value)
-		set(value)
-	end)
-	holder:SetScript("OnShow", function()
-		slider:SetValue(get())
-		Label(get())
-	end)
-	slider:SetValue(get())
-	Label(get())
-	return holder
+	local slider = UI.Slider(parent, {label = label, min = low, max = high, step = step, width = 260,
+		value = get(), format = function(value) return (format or "%d"):format(value) end,
+		onChange = function(value) set(value) end})
+	slider:HookScript("OnShow", function(self) self:SetValue(get(), true) end)
+	return slider
 end
 
 -- A button that cycles through choices: "Sort players: Newest first".
 function W.Cycle(parent, label, choices, get, set, width)
-	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	button:SetSize(width or 260, 22)
+	local button
 	local function Refresh()
 		local current = get()
 		for _, choice in ipairs(choices) do
 			if choice[1] == current then
-				button:SetText(("%s: |cffffffff%s|r"):format(label, choice[2]))
+				button:SetText(("%s: %s"):format(label, T.Paint("text", choice[2])))
 				return
 			end
 		end
 		button:SetText(label)
 	end
-	button:SetScript("OnClick", function()
-		ns.PlayClick()
+	button = UI.Button(parent, {width = width or 260, onClick = function()
 		local current, index = get(), 1
 		for i, choice in ipairs(choices) do
 			if choice[1] == current then index = i end
 		end
 		set(choices[index % #choices + 1][1])
 		Refresh()
-	end)
-	button:SetScript("OnShow", Refresh)
+	end})
+	button:HookScript("OnShow", Refresh)
 	Refresh()
 	return button
 end

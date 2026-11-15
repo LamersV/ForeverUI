@@ -226,3 +226,20 @@ Rodar em três situações: parado numa cidade, em combate e com o mapa aberto. 
 - **A janela abre em combate** com a página coberta, em vez de esperar o fim da luta. Navegar e procurar continua possível; mudar não.
 - **Cliques do lançador:** clique abre o procurar grupo (a janela mais usada), clique direito abre um menu com todas as janelas e as opções, Shift+clique abre as opções. Antes eram três lançadores com cliques diferentes.
 - **Os botões do minimapa** (do Hub e do Groups) viraram um só nesta fase, e não na 4. O lançador único pedia isso, e o minimapa quadrado do Mapa já tinha um lugar para ele.
+
+## 10. Andamento da fase 3: janelas e chave dos personagens (15/11/2026)
+
+**Conferido no jogo antes de começar:** as páginas de opções da fase 2 (capturas aprovadas pelo usuário).
+
+**Feito (no código; falta testar no jogo, roteiro em [FUNCIONALIDADES.md](FUNCIONALIDADES.md), seções "Mudanças da fase 3"):**
+- `Hub/Widgets.lua` virou um adaptador: a mesma API de antes (`CreateWindow`, `CreateButton`, `CreateCheck`...) desenhada com o sistema de design.
+- Janelas no novo visual: bolsas e banco (com os espaços dos itens), reabastecer, erros, copiar chat, lista de compras e guia de profissões, linhas de XP e desempenho, brilho dos objetos, procurar grupo (com trilho de ícones, abas próprias e o diálogo próprio para salvar filtro) e os controles e painéis do mapa.
+- `Core/Character.lua`: os dados de cada personagem passam a ser guardados pelo GUID. Antes, o primeiro nome deixava dois personagens com o mesmo nome escreverem um por cima do outro. Cada personagem adota os próprios dados antigos no login, com prova de dono (classe, ouro, equipamento) e um registro de quem adotou cada nome antigo. Nada é apagado: o que não é dele fica como "(dados antigos)".
+- Botões passam a responder só ao clique esquerdo (`opts.rightClick` para os que usam o direito), para um clique direito não limpar nem comprar por engano.
+- Feito por agentes em paralelo, cada um com seus arquivos, e validado por três revisores independentes (janelas do Hub, procurar grupo e mapa, migração de dados). Os achados procedentes foram corrigidos.
+- luacheck: 0 avisos em 124 arquivos.
+
+**Mudanças em relação ao plano (e por quê):**
+- **Os campos de busca das bolsas perderam o nome global** (`ForeverHubInventorySearch`, `ForeverHubBankSearch`). Nada os usava; o campo do tema não tem nome.
+- **O procurar grupo tem altura mínima de 620** (era 600), para os filtros caberem com todas as seções abertas.
+- **A aba própria do procurar grupo no painel da Blizzard** continua no visual do jogo, porque fica dentro de uma janela da Blizzard.

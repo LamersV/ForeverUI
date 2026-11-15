@@ -74,13 +74,14 @@ local function Build()
 
 	-- Escape: the game closes the frames listed in UISpecialFrames (no keyboard capture of our
 	-- own: SetPropagateKeyboardInput is blocked in combat). Hidden any way = cancelled.
-	-- While the dialog is up, our other windows leave that list, so Escape closes only it.
+	-- While the dialog is up, our other windows (ForeverUI*, ForeverHub*, ForeverGroups*) leave
+	-- that list, so Escape closes only it.
 	tinsert(UISpecialFrames, "ForeverUIDialog")
 	local stepped = {}
 	overlay:SetScript("OnShow", function()
 		for index = #UISpecialFrames, 1, -1 do
 			local name = UISpecialFrames[index]
-			if name ~= "ForeverUIDialog" and type(name) == "string" and name:find("^ForeverUI") and _G[name] and _G[name]:IsShown() then
+			if name ~= "ForeverUIDialog" and type(name) == "string" and (name:find("^ForeverUI") or name:find("^ForeverHub") or name:find("^ForeverGroups")) and _G[name] and _G[name]:IsShown() then
 				table.remove(UISpecialFrames, index)
 				stepped[#stepped + 1] = name
 			end

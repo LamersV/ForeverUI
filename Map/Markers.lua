@@ -7,12 +7,18 @@
 
 	Placing: the markers button by the zoom buttons opens the icons; pick one and click the map
 	(Shift+click places several). Right-click a marker to rename it, change its icon or remove it.
+
+	Look: the name box and the icon palette are small theme windows (Skin.Window), the name is
+	typed in the theme's input; the markers button is lit (accent) while choosing or placing.
 --]]
 
 local _, F = ...
 local ns = F.Map
 local L = ns.L
 local Pins = ns.Pins
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 
 local Markers = {}
 ns.Markers = Markers
@@ -92,8 +98,10 @@ function Provider:Tooltip(_, list)
 		local marker = entry.marker
 		if i > 1 then GameTooltip:AddLine(" ") end
 		local name = marker.n and marker.n ~= "" and marker.n or IconName(marker.i)
-		GameTooltip:AddLine(Inline(marker.i) .. " " .. (name ~= "" and name or L.MARKER), 1, 0.82, 0)
-		GameTooltip:AddLine(("%s  %.1f, %.1f"):format(ns.MapName(marker.m) or "", marker.x * 100, marker.y * 100), 1, 1, 1)
+		local r, g, b = T.RGBA("title")
+		GameTooltip:AddLine(Inline(marker.i) .. " " .. (name ~= "" and name or L.MARKER), r, g, b)
+		r, g, b = T.RGBA("text")
+		GameTooltip:AddLine(("%s  %.1f, %.1f"):format(ns.MapName(marker.m) or "", marker.x * 100, marker.y * 100), r, g, b)
 	end
 end
 
@@ -127,7 +135,7 @@ function Provider:OnClick(pin, button, entry)
 				Changed()
 			end)
 		end
-		root:CreateButton("|cffff6060" .. L.MARKER_REMOVE .. "|r", function() Remove(menuMarker) end)
+		root:CreateButton(T.Paint("danger", L.MARKER_REMOVE), function() Remove(menuMarker) end)
 	end)
 	return true
 end
@@ -148,29 +156,27 @@ end
 
 local nameBox
 
+local NAME_W = 300
+local TITLE_H = 18 -- (the title holds an 18 px icon)
+local HINT_H = 12 -- the small font's line
+
 local function CreateNameBox()
-	local box = CreateFrame("Frame", nil, WorldMapFrame, "BackdropTemplate")
-	box:SetSize(300, 74)
+	local pad, gap = T.space.md, T.space.sm
+	local box = CreateFrame("Frame", nil, WorldMapFrame)
+	box:SetSize(NAME_W, pad + TITLE_H + gap + T.size.control + T.space.xs + HINT_H + pad)
 	box:SetPoint("CENTER", WorldMapFrame.ScrollContainer, "CENTER")
 	box:SetFrameLevel(math.min(WorldMapFrame.ScrollContainer:GetFrameLevel() + 9600, 9995))
-	box:SetBackdrop({
-		bgFile = "Interface\\Buttons\\WHITE8x8",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		edgeSize = 12, insets = {left = 3, right = 3, top = 3, bottom = 3},
-	})
-	box:SetBackdropColor(0, 0, 0, 0.85)
-	box:SetBackdropBorderColor(0.8, 0.65, 0.25, 0.9)
+	Skin.Window(box)
 	box:EnableMouse(true)
-	box.Title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	box.Title:SetPoint("TOP", 0, -10)
-	box.Edit = CreateFrame("EditBox", nil, box, "InputBoxTemplate")
-	box.Edit:SetSize(250, 22)
-	box.Edit:SetPoint("TOP", box.Title, "BOTTOM", 0, -6)
-	box.Edit:SetAutoFocus(false)
-	box.Edit:SetMaxLetters(60)
-	box.Hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	box.Hint:SetPoint("TOP", box.Edit, "BOTTOM", 0, -4)
-	box.Hint:SetText(L.MARKER_NAME_HINT)
+	box.Title = UI.Label(box, nil, "Heading")
+	box.Title:SetPoint("TOP", 0, -pad)
+	box.Title:SetHeight(TITLE_H)
+	-- the theme's input; Enter and Escape are this box's own (set below): clicking away keeps
+	-- the box open and saves nothing, as before
+	box.Edit = UI.Input(box, {width = NAME_W - 2 * T.space.lg, maxLetters = 60})
+	box.Edit:SetPoint("TOP", box.Title, "BOTTOM", 0, -gap)
+	box.Hint = UI.Label(box, L.MARKER_NAME_HINT, "Small")
+	box.Hint:SetPoint("TOP", box.Edit, "BOTTOM", 0, -T.space.xs)
 	local function Close()
 		box.Edit:ClearFocus()
 		box:Hide()
@@ -195,7 +201,7 @@ function Markers:Rename(marker)
 	nameBox = nameBox or CreateNameBox()
 	nameBox.marker = marker
 	nameBox.Title:SetText(Inline(marker.i, 18) .. " " .. L.MARKER_NAME)
-	nameBox.Edit:SetText(marker.n or "")
+	nameBox.Edit:SetValue(marker.n or "", true)
 	nameBox:Show()
 	nameBox.Edit:SetFocus()
 	nameBox.Edit:HighlightText()
@@ -207,9 +213,18 @@ end
 local overlay, palette, button
 local placing -- icon number while waiting for the click on the map
 
+-- The markers button lit (accent rim, MapZoom.lua) while the palette is open or a marker waits
+-- for its click.
+local function ShowActive()
+	if button and button.SetActive then
+		button:SetActive(placing ~= nil or (palette ~= nil and palette:IsShown()))
+	end
+end
+
 local function StopPlacing()
 	placing = nil
 	if overlay then overlay:Hide() end
+	ShowActive()
 end
 
 local function Place(keep)
@@ -242,13 +257,14 @@ local function CreateOverlay()
 		if mouse == "RightButton" then return StopPlacing() end
 		Place(IsShiftKeyDown())
 	end)
-	overlay.Hint = overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	overlay.Hint:SetPoint("TOP", 0, -10)
-	overlay.Hint:SetText(L.MARKER_PLACE_HINT)
-	local hintBack = overlay:CreateTexture(nil, "BACKGROUND")
-	hintBack:SetColorTexture(0, 0, 0, 0.6)
-	hintBack:SetPoint("TOPLEFT", overlay.Hint, "TOPLEFT", -10, 4)
-	hintBack:SetPoint("BOTTOMRIGHT", overlay.Hint, "BOTTOMRIGHT", 10, -4)
+	-- the hint on a theme card at the top of the map (no mouse: clicks reach the overlay)
+	local hintBox = CreateFrame("Frame", nil, overlay)
+	hintBox:EnableMouse(false)
+	Skin.Box(hintBox, "card")
+	overlay.Hint = UI.Label(hintBox, L.MARKER_PLACE_HINT, "Body")
+	overlay.Hint:SetPoint("CENTER")
+	hintBox:SetSize(math.ceil(overlay.Hint:GetUnboundedStringWidth()) + 2 * T.space.md, T.size.control)
+	hintBox:SetPoint("TOP", 0, -T.space.sm)
 	-- the chosen icon follows the cursor
 	overlay.Icon = overlay:CreateTexture(nil, "OVERLAY")
 	overlay.Icon:SetSize(22, 22)
@@ -259,7 +275,10 @@ local function CreateOverlay()
 		self.Icon:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
 		self.Icon:SetShown(self:IsMouseOver())
 	end)
-	overlay:SetScript("OnHide", function() placing = nil end)
+	overlay:SetScript("OnHide", function()
+		placing = nil
+		ShowActive()
+	end)
 	overlay:Hide()
 end
 
@@ -269,66 +288,64 @@ local function StartPlacing(index)
 	placing = index
 	overlay.Icon:SetTexture(IconFile(index))
 	overlay:Show()
+	ShowActive()
 end
 
+-- The icons to pick from, in a small theme window left of the markers button.
 local function CreatePalette()
-	local columns, size, gap = 4, 26, 4
-	palette = CreateFrame("Frame", nil, button, "BackdropTemplate")
-	local rows = math.ceil(#Markers.ICONS / columns)
-	palette:SetSize(columns * (size + gap) + gap + 8, rows * (size + gap) + gap + 30)
-	palette:SetPoint("TOPRIGHT", button, "TOPLEFT", -4, 0)
+	local columns, size, gap, pad = 4, T.size.control + 2, T.space.xs, T.space.sm
+	local inset = 3 -- the icon inside its square
+	palette = CreateFrame("Frame", nil, button)
+	palette:SetPoint("TOPRIGHT", button, "TOPLEFT", -T.space.xs, 0)
 	palette:SetFrameLevel(button:GetFrameLevel() + 5)
-	palette:SetBackdrop({
-		bgFile = "Interface\\Buttons\\WHITE8x8",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		edgeSize = 12, insets = {left = 3, right = 3, top = 3, bottom = 3},
-	})
-	palette:SetBackdropColor(0, 0, 0, 0.85)
-	palette:SetBackdropBorderColor(0.8, 0.65, 0.25, 0.9)
+	Skin.Window(palette)
 	palette:EnableMouse(true)
-	local title = palette:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	title:SetPoint("TOP", 0, -8)
-	title:SetText(L.MARKER_PICK)
+	local title = UI.Label(palette, L.MARKER_PICK, "Heading")
+	title:SetPoint("TOP", 0, -pad)
+	local top = pad + 16 + T.space.xs -- (the heading's line)
+
+	local rows = math.ceil(#Markers.ICONS / columns)
+	local gridW = columns * size + (columns - 1) * gap
+	local width = math.max(gridW, math.ceil(title:GetUnboundedStringWidth())) + 2 * pad
+	palette:SetSize(width, top + rows * size + (rows - 1) * gap + pad)
+	local left = math.floor((width - gridW) / 2)
+
 	for index in ipairs(Markers.ICONS) do
 		local icon = CreateFrame("Button", nil, palette)
 		icon:SetSize(size, size)
 		local column, row = (index - 1) % columns, math.floor((index - 1) / columns)
-		icon:SetPoint("TOPLEFT", 4 + gap + column * (size + gap), -24 - row * (size + gap))
-		icon:SetNormalTexture(IconFile(index))
-		icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		icon:SetPoint("TOPLEFT", left + column * (size + gap), -(top + row * (size + gap)))
+		Skin.Box(icon, "ghost")
+		UI.Interactive(icon)
+		local art = icon:CreateTexture(nil, "ARTWORK")
+		art:SetPoint("TOPLEFT", inset, -inset)
+		art:SetPoint("BOTTOMRIGHT", -inset, inset)
+		art:SetTexture(IconFile(index))
 		icon:SetScript("OnClick", function()
+			T.Play("click")
 			palette:Hide()
 			StartPlacing(index)
 		end)
-		icon:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(IconName(index), 1, 1, 1)
-			GameTooltip:Show()
-		end)
-		icon:SetScript("OnLeave", GameTooltip_Hide)
+		UI.AttachTooltip(icon, IconName(index), "ANCHOR_RIGHT")
 	end
+	palette:SetScript("OnShow", ShowActive)
+	palette:SetScript("OnHide", ShowActive)
 	palette:Hide()
 end
 
--- The markers button, made by the zoom buttons' rail (MapZoom.lua) with its look.
+-- The markers button: its look comes from the zoom buttons' rail (MapZoom.lua), make(parent,
+-- onClick); OnEnter/OnLeave stay hooked (its hover state uses them).
 function Markers:CreateButton(parent, make)
-	button = make(parent, 26)
-	local icon = button:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("CENTER")
-	icon:SetSize(20, 20)
-	icon:SetTexture(IconFile(1))
-	button:SetScript("OnClick", function()
+	button = make(parent, function()
 		if placing then return StopPlacing() end
 		if not palette then CreatePalette() end
 		palette:SetShown(not palette:IsShown())
 	end)
-	button:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(L.MARKERS, 1, 1, 1)
-		GameTooltip:AddLine(L.MARKERS_TIP, 1, 0.82, 0, true)
-		GameTooltip:Show()
-	end)
-	button:SetScript("OnLeave", GameTooltip_Hide)
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("CENTER")
+	icon:SetSize(20, 20)
+	icon:SetTexture(IconFile(1))
+	UI.AttachTooltip(button, {L.MARKERS, L.MARKERS_TIP}, "ANCHOR_LEFT")
 	button:SetScript("OnHide", function()
 		if palette then palette:Hide() end
 		StopPlacing()

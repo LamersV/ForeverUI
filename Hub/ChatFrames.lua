@@ -175,8 +175,10 @@ end
 
 --[[ History ]]--
 
+-- this character's key (the GUID, F:CharKey; nil while unknown: nothing is saved then); history
+-- saved under the old "Name-Realm" key is moved to it when it is restored at login
 local function CharacterKey()
-	return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+	return F:CharKey()
 end
 
 local function SaveHistory()
@@ -203,13 +205,16 @@ local function SaveHistory()
 			end
 		end
 	end
+	local key = CharacterKey()
+	if not key then return end
 	ns.db.chatHistory = ns.db.chatHistory or {}
-	ns.db.chatHistory[CharacterKey()] = store
+	ns.db.chatHistory[key] = store
 end
 
 local function RestoreHistory()
 	local all = ns.db.chatHistory
-	local store = settings.history and all and all[CharacterKey()]
+	local store = type(all) == "table" and F:AdoptCharData(all)
+	if not settings.history then return end
 	if type(store) ~= "table" then return end
 	restoring = true
 	for i, lines in pairs(store) do

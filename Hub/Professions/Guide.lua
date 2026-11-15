@@ -15,10 +15,17 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 local Prof = ns.Professions
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 
 local Guide = ns:NewModule("ProfessionGuide")
 
 local ROWS, ROW_HEIGHT, WIDTH = 6, 34, 260
+local PAD, ROW_PAD = T.space.md, T.space.sm
+local TOP = 54 -- y of the first row: title, status and the line above them
+local HINT = 42 -- room for the hint under the rows (two lines when the language needs them)
+local COLLAPSED = 48 -- height with only the title and the status
 -- expected skill points of one craft, by difficulty
 local CHANCE = {[Prof.ORANGE] = 1, [Prof.YELLOW] = 0.6, [Prof.GREEN] = 0.2}
 
@@ -113,6 +120,7 @@ end
 local function RowEnter(row)
 	local entry = row.entry
 	if not entry then return end
+	Skin.SetState(row, "hover")
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	if C_TradeSkillUI.GetRecipeItemLink then
 		local link = C_TradeSkillUI.GetRecipeItemLink(entry.id)
@@ -125,78 +133,81 @@ local function RowEnter(row)
 	end
 	GameTooltip:AddLine(" ")
 	if entry.perPoint > 0 then
-		GameTooltip:AddDoubleLine(L.PROF_GUIDE_COST, GetMoneyString(math.ceil(entry.perPoint), true), 1, 0.82, 0, 1, 1, 1)
+		local r, g, b = T.RGBA("title")
+		local vr, vg, vb = T.RGBA("text")
+		GameTooltip:AddDoubleLine(L.PROF_GUIDE_COST, GetMoneyString(math.ceil(entry.perPoint), true), r, g, b, vr, vg, vb)
 	end
-	GameTooltip:AddLine(L.PROF_GUIDE_ROW_HINT, 0.7, 0.7, 0.7, true)
+	local r, g, b = T.RGBA("textMuted")
+	GameTooltip:AddLine(L.PROF_GUIDE_ROW_HINT, r, g, b, true)
 	GameTooltip:Show()
+end
+
+local function RowLeave(row)
+	Skin.SetState(row, "normal")
+	GameTooltip_Hide()
 end
 
 local function CreateRow(i)
 	local row = CreateFrame("Button", nil, panel)
 	row:SetHeight(ROW_HEIGHT)
-	row:SetPoint("TOPLEFT", 8, -46 - (i - 1) * ROW_HEIGHT)
-	row:SetPoint("RIGHT", -8, 0)
+	row:SetPoint("TOPLEFT", ROW_PAD, -(TOP + (i - 1) * ROW_HEIGHT))
+	row:SetPoint("RIGHT", -ROW_PAD, 0)
+	Skin.Box(row, "row") -- gold under the mouse, like every clickable row
 	row.Icon = row:CreateTexture(nil, "ARTWORK")
-	row.Icon:SetSize(ROW_HEIGHT - 6, ROW_HEIGHT - 6)
-	row.Icon:SetPoint("LEFT")
-	row.Name = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 6, -2)
-	row.Name:SetPoint("RIGHT")
+	row.Icon:SetSize(ROW_HEIGHT - 8, ROW_HEIGHT - 8)
+	row.Icon:SetPoint("LEFT", T.space.xs, 0)
+	row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	row.Name = T.Text(row, "Body")
+	row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", T.space.sm, -1)
+	row.Name:SetPoint("RIGHT", -T.space.xs, 0)
 	row.Name:SetJustifyH("LEFT")
-	row.Name:SetWordWrap(false)
-	row.Info = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.Info:SetPoint("BOTTOMLEFT", row.Icon, "BOTTOMRIGHT", 6, 2)
-	row.Info:SetPoint("RIGHT")
+	row.Info = T.Text(row, "SmallText")
+	row.Info:SetPoint("BOTTOMLEFT", row.Icon, "BOTTOMRIGHT", T.space.sm, 1)
+	row.Info:SetPoint("RIGHT", -T.space.xs, 0)
 	row.Info:SetJustifyH("LEFT")
-	row.Info:SetWordWrap(false)
-	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row:SetScript("OnClick", RowClick)
 	row:SetScript("OnEnter", RowEnter)
-	row:SetScript("OnLeave", GameTooltip_Hide)
+	row:SetScript("OnLeave", RowLeave)
 	return row
 end
 
 local function CreatePanel()
-	panel = CreateFrame("Frame", "ForeverHubProfessionGuide", ProfessionsFrame, "BackdropTemplate")
+	panel = CreateFrame("Frame", "ForeverHubProfessionGuide", ProfessionsFrame)
 	panel:SetWidth(WIDTH)
 	-- the anchor is set at each refresh (see PlacePanel)
-	panel:SetBackdrop({
-		bgFile = "Interface\\Buttons\\WHITE8x8",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		edgeSize = 12,
-		insets = {left = 3, right = 3, top = 3, bottom = 3},
-	})
-	panel:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
-	panel:SetBackdropBorderColor(0.6, 0.6, 0.6)
+	Skin.Window(panel)
 	panel:EnableMouse(true)
 
-	panel.Title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	panel.Title:SetPoint("TOPLEFT", 10, -10)
-	panel.Title:SetPoint("RIGHT", -28, 0)
+	panel.Title = T.Text(panel, "Heading")
+	panel.Title:SetPoint("TOPLEFT", PAD, -PAD)
+	panel.Title:SetPoint("RIGHT", -(PAD + 24), 0)
 	panel.Title:SetJustifyH("LEFT")
-	panel.Status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	panel.Status:SetPoint("TOPLEFT", panel.Title, "BOTTOMLEFT", 0, -4)
-	panel.Status:SetPoint("RIGHT", -10, 0)
+	panel.Status = T.Text(panel, "SmallText")
+	panel.Status:SetPoint("TOPLEFT", panel.Title, "BOTTOMLEFT", 0, -T.space.xs)
+	panel.Status:SetPoint("RIGHT", -PAD, 0)
 	panel.Status:SetJustifyH("LEFT")
 
-	local collapse = CreateFrame("Button", nil, panel)
-	collapse:SetSize(18, 18)
-	collapse:SetPoint("TOPRIGHT", -6, -6)
-	collapse:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
-	collapse:SetScript("OnClick", function()
+	local collapse = UI.IconButton(panel, {icon = "minus", size = 20, iconSize = 12, onClick = function()
 		settings.guideCollapsed = not settings.guideCollapsed
 		Guide:Refresh()
-	end)
+	end})
+	collapse:SetPoint("TOPRIGHT", -(PAD - 4), -(PAD - 4))
 	panel.Collapse = collapse
+
+	-- gold line between the title and the suggestions (hidden while collapsed)
+	panel.Line = Skin.Line(panel, "rimSoft")
+	panel.Line:SetPoint("TOPLEFT", ROW_PAD, -(TOP - T.space.xs))
+	panel.Line:SetPoint("TOPRIGHT", -ROW_PAD, -(TOP - T.space.xs))
 
 	panel.Rows = {}
 	for i = 1, ROWS do
 		panel.Rows[i] = CreateRow(i)
 	end
-	panel.Hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	panel.Hint:SetPoint("BOTTOMLEFT", 10, 8)
-	panel.Hint:SetPoint("RIGHT", -10, 0)
+	panel.Hint = T.Text(panel, "Small")
+	panel.Hint:SetPoint("BOTTOMLEFT", PAD, PAD)
+	panel.Hint:SetPoint("RIGHT", -PAD, 0)
 	panel.Hint:SetJustifyH("LEFT")
+	panel.Hint:SetWordWrap(true)
 	panel.Hint:SetText(L.PROF_GUIDE_HINT)
 end
 
@@ -252,16 +263,16 @@ function Guide:Refresh()
 	local line, name, skill, max = Prof:GetOpenProfession()
 	panel.Title:SetText(L.PROF_GUIDE_TITLE:format(name or ""))
 	local collapsed = settings.guideCollapsed
-	panel.Collapse:SetNormalTexture(collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+	panel.Collapse:SetIcon(collapsed and "plus" or "minus")
 
 	local status = ("%d/%d"):format(skill or 0, max or 0)
 	if line and skill and max and max > 0 and skill >= max then
-		status = status .. "  |cffff8040" .. L.PROF_GUIDE_TRAIN .. "|r"
+		status = status .. "  " .. T.Paint("warning", L.PROF_GUIDE_TRAIN)
 	end
 
 	Collect()
 	if #candidates == 0 and not (skill and max and max > 0 and skill >= max) then
-		status = status .. "  |cffaaaaaa" .. L.PROF_GUIDE_NONE .. "|r"
+		status = status .. "  " .. T.Paint("textMuted", L.PROF_GUIDE_NONE)
 	end
 	panel.Status:SetText(status)
 
@@ -277,11 +288,11 @@ function Guide:Refresh()
 			if entry.crafts > 0 then
 				local text = L.PROF_GUIDE_CAN:format(entry.crafts)
 				if entry.bags < entry.crafts then
-					text = text .. " |cffaaaaaa" .. L.PROF_GUIDE_BANK .. "|r"
+					text = text .. " " .. T.Paint("textMuted", L.PROF_GUIDE_BANK)
 				end
 				row.Info:SetText(text)
 			else
-				row.Info:SetText("|cffff6060" .. MissingText(entry) .. "|r")
+				row.Info:SetText(T.Paint("danger", MissingText(entry)))
 			end
 			row:Show()
 		else
@@ -289,7 +300,8 @@ function Guide:Refresh()
 		end
 	end
 	panel.Hint:SetShown(shown > 0)
-	panel:SetHeight(shown > 0 and (46 + shown * ROW_HEIGHT + 22) or 44)
+	panel.Line:SetShown(shown > 0)
+	panel:SetHeight(shown > 0 and (TOP + shown * ROW_HEIGHT + HINT) or COLLAPSED)
 	panel:Show()
 end
 

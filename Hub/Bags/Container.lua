@@ -11,19 +11,34 @@
 local _, F = ...
 local ns = F.Hub
 local L, W = ns.L, ns.Widgets
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 local Data, Item, Search = ns.BagData, ns.Item, ns.Search
 
 local Bags = ns:NewModule("Bags")
 Bags.frames = {}
 Bags.searchText = ""
 
-local PADDING = 10
-local HEADER = 62
-local BAGBAR = 34
-local FOOTER = 30
+--[[
+	Window geometry (the design system's: title bar, then the content W.PAD from the sides):
+	  title bar     portrait (the character selector) and title
+	  toolbar       search box, then the icon buttons (options, deposit, sort, bag bar)
+	  bag bar       optional, one square per bag
+	  grid          the slots
+	  footer        a line, then free slots, junk, currencies and money (or the bank's buttons)
+--]]
+local PADDING = W.PAD
+local TOOLBAR = T.size.control
+local HEADER = -W.CONTENT_TOP + TOOLBAR + T.space.sm -- from the top to the bag bar / grid
+local BAG_SIZE = 28
+local BAGBAR = BAG_SIZE + T.space.sm
+local FOOTER_ROW = 30 -- the footer's row, under its line
+local FOOTER = FOOTER_ROW + T.space.sm
 local MIN_WIDTH = 270
-local GROUP_GAP = 6 -- space between bag type groups
-local GROUP_LABEL = 14 -- height of a group's title
+local GROUP_GAP = T.space.sm -- space between bag type groups
+local GROUP_LABEL = 16 -- height of a group's title
+local TOOL_SIZE = T.size.iconButton
 
 local BANK_CONTAINER = BANK_CONTAINER
 local KEYRING_CONTAINER = KEYRING_CONTAINER or -2
@@ -162,7 +177,7 @@ end
 function Container:GetLabel(index)
 	local label = self.labels[index]
 	if not label then
-		label = self.Content:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		label = T.Text(self.Content, "Small", "ARTWORK")
 		label:SetJustifyH("LEFT")
 		self.labels[index] = label
 	end
@@ -361,17 +376,17 @@ function Container:UpdateFooter()
 
 	local text = L.FREE_SLOTS:format(free, total)
 	if free == 0 and total > 0 then
-		text = "|cffff3030" .. L.BAGS_FULL .. "|r"
+		text = T.Paint("danger", L.BAGS_FULL)
 	elseif free <= settings.lowSpace then
-		text = "|cffff5040" .. text .. "|r"
+		text = T.Paint("danger", text)
 	end
 	if totalSpecial > 0 then
-		text = text .. ("  |cff8fd36a+%d|r"):format(freeSpecial)
+		text = text .. "  " .. T.Paint("success", ("+%d"):format(freeSpecial))
 	end
 	if self.kind == "bank" and self:IsLive() then
 		local stored = Data:GetBankMoney()
 		if stored and stored > 0 then
-			text = text .. "   |cffbbbbbb" .. L.BANK_MONEY .. "|r " .. GetMoneyString(stored, true)
+			text = text .. "   " .. T.Paint("textMuted", L.BANK_MONEY) .. " " .. GetMoneyString(stored, true)
 		end
 		self:UpdateBuySlot()
 	end
@@ -410,12 +425,12 @@ local function BuySlotOnEnter(self)
 	local cost = data and data.tabCost
 	if cost then
 		local afford = GetMoney() >= cost
-		GameTooltip:AddDoubleLine(L.BUY_SLOT_COST, (afford and "" or "|cffff3030") .. GetMoneyString(cost, true), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(T.Paint("text", L.BUY_SLOT_COST), T.Paint(afford and "text" or "danger", GetMoneyString(cost, true)))
 		if not afford then
-			GameTooltip:AddLine(L.BUY_SLOT_MONEY, 1, 0.25, 0.2)
+			GameTooltip:AddLine(T.Paint("danger", L.BUY_SLOT_MONEY))
 		end
 	end
-	GameTooltip:AddLine(L.BUY_SLOT_TIP, 0.8, 0.8, 0.8, true)
+	GameTooltip:AddLine(T.Paint("textMuted", L.BUY_SLOT_TIP), nil, nil, nil, true)
 	GameTooltip:Show()
 end
 
@@ -426,9 +441,10 @@ local function CreateBuySlotButton(frame)
 		ns:Print(L.BUY_SLOT_HOWTO)
 		Bags:UseBlizzardBank()
 	end)
-	button:SetPoint("RIGHT", frame.BlizzardBank, "LEFT", -6, 0)
-	button:SetScript("OnEnter", BuySlotOnEnter)
-	button:SetScript("OnLeave", GameTooltip_Hide)
+	button:SetPoint("RIGHT", frame.BlizzardBank, "LEFT", -T.space.sm, 0)
+	-- (hooked: the button's own hover look runs on these too)
+	button:HookScript("OnEnter", BuySlotOnEnter)
+	button:HookScript("OnLeave", GameTooltip_Hide)
 	button:SetMotionScriptsWhileDisabled(true)
 	return button
 end
@@ -448,8 +464,8 @@ end
 local function JunkOnEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	GameTooltip:SetText(L.JUNK_SELL)
-	GameTooltip:AddDoubleLine(ns:Plural("JUNK_ITEMS", self.count or 0), GetMoneyString(self.value or 0, true), 1, 1, 1, 1, 1, 1)
-	GameTooltip:AddLine(L.JUNK_HINT, 0.7, 0.7, 0.7, true)
+	GameTooltip:AddDoubleLine(T.Paint("text", ns:Plural("JUNK_ITEMS", self.count or 0)), T.Paint("text", GetMoneyString(self.value or 0, true)))
+	GameTooltip:AddLine(T.Paint("textMuted", L.JUNK_HINT), nil, nil, nil, true)
 	GameTooltip:Show()
 end
 
@@ -503,7 +519,7 @@ local function OpenCurrencyMenu(owner)
 				end
 				root:CreateTitle(entry.name)
 			else
-				local label = CurrencyIcon(entry.icon) .. entry.name .. "  |cffbbbbbb" .. BreakUpLargeNumbers(entry.count or 0) .. "|r"
+				local label = CurrencyIcon(entry.icon) .. entry.name .. "  " .. T.Paint("textMuted", BreakUpLargeNumbers(entry.count or 0))
 				root:CreateCheckbox(label,
 					function() return Data:IsCurrencyWatched(entry) end,
 					function()
@@ -529,11 +545,11 @@ local function CurrencyOnEnter(self)
 		GameTooltip:SetCurrencyByID(entry.id)
 	else
 		GameTooltip:SetText(CurrencyIcon(entry.icon) .. (entry.name or ""))
-		GameTooltip:AddDoubleLine(L.CURRENCY_AMOUNT, BreakUpLargeNumbers(entry.count or 0), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(T.Paint("text", L.CURRENCY_AMOUNT), T.Paint("text", BreakUpLargeNumbers(entry.count or 0)))
 	end
 	if not self.container.owner then
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine(L.CURRENCY_HINT, 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine(T.Paint("textMuted", L.CURRENCY_HINT), nil, nil, nil, true)
 	end
 	GameTooltip:Show()
 end
@@ -554,12 +570,11 @@ local function CreateCurrencyButton(frame)
 	button.Icon:SetSize(CURRENCY_ICON, CURRENCY_ICON)
 	button.Icon:SetPoint("RIGHT")
 	button.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	button.Count = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	button.Count = T.Text(button, "SmallText", "ARTWORK")
 	button.Count:SetPoint("RIGHT", button.Icon, "LEFT", -3, 0)
 	-- thin divider on the right, between this currency and the next one (or the money)
-	button.Divider = button:CreateTexture(nil, "ARTWORK")
-	button.Divider:SetColorTexture(1, 0.82, 0, 0.35)
-	button.Divider:SetSize(1, 12)
+	button.Divider = Skin.Line(button, "rimSoft", true)
+	button.Divider:SetHeight(12)
 	button.Divider:SetPoint("CENTER", button, "RIGHT", CURRENCY_GAP / 2, 0)
 	button.container = frame
 	button:SetScript("OnEnter", CurrencyOnEnter)
@@ -575,12 +590,12 @@ function Container:UpdateCurrencies()
 	local char = self:GetCharacter()
 	local list = char and char.currencies or {}
 
-	local left = 14 + self.Free:GetStringWidth()
+	local left = PADDING + self.Free:GetStringWidth()
 	if self.Junk and self.Junk:IsShown() then
-		left = left + 8 + self.Junk:GetWidth() + 4 + self.Junk.Value:GetStringWidth()
+		left = left + T.space.sm + self.Junk:GetWidth() + T.space.xs + self.Junk.Value:GetStringWidth()
 	end
 	-- footerExtra: what BagExtras.lua puts left of the currencies (open-box button, ammo)
-	local available = self:GetWidth() - left - 12 - self.Money:GetStringWidth() - CURRENCY_GAP - 12
+	local available = self:GetWidth() - left - PADDING - self.Money:GetStringWidth() - CURRENCY_GAP - T.space.md
 		- (self.footerExtra or 0)
 
 	local width, shown = 0, 0
@@ -630,11 +645,38 @@ local function ClassColored(name, class)
 	return color and color:WrapTextInColorCode(name) or name
 end
 
+-- Characters are kept by key (the GUID, or the first name for snapshots not moved yet: see
+-- Bags/Data.lua). What names a character in the menus: its first name; when two snapshots of
+-- the realm share a first name, the one still under the old key says "(old data)" and the
+-- others their level. Returns the text (no color) and the class.
+local function CharacterLabel(key)
+	local name, class, legacy = Data:GetCharacterName(key)
+	local same = 0
+	for other in pairs(Data:GetCharacters() or {}) do
+		if Data:GetCharacterName(other) == name then
+			same = same + 1
+		end
+	end
+	if same > 1 then
+		local char = Data:GetCharacter(key)
+		if legacy then
+			name = L.CHARACTER_OLD_DATA:format(name)
+		elseif char and type(char.level) == "number" then
+			name = L.CHARACTER_LEVEL:format(name, char.level)
+		end
+	end
+	return name, class
+end
+
+local function ColoredLabel(key)
+	return ClassColored(CharacterLabel(key))
+end
+
 function Container:UpdateTitle()
 	local base = self.kind == "bank" and L.BANK or L.INVENTORY
 	local char = self:GetCharacter()
 	if self.owner then
-		W.SetTitle(self, ClassColored(self.owner, char and char.class) .. " - " .. base)
+		W.SetTitle(self, ColoredLabel(self.owner) .. " - " .. base)
 	elseif self.kind == "bank" and not Data.atBank then
 		W.SetTitle(self, L.OFFLINE:format(base))
 	else
@@ -665,35 +707,43 @@ function Container:UpdateTitle()
 	self:UpdateBuySlot()
 end
 
-function Container:SetOwner(name)
-	if name == ns.playerName then
-		name = nil
+-- key: a character key (Data:GetCharacters); nil or this character's key shows the live bags.
+function Container:SetOwner(key)
+	if key == ns.playerKey then
+		key = nil
 	end
-	if name and not Data:GetCharacter(name) then
+	if key and not Data:GetCharacter(key) then
 		return ns:Print(L.NOT_CACHED)
 	end
-	self.owner = name
+	self.owner = key
 	self:Refresh()
 end
 
+-- The character keys of the realm, by the name shown (then by key, so the order is stable).
 local function SortedCharacters()
-	local names = {}
-	for name in pairs(Data:GetCharacters()) do
-		names[#names + 1] = name
+	local keys, labels = {}, {}
+	for key, char in pairs(Data:GetCharacters() or {}) do
+		if type(char) == "table" then
+			keys[#keys + 1] = key
+			labels[key] = CharacterLabel(key)
+		end
 	end
-	table.sort(names)
-	return names
+	table.sort(keys, function(a, b)
+		if labels[a] ~= labels[b] then return labels[a] < labels[b] end
+		return tostring(a) < tostring(b)
+	end)
+	return keys
 end
 
 local function OpenCharacterMenu(button)
-	local frame = button:GetParent()
+	local frame = button.container or button:GetParent()
 	if not MenuUtil then
 		-- fallback: cycle through characters
-		local names = SortedCharacters()
-		local current = frame.owner or ns.playerName
-		for i, name in ipairs(names) do
-			if name == current then
-				return frame:SetOwner(names[i % #names + 1])
+		local keys = SortedCharacters()
+		local current = frame.owner or ns.playerKey
+		for i, key in ipairs(keys) do
+			if key == current then
+				return frame:SetOwner(keys[i % #keys + 1])
 			end
 		end
 		return
@@ -701,27 +751,27 @@ local function OpenCharacterMenu(button)
 
 	MenuUtil.CreateContextMenu(button, function(_, root)
 		root:CreateTitle(L.CHARACTERS)
-		local chars = Data:GetCharacters()
-		for _, name in ipairs(SortedCharacters()) do
-			root:CreateRadio(ClassColored(name, chars[name].class),
-				function() return (frame.owner or ns.playerName) == name end,
-				function() frame:SetOwner(name) end)
+		local keys = SortedCharacters()
+		for _, key in ipairs(keys) do
+			root:CreateRadio(ColoredLabel(key),
+				function() return (frame.owner or ns.playerKey) == key end,
+				function() frame:SetOwner(key) end)
 		end
 
 		local others = {}
-		for _, name in ipairs(SortedCharacters()) do
-			if name ~= ns.playerName then
-				others[#others + 1] = name
+		for _, key in ipairs(keys) do
+			if key ~= ns.playerKey then
+				others[#others + 1] = key
 			end
 		end
 		if #others > 0 then
 			root:CreateDivider()
-			for _, name in ipairs(others) do
-				root:CreateButton("|cffff7070" .. L.DELETE_CHARACTER:format(name) .. "|r", function()
-					Data:DeleteCharacter(name)
+			for _, key in ipairs(others) do
+				root:CreateButton(T.Paint("danger", L.DELETE_CHARACTER:format((CharacterLabel(key)))), function()
+					Data:DeleteCharacter(key)
 					-- the other window (bank) may be showing that character too
 					for _, other in pairs(Bags.frames) do
-						if other.owner == name then
+						if other.owner == key then
 							other:SetOwner(nil)
 						end
 					end
@@ -736,15 +786,19 @@ local function MoneyOnEnter(self)
 	GameTooltip:AddLine(L.CHARACTERS)
 	local total = 0
 	local chars = Data:GetCharacters()
-	local names = SortedCharacters()
-	table.sort(names, function(a, b) return (chars[a].money or 0) > (chars[b].money or 0) end)
-	for _, name in ipairs(names) do
-		local money = chars[name].money or 0
+	local keys = SortedCharacters()
+	table.sort(keys, function(a, b)
+		local ma, mb = chars[a].money or 0, chars[b].money or 0
+		if ma ~= mb then return ma > mb end
+		return tostring(a) < tostring(b)
+	end)
+	for _, key in ipairs(keys) do
+		local money = chars[key].money or 0
 		total = total + money
-		GameTooltip:AddDoubleLine(ClassColored(name, chars[name].class), GetMoneyString(money, true), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(T.Paint("text", ColoredLabel(key)), T.Paint("text", GetMoneyString(money, true)))
 	end
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddDoubleLine(L.TOTAL, GetMoneyString(total, true), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine(T.Paint("title", L.TOTAL), T.Paint("text", GetMoneyString(total, true)))
 	if ns.Gold then
 		ns.Gold:AddTooltipLines(GameTooltip)
 	end
@@ -753,7 +807,7 @@ local function MoneyOnEnter(self)
 	end
 	if not self.container.owner then
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine(L.CURRENCY_MONEY_HINT, 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine(T.Paint("textMuted", L.CURRENCY_MONEY_HINT), nil, nil, nil, true)
 	end
 	GameTooltip:Show()
 end
@@ -811,7 +865,7 @@ local function BagOnEnter(self)
 	if bagType then
 		GameTooltip:AddLine(L["BAGTYPE_" .. bagType.key] or bagType.key, bagType.r, bagType.g, bagType.b)
 	end
-	GameTooltip:AddLine(L.BAGS_TOGGLE, 0.7, 0.7, 0.7)
+	GameTooltip:AddLine(T.Paint("textMuted", L.BAGS_TOGGLE))
 	GameTooltip:Show()
 end
 
@@ -854,18 +908,22 @@ function Container:UpdateBagBar(bags)
 	for i, bag in ipairs(bags) do
 		local button = buttons[i]
 		if not button then
+			-- a square well (the theme's control box) holding the bag's icon
 			button = CreateFrame("Button", nil, self.BagBar)
-			button:SetSize(28, 28)
-			button:SetPoint("LEFT", (i - 1) * 31, 0)
+			button:SetSize(BAG_SIZE, BAG_SIZE)
+			button:SetPoint("LEFT", (i - 1) * (BAG_SIZE + T.space.xs), 0)
+			Skin.Box(button, "control")
 			button.Icon = button:CreateTexture(nil, "ARTWORK")
-			button.Icon:SetAllPoints()
-			button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+			button.Icon:SetPoint("TOPLEFT", 3, -3)
+			button.Icon:SetPoint("BOTTOMRIGHT", -3, 3)
+			button.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 			button:RegisterForDrag("LeftButton")
 			button:SetScript("OnClick", BagOnClick)
 			button:SetScript("OnEnter", BagOnEnter)
 			button:SetScript("OnLeave", BagOnLeave)
 			button:SetScript("OnDragStart", BagOnDragStart)
 			button:SetScript("OnReceiveDrag", BagOnReceiveDrag)
+			UI.Interactive(button) -- (after the scripts: it hooks them for the hover rim)
 			buttons[i] = button
 		end
 		button.bag = bag
@@ -882,6 +940,36 @@ end
 
 
 --[[ Construction ]]--
+
+-- A square toolbar button holding a game icon (the theme's raised box, gold rim on hover).
+local function ToolButton(parent, icon, tooltip, onClick, size)
+	size = size or TOOL_SIZE
+	local button = UI.IconButton(parent, {icon = icon, size = size, iconSize = size - 6, style = "button",
+		color = "text", tooltip = tooltip, tooltipAnchor = "ANCHOR_TOP", onClick = onClick})
+	button.fuiIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	return button
+end
+
+-- The portrait at the left of the title bar opens the character menu: it sits on a button
+-- that lights up under the mouse.
+local function CreateSelector(frame)
+	local selector = CreateFrame("Button", nil, frame.titleBar)
+	selector:SetSize(26, 26)
+	selector:SetPoint("LEFT", frame.titleBar, "LEFT", T.space.md - 3, 0)
+	Skin.Box(selector, "ghost")
+	local portrait = frame.portrait
+	if portrait then
+		portrait:SetParent(selector)
+		portrait:SetDrawLayer("ARTWORK")
+		portrait:ClearAllPoints()
+		portrait:SetPoint("CENTER", selector)
+	end
+	selector.container = frame
+	selector:SetScript("OnClick", OpenCharacterMenu)
+	UI.Interactive(selector)
+	UI.AttachTooltip(selector, L.CHARACTERS, "ANCHOR_TOP")
+	return selector
+end
 
 local function CreateContainer(kind)
 	local name = kind == "bank" and "ForeverHubBank" or "ForeverHubInventory"
@@ -901,105 +989,104 @@ local function CreateContainer(kind)
 	frame.Content:SetSize(1, 1)
 	frame.Content:SetPoint("TOPLEFT", PADDING, -HEADER)
 
-	-- character selector over the portrait
-	local selector = CreateFrame("Button", nil, frame)
-	selector:SetSize(56, 56)
-	selector:SetPoint("TOPLEFT", -6, 7)
-	selector:SetScript("OnClick", OpenCharacterMenu)
-	W.AttachTooltip(selector, L.CHARACTERS)
+	-- title bar: the character selector on the portrait; the title runs up to the close button
+	frame.Selector = CreateSelector(frame)
+	frame.TitleText:SetPoint("RIGHT", frame.CloseButton, "LEFT", -T.space.sm, 0)
 
-	-- search
-	local search = W.CreateWithTemplates("EditBox", name .. "Search", frame, "SearchBoxTemplate", "InputBoxTemplate")
-	search:SetHeight(20)
-	search:SetAutoFocus(false)
-	search:SetPoint("TOPLEFT", 64, -32)
-	search:SetPoint("RIGHT", frame, "RIGHT", -64, 0)
-	search:HookScript("OnTextChanged", function(self)
-		Bags:SetSearch(self:GetText())
+	-- toolbar, from the right: bag bar, sort, (deposit), options; the search box takes the rest
+	local top = W.CONTENT_TOP
+	local bagToggle = ToolButton(frame, "Interface\\Icons\\INV_Misc_Bag_08", L.BAGS_TOGGLE, function()
+		settings.showBagBar[kind] = not settings.showBagBar[kind]
+		frame:Layout()
 	end)
+	bagToggle:SetPoint("TOPRIGHT", -PADDING, top)
+
+	frame.Sort = ToolButton(frame, "Interface\\Icons\\INV_Pet_Broom", L.SORT, function() Bags:Sort(kind) end)
+	frame.Sort:SetPoint("RIGHT", bagToggle, "LEFT", -T.space.xs, 0)
+
+	if kind == "bank" then
+		frame.Deposit = ToolButton(frame, "Interface\\Icons\\INV_Misc_Herb_01", {L.DEPOSIT_REAGENTS, L.DEPOSIT_TIP},
+			function() Bags:DepositReagents() end)
+		frame.Deposit:SetPoint("RIGHT", frame.Sort, "LEFT", -T.space.xs, 0)
+	end
+
+	local options = ToolButton(frame, "Interface\\Icons\\INV_Misc_Gear_01", L.OPEN_OPTIONS, function() ns:OpenOptions("bags") end)
+	options:SetPoint("RIGHT", frame.Deposit or frame.Sort, "LEFT", -T.space.xs, 0)
+
+	-- search: typing filters both windows; Escape clears it (and leaves the box)
+	local search = UI.SearchBox(frame, {placeholder = L.SEARCH, onChange = function(text) Bags:SetSearch(text) end})
+	search:SetHeight(TOOLBAR)
+	search:SetPoint("TOPLEFT", PADDING, top)
+	search:SetPoint("RIGHT", options, "LEFT", -T.space.sm, 0)
 	search:SetScript("OnEscapePressed", function(self)
-		self:SetText("")
+		self:SetValue("")
 		self:ClearFocus()
 	end)
 	W.AttachTooltip(search, L.SEARCH_HELP, L.SEARCH)
 	frame.Search = search
 
-	-- title bar buttons
-	local bagToggle = W.CreateIconButton(frame, "Interface\\Icons\\INV_Misc_Bag_08", 22, L.BAGS_TOGGLE)
-	bagToggle:SetPoint("TOPRIGHT", -12, -31)
-	bagToggle:SetScript("OnClick", function()
-		settings.showBagBar[kind] = not settings.showBagBar[kind]
-		frame:Layout()
-	end)
-
-	frame.Sort = W.CreateIconButton(frame, "Interface\\Icons\\INV_Pet_Broom", 22, L.SORT)
-	frame.Sort:SetPoint("RIGHT", bagToggle, "LEFT", -5, 0)
-	frame.Sort:SetScript("OnClick", function() Bags:Sort(kind) end)
-
-	if kind == "bank" then
-		frame.Deposit = W.CreateIconButton(frame, "Interface\\Icons\\INV_Misc_Herb_01", 22)
-		frame.Deposit:SetPoint("RIGHT", frame.Sort, "LEFT", -5, 0)
-		frame.Deposit:SetScript("OnClick", function() Bags:DepositReagents() end)
-		W.AttachTooltip(frame.Deposit, L.DEPOSIT_TIP, L.DEPOSIT_REAGENTS)
-	end
-
-	-- options: leftmost title bar button; the search box ends just before it
-	local options = W.CreateIconButton(frame, "Interface\\Icons\\INV_Misc_Gear_01", 22, L.OPEN_OPTIONS)
-	options:SetPoint("RIGHT", frame.Deposit or frame.Sort, "LEFT", -5, 0)
-	options:SetScript("OnClick", function() ns:OpenOptions("bags") end)
-	search:SetPoint("RIGHT", options, "LEFT", -6, 0)
-
 	frame.BagBar = CreateFrame("Frame", nil, frame)
-	frame.BagBar:SetSize(1, 28)
-	frame.BagBar:SetPoint("TOPLEFT", PADDING, -HEADER + 2)
+	frame.BagBar:SetSize(1, BAG_SIZE)
+	frame.BagBar:SetPoint("TOPLEFT", PADDING, -HEADER)
 	frame.BagBar.buttons = {}
 
-	-- footer
-	frame.Free = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	frame.Free:SetPoint("BOTTOMLEFT", 14, 11)
+	-- footer: a line, then its row
+	local footer = CreateFrame("Frame", nil, frame)
+	footer:SetPoint("BOTTOMLEFT")
+	footer:SetPoint("BOTTOMRIGHT")
+	footer:SetHeight(FOOTER_ROW)
+	frame.Footer = footer
+	local line = Skin.Line(frame, "line")
+	line:SetPoint("BOTTOMLEFT", footer, "TOPLEFT", PADDING, 0)
+	line:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -PADDING, 0)
+
+	frame.Free = T.Text(footer, "SmallText", "ARTWORK")
+	frame.Free:SetPoint("LEFT", PADDING, 0)
 
 	if kind == "inventory" then
 		-- sell junk: only shown at a merchant when there is something to sell
-		local junk = W.CreateIconButton(frame, "Interface\\Icons\\INV_Misc_Coin_02", 18)
-		junk:SetPoint("LEFT", frame.Free, "RIGHT", 8, 0)
-		junk:SetScript("OnClick", function() ns.Merchant:SellJunk() end)
-		junk:SetScript("OnEnter", JunkOnEnter)
-		junk:SetScript("OnLeave", GameTooltip_Hide)
-		junk.Value = junk:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-		junk.Value:SetPoint("LEFT", junk, "RIGHT", 4, 0)
+		local junk = ToolButton(footer, "Interface\\Icons\\INV_Misc_Coin_02", nil, function() ns.Merchant:SellJunk() end, 22)
+		junk:SetPoint("LEFT", frame.Free, "RIGHT", T.space.sm, 0)
+		-- (hooked: the button's own hover look runs on these too)
+		junk:HookScript("OnEnter", JunkOnEnter)
+		junk:HookScript("OnLeave", GameTooltip_Hide)
+		junk.Value = T.Text(junk, "SmallText", "ARTWORK")
+		junk.Value:SetPoint("LEFT", junk, "RIGHT", T.space.xs, 0)
 		junk:Hide()
 		frame.Junk = junk
 
-		local money = CreateFrame("Button", nil, frame)
-		money:SetSize(120, 18)
-		money:SetPoint("BOTTOMRIGHT", -12, 7)
+		local money = CreateFrame("Button", nil, footer)
+		money:SetSize(120, 20)
+		money:SetPoint("RIGHT", -PADDING, 0)
 		money:SetScript("OnEnter", MoneyOnEnter)
 		money:SetScript("OnLeave", GameTooltip_Hide)
 		money:RegisterForClicks("RightButtonUp")
 		money:SetScript("OnClick", OpenCurrencyMenu)
 		money.container = frame
-		frame.Money = money:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		frame.Money = T.Text(money, "Body", "ARTWORK")
 		frame.Money:SetPoint("RIGHT")
 		frame.Money:SetJustifyH("RIGHT")
 
 		-- currencies marked "Show on backpack", left of the money
-		frame.Currencies = CreateFrame("Frame", nil, frame)
-		frame.Currencies:SetSize(1, 18)
+		frame.Currencies = CreateFrame("Frame", nil, footer)
+		frame.Currencies:SetSize(1, 20)
 		frame.Currencies:SetPoint("RIGHT", frame.Money, "LEFT", -CURRENCY_GAP, 0)
 		frame.Currencies.buttons = {}
 	else
-		frame.BlizzardBank = W.CreateButton(frame, BANK or "Blizzard", 100, function()
+		frame.BlizzardBank = W.CreateButton(footer, BANK or "Blizzard", 100, function()
 			Bags:UseBlizzardBank()
 		end)
-		frame.BlizzardBank:SetPoint("BOTTOMRIGHT", -10, 6)
+		frame.BlizzardBank:SetPoint("RIGHT", -PADDING, 0)
 		W.AttachTooltip(frame.BlizzardBank, L.USE_BLIZZARD_BANK)
 	end
 
+	-- (replaces the window's own open/close sounds with the backpack's)
 	frame:SetScript("OnShow", function(self)
 		self:Refresh()
 		PlaySound(SOUNDKIT.IG_BACKPACK_OPEN)
 	end)
 	frame:SetScript("OnHide", function(self)
+		self:StopMovingOrSizing()
 		PlaySound(SOUNDKIT.IG_BACKPACK_CLOSE)
 		self.Search:ClearFocus()
 		local hadOwner = self.owner
@@ -1049,7 +1136,7 @@ function Bags:SetSearch(text)
 	self.searchText = text
 	for _, frame in pairs(self.frames) do
 		if frame.Search:GetText() ~= text then
-			frame.Search:SetText(text)
+			frame.Search:SetValue(text, true)
 		end
 	end
 	ns:Defer("bags-search", function()

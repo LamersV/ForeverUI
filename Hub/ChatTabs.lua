@@ -200,12 +200,16 @@ local function Rekey(store)
 	end
 end
 
+-- Under this character's key (the GUID, F:CharKey); the tabs saved under the old "Name-Realm"
+-- key move to it the first time they are read. Before login or without the key: tabs of this
+-- session only, saved nowhere.
+local sessionTabs = {}
+
 local function Opened()
-	local key = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
 	ns.db.chatTabs = ns.db.chatTabs or {}
-	ns.db.chatTabs[key] = ns.db.chatTabs[key] or {}
-	Rekey(ns.db.chatTabs[key])
-	return ns.db.chatTabs[key]
+	local store = F:CharData(ns.db.chatTabs) or sessionTabs
+	Rekey(store)
+	return store
 end
 
 local function IsOpenWindow(id, name)

@@ -4,7 +4,8 @@
 	UI.Button(parent, opts)       text button
 		opts.text, opts.width (default: fits the text, at least 80), opts.height (24)
 		opts.style: "button" (default), "primary" (the window's main action, gold) or "ghost"
-		opts.onClick(button, mouseButton), opts.tooltip, opts.sound (false: silent)
+		opts.onClick(button, mouseButton), opts.tooltip, opts.sound (false: silent),
+		opts.rightClick (also answers the right button; default: left only)
 
 	UI.IconButton(parent, opts)   square button with a theme icon (Theme/Media) or any texture
 		opts.icon ("close", "plus", "search"... or a file path / atlas with opts.atlas = true)
@@ -42,7 +43,12 @@ function UI.Button(parent, opts)
 	local button = CreateFrame("Button", nil, parent)
 	UI.Mixin(button)
 	button:SetHeight(opts.height or T.size.control)
-	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	-- left button only (a right-click must not clear or buy by accident); opts.rightClick: both
+	if opts.rightClick then
+		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	else
+		button:RegisterForClicks("LeftButtonUp")
+	end
 	local style = opts.style or "button"
 	Skin.Box(button, style)
 	button.fuiPrimary = style == "primary"
@@ -99,7 +105,12 @@ function UI.IconButton(parent, opts)
 	local button = CreateFrame("Button", nil, parent)
 	UI.Mixin(button)
 	button:SetSize(size, size)
-	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	-- left button only (a right-click must not clear or buy by accident); opts.rightClick: both
+	if opts.rightClick then
+		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	else
+		button:RegisterForClicks("LeftButtonUp")
+	end
 	Skin.Box(button, opts.style or "ghost")
 
 	local icon = button:CreateTexture(nil, "ARTWORK")

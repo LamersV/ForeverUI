@@ -9,14 +9,11 @@
 
 local _, F = ...
 local ns = F.Hub
+local T = F.Theme
+local Skin = T.Skin
 local Item = {}
 ns.Item = Item
 
--- Empty slots show the modern slot background; the classic texture is only a fallback.
-local SLOT_ATLAS = "bags-item-slot64"
-local CLASSIC_EMPTY = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
-local hasSlotAtlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(SLOT_ATLAS) ~= nil
-local EMPTY = not hasSlotAtlas and CLASSIC_EMPTY or nil
 local BANK_CONTAINER = BANK_CONTAINER
 local KEYRING_CONTAINER = KEYRING_CONTAINER or -2
 local GetItemIcon = C_Item.GetItemIconByID or GetItemIcon
@@ -32,50 +29,67 @@ poolParent:Hide()
 local cooldownOf, questOf = {}, {} -- live button -> child regions (template names vary by client)
 local templateOnEnter, templateUpdateTooltip = {}, {}
 local linkOf = {} -- cached button -> hyperlink
-local tintOf = {} -- button -> bag type tint
 local ours = {} -- every item button created here
 
 Item.size = 37
 
+-- The small texts drawn over the icons (item level, BoE, upgrade, counts): the theme's
+-- number font with an outline, readable on any icon.
+local overlayFont = CreateFont("ForeverUIFontItemOverlay")
+do
+	local path, size = T.font.Number:GetFont()
+	overlayFont:SetFont(path, size, "OUTLINE")
+	overlayFont:SetTextColor(T.RGBA("text"))
+	overlayFont:SetShadowColor(T.RGBA("shadow", 0))
+end
+Item.overlayFont = overlayFont
+
 
 --[[ Slot background ]]--
 
+-- The slot is a dark rounded well with a faint rim (the theme's "control" box), drawn behind
+-- the icon: an empty slot shows it, an item covers it. The template's square slot frame goes
+-- (only its look: the button and its scripts are untouched).
 local function AddBackground(button)
-	local background = button:CreateTexture(nil, "BACKGROUND", nil, -2)
-	background:SetAllPoints()
-	if hasSlotAtlas then
-		background:SetAtlas(SLOT_ATLAS)
-	else
-		background:SetTexture(CLASSIC_EMPTY)
+	local _, rim = Skin.Box(button, "control")
+	rim:SetDrawLayer("BACKGROUND", -5)
+	local normal = button:GetNormalTexture()
+	if normal then
+		normal:SetAlpha(0)
 	end
-
-	-- The empty-slot art is drawn on the icon itself (BORDER layer), so the tint sits
-	-- above it and is shown only while the slot is empty.
-	local tint = button:CreateTexture(nil, "ARTWORK", nil, -1)
-	tint:SetPoint("TOPLEFT", 1, -1)
-	tint:SetPoint("BOTTOMRIGHT", -1, 1)
-	tint:Hide()
-	tintOf[button] = tint
+	local name = button:GetName()
+	local icon = button.icon or button.Icon or (name and _G[name .. "IconTexture"])
+	if icon then
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) -- (without the border baked into the icon art)
+	end
 end
 
 local colorOf = {} -- button -> bag type whose color tints the slot
+local emptyOf = {} -- button -> the slot is empty
 
--- Colors the slot of a profession/special bag; nil restores a normal slot.
-function Item:SetSlotColor(button, bagType)
-	local tint = tintOf[button]
-	if not tint then return end
-	colorOf[button] = bagType
-	if bagType then
-		tint:SetColorTexture(bagType.r, bagType.g, bagType.b, 0.12)
+-- An empty slot of a profession/special bag takes the bag type's colour; any other slot
+-- the theme's.
+local function PaintSlot(button)
+	if not button.fuiFill then return end
+	local bagType = colorOf[button]
+	if bagType and emptyOf[button] then
+		button.fuiFill:SetVertexColor(bagType.r, bagType.g, bagType.b, 0.22)
+		button.fuiRim:SetVertexColor(bagType.r, bagType.g, bagType.b, 0.55)
 	else
-		tint:Hide()
+		Skin.SetState(button, "normal")
 	end
 end
 
+-- Colors the slot of a profession/special bag; nil restores a normal slot.
+function Item:SetSlotColor(button, bagType)
+	colorOf[button] = bagType or nil
+	PaintSlot(button)
+end
+
 local function UpdateTint(button, empty)
-	local tint = tintOf[button]
-	if tint then
-		tint:SetShown(empty and colorOf[button] ~= nil)
+	if emptyOf[button] ~= empty then
+		emptyOf[button] = empty
+		PaintSlot(button)
 	end
 end
 
@@ -100,13 +114,13 @@ local function AddMarkers(button)
 	markers.glow = button:CreateTexture(nil, "OVERLAY", nil, 1)
 	markers.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
 	markers.glow:SetBlendMode("ADD")
-	markers.glow:SetVertexColor(1, 0.82, 0, 0.7)
+	markers.glow:SetVertexColor(T.RGBA("title", 0.7))
 	markers.glow:SetPoint("CENTER")
 	markers.glow:SetSize(Item.size * 1.75, Item.size * 1.75)
 
 	markers.frame = button:CreateTexture(nil, "OVERLAY", nil, 2)
 	markers.frame:SetTexture("Interface\\Common\\WhiteIconFrame")
-	markers.frame:SetVertexColor(1, 0.82, 0)
+	markers.frame:SetVertexColor(T.RGBA("title"))
 	markers.frame:SetAllPoints()
 
 	-- starts a quest: the quest giver "!" in the corner
@@ -119,7 +133,7 @@ local function AddMarkers(button)
 	markers.shade = button:CreateTexture(nil, "ARTWORK", nil, 1)
 	markers.shade:SetPoint("TOPLEFT", 2, -2)
 	markers.shade:SetPoint("BOTTOMRIGHT", -2, 2)
-	markers.shade:SetColorTexture(0.08, 0.06, 0.04, 0.5)
+	markers.shade:SetColorTexture(T.RGBA("shadow", 0.5))
 
 	markers.coin = button:CreateTexture(nil, "OVERLAY", nil, 3)
 	markers.coin:SetSize(14, 14)
@@ -130,7 +144,7 @@ local function AddMarkers(button)
 	markers.unusable = button:CreateTexture(nil, "ARTWORK", nil, 2)
 	markers.unusable:SetPoint("TOPLEFT", 2, -2)
 	markers.unusable:SetPoint("BOTTOMRIGHT", -2, 2)
-	markers.unusable:SetColorTexture(0.9, 0.08, 0.08, 0.38)
+	markers.unusable:SetColorTexture(T.RGBA("danger", 0.38))
 
 	-- new item: pulsing glow until the mouse passes over it
 	markers.new = button:CreateTexture(nil, "OVERLAY", nil, 0)
@@ -151,15 +165,18 @@ local function AddMarkers(button)
 	markers.pulse = pulse
 
 	-- item level (top right) and "BoE" (bottom left)
-	markers.level = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	markers.level = button:CreateFontString(nil, "OVERLAY")
+	markers.level:SetFontObject(overlayFont)
 	markers.level:SetPoint("TOPRIGHT", -2, -2)
-	markers.boe = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	markers.boe = button:CreateFontString(nil, "OVERLAY")
+	markers.boe:SetFontObject(overlayFont)
 	markers.boe:SetPoint("BOTTOMLEFT", 2, 2)
 	markers.boe:SetText(ns.L.BOE)
-	markers.boe:SetTextColor(0.45, 0.85, 1)
+	markers.boe:SetTextColor(T.RGBA("text"))
 
 	-- upgrade over the equipped item (bottom right: gear never stacks, so no count there)
-	markers.upgrade = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	markers.upgrade = button:CreateFontString(nil, "OVERLAY")
+	markers.upgrade:SetFontObject(overlayFont)
 	markers.upgrade:SetPoint("BOTTOMRIGHT", -1, 2)
 
 	-- worth disenchanting (top left, where junk and quest marks never meet gear worth keeping)
@@ -286,7 +303,11 @@ local function UpdateDetails(button, link, quality, isBound, settings, live)
 	if level then
 		local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
 		markers.level:SetText(level)
-		markers.level:SetTextColor(color and color.r or 1, color and color.g or 1, color and color.b or 1)
+		if color then
+			markers.level:SetTextColor(color.r, color.g, color.b)
+		else
+			markers.level:SetTextColor(T.RGBA("text"))
+		end
 	end
 	markers.level:SetShown(level ~= nil)
 	markers.boe:SetShown(settings.boe and link and isBound == false and IsBindOnEquip(link) or false)
@@ -431,7 +452,7 @@ function Item:ReleaseLive(button)
 end
 
 function Item:UpdateLive(button, bag, slot, info, settings)
-	SetItemButtonTexture(button, info and info.iconFileID or EMPTY)
+	SetItemButtonTexture(button, info and info.iconFileID or nil) -- (nil: the slot's well shows)
 	SetItemButtonCount(button, info and info.stackCount or 0)
 	UpdateTint(button, not info)
 	Item:UpdateBorder(button, info and info.quality, info and info.hyperlink, info and info.isBound, settings)
@@ -544,7 +565,7 @@ end
 
 function Item:UpdateCached(button, quality, count, link, settings)
 	linkOf[button] = link
-	SetItemButtonTexture(button, link and GetItemIcon(link) or EMPTY)
+	SetItemButtonTexture(button, link and GetItemIcon(link) or nil)
 	SetItemButtonCount(button, count or 0)
 	UpdateTint(button, not link)
 	Item:UpdateBorder(button, quality, link, false, settings)

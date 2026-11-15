@@ -17,6 +17,7 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 local FX = ns.GlowFX
+local T = F.Theme
 
 local Preview = {}
 ns.GlowPreview = Preview
@@ -262,7 +263,7 @@ function Preview:Create(parent, width, height)
 	view:EnableMouseWheel(true)
 	local background = view:CreateTexture(nil, "BACKGROUND")
 	background:SetAllPoints()
-	background:SetColorTexture(0.05, 0.05, 0.07, 1)
+	background:SetColorTexture(T.RGBA("control", 1))
 	-- the dressing room backdrop, on the clients that have it
 	local class = select(2, UnitClass("player"))
 	local atlas = class and "dressingroom-background-" .. class:lower()
@@ -278,14 +279,16 @@ function Preview:Create(parent, width, height)
 	local texts = CreateFrame("Frame", nil, view)
 	texts:SetAllPoints()
 	texts:SetFrameLevel(view:GetFrameLevel() + 8)
-	caption = texts:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	caption = T.Text(texts, "SmallText", "OVERLAY")
 	caption:SetPoint("BOTTOM", 0, 8)
-	notice = texts:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	notice = T.Text(texts, "Small", "OVERLAY")
 	notice:SetPoint("TOP", 0, -8)
 	notice:SetText(L.GLOW_PREVIEW_NO_MODEL)
-	hint = parent:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	hint = T.Text(parent, "Small", "ARTWORK")
 	hint:SetPoint("TOP", view, "BOTTOM", 0, -6)
 	hint:SetWidth(width - 8)
+	hint:SetWordWrap(true)
+	hint:SetJustifyH("CENTER")
 	hint:SetText(L.GLOW_PREVIEW_HINT)
 
 	view:SetScript("OnMouseDown", function(_, button)

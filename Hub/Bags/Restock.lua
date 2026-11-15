@@ -13,6 +13,9 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 local W = ns.Widgets
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 
 local Restock = ns:NewModule("Restock")
 
@@ -20,7 +23,12 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
 local GetItemIcon = C_Item and C_Item.GetItemIconByID or GetItemIcon
 
-local ROW_HEIGHT, WIDTH = 26, 340
+local ROW_HEIGHT, WIDTH, HEIGHT = T.size.row, 360, 440
+local PAD = W.PAD
+local DROP_SIZE = 40
+local AMOUNT_WIDTH, HAVE_WIDTH, REMOVE_SIZE = 56, 44, 20
+local LIST_INSET = 4 -- the list's rows inside its card
+local BAR_SPACE = 16 -- the scroll bar and its gap, right of the rows
 local frame
 local rows = {}
 local awaitingBags = false -- "Buy now" bought, the bags not yet updated (or the merchant's
@@ -59,51 +67,54 @@ local function Apply(row)
 end
 
 local function RowOnEnter(self)
+	Skin.SetState(self, "hover")
 	if not self.itemID then return end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetItemByID(self.itemID)
 	GameTooltip:Show()
 end
 
+local function RowOnLeave(self)
+	Skin.SetState(self, "normal")
+	GameTooltip:Hide()
+end
+
+-- One line of the list: icon and name, the amount to keep (a number box), how many the bags
+-- hold and the remove button. Lights up gold under the mouse, as every row of the interface.
 local function GetRow(index)
 	local row = rows[index]
 	if row then return row end
 	row = CreateFrame("Frame", nil, frame.Content)
-	row:SetSize(WIDTH - 50, ROW_HEIGHT)
+	row:SetHeight(ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
+	row:SetPoint("TOPRIGHT", 0, -(index - 1) * ROW_HEIGHT)
+	Skin.Box(row, "row")
 	row:EnableMouse(true)
 	row:SetScript("OnEnter", RowOnEnter)
-	row:SetScript("OnLeave", GameTooltip_Hide)
+	row:SetScript("OnLeave", RowOnLeave)
 
 	row.Icon = row:CreateTexture(nil, "ARTWORK")
-	row.Icon:SetSize(22, 22)
-	row.Icon:SetPoint("LEFT", 2, 0)
+	row.Icon:SetSize(20, 20)
+	row.Icon:SetPoint("LEFT", T.space.xs, 0)
 	row.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
-	row.Remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
-	row.Remove:SetSize(24, 24)
-	row.Remove:SetPoint("RIGHT", 0, 0)
-	row.Remove:SetScript("OnClick", function()
-		Merchant():SetRestock(row.itemID, 0)
-		Restock:Refresh()
-	end)
-	W.AttachTooltip(row.Remove, L.RESTOCK_REMOVE)
+	row.Remove = UI.IconButton(row, {icon = "close", size = REMOVE_SIZE, iconSize = 12, tooltip = L.RESTOCK_REMOVE,
+		tooltipAnchor = "ANCHOR_TOP", onClick = function()
+			Merchant():SetRestock(row.itemID, 0)
+			Restock:Refresh()
+		end})
+	row.Remove:SetPoint("RIGHT", -T.space.xs, 0)
 
-	row.Have = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	row.Have:SetPoint("RIGHT", row.Remove, "LEFT", -4, 0)
-	row.Have:SetWidth(46)
+	row.Have = T.Text(row, "Number", "ARTWORK")
+	row.Have:SetPoint("RIGHT", row.Remove, "LEFT", -T.space.xs, 0)
+	row.Have:SetWidth(HAVE_WIDTH)
 	row.Have:SetJustifyH("RIGHT")
 
-	row.Amount = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
-	row.Amount:SetSize(48, 20)
-	row.Amount:SetPoint("RIGHT", row.Have, "LEFT", -8, 0)
-	row.Amount:SetAutoFocus(false)
-	row.Amount:SetNumeric(true)
-	row.Amount:SetMaxLetters(5)
+	-- Enter (or a click elsewhere) applies; Escape puts the amount back
+	row.Amount = UI.Input(row, {width = AMOUNT_WIDTH, height = T.size.controlSmall, numeric = true, maxLetters = 5,
+		font = "Number"})
+	row.Amount:SetPoint("RIGHT", row.Have, "LEFT", -T.space.sm, 0)
 	row.Amount:SetJustifyH("RIGHT")
-	row.Amount:SetScript("OnEnterPressed", function(self)
-		self:ClearFocus() -- (applied by OnEditFocusLost)
-	end)
 	row.Amount:SetScript("OnEscapePressed", function(self)
 		self.cancel = true
 		self:ClearFocus()
@@ -122,9 +133,9 @@ local function GetRow(index)
 	end)
 	W.AttachTooltip(row.Amount, L.RESTOCK_AMOUNT_TIP)
 
-	row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	row.Name:SetPoint("LEFT", row.Icon, "RIGHT", 6, 0)
-	row.Name:SetPoint("RIGHT", row.Amount, "LEFT", -10, 0)
+	row.Name = T.Text(row, "Body", "ARTWORK")
+	row.Name:SetPoint("LEFT", row.Icon, "RIGHT", T.space.sm, 0)
+	row.Name:SetPoint("RIGHT", row.Amount, "LEFT", -T.space.sm, 0)
 	row.Name:SetJustifyH("LEFT")
 	row.Name:SetWordWrap(false)
 
@@ -146,13 +157,17 @@ function Restock:Refresh()
 		local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
 		row.Icon:SetTexture(GetItemIcon(itemID) or 134400)
 		row.Name:SetText(name or ("item " .. itemID))
-		row.Name:SetTextColor(color and color.r or 1, color and color.g or 1, color and color.b or 1)
+		if color then
+			row.Name:SetTextColor(color.r, color.g, color.b)
+		else
+			row.Name:SetTextColor(T.RGBA("text"))
+		end
 		if not row.Amount:HasFocus() then
 			row.Amount:SetText(tostring(list[itemID]))
 		end
 		local have = GetItemCount(itemID) or 0
 		local short = have < list[itemID]
-		row.Have:SetText((short and "|cffff6060%d|r" or "|cff60ff60%d|r"):format(have))
+		row.Have:SetText(T.Paint(short and "danger" or "success", have))
 		row:Show()
 	end
 	for index = #items + 1, #rows do
@@ -161,7 +176,8 @@ function Restock:Refresh()
 	end
 	frame.Content:SetHeight(math.max(1, #items * ROW_HEIGHT))
 	frame.Empty:SetShown(#items == 0)
-	frame.Buy:SetEnabled(Merchant().atMerchant and #items > 0 and not awaitingBags)
+	-- (a boolean: the theme's SetEnabled takes nil for "on")
+	frame.Buy:SetEnabled((Merchant().atMerchant and #items > 0 and not awaitingBags) and true or false)
 end
 
 
@@ -191,43 +207,66 @@ end
 
 --[[ Window ]]--
 
+--[[
+	Layout (design-system window, no portrait):
+	  the drop slot and its hint
+	  the column labels, then the list (a card that scrolls)
+	  a line, the automatic restock check box and "Buy now" (the window's main action)
+--]]
 local function Build()
 	frame = W.CreateWindow("ForeverHubRestock", UIParent, ns.db.positions, true)
-	frame:SetSize(WIDTH, 420)
+	frame:SetSize(WIDTH, HEIGHT)
 	frame:RestorePosition("CENTER", 260, 40)
 	W.SetTitle(frame, ("%s%s|r %s"):format(ns.color, ns.name, L.RESTOCK_TITLE))
 
-	local drop = W.CreateIconButton(frame, "Interface\\PaperDoll\\UI-Backpack-EmptySlot", 36)
-	drop:SetPoint("TOPLEFT", 16, -34)
+	-- the drop slot: a well with a plus; an item dropped (or clicked while held) is added
+	local drop = UI.IconButton(frame, {icon = "plus", size = DROP_SIZE, iconSize = 18, style = "control", sound = false,
+		tooltip = {L.RESTOCK_DROP, L.RESTOCK_DROP_TIP}, tooltipAnchor = "ANCHOR_TOP", onClick = AddFromCursor})
+	drop:SetPoint("TOPLEFT", PAD, W.CONTENT_TOP)
 	drop:RegisterForClicks("LeftButtonUp")
 	drop:SetScript("OnReceiveDrag", AddFromCursor)
-	drop:SetScript("OnClick", AddFromCursor)
-	W.AttachTooltip(drop, L.RESTOCK_DROP_TIP, L.RESTOCK_DROP)
 
-	local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	hint:SetPoint("LEFT", drop, "RIGHT", 10, 0)
-	hint:SetPoint("RIGHT", -16, 0)
+	local hint = UI.Label(frame, L.RESTOCK_DROP_HINT, "Small")
+	hint:SetPoint("LEFT", drop, "RIGHT", T.space.md, 0)
+	hint:SetPoint("RIGHT", -PAD, 0)
 	hint:SetJustifyH("LEFT")
-	hint:SetText(L.RESTOCK_DROP_HINT)
+	hint:SetWordWrap(true)
 
-	local header = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	header:SetPoint("TOPRIGHT", -46, -80)
-	header:SetText(L.RESTOCK_HEADER)
+	-- the list: a card with the rows, scrolling when they do not fit
+	local footerTop = PAD + 22 + T.space.sm + 20 + T.space.md -- Buy, gap, check, gap
+	local list = CreateFrame("Frame", nil, frame)
+	list:SetPoint("TOPLEFT", PAD, W.CONTENT_TOP - DROP_SIZE - T.space.lg - 16)
+	list:SetPoint("BOTTOMRIGHT", -PAD, footerTop)
+	Skin.Box(list, "card")
 
-	local scroll, content = W.CreateScrollFrame(frame)
-	scroll:SetPoint("TOPLEFT", 16, -96)
-	scroll:SetPoint("BOTTOMRIGHT", -32, 72)
+	local scroll, content = W.CreateScrollFrame(list)
+	scroll:SetPoint("TOPLEFT", LIST_INSET, -LIST_INSET)
+	scroll:SetPoint("BOTTOMRIGHT", -(LIST_INSET + BAR_SPACE), LIST_INSET)
 	frame.Content = content
 
-	frame.Empty = frame:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-	frame.Empty:SetPoint("TOP", scroll, "TOP", 0, -20)
-	frame.Empty:SetWidth(WIDTH - 60)
-	frame.Empty:SetText(L.RESTOCK_EMPTY_LIST)
+	-- column labels over the amount and the count (right edges matched with the rows')
+	local right = LIST_INSET + BAR_SPACE + T.space.xs + REMOVE_SIZE + T.space.xs
+	local have = UI.Label(frame, L.RESTOCK_HAVE, "Small")
+	have:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", -right, T.space.xs)
+	have:SetWidth(HAVE_WIDTH)
+	have:SetJustifyH("RIGHT")
+	local keep = UI.Label(frame, L.RESTOCK_KEEP, "Small")
+	keep:SetPoint("BOTTOMRIGHT", have, "BOTTOMLEFT", -T.space.sm, 0)
+	keep:SetWidth(AMOUNT_WIDTH)
+	keep:SetJustifyH("RIGHT")
+
+	frame.Empty = UI.Label(list, L.RESTOCK_EMPTY_LIST, "Small")
+	frame.Empty:SetPoint("TOP", list, "TOP", 0, -24)
+
+	-- footer
+	local line = Skin.Line(frame, "line")
+	line:SetPoint("BOTTOMLEFT", PAD, footerTop - T.space.md / 2)
+	line:SetPoint("BOTTOMRIGHT", -PAD, footerTop - T.space.md / 2)
 
 	local auto = W.CreateCheck(frame, L.OPT_RESTOCK,
 		function() return ns.db.merchant.restockEnabled end,
 		function(value) ns.db.merchant.restockEnabled = value end)
-	auto:SetPoint("BOTTOMLEFT", 14, 36)
+	auto:SetPoint("BOTTOMLEFT", PAD, PAD + 22 + T.space.sm)
 
 	frame.Buy = W.CreateButton(frame, L.RESTOCK_BUY, 120, function()
 		-- what is missing is counted from the bags: no second purchase before they update
@@ -237,11 +276,12 @@ local function Build()
 			awaitingBags = true
 		end
 		Restock:Refresh()
-	end)
-	frame.Buy:SetPoint("BOTTOMRIGHT", -14, 12)
+	end, "primary")
+	frame.Buy:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 	W.AttachTooltip(frame.Buy, L.RESTOCK_BUY_TIP)
 
-	frame:SetScript("OnShow", function() Restock:Refresh() end)
+	-- (hooked: the window's own open sound stays)
+	frame:HookScript("OnShow", function() Restock:Refresh() end)
 end
 
 function Restock:Open()
