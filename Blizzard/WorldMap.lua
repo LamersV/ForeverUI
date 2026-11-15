@@ -55,7 +55,10 @@
 	  * quest log: search box in our control box (focus in the accent), our magnifier and
 	    fonts; the count as plain text in our small font; the cog as a ghost icon button; the
 	    list's painted background and frame go; headers as calm cards (gold title in our
-	    heading font, our + and -), brighter under the mouse
+	    heading font, our + and -), brighter under the mouse; each quest's button as our
+	    map's quest pin (Kit.QuestBadge, as the tracker's), its track box ours with our check,
+	    the game's yellow glow given way to our gold hover band over the whole quest (the
+	    tracker's), titles and objectives in our font; our scroll bar
 	  * quest log toggle: a rail button (same size and margin as the rail), chevron
 	    pointing where the log goes, a tooltip
 	  * the log's side tabs: bookmarks on our body's right edge (Blizzard/Window.lua's
@@ -702,9 +705,117 @@ local function DressHeaders()
 	end
 end
 
+-- The quests in the list (QuestScrollFrame.titleFramePool: QuestLogTitleTemplate buttons, the
+-- whole quest high; Checkbox (QuestLogTrackCheckboxTemplate: a square atlas, a highlight, the
+-- CheckMark shown when tracked); HighlightTexture shown on enter / leave and for the quest
+-- pointed at on the map; Text) and their objectives (objectiveFramePool: Dash, Text); their quest
+-- buttons are POIButtonTemplates of QuestScrollFrame.Contents (style and selection set again by
+-- the game: followed on each).
+local QUEST_BADGE = 20 -- our badge on a quest's button (20 x 20)
+local TRACK_BOX, TRACK_CHECK = 14, 11 -- our track box (the game's art: 14 x 14) and our check in it
+local BAND_ALPHA, BAND_EDGE = 0.10, 0.7 -- the hover band (as the tracker's): its gold wash, its edge
+
+-- the tracking box: its art faded, our box (gold rim under the mouse), our check in the accent
+local function DressTrack(box)
+	if not IsFrame(box) or parts[box] then return end
+	local mark = box.CheckMark
+	FadeArt(box, mark)
+	local fill = Sliced(box, "fill", "BACKGROUND", -8, "control")
+	fill:SetSize(TRACK_BOX, TRACK_BOX)
+	fill:SetPoint("CENTER")
+	Sliced(box, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
+	Sliced(box, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	if IsFrame(mark) and mark:IsObjectType("Texture") then
+		mark:SetTexture(T.Texture("check"))
+		mark:ClearAllPoints()
+		mark:SetPoint("CENTER", fill)
+		mark:SetSize(TRACK_CHECK, TRACK_CHECK)
+		mark:SetVertexColor(T.RGBA("accent"))
+	end
+	parts[box] = true
+end
+
+-- A quest: the game's glow faded, our hover band over the whole quest (a gold wash fading to the
+-- right and a gold edge, the tracker's) shown with the game's glow, our track box, our font.
+local function DressQuestRow(button)
+	if parts[button] then return end
+	local r, g, b = T.RGBA("gold")
+	local band = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+	band:SetColorTexture(1, 1, 1, 1)
+	if band.SetGradient and CreateColor then
+		band:SetGradient("HORIZONTAL", CreateColor(r, g, b, BAND_ALPHA), CreateColor(r, g, b, 0))
+	else
+		band:SetColorTexture(r, g, b, BAND_ALPHA / 2)
+	end
+	band:SetPoint("TOPLEFT", 2, -2)
+	band:SetPoint("BOTTOMRIGHT", -2, 2)
+	local edge = button:CreateTexture(nil, "ARTWORK", nil, 2)
+	edge:SetColorTexture(r, g, b, BAND_EDGE)
+	edge:SetWidth(2)
+	edge:SetPoint("TOPLEFT", band, "TOPLEFT")
+	edge:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT")
+	local function Hover(shown)
+		band:SetShown(shown)
+		edge:SetShown(shown)
+	end
+	local glow = button.HighlightTexture
+	if IsFrame(glow) then
+		Fade(glow)
+		Kit.FollowShown(glow, Hover)
+		Hover(glow:IsShown())
+	else
+		Hover(false)
+	end
+	DressTrack(button.Checkbox)
+	Kit.Font(button.Text, "Body", nil, true)
+	parts[button] = {band = band, edge = edge}
+end
+
+local function OnBadgeStyle(button)
+	F.Call(Kit.QuestBadge, button, QUEST_BADGE)
+end
+
+-- the quest buttons: our badges, again after each style or selection the game sets
+local function DressBadges(contents)
+	if not (IsFrame(contents) and contents.GetChildren) then return end
+	for _, button in ipairs({contents:GetChildren()}) do
+		if IsFrame(button) and type(button.GetStyle) == "function" then
+			if not parts[button] then
+				parts[button] = true
+				for _, method in ipairs({"UpdateButtonStyle", "SetSelected"}) do
+					if type(button[method]) == "function" then hooksecurefunc(button, method, OnBadgeStyle) end
+				end
+			end
+			OnBadgeStyle(button)
+		end
+	end
+end
+
+local function DressQuestRows()
+	local list = QuestScrollFrame
+	if not IsFrame(list) then return end
+	local titles, objectives = list.titleFramePool, list.objectiveFramePool
+	if titles and titles.EnumerateActive then
+		for button in titles:EnumerateActive() do
+			if IsFrame(button) then F.Call(DressQuestRow, button) end
+		end
+	end
+	if objectives and objectives.EnumerateActive then
+		for line in objectives:EnumerateActive() do
+			if IsFrame(line) and not parts[line] then
+				parts[line] = true
+				Kit.Font(line.Dash, "Body", nil, true)
+				Kit.Font(line.Text, "Body", nil, true)
+			end
+		end
+	end
+	DressBadges(list.Contents)
+end
+
 -- After the game rebuilt the list (it also enables or disables the search box there).
 local function OnQuestsUpdate()
 	F.Call(DressHeaders)
+	F.Call(DressQuestRows)
 	if QuestScrollFrame then RepaintSearch(QuestScrollFrame.SearchBox) end
 end
 
@@ -776,7 +887,9 @@ local function DressQuestLog()
 	end
 	DressCog(list.SettingsDropdown)
 	MoveRow(list)
+	F.Call(Kit.ScrollBar, list.ScrollBar)
 	DressHeaders()
+	F.Call(DressQuestRows)
 	DressQuestTabs(QuestMapFrame)
 	return true
 end

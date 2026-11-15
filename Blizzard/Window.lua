@@ -32,6 +32,7 @@
 		Kit.FollowShown(region, fn)     fn(shown) after each Show / Hide / SetShown of a game texture
 		Kit.ModelBackdrop(scene, fade, hold)   our backdrop under a 3D model (the game's picture faded)
 		Kit.ModelControls(control)      a model's zoom / rotate / reset buttons in our boxes and glyphs
+		Kit.QuestBadge(button, size)    a quest button (POIButtonTemplate) as our map's quest pin
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
 		Kit.RowHover(owner, fill)       a row's hover: a soft gold wash and a gold rim over our row box
 		Kit.CoverRect(button, area, out)   a button's click area grown over a whole row (hit rect insets)
@@ -1229,6 +1230,91 @@ function Kit.ModelControls(control)
 			parts[button] = fill
 		end
 	end
+end
+
+
+--[[ Quest buttons (POIButtonTemplate: the tracker's, the quest log's): our map's quest pins ]]--
+
+local PINS = F.media .. "Map\\Media\\Pins\\"
+local badges = setmetatable({}, {__mode = "k"}) -- a quest button -> {icon, ours, waiting}
+
+-- our badge for the button's style (and its selected look), or nil: another style (a world
+-- quest, a disabled quest) keeps the game's art
+local function BadgeFiles(button)
+	local util = _G.POIButtonUtil
+	local styles = type(util) == "table" and util.Style
+	if not (styles and type(button.GetStyle) == "function") then return end
+	local style = button:GetStyle()
+	if style == styles.QuestInProgress then
+		return PINS .. "quest_poi_progress", PINS .. "quest_poi_progress_selected"
+	elseif style == styles.QuestComplete then
+		return PINS .. "quest_poi_complete", PINS .. "quest_poi_complete_selected"
+	end
+end
+
+-- The game's art of a quest button (all set again by its style, none of it vertex coloured; its
+-- own alpha the game sets: the vertex alpha holds).
+local function BadgeArt(button, shown)
+	local alpha = shown and 1 or 0
+	for _, region in ipairs({button.NormalTexture, button.PushedTexture, button.HighlightTexture, button.Glow}) do
+		if IsFrame(region) and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, alpha) end
+	end
+	if IsFrame(button.Display) then button.Display:SetAlpha(alpha) end
+end
+
+-- A quest button new to its list may play the game's AddAnim (a scale 1 -> 1.2 -> 1 and an
+-- alpha 0 -> 1, 0.3 s): a texture made while that scale plays is drawn with a wrong transform
+-- (huge, then shrinking into place). Ours made then stays out of sight until it ends.
+local function AfterAddAnim(refs)
+	if not refs.waiting then return end
+	refs.waiting = false
+	refs.icon:SetAlpha(1)
+end
+
+local function HideDuringAdd(button, refs)
+	local anim = button.AddAnim
+	if not (type(anim) == "table" and type(anim.IsPlaying) == "function" and anim:IsPlaying()) then return end
+	refs.waiting = true
+	refs.icon:SetAlpha(0)
+	if not refs.animHooked then
+		refs.animHooked = true
+		anim:HookScript("OnFinished", function() F.Call(AfterAddAnim, refs) end)
+		anim:HookScript("OnStop", function() F.Call(AfterAddAnim, refs) end)
+	end
+end
+
+-- A quest button (pooled: its style and selection change) painted as our map's quest pin: our
+-- badge (size across, centred), the game's art hidden; another style gets the game's art back.
+-- Call it again after the game sets the style or the selection. Returns true when ours shows.
+function Kit.QuestBadge(button, size)
+	if not IsFrame(button) then return false end
+	local refs = badges[button]
+	local fresh = not refs
+	if not refs then
+		local icon = button:CreateTexture(nil, "OVERLAY", nil, 7)
+		if icon.SetSnapToPixelGrid then
+			icon:SetSnapToPixelGrid(false)
+			icon:SetTexelSnappingBias(0)
+		end
+		icon:SetPoint("CENTER")
+		refs = {icon = icon}
+		badges[button] = refs
+	end
+	refs.icon:SetSize(size, size)
+	local file, selectedFile = BadgeFiles(button)
+	if not file then
+		if refs.ours then BadgeArt(button, true) end
+		refs.ours = false
+		refs.icon:Hide()
+		return false
+	end
+	refs.ours = true
+	BadgeArt(button, false)
+	local selected = type(button.IsSelected) == "function" and button:IsSelected()
+	refs.icon:SetTexture(selected and selectedFile or file)
+	refs.icon:Show()
+	if fresh then HideDuringAdd(button, refs) end
+	return true
 end
 
 

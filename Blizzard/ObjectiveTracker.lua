@@ -62,7 +62,6 @@ F.AddStrings({
 	OPT_SKIN_TRACKER_TIP = "A lista de missões ao lado da tela: títulos de seção em dourado com um filete fino e nossos botões + / -, títulos e objetivos nas fontes do tema (objetivos concluídos em verde), os botões das missões como os marcadores de missão do mapa e os itens de missão na nossa caixa. O fundo segue a opacidade do rastreador no Modo de Edição.",
 })
 
-local PINS = F.media .. "Map\\Media\\Pins\\"
 local POI_SIZE = 20 -- our badge on a quest button (the button is 20 x 20)
 local HOVER_LEFT, HOVER_PAD = 30, 3 -- the hover band past a block: left over its quest button
 local GLYPH, TOGGLE_BOX = 10, 16 -- the headers' + / -
@@ -91,14 +90,6 @@ local function IsFrame(value)
 	return F.SkinKit.IsFrame(value)
 end
 
-local function NoSnap(texture)
-	if texture.SetSnapToPixelGrid then
-		texture:SetSnapToPixelGrid(false)
-		texture:SetTexelSnappingBias(0)
-	end
-	return texture
-end
-
 -- Text in one of our fonts at the game's size (the game measured it in its own), with a thin
 -- outline and a soft shadow: it floats over the world, often with no background.
 local function Font(text, font)
@@ -112,10 +103,6 @@ end
 -- a texture's own alpha may be set by the game or an animation: its vertex alpha holds
 local function Hide(region)
 	if IsFrame(region) and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 0) end
-end
-
-local function Unhide(region)
-	if IsFrame(region) and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 1) end
 end
 
 
@@ -223,52 +210,7 @@ local function HoverBand(block, button)
 end
 
 
---[[ Quest buttons: our map's quest pins ]]--
-
-local function PoiIcon(button)
-	local util = _G.POIButtonUtil
-	local styles = type(util) == "table" and util.Style
-	if not (styles and type(button.GetStyle) == "function") then return end
-	local style = button:GetStyle()
-	if style == styles.QuestInProgress then
-		return PINS .. "quest_poi_progress", PINS .. "quest_poi_progress_selected"
-	elseif style == styles.QuestComplete then
-		return PINS .. "quest_poi_complete", PINS .. "quest_poi_complete_selected"
-	end
-end
-
--- The game's art of a quest button (all set again by its style, none of it vertex coloured).
-local function PoiArt(button, shown)
-	local swap = shown and Unhide or Hide
-	swap(button.NormalTexture)
-	swap(button.PushedTexture)
-	swap(button.HighlightTexture)
-	swap(button.Glow)
-	if IsFrame(button.Display) then button.Display:SetAlpha(shown and 1 or 0) end
-end
-
--- A quest button new to the tracker plays the game's AddAnim (ObjectiveTrackerPOIButtonTemplate:
--- its scale 1 -> 1.2 -> 1 and its alpha 0 -> 1, 0.3 s) as its block is laid out, before
--- EndLayout dresses it: textures made while that scale plays were drawn with a wrong transform
--- (huge, then shrinking into place). Ours just made then stay out of sight until it ends
--- (HookScript on the game's animation group: OnFinished, OnStop).
-local function AfterAddAnim(refs)
-	if not refs.waiting then return end
-	refs.waiting = false
-	refs.icon:SetAlpha(1)
-end
-
-local function HideDuringAdd(button, refs)
-	local anim = button.AddAnim
-	if not (type(anim) == "table" and type(anim.IsPlaying) == "function" and anim:IsPlaying()) then return end
-	refs.waiting = true
-	refs.icon:SetAlpha(0)
-	if not refs.animHooked then
-		refs.animHooked = true
-		anim:HookScript("OnFinished", function() F.Call(AfterAddAnim, refs) end)
-		anim:HookScript("OnStop", function() F.Call(AfterAddAnim, refs) end)
-	end
-end
+--[[ Quest buttons: our map's quest pins (Kit.QuestBadge) ]]--
 
 -- The quest button (pooled: it goes from block to block): our badge, the block's hover band on
 -- its own HIGHLIGHT layer (the mouse on the badge lights the quest as on its title; no ring
@@ -277,12 +219,8 @@ end
 local function PaintPoi(button, block)
 	if not IsFrame(button) then return end
 	local refs = parts[button]
-	local fresh = not refs
 	if not refs then
 		refs = {}
-		refs.icon = NoSnap(button:CreateTexture(nil, "OVERLAY", nil, 7))
-		refs.icon:SetSize(POI_SIZE, POI_SIZE)
-		refs.icon:SetPoint("CENTER")
 		parts[button] = refs
 	end
 	if IsFrame(block) then
@@ -297,20 +235,7 @@ local function PaintPoi(button, block)
 			button:SetFrameLevel(title:GetFrameLevel() + 1)
 		end
 	end
-	local icon, selectedIcon = PoiIcon(button)
-	if not icon then
-		-- another style (a world quest, a disabled quest): the game's art
-		if refs.ours then PoiArt(button, true) end
-		refs.ours = false
-		refs.icon:Hide()
-		return
-	end
-	refs.ours = true
-	PoiArt(button, false)
-	local selected = type(button.IsSelected) == "function" and button:IsSelected()
-	refs.icon:SetTexture(selected and selectedIcon or icon)
-	refs.icon:Show()
-	if fresh then HideDuringAdd(button, refs) end
+	F.SkinKit.QuestBadge(button, POI_SIZE)
 end
 
 

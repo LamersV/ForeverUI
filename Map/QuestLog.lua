@@ -15,8 +15,8 @@
 	    parchment, as inks darkened from the theme's tokens
 
 	  * selection: one selected quest, the game's own, the super-tracked one (C_SuperTrack).
-	    The list marks it with its icon's selected look; here also with the glow the list
-	    shows under the mouse, kept on. Selected from the map (a quest pin, OwnMap.lua, or the
+	    The list marks it with its icon's selected look; here also with a cyan band and
+	    edge over the whole quest. Selected from the map (a quest pin, OwnMap.lua, or the
 	    game's own) it is brought into view in the list: its header opened, scrolled to (out
 	    of combat only: the scroll runs the list's scroll bar code from ours). Its area is
 	    drawn stronger on our map (QuestAreas.lua)
@@ -314,25 +314,31 @@ end
 
 --[[ List: ready quests and objectives done ]]--
 
--- The glow the list shows under the mouse (its title button's HighlightTexture), kept on the
--- selected quest; the theme's gold where the client has no such art.
-local SELECTED_ATLAS = "questlog-quest-glow-yellow"
+-- The selected quest: a cyan wash over the whole quest fading to the right and a cyan edge (the
+-- selection's colour; the hover band, Blizzard/WorldMap.lua's, is gold).
+local SELECTED_ALPHA, SELECTED_EDGE = 0.16, 0.9
 
 local function Mark(button)
 	local mark = marks[button]
 	if mark then return mark end
 	mark = {}
-	mark.selected = button:CreateTexture(nil, "BORDER", nil, -1)
-	if ns.HasAtlas(SELECTED_ATLAS) and button.Text then
-		mark.selected:SetAtlas(SELECTED_ATLAS, true)
-		mark.selected:SetPoint("TOP", button.Text, "TOP", 0, 4)
-		mark.selected:SetPoint("BOTTOM", button.Text, "BOTTOM", 0, -4)
+	local r, g, b = T.RGBA("accent")
+	mark.selected = button:CreateTexture(nil, "BACKGROUND", nil, 3)
+	mark.selected:SetColorTexture(1, 1, 1, 1)
+	if mark.selected.SetGradient and CreateColor then
+		mark.selected:SetGradient("HORIZONTAL", CreateColor(r, g, b, SELECTED_ALPHA), CreateColor(r, g, b, 0))
 	else
-		mark.selected:SetColorTexture(T.RGBA("gold", 0.14))
-		mark.selected:SetPoint("TOPLEFT", 2, -2)
-		mark.selected:SetPoint("BOTTOMRIGHT", -2, 2)
+		mark.selected:SetColorTexture(r, g, b, SELECTED_ALPHA / 2)
 	end
+	mark.selected:SetPoint("TOPLEFT", 2, -2)
+	mark.selected:SetPoint("BOTTOMRIGHT", -2, 2)
 	mark.selected:Hide()
+	mark.selectedEdge = button:CreateTexture(nil, "ARTWORK", nil, 3)
+	mark.selectedEdge:SetColorTexture(r, g, b, SELECTED_EDGE)
+	mark.selectedEdge:SetWidth(2)
+	mark.selectedEdge:SetPoint("TOPLEFT", 2, -2)
+	mark.selectedEdge:SetPoint("BOTTOMLEFT", 2, 2)
+	mark.selectedEdge:Hide()
 	mark.band = button:CreateTexture(nil, "BACKGROUND")
 	mark.band:SetColorTexture(T.RGBA(READY, 0.1))
 	mark.band:SetPoint("TOPLEFT", 2, -2)
@@ -352,6 +358,7 @@ end
 
 local function HideMark(mark)
 	mark.selected:Hide()
+	mark.selectedEdge:Hide()
 	mark.band:Hide()
 	mark.edge:Hide()
 	mark.count:Hide()
@@ -381,6 +388,7 @@ local function UpdateList()
 		if mark then
 			HideMark(mark)
 			mark.selected:SetShown(isSelected)
+			mark.selectedEdge:SetShown(isSelected)
 			if On() and type(questID) == "number" and type(index) == "number" then
 				if C_QuestLog.IsComplete(questID) then
 					mark.band:Show()
