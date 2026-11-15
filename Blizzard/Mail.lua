@@ -4,7 +4,7 @@
 	Two windows like ours (Blizzard/Window.lua): the mailbox and the open letter, each a dark
 	body, thin gold rim, a line under the title, our close button; the game's portrait as a
 	medallion in the top left corner (our dark disc and gold ring, the picture made smaller);
-	the bottom tabs as boxes (Kit.TabBox: cyan when selected). Inbox: each of the 7 letters in a
+	the tabs as side bookmarks with an icon (Kit.SideTabBox: cyan when selected; moved). Inbox: each of the 7 letters in a
 	dark row box (cyan when it is the open one, gold rim with the mouse on its item button,
 	the only part of the row that takes clicks), its item in our box with the rim in the item's
 	quality colour; the page arrows in square boxes with our chevrons, "Open all" in our button
@@ -87,9 +87,11 @@ local ROW_GAP = 1 -- a letter's box: 1 in from its row's top and bottom (the row
 local SQUARE = 24 -- our box on the page arrows (32 x 32)
 local PAGE = 4 -- the letter's page: past the scroll frame's edges
 local RADIO = 14 -- our round box under a radio (16 x 16)
--- the bottom tabs: a box TAB_INSET in from each side (the second tab overlaps the first by 8:
--- a 4 px gap), TAB_H high, its centre TAB_Y from the tab's (the text sits at 2 or -3)
-local TAB_INSET, TAB_H, TAB_Y = 6, 24, -1
+-- the tabs as side bookmarks (as the character window's): the first TAB_TOP under the window's
+-- top right corner, each TAB_GAP under the one above, our icon in each (TAB_ICONS: the game's
+-- letter icons until our painted ones), the name in a tooltip
+local TAB_TOP, TAB_GAP = -36, 2
+local TAB_ICONS = {"Interface\\Icons\\INV_Letter_15", "Interface\\Icons\\INV_Scroll_03"}
 -- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
 -- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
 -- circle mask is 4 px narrower and sits MASK_SHIFT px above its centre: TOPLEFT 2, 0 /
@@ -262,24 +264,64 @@ local function PaintTabs()
 	end)
 end
 
--- One row of separate boxes (Kit.TabBox, as wide as the tab less TAB_INSET on each side); the
--- game's text stays.
+-- The tabs (bottom left in the game, XML anchors only) as a column of bookmarks on the window's
+-- right edge, each as wide as its bookmark (PanelTemplates_TabResize sets the width again on
+-- show: followed). Out of combat; a plain Button, never protected.
+local function PlaceTabs()
+	if InCombatLockdown() then return end
+	local above
+	EachTab(function(tab)
+		if tab:IsProtected() then return end
+		tab:ClearAllPoints()
+		if above then
+			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -TAB_GAP)
+		else
+			tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, TAB_TOP)
+		end
+		tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
+		above = tab
+	end)
+end
+
+local function TabTooltip(tab)
+	local text = tab.Text and tab.Text:GetText()
+	if type(text) ~= "string" or text == "" then return end
+	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+	GameTooltip:SetText(text)
+	GameTooltip:Show()
+end
+
+-- A side bookmark (Kit.SideTabBox: cyan when selected) with our icon; the tab's art and its
+-- name out of sight (the name shows in the tooltip).
 local function DressTab(tab)
 	if parts[tab] then return end
 	FadeRegions(tab) -- the tab art, its active art and its highlight
-	local box = Kit.TabBox(tab)
-	box.fill:ClearAllPoints()
-	box.fill:SetPoint("LEFT", tab, "LEFT", TAB_INSET, TAB_Y)
-	box.fill:SetPoint("RIGHT", tab, "RIGHT", -TAB_INSET, TAB_Y)
-	box.fill:SetHeight(TAB_H)
+	Fade(tab.Text)
+	local box = Kit.SideTabBox(tab, 0, true)
+	local file = TAB_ICONS[tab:GetID()]
+	if file and box.icon then
+		box.icon:SetTexture(file)
+		box.icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	end
 	parts[tab] = box
+	-- (the selected tab is disabled: motion scripts only while enabled, as the game's own)
+	tab:HookScript("OnEnter", TabTooltip)
+	tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 local function DressTabs()
 	EachTab(function(tab) F.Call(DressTab, tab) end)
+	PlaceTabs()
 	PaintTabs()
 	if type(_G.MailFrameTab_OnClick) == "function" then
 		hooksecurefunc("MailFrameTab_OnClick", function() F.Call(PaintTabs) end)
+	end
+	if type(_G.PanelTemplates_TabResize) == "function" then
+		hooksecurefunc("PanelTemplates_TabResize", function(tab)
+			if parts[tab] and type(tab.GetName) == "function" and (tab:GetName() or ""):find("^MailFrameTab") then
+				F.Call(PlaceTabs)
+			end
+		end)
 	end
 end
 
