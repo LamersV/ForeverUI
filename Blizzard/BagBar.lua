@@ -5,12 +5,13 @@
 	painted icon, with what the bags hold at a glance and a key ring button of ours beside it.
 	Blizzard/HudBars.lua still gives the buttons their box; this file adds on top of it.
 
-	  * one bag: the game's own way to fold its bag bar, the console variable expandBagBar
-	    (MainMenuBarBagManager follows EXPAND_BAG_BAR_CHANGED; BagsBar lays itself out again
-	    through "MainMenuBarManager.OnExpandChanged"). On: "0", off: "1", set out of combat.
-	    Its arrow (BagBarExpandToggle) is held at alpha 0 while on. While the bar opens by
-	    itself (an item on the cursor: MainMenuBarBagManager's expandBarAuto) our key ring
-	    steps aside and the game's shows again, so the bag slots can take the item
+	  * one bag: the game's console variable expandBagBar is set ("0" on, "1" off, out of
+	    combat), but Camelot's bar has no expand toggle (BagsBar hideExpandToggle) and its
+	    slots stayed, and the reagent bag never folds anyway. So the slots (CharacterBag0..3Slot,
+	    CharacterReagentBag0Slot) are held at alpha 0 with the mouse off while folded; with an
+	    item on the cursor (CURSOR_CHANGED) they come back, so a bag can be dropped on its
+	    slot, our key ring steps aside and the game's shows again. The arrow
+	    (BagBarExpandToggle) is held at alpha 0 while on
 	  * our icon (Media/Bags/bag_backpack) on a frame of ours over MainMenuBarBackpackButton;
 	    the game's icon is held at alpha 0
 	  * a thin gauge along the icon's bottom: used / total slots of the normal bags (the
@@ -40,8 +41,8 @@
 	Taint: our textures and frames are made on the backpack but kept in locals (no field is
 	written on the game's frames); hooks are hooksecurefunc / HookScript only (BagsBar.Layout,
 	the backpack's OnEnterInternal, OnMouseDown and OnClick, the SetAlpha of the regions held
-	hidden); the game's art only gets alpha; nothing of the game's is shown, hidden, moved or
-	sized. The console variable is set out of combat.
+	hidden); the game's art only gets alpha (and the folded bag slots, plain ItemButtons, never protected,
+	the mouse off); nothing of the game's is shown, hidden, moved or sized. The console variable is set out of combat.
 --]]
 
 local _, F = ...
@@ -233,7 +234,18 @@ local function GameIcon()
 end
 
 -- the regions held while on (the backpack's icon, its free slots, the arrow) and while folded
--- (the game's key ring)
+-- (the game's key ring, the bag slots)
+local SLOT_NAMES = {"CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
+	"CharacterReagentBag0Slot"}
+
+local function FoldedSlots()
+	local slots = {}
+	for _, name in ipairs(SLOT_NAMES) do
+		if Kit.IsFrame(_G[name]) then slots[#slots + 1] = _G[name] end
+	end
+	return slots
+end
+
 local function HeldRegions()
 	local always = {}
 	for _, region in pairs({GameIcon(), backpack.FreeSlots, _G.BagBarExpandToggle}) do
@@ -245,10 +257,9 @@ end
 
 --[[ Our pieces ]]--
 
+-- the slots come back while an item is on the cursor (to take a bag)
 local function BarExpanded()
-	local manager = _G.MainMenuBarBagManager
-	if type(manager) ~= "table" or type(manager.ShouldBarExpand) ~= "function" then return false end
-	return manager:ShouldBarExpand() and true or false
+	return CursorHasItem() and true or false
 end
 
 local function PaintGauge()
@@ -318,6 +329,10 @@ local function ApplyState()
 		if Kit.IsFrame(region) then region:SetAlpha(held and 0 or 1) end
 	end
 	if Kit.IsFrame(folded) then folded:SetAlpha(collapsedHeld and 0 or 1) end
+	for _, slot in ipairs(FoldedSlots()) do
+		slot:SetAlpha(collapsedHeld and 0 or 1)
+		if not slot:IsProtected() then slot:EnableMouse(not collapsedHeld) end
+	end
 	fx:SetShown(on)
 	keyring:SetShown(on and not expanded)
 	if on then PlaceKeyring() end
@@ -565,6 +580,8 @@ local function Build()
 	local always, folded = HeldRegions()
 	for _, region in ipairs(always) do Follow(region, HoldWhileOn) end
 	Follow(folded, HoldWhileFolded)
+	for _, slot in ipairs(FoldedSlots()) do Follow(slot, HoldWhileFolded) end
+	F:RegisterEvent("CURSOR_CHANGED", function() if on then ApplyState() end end)
 
 	-- the bar opening or folding (the setting, an item on the cursor), Edit Mode
 	if EventRegistry and EventRegistry.RegisterCallback then
