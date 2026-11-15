@@ -151,11 +151,11 @@ local function AddMarkers(button)
 	markers.frame:SetVertexColor(T.RGBA("title"))
 	markers.frame:SetAllPoints()
 
-	-- starts a quest: the quest giver "!" in the corner
+	-- starts a quest: our gold "!" (a quest to take, as on the map) in the corner
 	markers.bang = button:CreateTexture(nil, "OVERLAY", nil, 3)
 	markers.bang:SetSize(18, 18)
 	markers.bang:SetPoint("TOPLEFT", -3, 3)
-	SetArt(markers.bang, "QuestNormal", "Interface\\GossipFrame\\AvailableQuestIcon")
+	markers.bang:SetTexture(F.media .. "Map\\Media\\Pins\\quest_available")
 
 	-- junk: darker icon and a gold coin in the corner
 	markers.shade = button:CreateTexture(nil, "ARTWORK", nil, 1)
