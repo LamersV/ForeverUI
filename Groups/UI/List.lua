@@ -118,7 +118,7 @@ local function LayOutName(row, isSolo, member, relation)
 	row.NewPlayerFriendlyIcon:SetPoint("LEFT", row.ClassIcon, "RIGHT", 2, 0)
 	local classIcon = member and ns.ClassIcon(member.classFilename)
 	local level = member and member.level
-	if not classIcon or level == nil then
+	if not classIcon or not level then -- (a test, not a comparison: allowed on a secret number)
 		row.ClassIcon:Hide()
 		row.Level:Hide()
 	else
@@ -230,7 +230,7 @@ local function ShowRowTooltip(row)
 		LFGBrowseSearchEntryTooltip_UpdateAndShow(LFGBrowseSearchEntryTooltip, row.resultID)
 		LFGBrowseSearchEntryTooltip:ClearAllPoints()
 		LFGBrowseSearchEntryTooltip:SetPoint("TOPLEFT", row, "TOPRIGHT", 8, 38)
-	elseif info.leaderName ~= nil then
+	elseif info.leaderName then -- (may be secret: a test, not a comparison)
 		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 		GameTooltip:SetText(info.leaderName)
 		GameTooltip:Show()

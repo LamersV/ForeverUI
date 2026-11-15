@@ -391,7 +391,7 @@ function Data:NewRelationLookup()
 		end
 	end
 	return function(name)
-		if name == nil or not canaccess(name) then return nil end
+		if not canaccess(name) or name == nil then return nil end
 		if guild and C_GuildInfo.MemberExistsByName(name) then return Data.RELATION_GUILD end
 		if legacy and C_FriendList.GetFriendInfo(name) then return Data.RELATION_FRIEND end
 		if bnet[name] or bnet[Ambiguate(name, "short")] then return Data.RELATION_FRIEND end
@@ -399,7 +399,7 @@ function Data:NewRelationLookup()
 end
 
 function Data:RelationByGUID(guid)
-	if guid == nil or not canaccess(guid) then return nil end
+	if not canaccess(guid) or guid == nil then return nil end
 	if ns.db.markGuild and IsInGuild() and IsGuildMember and IsGuildMember(guid) then
 		return self.RELATION_GUILD
 	end

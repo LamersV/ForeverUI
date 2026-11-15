@@ -26,12 +26,7 @@ ns.icon = F.media .. "Groups\\Media\\icon"
 local canaccessvalue = canaccessvalue or function() return true end
 ns.canaccess = canaccessvalue
 
-function ns.Readable(value, fallback)
-	if value == nil or not canaccessvalue(value) then
-		return fallback
-	end
-	return value
-end
+ns.Readable = F.Readable
 
 
 --[[ Saved settings ]]--

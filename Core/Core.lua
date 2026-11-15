@@ -38,9 +38,10 @@ local canaccessvalue = canaccessvalue or function() return true end
 
 F.IsSecret = issecretvalue
 
--- value when it can be read, else fallback.
+-- value when it can be read, else fallback. (access is asked first: comparing a secret value,
+-- even with nil, is not allowed to addon code)
 function F.Readable(value, fallback)
-	if value == nil or not canaccessvalue(value) then
+	if not canaccessvalue(value) or value == nil then
 		return fallback
 	end
 	return value
@@ -261,13 +262,17 @@ do
 end
 
 -- F:After(key, func, delay): func after delay seconds; asking again with the same key
--- restarts the wait. One frame checks the deadlines and is shown only while something waits.
+-- restarts the wait. One frame checks the deadlines and is shown only while something waits;
+-- until the earliest deadline it only compares one number (a 30 s wait that sets itself again
+-- keeps the frame shown the whole session).
 do
 	local due, funcs, ready = {}, {}, {}
+	local nextDue = math.huge
 	local frame = CreateFrame("Frame")
 	frame:Hide()
 	frame:SetScript("OnUpdate", function(self)
 		local now = GetTime()
+		if now < nextDue then return end
 		local count = 0
 		for key, time in pairs(due) do
 			if now >= time then
@@ -278,18 +283,28 @@ do
 		for i = 1, count do
 			local key = ready[i]
 			ready[i] = nil
-			local func = funcs[key]
-			due[key], funcs[key] = nil, nil
-			Call(func)
+			-- (an earlier call of this batch may have cancelled this key or set it again for later)
+			local time = due[key]
+			if time and now >= time then
+				local func = funcs[key]
+				due[key], funcs[key] = nil, nil
+				Call(func)
+			end
 		end
-		if next(due) == nil then
+		nextDue = math.huge
+		for _, time in pairs(due) do
+			if time < nextDue then nextDue = time end
+		end
+		if nextDue == math.huge then
 			self:Hide()
 		end
 	end)
 
 	function F:After(key, func, delay)
-		due[key] = GetTime() + (delay or 0)
+		local time = GetTime() + (delay or 0)
+		due[key] = time
 		funcs[key] = func
+		if time < nextDue then nextDue = time end
 		frame:Show()
 	end
 

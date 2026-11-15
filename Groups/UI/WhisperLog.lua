@@ -100,7 +100,7 @@ local function BuildRow(row)
 	end)
 	row:SetScript("OnEnter", function(self)
 		Skin.SetState(self, "hover")
-		if not self.entry or self.entry.text == nil then return end
+		if not self.entry or not self.entry.text then return end -- (may be secret: a test, not a comparison)
 		local r, g, b = T.RGBA("text")
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(self.entry.text, r, g, b, 1, true)
