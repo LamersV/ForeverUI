@@ -3,10 +3,10 @@
 	Blizzard/Core.lua for the rules)
 
 	Calm and readable over the world: the headers as our section headings (gold text in the
-	heading font, a thin gold line, our + / - for collapsing instead of the red button), quest
-	titles in our body font (the difficulty colours stay the game's), objectives in the body
-	font muted (finished ones in our success colour), the quest buttons as our map's quest pins
-	(Map/Media/Pins), the quest item buttons in our box and a soft band behind a quest under the
+	heading font, a thin gold rule across, our + / - for collapsing instead of the red
+	button), quest titles in our body font (the difficulty colours stay the game's),
+	objectives in the body font muted (finished ones in our success colour), the quest
+	buttons as our map's quest pins (Map/Media/Pins), the quest item buttons in our box and a soft band behind a quest under the
 	mouse. The game's background (its Edit Mode opacity, 0 by default) becomes our dark box.
 
 	What the game does with it (Blizzard_ObjectiveTracker, read from this client; its only
@@ -23,10 +23,12 @@
 	    edge buttons come from frame pools (ObjectiveTrackerManager:AcquireFrame) and are
 	    reused for other quests: they are dressed the first time they are seen, after EndLayout
 	  * a block (ObjectiveTrackerBlockTemplate): HeaderText (the title, coloured by difficulty
-	    in UpdateHighlight), HeaderButton over it (the mouse), usedLines; a quest block also has
-	    poiButton (POIButtonTemplate from the tracker's own pool: NormalTexture, PushedTexture
-	    whose alpha UpdateButtonAlpha sets, HighlightTexture, Glow and the Display frame, set
-	    by SetStyle / UpdateButtonStyle)
+	    in UpdateHighlight), HeaderButton over it (the mouse: OnEnter / OnLeave / OnClick to the
+	    block's OnHeader* and the module's OnBlockHeader*; nothing else in the block or its
+	    lines takes the mouse, but a progress bar's Bar for its tooltip), usedLines; a quest
+	    block also has poiButton (POIButtonTemplate from the tracker's own pool:
+	    NormalTexture, PushedTexture whose alpha UpdateButtonAlpha sets, HighlightTexture, Glow
+	    and the Display frame, set by SetStyle / UpdateButtonStyle)
 	  * a line (ObjectiveTrackerLineTemplate / ObjectiveTrackerAnimLineTemplate): Dash, Text
 	    (its colour set by SetStringText only when its colorStyle changes, and by the block's
 	    UpdateHighlight), Icon (the check of a finished objective)
@@ -39,7 +41,9 @@
 	Taint: only looks. Our textures are made on the game's frames but kept in a weak table;
 	fonts, colours and alphas are set on the game's regions; hooks are hooksecurefunc only
 	(each module's EndLayout, each header's SetCollapsed, each block's UpdateHighlight); a
-	protected button met in combat waits for the next layout.
+	protected button met in combat waits for the next layout. One anchor more: each block's
+	HeaderButton is stretched down over the objectives (out of combat), so the whole quest
+	takes the hover and the clicks through the game's own scripts; none is called from here.
 --]]
 
 local _, F = ...
@@ -58,6 +62,7 @@ local POI_SIZE = 20 -- our pin on a quest button (the button is 20 x 20)
 local RING_SIZE = 1.5 -- the selection ring, times the pin (as on the map)
 local HOVER_LEFT, HOVER_PAD = 30, 3 -- the hover band past a block: left over its quest button
 local GLYPH, TOGGLE_BOX = 10, 16 -- the headers' + / -
+local RULE_LIFT_TRACKER, RULE_LIFT_MODULE = 5, 2 -- the headers' rule over their bottom (32 / 26 high)
 local FIND_BOX = 20 -- the find group button's box
 
 -- The modules of ObjectiveTrackerManager:Init (those this client has).
@@ -101,16 +106,6 @@ local function Unhide(region)
 	if IsFrame(region) and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 1) end
 end
 
--- A line fading out to the right, in token.
-local function FadingLine(owner, token, layer)
-	local line = owner:CreateTexture(nil, layer or "BORDER")
-	line:SetColorTexture(1, 1, 1, 1)
-	line:SetHeight(1)
-	local r, g, b, a = T.RGBA(token)
-	line:SetGradient("HORIZONTAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0))
-	return line
-end
-
 
 --[[ Headers: the tracker's ("Todos os objetivos") and each module's ("Missões") ]]--
 
@@ -132,7 +127,8 @@ local function PaintToggle(header, collapsed)
 	refs.minus:SetShown(not collapsed)
 end
 
-local function DressHeader(header)
+-- lift: the rule's height over the header's bottom edge (the text is centred in the header)
+local function DressHeader(header, lift)
 	if not IsFrame(header) or parts[header] then return end
 	local refs = {}
 	parts[header] = refs
@@ -141,14 +137,11 @@ local function DressHeader(header)
 	Hide(header.Glow)
 	if F.SkinKit.Font(header.Text, "Heading", "title") then F.SkinKit.Shadowed(header.Text) end
 
-	local line = FadingLine(header, "rim")
-	line:SetPoint("LEFT", header, "LEFT", 4, 0)
-	line:SetPoint("RIGHT", header, "RIGHT", 0, 0)
-	if IsFrame(header.Text) then
-		line:SetPoint("TOP", header.Text, "BOTTOM", 0, -3)
-	else
-		line:SetPoint("BOTTOM", header, "BOTTOM", 0, 3)
-	end
+	-- the rule: one pixel of gold across the whole header, at a fixed height over its bottom
+	-- edge (the first block always starts fromHeaderOffsetY under that edge)
+	local rule = T.Skin.Line(header, "rim", false, "BORDER")
+	rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, lift)
+	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, lift)
 
 	local button = header.MinimizeButton
 	if IsFrame(button) then
@@ -331,8 +324,8 @@ local function PaintBlock(block)
 	end
 end
 
--- A soft band behind the quest while the mouse is on its title (the title button's HIGHLIGHT
--- layer: the game shows it under the mouse, no script of ours).
+-- A soft band behind the quest while the mouse is on it (the title button's HIGHLIGHT layer,
+-- the button stretched over the block: the game shows it under the mouse, no script of ours).
 local function HoverBand(block, button)
 	local r, g, b = T.RGBA("gold")
 	local band = button:CreateTexture(nil, "HIGHLIGHT", nil, -8)
@@ -347,7 +340,28 @@ local function HoverBand(block, button)
 	edge:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT")
 end
 
+-- The title button over the whole quest: the game's own HeaderButton (its OnEnter / OnLeave /
+-- OnClick: highlight, party tooltip, open the quest / super-track, menu, untrack) is given the
+-- block's height, its width stays the title's (left of the quest item / find group buttons,
+-- right of the quest button). Only an anchor of an unprotected button: the game never moves it
+-- and nothing protected hangs on it, and its scripts still run from the click itself, so no
+-- handler of the game is ever called from here. Once per pooled block, out of combat (the
+-- block holds the protected item button; a block met in combat waits for the next layout).
+local stretched = setmetatable({}, {__mode = "k"})
+
+local function StretchHeaderButton(block)
+	if stretched[block] or InCombatLockdown() then return end
+	local button, title = block.HeaderButton, block.HeaderText
+	if not (IsFrame(button) and IsFrame(title)) or button:IsProtected() then return end
+	stretched[block] = true
+	button:ClearAllPoints()
+	button:SetPoint("TOPLEFT", title, "TOPLEFT")
+	button:SetPoint("TOPRIGHT", title, "TOPRIGHT")
+	button:SetPoint("BOTTOMLEFT", block, "BOTTOMLEFT")
+end
+
 local function DressBlock(block)
+	StretchHeaderButton(block)
 	if parts[block] then return end
 	parts[block] = true
 	Font(block.HeaderText, "Body")
@@ -384,12 +398,12 @@ local function Install()
 	local tracker = _G.ObjectiveTrackerFrame
 	if installed or not IsFrame(tracker) then return end
 	installed = true
-	DressHeader(tracker.Header)
+	DressHeader(tracker.Header, RULE_LIFT_TRACKER)
 	DressBackground(tracker)
 	for _, name in ipairs(MODULES) do
 		local module = _G[name]
 		if IsFrame(module) and type(module.EndLayout) == "function" then
-			DressHeader(module.Header)
+			DressHeader(module.Header, RULE_LIFT_MODULE)
 			hooksecurefunc(module, "EndLayout", function(self) F.Call(DressModule, self) end)
 			F.Call(DressModule, module)
 		end
