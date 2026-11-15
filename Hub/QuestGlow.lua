@@ -255,15 +255,6 @@ local function Breathe(beacon, region, low, high, seconds, grow)
 	end
 end
 
--- Up and down; the mark, its glow and the progress move together.
-local function Bob(beacon, region)
-	local group = AddGroup(beacon, region, "BOUNCE")
-	local move = group:CreateAnimation("Translation")
-	move:SetOffset(0, 5)
-	move:SetDuration(0.8)
-	move:SetSmoothing("IN_OUT")
-end
-
 -- A still light: its alpha at full intensity.
 local function Still(beacon, region, alpha)
 	beacon.stills[#beacon.stills + 1] = {region, alpha}
@@ -309,17 +300,16 @@ local function CreateBeacon()
 	Breathe(beacon, core, 0.45, 0.85, 0.75)
 
 	-- above the name: the quest mark (our badge, as on the icon look and the quest list) on a
-	-- glow, the progress, and the beam
+	-- glow, the progress, and the beam; the mark, its glow and the progress stay still (they
+	-- bobbed up and down, hard to read beside the plate)
 	local mark = beacon:CreateTexture(nil, "OVERLAY")
 	mark:SetSize(MARK_SIZE, MARK_SIZE)
 	mark:SetTexture(BADGE_ICON)
 	beacon.mark = mark
-	Bob(beacon, mark)
 
 	local halo = Light(beacon, "ARTWORK", 1, GLOW, 46, 46)
 	halo:SetPoint("CENTER", mark, "CENTER")
 	Still(beacon, halo, 0.7)
-	Bob(beacon, halo)
 
 	local beam = Light(beacon, "BACKGROUND", 1, GLOW, 24, 240)
 	beam:SetPoint("BOTTOM", mark, "CENTER")
@@ -330,7 +320,6 @@ local function CreateBeacon()
 	text:SetPoint("LEFT", mark, "RIGHT", 1, 0)
 	text:SetTextColor(1, 1, 1)
 	beacon.text = text
-	Bob(beacon, text)
 
 	beacon:SetScript("OnShow", PlayAll)
 	beacon:SetScript("OnHide", StopAll)
