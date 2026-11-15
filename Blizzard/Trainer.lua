@@ -351,10 +351,19 @@ local function Learnable()
 	return list, total, skipped
 end
 
+-- an amount in copper as gold / silver / copper with the coin icons (this client has no global
+-- GetCoinTextureString: its fallback showed the raw copper)
+local COIN_ICON = "|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"
 local function Coins(amount)
 	if amount <= 0 then return "" end
-	local text = _G.GetCoinTextureString and _G.GetCoinTextureString(amount)
-	return text or tostring(amount)
+	local gold = math.floor(amount / 10000)
+	local silver = math.floor(amount / 100) % 100
+	local copper = amount % 100
+	local out = {}
+	if gold > 0 then out[#out + 1] = gold .. COIN_ICON:format("Gold") end
+	if silver > 0 then out[#out + 1] = silver .. COIN_ICON:format("Silver") end
+	if copper > 0 then out[#out + 1] = copper .. COIN_ICON:format("Copper") end
+	return table.concat(out, " ")
 end
 
 -- The button's text (the total in coins after the name; the short name when it does not fit
