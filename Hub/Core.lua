@@ -147,8 +147,7 @@ end
 local function SafeCall(module, method)
 	local func = module[method]
 	if func then
-		-- (the handler runs where the error happened: its stack and locals are kept)
-		xpcall(func, geterrorhandler(), module)
+		F.Call(func, module) -- (reported where it happened: its stack and locals kept)
 	end
 end
 

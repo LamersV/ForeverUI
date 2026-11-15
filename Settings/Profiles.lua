@@ -143,11 +143,13 @@ local function Import()
 	UI.Confirm({title = L.IMPORT, text = L.IMPORT_TEXT, input = true, maxLetters = 0,
 		placeholder = L.IMPORT_PLACEHOLDER, accept = L.IMPORT_ACCEPT,
 		onAccept = function(code)
-			local values = Decode(code)
-			if not values then
+			local decoded = Decode(code)
+			if not decoded then
 				UI.Confirm({title = L.IMPORT, text = L.IMPORT_BAD, cancel = false})
 				return
 			end
+			-- (only known options with valid values are kept: a code is anyone's text)
+			local values, kept, dropped = S:CleanValues(decoded)
 			local base = L.IMPORTED_NAME:format(date("%d/%m %H:%M"))
 			local name, number = base, 1
 			while Saved()[name] do
@@ -155,7 +157,9 @@ local function Import()
 				name = ("%s (%d)"):format(base, number)
 			end
 			Store(name, values)
-			F:Print(L.IMPORT_DONE:format(name, Count(values)))
+			local message = L.IMPORT_DONE:format(name, kept)
+			if dropped > 0 then message = message .. " " .. L.PROFILE_SKIPPED:format(dropped) end
+			F:Print(message)
 		end})
 end
 

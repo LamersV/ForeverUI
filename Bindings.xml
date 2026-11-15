@@ -1,9 +1,9 @@
 <!-- Loaded by the client from the addon folder on its own; not listed in the TOC. -->
 <Bindings>
-	<Binding name="FOREVERUI_OPTIONS" category="BINDING_HEADER_FOREVERGROUPS">
+	<Binding name="FOREVERUI_OPTIONS" category="BINDING_HEADER_FOREVERUI">
 		ForeverUI_ToggleOptions()
 	</Binding>
-	<Binding name="FOREVERGROUPS_TOGGLE" category="BINDING_HEADER_FOREVERGROUPS">
+	<Binding name="FOREVERGROUPS_TOGGLE" category="BINDING_HEADER_FOREVERUI">
 		ForeverGroups_Toggle()
 	</Binding>
 </Bindings>

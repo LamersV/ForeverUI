@@ -83,8 +83,7 @@ function W.IconCheck(parent, icon, label, onClick, width)
 	else
 		check:SetWidth(check:GetWidth() + ICON + T.space.xs)
 	end
-	check.Text = text
-	check.SetChecked = function(self, value) self:SetValue(value, true) end
+	check.Text = text -- (SetChecked is silent: UI.Check's)
 	return check
 end
 

@@ -168,9 +168,7 @@ end
 function Widgets.CreateCheck(parent, label, get, set, tooltip)
 	local check = UI.Check(parent, {label = label, value = get(), tooltip = tooltip and {label, tooltip} or nil,
 		onChange = function(value) set(value and true or false) end})
-	check.Label = check.fuiLabel
-	-- (as the old CheckButton: setting the box does not run set())
-	check.SetChecked = function(self, value) self:SetValue(value, true) end
+	check.Label = check.fuiLabel -- (SetChecked does not run set(): silent, as the game's)
 	check:HookScript("OnShow", function(self) self:SetValue(get(), true) end)
 	check.Enable, check.Disable = Enable, Disable
 	return check

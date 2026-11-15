@@ -87,9 +87,16 @@ local function Build()
 			end
 		end
 	end)
-	overlay:SetScript("OnHide", function(self)
+	-- They come back on the next frame: Escape's CloseSpecialWindows walks that list while it hides
+	-- this dialog, and names put back during the walk were reached and closed by it too. (A
+	-- dialog opened again before then keeps them out.)
+	local function StepBack()
+		if overlay:IsShown() then return end
 		for _, name in ipairs(stepped) do tinsert(UISpecialFrames, name) end
 		wipe(stepped)
+	end
+	overlay:SetScript("OnHide", function(self)
+		F:NextFrame("dialog-escape", StepBack)
 		if self.opts then self:Finish(false) end
 	end)
 	return overlay

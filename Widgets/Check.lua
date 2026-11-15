@@ -69,7 +69,9 @@ function UI.Check(parent, opts)
 	end
 
 	check.SetValue, check.GetValue = CheckSetValue, function(self) return self.fuiChecked end
-	check.SetChecked, check.GetChecked = CheckSetValue, check.GetValue
+	-- (SetChecked is silent, as the game's CheckButton: no onChange; SetValue tells)
+	check.SetChecked = function(self, value) CheckSetValue(self, value, true) end
+	check.GetChecked = check.GetValue
 	check.SetLabel = SetLabel
 	check.fuiOnState = CheckOnState
 	check.fuiOnChange = opts.onChange

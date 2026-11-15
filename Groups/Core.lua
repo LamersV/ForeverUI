@@ -98,14 +98,8 @@ function ns.Whisper(name, text)
 	return true
 end
 
-function ns.ShowTooltip(owner, title, text, anchor)
-	GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
-	GameTooltip:SetText(title, 1, 1, 1, 1, true)
-	if text then
-		GameTooltip:AddLine(text, nil, nil, nil, true)
-	end
-	GameTooltip:Show()
-end
+-- (the shared tooltip: gold title, white wrapped body, as everywhere else in the window)
+ns.ShowTooltip = F.UI.ShowTooltip
 
 
 --[[
@@ -151,8 +145,7 @@ end
 --[[ Command and key binding ]]--
 
 -- The key binding keeps its old name (FOREVERGROUPS_TOGGLE in Bindings.xml), so a key the
--- player set for it still works.
-BINDING_HEADER_FOREVERGROUPS = "ForeverUI"
+-- player set for it still works; it sits under ForeverUI's header (Launcher/Launcher.lua).
 
 function ForeverGroups_Toggle()
 	ns:ToggleWindow()

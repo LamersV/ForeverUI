@@ -12,4 +12,5 @@ F.loadComplete = true
 
 F:RegisterEventOnce("PLAYER_LOGIN", function()
 	F:PublishSettings()
+	F.Call(F.Launcher.AfterLogin, F.Launcher)
 end)

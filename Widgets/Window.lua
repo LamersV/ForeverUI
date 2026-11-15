@@ -82,6 +82,9 @@ function UI.Window(opts)
 	window:SetToplevel(true)
 	window:SetClampedToScreen(true)
 	window:SetMovable(true)
+	-- (its place is ours, in store: the client keeps no layout of its own for it, which could
+	-- undo ResetPosition at the next login)
+	if window.SetDontSavePosition then window:SetDontSavePosition(true) end
 	window:EnableMouse(true) -- (clicks do not fall through to the world)
 	window:Hide()
 	Skin.Window(window)

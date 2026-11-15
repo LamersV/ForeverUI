@@ -25,6 +25,7 @@ local L = F.L
 local Launcher = {}
 F.Launcher = Launcher
 
+BINDING_HEADER_FOREVERUI = "ForeverUI" -- (Bindings.xml: every key binding of ForeverUI)
 BINDING_NAME_FOREVERUI_OPTIONS = L.BINDING_OPTIONS
 
 local buttons = {} -- key -> button (once created)
@@ -36,7 +37,7 @@ local ORDER = {"options", "groups", "errors"}
 
 local function ErrorsActive()
 	local hub = F.Hub
-	return hub and hub.Errors and hub.ErrorWindow and hub:IsModuleActive("errors") and hub.db.modules.errors ~= false
+	return hub and hub.Errors and hub.ErrorWindow and hub:IsModuleActive("errors") or false
 end
 
 local function ErrorCount()
@@ -231,9 +232,7 @@ local function Create(key)
 	button:SetScript("OnMouseUp", function() icon:SetVertexColor(1, 1, 1) end)
 
 	buttons[key] = button
-	Position(button)
-	-- again once every part has logged in: the Map part may make the minimap square
-	C_Timer.After(0, function() Position(button) end)
+	Position(button) -- (again once every part has logged in: Launcher:AfterLogin)
 	Launcher:Refresh()
 	return button
 end
@@ -298,6 +297,23 @@ end
 
 --[[ Start ]]--
 
+-- Once every part has logged in (Core/Finish.lua, the last PLAYER_LOGIN handler): the buttons
+-- placed again (the Map part may have made the minimap square) and the counts followed (the
+-- error catcher and the whisper log have started).
+function Launcher:AfterLogin()
+	for _, button in pairs(buttons) do Position(button) end
+	local hub, groups = F.Hub, F.Groups
+	if hub and hub.Errors and hub.Errors.IsActive and hub.Errors:IsActive() then
+		hub.Errors:RegisterListener(function() F:NextFrame("launcher-count", function() Launcher:Refresh() end) end)
+	end
+	if groups then
+		for _, message in ipairs({"WhisperReceived", "WhispersRead", "WhispersChanged"}) do
+			groups:On(message, function() Launcher:Refresh() end)
+		end
+	end
+	Launcher:Refresh()
+end
+
 -- db.minimap of the group finder or the Hub, made whole
 local function Saved(db, angle)
 	if type(db.minimap) ~= "table" then db.minimap = {} end
@@ -350,16 +366,6 @@ F:RegisterEventOnce("PLAYER_LOGIN", function()
 		if not specs[key].saved().hide then Create(key) end
 	end
 
-	-- the counts: a frame later, once the parts (loaded after this file) have started
-	C_Timer.After(0, function()
-		if hub.Errors and hub.Errors.IsActive and hub.Errors:IsActive() then
-			hub.Errors:RegisterListener(function() F:NextFrame("launcher-count", function() Launcher:Refresh() end) end)
-		end
-		for _, message in ipairs({"WhisperReceived", "WhispersRead", "WhispersChanged"}) do
-			groups:On(message, function() Launcher:Refresh() end)
-		end
-		Launcher:Refresh()
-	end)
 
 	F:RegisterCommand("minimap", function()
 		-- the three together: shown when any is hidden, else hidden

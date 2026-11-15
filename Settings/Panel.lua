@@ -34,6 +34,7 @@ local window, navHolder, nav, search, pageArea, title, desc, body, footer, reloa
 local HiddenSignature
 local resultsView
 local views = {} -- page key -> view
+local layouts = {} -- page key -> {signature -> a view built for that set of hidden rows}
 local current
 
 -- (the page's width as laid out; before that, what the constants make it)
@@ -426,10 +427,16 @@ function ShowPage(key)
 		if pageKey ~= current then view.holder:Hide() end
 	end
 	local view = views[current]
-	-- a page with rows that hide (the map's window and zoom) is drawn again when that changed
-	if view and view.signature ~= HiddenSignature(page) then
+	-- a page with rows that hide (the map's window and zoom) is laid out per set of hidden rows:
+	-- each built once and kept (frames are never freed), the one for the rows hidden now shown
+	local signature = HiddenSignature(page)
+	if view and view.signature ~= signature then
 		view.holder:Hide()
-		view = nil
+		local kept = layouts[current] or {}
+		layouts[current] = kept
+		kept[view.signature] = view
+		view = kept[signature]
+		views[current] = view
 	end
 	view = view or BuildView(page)
 	view.holder:Show()

@@ -486,6 +486,36 @@ local function IdsFor(known, domain, path)
 	return ids
 end
 
+-- Only what this version can apply of a profile's values (an imported code is saved this way):
+-- known options, each value checked against its kind and range, under its own domain. Returns
+-- the clean values, how many were kept and how many dropped.
+function S:CleanValues(values)
+	local _, known = self:AllValueRows()
+	local clean, kept, dropped = {}, 0, 0
+	for domain, list in pairs(type(values) == "table" and values or {}) do
+		if type(list) == "table" then
+			for path, value in pairs(list) do
+				local ids = type(domain) == "string" and type(path) == "string" and IdsFor(known, domain, path)
+				local valid = ids and Valid(known[ids[1]], value)
+				if valid ~= nil then
+					for _, id in ipairs(ids) do
+						local row = known[id]
+						local rowDomain = self:Domain(row)
+						clean[rowDomain] = clean[rowDomain] or {}
+						clean[rowDomain][row.path] = valid
+					end
+					kept = kept + 1
+				else
+					dropped = dropped + 1
+				end
+			end
+		else
+			dropped = dropped + 1
+		end
+	end
+	return clean, kept, dropped
+end
+
 --[[
 	Makes the options exactly what values say: every value row goes back to its default
 	unless values has it. Only rows of this version are written, each checked against its

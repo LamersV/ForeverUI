@@ -119,6 +119,8 @@ function UI.List(parent, opts)
 
 	local view = CreateScrollBoxListLinearView(0, 0, 0, 0, opts.spacing or 2)
 	view:SetElementExtent(opts.rowHeight or T.size.row)
+	-- (one click handler for every row, set when the row is built: it reads the row's data)
+	local onClick = opts.onClick and function(self, mouse) opts.onClick(self, self.fuiData, mouse) end
 	view:SetElementInitializer("Button", function(row, data)
 		if not row.fuiBuilt then
 			row.fuiBuilt = true
@@ -126,10 +128,10 @@ function UI.List(parent, opts)
 			row:SetScript("OnEnter", function(self) Skin.SetState(self, "hover") end)
 			row:SetScript("OnLeave", function(self) Skin.SetState(self, "normal") end)
 			row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+			row:SetScript("OnClick", onClick)
 			if opts.build then opts.build(row) end
 		end
 		row.fuiData = data
-		row:SetScript("OnClick", opts.onClick and function(self, mouse) opts.onClick(self, self.fuiData, mouse) end or nil)
 		if opts.update then opts.update(row, data) end
 	end)
 	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)

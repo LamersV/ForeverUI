@@ -16,7 +16,7 @@ ignore = {
 -- written by the addon (GetMinimapShape: the square minimap tells other addons its shape;
 -- seterrorhandler: the error catcher keeps other addons from replacing it)
 globals = {
-	"BINDING_HEADER_FOREVERGROUPS", "BINDING_NAME_FOREVERGROUPS_TOGGLE", "ForeverGroups_Toggle",
+	"BINDING_HEADER_FOREVERUI", "BINDING_NAME_FOREVERGROUPS_TOGGLE", "ForeverGroups_Toggle",
 	"ForeverUI_OnCompartmentClick", "ForeverUI_OnCompartmentEnter", "ForeverUI_OnCompartmentLeave",
 	"BINDING_NAME_FOREVERUI_OPTIONS", "ForeverUI_ToggleOptions",
 	"ForeverUICharDB", "ForeverUIDB", "GetMinimapShape", "seterrorhandler", "SLASH_FOREVERMAPWAY1",
