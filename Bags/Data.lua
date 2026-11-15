@@ -195,7 +195,19 @@ local function Encode(info)
 	return (info.quality or 1) .. ";" .. (info.stackCount or 1) .. ";" .. info.hyperlink
 end
 
--- Rereads a bag from the game and refreshes its saved snapshot.
+-- What a slot's button shows (Item:UpdateLive): a slot where none of it changed is not redrawn.
+local function SameInfo(a, b)
+	if a == nil or b == nil then return a == b end
+	return a.hyperlink == b.hyperlink and a.stackCount == b.stackCount and a.isLocked == b.isLocked
+		and a.quality == b.quality and a.isBound == b.isBound and a.iconFileID == b.iconFileID
+		and a.hasLoot == b.hasLoot and a.isFiltered == b.isFiltered
+end
+
+local spareLive = {} -- bag -> the table of the scan before (reused: no garbage per scan)
+local slotDiffs = {} -- bag -> {[slot] = true} of the last scan
+
+-- Rereads a bag from the game and refreshes its saved snapshot. Returns the slots that
+-- changed ({[slot] = true}), or true when the bag itself changed (size, first scan).
 local function ScanBag(bag)
 	local isBank = Data:IsBankBag(bag)
 	if isBank and not Data.atBank then return end
@@ -203,10 +215,19 @@ local function ScanBag(bag)
 	local size = GetContainerNumSlots(bag) or 0
 	local _, family = GetContainerNumFreeSlots(bag)
 	family = tonumber(family) or 0
-	local live = Data.live[bag] or {}
+	local old = Data.live[bag]
+	local live = spareLive[bag] or {}
 	wipe(live)
 	live.size = size
 	Data.live[bag] = live
+	spareLive[bag] = old
+
+	local diff = true
+	if old and old.size == size then
+		diff = slotDiffs[bag] or {}
+		wipe(diff)
+		slotDiffs[bag] = diff
+	end
 
 	local ids = Data.ids[bag] or {}
 	wipe(ids)
@@ -225,6 +246,11 @@ local function ScanBag(bag)
 			if info.itemID then
 				ids[info.itemID] = true
 			end
+		else
+			info = nil
+		end
+		if diff ~= true and not SameInfo(old[slot], info) then
+			diff[slot] = true
 		end
 	end
 
@@ -232,6 +258,7 @@ local function ScanBag(bag)
 	saved.link = invSlot and GetInventoryItemLink("player", invSlot) or nil
 	player.bags[bag] = size > 0 and saved or nil
 	ClearCounts(ns.playerName)
+	return diff
 end
 
 local function Fire(event, ...)
@@ -245,9 +272,9 @@ local changed = {}
 local function Flush()
 	if not next(dirty) then return end
 	wipe(changed)
+	-- bag -> the slots that changed, or true for the whole bag
 	for bag in pairs(dirty) do
-		ScanBag(bag)
-		changed[bag] = true
+		changed[bag] = ScanBag(bag) or true
 	end
 	wipe(dirty)
 	Fire("BAGS_CHANGED", changed)
@@ -483,10 +510,6 @@ function Data:ScanCurrencies()
 	Fire("CURRENCY")
 end
 
-function Data:HasCurrencies()
-	return ListSize() > 0
-end
-
 -- All currencies of the character, in the order of the currency tab:
 -- {header = true, name} or {id, name, icon, count, watched}.
 function Data:GetCurrencyList()
@@ -535,7 +558,12 @@ function Data:SetCurrencyWatched(entry, watch)
 		for i = 1, ListSize() do
 			local name, isHeader, _, _, _, _, id = ListInfo(i)
 			if not isHeader and ((entry.id and id == entry.id) or (not entry.id and name == entry.name)) then
-				set(i, watch and true or false)
+				-- the old global takes 1/0, as the game's own currency tab calls it
+				if CI.SetCurrencyBackpack then
+					set(i, watch and true or false)
+				else
+					set(i, watch and 1 or 0)
+				end
 				return
 			end
 		end

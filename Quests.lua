@@ -149,9 +149,16 @@ end
 
 local marks = {} -- reward button -> {Coin, Upgrade}
 
+-- Only buttons the game already made are read: creating one from here (QuestInfo_GetRewardButton)
+-- would write into the game's reward frame from addon code.
+local function RewardButton(index)
+	local frame = QuestInfoFrame and QuestInfoFrame.rewardsFrame or QuestInfoRewardsFrame
+	local list = frame and frame.RewardButtons
+	return list and list[index] or _G["QuestInfoRewardsFrameQuestInfoItem" .. index]
+end
+
 local function Mark(index, value, upgrade)
-	local button = QuestInfo_GetRewardButton and QuestInfoFrame and QuestInfoFrame.rewardsFrame
-		and QuestInfo_GetRewardButton(QuestInfoFrame.rewardsFrame, index)
+	local button = RewardButton(index)
 	if not button then return end
 	local mark = marks[button]
 	if not mark then
@@ -263,14 +270,39 @@ function Quests:OnLogin()
 	end
 	ns:RegisterEvent("QUEST_LOG_UPDATE", Changed)
 	ns:RegisterEvent("PLAYER_LEVEL_UP", Changed)
-	ns:RegisterEvent("QUEST_COMPLETE", function() CheckRewards() end)
+	-- next frame: the game fills the reward buttons on the same event
+	ns:RegisterEvent("QUEST_COMPLETE", function() C_Timer.After(0, function() CheckRewards() end) end)
+	-- the reward buttons are shared with the other quest panels: the marks go with the window
+	local function Leave()
+		rewardRound = rewardRound + 1
+		ClearMarks()
+	end
+	for _, event in ipairs({"QUEST_FINISHED", "QUEST_DETAIL", "QUEST_PROGRESS"}) do
+		ns:RegisterEvent(event, Leave)
+	end
 end
 
--- The tracker and the log redraw themselves; this asks them to after an option change.
-function Quests:Refresh()
-	if ObjectiveTrackerManager and ObjectiveTrackerManager.UpdateAll then
-		pcall(ObjectiveTrackerManager.UpdateAll, ObjectiveTrackerManager)
-	elseif ObjectiveTracker_Update then
-		pcall(ObjectiveTracker_Update)
+-- After an option change: the blocks already drawn are tagged here. Asking the game's
+-- tracker to redraw would run it from addon code (and its item buttons are protected).
+-- Turned off, the tags go with the tracker's next redraw.
+local function TagBlocks(list)
+	for _, entry in pairs(list) do
+		if type(entry) == "table" then
+			if entry.HeaderText then
+				TagBlock(entry)
+			else
+				for _, block in pairs(entry) do
+					if type(block) == "table" and block.HeaderText then TagBlock(block) end
+				end
+			end
+		end
 	end
+end
+
+function Quests:Refresh()
+	for module in pairs(QUEST_MODULES) do
+		if type(module.usedBlocks) == "table" then TagBlocks(module.usedBlocks) end
+	end
+	TagLog()
+	TagClassicLog()
 end

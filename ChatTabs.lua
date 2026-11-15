@@ -5,11 +5,11 @@
 	The tab is a normal chat window of the game (FCF_OpenNewWindow), set to receive only that
 	place; the game keeps it like any other tab (close, rename, move it from its menu).
 	It opens already holding what was recently said there: every line written to a chat
-	window passes through ChatFrames' AddMessage wrapper, which hands it here with the event
+	window passes through ChatFrames' AddMessage hook, which hands it here with the event
 	the game passed along, and the last lines of each place are kept per window.
 
 	The tab button at the top right of each window opens a menu of places (checked: the tab
-	exists); a right-click on a letter of the chat bar (ChatBar.lua) opens that tab.
+	exists); a click on a letter of the chat bar (ChatBar.lua) opens that tab.
 --]]
 
 local _, ns = ...
@@ -105,7 +105,7 @@ local seen = {lines = 0, events = 0, kept = 0} -- for /fh chattabs
 
 -- Called by ChatFrames for every line written to a chat window.
 function ChatTabs:Capture(frame, text, r, g, b, ...)
-	if text == nil then return end
+	if type(text) == "nil" then return end -- (no comparison: the text may be secret)
 	local event = ChatTabs.EventOf(r, g, b, ...)
 	seen.lines = seen.lines + 1
 	if event then
@@ -165,10 +165,45 @@ end
 
 -- The tabs this addon opened, per character: place -> {window ID, name}. A tab counts only
 -- while that window is open with that name (closed, or reused by the game for another).
+-- Channel tabs also keep the channel's name ({id, tab name, channel}): its number can change
+-- between sessions (joined in another order), and the tab follows the channel, not the number.
+local function Rekey(store)
+	local moves, placeOf
+	for place, saved in pairs(store) do
+		if saved[3] then
+			if not placeOf then -- channel name -> its place now (read once)
+				placeOf = {}
+				for _, entry in ipairs(ChatTabs:Places()) do
+					if entry.channel then placeOf[entry.channel] = entry.place end
+				end
+			end
+			local now = placeOf[saved[3]]
+			if now and now ~= place then
+				moves = moves or {}
+				moves[#moves + 1] = {place, now}
+			end
+		end
+	end
+	if not moves then return end
+	-- all taken out first: two channels may have swapped numbers
+	for _, move in ipairs(moves) do
+		move[3] = store[move[1]]
+		store[move[1]] = nil
+	end
+	for _, move in ipairs(moves) do
+		if not store[move[2]] then
+			store[move[2]] = move[3]
+		elseif not store[move[1]] then
+			store[move[1]] = move[3] -- its place is held by another tab: kept where it was
+		end
+	end
+end
+
 local function Opened()
 	local key = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
 	ns.db.chatTabs = ns.db.chatTabs or {}
 	ns.db.chatTabs[key] = ns.db.chatTabs[key] or {}
+	Rekey(ns.db.chatTabs[key])
 	return ns.db.chatTabs[key]
 end
 
@@ -198,15 +233,25 @@ local function FreeName(name)
 	return name
 end
 
+-- The window's own methods on current clients (the ChatFrame_* globals are only
+-- deprecated aliases there); the globals on older ones.
+local function FrameCall(frame, method, global, ...)
+	if frame[method] then
+		return frame[method](frame, ...)
+	elseif _G[global] then
+		return _G[global](frame, ...)
+	end
+end
+
 -- Only this place reaches the window.
 local function Configure(frame, entry)
-	Run("ChatFrame_RemoveAllMessageGroups", "RemoveAllMessageGroups", frame)
-	Run("ChatFrame_RemoveAllChannels", "RemoveAllChannels", frame)
+	FrameCall(frame, "RemoveAllMessageGroups", "ChatFrame_RemoveAllMessageGroups")
+	FrameCall(frame, "RemoveAllChannels", "ChatFrame_RemoveAllChannels")
 	for _, group in ipairs(entry.groups or {}) do
-		Run("ChatFrame_AddMessageGroup", "AddMessageGroup", frame, group)
+		FrameCall(frame, "AddMessageGroup", "ChatFrame_AddMessageGroup", group)
 	end
 	if entry.channel then
-		Run("ChatFrame_AddChannel", "AddChannel", frame, entry.channel)
+		FrameCall(frame, "AddChannel", "ChatFrame_AddChannel", entry.channel)
 	end
 end
 
@@ -249,6 +294,20 @@ function ChatTabs:Open(place)
 		return
 	end
 	if not FCF_OpenNewWindow then return end
+	-- all windows in use: the game would take over the last one and clear it (the same test
+	-- as the game's: its built-in windows, like voice transcription in window 3, never count)
+	local free = false
+	for i = 3, NUM_CHAT_WINDOWS or 10 do
+		local window = _G["ChatFrame" .. i]
+		if window and not IsOpenWindow(i) and not (IsBuiltinChatWindow and IsBuiltinChatWindow(window)) then
+			free = true
+			break
+		end
+	end
+	if not free then
+		ns:Print(L.CHAT_TABS_FULL)
+		return
+	end
 	local name = entry.channel and FreeName(entry.name) or entry.name
 	frame = Run("FCF_OpenNewWindow", "OpenNewWindow", name, true)
 	if not (frame and frame.GetID) then
@@ -265,7 +324,7 @@ function ChatTabs:Open(place)
 		ns:Print(L.CHAT_TABS_FULL)
 		return
 	end
-	Opened()[place] = {frame:GetID(), name}
+	Opened()[place] = {frame:GetID(), name, entry.channel}
 	Configure(frame, entry)
 	ns.ChatFrames:SetupAll()
 	if ns.Chat.AddButtons then ns.Chat:AddButtons() end
@@ -338,9 +397,8 @@ local function CreateButton(frame)
 end
 
 function ChatTabs:AddButtons()
-	for i = 1, NUM_CHAT_WINDOWS or 10 do
-		local frame = _G["ChatFrame" .. i]
-		if frame and i ~= 2 and not tabButtons[frame] then
+	for _, frame in ipairs(ns:ChatWindows()) do
+		if frame ~= ChatFrame2 and not tabButtons[frame] then
 			CreateButton(frame)
 		end
 	end

@@ -31,7 +31,8 @@ end
 
 local function Fill(button, unit)
 	local slot = button:GetID()
-	if not slot or SKIP[slot] then return end
+	-- the bag bar buttons go through the same update (with their bag slot IDs, above 19)
+	if not slot or SKIP[slot] or slot > (INVSLOT_LAST_EQUIPPED or 19) then return end
 	local label = Labels(button)
 	local link = settings.slotLevels and GetInventoryItemLink(unit, slot)
 	local level = link and GetDetailedItemLevelInfo(link)

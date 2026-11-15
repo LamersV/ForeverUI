@@ -49,6 +49,7 @@ local view, scene, actor, plate, glow, label
 local caption, notice, hint
 local category, lookCategory = "ore", nil
 local fitted, dirty = true, true
+local loadStarted, LOAD_TIMEOUT = 0, 3 -- seconds a model may take to load
 local foot, target = {0, 0, 0}, {0, 0, 0}
 local plateHeight = PLATE_HEIGHT
 local yaw, distance, fitDistance = START_YAW, 10, 10
@@ -86,10 +87,18 @@ end
 -- the object in game; the camera far enough for a yard to cover UNITS_PER_YARD.
 local function Fit()
 	fitted = true
-	local ok, x1, y1, z1, x2, y2, z2 = pcall(actor.GetActiveBoundingBox, actor)
+	-- two Vector3D (bottom, top) on current clients, six numbers on older ones
+	local ok, a, b, c, d, e, f = pcall(actor.GetActiveBoundingBox, actor)
+	local x1, y1, z1, x2, y2, z2
+	if ok and type(a) == "table" and type(b) == "table" and a.GetXYZ then
+		x1, y1, z1 = a:GetXYZ()
+		x2, y2, z2 = b:GetXYZ()
+	elseif ok then
+		x1, y1, z1, x2, y2, z2 = a, b, c, d, e, f
+	end
 	local scale = 1
 	plateHeight = PLATE_HEIGHT
-	if ok and x1 and z2 then
+	if type(x1) == "number" and type(z2) == "number" then
 		local height, width = z2 - z1, math.max(x2 - x1, y2 - y1)
 		if height > 0 and width > 0 then scale = math.min(1, MAX_HEIGHT / height, MAX_WIDTH / width) end
 		foot[1], foot[2], foot[3] = (x1 + x2) / 2 * scale, (y1 + y2) / 2 * scale, z1 * scale
@@ -116,6 +125,8 @@ local function Fit()
 	actor:Show()
 end
 
+local home, rightAxis, upAxis = {}, {}, {}
+
 local function Drag()
 	local scale = view:GetEffectiveScale()
 	local x, y = GetCursorPosition()
@@ -133,11 +144,13 @@ local function Drag()
 	local right, up = -dx / perYard * signX, -dy / perYard * signY
 	local rx, ry, rz = scene:GetCameraRight()
 	local ux, uy, uz = scene:GetCameraUp()
-	local home = {foot[1], foot[2], foot[3] + plateHeight / 2}
-	local axes = {{rx, ux}, {ry, uy}, {rz, uz}}
+	-- (scratch tables: this runs every frame of a drag)
+	home[1], home[2], home[3] = foot[1], foot[2], foot[3] + plateHeight / 2
+	rightAxis[1], rightAxis[2], rightAxis[3] = rx, ry, rz
+	upAxis[1], upAxis[2], upAxis[3] = ux, uy, uz
 	local away = 0
 	for i = 1, 3 do
-		target[i] = target[i] + axes[i][1] * right + axes[i][2] * up
+		target[i] = target[i] + rightAxis[i] * right + upAxis[i] * up
 		away = away + (target[i] - home[i]) ^ 2
 	end
 	away = math.sqrt(away)
@@ -206,6 +219,7 @@ local function LoadModel()
 		scene:SetShown(loaded)
 	end
 	fitted = not loaded
+	loadStarted = GetTime()
 	plate:ClearAllPoints()
 	plate:SetPoint("CENTER", view, "CENTER", 0, 45)
 	notice:SetShown(not loaded)
@@ -223,7 +237,15 @@ local function OnUpdate(_, elapsed)
 		caption:SetText(L["GLOW_STATE_" .. stateName:upper()])
 	end
 	if not fitted then
-		if actor:IsLoaded() then Fit() end
+		if actor:IsLoaded() then
+			Fit()
+		elseif GetTime() - loadStarted > LOAD_TIMEOUT then
+			-- a model this client does not have: the notice instead of waiting forever
+			fitted = true
+			scene:Hide()
+			notice:Show()
+			hint:Hide()
+		end
 	elseif scene and scene:IsShown() then
 		if drag then Drag() end
 		if dirty then UpdateView() end

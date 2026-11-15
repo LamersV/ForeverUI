@@ -159,7 +159,8 @@ function Widgets.CreateSlider(parent, label, minValue, maxValue, step, get, set,
 	slider:SetMinMaxValues(minValue, maxValue)
 	slider:SetValueStep(step)
 	slider:SetObeyStepOnDrag(true)
-	slider:EnableMouseWheel(true)
+	-- no wheel: the wheel scrolls the options page, it must not change what passes under it
+	slider:EnableMouseWheel(false)
 
 	-- format: a printf pattern or a function value -> text
 	local function Refresh(value)
@@ -167,18 +168,26 @@ function Widgets.CreateSlider(parent, label, minValue, maxValue, step, get, set,
 		title:SetText(("%s: |cffffffff%s|r"):format(label, text))
 	end
 
-	slider:SetScript("OnValueChanged", function(_, value, userInput)
+	-- while the thumb is dragged only the label follows; the value is set once, on release
+	-- (a graphics setting would otherwise be rebuilt at every step)
+	local pending
+	local function Flush()
+		if pending ~= nil then
+			local value = pending
+			pending = nil
+			set(value)
+		end
+	end
+	slider:SetScript("OnValueChanged", function(self, value, userInput)
 		value = floor(value / step + 0.5) * step
 		Refresh(value)
 		if userInput then
-			set(value)
+			pending = value
+			if not (self.IsDraggingThumb and self:IsDraggingThumb()) then Flush() end
 		end
 	end)
-	slider:SetScript("OnMouseWheel", function(self, delta)
-		local value = math.max(minValue, math.min(maxValue, self:GetValue() + delta * step))
-		self:SetValue(value)
-		set(value)
-	end)
+	slider:SetScript("OnMouseUp", Flush)
+	slider:SetScript("OnHide", Flush)
 	local function Load()
 		local value = get()
 		slider:SetValue(value)
@@ -206,7 +215,7 @@ function Widgets.CreateCycle(parent, label, choices, get, set, width)
 		button:SetText(label)
 	end
 
-	button:SetScript("OnShow", Refresh)
+	button:HookScript("OnShow", Refresh) -- (the template's own OnShow kept)
 	button:SetScript("OnClick", function()
 		local current = get()
 		local index = 1

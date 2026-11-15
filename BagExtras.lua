@@ -43,10 +43,20 @@ local function Scan()
 	end
 end
 
+-- With these windows open, using an item does not open it: it sells it (merchant), puts it in
+-- the bank, attaches it to the mail or puts it in the trade.
+local function Busy()
+	return (ns.Merchant and ns.Merchant.atMerchant) or (ns.BagData and ns.BagData.atBank)
+		or (MerchantFrame and MerchantFrame:IsShown()) or (BankFrame and BankFrame:IsShown())
+		or (MailFrame and MailFrame:IsShown()) or (TradeFrame and TradeFrame:IsShown())
+		or (AuctionFrame and AuctionFrame:IsShown()) or (AuctionHouseFrame and AuctionHouseFrame:IsShown())
+		or false
+end
+
 local function UpdateOpen()
 	if not openButton then return end
 	local first = openable[1]
-	if settings.openBoxes and first then
+	if settings.openBoxes and first and not Busy() then
 		openButton:SetNormalTexture(first[3])
 		openButton:SetPushedTexture(first[3])
 		openButton:GetPushedTexture():SetVertexColor(0.7, 0.7, 0.7)
@@ -58,7 +68,7 @@ local function UpdateOpen()
 end
 
 local function OpenNext()
-	if InCombatLockdown() then return end
+	if InCombatLockdown() or Busy() then return end
 	local first = openable[1]
 	if first then
 		C_Container.UseContainerItem(first[1], first[2])
@@ -83,7 +93,8 @@ end
 local function Ammo()
 	if not UsesAmmo() then return end
 	local ok, itemID = pcall(GetInventoryItemID, "player", 0)
-	if not ok or not itemID then return end
+	if not ok then return end
+	if not itemID then return nil, 0 end -- shoots ammo, none left in the slot
 	return itemID, GetInventoryItemCount("player", 0) or 0
 end
 
@@ -108,6 +119,10 @@ local function UpdateCounter()
 	if ammoID then
 		parts[#parts + 1] = ("|T%s:14|t %d"):format(GetItemIcon(ammoID) or "", ammo)
 		Warn("ammo", settings.ammoWarn and ammo < settings.ammoLow, L.AMMO_LOW:format(ammo))
+	elseif ammo == 0 then
+		Warn("ammo", settings.ammoWarn, L.AMMO_LOW:format(0))
+	else
+		Warn("ammo", false)
 	end
 	if select(2, UnitClass("player")) == "WARLOCK" then
 		local shards = GetItemCount(SOUL_SHARD) or 0
@@ -132,18 +147,43 @@ local function Attach()
 	if not frame then return end
 
 	openButton = ns.Widgets.CreateIconButton(frame, "Interface\\Icons\\INV_Misc_Bag_10", 20)
-	openButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -150, 7)
+	if frame.Currencies then
+		openButton:SetPoint("RIGHT", frame.Currencies, "LEFT", -10, 0)
+	else
+		openButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -150, 7)
+	end
 	openButton.Count = openButton:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	openButton.Count:SetPoint("BOTTOMRIGHT", -1, 1)
 	openButton:SetScript("OnClick", OpenNext)
 	ns.Widgets.AttachTooltip(openButton, L.OPEN_BOXES_TIP, L.OPEN_BOXES)
 
 	counter = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	counter:SetPoint("RIGHT", openButton, "LEFT", -10, 0)
 	frame:HookScript("OnShow", function() ns:Defer("bag-extras", function() BagExtras:Refresh() end) end)
 
 	UpdateOpen()
 	UpdateCounter()
+end
+
+-- Left of the currencies: the button, then the counter. The width they take is told to the
+-- bag window, which leaves it out of the room for the currencies.
+local function Place()
+	if not (frame and openButton) then return end
+	local extra = 0
+	counter:ClearAllPoints()
+	if openButton:IsShown() then
+		extra = extra + openButton:GetWidth() + 10
+		counter:SetPoint("RIGHT", openButton, "LEFT", -10, 0)
+	else
+		counter:SetPoint("RIGHT", frame.Currencies or openButton, "LEFT", -10, 0)
+	end
+	if counter:IsShown() then
+		extra = extra + counter:GetStringWidth() + 10
+	end
+	extra = math.ceil(extra)
+	if frame.footerExtra ~= extra then
+		frame.footerExtra = extra
+		if frame.Currencies and frame.UpdateCurrencies then frame:UpdateCurrencies() end
+	end
 end
 
 -- The bags are read only while the window is open: the button and the counter live
@@ -155,6 +195,7 @@ local function Update()
 		UpdateOpen()
 	end
 	UpdateCounter()
+	Place()
 end
 
 function BagExtras:Refresh()
@@ -169,6 +210,11 @@ function BagExtras:OnLogin()
 	local function Later() ns:Defer("bag-extras", Update) end
 	ns:RegisterEvent("BAG_UPDATE_DELAYED", Later)
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", Later)
+	-- the windows that turn a use into something else (Busy)
+	for _, event in ipairs({"MERCHANT_SHOW", "MERCHANT_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+		"MAIL_SHOW", "MAIL_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED"}) do
+		pcall(ns.RegisterEvent, ns, event, Later)
+	end
 	-- the equipped ammo can change without a bag update; only the player's own inventory
 	local inventory = CreateFrame("Frame")
 	inventory:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")

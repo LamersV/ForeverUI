@@ -40,8 +40,7 @@ end
 
 local function SetActive(widget, active)
 	if widget.Slider then -- slider holder
-		widget.Slider:EnableMouse(active)
-		widget.Slider:EnableMouseWheel(active)
+		widget.Slider:EnableMouse(active) -- (never the wheel: it scrolls the page)
 		widget:SetAlpha(active and 1 or 0.45)
 	elseif widget:IsObjectType("CheckButton") then
 		widget:SetEnabled(active)
@@ -350,11 +349,11 @@ local function BuildBags(p)
 
 	-- everything about disenchanting together: the bag icon and the tooltip lines
 	p:Header(L.SEC_DISENCHANT)
-	local deConflict = ns:GetConflict("disenchant")
-	if deConflict then p:Note(L.CONFLICT_ACTIVE:format(deConflict)) end
-	local mark = p:Option(L.OPT_DE_MARK, bags, "disenchantMark", {tip = L.OPT_DE_MARK_TIP, after = Apply, parent = module})
+	-- the whole module: the bag icon and the tooltip lines (a conflict note comes with it)
+	local deModule = p:Module("disenchant", L.ENABLE_DISENCHANT, nil, {reload = false, after = Apply})
+	local mark = p:Option(L.OPT_DE_MARK, bags, "disenchantMark", {tip = L.OPT_DE_MARK_TIP, after = Apply, parent = deModule})
 	p:Option(L.OPT_DE_MARK_ALWAYS, bags, "disenchantMarkAlways", {after = Apply, parent = mark})
-	local deTip = p:Option(L.OPT_TIP_DISENCHANT, ns.db.tooltip, "disenchant")
+	local deTip = p:Option(L.OPT_TIP_DISENCHANT, ns.db.tooltip, "disenchant", {parent = deModule})
 	p:Cycle(L.OPT_TIP_DISENCHANT_MOD, {
 		{"NONE", L.MOD_ALWAYS},
 		{"SHIFT", SHIFT_KEY_TEXT or "Shift"},
@@ -476,7 +475,6 @@ local function BuildChat(p)
 
 	p:Header(L.SEC_CHAT_LOOK)
 	p:Option(L.OPT_CHAT_BUTTONS, chat, "hideButtons", {reload = true})
-	p:Option(L.OPT_CHAT_FADETABS, chat, "fadeTabs", {reload = true})
 	p:Option(L.OPT_CHAT_SKIN, chat, "skin", {tip = L.OPT_CHAT_SKIN_TIP, reload = true})
 end
 

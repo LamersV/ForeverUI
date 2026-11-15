@@ -229,7 +229,13 @@ end
 
 local function ScanUnusable(link)
 	local data = C_TooltipInfo.GetHyperlink(link)
-	if not data or not data.lines then return nil end -- not known by the client yet
+	if not data or not data.lines then return nil end
+	-- only one line: an item with nothing more to say, or one the client does not know yet
+	-- ("retrieving..."), which gets no answer to keep
+	if #data.lines < 2 then
+		if GetItemInfo(link) then return false end
+		return nil
+	end
 	for i = 2, #data.lines do -- line 1 is the name
 		local line = data.lines[i]
 		if IsRed(line.leftColor) or IsRed(line.rightColor) then
@@ -285,7 +291,8 @@ local function UpdateDetails(button, link, quality, isBound, settings, live)
 	markers.level:SetShown(level ~= nil)
 	markers.boe:SetShown(settings.boe and link and isBound == false and IsBindOnEquip(link) or false)
 	local unusableItem = link and Item:IsUnusable(link)
-	markers.unusable:SetShown(settings.unusable and unusableItem or false)
+	-- (read as the character playing: on another character's bags it would be wrong)
+	markers.unusable:SetShown(settings.unusable and live and unusableItem or false)
 	UpdateUpgrade(markers, live and link, unusableItem, settings)
 	-- only the character's own items: offline views may belong to another character
 	local disenchant = live and link and (quality or 0) >= 2 and not markers.coin:IsShown()
@@ -348,6 +355,8 @@ local function CreateLive()
 	liveCount = liveCount + 1
 	local name = "ForeverHubItem" .. liveCount
 	local button = CreateFrame("ItemButton", name, poolParent, "ContainerFrameItemButtonTemplate")
+	-- the template anchors it to its first parent; the window places it itself
+	button:ClearAllPoints()
 
 	-- the template registers per-button events we do not need: the window drives updates
 	button:SetScript("OnEvent", nil)

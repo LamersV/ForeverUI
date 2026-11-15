@@ -20,7 +20,6 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 local pairs, ipairs, tonumber, wipe = pairs, ipairs, tonumber, wipe
 
 Prof.SKINNING = 393
-Prof.LEATHERWORKING = 165
 
 local DIFFICULTY = Enum.TradeskillRelativeDifficulty or {Optimal = 0, Medium = 1, Easy = 2, Trivial = 3}
 Prof.ORANGE, Prof.YELLOW, Prof.GREEN, Prof.GRAY = DIFFICULTY.Optimal, DIFFICULTY.Medium, DIFFICULTY.Easy, DIFFICULTY.Trivial
@@ -170,7 +169,15 @@ local function ReadReagents(recipeID)
 end
 
 function Prof:Scan()
-	if not self:IsOwnProfessionOpen() then return end
+	-- another window (a linked or guild profession, a crafter's): the guide and the list
+	-- buttons must not keep showing this character's recipes over it
+	if not self:IsOwnProfessionOpen() then
+		if next(self.live) then
+			wipe(self.live)
+			self:Fire("RecipesChanged")
+		end
+		return
+	end
 	local line, name, skill, max = self:GetOpenProfession()
 	if not line then return end
 
@@ -182,16 +189,19 @@ function Prof:Scan()
 
 	wipe(self.live)
 	local seen = {}
+	local learned = false -- a recipe gained or lost, or a new one read: the indexes are rebuilt
 	for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
 		local info = C_TradeSkillUI.GetRecipeInfo(id)
 		if info and info.learned and not info.isDummyRecipe and not info.isRecraft then
 			seen[id] = true
 			self.live[id] = info
+			if known[id] == nil then learned = true end
 			known[id] = info.relativeDifficulty or true
 			if not db.recipes[id] then
 				local reagents, product = ReadReagents(id)
 				if reagents then -- nil while the game has not loaded the recipe yet
 					db.recipes[id] = {n = info.name, r = reagents, o = product, i = info.icon}
+					learned = true
 				end
 			end
 		end
@@ -199,6 +209,7 @@ function Prof:Scan()
 	for id in pairs(known) do
 		if not seen[id] then
 			known[id] = nil
+			learned = true
 		end
 	end
 
@@ -206,8 +217,8 @@ function Prof:Scan()
 	if skills then
 		skills[line] = {skill, max}
 	end
-	self.openLine = line
-	index, producers = nil, nil
+	-- (each craft scans again: the indexes of every character's recipes only when they changed)
+	if learned then index, producers = nil, nil end
 	self:Fire("RecipesChanged")
 end
 
@@ -220,14 +231,6 @@ end
 
 function Prof:GetCharacters()
 	return db.chars
-end
-
-function Prof:GetKey()
-	return self.key
-end
-
-function Prof:GetProfessionData(line)
-	return char[line]
 end
 
 -- This character's recipes first, then by name: sorted once here, not on each tooltip.
@@ -334,7 +337,6 @@ function Prof:OnLogin()
 		pcall(ns.RegisterEvent, ns, event, Rescan)
 	end
 	pcall(ns.RegisterEvent, ns, "TRADE_SKILL_CLOSE", function()
-		Prof.openLine = nil
 		wipe(Prof.live)
 		Prof:Fire("Closed")
 	end)

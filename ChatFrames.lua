@@ -7,7 +7,7 @@
 	  * the arrow keys go through what was typed, without Alt
 	  * Alt+click on a name invites that player
 	  * the look of the minimap: dark background and the border of the game's dialogs,
-	    the side buttons hidden, tabs only with the mouse over them
+	    the side buttons hidden
 	Secret lines (in dungeons and raids) are shown as they come and never saved.
 --]]
 
@@ -23,11 +23,6 @@ local TYPED_LINES = 40
 
 local hiddenParent = CreateFrame("Frame")
 hiddenParent:Hide()
-
--- Functions that moved into ChatFrameUtil in newer clients.
-local function ChatFunction(old, new)
-	return _G[old] or (ChatFrameUtil and ChatFrameUtil[new])
-end
 
 -- The combat log window (always ChatFrame2) is left as the game draws it.
 local function IsCombatLogFrame(frame)
@@ -127,28 +122,53 @@ local function Shorten(text)
 	return (text:gsub("(|Hchannel:[^|]*|h)%[([^%]]*)%]|h", ShortLink))
 end
 
--- The chat frame writes every line through AddMessage: the channel names are made
--- short there (secret lines pass untouched).
+-- The chat frame writes every line through AddMessage. Right after, the line just added is
+-- rewritten in the frame's own history (short channel names, class icon and level) with
+-- TransformMessages, the game's way for addons, which runs as the game's code. AddMessage
+-- itself is only hooked: replacing it made the rest of the game's chat handling run as
+-- addon code (the whisper reply target, then the macros, blocked in combat).
+-- Secret lines pass untouched.
 local restoring = false -- history and typed text being put back
+local target, rewritten -- the line just added and its new text
+
+-- Every line of the history equal to the one just added (the same text gives the same result;
+-- the history is not kept in time order, so "the newest" cannot be told apart).
+local function IsTarget(message)
+	-- (secret lines cannot be compared)
+	return target ~= nil and not issecretvalue(message) and message == target
+end
+
+local function Rewrite(_, ...)
+	return rewritten, ...
+end
+
+local function AfterAddMessage(self, text, ...)
+	if issecretvalue(text) or type(text) ~= "string" then
+		-- kept for the tabs of one place all the same (they read its place from the event)
+		if ns.ChatTabs then ns.ChatTabs:Capture(self, text, ...) end
+		return
+	end
+	local new = text
+	if settings.shortChannels then
+		new = Shorten(new)
+	end
+	-- restored history already has them
+	if not restoring and ns.ChatNames then
+		new = ns.ChatNames.Decorate(new)
+	end
+	if new ~= text and self.TransformMessages then
+		target, rewritten = text, new
+		self:TransformMessages(IsTarget, Rewrite)
+		target, rewritten = nil, nil
+	end
+	-- kept with its place (party, guild...) for the tabs of one place
+	if ns.ChatTabs then
+		ns.ChatTabs:Capture(self, new, ...)
+	end
+end
 
 local function WrapAddMessage(frame)
-	local original = frame.AddMessage
-	frame.AddMessage = function(self, text, ...)
-		if not issecretvalue(text) and type(text) == "string" then
-			if settings.shortChannels then
-				text = Shorten(text)
-			end
-			-- restored history already has them
-			if not restoring and ns.ChatNames then
-				text = ns.ChatNames.Decorate(text)
-			end
-		end
-		original(self, text, ...)
-		-- kept with its place (party, guild...) for the tabs of one place
-		if ns.ChatTabs then
-			ns.ChatTabs:Capture(self, text, ...)
-		end
-	end
+	hooksecurefunc(frame, "AddMessage", AfterAddMessage)
 end
 
 
@@ -168,7 +188,10 @@ local function SaveHistory()
 			local count = frame:GetNumMessages()
 			for index = math.max(1, count - HISTORY_LINES + 1), count do
 				local text, r, g, b = frame:GetMessageInfo(index)
-				if type(text) == "string" and not issecretvalue(text) and text ~= "" then
+				-- not the marker of an earlier restore (it would pile up at each /reload), nor
+				-- Battle.net names (|K tokens only mean something in the session that made them)
+				if type(text) == "string" and not issecretvalue(text) and text ~= ""
+					and text ~= L.CHAT_HISTORY_END and not text:find("|K", 1, true) then
 					-- the event, so the tabs of one place know the line after /reload
 					local event = ns.ChatTabs and ns.ChatTabs.EventOf(select(5, frame:GetMessageInfo(index)))
 					lines[#lines + 1] = {text, r or 1, g or 1, b or 1, event}
@@ -238,9 +261,11 @@ end
 
 --[[ Alt+click on a name: invite ]]--
 
-local closeTellAt
-
-local function OnItemRef(_, link, _, button)
+-- Player links never reach the "SetItemRef" callback (only addon links do): the click is read
+-- from the chat frame's own hyperlink event. The game also opens a whisper to them on that
+-- click; it is left open (Esc closes it): closing it from here would run the chat box's code
+-- as addon code, and the macros after it would be blocked in combat.
+local function OnHyperlinkClick(_, _, link, _, button)
 	if not settings.altInvite or button ~= "LeftButton" or not IsAltKeyDown()
 		or IsShiftKeyDown() or IsControlKeyDown() then return end
 	if issecretvalue(link) or type(link) ~= "string" then return end
@@ -249,22 +274,6 @@ local function OnItemRef(_, link, _, button)
 	local invite = C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
 	if invite then
 		invite(name)
-		closeTellAt = GetTime() -- the same click opens a whisper to them: closed right after
-	end
-end
-
-local function AfterSendTell()
-	if closeTellAt ~= GetTime() then return end
-	closeTellAt = nil
-	local getActive = ChatFunction("ChatEdit_GetActiveWindow", "GetActiveWindow")
-	local editBox = getActive and getActive()
-	if not editBox then return end
-	editBox:SetText("")
-	local deactivate = ChatFunction("ChatEdit_DeactivateChat", "DeactivateChat")
-	if deactivate then
-		pcall(deactivate, editBox)
-	else
-		editBox:ClearFocus()
 	end
 end
 
@@ -354,7 +363,14 @@ function ChatFrames:OnLogin()
 
 	-- whisper windows opened later
 	if FCF_OpenTemporaryWindow then
-		hooksecurefunc("FCF_OpenTemporaryWindow", function() ns:Defer("chat-frames", SetupAll) end)
+		hooksecurefunc("FCF_OpenTemporaryWindow", function()
+			ns:Defer("chat-frames", function()
+				SetupAll()
+				-- the copy and tab buttons too (the skin hooks the same function)
+				if ns.Chat and ns.Chat.AddButtons then ns.Chat:AddButtons() end
+				if ns.ChatTabs and ns.ChatTabs.AddButtons then ns.ChatTabs:AddButtons() end
+			end)
+		end)
 	end
 
 	if settings.hideButtons then
@@ -365,17 +381,7 @@ function ChatFrames:OnLogin()
 			end
 		end
 	end
-	if settings.fadeTabs then
-		CHAT_FRAME_TAB_NORMAL_NOMOUSE_ALPHA = 0
-		CHAT_FRAME_TAB_SELECTED_NOMOUSE_ALPHA = 0
-	end
-
-	EventRegistry:RegisterCallback("SetItemRef", OnItemRef, ChatFrames)
-	if ChatFrame_SendTell then
-		hooksecurefunc("ChatFrame_SendTell", AfterSendTell)
-	elseif ChatFrameUtil and ChatFrameUtil.SendTell then
-		hooksecurefunc(ChatFrameUtil, "SendTell", AfterSendTell)
-	end
+	EventRegistry:RegisterCallback("ChatFrame.OnHyperlinkClick", OnHyperlinkClick, ChatFrames)
 
 	ns:RegisterEvent("PLAYER_LOGOUT", SaveHistory)
 end

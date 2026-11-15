@@ -192,9 +192,12 @@ function CVars:ApplySuggested()
 	end
 end
 
+-- Only what was changed here: the rest is the player's, from the game's own options.
 function CVars:ResetAll()
-	for _, info in ipairs(self.list) do
-		self:Reset(info.name)
+	local names = {}
+	for name in pairs(saved) do names[#names + 1] = name end
+	for _, name in ipairs(names) do
+		self:Reset(name)
 	end
 end
 

@@ -398,6 +398,12 @@ local lastSignature, forced
 local function Rescan(force)
 	pending = nil
 	force, forced = force or forced, nil
+	if not (enabled and settings.questMobs) then
+		-- off: no list to keep; turned on again, the next scan sees a new signature
+		lastSignature = nil
+		for unit in pairs(lit) do Unlight(unit) end
+		return
+	end
 	local current = BuildKills()
 	if not force and current == lastSignature then return end
 	lastSignature = current
@@ -424,7 +430,9 @@ function QuestGlow:Refresh()
 	for _, beacon in pairs(lit) do
 		Style(beacon)
 	end
-	Rescan(true)
+	-- the look alone (sliders, colors) needs no new reading of the creatures; turning the
+	-- beacon on finds the signature cleared and reads them
+	Rescan(false)
 end
 
 function QuestGlow:Debug()
@@ -476,7 +484,7 @@ function QuestGlow:OnLogin()
 	end
 	-- nameplates already on the screen (after /reload)
 	for _, plate in ipairs(C_NamePlate and Ask(C_NamePlate.GetNamePlates) or {}) do
-		local unit = plate.namePlateUnitToken
+		local unit = plate.unitToken or plate.namePlateUnitToken
 		if type(unit) == "string" and not Secret(unit) then
 			shown[unit] = true
 		end

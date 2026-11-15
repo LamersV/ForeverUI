@@ -84,7 +84,7 @@ end
 
 -- How many of an item the list needs in all, or nil.
 function Shopping:GetNeed(itemID)
-	return needs[itemID]
+	return Enabled() and needs[itemID] or nil
 end
 
 function Shopping:GetMissing(itemID)
@@ -234,8 +234,14 @@ local function Render()
 	table.sort(recipes, function(a, b)
 		return (Prof:GetRecipe(a).n or "") < (Prof:GetRecipe(b).n or "")
 	end)
-	for _, recipeID in ipairs(recipes) do
+	-- the recipes take at most half the rows: the materials are what the list is for
+	for i, recipeID in ipairs(recipes) do
 		local recipe = Prof:GetRecipe(recipeID)
+		if n >= MAX_ROWS / 2 then
+			n = n + 1
+			SetRow(n, GRAY .. L.PROF_LIST_MORE_RECIPES:format(#recipes - i + 1) .. "|r")
+			break
+		end
 		n = n + 1
 		SetRow(n, ("%dx %s"):format(list[recipeID], recipe.n or "?"), nil, recipe.i, recipeID)
 	end
@@ -304,6 +310,8 @@ local function Missing(itemID)
 	return Shopping:GetMissing(itemID)
 end
 
+local awaitingBags = false -- a purchase made, the bags not yet updated
+
 function Shopping:UpdateBuyButton()
 	local merchant = ns.Merchant
 	if not (merchant and merchant.atMerchant and MerchantFrame) then
@@ -319,11 +327,17 @@ function Shopping:UpdateBuyButton()
 		return
 	end
 	if not buyButton then
-		buyButton = ns.Widgets.CreateButton(MerchantFrame, "", 200, function()
+		buyButton = ns.Widgets.CreateButton(MerchantFrame, "", 200, function(self)
+			-- what is missing is counted from the bags: no second purchase before they update
+			awaitingBags = true
+			self:Disable()
 			local bought = ns.Merchant:Buy(Missing)
 			if #bought > 0 then
 				ns:Print(L.PROF_LIST_BOUGHT:format(table.concat(bought, ", ")))
 			else
+				-- nothing bought: no bag update will come to turn it back on
+				awaitingBags = false
+				self:Enable()
 				ns:Print(ERR_NOT_ENOUGH_MONEY or L.PROF_LIST_BUY)
 			end
 		end)
@@ -340,6 +354,7 @@ function Shopping:UpdateBuyButton()
 		buyButton:SetScript("OnLeave", GameTooltip_Hide)
 	end
 	buyButton.plan = plan
+	buyButton:SetEnabled(not awaitingBags)
 	buyButton:SetText(L.PROF_LIST_BUY_COST:format(GetMoneyString(total, true)))
 	buyButton:SetWidth(math.max(160, buyButton:GetFontString():GetStringWidth() + 24))
 	-- short of money it still buys what it can, in the list's order
@@ -375,7 +390,7 @@ function Shopping:OnLogin()
 	local casts = CreateFrame("Frame")
 	casts:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 	casts:SetScript("OnEvent", function(_, _, _, _, spellID)
-		if not spellID or (issecretvalue and issecretvalue(spellID)) or not list[spellID] then return end
+		if not Enabled() or not spellID or (issecretvalue and issecretvalue(spellID)) or not list[spellID] then return end
 		local recipe = Prof:GetRecipe(spellID)
 		Shopping:Remove(spellID, 1)
 		if not list[spellID] and recipe then
@@ -388,7 +403,11 @@ function Shopping:OnLogin()
 			Shopping:Update()
 		end
 	end
-	ns:RegisterEvent("BAG_UPDATE_DELAYED", Changed)
+	ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
+		awaitingBags = false
+		Changed()
+	end)
+	ns:RegisterEvent("MERCHANT_CLOSED", function() awaitingBags = false end)
 	ns:RegisterEvent("BANKFRAME_OPENED", Changed)
 	ns:RegisterEvent("PLAYER_MONEY", Changed)
 	ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID)

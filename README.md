@@ -31,7 +31,7 @@ Addon tudo-em-um para o WoW Forever: bolsas, mover janelas, capturador de erros 
 - Links da web clicáveis, botão para copiar o chat, dica ao passar o mouse em links, ícone, nível e melhoria ao lado dos itens.
 - Canais abreviados, destaque do seu nome e de palavras escolhidas, histórico depois do `/reload`, setas sem Alt e Alt+clique para convidar.
 - Visual do chat: abas numa faixa escura com borda dourada fina, separadas por linhas finas (a selecionada em dourado), a janela e a caixa de digitar na mesma caixa; a borda da caixa de digitar fica da cor do canal.
-- Barra de canais: uma faixa escura com borda dourada fina e os canais separados por linhas finas, todos do mesmo tamanho, na linha das abas, que abrem a caixa de texto no canal (a letra de sussurro responde o último). O botão "+" no canto do chat (ou clique direito numa letra) abre uma aba do jogo, ao lado de Geral, só com um canal (Grupo, Guilda, Sussurros, Comércio...), já com o que foi dito recentemente.
+- Barra de canais: uma faixa escura com borda dourada fina e os canais separados por linhas finas, todos do mesmo tamanho, na linha das abas. Um clique numa letra (ou o botão "+" no canto do chat) abre uma aba do jogo, ao lado de Geral, só com um canal (Grupo, Guilda, Sussurros, Comércio...), já com o que foi dito recentemente.
 - Termos do WoW no chat viram links: passar o mouse ou clicar em LFM, LoS, RFC, WTS, BoE, SR... mostra o significado (nomes de masmorras no idioma do jogo).
 
 **Missões, correio e lembretes**
@@ -44,7 +44,7 @@ Addon tudo-em-um para o WoW Forever: bolsas, mover janelas, capturador de erros 
 - Luz no objeto que você está prestes a usar: minério, ervas, objetos de missão (com o progresso, 3/8), baús, a boia de pesca (mesmo longe), corpos com saque e, se quiser, os outros objetos. Fraca fora de alcance, viva ao alcance, cinza quando o jogo recusa (perícia baixa).
 - Janela própria com prévia em 3D do objeto (girar, mover, zoom): 15 efeitos (Aura, Sutil, Selo, Mira, Vórtice, Fenda, Chama, Tempestade, Feixe, Gêiser, Farol, Órbita, Espírito, Ondas, Faíscas), cor, tamanho, intensidade e altura; nome e ícone da ação acima da luz, com tamanho e fonte. Tudo vale para todos os objetos ou só para um tipo.
 - A luz passa atrás do personagem, some junto com a placa de nome se quiser, e só o que brilha é marcado pelo jogo (PNJs continuam funcionando com a tecla de interagir). Alcance, direção, tecla de interagir, objetos ignorados e quando esconder (combate, instâncias, sem a profissão).
-- Animado pelo motor do jogo: nenhum código roda por quadro, só nas mudanças de estado. Texturas próprias, geradas para o ForeverHub.
+- Animado pelo motor do jogo: os efeitos não rodam código por quadro; enquanto o brilho está ligado, só uma verificação leve acompanha o objeto mirado. Texturas próprias, geradas para o ForeverHub.
 - Brilho nos itens de missão (mesmo depois dos presets gráficos).
 - Farol de missão: aura pulsante no corpo, marca de missão com o progresso (3/8) e feixe de luz em todas as criaturas que uma missão ainda precisa. Cor, tamanho e intensidade da luz ajustáveis.
 

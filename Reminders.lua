@@ -32,13 +32,15 @@ local GetItemIcon = C_Item and C_Item.GetItemIconByID or GetItemIcon
 
 -- Per class: groups of spells (rank 1 IDs) where any one present counts. "remember"
 -- casts the one the player used last; otherwise the first one known, in this order.
+-- "also": group versions (from anyone) that count as present but are never offered.
 local BUFFS = {
-	MAGE = {{1459}, {6117, 7302, 168}},
-	PRIEST = {{1243}, {588}},
-	DRUID = {{1126}, {467}},
+	MAGE = {{1459, also = {23028}}, {6117, 7302, 168, remember = true}}, -- Arcane Brilliance
+	PRIEST = {{1243, also = {21562}}, {588}}, -- Prayer of Fortitude
+	DRUID = {{1126, also = {21849}}, {467}}, -- Gift of the Wild
 	WARLOCK = {{706, 687}},
 	PALADIN = {
-		{19740, 19742, 20217, 19977, 20911, 1038, remember = true}, -- blessings
+		{19740, 19742, 20217, 19977, 20911, 1038, remember = true, -- blessings
+			also = {25782, 25894, 25898, 25890, 25899, 25895}}, -- the greater ones
 		{465, 7294, 19746, 19876, 19888, 19891, 20218, remember = true}, -- auras
 	},
 	HUNTER = {{13165, 13163, 5118, 13159, 20043, 13161, remember = true}}, -- aspects
@@ -103,8 +105,8 @@ local function Clock(seconds)
 	return ("%d:%02d"):format(math.floor(seconds / 60), math.floor(seconds % 60))
 end
 
-local function Add(icon, spell, title, label)
-	wanted[#wanted + 1] = {icon = icon, spell = spell, title = title, label = label}
+local function Add(icon, spell, title, label, unit)
+	wanted[#wanted + 1] = {icon = icon, spell = spell, title = title, label = label, unit = unit}
 end
 
 -- The spell of a group to cast: the one used last when remembered, else the first known.
@@ -148,22 +150,27 @@ local function CheckBuffs()
 					present = hasMain and true or false
 					left = hasMain and mainLeft and mainLeft / 1000
 				else
-					for _, other in ipairs(group) do
-						local otherName = GetSpellName(other)
-						if otherName and auras[otherName] then
-							present = true
-							left = Remaining(auras[otherName])
-							break
+					for _, list in ipairs({group, group.also or {}}) do
+						for _, other in ipairs(list) do
+							local otherName = GetSpellName(other)
+							if otherName and auras[otherName] then
+								present = true
+								left = Remaining(auras[otherName])
+								break
+							end
 						end
+						if present then break end
 					end
 				end
 				if left and (not soonest or left < soonest) then
 					soonest = left
 				end
+				-- cast on the player even with a friendly target selected
+				local unit = not group.weapon and "player" or nil
 				if not present then
-					Add(GetSpellTexture(id), name, name, L.REMIND_MISSING)
+					Add(GetSpellTexture(id), name, name, L.REMIND_MISSING, unit)
 				elseif left and left < EXPIRING then
-					Add(GetSpellTexture(id), name, name, Clock(math.max(left, 0)))
+					Add(GetSpellTexture(id), name, name, Clock(math.max(left, 0)), unit)
 				end
 			end
 		end
@@ -171,6 +178,19 @@ local function CheckBuffs()
 end
 
 local HAPPINESS = {L.PET_UNHAPPY, L.PET_CONTENT, L.PET_HAPPY}
+
+-- Demonic Sacrifice: the demon given up on purpose (Touch of Shadow, Burning Wish, Fel
+-- Stamina, Fel Energy). Needs the auras read in this check (aurasRead).
+local SACRIFICE = {18791, 18789, 18790, 18792}
+local aurasRead = false
+local function Sacrificed()
+	if not aurasRead then return false end
+	for _, id in ipairs(SACRIFICE) do
+		local name = GetSpellName(id)
+		if name and auras[name] then return true end
+	end
+	return false
+end
 
 local function CheckPet()
 	if IsMounted() or (UnitInVehicle and UnitInVehicle("player")) then return end
@@ -191,7 +211,7 @@ local function CheckPet()
 				Add(GetSpellTexture(FEED_PET), GetSpellName(FEED_PET), GetSpellName(FEED_PET), HAPPINESS[happiness])
 			end
 		end
-	elseif class == "WARLOCK" and not hasPet then
+	elseif class == "WARLOCK" and not hasPet and not Sacrificed() then
 		local last = store.last.demon
 		local pick
 		for _, id in ipairs(DEMONS) do
@@ -261,10 +281,11 @@ local function Show()
 			button.Label:SetText(entry.label or "")
 		end
 		button.title = entry.title
-		if button.spell ~= entry.spell or not button.placed then
-			button.spell = entry.spell
+		if button.spell ~= entry.spell or button.unit ~= entry.unit or not button.placed then
+			button.spell, button.unit = entry.spell, entry.unit
 			button:SetAttribute("type", entry.spell and "spell" or nil)
 			button:SetAttribute("spell", entry.spell)
+			button:SetAttribute("unit", entry.unit)
 		end
 		if not button.placed then
 			button.placed = true
@@ -297,8 +318,10 @@ local function Update()
 	for index = #wanted, 1, -1 do wanted[index] = nil end
 	soonest = nil
 	local hidden = UnitIsDeadOrGhost("player") or UnitOnTaxi("player")
-	if not hidden then
-		if settings.buffReminders and ReadAuras() then CheckBuffs() end
+	aurasRead = false
+	if not hidden and (settings.buffReminders or settings.petReminders) then
+		aurasRead = ReadAuras()
+		if settings.buffReminders and aurasRead then CheckBuffs() end
 		if settings.petReminders then CheckPet() end
 	end
 	Show()
@@ -391,7 +414,8 @@ function Reminders:OnLogin()
 
 	ns:RegisterEvent("PLAYER_REGEN_DISABLED", function() holder:Hide() end)
 	for _, event in ipairs({"PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED",
-		"PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_UNGHOST", "PLAYER_ALIVE"}) do
+		"PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_UNGHOST", "PLAYER_ALIVE",
+		"PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED"}) do -- (flights start and end)
 		pcall(ns.RegisterEvent, ns, event, Later)
 	end
 	-- unit events only for the player and the pet: registered on the addon's frame they

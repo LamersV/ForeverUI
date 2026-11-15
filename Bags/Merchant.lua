@@ -179,11 +179,11 @@ function Merchant:PlanPurchase(want)
 	return plan, total
 end
 
--- Buys what want(itemID) asks for, as far as the money goes. Returns the
+-- Buys what want(itemID) asks for, as far as the money (or budget) goes. Returns the
 -- "amount x link" texts of what was bought.
-function Merchant:Buy(want)
+function Merchant:Buy(want, budget)
 	local bought = {}
-	local money = GetMoney()
+	local money = math.max(0, budget or GetMoney())
 	for _, entry in ipairs((self:PlanPurchase(want))) do
 		local unit = entry.cost / entry.amount
 		local amount = math.min(entry.amount, math.floor(money / (unit * entry.stack)) * entry.stack)
@@ -203,12 +203,14 @@ function Merchant:Buy(want)
 	return bought
 end
 
-local function Restock()
+-- reserved: money the repair just asked for, which GetMoney() still counts until the server
+-- answers (and the guild repair may fall back to the character's own gold).
+local function Restock(reserved)
 	if not ns.db.merchant.restockEnabled or not next(restock) then return end
 	local bought = Merchant:Buy(function(id)
 		local want = restock[id]
 		return want and want - GetItemCount(id)
-	end)
+	end, GetMoney() - (reserved or 0))
 	if #bought > 0 then
 		ns:Print(L.RESTOCKED:format(table.concat(bought, ", ")))
 	end
@@ -238,20 +240,24 @@ end
 
 --[[ Repair ]]--
 
+-- Returns the money spent (0 when there was not enough).
 local function RepairOwn(cost)
 	if GetMoney() >= cost then
 		RepairAllItems()
 		ns:Print(L.REPAIRED:format(GetMoneyString(cost, true)))
+		return cost
 	else
 		ns:Print(L.REPAIR_NO_MONEY:format(GetMoneyString(cost, true)))
+		return 0
 	end
 end
 
+-- Returns the money to keep for the repair (see Restock).
 local function Repair()
-	if not ns.db.merchant.autoRepair or ns:LeatrixHas("AutoRepairGear") then return end
-	if not Merchant.atMerchant or not (CanMerchantRepair and CanMerchantRepair()) then return end
+	if not ns.db.merchant.autoRepair or ns:LeatrixHas("AutoRepairGear") then return 0 end
+	if not Merchant.atMerchant or not (CanMerchantRepair and CanMerchantRepair()) then return 0 end
 	local cost, needed = GetRepairAllCost()
-	if not needed or not cost or cost <= 0 then return end
+	if not needed or not cost or cost <= 0 then return 0 end
 
 	local limit = GetGuildBankWithdrawMoney and GetGuildBankWithdrawMoney() or 0
 	if ns.db.merchant.guildRepair and IsInGuild() and CanGuildBankRepair and CanGuildBankRepair()
@@ -267,9 +273,9 @@ local function Repair()
 				ns:Print(L.REPAIRED_GUILD:format(GetMoneyString(cost, true)))
 			end
 		end)
-		return
+		return cost -- kept until the guild's answer: the fallback may need it
 	end
-	RepairOwn(cost)
+	return RepairOwn(cost)
 end
 
 
@@ -279,8 +285,7 @@ end
 local function OnMerchantShow()
 	if IsShiftKeyDown() then return end
 	local function AfterSale()
-		Repair()
-		Restock()
+		Restock(Repair())
 	end
 	if ns.db.merchant.autoSell and not ns:LeatrixHas("AutoSellJunk") then
 		Merchant:SellJunk(true, AfterSale)

@@ -13,7 +13,7 @@
 	when they change, it refreshes its controls.
 --]]
 
-local ADDON, ns = ...
+local _, ns = ...
 local L, W = ns.L, ns.Widgets
 local FX = ns.GlowFX
 
@@ -391,7 +391,7 @@ local function AddSwatch(parent, category)
 		ColorPickerFrame:SetupColorPickerAndShow({
 			r = r, g = g, b = b, hasOpacity = false,
 			swatchFunc = function() Glow():SetColor(category, ColorPickerFrame:GetColorRGB()) end,
-			cancelFunc = function(previous) Glow():SetColor(category, previous.r, previous.g, previous.b) end,
+			cancelFunc = function() Glow():SetColor(category, r, g, b) end, -- the color at opening
 		})
 	end)
 	Tooltip(swatch, L.GLOW_COLOR, L.GLOW_COLOR_TIP, L.GLOW_COLOR_SET, L.GLOW_COLOR_RESET)
@@ -522,7 +522,12 @@ local function AddKeybind(column)
 	button:SetScript("OnKeyDown", function(_, key)
 		if listening then Press(key) end
 	end)
-	button:SetScript("OnMouseWheel", function(_, delta) Press(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
+	button:SetScript("OnMouseWheel", function(_, delta)
+		if listening then Press(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end
+	end)
+	-- setting these scripts turns the keyboard and the wheel on: off until the button listens
+	button:EnableKeyboard(false)
+	button:EnableMouseWheel(false)
 	button:SetScript("OnClick", function(_, mouse)
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
 		if listening then
@@ -777,13 +782,25 @@ local function Build()
 	end
 
 	-- footer: version and reset
-	local confirmLeft
-	local reset = AddButton(frame, L.GLOW_DEFAULTS, L.GLOW_DEFAULTS_TIP, 150, function()
+	-- the first click asks to confirm for CONFIRM_TIME seconds (a timer, no code per frame)
+	local confirmLeft, confirmToken, reset = nil, 0, nil
+	local function SetConfirm(on)
+		confirmLeft = on or nil
+		confirmToken = confirmToken + 1
+		reset:SetText(on and L.GLOW_CONFIRM or L.GLOW_DEFAULTS)
+		if on then
+			local token = confirmToken
+			C_Timer.After(CONFIRM_TIME, function()
+				if token == confirmToken then SetConfirm(false) end
+			end)
+		end
+	end
+	reset = AddButton(frame, L.GLOW_DEFAULTS, L.GLOW_DEFAULTS_TIP, 150, function()
 		if confirmLeft then
-			confirmLeft = nil
+			SetConfirm(false)
 			Glow():Reset()
 		else
-			confirmLeft = CONFIRM_TIME
+			SetConfirm(true)
 		end
 	end)
 	reset:SetPoint("BOTTOMRIGHT", -EDGE, 12)
@@ -791,21 +808,13 @@ local function Build()
 	version:SetPoint("BOTTOMLEFT", EDGE + 4, 17)
 	version:SetText(L.GLOW_FOOTER:format(ns.version))
 
-	frame:SetScript("OnUpdate", function(_, elapsed)
-		if confirmLeft then
-			confirmLeft = confirmLeft - elapsed
-			if confirmLeft <= 0 then confirmLeft = nil end
-		end
-		local text = confirmLeft and L.GLOW_CONFIRM or L.GLOW_DEFAULTS
-		if reset:GetText() ~= text then reset:SetText(text) end
-	end)
 	frame:HookScript("OnShow", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPEN)
 		Refresh()
 	end)
 	frame:HookScript("OnHide", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_CLOSE)
-		confirmLeft = nil
+		if confirmLeft then SetConfirm(false) end
 		if Glow():IsZoneShown() then Glow():ShowZone(false) end
 		stopListening()
 	end)

@@ -168,6 +168,3 @@ function Search:Matches(text, link, quality)
 	return true
 end
 
-function Search:IsEmpty(text)
-	return Compile(text or "") == nil
-end

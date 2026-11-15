@@ -19,6 +19,8 @@ local STEP = 0.4 -- seconds between two takes: the server answers each one
 --[[ Take all ]]--
 
 local taking, takeButton
+local run = 0 -- each click starts a new run; a timer of an older one stops there
+local tried = {} -- kinds of take that failed in this run (see TakeNext)
 
 local function FreeSlots()
 	local free = 0
@@ -35,29 +37,68 @@ local function Stop(message)
 	if message then ns:Print(message) end
 end
 
-local function TakeNext()
-	if not taking then return end
-	if not (InboxFrame and InboxFrame:IsVisible()) then return Stop() end
+-- Every take possible now, as func(key, kind, index, attachment); stops when func returns true.
+-- The key names what is taken (sender, subject, money or item), not the mail: identical mails
+-- (several "auction successful" for the same price) share it.
+local function EachTake(func)
 	for index = GetInboxNumItems(), 1, -1 do
-		local _, _, _, _, money, cod, _, itemCount = GetInboxHeaderInfo(index)
+		local _, _, sender, subject, money, cod, _, itemCount = GetInboxHeaderInfo(index)
 		if not (cod and cod > 0) then
-			if money and money > 0 then
-				TakeInboxMoney(index)
-				return C_Timer.After(STEP, TakeNext)
-			end
+			local mail = tostring(sender) .. "|" .. tostring(subject) .. "|"
+			if money and money > 0 and func(mail .. money, "money", index) then return end
 			if itemCount and itemCount > 0 then
-				if FreeSlots() == 0 then
-					return Stop(L.MAIL_BAGS_FULL)
-				end
 				for attachment = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
 					if GetInboxItem(index, attachment) then
-						TakeInboxItem(index, attachment)
-						return C_Timer.After(STEP, TakeNext)
+						local link = GetInboxItemLink and GetInboxItemLink(index, attachment)
+						if func(mail .. attachment .. "|" .. tostring(link), "item", index, attachment) then return end
 					end
 				end
 			end
 		end
 	end
+end
+
+local function Count(key)
+	local count = 0
+	EachTake(function(other) if other == key then count = count + 1 end end)
+	return count
+end
+
+-- A take that fails (a unique item already owned, the gold cap) leaves the inbox as it was:
+-- when the takes like the last one did not go down, that kind is passed over, so the rest of
+-- the inbox is still taken.
+local lastKey, lastCount
+
+local function TakeNext(id)
+	if not taking or id ~= run then return end
+	if not (InboxFrame and InboxFrame:IsVisible()) then return Stop() end
+	local function Again(delay)
+		C_Timer.After(delay, function() TakeNext(id) end)
+	end
+	-- the server still answering the last take
+	if C_Mail and C_Mail.IsCommandPending and C_Mail.IsCommandPending() then return Again(0.1) end
+	if lastKey then
+		if Count(lastKey) >= lastCount then tried[lastKey] = true end -- failed
+		lastKey = nil
+	end
+	local acted, full = false, false
+	EachTake(function(key, kind, index, attachment)
+		if tried[key] then return false end
+		if kind == "item" and FreeSlots() == 0 then
+			full = true
+			return true
+		end
+		lastKey, lastCount = key, Count(key)
+		if kind == "money" then
+			TakeInboxMoney(index)
+		else
+			TakeInboxItem(index, attachment)
+		end
+		acted = true
+		return true
+	end)
+	if full then return Stop(L.MAIL_BAGS_FULL) end
+	if acted then return Again(STEP) end
 	Stop()
 end
 
@@ -70,7 +111,10 @@ local function CreateTakeAll()
 	takeButton:SetScript("OnClick", function(self)
 		self:Disable()
 		taking = true
-		TakeNext()
+		run = run + 1
+		wipe(tried)
+		lastKey = nil
+		TakeNext(run)
 	end)
 	takeButton:SetShown(settings.mailTakeAll)
 end

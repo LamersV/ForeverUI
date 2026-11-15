@@ -269,8 +269,10 @@ local function Compute(link)
 		local off = mainHand2H and 0 or EquippedScore(17)
 		if not main or not off or mainLink == link then return nil end
 		current = main + off
-		if settings.upgradeMode == "level" and not mainHand2H and off > 0 then
-			current = current / 2
+		if settings.upgradeMode == "level" and not mainHand2H then
+			-- the level of the hands in use (an empty main hand is not a level 0 weapon)
+			local hands = (main > 0 and 1 or 0) + (off > 0 and 1 or 0)
+			current = hands > 0 and current / hands or 0
 		end
 	elseif OFF_HAND[equipLoc] and mainHand2H then
 		return nil -- an off-hand cannot be compared with a two-hander on its own

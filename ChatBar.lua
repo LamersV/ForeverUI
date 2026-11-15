@@ -3,9 +3,9 @@
 	whispers and each joined channel, like General or Trade), on the line of the chat tabs,
 	at its right end: one dark strip with the thin golden border of the game's windows,
 	the places split by thin lines, all of the same width, each with the channel's short
-	name in its color. A click opens the chat box already set to that channel
-	(whispers: answer the last one); a right-click opens a chat tab with only that channel
-	(ChatTabs.lua). Buttons only show where they can be used (party when in a group...).
+	name in its color. A click opens a chat tab with only that channel (ChatTabs.lua). It
+	does not open the chat box in that channel: see the note above Color. Buttons only show
+	where they can be used (party when in a group...).
 --]]
 
 local _, ns = ...
@@ -30,34 +30,8 @@ local FIXED = {
 	{"WHISPER", "CHAT_ABBR_WHISPER"},
 }
 
--- Functions that moved into ChatFrameUtil in newer clients.
-local function ChatFunction(old, new)
-	return _G[old] or (ChatFrameUtil and ChatFrameUtil[new])
-end
-
--- Opens the chat box set to a chat type (and channel number).
-local function Talk(chatType, channel)
-	local choose = ChatFunction("ChatEdit_ChooseBoxForSend", "ChooseBoxForSend")
-	local activate = ChatFunction("ChatEdit_ActivateChat", "ActivateChat")
-	local editBox = choose and choose() or ChatFrame1EditBox
-	if not editBox then return end
-	if activate then
-		activate(editBox)
-	else
-		editBox:Show()
-		editBox:SetFocus()
-	end
-	editBox:SetAttribute("chatType", chatType)
-	if channel then
-		editBox:SetAttribute("channelTarget", channel)
-	end
-	if editBox.UpdateHeader then
-		editBox:UpdateHeader()
-	else
-		local update = ChatFunction("ChatEdit_UpdateHeader", "UpdateHeader")
-		if update then update(editBox) end
-	end
-end
+-- No click opens the chat box here: the box's chat type set from addon code is read by the
+-- game before every macro line (/cast, /use), and the macros would then be blocked in combat.
 
 local function Color(chatType)
 	local info = ChatTypeInfo and ChatTypeInfo[chatType]
@@ -79,7 +53,6 @@ local function OnEnter(self)
 	Paint(self, true)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	GameTooltip:SetText(self.title, 1, 1, 1, 1, true)
-	GameTooltip:AddLine(self.chatType == "WHISPER" and L.CHAT_BAR_HINT_WHISPER or L.CHAT_BAR_HINT, nil, nil, nil, true)
 	if ns.ChatTabs then
 		GameTooltip:AddLine(L.CHAT_BAR_TAB, nil, nil, nil, true)
 	end
@@ -91,21 +64,10 @@ local function OnLeave(self)
 	GameTooltip:Hide()
 end
 
--- Answers the last whisper (nothing happens when there was none).
-local function Reply()
-	local reply = ChatFunction("ChatFrame_ReplyTell", "ReplyTell")
-	if reply then pcall(reply, SELECTED_CHAT_FRAME or ChatFrame1) end
-end
-
-local function OnClick(self, mouse)
-	if mouse == "RightButton" then
-		if ns.ChatTabs then
-			ns.ChatTabs:Open(self.place)
-		end
-	elseif self.chatType == "WHISPER" then
-		Reply()
-	else
-		Talk(self.chatType, self.channel)
+-- Either button: the chat tab with only this place.
+local function OnClick(self)
+	if ns.ChatTabs then
+		ns.ChatTabs:Open(self.place)
 	end
 end
 

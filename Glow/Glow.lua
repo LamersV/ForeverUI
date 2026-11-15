@@ -125,14 +125,14 @@ local ACCENTS = {
 	["í"] = "i", ["ì"] = "i", ["î"] = "i", ["ï"] = "i", ["ó"] = "o", ["ò"] = "o", ["ô"] = "o", ["õ"] = "o", ["ö"] = "o",
 	["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ç"] = "c", ["ñ"] = "n",
 	["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ô"] = "o",
-	["Õ"] = "o", ["Ú"] = "u", ["Ç"] = "c",
+	["Õ"] = "o", ["Ú"] = "u", ["Ç"] = "c", ["Ä"] = "a", ["È"] = "e", ["Ë"] = "e", ["Ì"] = "i", ["Î"] = "i",
+	["Ï"] = "i", ["Ò"] = "o", ["Ö"] = "o", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u", ["Ñ"] = "n",
 }
 
 local function Fold(text)
 	text = text:gsub("\194\160", " "):gsub("\226\128\153", "'")
 	return (text:gsub("[\195][\128-\191]", ACCENTS):lower():gsub("^%s+", ""):gsub("%s+$", ""))
 end
-Glow.Fold = Fold
 
 
 --[[ Settings ]]--
@@ -160,10 +160,6 @@ end
 
 function Glow:HasOwn(category)
 	return category ~= nil and db.own[category] ~= nil
-end
-
-function Glow:FontFile(key)
-	return fontFiles[key]
 end
 
 local listeners = {}
@@ -194,12 +190,29 @@ local function ReadCVar(name)
 	if ok then return value end
 end
 
+local managedByLower = {}
+for _, name in ipairs(MANAGED) do managedByLower[name:lower()] = name end
+local written = {} -- name -> the value the glow wants (to tell the player's changes apart)
+local writing = false -- CVAR_UPDATE during our own write is ours
+
 -- Only settings this client knows (the list changes between versions).
 local function WriteCVar(name, value)
 	local current = ReadCVar(name)
 	value = tostring(value)
-	if current == nil or current == value then return end
+	if current == nil then return end
+	written[name] = value -- also when it already holds it (after a /reload, a crash)
+	if current == value then return end
+	writing = true
 	pcall(SetCVar, name, value)
+	writing = false
+	-- what the client really kept (it may round or clamp it)
+	written[name] = ReadCVar(name) or value
+end
+
+local function SameValue(a, b)
+	if a == b then return true end
+	local x, y = tonumber(a), tonumber(b)
+	return x ~= nil and y ~= nil and math.abs(x - y) < 0.0001
 end
 
 local state = {
@@ -489,11 +502,21 @@ end
 -- Object IDs of the ore and herbs met since login: never counted as chests when looted.
 local gathered = {}
 
-local function LearnContainers()
+local MAX_CONTAINERS = 500 -- the saved list stays small (it only grows otherwise)
+
+-- litCategory: the kind of the object lit when the loot opened
+local function LearnContainers(litCategory)
 	if not (GetNumLootItems and GetLootSourceInfo) then return end
+	-- a quest object looted is not a chest: it would glow as one everywhere afterwards
+	if litCategory == "quest" then return end
 	for slot = 1, Ask(GetNumLootItems) or 0 do
 		local id = ObjectID(Ask(GetLootSourceInfo, slot))
-		if id and not BOBBERS[id] and not gathered[id] then db.containers[id] = true end
+		if id and not BOBBERS[id] and not gathered[id] and not db.containers[id] then
+			local count = 0
+			for _ in pairs(db.containers) do count = count + 1 end
+			if count >= MAX_CONTAINERS then wipe(db.containers) end
+			db.containers[id] = true
+		end
 	end
 end
 
@@ -642,12 +665,18 @@ local function Resolve()
 		if exists then return SOFT end
 		return nil, nil, true
 	end
+	-- the target's own plate first; any object's plate only when none answers as the target
+	local fallback, fallbackPlate
 	for token in pairs(plates) do
-		if Ask(UnitIsGameObject, token) == true or Ask(UnitIsUnit, token, SOFT) == true then
+		if Ask(UnitIsUnit, token, SOFT) == true then
 			plate = GetPlate(token)
 			if plate then return token, plate end
+		elseif not fallback and Ask(UnitIsGameObject, token) == true then
+			fallbackPlate = GetPlate(token)
+			if fallbackPlate then fallback = token end
 		end
 	end
+	if fallback then return fallback, fallbackPlate end
 	if exists then return SOFT end
 	return nil, nil, true
 end
@@ -1073,6 +1102,17 @@ local function Decide()
 	end
 	local stateName = ReadState(unit, unable)
 	if stateName == "locked" and db.hideLocked then
+		-- the lit object just refused: held like any change of state, since at the edge of
+		-- reach it flips between refused and far
+		local lit = current.anchor ~= nil and current.guid == guid and current.state ~= "locked"
+		if lit then
+			local now = GetTime()
+			if current.pending ~= "locked" then current.pending, current.since = "locked", now end
+			if now - current.since < LOCK_HOLD then
+				SetGate(true)
+				return
+			end
+		end
 		Release(true)
 		return Shut(unit, plate)
 	end
@@ -1085,24 +1125,42 @@ local function Decide()
 	Present(plate, unit, name, category, stateName, progress, guid)
 end
 
+--[[ Driver ]]--
+
+-- The checks run only while there is something to follow: a lit object (its reach changes),
+-- a nameplate awaited, or an interaction target. With none, the driver sleeps until
+-- PLAYER_SOFT_INTERACT_CHANGED (a new target) or anything else that calls Evaluate.
+local driver = CreateFrame("Frame")
+driver:Hide()
+driver.wait = 0
+
+local function Watching()
+	if current.anchor or state.awaiting then return true end
+	-- an object targeted but not lit (refused, untrained, not yet a quest object...) is still
+	-- followed: stepping away or the quest log can change it without a new target
+	return SoftExists() ~= false -- (unknown: keep checking)
+end
+
 function Evaluate()
 	if not db then return end
 	state.awaiting = false
 	local plate = Decide()
 	if plate then Mute(plate) else Unmute() end
+	if state.active and not driver:IsShown() and Watching() then
+		driver.wait = POLL_ACTIVE
+		driver:Show()
+	end
 end
 
-
---[[ Driver ]]--
-
-local driver = CreateFrame("Frame")
-driver:Hide()
-driver.wait = 0
 local TrackedEvaluate = ns:Track("glow:check", function() Evaluate() end) -- /fh mem
 driver:SetScript("OnUpdate", function(self, elapsed)
 	self.wait = self.wait - elapsed
 	if self.wait > 0 then return end
 	TrackedEvaluate()
+	if not Watching() then
+		self:Hide()
+		return
+	end
 	self.wait = (current.anchor or state.awaiting) and POLL_ACTIVE or POLL_IDLE
 end)
 
@@ -1217,6 +1275,7 @@ function Glow:Reset()
 	silhouette.show = nil
 	lastReport = nil
 	Release()
+	ApplySilhouette() -- (Release does it only when something was lit)
 	if state.active then ApplyCVars() end
 	Notify()
 end
@@ -1300,7 +1359,7 @@ function Glow:SetInteractKey(key)
 	if second then SetBinding(second, nil, context) end
 	local bound = key == nil or SetBinding(key, INTERACT, context)
 	if not bound and first then SetBinding(first, INTERACT, context) end
-	if second and second ~= key then SetBinding(second, INTERACT, context) end
+	if second and key ~= nil and second ~= key then SetBinding(second, INTERACT, context) end
 	local save = SaveBindings or AttemptToSaveBindings
 	if save and GetCurrentBindingSet then pcall(save, GetCurrentBindingSet()) end
 	Notify()
@@ -1311,12 +1370,14 @@ end
 
 --[[ Module ]]--
 
-function Glow:IsActive()
-	return state.active
-end
-
 function Glow:Refresh()
-	SetActive(ns:IsModuleActive("sparkles") and db.enabled)
+	local active = ns:IsModuleActive("sparkles") and db.enabled
+	SetActive(active)
+	-- off from the start (module off, or a /reload in combat before they were given back):
+	-- the values the glow wrote may still be in the client
+	if not active and db.savedCVars and not db.cvarsReturned then
+		RestoreCVars()
+	end
 	Notify()
 end
 
@@ -1412,6 +1473,15 @@ function Glow:OnLogin()
 		-- the camera's field of view, read by the silhouette
 		CVAR_UPDATE = function(_, name)
 			if name == "cameraFov" or name == "CAMERA_FOV" then silhouette.fov = nil end
+			-- the player changed one of ours in the game's settings: that is the value to
+			-- give back later, not the one saved before
+			local managed = type(name) == "string" and managedByLower[name:lower()]
+			if managed and not writing and state.active and not state.leaving and db.savedCVars then
+				local now = ReadCVar(managed)
+				if now ~= nil and not SameValue(now, written[managed]) then
+					db.savedCVars[managed] = now
+				end
+			end
 		end,
 		-- account settings may arrive after login and overwrite these
 		VARIABLES_LOADED = function()
@@ -1426,7 +1496,9 @@ function Glow:OnLogin()
 		-- settings lock in combat: the gate opens just before, so the light still shows
 		PLAYER_REGEN_DISABLED = function()
 			state.combat = true
-			if state.active then SetGate(not db.hideInCombat) end
+			if state.active then
+				SetGate(not (db.hideInCombat or (db.hideInInstance and state.instance)))
+			end
 		end,
 		PLAYER_REGEN_ENABLED = function()
 			state.combat = false
@@ -1438,7 +1510,12 @@ function Glow:OnLogin()
 		-- only a nameplate we wait for matters (the lit object's, or an unlit target's in combat)
 		NAME_PLATE_UNIT_ADDED = function(_, unit)
 			plates[unit] = true
-			if state.active and (state.awaiting or state.combat) then Evaluate() end
+			if not state.active then return end
+			-- in combat only the target's own plate matters (raids bring dozens of others)
+			if state.awaiting or (state.combat and (Ask(UnitIsUnit, unit, SOFT) == true
+				or Ask(UnitIsGameObject, unit) == true)) then
+				Evaluate()
+			end
 		end,
 		NAME_PLATE_UNIT_REMOVED = function(_, unit)
 			plates[unit] = nil
@@ -1446,13 +1523,15 @@ function Glow:OnLogin()
 		end,
 		PLAYER_SOFT_INTERACT_CHANGED = function()
 			if state.active then
-				driver.wait = 0
 				Evaluate()
+				driver.wait = POLL_ACTIVE -- (just checked: not again on the next frame)
 			end
 		end,
 		QUEST_LOG_UPDATE = function()
 			quests.dirty = true
 			wipe(cache)
+			-- the target may have just become a quest object (once a frame: the event comes in bursts)
+			if state.active then ns:Defer("glow-quests", Evaluate) end
 		end,
 		WORLD_CURSOR_TOOLTIP_UPDATE = function()
 			if state.active and LearnFromTooltip() then
@@ -1461,7 +1540,7 @@ function Glow:OnLogin()
 			end
 		end,
 		LOOT_OPENED = function()
-			if state.active then LearnContainers() end
+			if state.active then LearnContainers(current.category) end
 		end,
 	}
 	for event, func in pairs(events) do
@@ -1476,12 +1555,15 @@ function Glow:OnLogin()
 		ApplyRange()
 		wipe(cache)
 	end
+	-- the player's channels only (registered for all units they would come for everyone around)
+	local channels = CreateFrame("Frame")
 	for _, event in ipairs({"UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP"}) do
-		pcall(ns.RegisterEvent, ns, event, Line)
+		pcall(channels.RegisterUnitEvent, channels, event, "player")
 	end
+	channels:SetScript("OnEvent", function(_, event, unit) Line(event, unit) end)
 	-- nameplates already on the screen (after /reload)
 	for _, plate in ipairs(C_NamePlate and Ask(C_NamePlate.GetNamePlates) or {}) do
-		local unit = plate.namePlateUnitToken
+		local unit = plate.unitToken or plate.namePlateUnitToken
 		if type(unit) == "string" and not IsSecret(unit) then plates[unit] = true end
 	end
 	ns:RegisterCommand("glow", Command, "Object glow: window · debug · status · ignore · quest · on/off")

@@ -57,6 +57,15 @@ end
 
 --[[ Positioning ]]--
 
+-- Keeps the original anchors so a reset puts the window back where Blizzard had it.
+local function RememberOriginal(frame, data)
+	if data.original or frame:GetNumPoints() == 0 then return end
+	data.original = {}
+	for i = 1, frame:GetNumPoints() do
+		data.original[i] = {frame:GetPoint(i)}
+	end
+end
+
 local function Apply(frame)
 	local data = registry[frame]
 	local pos = data and Positions()[data.name]
@@ -72,19 +81,13 @@ local function Apply(frame)
 		frame:SetScale(pos.scale)
 	end
 	if pos.point then
+		-- a position saved before a /reload: the game's anchors are taken before ours, so
+		-- Shift+Right-click can still put the window back
+		RememberOriginal(frame, data)
 		frame:ClearAllPoints()
 		frame:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
 	end
 	data.applying = false
-end
-
--- Keeps the original anchors so a reset puts the window back where Blizzard had it.
-local function RememberOriginal(frame, data)
-	if data.original then return end
-	data.original = {}
-	for i = 1, frame:GetNumPoints() do
-		data.original[i] = {frame:GetPoint(i)}
-	end
 end
 
 local function Save(frame)
@@ -272,6 +275,10 @@ function Mover:OnLogin()
 end
 
 function Mover:ResetAll()
+	-- protected windows cannot move in combat: all of it after the fight, not half now
+	if InCombatLockdown() then
+		return ns:RunOutOfCombat("mover-reset-all", function() Mover:ResetAll() end)
+	end
 	for frame in pairs(registry) do
 		Reset(frame)
 	end

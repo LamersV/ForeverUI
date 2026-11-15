@@ -62,9 +62,19 @@ local function Refresh()
 	local err = list[index]
 	frame.colored = err and Format(err, true) or L.ERROR_NONE
 	frame.plain = err and Format(err, false) or ""
-	frame.Text:SetText(frame.Text:HasFocus() and frame.plain or frame.colored)
-	frame.Text:SetCursorPosition(0)
-	frame.Scroll:SetVerticalScroll(0)
+	-- the same error again (its count went up): the text is kept where the reader is, and
+	-- left alone while it is being selected for copying
+	local changed = err ~= frame.shownErr
+	frame.shownErr = err
+	if changed then
+		frame.Text:SetText(frame.Text:HasFocus() and frame.plain or frame.colored)
+		frame.Text:SetCursorPosition(0)
+		frame.Scroll:SetVerticalScroll(0)
+	elseif not frame.Text:HasFocus() then
+		local scroll = frame.Scroll:GetVerticalScroll()
+		frame.Text:SetText(frame.colored)
+		frame.Scroll:SetVerticalScroll(scroll)
+	end
 
 	frame.Index:SetText(#list > 0 and L.ERROR_INDEX:format(index, #list) or "")
 	frame.Prev:SetEnabled(index > 1)

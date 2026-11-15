@@ -128,9 +128,8 @@ end
 -- Copy buttons on the windows that have none yet (tabs opened later too).
 local hasButton = {}
 function Chat:AddButtons()
-	for i = 1, NUM_CHAT_WINDOWS or 10 do
-		local chatFrame = _G["ChatFrame" .. i]
-		if chatFrame and not hasButton[chatFrame] then
+	for _, chatFrame in ipairs(ns:ChatWindows()) do
+		if not hasButton[chatFrame] then
 			hasButton[chatFrame] = true
 			CreateButton(chatFrame)
 		end
@@ -231,16 +230,26 @@ local function Caseless(word)
 	return (word:gsub("%a", function(c) return "[" .. c:lower() .. c:upper() .. "]" end))
 end
 
+-- Whole words only ("Al" is not found in "all"); accented letters count as letters. An edge
+-- that is not a letter (C++) has no boundary to keep.
+local LETTER = "[%w\128-\255]"
+local function Word(word)
+	local pattern = Caseless(word)
+	if word:sub(1, 1):find(LETTER) then pattern = "%f[%w\128-\255]" .. pattern end
+	if word:sub(-1):find(LETTER) then pattern = pattern .. "%f[^%w\128-\255]" end
+	return pattern
+end
+
 function Chat:UpdateKeywords()
 	wipe(patterns)
 	playerName = UnitName("player")
 	if playerName and not issecretvalue(playerName) then
-		patterns[#patterns + 1] = Caseless(playerName)
+		patterns[#patterns + 1] = Word(playerName)
 	end
 	for word in (settings.keywords or ""):gmatch("[^,;]+") do
 		word = strtrim(word)
 		if #word >= 2 then
-			patterns[#patterns + 1] = Caseless(word)
+			patterns[#patterns + 1] = Word(word)
 		end
 	end
 end
@@ -257,7 +266,7 @@ end
 
 -- Words are changed only outside links, icons and color codes, which they would break:
 -- func gets each plain stretch of text.
-local SKIP = {"|H.-|h.-|h", "|T.-|t", "|A.-|a", "|K.-|k", "|c%x%x%x%x%x%x%x%x", "|cn[^:]*:"}
+local SKIP = {"|H.-|h.-|h", "|T.-|t", "|A.-|a", "|K.-|k", "|c%x%x%x%x%x%x%x%x", "|cn[^:]*:", "|r"}
 local parts = {}
 local function OutsideMarkup(text, func)
 	if not text:find("|", 1, true) then return func(text) end

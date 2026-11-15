@@ -12,6 +12,12 @@ ns.color = "|cff4fc3f7"
 
 local pairs, type, next, select = pairs, type, next, select
 
+-- Calls func(...) and returns its results; an error is reported (to the error window) and the
+-- caller goes on, so one module's failure does not stop the others listening to the same event.
+local Call = securecallfunction or function(func, ...)
+	return select(2, xpcall(func, geterrorhandler(), ...))
+end
+
 
 --[[ Allocation profile (/fh mem) ]]--
 
@@ -65,12 +71,12 @@ dispatcher:SetScript("OnEvent", function(_, event, ...)
 		for i = 1, #list do
 			local func = list[i]
 			local before = gcCount("count")
-			Finish(event .. " @" .. (origins[func] or "?"), before, func(event, ...))
+			Finish(event .. " @" .. (origins[func] or "?"), before, Call(func, event, ...))
 		end
 		return
 	end
 	for i = 1, #list do
-		list[i](event, ...)
+		Call(list[i], event, ...)
 	end
 end)
 
@@ -132,7 +138,7 @@ ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	local key, func = next(combatQueue)
 	while key do
 		combatQueue[key] = nil
-		func()
+		Call(func)
 		key, func = next(combatQueue)
 	end
 end)
@@ -229,8 +235,8 @@ ns.defaults = {
 		history = true, -- lines and typed text back after /reload and login
 		arrows = true, -- arrow keys go through what was typed, without Alt
 		altInvite = true, -- Alt+click on a name invites
-		hideButtons = true, fadeTabs = true, -- look (after /reload)
-		channelBar = true, -- buttons to talk in each channel (right-click: show only that channel)
+		hideButtons = true, -- look (after /reload)
+		channelBar = true, -- a button per channel: a click opens a tab with only that channel
 		filterButton = true, -- button on each chat window: open a tab with only one channel
 		skin = true, -- tabs, windows and edit box in the look of the channel bar (after /reload)
 		terms = true, -- WoW terms (LFM, LoS, RFC...) become links with their meaning
@@ -281,10 +287,8 @@ end
 local function SafeCall(module, method)
 	local func = module[method]
 	if func then
-		local ok, err = pcall(func, module)
-		if not ok then
-			geterrorhandler()(err)
-		end
+		-- (the handler runs where the error happened: its stack and locals are kept)
+		xpcall(func, geterrorhandler(), module)
 	end
 end
 
@@ -341,18 +345,26 @@ function ns:CheckConflicts()
 	end
 end
 
+-- The parts that come with a replaced addon.
+local SATELLITES = {
+	bags = {"Bagnon_Bank", "Bagnon_Config", "Bagnon_GuildBank"},
+	mover = {"BlizzMove_Debug"},
+	errors = {"BugSack"},
+}
+
+-- Only for the modules turned on here: one turned off keeps the addon it would replace.
+-- (Leatrix Plus is not replaced: it lives alongside, see ns:LeatrixHas.)
 function ns:DisableReplacedAddons()
 	local character = UnitName("player")
-	for _, list in pairs(ns.replaces) do
-		for _, addon in ipairs(list) do
-			if C_AddOns.DoesAddOnExist(addon) then
-				C_AddOns.DisableAddOn(addon, character)
+	for module, list in pairs(ns.replaces) do
+		if ns.db.modules[module] ~= false then
+			for _, group in ipairs({list, SATELLITES[module] or {}}) do
+				for _, addon in ipairs(group) do
+					if C_AddOns.DoesAddOnExist(addon) then
+						C_AddOns.DisableAddOn(addon, character)
+					end
+				end
 			end
-		end
-	end
-	for _, addon in ipairs({"BugSack", "Bagnon_Bank", "Bagnon_Config", "Bagnon_GuildBank", "BlizzMove_Debug", "Leatrix_Plus"}) do
-		if C_AddOns.DoesAddOnExist(addon) then
-			C_AddOns.DisableAddOn(addon, character)
 		end
 	end
 	C_UI.Reload()
@@ -370,6 +382,21 @@ end
 
 
 --[[ Helpers ]]--
+
+-- Every chat window: the ten fixed ones and the whisper windows the game opens later
+-- (ChatFrame11 and up, listed in CHAT_FRAMES).
+function ns:ChatWindows()
+	local list, seen = {}, {}
+	local function Add(frame)
+		if frame and not seen[frame] then
+			seen[frame] = true
+			list[#list + 1] = frame
+		end
+	end
+	for i = 1, NUM_CHAT_WINDOWS or 10 do Add(_G["ChatFrame" .. i]) end
+	for _, name in ipairs(CHAT_FRAMES or {}) do Add(_G[name]) end
+	return list
+end
 
 function ns:Print(...)
 	print(ns.color .. ns.name .. "|r:", ...)
@@ -403,22 +430,24 @@ end
 
 -- Calls func on the next frame, coalescing repeated requests with the same key.
 do
-	local pending = {}
+	-- what a deferred call asks for while the batch runs goes to the next frame
+	local pending, spare = {}, {}
 	local runner = CreateFrame("Frame")
 	runner:Hide()
 	runner:SetScript("OnUpdate", function(self)
 		self:Hide()
-		local key, func = next(pending)
-		while key do
-			pending[key] = nil
+		local batch = pending
+		pending = spare
+		for key, func in pairs(batch) do
 			if profile then
 				local before = gcCount("count")
-				Finish("defer:" .. key, before, func())
+				Finish("defer:" .. key, before, Call(func))
 			else
-				func()
+				Call(func)
 			end
-			key, func = next(pending)
 		end
+		wipe(batch)
+		spare = batch
 	end)
 
 	function ns:Defer(key, func)

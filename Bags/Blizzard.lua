@@ -135,8 +135,15 @@ end
 function Bags:OnFrameHidden(kind)
 	if syncing then return end
 	if kind == "inventory" then
-		if AnyBlizzardBagOpen() then
-			CloseAllBags()
+		-- the game's frames are hidden directly: CloseAllBags() would write its global
+		-- FRAME_THAT_OPENED_BAGS from addon code, which the merchant frame reads on its way to
+		-- the item buttons (their use in combat could then be blocked). Under the hidden
+		-- parent their OnHide does not run, as with CloseAllBags.
+		for i = 1, #blizzardBags do
+			local frame = blizzardBags[i]
+			if frame:IsShown() and IsInventoryFrame(frame) then
+				frame:Hide()
+			end
 		end
 	elseif kind == "bank" and Data.atBank and not useBlizzardBank then
 		CloseBank()

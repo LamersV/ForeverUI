@@ -72,6 +72,8 @@ function ChatNames.Decorate(text)
 	if color then
 		start = start - #color
 	end
+	-- a line shown again (a reused whisper window copies its old lines) already has it
+	if start > #prefix and text:sub(start - #prefix, start - 1) == prefix then return text end
 	return text:sub(1, start - 1) .. prefix .. text:sub(start)
 end
 

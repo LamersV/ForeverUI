@@ -458,6 +458,10 @@ local CURRENCY_GAP = 16 -- room for the divider between currencies
 local CURRENCY_ICON = 14
 
 local function OpenCurrencyTab()
+	-- the currency tab loads on demand on some clients
+	if not TokenFrame and C_AddOns and C_AddOns.LoadAddOn then
+		pcall(C_AddOns.LoadAddOn, "Blizzard_TokenUI")
+	end
 	if ToggleCharacter and TokenFrame then
 		pcall(ToggleCharacter, "TokenFrame")
 	end
@@ -574,7 +578,9 @@ function Container:UpdateCurrencies()
 	if self.Junk and self.Junk:IsShown() then
 		left = left + 8 + self.Junk:GetWidth() + 4 + self.Junk.Value:GetStringWidth()
 	end
+	-- footerExtra: what BagExtras.lua puts left of the currencies (open-box button, ammo)
 	local available = self:GetWidth() - left - 12 - self.Money:GetStringWidth() - CURRENCY_GAP - 12
+		- (self.footerExtra or 0)
 
 	local width, shown = 0, 0
 	for i, entry in ipairs(list) do
@@ -712,8 +718,11 @@ local function OpenCharacterMenu(button)
 			for _, name in ipairs(others) do
 				root:CreateButton("|cffff7070" .. L.DELETE_CHARACTER:format(name) .. "|r", function()
 					Data:DeleteCharacter(name)
-					if frame.owner == name then
-						frame:SetOwner(nil)
+					-- the other window (bank) may be showing that character too
+					for _, other in pairs(Bags.frames) do
+						if other.owner == name then
+							other:SetOwner(nil)
+						end
 					end
 				end)
 			end
@@ -1050,6 +1059,7 @@ end
 
 function Bags:Sort(kind)
 	if kind == "inventory" then
+		if not C_Container.SortBags then return end
 		C_Container.SortBags()
 	elseif C_Container.SortBankBags then
 		C_Container.SortBankBags()
@@ -1186,8 +1196,15 @@ local function OnData(event, a, b)
 			elseif frame:GetSignature() ~= frame.signature then
 				frame:Layout()
 			elseif frame.layoutLive then
-				for bag in pairs(a) do
-					frame:UpdateBag(bag)
+				-- only the slots that changed (a hunter's ammo stack, one loot...)
+				for bag, slots in pairs(a) do
+					if slots == true then
+						frame:UpdateBag(bag)
+					else
+						for slot in pairs(slots) do
+							frame:UpdateSlot(bag, slot)
+						end
+					end
 				end
 				frame:UpdateFooter()
 			end

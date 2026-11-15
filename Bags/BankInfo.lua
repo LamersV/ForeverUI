@@ -25,23 +25,28 @@ local function Value(v)
 	return tostring(v)
 end
 
+local function Pack(...)
+	return {n = select("#", ...), ...}
+end
+
 -- Calls a global or C_ function by path, printing every return value.
 local function Call(label, func, ...)
 	if type(func) ~= "function" then
 		Add("%s: (missing)", label)
 		return
 	end
-	local results = {pcall(func, ...)}
+	-- (the count from select: # stops at the first nil of the returns)
+	local results = Pack(pcall(func, ...))
 	if not results[1] then
 		Add("%s: ERROR %s", label, tostring(results[2]))
 		return
 	end
 	local out = {}
-	for i = 2, #results do
+	for i = 2, results.n do
 		out[#out + 1] = Value(results[i])
 	end
 	Add("%s: %s", label, #out > 0 and table.concat(out, " | ") or "(nothing)")
-	return unpack(results, 2)
+	return unpack(results, 2, results.n)
 end
 
 local function Frame(name, frame, depth)

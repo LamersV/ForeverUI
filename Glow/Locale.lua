@@ -185,8 +185,8 @@ local pt = {
 	GLOW_COLOR_SET = "Clique esquerdo: escolher", GLOW_COLOR_RESET = "Clique direito: cor original",
 
 	GLOW_HEADER_DETECTION = "Detecção",
-	GLOW_RANGE = "Alcance", GLOW_RANGE_TIP = "Até onde o jogo procura um objeto. Nunca passa de 15 metros (fora a boia de pesca).",
-	GLOW_YARDS = "%d m",
+	GLOW_RANGE = "Alcance", GLOW_RANGE_TIP = "Até onde o jogo procura um objeto. Nunca passa de 15 jardas (fora a boia de pesca).",
+	GLOW_YARDS = "%d jd",
 	GLOW_DIRECTION = "Direção", GLOW_DIRECTION_TIP = "Onde o jogo procura um objeto em volta de você.",
 	GLOW_ARC_0 = "Bem à frente", GLOW_ARC_1 = "À frente", GLOW_ARC_2 = "Em volta",
 	GLOW_EXCLUSIVE = "Marcar só o que brilha",

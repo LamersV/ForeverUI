@@ -95,8 +95,10 @@ end
 local lastLoot = 0
 
 local function OnLootReady()
+	local faster = settings.fasterLoot and not ns:LeatrixHas("FasterLooting")
+	if not (faster or settings.lootLimit) then return end -- (no tooltip reading for nothing)
 	local blocked = CheckLimits()
-	if not settings.fasterLoot or ns:LeatrixHas("FasterLooting") then return end
+	if not faster then return end
 	-- same rule as the default UI: auto loot unless the toggle key inverts it
 	if GetCVarBool("autoLootDefault") == IsModifiedClick("AUTOLOOTTOGGLE") then return end
 	-- LOOT_READY can fire twice for one corpse
@@ -119,12 +121,11 @@ local function OnResurrectRequest(_, caster)
 	if select(8, GetInstanceInfo()) == ZULGURUB then return end
 	if caster and not issecretvalue(caster) then
 		local ok, inCombat = pcall(UnitAffectingCombat, caster)
-		if ok and inCombat then return end
+		if ok and not issecretvalue(inCombat) and inCombat then return end
 	end
+	-- the game closes its own popup when the character comes back (PLAYER_ALIVE/UNGHOST);
+	-- closing it from here would run the shared popup code from addon code
 	AcceptResurrect()
-	StaticPopup_Hide("RESURRECT")
-	StaticPopup_Hide("RESURRECT_NO_SICKNESS")
-	StaticPopup_Hide("RESURRECT_NO_TIMER")
 end
 
 

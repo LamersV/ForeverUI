@@ -87,10 +87,41 @@ local function Fire(err, isNew)
 	end
 end
 
-local tokens, lastGrab, throttled = RATE, GetTime(), false
+local tokens, lastGrab, throttled, throttledAt = RATE, GetTime(), false, 0
+local lastFired = setmetatable({}, {__mode = "k"}) -- error -> when its listeners were told last
+local REPEAT_NOTIFY = 0.5 -- seconds between two notices of the same repeating error
+local trailing = setmetatable({}, {__mode = "k"}) -- error -> a later notice is planned
 
 local function Grab(message, simple)
+	if issecretvalue(message) then
+		message = "<error message is a secret value>"
+	else
+		message = tostring(message)
+	end
+
+	-- a repeat of this session is only counted (cheap, never throttled): an error repeating
+	-- every frame keeps its true count and leaves room for new ones
 	local now = GetTime()
+	local err = byMessage[message]
+	if err and err.session == session then
+		err.count = err.count + 1
+		err.time = time()
+		if now - (lastFired[err] or 0) >= REPEAT_NOTIFY then
+			lastFired[err] = now
+			Fire(err, false)
+		elseif not trailing[err] then
+			-- one notice a moment later, so the last count of a burst is shown
+			trailing[err] = true
+			C_Timer.After(REPEAT_NOTIFY, function()
+				trailing[err] = nil
+				lastFired[err] = GetTime()
+				Fire(err, false)
+			end)
+		end
+		return
+	end
+
+	-- new errors read the stack and locals (costly): limited
 	tokens = min(RATE, tokens + (now - lastGrab) * RATE)
 	lastGrab = now
 	if tokens < 1 then
@@ -98,21 +129,12 @@ local function Grab(message, simple)
 			throttled = true
 			print(ns.color .. ns.name .. "|r:", L.ERRORS_THROTTLED)
 		end
+		throttledAt = now
 		return
 	end
-	tokens, throttled = tokens - 1, false
-
-	if issecretvalue(message) then
-		message = "<error message is a secret value>"
-	else
-		message = tostring(message)
-	end
-
-	local err = byMessage[message]
-	if err and err.session == session then
-		err.count = err.count + 1
-		err.time = time()
-		return Fire(err, false)
+	tokens = tokens - 1
+	if throttled and now - throttledAt > 5 then
+		throttled = false -- told once per flood
 	end
 
 	if err then

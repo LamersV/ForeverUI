@@ -253,7 +253,7 @@ local function ModifierDown(modifier)
 end
 
 function Disenchant:AddTooltip(tooltip, link)
-	if self.disabled or not ns.db.tooltip.disenchant then return end
+	if self.disabled or not ns.db.modules.disenchant or not ns.db.tooltip.disenchant then return end
 	if not link or issecretvalue(link) or not ModifierDown(ns.db.tooltip.disenchantModifier) then return end
 
 	local id = tonumber(link:match("item:(%d+)"))
@@ -279,6 +279,8 @@ end
 --]]
 function Disenchant:IsWorth(link, unusable)
 	local settings = ns.db.bags
+	-- (the module off; with DisenchantBuddy loaded only the tooltip steps aside)
+	if not ns.db.modules.disenchant then return false end
 	if not settings.disenchantMark or not link or issecretvalue(link) then return false end
 	local id = tonumber(link:match("item:(%d+)"))
 	local row, _, itemLevel = Lookup(link, id)

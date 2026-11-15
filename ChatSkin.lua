@@ -213,8 +213,8 @@ local function SkinTab(tab)
 		parts.line:SetColorTexture(LINE[1], LINE[2], LINE[3], LINE[4])
 		tabs[tab] = parts
 	end
+	if tab.conversationIcon then ours[tab.conversationIcon] = true end -- (kept, before emptying)
 	EmptyRegions(tab, tab.glow) -- the new message glow stays
-	if tab.conversationIcon then ours[tab.conversationIcon] = true end
 	return parts
 end
 
@@ -311,9 +311,8 @@ local function Layout()
 	end
 
 	-- windows out of the dock: each tab on its own strip
-	for i = 1, NUM_CHAT_WINDOWS or 10 do
-		local frame = _G["ChatFrame" .. i]
-		local tab = frame and _G["ChatFrame" .. i .. "Tab"]
+	for _, frame in ipairs(ns:ChatWindows()) do
+		local tab = _G[(frame:GetName() or "") .. "Tab"]
 		if tab and not docked[frame] and tab:IsShown() then
 			SkinTab(tab)
 			local own = TextOffset(tab)
@@ -374,12 +373,9 @@ end
 --[[ Module ]]--
 
 local function SkinAll()
-	for i = 1, NUM_CHAT_WINDOWS or 10 do
-		local frame = _G["ChatFrame" .. i]
-		if frame then
-			SkinWindow(frame)
-			SkinEditBox(frame.editBox or _G["ChatFrame" .. i .. "EditBox"])
-		end
+	for _, frame in ipairs(ns:ChatWindows()) do
+		SkinWindow(frame)
+		SkinEditBox(frame.editBox or _G[(frame:GetName() or "") .. "EditBox"])
 	end
 	Update()
 end
@@ -391,7 +387,8 @@ end
 function ChatSkin:OnLogin()
 	if not settings.skin then return end
 	SkinAll()
-	for _, name in ipairs({"FCF_DockFrame", "FCF_UnDockFrame", "FCF_Close", "FCF_OpenNewWindow"}) do
+	for _, name in ipairs({"FCF_DockFrame", "FCF_UnDockFrame", "FCF_Close", "FCF_OpenNewWindow",
+		"FCF_OpenTemporaryWindow"}) do
 		if _G[name] then hooksecurefunc(name, SkinAll) end
 	end
 	-- called every frame by the game: lays out only when the tabs really changed
@@ -403,9 +400,6 @@ function ChatSkin:OnLogin()
 	end
 	if FCFDock_SelectWindow then
 		hooksecurefunc("FCFDock_SelectWindow", Update)
-	end
-	if ChatEdit_UpdateHeader then
-		hooksecurefunc("ChatEdit_UpdateHeader", TintEditBox)
 	end
 	-- a real change of size only (the event can repeat with the same size)
 	local sizes = {} -- chat frame -> {width, height}
@@ -420,10 +414,22 @@ function ChatSkin:OnLogin()
 		last[1], last[2] = width or 0, height or 0
 		Update()
 		for editBox in pairs(boxes) do AlignEditBox(editBox) end
-		if ns.ChatBar then ns.ChatBar:Refresh() end
+		-- once per frame while the chat is being resized
+		if ns.ChatBar then ns:Defer("chat-bar-resize", function() ns.ChatBar:Refresh() end) end
 	end)
-	for frame in pairs(windows) do
-		frame:HookScript("OnSizeChanged", OnSizeChanged)
+	-- every skinned window, also the ones opened later (whisper windows, tabs of one place)
+	local sized = {}
+	local function HookSizes()
+		for frame in pairs(windows) do
+			if not sized[frame] then
+				sized[frame] = true
+				frame:HookScript("OnSizeChanged", OnSizeChanged)
+			end
+		end
+	end
+	HookSizes()
+	for _, name in ipairs({"FCF_OpenNewWindow", "FCF_OpenTemporaryWindow"}) do
+		if _G[name] then hooksecurefunc(name, HookSizes) end
 	end
 	-- the tabs are laid out a moment after login
 	C_Timer.After(1, function()
