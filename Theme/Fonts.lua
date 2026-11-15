@@ -64,6 +64,48 @@ function T.IconText(text, size, flags)
 	return text
 end
 
+-- T.IconText at a size kept on screen: a text whose owner is scaled down (a smaller action bar:
+-- Edit Mode's icon size scales the bar) is made larger by as much, so it shows as large as on
+-- a full-size bar (at most ICON_TEXT_GROW times its size). Fitted again when the scale may have
+-- changed (Edit Mode, the UI scale, the screen size).
+local ICON_TEXT_GROW = 1.8
+local fixedTexts = setmetatable({}, {__mode = "k"}) -- text -> {size, flags}
+
+local function Fit(text, spec)
+	local owner = text:GetParent()
+	local ratio = owner and owner.GetEffectiveScale and UIParent and owner:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	local size = spec[1]
+	if type(ratio) == "number" and ratio > 0 and ratio < 1 then
+		size = math.min(size / ratio, size * ICON_TEXT_GROW)
+	end
+	T.IconText(text, size, spec[2])
+end
+
+function T.IconTextFixed(text, size, flags)
+	if not (text and text.SetFont) then return end
+	local spec = {tonumber(size) or 12, flags}
+	fixedTexts[text] = spec
+	Fit(text, spec)
+	return text
+end
+
+local refitQueued
+local function Refit()
+	refitQueued = false
+	for text, spec in pairs(fixedTexts) do Fit(text, spec) end
+end
+local function QueueRefit()
+	if refitQueued or not C_Timer then return end
+	refitQueued = true
+	C_Timer.After(0.2, Refit) -- (after the layout settles)
+end
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED"}) do
+	F:RegisterEvent(event, QueueRefit)
+end
+if EventRegistry and EventRegistry.RegisterCallback then
+	EventRegistry:RegisterCallback("EditMode.Exit", QueueRefit, fixedTexts)
+end
+
 -- A dark tag behind an icon text (a coloured number, mana blue or an item's quality, on a busy
 -- icon: the tag gives it the contrast), as wide as the text with a little air; owner: the
 -- region's parent (default the text's). The caller shows / hides it with the text.

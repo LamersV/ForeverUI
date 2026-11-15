@@ -269,7 +269,7 @@ local function NumberFont(text, token)
 	if not text or not text.GetFont then return end
 	local _, size = text:GetFont()
 	if type(size) ~= "number" or size <= 0 then return end
-	T.IconText(text, size)
+	T.IconTextFixed(text, size)
 	text:SetTextColor(T.RGBA(token))
 	return text
 end
