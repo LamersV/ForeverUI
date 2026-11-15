@@ -39,7 +39,9 @@
 	    PrevPageButton / NextPageButton (32 x 32, file textures; UpdateControls enables them)
 
 	What is drawn: our body (Theme/Skin.lua's window) on a frame of ours behind the window, a
-	line under the title bar, one under the tabs and one between the two pages (on frames of
+	line under the title bar, a card under the tabs around the pages (from the tabs' left to
+	the settings box's right: the game's margins around the pages, 85 left and 41 right of a
+	one-page book, stay theirs, see below) and a line between the two pages (on frames of
 	ours inside the book and inside View2, so they go with them); our boxes, glyphs and lines
 	as textures on the game's buttons; hover in the HIGHLIGHT layer (the game shows it under
 	the mouse). Every game texture named above goes to alpha 0 (vertex alpha 0 where the game
@@ -47,7 +49,9 @@
 	The window pieces (body, title, title buttons, boxes) come from Blizzard/Window.lua.
 
 	Taint: nothing written on the game's frames (our state lives in a weak table), no
-	SetScript / HookScript, nothing shown, hidden or sized of the game's; hooks are
+	SetScript / HookScript, nothing shown, hidden or sized of the game's (but a spell's
+	Button.Icon, a texture the game only gives a file, colour and desaturation: drawn as large
+	as its 40 button, the click area); hooks are
 	hooksecurefunc only (SpellBookItemMixin.OnLoad, each tab's SetTabSelected, the tab system's
 	AddTab, each spell's UpdateVisuals, the book's SetMinimized, the paging controls'
 	UpdateControls, the search box globals) and one EventRegistry callback. The first pass
@@ -66,6 +70,11 @@
 	C_SpellBook.CastSpellBookItem / PickupSpellBookItem tainted (blocked, in and out of combat).
 	The spells are plain frames (no secure template), so their safety is only that path staying
 	the game's. Likewise the tab system is not moved: ResizeSearchBox reads its GetRight().
+	Nor the window scaled: PlayerSpellsFrame is a UI panel with checkFit (its registration),
+	so the panel manager (FramePositionDelegate, secure) sets its scale itself on every show
+	and position update (UpdateScaleForFit: SetScale(1) or a fit ratio), and places it and the
+	panels beside it from its width; a scale of ours would be undone, or fight that code, and
+	would change the rect of every view the split reads.
 --]]
 
 local _, F = ...
@@ -87,14 +96,21 @@ local Shadowed = Kit.Shadowed
 
 -- The window's geometry on this client (see the header), from its top.
 local TITLE_H = 25 -- the title bar
-local TAB_LINE_Y = 66 -- under the tabs, from the book's top (tabs 26..58, the pages start at 95)
+-- Our content panel in the book (tabs 26..58 from its top, the pages from 95): from the tabs'
+-- left (the game's TOPLEFT 70) to the settings box's right (TOPRIGHT -20), so the game's wide
+-- margins around the pages read as the window's frame (the views stay where the game puts them)
+local PANEL_TOP, PANEL_BOTTOM = 72, 16
+local PANEL_LEFT, PANEL_RIGHT = 70, 20
 local CROP = Kit.CROP
 local PAGE_BUTTON = 24
 local ROW_H = 22 -- the search box and the settings box
 local SETTINGS_W = 20
--- The pages (the rows stay the game's: 60 high, 10 apart; the icon box spans the item's left 40)
+-- The pages (the rows stay the game's: 60 high, 10 apart). The icon as large as its button
+-- (the click area, 40; the game's is 36) and centred on it: our box goes OUTSET past it.
+local ICON_SIZE = 40
+local BOX_LEFT = -Kit.OUTSET -- our icon box's left edge, from the item's (= the view's)
 local TITLE_SIZE = 18 -- a header's title (the game's SystemFont_Huge2 is much larger)
-local NAME_SIZE, SUBTEXT_SIZE = 13, 11 -- a spell's name; its rank and required level
+local NAME_SIZE, SUBTEXT_SIZE = 14, 12 -- a spell's name; its rank and required level
 local HEADER_LINE_Y = 6 -- our line under a title, above the header's bottom (the spells start 10 below it)
 local TITLE_GAP = 8 -- from the title's bottom to that line
 local PAGING_Y = 40 -- the paging controls above the pages' bottom (the game's)
@@ -130,13 +146,14 @@ end
 local function DressBook()
 	FadeRegions(book) -- TopBar, the parchment halves, the corner flipbook, the bookmark
 	if parts[book] then return end
-	-- under the tabs, on a frame of ours inside the book (it goes with it: not on the talents)
-	local holder = CreateFrame("Frame", nil, book)
-	holder:SetAllPoints(book)
-	local line = Skin.Line(holder, "rimSoft", false, "BORDER")
-	line:SetPoint("TOPLEFT", book, "TOPLEFT", T.space.sm, -TAB_LINE_Y)
-	line:SetPoint("TOPRIGHT", book, "TOPRIGHT", -T.space.sm, -TAB_LINE_Y)
-	parts[book] = holder
+	-- under the tabs, around the pages: a card on a frame of ours inside the book (it goes with
+	-- it: not on the talents), under the pages (their frames are the book's children too)
+	local panel = CreateFrame("Frame", nil, book)
+	panel:SetPoint("TOPLEFT", book, "TOPLEFT", PANEL_LEFT, -PANEL_TOP)
+	panel:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -PANEL_RIGHT, PANEL_BOTTOM)
+	panel:SetFrameLevel(book:GetFrameLevel())
+	Skin.Box(panel, "card")
+	parts[book] = panel
 	-- between the two pages: inside View2 (hidden while the book is minimized)
 	local paged = book.PagedSpellsFrame
 	local view = IsFrame(paged) and paged.View2
@@ -144,8 +161,8 @@ local function DressBook()
 		local spineHolder = CreateFrame("Frame", nil, view)
 		spineHolder:SetAllPoints(view)
 		local spine = Skin.Line(spineHolder, "line", true, "BORDER")
-		spine:SetPoint("TOP", book, "TOP", 0, -TAB_LINE_Y - T.space.xl)
-		spine:SetPoint("BOTTOM", book, "BOTTOM", 0, T.space.xxl)
+		spine:SetPoint("TOP", book, "TOP", 0, -PANEL_TOP - T.space.xl)
+		spine:SetPoint("BOTTOM", book, "BOTTOM", 0, PANEL_BOTTOM + T.space.xl)
 	end
 end
 
@@ -252,14 +269,15 @@ local function DressHeader(header)
 	text:SetTextColor(T.RGBA("title"))
 	Shadowed(text)
 	-- The header is as wide as the view (autoExpandHeaders), from the content's left edge (the
-	-- spells' boxes start there) to its right: our line spans it, the title (the game's 8
-	-- before it and 14 above the middle) sits on that edge just above the line.
+	-- spells start there, our boxes OUTSET before it) to its right: our line spans it from the
+	-- boxes' edge, the title (the game's 8 before it and 14 above the middle) sits on that edge
+	-- just above the line.
 	local y = HEADER_LINE_Y + TITLE_GAP
 	text:ClearAllPoints()
-	text:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, y)
+	text:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", BOX_LEFT, y)
 	text:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, y)
 	local line = Skin.Line(header, "rimSoft", false, "ARTWORK")
-	line:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, HEADER_LINE_Y)
+	line:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", BOX_LEFT, HEADER_LINE_Y)
 	line:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, HEADER_LINE_Y)
 	parts[header] = true
 end
@@ -284,8 +302,11 @@ local function DressItem(item)
 	Fade(button.TrainableBackplate)
 	Fade(button.IconHighlight, true)
 	Fade(item.Backplate, true)
-	-- the icon square in our box, as the action buttons
+	-- the icon square in our box, as the action buttons, as large as the button (a texture the
+	-- game only gives a file, colour and desaturation: nothing reads its size; the layout reads
+	-- the template's height, the clicks are the button's)
 	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
+	icon:SetSize(ICON_SIZE, ICON_SIZE)
 	local mask = button.IconMask
 	if IsFrame(mask) and icon.RemoveMaskTexture then icon:RemoveMaskTexture(mask) end
 	local rim = Kit.IconBox(button, icon)
