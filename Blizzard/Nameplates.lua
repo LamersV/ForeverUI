@@ -461,22 +461,29 @@ local function MirrorValue(healthBar)
 	refs.value:SetShown(source:IsShown())
 end
 
--- The name, when the game put it above the bar (a BOTTOM point on HealthBarsContainer's TOP,
--- set again from scratch by every UpdateAnchors), NAME_LIFT higher: the same points, y raised.
--- Inside the bar (its LEFT / RIGHT points) it stays. Unreadable anchors are left alone.
+-- The name, when the game puts it above the bar, NAME_LIFT higher. Its points are set again from
+-- scratch by every UpdateAnchors (Blizzard_NamePlateUnitFrame.lua): CenteredAboveHealthBar puts
+-- its BOTTOM on HealthBarsContainer's TOP, AboveHealthBar its BOTTOMLEFT on its TOPLEFT (and a
+-- RIGHT point, kept: SetPoint replaces only the same point), both healthBarToNameAboveSpacing up.
+-- The same point is set again from those rules: a plate's regions cannot be measured (GetPoint
+-- fails on a restricted plate), so nothing is read from the name. Inside the bar, or a plate
+-- showing only the name, it stays.
 local function LiftName(frame)
 	local name, container = frame.name, frame.HealthBarsContainer
-	if not (Usable(name) and Usable(container)) then return end
-	local lifted = {}
-	for i = 1, name:GetNumPoints() do
-		local point, relativeTo, relativePoint, x, y = name:GetPoint(i)
-		if relativeTo == container and type(point) == "string" and point:find("^BOTTOM")
-			and type(relativePoint) == "string" and relativePoint:find("^TOP")
-			and type(x) == "number" and type(y) == "number" and Readable(y) then
-			lifted[#lifted + 1] = {point, relativePoint, x, y + NAME_LIFT}
-		end
+	local options, constants = _G.NamePlateSetupOptions, _G.NamePlateConstants
+	local styles = type(constants) == "table" and constants.NAME_ANCHOR_STYLES
+	if not (Usable(name) and Usable(container) and type(options) == "table" and type(styles) == "table") then return end
+	if type(frame.IsShowOnlyName) == "function" then
+		local ok, only = pcall(frame.IsShowOnlyName, frame)
+		if not ok or (canaccessvalue and not canaccessvalue(only)) or only then return end
 	end
-	for _, p in ipairs(lifted) do pcall(name.SetPoint, name, p[1], container, p[2], p[3], p[4]) end
+	local y = (Option("healthBarToNameAboveSpacing") or 2) + NAME_LIFT
+	local style = options.unitNameAnchorStyle
+	if style == styles.CenteredAboveHealthBar then
+		pcall(name.SetPoint, name, "BOTTOM", container, "TOP", 0, y)
+	elseif style == styles.AboveHealthBar then
+		pcall(name.SetPoint, name, "BOTTOMLEFT", container, "TOPLEFT", 0, y)
+	end
 end
 
 -- after frame:UpdateAnchors() (the end of ApplyFrameOptions): fill, art and fonts again
@@ -493,7 +500,7 @@ local function Paint(frame)
 	local name = size and size + NAME_BONUS + TEXT_DELTA
 	size = size and size + TEXT_DELTA
 	Font(frame.name, name)
-	LiftName(frame)
+	pcall(LiftName, frame) -- (never stops the rest of the paint)
 	Font(healthBar.Text, size)
 	Font(healthBar.LeftText, size)
 	Font(healthBar.RightText, size)
