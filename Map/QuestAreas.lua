@@ -8,6 +8,10 @@
 	"questAreas"; "questAreaAlpha" is how strong they are. The game's map shows only the
 	tracked quest's area; ours shows them all.
 
+	Focus: the selected quest (super-tracked) and the one pointed at in the quest log
+	(QuestLog.lua) are drawn by a second frame over the first, stronger, and with the option
+	off too (as the game's map shows the selected quest's area).
+
 	Only in the game's blue: the frame takes no color, and it draws well only with the
 	game's quest area textures. Tried and dropped: recolored copies of them (TGA or BLP,
 	an addon's texture comes out as the missing-texture green) and other textures of the
@@ -25,17 +29,25 @@ local BORDER = "Interface\\WorldMap\\UI-QuestBlob-Outside"
 local issecret = ns.issecret
 
 local frames = {}
+local focusOf = {} -- frame -> its focus frame
+local isFocus = {} -- focus frame -> true
 
 local function Style(frame)
 	local strength = ns.db.questAreaAlpha or 0.45
+	if isFocus[frame] then
+		strength = math.min(0.9, strength + 0.3)
+		frame:SetFillAlpha(math.floor(255 * strength + 0.5))
+		frame:SetBorderAlpha(255)
+		return
+	end
 	frame:SetFillAlpha(math.floor(255 * strength + 0.5))
 	frame:SetBorderAlpha(math.floor(255 * math.min(1, strength * 1.7) + 0.5))
 end
 
--- A frame drawing quest areas, or nil when this client has none.
-function QuestAreas:Create(parent)
+local function NewFrame(parent, focus)
 	local ok, frame = pcall(CreateFrame, "QuestPOIFrame", nil, parent)
 	if not (ok and frame and frame.DrawBlob) then return end
+	isFocus[frame] = focus
 	frame:SetFillTexture(FILL)
 	frame:SetBorderTexture(BORDER)
 	frame:SetBorderScalar(1.0)
@@ -45,12 +57,36 @@ function QuestAreas:Create(parent)
 	return frame
 end
 
+-- A frame drawing quest areas, or nil when this client has none. Its focus frame is its
+-- child: placed, sized, shown and hidden with it.
+function QuestAreas:Create(parent)
+	local frame = NewFrame(parent)
+	if not frame then return end
+	local focus = NewFrame(frame, true)
+	if focus then
+		focus:SetAllPoints()
+		focusOf[frame] = focus
+	end
+	return frame
+end
+
 -- The strength option changed: every frame takes it, and draws again.
 function QuestAreas:Restyle()
 	for _, frame in ipairs(frames) do
 		Style(frame)
 	end
 	ns:Fire("QuestAreasChanged")
+end
+
+-- The quests in focus: the selected one, the one pointed at in the quest log (reused list).
+local focused = {}
+local function FocusQuests()
+	wipe(focused)
+	local selected = ns.SuperTrackedQuest()
+	local pointed = ns.QuestLog and ns.QuestLog:PointedQuest()
+	if selected then focused[1] = selected end
+	if pointed and pointed ~= selected then focused[#focused + 1] = pointed end
+	return focused
 end
 
 -- Quests of the log whose areas are drawn: not complete (a complete one is turned in at a pin).
@@ -95,11 +131,36 @@ end
 function QuestAreas:Draw(frame, mapID)
 	if not frame then return end
 	frame:DrawNone()
-	if not (mapID and ns.db.questAreas) then return end
+	local focus = focusOf[frame]
+	if focus then focus:DrawNone() end
+	if not mapID then return end
+	local inFocus = focus and FocusQuests()
+	if not (ns.db.questAreas or (inFocus and inFocus[1])) then return end
 	PointQuestDataAt(mapID)
-	frame:SetMapID(mapID)
-	for _, questID in ipairs(QuestsToDraw()) do
-		pcall(frame.DrawBlob, frame, questID, true)
+	if ns.db.questAreas then
+		frame:SetMapID(mapID)
+		for _, questID in ipairs(QuestsToDraw()) do
+			-- (the ones in focus only on the focus frame: drawn twice, they would darken twice)
+			if not (inFocus and (questID == inFocus[1] or questID == inFocus[2])) then
+				pcall(frame.DrawBlob, frame, questID, true)
+			end
+		end
+	end
+	if inFocus and inFocus[1] then
+		focus:SetFrameLevel(frame:GetFrameLevel() + 1)
+		focus:SetMapID(mapID)
+		for _, questID in ipairs(inFocus) do
+			pcall(focus.DrawBlob, focus, questID, true)
+		end
+	end
+end
+
+-- The quest of the log whose area is drawn under (x, y) by a frame, or nil.
+local function QuestUnder(frame, x, y)
+	if not (frame and frame.UpdateMouseOverTooltip) then return end
+	local ok, questID = pcall(frame.UpdateMouseOverTooltip, frame, x, y)
+	if ok and type(questID) == "number" and not issecret(questID) and questID > 0 then
+		return questID
 	end
 end
 
@@ -108,9 +169,10 @@ end
 local shownQuest -- the quest whose tooltip is up (built once while the cursor stays on it)
 
 function QuestAreas:Tooltip(frame, owner, x, y)
-	if not (frame and ns.db.questAreas and frame.UpdateMouseOverTooltip) then return false end
-	local ok, questID = pcall(frame.UpdateMouseOverTooltip, frame, x, y)
-	local index = ok and questID and C_QuestLog.GetLogIndexForQuestID(questID)
+	if not frame then return false end
+	-- (the areas in focus first: drawn over the others)
+	local questID = QuestUnder(focusOf[frame], x, y) or (ns.db.questAreas and QuestUnder(frame, x, y))
+	local index = questID and C_QuestLog.GetLogIndexForQuestID(questID)
 	if not index then
 		shownQuest = nil
 		return false
@@ -151,6 +213,13 @@ end
 ns:RegisterEvent("QUEST_POI_UPDATE", function()
 	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
 end)
+-- the quests in focus changed: drawn again at once (the same key: a pending draw is this one)
+local function FocusChanged()
+	shownQuest = nil
+	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0)
+end
+ns:RegisterEvent("SUPER_TRACKING_CHANGED", FocusChanged)
+ns:On("QuestPointedChanged", FocusChanged)
 -- the game's map closed: the minimap's areas are drawn again for your zone (see above)
 ns:On("Login", function()
 	if WorldMapFrame then

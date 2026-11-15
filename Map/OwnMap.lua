@@ -506,6 +506,9 @@ local function Refresh()
 end
 
 -- Quests of the log where the game shows them: "..." in progress, "?" ready to turn in.
+-- Selected as on the game's map and in its quest log: the selected quest is the super-tracked
+-- one (ring here, its area stronger, marked and scrolled to in the list: QuestLog.lua). Quests
+-- closer than a pin share one (stacked, only the top one could be reached).
 local Quests = {worldOnly = true, hint = L.GAME_QUEST_HINT}
 
 function Quests:IsEnabled()
@@ -520,14 +523,16 @@ function Quests:Collect(id, _, add)
 		if type(questID) == "number" and type(x) == "number" and type(y) == "number"
 			and not issecret(questID) and not issecret(x) and not issecret(y) then
 			local complete = C_QuestLog.IsComplete(questID)
-			add({x = x, y = y, questID = questID, complete = complete, ring = true, level = 4,
+			add({x = x, y = y, questID = questID, complete = complete, ring = true, level = 4, cluster = true,
 				icon = ns.PIN_MEDIA .. (complete and "quest_turnin" or "quest_progress")})
 		end
 	end
 end
 
+-- Selected, or pointed at in the quest log (under the mouse there, or its details open).
 function Quests:IsTracked(entry)
-	return ns.SuperTrackedQuest() == entry.questID
+	local questID = entry.questID
+	return ns.SuperTrackedQuest() == questID or (ns.QuestLog and ns.QuestLog:PointedQuest() == questID)
 end
 
 function Quests:Tooltip(_, list)
@@ -552,15 +557,50 @@ function Quests:Tooltip(_, list)
 	end
 end
 
-function Quests:OnClick(_, button, entry)
-	if button ~= "LeftButton" then return end
-	local questID = entry.questID
-	-- (no Shift+click to the quest's details: the game's function changes the game's map)
-	if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-		C_SuperTrack.SetSuperTrackedQuestID(ns.SuperTrackedQuest() == questID and 0 or questID)
+-- Shift+click: tracked in the objectives or not, as Shift+click does in the quest log.
+local function ToggleWatch(questID)
+	if not (C_QuestLog.GetQuestWatchType and C_QuestLog.AddQuestWatch) then return end
+	if C_QuestLog.GetQuestWatchType(questID) ~= nil then
+		C_QuestLog.RemoveQuestWatch(questID)
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+	elseif C_QuestLog.AddQuestWatch(questID) == false then
+		if OBJECTIVES_WATCH_TOO_MANY then
+			UIErrorsFrame:AddMessage(OBJECTIVES_WATCH_TOO_MANY, 1, 0.1, 0.1, 1)
+		end
+	else
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 	end
+end
+
+-- Click: selects the quest (as the game's pin does), or none when it was the selected one; on
+-- a pin shared by several, the next of them at each click, then none.
+-- (no Shift+click to the quest's details: the game's function changes the game's map)
+function Quests:OnClick(pin, button, entry)
+	if button ~= "LeftButton" then return end
+	local list = pin.list or {entry}
+	local selected = ns.SuperTrackedQuest()
+	local at -- the selected quest's place in the pin's list
+	for i, item in ipairs(list) do
+		if item.questID == selected then
+			at = i
+			break
+		end
+	end
+	if IsShiftKeyDown() then
+		ToggleWatch(list[at or 1].questID)
+		return true
+	end
+	if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID) then return true end
+	local nextQuest = list[(at or 0) + 1]
+	PlaySound(nextQuest and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+	C_SuperTrack.SetSuperTrackedQuestID(nextQuest and nextQuest.questID or 0)
 	return true
 end
+
+-- The quest pointed at in the quest log changed: its pins get the ring.
+ns:On("QuestPointedChanged", function()
+	if active and map and map:IsShown() then ns.Pins:UpdateWaypoint() end
+end)
 
 ns.Pins:Register(Quests)
 

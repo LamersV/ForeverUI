@@ -14,9 +14,19 @@
 	    is ours (the line, the band, the count) takes the theme's fonts and colors; on the
 	    parchment, as inks darkened from the theme's tokens
 
+	  * selection: one selected quest, the game's own, the super-tracked one (C_SuperTrack).
+	    The list marks it with its icon's selected look; here also with the glow the list
+	    shows under the mouse, kept on. Selected from the map (a quest pin, OwnMap.lua, or the
+	    game's own) it is brought into view in the list: its header opened, scrolled to (out
+	    of combat only: the scroll runs the list's scroll bar code from ours). Its area is
+	    drawn stronger on our map (QuestAreas.lua)
+	  * the quest pointed at in the list (under the mouse, or its details open) is told to
+	    our map: its pins get the selection ring, its area drawn stronger
+
 	Only looks and anchors are touched: buttons, clicks, tracking and the quest data are the
 	game's. Nothing here writes into the game's tables (our marks are kept apart), so the
-	map's pins are not affected (see MapZoom.lua for why that matters in combat).
+	map's pins are not affected (see MapZoom.lua for why that matters in combat). The game's
+	map is only hooked (hooksecurefunc) to learn the quest pointed at.
 --]]
 
 local _, F = ...
@@ -304,10 +314,25 @@ end
 
 --[[ List: ready quests and objectives done ]]--
 
+-- The glow the list shows under the mouse (its title button's HighlightTexture), kept on the
+-- selected quest; the theme's gold where the client has no such art.
+local SELECTED_ATLAS = "questlog-quest-glow-yellow"
+
 local function Mark(button)
 	local mark = marks[button]
 	if mark then return mark end
 	mark = {}
+	mark.selected = button:CreateTexture(nil, "BORDER", nil, -1)
+	if ns.HasAtlas(SELECTED_ATLAS) and button.Text then
+		mark.selected:SetAtlas(SELECTED_ATLAS, true)
+		mark.selected:SetPoint("TOP", button.Text, "TOP", 0, 4)
+		mark.selected:SetPoint("BOTTOM", button.Text, "BOTTOM", 0, -4)
+	else
+		mark.selected:SetColorTexture(T.RGBA("gold", 0.14))
+		mark.selected:SetPoint("TOPLEFT", 2, -2)
+		mark.selected:SetPoint("BOTTOMRIGHT", -2, 2)
+	end
+	mark.selected:Hide()
 	mark.band = button:CreateTexture(nil, "BACKGROUND")
 	mark.band:SetColorTexture(T.RGBA(READY, 0.1))
 	mark.band:SetPoint("TOPLEFT", 2, -2)
@@ -326,6 +351,7 @@ local function Mark(button)
 end
 
 local function HideMark(mark)
+	mark.selected:Hide()
 	mark.band:Hide()
 	mark.edge:Hide()
 	mark.count:Hide()
@@ -343,14 +369,18 @@ local function Progress(questLogIndex)
 	return done, total
 end
 
+-- (the selection is marked with the option off too: it is how the map's selection shows here)
 local function UpdateList()
 	local list = QuestScrollFrame
 	if not (list and list.titleFramePool) then return end
+	local selected = ns.SuperTrackedQuest()
 	for button in list.titleFramePool:EnumerateActive() do
 		local questID, index = button.questID, button.questLogIndex
-		local mark = (On() or marks[button]) and Mark(button)
+		local isSelected = selected ~= nil and questID == selected
+		local mark = (On() or isSelected or marks[button]) and Mark(button)
 		if mark then
 			HideMark(mark)
+			mark.selected:SetShown(isSelected)
 			if On() and type(questID) == "number" and type(index) == "number" then
 				if C_QuestLog.IsComplete(questID) then
 					mark.band:Show()
@@ -369,6 +399,100 @@ local function UpdateList()
 end
 
 
+--[[ Selection ]]--
+
+-- The selected quest (super-tracked) brought into view in the list: tried again after each
+-- rebuild of the list for a while (a header opening, the details closing to the list).
+local REVEAL_FOR = 2 -- seconds
+local reveal, revealUntil = nil, 0
+
+-- Top and bottom of a quest in the list: its title and its objectives' lines.
+local function QuestBlock(list, questID)
+	local top, bottom
+	for button in list.titleFramePool:EnumerateActive() do
+		if button.questID == questID then
+			top, bottom = button:GetTop(), button:GetBottom()
+			break
+		end
+	end
+	if not (top and bottom) then return end
+	if list.objectiveFramePool then
+		for line in list.objectiveFramePool:EnumerateActive() do
+			local lineBottom = line.questID == questID and line:IsShown() and line:GetBottom()
+			if lineBottom and lineBottom < bottom then bottom = lineBottom end
+		end
+	end
+	return top, bottom
+end
+
+local function Reveal()
+	local questID = reveal
+	if not questID then return end
+	if GetTime() > revealUntil or InCombatLockdown() then
+		reveal = nil
+		return
+	end
+	local list = QuestScrollFrame
+	if not (list and list.titleFramePool and list:IsVisible()) then return end -- (after the next rebuild)
+	local top, bottom = QuestBlock(list, questID)
+	if not top then
+		-- under a closed header: opened, and tried again once the list is rebuilt
+		local header = C_QuestLog.GetHeaderIndexForQuest and C_QuestLog.GetHeaderIndexForQuest(questID)
+		local info = header and C_QuestLog.GetInfo(header)
+		if info and info.isCollapsed and ExpandQuestHeader then
+			ExpandQuestHeader(header)
+		else
+			reveal = nil -- (not listed: hidden by the search)
+		end
+		return
+	end
+	reveal = nil
+	local listTop, listBottom = list:GetTop(), list:GetBottom()
+	local range = list:GetVerticalScrollRange() or 0
+	if not (listTop and listBottom) or range <= 0 then return end
+	if top <= listTop and bottom >= listBottom then return end -- in view already
+	-- its middle to the middle of the list; taller than the list, its title at the top
+	local offset = list:GetVerticalScroll() or 0
+	if top - bottom >= listTop - listBottom then
+		offset = offset + (listTop - top)
+	else
+		offset = offset + ((listTop + listBottom) - (top + bottom)) / 2
+	end
+	list:SetVerticalScroll(math.max(0, math.min(range, offset)))
+end
+
+-- The selection changed: marked in the list and, the map open, brought into view.
+local function SelectionChanged()
+	UpdateList()
+	local questID = ns.SuperTrackedQuest()
+	if questID and WorldMapFrame and WorldMapFrame:IsShown() then
+		reveal, revealUntil = questID, GetTime() + REVEAL_FOR
+		-- (after the game's own answer: it closes the details of another quest)
+		ns:Defer("questReveal", Reveal, 0.05)
+	end
+end
+
+-- The quest pointed at in the list: under the mouse there, else the one whose details are
+-- open (the game tells its map; our map follows, Quests in OwnMap.lua and QuestAreas.lua).
+local hovered, detailed
+
+local function QuestArg(questID)
+	if type(questID) == "number" and not ns.issecret(questID) and questID > 0 then
+		return questID
+	end
+end
+
+function QuestLog:PointedQuest()
+	return hovered or detailed
+end
+
+local function Point(newHovered, newDetailed)
+	if newHovered == hovered and newDetailed == detailed then return end
+	hovered, detailed = newHovered, newDetailed
+	ns:Fire("QuestPointedChanged")
+end
+
+
 --[[ Module ]]--
 
 function QuestLog:Apply()
@@ -376,12 +500,10 @@ function QuestLog:Apply()
 	GiveBackContrast()
 	PlainRewardsLabel(On() and true or false)
 	if not On() then
-		for _, mark in pairs(marks) do HideMark(mark) end
 		if infoLine then infoLine:Hide() end
 		if next(saved) then PlainHeaders(false) end
-	else
-		UpdateList()
 	end
+	UpdateList()
 end
 
 local function Setup()
@@ -400,8 +522,21 @@ local function Setup()
 		hooksecurefunc("QuestInfo_Display", OnDisplay)
 	end
 	if QuestLogQuests_Update then
-		hooksecurefunc("QuestLogQuests_Update", UpdateList)
+		hooksecurefunc("QuestLogQuests_Update", function()
+			UpdateList()
+			if reveal then ns:Defer("questReveal", Reveal, 0.05) end
+		end)
 	end
+	local map = WorldMapFrame
+	if map and map.SetHighlightedQuestID and map.ClearHighlightedQuestID then
+		hooksecurefunc(map, "SetHighlightedQuestID", function(_, questID) Point(QuestArg(questID), detailed) end)
+		hooksecurefunc(map, "ClearHighlightedQuestID", function() Point(nil, detailed) end)
+	end
+	if map and map.SetFocusedQuestID and map.ClearFocusedQuestID then
+		hooksecurefunc(map, "SetFocusedQuestID", function(_, questID) Point(hovered, QuestArg(questID)) end)
+		hooksecurefunc(map, "ClearFocusedQuestID", function() Point(hovered, nil) end)
+	end
+	ns:RegisterEvent("SUPER_TRACKING_CHANGED", SelectionChanged)
 	QuestLog:Apply()
 end
 
