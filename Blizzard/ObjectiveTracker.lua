@@ -5,9 +5,12 @@
 	Calm and readable over the world: the headers as our section headings (gold text in the
 	heading font, a thin gold rule across, our + / - for collapsing instead of the red
 	button), quest titles in our body font (the difficulty colours stay the game's),
-	objectives in the body font muted (finished ones in our success colour), the quest
-	buttons as our map's quest pins (Map/Media/Pins), the quest item buttons in our box and a soft band behind a quest under the
-	mouse. The game's background (its Edit Mode opacity, 0 by default) becomes our dark box.
+	objectives in the body font, light (finished ones in our success colour); every text with a
+	thin dark outline and a soft shadow, so it reads over bright ground (yellow grass, snow,
+	sand) with no background at all. The quest buttons as our quest badges (Map/Media/Pins),
+	the quest item buttons in our box and a soft band behind a quest under the mouse. The
+	game's background (its Edit Mode opacity, 0 by default) becomes our card: the window's
+	dark gradient and a soft gold rim, both at that opacity.
 
 	What the game does with it (Blizzard_ObjectiveTracker, read from this client; its only
 	Camelot override, Blizzard_QuestObjectiveTrackerOverride.lua, turns timer bars off and
@@ -64,6 +67,9 @@ local HOVER_LEFT, HOVER_PAD = 30, 3 -- the hover band past a block: left over it
 local GLYPH, TOGGLE_BOX = 10, 16 -- the headers' + / -
 local RULE_LIFT_TRACKER, RULE_LIFT_MODULE = 5, 2 -- the headers' rule over their bottom (32 / 26 high)
 local FIND_BOX = 20 -- the find group button's box
+-- an objective not done yet: light grey, between the theme's text and its muted text (the muted
+-- one sank into bright ground); under the mouse the theme's text
+local OBJECTIVE = {0.82, 0.82, 0.84}
 
 -- The modules of ObjectiveTrackerManager:Init (those this client has).
 local MODULES = {
@@ -92,9 +98,14 @@ local function NoSnap(texture)
 	return texture
 end
 
--- text in one of our fonts at the game's size (the game measured it in its own), shadowed
+-- Text in one of our fonts at the game's size (the game measured it in its own), with a thin
+-- outline and a soft shadow: it floats over the world, often with no background.
 local function Font(text, font)
-	if F.SkinKit.Font(text, font, nil, true) then F.SkinKit.Shadowed(text) end
+	if not F.SkinKit.Font(text, font, nil, true) then return end
+	local path, size = text:GetFont()
+	if path and type(size) == "number" and size > 0 then text:SetFont(path, size, "OUTLINE") end
+	text:SetShadowColor(0, 0, 0, 0.5)
+	text:SetShadowOffset(1, -1)
 end
 
 -- a texture's own alpha may be set by the game or an animation: its vertex alpha holds
@@ -135,7 +146,8 @@ local function DressHeader(header, lift)
 	Hide(header.Background)
 	Hide(header.Shine)
 	Hide(header.Glow)
-	if F.SkinKit.Font(header.Text, "Heading", "title") then F.SkinKit.Shadowed(header.Text) end
+	Font(header.Text, "Heading")
+	if IsFrame(header.Text) then header.Text:SetTextColor(T.RGBA("title")) end
 
 	-- the rule: one pixel of gold across the whole header, at a fixed height over its bottom
 	-- edge (the first block always starts fromHeaderOffsetY under that edge)
@@ -161,13 +173,22 @@ local function DressHeader(header, lift)
 	end
 end
 
--- The game's background (alpha: the Edit Mode opacity) as our dark box.
+-- The game's background (alpha: the Edit Mode opacity, the frame's: ours follow it) as our
+-- card: the window's dark gradient (lighter at the top) and a soft gold rim.
 local function DressBackground(tracker)
 	local nine = tracker.NineSlice
 	if not IsFrame(nine) or parts[nine] then return end
 	F.SkinKit.FadeRegions(nine)
-	local fill = F.SkinKit.Sliced(nine, "fill", "BACKGROUND", -8, "window")
+	local fill = F.SkinKit.Sliced(nine, "fill", "BACKGROUND", -8)
 	fill:SetAllPoints(nine)
+	local top, bottom = T.color.windowTop, T.color.window
+	if fill.SetGradient and CreateColor then
+		fill:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], bottom[4]),
+			CreateColor(top[1], top[2], top[3], top[4]))
+	else
+		fill:SetVertexColor(T.RGBA("window"))
+	end
+	F.SkinKit.Sliced(nine, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
 	parts[nine] = fill
 end
 
@@ -313,7 +334,7 @@ local function LineToken(style)
 	local colors = _G.OBJECTIVE_TRACKER_COLOR
 	if type(colors) ~= "table" or style == nil then return end
 	if style == colors.Normal then
-		return "textMuted"
+		return "objective"
 	elseif style == colors.NormalHighlight then
 		return "text"
 	elseif style == colors.Complete then
@@ -338,7 +359,11 @@ local function PaintLine(line, highlighted)
 	local text = line.Text
 	if not IsFrame(text) then return end
 	local token = LineToken(text.colorStyle)
-	if token then text:SetTextColor(T.RGBA(token)) end
+	if token == "objective" then
+		text:SetTextColor(OBJECTIVE[1], OBJECTIVE[2], OBJECTIVE[3], 1)
+	elseif token then
+		text:SetTextColor(T.RGBA(token))
+	end
 	if IsFrame(line.Dash) then line.Dash:SetTextColor(T.RGBA(highlighted and "text" or "textMuted")) end
 end
 
