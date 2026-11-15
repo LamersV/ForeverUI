@@ -4,6 +4,9 @@
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our close button; the trainer's portrait as a medallion in the top left corner (Kit.Medallion).
+	Larger than the game's (WIDTH x HEIGHT: longer rows, about ten in view); the list fills its
+	card, the rank bar runs from the medallion up to the filter button (which grows with its
+	text: "Configurações" ran over the game's 130 px bar).
 	  * the list on a dark card (the next profession rank's row, when the game shows it, on a card
 	    of its own above), our scroll bar
 	  * each service a row box: its icon in our box, the name light, the requirements and rank
@@ -47,8 +50,13 @@
 	but kept in Kit.parts, never a field on a game frame; art is faded with alpha 0 (the game
 	only sets its texture, atlas or shown state); hooks are hooksecurefunc only (the two
 	initializers and ClassTrainerFrame_Update; each category's CollapseIcon:SetAtlas and
-	Label:SetFontObject; Kit's for the status bar's fill). Nothing of the game's is shown, hidden,
-	scripted or moved but the portrait's size and place. The first pass waits for the end of
+	Label:SetFontObject; Kit's for the status bar's fill). Nothing of the game's is shown, hidden
+	or scripted. Geometry (none of these frames is protected): the window's size (the game never
+	sets it; the insets follow by their anchors), the portrait's size and place, the rank bar's
+	and the step row's anchors (set only by the XML), and one more anchor on the ScrollBox after
+	each ClassTrainerFrame_Update (which clears its points and gives it a fixed height: its
+	bottom right then on its inset's, so it fills the taller window). The game's globals
+	(CLASS_TRAINER_SCROLL_HEIGHT...) are never written. The first pass waits for the end of
 	combat.
 --]]
 
@@ -81,6 +89,12 @@ local BAR_OUT = 1 -- the rank bar's track past the bar
 -- money border (148 x 34 at BOTTOMLEFT 5, -9), its right edge 161 in and its middle 14 up
 local MONEY_LEFT, MONEY_RIGHT, MONEY_Y, MONEY_H = 6, 166, 14, 20
 local COLLAPSE_X = -14 -- our +/- glyph from the header's right edge (the game's icon: RIGHT -10)
+local WIDTH, HEIGHT = 400, 560 -- the window (the game's: 338 x 424)
+-- the list's bottom right corner from its inset's (the game's 302 px list ends 21 in from the
+-- inset's right edge, its scroll bar in that gap, and 3 above its bottom)
+local LIST_RIGHT, LIST_BOTTOM = -21, 3
+local STEP_RIGHT = -6 -- the step row's right edge from the inset's (the game's 316 px: 6 in)
+local BAR_GAP = 10 -- the rank bar's right end before the filter button
 
 
 --[[ Pieces ]]--
@@ -151,10 +165,32 @@ local function DressStatusBar(bar)
 	Kit.Font(bar.rankText, "Small", "text", true)
 end
 
--- after ClassTrainerFrame_Update: the bottom card with the bottom inset (shown with the rank row)
+-- The window made larger, the step row as wide as its inset, the rank bar stretched up to the
+-- filter button (both tops on the same line: the bar keeps its height, centred on the button).
+local function Grow()
+	window:SetSize(WIDTH, HEIGHT)
+	local inset, step = window.Inset, window.skillStepButton
+	if IsFrame(inset) and IsFrame(step) then step:SetPoint("RIGHT", inset, "RIGHT", STEP_RIGHT, 0) end
+	local bar, filter = _G.ClassTrainerStatusBar, window.FilterDropdown
+	if IsFrame(bar) and IsFrame(filter) then
+		local point, relative, relativePoint, x, y = bar:GetPoint(1)
+		local dy = math.max(0, (filter:GetHeight() - bar:GetHeight()) / 2)
+		bar:ClearAllPoints()
+		bar:SetPoint(point or "TOPLEFT", relative or window, relativePoint or "TOPLEFT", x or 64, (y or -35) - dy)
+		bar:SetPoint("TOPRIGHT", filter, "TOPLEFT", -BAR_GAP, -dy)
+	end
+end
+
+-- after ClassTrainerFrame_Update: the list's bottom right on its inset's (the update gave it a
+-- fixed height and width), the bottom card with the bottom inset (shown with the rank row)
 local function AfterUpdate()
 	local bottom = window.bottomInset
-	ShowCard(cards.bottom, IsFrame(bottom) and bottom:IsShown() and true or false)
+	local split = IsFrame(bottom) and bottom:IsShown() and true or false
+	ShowCard(cards.bottom, split)
+	local box, holder = window.ScrollBox, split and bottom or window.Inset
+	if IsFrame(box) and IsFrame(holder) then
+		box:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", LIST_RIGHT, LIST_BOTTOM)
+	end
 end
 
 
@@ -279,6 +315,7 @@ local function Setup()
 
 	-- (each part on its own: one that fails leaves the others dressed)
 	F.Call(DressFrame)
+	F.Call(Grow)
 	F.Call(DressStatusBar, _G.ClassTrainerStatusBar)
 	F.Call(Kit.FilterDropdown, window.FilterDropdown)
 	F.Call(Kit.PanelButton, window.TrainButton)
