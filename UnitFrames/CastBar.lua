@@ -83,9 +83,12 @@ function UF.CreateCastBar(f)
 	cast:SetFrameLevel(level + 1)
 	cast:SetStatusBarTexture(BAR_TEXTURE)
 	cast:SetMinMaxValues(0, 1)
-	cast.bg = cast:CreateTexture(nil, "BACKGROUND")
+	-- every bar's look (Kit.RoundFill): a rounded dark track, our rounded fill over the bar's own
+	cast.bg = F.SkinKit.Sliced(cast, "fill", "BACKGROUND", 0, "track")
 	cast.bg:SetAllPoints()
-	cast.bg:SetColorTexture(0, 0, 0, 0.5)
+	cast.round = F.SkinKit.RoundFill(cast, "ARTWORK", 1)
+	F.SkinKit.RoundFillOn(cast.round, cast:GetStatusBarTexture())
+	hooksecurefunc(cast, "SetStatusBarColor", function(self, r, g, b) F.SkinKit.PaintRoundFill(self.round, r, g, b) end)
 	cast.Icon = back:CreateTexture(nil, "ARTWORK")
 	cast.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	cast.Text = cast:CreateFontString(nil, "OVERLAY")
@@ -120,8 +123,7 @@ function UF.CreateCastBar(f)
 	end
 	-- the interrupted flash and the Edit Mode sample: drawn over the fill, which goes to alpha 0
 	-- (the game's timer keeps driving the bar underneath; FlareUI's FlashFill)
-	cast.Overlay = cast:CreateTexture(nil, "ARTWORK", nil, 7)
-	cast.Overlay:SetTexture(BAR_TEXTURE)
+	cast.Overlay = F.SkinKit.Sliced(cast, "fill", "ARTWORK", 7)
 	cast.Overlay:SetPoint("TOPLEFT")
 	cast.Overlay:SetPoint("BOTTOMLEFT")
 	cast.Overlay:Hide()
@@ -179,7 +181,8 @@ local function ShowOverlay(cast, color, share)
 	overlay:SetVertexColor(color[1], color[2], color[3], 1)
 	overlay:SetWidth(math.max(1, (cast:GetWidth() or 100) * share))
 	overlay:Show()
-	cast:GetStatusBarTexture():SetAlpha(0)
+	cast.round.fill:SetAlpha(0) -- (ours: the bar's own is held at alpha 0 under it)
+	cast.round.gloss:SetAlpha(0)
 	if cast.binding then pcall(cast.binding.Disable, cast.binding) end
 	cast.Time:Hide()
 end
@@ -189,7 +192,8 @@ local function EndOverlay(cast)
 	if cast.holdTimer then cast.holdTimer:Cancel() cast.holdTimer = nil end
 	cast.flashing = nil
 	cast.Overlay:Hide()
-	cast:GetStatusBarTexture():SetAlpha(1)
+	cast.round.fill:SetAlpha(1)
+	cast.round.gloss:SetAlpha(1)
 	if cast.binding then pcall(cast.binding.Enable, cast.binding) end
 	cast.Time:Show()
 end
@@ -339,6 +343,10 @@ function UF.UpdateCast(f, event, by, barID)
 		cast.baseColor = cast.baseColor or CreateColor(1, 1, 1)
 		cast.baseColor:SetRGB(color[1], color[2], color[3])
 		fill:SetVertexColorFromBoolean(notInterruptible, cast.lockedColor, cast.baseColor)
+		-- (on ours too, flat: the flag can't be read for the gradient; painted again in full
+		-- by the next readable colour)
+		cast.round.fill:SetVertexColorFromBoolean(notInterruptible, cast.lockedColor, cast.baseColor)
+		cast.round.r = nil
 	else
 		SetColor(cast, color)
 	end

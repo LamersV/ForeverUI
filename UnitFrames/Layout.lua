@@ -83,20 +83,25 @@ local function HasAtlas(atlas)
 end
 UF.HasAtlas = HasAtlas
 
+-- our rounded fill (every bar's look, Kit.RoundFill) in the colour set on the bar
+local function PaintRound(bar, r, g, b)
+	F.SkinKit.PaintRoundFill(bar.round, r, g, b)
+end
+
+-- A bar in every bar's look: a rounded dark track, our rounded fill over the bar's own (held at
+-- alpha 0, followed by anchors: the values may be secret) in the colour SetStatusBarColor gives.
 local function NewBar(parent, level)
+	local Kit = F.SkinKit
 	local bar = CreateFrame("StatusBar", nil, parent)
 	bar:SetFrameLevel(level)
 	bar:SetStatusBarTexture(BAR_TEXTURE)
 	bar:SetMinMaxValues(0, 1)
 	bar:SetValue(0)
-	bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+	bar.bg = Kit.Sliced(bar, "fill", "BACKGROUND", 0, "track")
 	bar.bg:SetAllPoints()
-	bar.bg:SetColorTexture(0, 0, 0, 0.45)
-	-- a soft light on the fill's top, darker at its bottom (follows the fill)
-	local gloss = bar:CreateTexture(nil, "ARTWORK", nil, 2)
-	gloss:SetTexture(BAR_TEXTURE)
-	gloss:SetAllPoints(bar:GetStatusBarTexture())
-	gloss:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.22), CreateColor(1, 1, 1, 0.12))
+	bar.round = Kit.RoundFill(bar, "ARTWORK", 1)
+	Kit.RoundFillOn(bar.round, bar:GetStatusBarTexture())
+	hooksecurefunc(bar, "SetStatusBarColor", PaintRound)
 	return bar
 end
 UF.NewBar = NewBar
