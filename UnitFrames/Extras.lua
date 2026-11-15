@@ -15,6 +15,21 @@
 	Player: the resting zzz (the game's flipbook), and for druids in a form a thin mana strip
 	under the plate (the game's alternate mana bar is in the parked player frame).
 
+	Aggro (player): while the player has threat (UnitThreatSituation, the highest on anything)
+	the plate takes a rim in the threat colour and a soft halo round it (the theme's shadow art,
+	tinted and added), steady: strong while tanking (2, 3), calmer with high threat only (1). The
+	ring's glow goes steady with it (Elements.lua UpdateTint, which drives this).
+
+	Threat percent (target, focus): the player's scaled threat on the unit
+	(UnitDetailedThreatSituation: 100% is where it turns on you) in a small badge at the plate's
+	far end, in the threat colour; only in a group or with a pet, and only when the game gives a
+	readable value above 0. Updated on the threat events, no polling.
+
+	Spell cost (player): the cast's start (UNIT_SPELLCAST_START) reads the spell's cost in the
+	bar's power (C_Spell.GetSpellPowerCost, a cost needing an aura the player lacks skipped);
+	it is dropped once no cast runs (an instant spell during a cast keeps it). Elements.lua
+	draws it. FlareUI's mana cost preview, for any power.
+
 	Totems: the game's TotemFrame is a managed frame of the player frame's bottom container
 	(PlayerBottomManagedFrameContainer, a child of PlayerFrame). Before the player frame is
 	parked, that container is moved, once and out of combat, onto UIParent under our player
@@ -39,10 +54,14 @@ local _, F = ...
 local T = F.Theme
 local UF = F.UnitFrames
 
+local Skin = T.Skin
 local Yes, Readable = UF.Yes, UF.Readable
+local BODY_FONT = T.font.Body:GetFont()
 local canaccess = canaccessvalue or function() return true end
 
 local MAX_COMBO = 5
+local AGGRO = {[1] = {rim = 0.6, halo = 0.35}, [2] = {rim = 1, halo = 0.85, double = true}} -- 3 as 2
+local AGGRO_HALO = 16 -- how far the halo art sits out of the plate (its shape starts 20 px in)
 local COMBO = {radius = 66 * 0.6 / 61.1, start = -10, step = 21, size = 0.19, shift = 2 / 61.1}
 local RANGE_ALPHA = 0.45
 
@@ -126,6 +145,14 @@ function UF.UpdateCombo(f)
 end
 
 
+-- the theme's nine-sliced art (square corners where the client can't slice)
+local function Sliced(texture, margin)
+	if not texture.SetTextureSliceMargins then return end
+	texture:SetTextureSliceMargins(margin, margin, margin, margin)
+	if Enum.UITextureSliceMode then texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
+end
+
+
 --[[ Pet happiness ]]--
 
 function UF.CreateHappiness(f)
@@ -169,10 +196,50 @@ function UF.CreatePlayerExtras(f)
 	rest:Hide()
 	f.RestIcon = rest
 
+	-- aggro: two rims over the plate's own (the outer one alone with high threat only) and the halo
+	local plate = f.Plate
+	local aggro = {rims = {}}
+	local halo = plate:CreateTexture(nil, "BACKGROUND", nil, -7)
+	halo:SetTexture(T.Texture("shadow"))
+	Sliced(halo, T.slice.shadow)
+	halo:SetPoint("TOPLEFT", plate, "TOPLEFT", -AGGRO_HALO, AGGRO_HALO)
+	halo:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", AGGRO_HALO, -AGGRO_HALO)
+	halo:SetBlendMode("ADD")
+	halo:Hide()
+	aggro.halo = halo
+	for i = 1, 2 do
+		local rim = plate:CreateTexture(nil, "BORDER", nil, 2)
+		rim:SetTexture(T.Texture("rim"))
+		Sliced(rim, T.slice.box)
+		rim:SetPoint("TOPLEFT", plate.fuiFill, "TOPLEFT", i - 1, 1 - i)
+		rim:SetPoint("BOTTOMRIGHT", plate.fuiFill, "BOTTOMRIGHT", 1 - i, i - 1)
+		rim:Hide()
+		aggro.rims[i] = rim
+	end
+	f.Aggro = aggro
+
 	if PlayerClass() == "DRUID" then
 		f.Mana = UF.NewBar(f, f:GetFrameLevel() + 2)
 		f.Mana:SetStatusBarColor(0.18, 0.48, 1.0)
 		f.Mana:Hide()
+	end
+end
+
+-- status: the player's threat (1..3) or nil; color: its {r, g, b} (Elements.lua UpdateTint)
+function UF.SetAggro(f, status, color)
+	local aggro = f.Aggro
+	local look = status and color and (AGGRO[status] or AGGRO[2])
+	if not look then
+		aggro.halo:Hide()
+		for _, rim in ipairs(aggro.rims) do rim:Hide() end
+		return
+	end
+	local r, g, b = color[1], color[2], color[3]
+	aggro.halo:SetVertexColor(r, g, b, look.halo)
+	aggro.halo:Show()
+	for i, rim in ipairs(aggro.rims) do
+		rim:SetVertexColor(r, g, b, look.rim)
+		rim:SetShown(i == 1 or look.double)
 	end
 end
 
@@ -189,6 +256,46 @@ function UF.UpdateMana(f)
 end
 
 
+--[[ Threat percent (target, focus) ]]--
+
+function UF.CreateThreatBadge(f)
+	local badge = CreateFrame("Frame", nil, f)
+	badge:SetFrameLevel(f:GetFrameLevel() + 8)
+	Skin.Shadow(badge, 0.5)
+	Skin.Box(badge, "card")
+	badge.fuiFill:SetVertexColor(T.RGBA("window"))
+	badge.Text = badge:CreateFontString(nil, "OVERLAY")
+	badge.Text:SetPoint("CENTER", 0, 0)
+	badge.Text:SetShadowColor(0, 0, 0, 1)
+	badge.Text:SetShadowOffset(1, -1)
+	badge.Text:SetWordWrap(false)
+	badge:Hide()
+	f.Threat = badge
+end
+
+-- (Elements.lua UpdateTint, UNIT_THREAT_LIST_UPDATE)
+function UF.UpdateThreatBadge(f)
+	local badge = f.Threat
+	if not badge then return end
+	local percent, status
+	if not UF:DB().threatPercent then
+		percent = nil
+	elseif f.sample then
+		percent, status = 75, 1
+	elseif UF.Exists(f.fuiUnit) and (Yes(IsInGroup()) or UF.Exists("pet")) then
+		local ok, _, detailed, scaled = pcall(UnitDetailedThreatSituation, "player", f.fuiUnit)
+		if ok then percent, status = Readable(scaled), Readable(detailed) end
+	end
+	if type(percent) ~= "number" or percent <= 0 then badge:Hide() return end
+	local r, g, b = 1, 1, 1
+	if type(status) == "number" and status > 0 and GetThreatStatusColor then r, g, b = GetThreatStatusColor(status) end
+	badge.Text:SetTextColor(r, g, b)
+	badge.Text:SetFormattedText("%.0f%%", percent)
+	badge.fuiRim:SetVertexColor(r, g, b, 0.9)
+	badge:Show()
+end
+
+
 --[[ Layout of the extras (out of combat, with the frame's layout) ]]--
 
 function UF.LayoutExtras(f)
@@ -197,6 +304,18 @@ function UF.LayoutExtras(f)
 		local size = f.ringSize * 0.45
 		f.Happiness:SetSize(size, size)
 		f.Happiness:SetPoint("LEFT", f.Plate, "RIGHT", 2, 0)
+	end
+	if f.Threat then
+		-- at the plate's far end, outside it (auras and the cast bar take above and below)
+		local badge, H = f.Threat, f.sizes.H
+		badge:ClearAllPoints()
+		badge:SetSize(H * 1.1, H * 0.5)
+		if f.info.side == "RIGHT" then
+			badge:SetPoint("RIGHT", f.Plate, "LEFT", -3, 0)
+		else
+			badge:SetPoint("LEFT", f.Plate, "RIGHT", 3, 0)
+		end
+		badge.Text:SetFont(BODY_FONT, f.sizes.value, "")
 	end
 	if f.Mana then
 		f.Mana:ClearAllPoints()
@@ -360,6 +479,38 @@ function UF.UpdateRange(f)
 end
 
 
+--[[ Player: the cost of the spell being cast ]]--
+
+-- the spell's cost in the player's bar power: that power and the (maybe secret) amount
+local function SpellCost(spellID)
+	if not (canaccess(spellID) and spellID) then return end
+	local ok, costs = pcall(C_Spell.GetSpellPowerCost, spellID)
+	if not (ok and type(costs) == "table") then return end
+	local powerType = Readable(UnitPowerType("player"))
+	for _, cost in ipairs(costs) do
+		local kind, aura = Readable(cost.type), Readable(cost.requiredAuraID)
+		local lacking = type(aura) == "number" and aura ~= 0 and not Yes(cost.hasRequiredAura)
+		if kind ~= nil and kind == powerType and not lacking then
+			local amount = cost.cost
+			if canaccess(amount) and not (type(amount) == "number" and amount > 0) then return end
+			return kind, amount
+		end
+	end
+end
+
+local function OnPlayerCast(_, event, _, _, spellID)
+	local f = UF.frames.player
+	if not f then return end
+	local had = f.costType ~= nil
+	if event == "UNIT_SPELLCAST_START" then
+		f.costType, f.powerCost = SpellCost(spellID)
+	elseif select("#", UnitCastingInfo("player")) == 0 then -- (the count: the values may be secret)
+		f.costType, f.powerCost = nil, nil
+	end
+	if had or f.costType ~= nil then UF.UpdatePowerCost(f) end
+end
+
+
 --[[ Start (Core.lua, at login) ]]--
 
 -- Core.lua, at login (after the parking)
@@ -369,6 +520,12 @@ function UF.StartExtras()
 		if type(PlayerFrame_AttachCastBar) == "function" then hooksecurefunc("PlayerFrame_AttachCastBar", FixPlayerCastBar) end
 		if type(PlayerFrame_AdjustAttachments) == "function" then hooksecurefunc("PlayerFrame_AdjustAttachments", FixPlayerCastBar) end
 		FixPlayerCastBar()
+		local casts = CreateFrame("Frame")
+		for _, event in ipairs({"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
+			"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED"}) do
+			casts:RegisterUnitEvent(event, "player")
+		end
+		casts:SetScript("OnEvent", OnPlayerCast)
 	end
 	if UF.frames.target or UF.frames.focus then
 		C_Timer.NewTicker(0.2, function()

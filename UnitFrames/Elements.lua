@@ -9,9 +9,15 @@
 	the elite / rare / boss art around the ring, and for the player the resting zzz and the
 	combat swords over the level.
 
-	The ring glows (its own art, grey and tinted, pulsing softly): in the threat colour while
-	the player has threat on the unit (on the player frame: on anything), otherwise red in
-	combat and gold while resting on the player frame.
+	The ring glows (its own art, grey and tinted): steady in the threat colour while the player
+	has threat on the unit (on the player frame: on anything; brighter while tanking than with
+	high threat only), otherwise pulsing softly, red in combat and gold while resting on the
+	player frame. With threat the player frame's plate also takes a rim and a halo in the threat
+	colour (Extras.lua), and target and focus show the player's threat percent (Extras.lua).
+
+	Predictions: the incoming heals (everyone's) as a translucent bar after the health's end,
+	and on the player's power bar the cost of the spell being cast, dimmed at the fill's end
+	(the bars are in Layout.lua; the cast is followed in Extras.lua).
 
 	Secret values: health, power, level, name and the raid mark index go straight into the
 	widgets (StatusBar:SetValue / SetMinMaxValues, SetText, SetFormattedText, the game's
@@ -37,6 +43,8 @@ local MANA = {0.18, 0.48, 1.0}
 local GOLD = {1, 0.82, 0}
 local RESTING = {1.0, 0.82, 0.35}
 local COMBAT = {1.0, 0.22, 0.18}
+-- the ring's glow with threat, steady: high threat (1), tanking (2 insecurely, 3 securely)
+local THREAT_ALPHA = {0.5, 0.9, 0.9}
 
 local DEAD_TEXT = _G.DEAD or "Dead"
 local OFFLINE_TEXT = _G.PLAYER_OFFLINE or "Offline"
@@ -186,6 +194,36 @@ function UF.UpdateHealth(f)
 	else
 		text:SetFormattedText(PERCENT_FORMAT, HealthPercent(unit))
 	end
+	UF.UpdateHealPrediction(f)
+end
+
+-- Incoming heals (yours and others') after the health's end. The game's calculator hands back
+-- (maybe secret) amounts that SetValue takes as they are; UnitGetIncomingHeals without it.
+function UF.UpdateHealPrediction(f)
+	local heal = f.HealBar
+	if not heal then return end
+	if not UF:DB().healPrediction then heal.clip:Hide() return end
+	heal.clip:Show()
+	if f.sample then
+		heal:SetMinMaxValues(0, 1)
+		heal:SetValue(0.12)
+		return
+	end
+	local unit = f.fuiUnit
+	heal:SetMinMaxValues(0, UnitHealthMax(unit))
+	if f.healCalc == nil then
+		local ok, calc = false, nil
+		if CreateUnitHealPredictionCalculator then ok, calc = pcall(CreateUnitHealPredictionCalculator) end
+		f.healCalc = ok and calc or false
+	end
+	local calc = f.healCalc
+	if calc and UnitGetDetailedHealPrediction and pcall(UnitGetDetailedHealPrediction, unit, "player", calc) then
+		local ok, incoming = pcall(calc.GetIncomingHeals, calc)
+		if ok and pcall(heal.SetValue, heal, incoming) then return end
+	end
+	local ok, incoming = false, nil
+	if UnitGetIncomingHeals then ok, incoming = pcall(UnitGetIncomingHeals, unit) end
+	if not (ok and pcall(heal.SetValue, heal, incoming)) then heal:SetValue(0) end
 end
 
 function UF.UpdatePower(f)
@@ -205,6 +243,20 @@ function UF.UpdatePower(f)
 	else
 		text:SetText(Short(UnitPower(unit, powerType)))
 	end
+	if f.CostBar then UF.UpdatePowerCost(f) end
+end
+
+-- The player's spell being cast (f.costType, f.powerCost: Extras.lua): its cost dimmed at the end
+-- of the power fill, when it is in the bar's own power
+function UF.UpdatePowerCost(f)
+	local cost = f.CostBar
+	if not cost then return end
+	if not f.costType or f.sample or not UF:DB().powerCost then cost.clip:Hide() return end
+	local powerType = UnitPowerType("player")
+	if not (canaccess(powerType) and powerType == f.costType) then cost.clip:Hide() return end
+	cost:SetMinMaxValues(0, UnitPowerMax("player", powerType))
+	if not pcall(cost.SetValue, cost, f.powerCost) then cost.clip:Hide() return end
+	cost.clip:Show()
 end
 
 function UF.UpdatePortrait(f)
@@ -336,11 +388,12 @@ local function UpdatePlayerState(f)
 	f.Level:SetAlpha(shown and 0 or 1)
 end
 
--- The ring's glow: threat first, then (player) combat and resting
+-- The ring's glow: threat first (steady), then (player) combat and resting (pulsing); the
+-- player's plate and the threat percent follow
 function UF.UpdateTint(f)
 	local ring = f.Ring
 	local unit = f.fuiUnit
-	local color
+	local color, steady, threat
 	if not f.sample then
 		local status
 		if unit == "player" then
@@ -348,11 +401,12 @@ function UF.UpdateTint(f)
 		elseif f.info.threat and UF.Exists(unit) then
 			status = Readable(UnitThreatSituation("player", unit))
 		end
-		if status and status > 0 and GetThreatStatusColor then
+		if type(status) == "number" and status > 0 and GetThreatStatusColor then
 			local r, g, b = GetThreatStatusColor(status)
 			f.threatRGB = f.threatRGB or {}
 			f.threatRGB[1], f.threatRGB[2], f.threatRGB[3] = r, g, b
-			color = f.threatRGB
+			color, threat = f.threatRGB, status
+			steady = THREAT_ALPHA[status] or THREAT_ALPHA[3]
 		elseif unit == "player" then
 			if Yes(UnitAffectingCombat("player")) then
 				color = COMBAT
@@ -364,11 +418,19 @@ function UF.UpdateTint(f)
 	if color and ring.hasArt then
 		ring.Tint:SetVertexColor(color[1], color[2], color[3])
 		ring.Tint:Show()
-		if not ring.Pulse:IsPlaying() then ring.Pulse:Play() end
+		if steady then
+			ring.Pulse:Stop()
+			ring.Tint:SetAlpha(steady)
+		elseif not ring.Pulse:IsPlaying() then
+			ring.Tint:SetAlpha(1)
+			ring.Pulse:Play()
+		end
 	else
 		ring.Tint:Hide()
 		ring.Pulse:Stop()
 	end
+	if f.Aggro then UF.SetAggro(f, threat, color) end
+	if f.Threat then UF.UpdateThreatBadge(f) end
 end
 
 function UF.UpdateIndicators(f)
@@ -409,6 +471,8 @@ function UF.ApplySample(f)
 	f.Power:SetValue(0.6)
 	f.Power:SetStatusBarColor(MANA[1], MANA[2], MANA[3])
 	f.PowerText:SetText(UF:DB().powerText and "1234" or "")
+	UF.UpdateHealPrediction(f)
+	UF.UpdatePowerCost(f)
 	SetPortraitTexture(f.Portrait.Tex, "player", true)
 	f.Portrait.Tex:SetVertexColor(1, 1, 1)
 	for _, icon in ipairs({f.RaidIcon, f.LeaderIcon, f.PvPIcon, f.QuestIcon, f.Ring.Boss}) do icon:Hide() end

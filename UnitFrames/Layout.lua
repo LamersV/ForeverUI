@@ -17,6 +17,9 @@
 		          thinner power bar (its value on the outer side), from under the ring (where its
 		          black disc still covers their corners, so no plate shows between ring and bars)
 		          to the plate's end; the texts start at the ring's rim
+		          over the health: the incoming heals, a translucent bar after the fill's end;
+		          over the player's power: the cost of the spell being cast, a dimmed stretch
+		          ending at the fill's end (Elements.lua fills them)
 
 	Sizes ("big": player, target, focus; "small": pet, target of target, focus target) are in
 	UF.SIZES; the big frames' bar width is an option. UF.Layout runs out of combat only (the
@@ -69,6 +72,8 @@ local SPOTS = {
 }
 
 local PLATE_STYLE = {normal = {"window", "rim"}, hover = {"window", "rimStrong"}}
+local HEAL_COLOR = {0.35, 1.0, 0.55, 0.45} -- incoming heals, over the bar's dark empty part
+local COST_COLOR = {0, 0, 0, 0.5} -- the spell's cost, dimming the fill under it
 
 
 --[[ Pieces ]]--
@@ -95,6 +100,38 @@ local function NewBar(parent, level)
 	return bar
 end
 UF.NewBar = NewBar
+
+-- An overlay on bar that never compares (secret) values (FlareUI's approach): a clip frame from
+-- the fill's end to the bar's end (after = true: incoming heals) or from the bar's start to the
+-- fill's end (the spell's cost), holding a status bar as long as the whole bar that starts at
+-- the fill's end (filling away from it, or back towards the start). Fed the raw values, the clip
+-- cuts whatever runs past the bar. Its width is set with the frame's layout (LayoutBars).
+local function NewOverlay(bar, after, color)
+	local clip = CreateFrame("Frame", nil, bar)
+	clip:SetFrameLevel(bar:GetFrameLevel() + 1)
+	clip:SetClipsChildren(true)
+	local fill = bar:GetStatusBarTexture()
+	local over = CreateFrame("StatusBar", nil, clip)
+	over:SetStatusBarTexture(BAR_TEXTURE)
+	over:SetStatusBarColor(color[1], color[2], color[3], color[4])
+	over:SetMinMaxValues(0, 1)
+	over:SetValue(0)
+	if after then
+		clip:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+		clip:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT")
+		over:SetPoint("TOPLEFT", clip, "TOPLEFT")
+		over:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
+	else
+		clip:SetPoint("TOPLEFT", bar, "TOPLEFT")
+		clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+		over:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
+		over:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
+		over:SetReverseFill(true)
+	end
+	over.clip = clip
+	clip:Hide()
+	return over
+end
 
 local function Shadowed(text)
 	text:SetShadowColor(0, 0, 0, 1)
@@ -146,10 +183,13 @@ function UF.Build(f)
 
 	f.Health = NewBar(f, level + 2)
 	f.Power = NewBar(f, level + 2)
+	f.HealBar = NewOverlay(f.Health, true, HEAL_COLOR)
+	if f.fuiUnit == "player" then f.CostBar = NewOverlay(f.Power, false, COST_COLOR) end
 
+	-- (over the overlays, which sit a level above the bars)
 	local texts = CreateFrame("Frame", nil, f)
 	texts:SetAllPoints()
-	texts:SetFrameLevel(level + 3)
+	texts:SetFrameLevel(level + 4)
 	f.Texts = texts
 	f.Name = Shadowed(texts:CreateFontString(nil, "OVERLAY"))
 	f.HealthText = Shadowed(texts:CreateFontString(nil, "OVERLAY"))
@@ -377,6 +417,10 @@ local function LayoutBars(f, s, width)
 	power:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -s.gap)
 	power:SetHeight(s.power)
 	f.barWidth = width + D - near - inset
+	-- the overlays are as long as the bars
+	local length = D + width - start - inset
+	f.HealBar:SetWidth(length)
+	if f.CostBar then f.CostBar:SetWidth(length) end
 
 	-- texts: the name on the ring's side, the health text on the other, the power value outside
 	local name, value, powerText = f.Name, f.HealthText, f.PowerText

@@ -49,6 +49,8 @@ S:AddPage({key = "unitframes", title = L.UF_PAGE, icon = "Interface\\Icons\\INV_
 			{"percent", L.UF_TEXT_PERCENT}, {"value", L.UF_TEXT_VALUE}, {"both", L.UF_TEXT_BOTH}, {"none", L.UF_TEXT_NONE},
 		}, parent = module, apply = Redraw}
 		P:Check{"powerText", L.UF_OPT_POWER_TEXT, parent = module, apply = Redraw}
+		P:Check{"healPrediction", L.UF_OPT_HEAL, tip = L.UF_OPT_HEAL_TIP, parent = module, apply = Redraw}
+		P:Check{"powerCost", L.UF_OPT_COST, tip = L.UF_OPT_COST_TIP, parent = module, apply = Redraw}
 
 		P:Section(L.UF_SEC_TARGET)
 		P:Check{"auras", L.UF_OPT_AURAS, tip = L.UF_OPT_AURAS_TIP, parent = module, apply = Auras}
@@ -56,6 +58,7 @@ S:AddPage({key = "unitframes", title = L.UF_PAGE, icon = "Interface\\Icons\\INV_
 		P:Check{"castbar", L.UF_OPT_CAST, half = true, parent = module, apply = Redraw}
 		P:Check{"combo", L.UF_OPT_COMBO, half = true, parent = module, apply = Redraw}
 		P:Check{"rangeFade", L.UF_OPT_RANGE, parent = module, apply = Redraw}
+		P:Check{"threatPercent", L.UF_OPT_THREAT, tip = L.UF_OPT_THREAT_TIP, parent = module, apply = Redraw}
 
 		P:Section(L.UF_SEC_MOVE)
 		P:Note{L.UF_MOVE_NOTE, parent = module}

@@ -18,7 +18,8 @@
 		CastBar.lua   target and focus cast bars
 		Extras.lua    combo points, pet happiness, the player frame's bottom container (totems)
 		              moved under ours, the player cast bar when locked to the player frame,
-		              druid mana in forms, range fading
+		              druid mana in forms, the player's aggro look and spell cost, the threat
+		              percent on target and focus, range fading
 		Settings.lua  the options page
 
 	Adapted from FlareUI's unit frames (MIT, by Malkkav; see LICENSE-FlareUI.txt): parking the
@@ -105,6 +106,12 @@ F.AddStrings({
 	UF_GHOST = "Ghost",
 	UF_COMBAT_WAIT = "the unit frames will appear when the fight ends.",
 	UF_SAMPLE_CAST = "Sample spell",
+	UF_OPT_HEAL = "Incoming heals on the health bar",
+	UF_OPT_HEAL_TIP = "A lighter stretch after the health shows the heals on their way to the unit, yours and everyone else's.",
+	UF_OPT_COST = "Cost of the spell you are casting on your power bar",
+	UF_OPT_COST_TIP = "While you cast, the mana (or rage, energy) the spell will spend is dimmed at the end of your bar.",
+	UF_OPT_THREAT = "Your threat percent beside target and focus",
+	UF_OPT_THREAT_TIP = "In a group or with a pet: how close you are to pulling it, 100% when it is on you. Yellow, orange and red as your threat rises.",
 }, {
 	UF_PAGE = "Quadros de unidade",
 	UF_DESC = "Seu personagem, alvo, foco e os ajudantes deles no visual do ForeverUI: retrato redondo no aro de bronze, disco de nível e as barras numa placa escura.",
@@ -144,6 +151,12 @@ F.AddStrings({
 	UF_GHOST = "Fantasma",
 	UF_COMBAT_WAIT = "os quadros de unidade aparecem quando a luta acabar.",
 	UF_SAMPLE_CAST = "Feitiço de exemplo",
+	UF_OPT_HEAL = "Curas a caminho na barra de vida",
+	UF_OPT_HEAL_TIP = "Um trecho mais claro depois da vida mostra as curas que estão chegando à unidade, suas e de todos os outros.",
+	UF_OPT_COST = "Custo do feitiço em lançamento na sua barra de poder",
+	UF_OPT_COST_TIP = "Enquanto você lança, a mana (ou raiva, energia) que o feitiço vai gastar fica apagada no fim da sua barra.",
+	UF_OPT_THREAT = "Sua porcentagem de ameaça ao lado do alvo e do foco",
+	UF_OPT_THREAT_TIP = "Em grupo ou com ajudante: o quanto falta para você puxar a atenção dele; 100% quando ele está em você. Amarelo, laranja e vermelho conforme a sua ameaça sobe.",
 })
 
 local UF = {frames = {}}
@@ -183,6 +196,9 @@ UF.defaults = {
 	aurasBelow = false,
 	castbar = true,
 	combo = true,
+	healPrediction = true,
+	powerCost = true,
+	threatPercent = true,
 	units = {pet = true, targettarget = true, focus = true, focustarget = true},
 	positions = {}, -- unit -> {point, relPoint, x, y} on UIParent
 }
@@ -428,7 +444,9 @@ end
 -- the most frequent events first
 local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 	local unit = f.fuiUnit
-	if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+	if event == "UNIT_HEAL_PREDICTION" then
+		UF.UpdateHealPrediction(f)
+	elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
 		UF.UpdateHealth(f)
 		-- death and release come as health ticks: the power text and the level follow
 		local dead = UF.IsDead(unit)
@@ -453,6 +471,8 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 		UF.UpdateCast(f, event, arg4, arg5)
 	elseif event == "UNIT_THREAT_SITUATION_UPDATE" then
 		UF.UpdateTint(f)
+	elseif event == "UNIT_THREAT_LIST_UPDATE" then
+		UF.UpdateThreatBadge(f)
 	elseif INDICATOR_EVENTS[event] then
 		UF.UpdateIndicators(f)
 	elseif event == "UNIT_NAME_UPDATE" then
@@ -488,7 +508,7 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 end
 
 local UNIT_EVENTS = {
-	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER",
+	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER",
 	"UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CONNECTION", "UNIT_FLAGS",
 	"UNIT_CLASSIFICATION_CHANGED", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED",
 }
@@ -533,8 +553,10 @@ local function RegisterEvents(f)
 		pcall(f.RegisterUnitEvent, f, "UNIT_THREAT_SITUATION_UPDATE", "player")
 	end
 	if info.threat then
-		-- (the glow only reads UnitThreatSituation: the situation event is enough)
+		-- the glow reads UnitThreatSituation (the situation event); the percent changes with the
+		-- unit's threat list
 		pcall(f.RegisterUnitEvent, f, "UNIT_THREAT_SITUATION_UPDATE", "player", unit)
+		pcall(f.RegisterUnitEvent, f, "UNIT_THREAT_LIST_UPDATE", unit)
 	end
 	if info.cast then
 		for _, event in ipairs(CAST_EVENTS) do pcall(f.RegisterUnitEvent, f, event, unit) end
@@ -607,6 +629,7 @@ local function CreateUnitFrame(unit)
 	if info.cast then UF.CreateCastBar(f) end
 	if info.auras then UF.CreateAuras(f) end
 	if info.combo then UF.CreateCombo(f) end
+	if info.threat then UF.CreateThreatBadge(f) end
 	if info.happiness then UF.CreateHappiness(f) end
 	if unit == "player" then UF.CreatePlayerExtras(f) end
 	RegisterEvents(f)

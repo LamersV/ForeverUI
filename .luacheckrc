@@ -129,5 +129,6 @@ read_globals = {
 	"UnitHealth", "UnitHealthMax", "UnitHealthPercent", "UnitInParty", "UnitInRaid", "UnitInRange", "UnitIsConnected",
 	"UnitIsCorpse", "UnitIsEnemy", "UnitIsFeignDeath", "UnitIsFriend", "UnitIsPVP", "UnitIsPVPFreeForAll",
 	"UnitIsQuestBoss", "UnitPlayerControlled", "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitReaction",
-	"UnitThreatSituation",
+	"UnitThreatSituation", "CreateUnitHealPredictionCalculator", "UnitGetDetailedHealPrediction",
+	"UnitGetIncomingHeals", "UnitDetailedThreatSituation",
 }
