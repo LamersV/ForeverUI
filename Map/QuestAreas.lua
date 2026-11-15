@@ -208,9 +208,47 @@ end
 -- for its own map, or its map is open on another), drawing would draw nothing and the areas
 -- went missing for a while. Then what the frame drew for this map at this size is kept, and
 -- it is drawn again once the data is back (QUEST_POI_UPDATE, the map closed, the guard over).
+-- A drawing comes out empty now and then even with the data held for the right map (seen with
+-- /foui map areas: the right map, the right quests; only the selected quest's area drawn): a
+-- second look SETTLE seconds after each real drawing draws it again, once.
+local SETTLE = 1.5
+local settling = false
+local function Settle()
+	settling = true
+	Redraw()
+	settling = false
+end
+
+-- the last drawing of each frame, for /foui map areas: when, how many areas drawn, how many the
+-- game refused (and the first refusal's message)
+local lastDraw = setmetatable({}, {__mode = "k"})
+
+local function DrawQuests(target, mapID, quests, skip, stats)
+	target:SetMapID(mapID)
+	for _, questID in ipairs(quests) do
+		if not (skip and (questID == skip[1] or questID == skip[2])) then
+			local ok, err = pcall(target.DrawBlob, target, questID, true)
+			if ok then
+				stats.drawn = stats.drawn + 1
+			else
+				stats.failed = stats.failed + 1
+				stats.error = stats.error or tostring(err)
+			end
+		end
+	end
+end
+
 function QuestAreas:Draw(frame, mapID)
 	if not frame then return end
 	local focus = focusOf[frame]
+	-- a frame out of sight or with no size yet (our world map closed) is not drawn: nothing to
+	-- see, and what it would draw is for no size; its owner draws it again when it shows
+	if not frame:IsVisible() or SizeOnScreen(frame) < 1 then
+		frame:DrawNone()
+		if focus then focus:DrawNone() end
+		drawnMap[frame], drawnSize[frame] = nil, nil
+		return
+	end
 	local inFocus = focus and FocusQuests()
 	if not (mapID and (ns.db.questAreas or (inFocus and inFocus[1]))) then
 		Wipe(frame, focus, mapID)
@@ -231,24 +269,19 @@ function QuestAreas:Draw(frame, mapID)
 	end
 	retries = 0
 	Wipe(frame, focus, mapID)
+	local stats = {at = GetTime(), drawn = 0, failed = 0}
 	if ns.db.questAreas then
-		frame:SetMapID(mapID)
-		for _, questID in ipairs(QuestsToDraw()) do
-			-- (the ones in focus only on the focus frame: drawn twice, they would darken twice)
-			if not (inFocus and (questID == inFocus[1] or questID == inFocus[2])) then
-				pcall(frame.DrawBlob, frame, questID, true)
-			end
-		end
+		-- (the ones in focus only on the focus frame: drawn twice, they would darken twice)
+		DrawQuests(frame, mapID, QuestsToDraw(), inFocus, stats)
 	end
 	if inFocus and inFocus[1] then
 		-- (at its parent's level: a child draws over its parent anyway, and one more would put it
 		-- at the minimap rim's level, over its inner edge)
 		focus:SetFrameLevel(frame:GetFrameLevel())
-		focus:SetMapID(mapID)
-		for _, questID in ipairs(inFocus) do
-			pcall(focus.DrawBlob, focus, questID, true)
-		end
+		DrawQuests(focus, mapID, inFocus, nil, stats)
 	end
+	lastDraw[frame] = stats
+	if not settling then ns:Defer("questAreasSettle", Settle, SETTLE) end
 end
 
 -- The quest of the log whose area is drawn under (x, y) by a frame, or nil.
@@ -409,9 +442,14 @@ function QuestAreas:Report(rest)
 			for _, questID in ipairs(quests) do
 				ids[#ids + 1] = questID .. (onMap[questID] and "+" or "-")
 			end
+			local stats = lastDraw[frame]
 			ns:Print(("  frame %d: %s, drawn for %s, %d px; quests to draw (+ on that map): %s"):format(i,
 				frame:IsVisible() and "shown" or "hidden", MapLabel(mapID), SizeOnScreen(frame),
 				#ids > 0 and table.concat(ids, " ") or "none"))
+			if stats then
+				ns:Print(("    last drawing %.0fs ago: %d drawn, %d refused%s"):format(GetTime() - stats.at,
+					stats.drawn, stats.failed, stats.error and (" (" .. stats.error .. ")") or ""))
+			end
 		end
 	end
 end

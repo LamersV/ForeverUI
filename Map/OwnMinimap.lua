@@ -383,6 +383,8 @@ local function PlaceAreas(px, py, instance, perYard, facing)
 		areas:SetSize(width, height)
 		areasDirty = true -- drawn for its size: at the next frame, once it has taken it
 	end
+	-- (shown again after a hide: a drawing asked for meanwhile was skipped, QuestAreas.lua)
+	if not areas:IsShown() then areasDirty = true end
 	areas:Show()
 end
 
