@@ -326,8 +326,10 @@ local function PlaceTabs()
 	end)
 end
 
+local tabNames = setmetatable({}, {__mode = "k"}) -- tab -> its name (the tab's own text is emptied)
+
 local function TabTooltip(tab)
-	local text = tab.GetText and tab:GetText()
+	local text = tabNames[tab]
 	if type(text) ~= "string" or text == "" then return end
 	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
 	GameTooltip:SetText(text)
@@ -339,14 +341,11 @@ end
 local function DressTab(tab)
 	if parts[tab] then return end
 	FadeRegions(tab) -- the tab art, its active art and its highlight
-	-- the name: the button's own font string (the template's Text) out of sight; its colour's
-	-- alpha too (the selected tab takes another font object)
-	for _, text in ipairs({tab.Text, tab:GetFontString()}) do
-		if IsFrame(text) then
-			Fade(text)
-			hooksecurefunc(text, "SetAlpha", function(self, alpha) if alpha ~= 0 then self:SetAlpha(0) end end)
-		end
-	end
+	-- the name kept for the tooltip and the tab's text emptied (an alpha did not hold: each state
+	-- change sets the button's font object again, its alpha with it). The game sets these texts
+	-- only from the XML (INBOX, SENDMAIL).
+	tabNames[tab] = tab:GetText()
+	tab:SetText("")
 	local box = Kit.SideTabBox(tab, 0, true)
 	local name = TAB_ICONS[tab:GetID()]
 	if name then Kit.SetTabIcon(box, name) end
