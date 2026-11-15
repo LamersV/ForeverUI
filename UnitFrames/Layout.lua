@@ -43,9 +43,11 @@ local PORTRAIT_SHARE, PORTRAIT_BACK_SHARE = 0.86, 0.94
 local TINT_SHARE = 1.04 -- the ring's glow, of its size (the rim's outer edge)
 local PLATE_START = 0.6 -- where the plate starts, of the ring's size from the frame's ring end
 local BAR_TEXTURE = "Interface\\Buttons\\WHITE8X8"
-local NUMBER_FLAGS = "OUTLINE" -- the bars' numbers: a thin outline (and a soft shadow) on any bar colour
+-- the bars' texts, names and numbers alike, in the theme's main font (Friz on Latin clients) with
+-- a full shadow and no outline: at these sizes ARIALN with OUTLINE (plus a shadow) smeared into
+-- blurry, low-res looking glyphs, while Friz stays crisp and reads on any bar colour
 local BODY_FONT = T.font.Body:GetFont()
-local NUMBER_FONT = T.font.Number:GetFont()
+local COMBAT_SHARE = 0.56 -- the combat swords, of the level disc's size: inside its dark middle
 
 -- The game's frames at 1x (Camelot's target and player frames): the ring's diameter, the target
 -- frame's ring centre and width (the elite art hangs from its top right corner), and the player
@@ -53,8 +55,8 @@ local NUMBER_FONT = T.font.Number:GetFont()
 local BLIZZ = {D = 61.1, target = {176.9, -47.9}, frameW = 232, player = {55.1, -47.9}, disc = {14.5, -91.5}}
 
 UF.SIZES = {
-	big = {D = 64, H = 38, inset = 3, gap = 2, power = 10, name = 12, value = 12, powerText = 10},
-	small = {D = 40, H = 24, inset = 2, gap = 1, power = 6, name = 10, value = 10, width = 104},
+	big = {D = 64, H = 38, inset = 3, gap = 2, power = 10, name = 13, value = 11, powerText = 10},
+	small = {D = 40, H = 24, inset = 2, gap = 1, power = 6, name = 11, value = 10, width = 104},
 }
 
 -- {angle, distance, size}: see the header
@@ -98,6 +100,10 @@ local function Shadowed(text)
 	text:SetShadowColor(0, 0, 0, 1)
 	text:SetShadowOffset(1, -1)
 	text:SetWordWrap(false)
+	-- whole screen pixels where the client can (no smearing at fractional positions)
+	if text.SetSnapToPixelGrid then
+		text:SetSnapToPixelGrid(true)
+	end
 	return text
 end
 
@@ -328,7 +334,9 @@ local function LayoutDisc(f, D)
 		disc.Skull:SetAtlas(SKULL_ATLAS, false)
 		disc.Skull:SetSize((skull.width or 16) * scale, (skull.height or 16) * scale)
 	end
-	disc.Combat:SetSize(w * scale * 0.8, h * scale * 0.8)
+	-- the swords run corner to corner: a square of COMBAT_SHARE keeps them inside the disc's rim
+	local swords = math.min(w, h) * scale * COMBAT_SHARE
+	disc.Combat:SetSize(swords, swords)
 	f.Level:SetFont(BODY_FONT, math.max(8, math.floor(14 * scale + 0.5)), "")
 	f.Level:SetShadowOffset(1, -1)
 end
@@ -373,8 +381,7 @@ local function LayoutBars(f, s, width)
 	-- texts: the name on the ring's side, the health text on the other, the power value outside
 	local name, value, powerText = f.Name, f.HealthText, f.PowerText
 	name:SetFont(BODY_FONT, s.name, "")
-	value:SetFont(NUMBER_FONT, s.value, NUMBER_FLAGS)
-	value:SetShadowColor(0, 0, 0, 0.6)
+	value:SetFont(BODY_FONT, s.value, "")
 	name:ClearAllPoints()
 	value:ClearAllPoints()
 	powerText:ClearAllPoints()
@@ -392,8 +399,7 @@ local function LayoutBars(f, s, width)
 		name:SetJustifyH("RIGHT")
 	end
 	if s.powerText then
-		powerText:SetFont(NUMBER_FONT, s.powerText, NUMBER_FLAGS)
-		powerText:SetShadowColor(0, 0, 0, 0.6)
+		powerText:SetFont(BODY_FONT, s.powerText, "")
 		if left then
 			powerText:SetPoint("RIGHT", power, "RIGHT", -4, 0)
 		else
