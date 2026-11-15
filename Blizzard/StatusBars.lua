@@ -340,8 +340,12 @@ local function Cover(container)
 	gloss:Hide()
 	cover.gloss = gloss
 
-	-- the text, over everything of ours
-	local text = cover:CreateFontString(nil, "OVERLAY")
+	-- the text, over everything of ours: on its own frame above the clip (a child frame draws over
+	-- its parent's layers, so text on the cover itself went under the fill)
+	local top = CreateFrame("Frame", nil, cover)
+	top:SetAllPoints(cover)
+	top:SetFrameLevel(clip:GetFrameLevel() + 2)
+	local text = top:CreateFontString(nil, "OVERLAY")
 	text:SetFont(BODY_FONT, TEXT_SIZE, "OUTLINE")
 	text:SetTextColor(0.86, 0.86, 0.86, 0.95)
 	text:SetShadowColor(0, 0, 0, 0.8)
