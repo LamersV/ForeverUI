@@ -447,7 +447,11 @@ local function PaintSpellIcons(card)
 			end
 			if file and button:IsShown() then
 				ours:SetTexture(F.media .. "Media\\Tabs\\" .. file)
-				ours:SetVertexColor(icon:GetVertexColor()) -- (greyed as the game greys its icon)
+				-- greyed as the game greys its icon: its colour, not its alpha (a texture's alpha is
+				-- its colour's: ours would take the 0 the game's icon is faded to)
+				local r, g, b = icon:GetVertexColor()
+				ours:SetVertexColor(r or 1, g or 1, b or 1, 1)
+				ours:SetDesaturated(icon.IsDesaturated and icon:IsDesaturated() or false)
 				ours:Show()
 				icon:SetAlpha(0)
 			else
