@@ -395,6 +395,8 @@ Só os valores mudados aqui ficam guardados em `db.cvars` e são aplicados de no
 
 ## Minimapa
 
+Desde a fase 4, `Map/Minimap.lua` virou a pasta `Map/Minimap/` (Core, Pins, Zoom, Buttons, Info): as referências de linha abaixo apontam para o arquivo antigo.
+
 | ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
 |---|---|---|---|---|---|
 | MINI-01 | Minimapa quadrado com a borda das janelas do jogo (recarregar) | `Map/Minimap.lua:180` · `mapDB.miniSquare` | Opções > Minimapa | Ligado → minimapa quadrado | ⬜ |
@@ -655,6 +657,27 @@ No WoW Forever os personagens têm sobrenome, mas o jogo só dá o primeiro nome
 | F3-G10 | Nível acompanha | Subir de nível → `ForeverUIDB.characters[guid].level` e o nível da foto das bolsas acompanham (visível no seletor quando há dois com o mesmo nome) | ⬜ |
 | F3-G11 | Gêmeos da mesma classe | Dois personagens da mesma classe e mesmo primeiro nome, com dados antigos: logar o que NÃO foi o último a jogar antes da troca (dinheiro e equipamento diferentes da foto antiga) → ele começa sem as bolsas antigas, e o seletor mostra "Nome (dados antigos)"; logar o outro → ele fica com tudo e o "(dados antigos)" some | ⬜ |
 | F3-G12 | Registro de quem adotou | Depois de F3-G11, `/dump ForeverUIDB.legacyClaims` → o reino com o nome apontando para o GUID de quem adotou; `/dump ForeverUIDB.characters` → esse personagem com `legacy = {realm, name}` | ⬜ |
+
+## Mudanças da fase 4: interface do jogo no novo visual (o que testar além das linhas acima)
+
+Nova página **Opções > Visual do jogo** (dicas, mapa-múndi, menus). O chat e o minimapa continuam com as opções nas próprias páginas. Ligar `/console taintLog 1` antes destes testes ajuda a pegar problema de "ação bloqueada".
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| F4-01 | Dicas no visual do ForeverUI | Passar o mouse em itens, criaturas e botões → caixa escura arredondada com filete fino; barra de vida da criatura por cima da caixa | ⬜ |
+| F4-02 | Filete na cor da qualidade | Item verde, azul, roxo → filete na cor; item cinza/branco → filete dourado suave; depois uma criatura → filete neutro. Desligar a opção com a dica aberta → muda na próxima | ⬜ |
+| F4-03 | Nome do jogador na cor da classe | Mouse num jogador → nome na cor da classe; NPC não muda | ⬜ |
+| F4-04 | Comparar e links | Shift sobre um item (comparação), clicar num link de item no chat, recompensa de missão (dica embutida sem caixa dupla) | ⬜ |
+| F4-05 | Moldura do mapa-múndi | Mapa em janela e maximizado, alternando: sem a pedra e a moldura do jogo, filete dourado nos quatro lados, título na fonte do tema, botões dourados; arrastar, redimensionar e o esmaecer ao andar continuam | ⬜ |
+| F4-06 | Menus do jogo | Um menu suspenso das opções, clique direito num jogador/no chat, um submenu e reabrir o mesmo menu várias vezes → caixa escura com filete, itens por cima e clicáveis, sem caixa sobrando em outros menus; também com controle conectado | ⬜ |
+| F4-07 | Desligar um visual | Desligar Dicas/Mapa/Menus em Visual do jogo → faixa de recarregar; depois de recarregar, o visual do jogo volta | ⬜ |
+| F4-08 | Chat: janelas | Caixa escura arredondada atrás de cada janela, seguindo a opacidade escolhida no menu da aba (nunca mais clara que antes) e o clarear com o mouse | ⬜ |
+| F4-09 | Chat: abas | Aba escolhida com texto claro e linha ciano embaixo; as outras em cinza; mensagem numa aba não escolhida → aba pisca em dourado (texto e brilho) até ser clicada | ⬜ |
+| F4-10 | Chat: caixa de digitar | Parada: filete neutro; ao digitar: filete na cor do canal (verde em /g, azul em /p...) | ⬜ |
+| F4-11 | Chat: barra de canais | Botões discretos com o fundo do tema ao passar o mouse; entrar num grupo → botão do grupo aparece alinhado à faixa das abas | ⬜ |
+| F4-12 | Minimapa quadrado | Moldura dourada como as janelas, corpo escuro no vão, barra de cima com linha dourada; caixas dos cantos (rastreamento, calendário, gaveta de botões, clima) no tema, acendendo com o mouse | ⬜ |
+| F4-13 | Esconder o minimapa | Tecla de mostrar/esconder o minimapa → nenhuma caixa escura vazia fica na tela | ⬜ |
+| F4-14 | Minimapa: o resto igual | Zoom pela roda e o zoom extra com o minimapa próprio, ping, menu de rastreamento, gaveta de botões (ligada e desligada), lançador no canto de cima à direita, `/foui map quadros` | ⬜ |
 
 ## Comandos (antes → depois)
 

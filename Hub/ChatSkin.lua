@@ -1,27 +1,32 @@
 --[[
-	Chat skin: the whole chat in the look of the channel bar (ChatBar.lua): dark strips with
-	the thin golden border of the game's windows, places split by thin lines.
+	Chat skin: the whole chat in the look of the design system (docs/DESIGN.md): rounded dark
+	boxes with the thin golden rim (Theme/Skin.lua), the same look as the channel bar
+	(ChatBar.lua). Gold is structure; the cyan accent only marks a state.
 
-	  * tabs: the docked tabs stand on one strip, split by thin lines; the selected tab has
-	    golden text on a faint golden fill, the others light grey; the strip fades with them
-	  * chat windows: the game's background and frame give way to the dark box
-	  * edit box: the same box, its border in the color of the channel being typed to
+	  * tabs: the docked tabs stand on one strip (our tab style): the selected tab has light
+	    text and the accent line under it, the others grey text; a soft gold light under the
+	    mouse; a tab flashing for a new message flashes in gold; the strip fades with them
+	  * chat windows: the game's background and frame give way to the dark box; its fill
+	    keeps the opacity the player chose for the window (and the game's fade on hover)
+	  * edit box: a "control" box under the window, its rim in the accent while typing; the
+	    channel's header ("Guild:") keeps the colour the game gives it
 
 	The game's own textures are only emptied (SetTexture(nil)), never moved or hidden: their
-	places and sizes keep working for the game and for the other modules. The new message
-	glow of the tabs is kept. Switching it off takes a /reload.
+	places, sizes and opacity keep working for the game and for the other modules. The new
+	message glow of the tabs is kept (tinted gold). Switching it off takes a /reload.
 --]]
 
 local _, F = ...
 local ns = F.Hub
+local T = F.Theme
+local Skin = T.Skin
 
 local ChatSkin = ns:NewModule("ChatSkin")
 
-local HEIGHT, INSET = 24, 3 -- the strip of the tabs, as tall as the channel bar
-local GOLD = {0.8, 0.65, 0.25, 0.9}
-local LINE = {0.8, 0.65, 0.25, 0.45}
-local TEXT_SELECTED = {1, 0.82, 0}
-local TEXT_OTHER = {0.72, 0.72, 0.72}
+local HEIGHT = T.size.controlSmall -- the strip of the tabs, as tall as the channel bar
+local INSET = 2 -- from a strip's rim to what sits inside it (light, accent line, buttons)
+local PAD = T.space.xs -- from the last tab to the strip's right end
+local STRIP_ALPHA = 0.8 -- the strips' fill ("window", a little see-through over the world)
 
 local settings
 local ours = {} -- textures this module made: never emptied
@@ -29,24 +34,40 @@ local ours = {} -- textures this module made: never emptied
 
 --[[ Shared look ]]--
 
-local BACKDROP = {
-	bgFile = "Interface\\Buttons\\WHITE8x8",
-	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-	edgeSize = 12, insets = {left = INSET, right = INSET, top = INSET, bottom = INSET},
-}
-
--- A dark box with the thin golden border (also used by the channel bar).
+-- A strip or window box: the rounded "window" fill (alpha: its opacity, default STRIP_ALPHA)
+-- and the thin golden rim, on a frame of ours (also used by the channel bar). Painting again
+-- only repaints.
 function ChatSkin.Style(frame, alpha)
-	frame:SetBackdrop(BACKDROP)
-	frame:SetBackdropColor(0, 0, 0, alpha or 0.6)
-	frame:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], GOLD[4])
+	if not frame.fuiFill then
+		Skin.Box(frame, "card")
+	end
+	frame.fuiFill:SetVertexColor(T.RGBA("window", alpha or STRIP_ALPHA))
+	frame.fuiRim:SetVertexColor(T.RGBA("rim"))
 end
 
-local function Box(parent, alpha)
-	local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+-- A frame of ours just under parent, for a box drawn behind it.
+local function Under(parent)
+	local box = CreateFrame("Frame", nil, parent)
 	box:SetFrameLevel(math.max(parent:GetFrameLevel() - 1, 0))
-	ChatSkin.Style(box, alpha)
 	return box
+end
+
+-- A rounded theme texture (Theme/Media "fill", nine-sliced) as a region of a game's frame:
+-- Skin.Box would write its fields on that frame, so the texture is made here.
+local function Rounded(frame, layer, color)
+	local texture = frame:CreateTexture(nil, layer)
+	texture:SetTexture(T.Texture("fill"))
+	if texture.SetTextureSliceMargins then
+		local slice = T.slice.box
+		texture:SetTextureSliceMargins(slice, slice, slice, slice)
+		if Enum.UITextureSliceMode then
+			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+		end
+	else
+		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
+	end
+	texture:SetVertexColor(T.RGBA(color))
+	return texture
 end
 
 local function Empty(texture)
@@ -78,11 +99,24 @@ local FRAME_TEXTURES = CHAT_FRAME_TEXTURES or {"Background", "TopLeftTexture", "
 	"TopRightTexture", "BottomRightTexture", "LeftTexture", "RightTexture", "BottomTexture", "TopTexture"}
 
 local windows = {} -- chat frame -> its box: the edge every other piece lines up with
+local followed = {} -- the game's (emptied) background texture -> the box whose fill follows it
 
 -- The box of a chat window (the channel bar lines up with it too).
 function ChatSkin:WindowBox(frame)
 	return windows[frame]
 end
+
+-- The game keeps setting the opacity of its (emptied) background: the one the player chose
+-- for the window, and more while the mouse is over the chat (its fades). The box's fill
+-- takes it, so the window stays as see-through as the player wants.
+local MIN_ALPHA = 0.4
+local OnBackgroundAlpha = ns:Track("chat-skin:alpha", function(background)
+	local box = followed[background]
+	if box then
+		-- the player's opacity, never lighter than the old box (0.4): the game's default is ~0.25
+		box.fuiFill:SetVertexColor(T.RGBA("window", math.max(MIN_ALPHA, background:GetAlpha() or 0)))
+	end
+end)
 
 local function SkinWindow(frame)
 	if windows[frame] then return end
@@ -92,13 +126,18 @@ local function SkinWindow(frame)
 		Empty(_G[name .. suffix])
 	end
 	local background = _G[name .. "Background"]
-	local box = Box(frame, 0.4)
-	if background then
-		box:SetPoint("TOPLEFT", background, "TOPLEFT", -2, 2)
-		box:SetPoint("BOTTOMRIGHT", background, "BOTTOMRIGHT", 2, -2)
+	local box = Under(frame)
+	-- the rim where the game's border line was (just inside its background)
+	if background and background.GetAlpha then
+		ChatSkin.Style(box, background:GetAlpha())
+		box:SetPoint("TOPLEFT", background, "TOPLEFT", 1, -1)
+		box:SetPoint("BOTTOMRIGHT", background, "BOTTOMRIGHT", -1, 1)
+		followed[background] = box
+		hooksecurefunc(background, "SetAlpha", OnBackgroundAlpha)
 	else
-		box:SetPoint("TOPLEFT", frame, "TOPLEFT", -6, 6)
-		box:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 6, -6)
+		ChatSkin.Style(box, STRIP_ALPHA)
+		box:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
+		box:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -3)
 	end
 	windows[frame] = box
 end
@@ -114,31 +153,30 @@ end
 
 local boxes = {} -- edit box -> its box
 
--- The border takes the color of where the text goes (guild green, party blue...).
-local function TintEditBox(editBox)
+-- A "control" box: its rim in the accent while typing. The game colours the header with the
+-- channel being typed to (guild green, party blue...); that colour is left as it is.
+local function PaintEditBox(editBox)
 	local box = boxes[editBox]
 	if not box then return end
 	EmptyRegions(editBox) -- the game sets its focus art again on some changes
+	Skin.SetState(box, editBox:HasFocus() and "focus" or "normal")
+	-- while typing, the rim takes the colour of the channel being typed to (green /g, blue
+	-- /p...), as before: it tells where the line will go
+	if not editBox:HasFocus() then return end
 	local chatType = editBox:GetAttribute("chatType")
 	if chatType == "CHANNEL" then
 		local target = editBox:GetAttribute("channelTarget")
 		chatType = target and ("CHANNEL" .. target) or chatType
 	end
 	local info = chatType and ChatTypeInfo and ChatTypeInfo[chatType]
-	if info and editBox:HasFocus() then
-		box:SetBackdropBorderColor(info.r or 1, info.g or 1, info.b or 1, 1)
-	else
-		box:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], GOLD[4])
-	end
+	if info and box.fuiRim then box.fuiRim:SetVertexColor(info.r or 1, info.g or 1, info.b or 1, 1) end
 end
 
 -- The box hangs under the chat window's box, as wide, GAP below it (the same space as between
 -- the tabs and the window); the game's edit box is placed inside it, so the typed text is
 -- centered. Anchors, not measured numbers: the edit box and the window may differ in scale.
 -- When the game places the edit box again (docking...), it goes back.
--- The golden lines sit about 3 px inside each box: -4 leaves 2 px between the lines, as
--- between the tabs and the window.
-local GAP, EDIT_HEIGHT = -4, 26
+local GAP, EDIT_HEIGHT = 2, T.size.control
 local placing = false
 
 local function AlignEditBox(editBox)
@@ -155,8 +193,8 @@ local function AlignEditBox(editBox)
 		editBox:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
 		editBox:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
 	else
-		box:SetPoint("TOPLEFT", editBox, "TOPLEFT", 2, -2)
-		box:SetPoint("BOTTOMRIGHT", editBox, "BOTTOMRIGHT", -2, 2)
+		box:SetPoint("TOPLEFT", editBox, "TOPLEFT", T.space.xs, -T.space.xs)
+		box:SetPoint("BOTTOMRIGHT", editBox, "BOTTOMRIGHT", -T.space.xs, T.space.xs)
 	end
 	placing = false
 end
@@ -164,7 +202,8 @@ end
 local function SkinEditBox(editBox)
 	if not editBox or boxes[editBox] then return end
 	EmptyRegions(editBox)
-	local box = Box(editBox, 0.6)
+	local box = Under(editBox)
+	Skin.Box(box, "control")
 	boxes[editBox] = box
 	AlignEditBox(editBox)
 	editBox:HookScript("OnShow", AlignEditBox)
@@ -175,17 +214,18 @@ local function SkinEditBox(editBox)
 			ns:Defer("chat-skin-edit", Align)
 		end
 	end)
-	editBox:HookScript("OnEditFocusGained", TintEditBox)
-	editBox:HookScript("OnEditFocusLost", TintEditBox)
+	editBox:HookScript("OnEditFocusGained", PaintEditBox)
+	editBox:HookScript("OnEditFocusLost", PaintEditBox)
 	if editBox.UpdateHeader then
-		hooksecurefunc(editBox, "UpdateHeader", TintEditBox)
+		hooksecurefunc(editBox, "UpdateHeader", PaintEditBox)
 	end
+	PaintEditBox(editBox)
 end
 
 
 --[[ Tabs ]]--
 
-local tabs = {} -- tab -> {fill, light, line}
+local tabs = {} -- tab -> {light, bar}
 local strips = {} -- the docked tabs' strip, and one per undocked tab
 
 local function TabText(tab)
@@ -205,13 +245,13 @@ local function SkinTab(tab)
 	local parts = tabs[tab]
 	if not parts then
 		parts = {}
-		parts.fill = Own(tab:CreateTexture(nil, "BACKGROUND"))
-		parts.fill:SetColorTexture(1, 0.82, 0.2, 0.14)
-		parts.light = Own(tab:CreateTexture(nil, "HIGHLIGHT"))
-		parts.light:SetColorTexture(1, 1, 1, 0.1)
-		parts.line = Own(tab:CreateTexture(nil, "ARTWORK"))
-		parts.line:SetWidth(1)
-		parts.line:SetColorTexture(LINE[1], LINE[2], LINE[3], LINE[4])
+		-- under the mouse: the soft gold light of our clickable rows (the HIGHLIGHT layer:
+		-- the game's button shows it by itself)
+		parts.light = Own(Rounded(tab, "HIGHLIGHT", "goldSoft"))
+		-- the selected tab: the accent line under its text, as in UI.Tabs
+		parts.bar = Own(tab:CreateTexture(nil, "OVERLAY"))
+		parts.bar:SetColorTexture(T.RGBA("accent"))
+		parts.bar:SetHeight(2)
 		tabs[tab] = parts
 	end
 	if tab.conversationIcon then ours[tab.conversationIcon] = true end -- (kept, before emptying)
@@ -219,45 +259,53 @@ local function SkinTab(tab)
 	return parts
 end
 
+-- Whether a tab flashes for a new message. The game keeps that off the tab, in a table of its
+-- own read through ChatFrameUtil.IsTabAlerting (tab.alerting only on older clients).
+local function IsAlerting(tab)
+	if ChatFrameUtil and ChatFrameUtil.IsTabAlerting then
+		return ChatFrameUtil.IsTabAlerting(tab) and true or false
+	end
+	return tab.alerting and true or false
+end
+
+-- Text: light when selected, gold while flashing for a new message, grey otherwise. The glow
+-- of the flash in gold too (the game tints it on each of its colour updates: this runs after).
 local function ColorTab(tab, selected)
 	local parts = tabs[tab]
 	if not parts then return end
 	EmptyRegions(tab, tab.glow)
-	parts.fill:SetShown(selected and true or false)
+	parts.bar:SetShown(selected and true or false)
 	local text = TabText(tab)
-	local color = selected and TEXT_SELECTED or TEXT_OTHER
-	if text then text:SetTextColor(color[1], color[2], color[3]) end
-end
-
--- The fill, light and line of a tab, from the top to the bottom of the strip.
-local function PlaceFill(texture, tab, top, bottom)
-	texture:ClearAllPoints()
-	texture:SetPoint("TOPLEFT", tab, "LEFT", 0, top)
-	texture:SetPoint("BOTTOMRIGHT", tab, "RIGHT", 0, bottom)
-end
-
-local function PlaceParts(tab, offset, previous)
-	local parts = tabs[tab]
-	local top, bottom = offset + HEIGHT / 2 - INSET, offset - HEIGHT / 2 + INSET
-	PlaceFill(parts.fill, tab, top, bottom)
-	PlaceFill(parts.light, tab, top, bottom)
-	parts.line:ClearAllPoints()
-	if previous and previous:GetRight() and tab:GetLeft() then
-		local gap = tab:GetLeft() - previous:GetRight()
-		parts.line:SetPoint("TOPLEFT", tab, "LEFT", -math.floor(gap / 2 + 0.5) - 1, top)
-		parts.line:SetPoint("BOTTOMLEFT", tab, "LEFT", -math.floor(gap / 2 + 0.5) - 1, bottom)
-		parts.line:Show()
-	else
-		parts.line:Hide()
+	if text then
+		local token = selected and "text" or (IsAlerting(tab) and "gold" or "textMuted")
+		text:SetTextColor(T.RGBA(token))
+	end
+	local glow = tab.glow
+	if glow and glow.SetVertexColor then
+		glow:SetVertexColor(T.RGBA("gold"))
 	end
 end
 
--- A strip from the first tab to the last, child of the first so it fades with the tabs.
+-- The light and the accent line of a tab, inside the strip (centered offset above the tab's
+-- middle).
+local function PlaceParts(tab, offset)
+	local parts = tabs[tab]
+	local top, bottom = offset + HEIGHT / 2 - INSET, offset - HEIGHT / 2 + INSET
+	parts.light:ClearAllPoints()
+	parts.light:SetPoint("TOPLEFT", tab, "LEFT", 1, top)
+	parts.light:SetPoint("BOTTOMRIGHT", tab, "RIGHT", -1, bottom)
+	parts.bar:ClearAllPoints()
+	parts.bar:SetPoint("BOTTOMLEFT", tab, "LEFT", T.space.sm, bottom)
+	parts.bar:SetPoint("BOTTOMRIGHT", tab, "RIGHT", -T.space.sm, bottom)
+end
+
+-- A strip from the first tab to the last, child of the first so it fades with the tabs; its
+-- left end on the window box's left edge.
 local function Strip(key, first, last, offset, box)
 	local strip = strips[key]
 	if not strip then
-		strip = CreateFrame("Frame", nil, first, "BackdropTemplate")
-		ChatSkin.Style(strip, 0.6)
+		strip = CreateFrame("Frame", nil, first)
+		ChatSkin.Style(strip)
 		strips[key] = strip
 	end
 	strip:SetParent(first)
@@ -265,8 +313,8 @@ local function Strip(key, first, last, offset, box)
 	strip:SetHeight(HEIGHT)
 	strip:ClearAllPoints()
 	local left = EdgesTo(first, box)
-	strip:SetPoint("LEFT", first, "LEFT", left or -INSET, offset)
-	strip:SetPoint("RIGHT", last, "RIGHT", INSET, offset)
+	strip:SetPoint("LEFT", first, "LEFT", left or -PAD, offset)
+	strip:SetPoint("RIGHT", last, "RIGHT", PAD, offset)
 	strip:Show()
 end
 
@@ -294,7 +342,7 @@ local function Layout()
 	end
 
 	-- docked tabs, in their order, on one strip
-	local first, last, previous, offset
+	local first, last, offset
 	for _, frame in ipairs(dockList) do
 		local tab = _G[frame:GetName() .. "Tab"]
 		if tab and tab:IsShown() then
@@ -302,9 +350,9 @@ local function Layout()
 			if not first then
 				first, offset = tab, TextOffset(tab)
 			end
-			PlaceParts(tab, offset, previous)
+			PlaceParts(tab, offset)
 			ColorTab(tab, frame == selected)
-			previous, last = tab, tab
+			last = tab
 		end
 	end
 	if first then
@@ -401,6 +449,10 @@ function ChatSkin:OnLogin()
 	end
 	if FCFDock_SelectWindow then
 		hooksecurefunc("FCFDock_SelectWindow", Update)
+	end
+	-- a tab starts or stops flashing for a new message: its text goes gold and back
+	for _, name in ipairs({"FCF_StartAlertFlash", "FCF_StopAlertFlash"}) do
+		if _G[name] then hooksecurefunc(name, Update) end
 	end
 	-- a real change of size only (the event can repeat with the same size)
 	local sizes = {} -- chat frame -> {width, height}

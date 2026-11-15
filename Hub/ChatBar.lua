@@ -1,21 +1,26 @@
 --[[
 	Chat bar: a button for each place to talk (say, yell, party, instance, raid, guild,
 	whispers and each joined channel, like General or Trade), on the line of the chat tabs,
-	at its right end: one dark strip with the thin golden border of the game's windows,
-	the places split by thin lines, all of the same width, each with the channel's short
-	name in its color. A click opens a chat tab with only that channel (ChatTabs.lua). It
-	does not open the chat box in that channel: see the note above Color. Buttons only show
-	where they can be used (party when in a group...).
+	at its right end: one strip in the design system's look (the rounded dark box with the
+	thin golden rim, the same as the chat's tab strip: ChatSkin.Style), the places as ghost
+	buttons (a soft fill under the mouse and while pressed), all of the same width, each with
+	the channel's short name in its color. A click opens a chat tab with only that channel
+	(ChatTabs.lua). It does not open the chat box in that channel: see the note above Color.
+	Buttons only show where they can be used (party when in a group...).
 --]]
 
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
+local Skin = T.Skin
+local UI = F.UI
 
 local ChatBar = ns:NewModule("ChatBar")
 
-local HEIGHT, PAD, INSET = 24, 6, 3 -- strip height; space beside each label; border inside
-local MIN_WIDTH = 24
+-- strip height (as tall as the chat's tab strip); space beside each label; rim to buttons
+local HEIGHT, PAD, INSET = T.size.controlSmall, 6, 2
+local MIN_WIDTH = T.size.iconButton
 local settings
 local bar
 local buttons = {}
@@ -39,9 +44,10 @@ local function Color(chatType)
 	if info then
 		return info.r or 1, info.g or 1, info.b or 1
 	end
-	return 1, 1, 1
+	return T.RGBA("text")
 end
 
+-- The label in the channel's color; lighter under the mouse.
 local function Paint(button, lighter)
 	local r, g, b = button.r, button.g, button.b
 	if lighter then
@@ -51,9 +57,9 @@ local function Paint(button, lighter)
 end
 
 local function OnEnter(self)
-	Paint(self, true)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText(self.title, 1, 1, 1, 1, true)
+	local r, g, b = T.RGBA("text")
+	GameTooltip:SetText(self.title, r, g, b, 1, true)
 	if ns.ChatTabs then
 		GameTooltip:AddLine(L.CHAT_BAR_TAB, nil, nil, nil, true)
 	end
@@ -61,7 +67,6 @@ local function OnEnter(self)
 end
 
 local function OnLeave(self)
-	Paint(self, false)
 	GameTooltip:Hide()
 end
 
@@ -73,41 +78,30 @@ local function OnClick(self)
 end
 
 
---[[ Look: one dark strip with a thin golden border, the places split by thin lines ]]--
+--[[ Look: one strip, the places as ghost buttons on it ]]--
 
-local function OnMouseDown(self)
-	self.Text:SetPoint("CENTER", 1, -1)
-end
-
-local function OnMouseUp(self)
-	self.Text:SetPoint("CENTER", 0, 0)
+-- The ghost box follows hover and press (UI.Interactive); the label lightens under the mouse
+-- and sinks a pixel while pressed, as on our buttons.
+local function OnState(self, state)
+	Paint(self, state == "hover" or state == "pressed")
+	self.Text:SetPoint("CENTER", 0, state == "pressed" and -1 or 0)
 end
 
 local function GetButton(index)
 	local button = buttons[index]
 	if button then return button end
 	button = CreateFrame("Button", nil, bar)
-	button.Text = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	button.r, button.g, button.b = T.RGBA("text")
+	Skin.Box(button, "ghost")
+	button.Text = T.Text(button, "Body")
 	button.Text:SetPoint("CENTER", 0, 0)
-	button.Text:SetShadowOffset(1, -1)
-	-- soft light on the place under the mouse
-	local light = button:CreateTexture(nil, "HIGHLIGHT")
-	light:SetPoint("TOPLEFT", 1, 0)
-	light:SetPoint("BOTTOMRIGHT", -1, 0)
-	light:SetColorTexture(1, 1, 1, 0.12)
-	-- the line on its left, between it and the next place
-	local line = button:CreateTexture(nil, "ARTWORK")
-	line:SetWidth(1)
-	line:SetPoint("TOPLEFT", 0, -2)
-	line:SetPoint("BOTTOMLEFT", 0, 2)
-	line:SetColorTexture(0.8, 0.65, 0.25, 0.45)
-	button.Line = line
-	button:SetScript("OnMouseDown", OnMouseDown)
-	button:SetScript("OnMouseUp", OnMouseUp)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetScript("OnClick", OnClick)
 	button:SetScript("OnEnter", OnEnter)
 	button:SetScript("OnLeave", OnLeave)
+	-- (after the scripts above: these hook them)
+	button.fuiOnState = OnState
+	UI.Interactive(button)
 	buttons[index] = button
 	return button
 end
@@ -118,7 +112,7 @@ local function Place(index, label, title, chatType, channel)
 	button.place = channel and ("CHANNEL:" .. channel) or chatType
 	button.r, button.g, button.b = Color(channel and ("CHANNEL" .. channel) or chatType)
 	button.Text:SetText(label)
-	Paint(button, button:IsMouseOver())
+	Paint(button, button.fuiHover)
 	button:SetHeight(HEIGHT - INSET * 2)
 	button:ClearAllPoints()
 	if index == 1 then
@@ -129,7 +123,7 @@ local function Place(index, label, title, chatType, channel)
 	button:Show()
 end
 
--- All the same width (the widest label); the strip wraps them; no line left of the last one.
+-- All the same width (the widest label); the strip wraps them.
 local function Widths(count)
 	local width = MIN_WIDTH
 	for index = 1, count do
@@ -137,7 +131,6 @@ local function Widths(count)
 	end
 	for index = 1, count do
 		buttons[index]:SetWidth(width)
-		buttons[index].Line:SetShown(index < count)
 	end
 	bar:SetWidth(width * count + INSET * 2)
 end
@@ -220,15 +213,14 @@ end
 function ChatBar:Create()
 	local dock = GeneralDockManager or ChatFrame1
 	if not dock then return end
-	bar = CreateFrame("Frame", "ForeverHubChatBar", dock, "BackdropTemplate")
+	bar = CreateFrame("Frame", "ForeverHubChatBar", dock)
 	bar:SetSize(10, HEIGHT)
-	bar:SetBackdrop({
-		bgFile = "Interface\\Buttons\\WHITE8x8",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		edgeSize = 12, insets = {left = INSET, right = INSET, top = INSET, bottom = INSET},
-	})
-	bar:SetBackdropColor(0, 0, 0, 0.6)
-	bar:SetBackdropBorderColor(0.8, 0.65, 0.25, 0.9)
+	-- the chat's strip look (ChatSkin.lua loads after this file, before login)
+	if ns.ChatSkin and ns.ChatSkin.Style then
+		ns.ChatSkin.Style(bar)
+	else
+		Skin.Box(bar, "card")
+	end
 	bar:SetFrameStrata(dock:GetFrameStrata())
 	Layout()
 end

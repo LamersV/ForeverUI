@@ -1,0 +1,334 @@
+--[[
+	ForeverMap: the minimap.
+
+	  * square shape with the gold rim of the addon's windows, and a size of its own
+	  * clutter faded: zoom buttons gone (the mouse wheel zooms); by option, the corner
+	    and bar buttons shown only while the mouse is over the minimap
+	  * addon buttons hidden, reached from the game's addon menu (corner button)
+	  * mouse wheel zoom, back to the widest view after some seconds
+	  * right-click: tracking menu
+	  * the world map's pins (entrances, boats, flight masters, quest givers) nearby
+	  * the name of who pinged the minimap
+
+	Blizzard's parts stay where the game puts them (the zone bar on top keeps its
+	look and already colors the zone by its PvP status); they are only faded or
+	hooked, never replaced or moved.
+
+	Pins are the expensive part, so: the list is built only when the zone or the
+	quests change (world positions computed once), and positions are recomputed
+	at most 20 times a second and only when the player moved, turned or zoomed.
+
+	The files of Map\Minimap, in load order:
+	  Core.lua     the module, shared helpers and look, shape and border, scale, clutter
+	  Pins.lua     zoom range (in yards) and the world map's pins on the minimap
+	  Zoom.lua     wheel zoom, the tracking menu, pings
+	  Buttons.lua  the addon buttons' drawer, corner slots, adopted buttons
+	  Info.lua     the top bar (day and night, zone, clock, calendar), layout, dump, start
+	They share ns.MinimapState (S below): what one file makes and another reads.
+--]]
+
+local _, F = ...
+local ns = F.Map
+local T = F.Theme
+local Skin = T.Skin
+
+local MiniMap = {}
+ns.Minimap = MiniMap
+
+-- State shared by the minimap's files (never a global).
+local S = {}
+ns.MinimapState = S
+
+local max = math.max
+
+local hiddenParent = CreateFrame("Frame")
+hiddenParent:Hide()
+S.hiddenParent = hiddenParent
+
+local mapBorder -- the gold rim around the square (and its top bar)
+local mapBack -- the window's dark body under the map, showing in the gap to the rim
+
+-- Blizzard's minimap parts that exist in this client (S.blizzard).
+function S.FindParts()
+	local cluster = MinimapCluster
+	S.blizzard = {
+		zoomIn = Minimap.ZoomIn or MinimapZoomIn,
+		zoomOut = Minimap.ZoomOut or MinimapZoomOut,
+		header = cluster and cluster.BorderTop or MinimapBorderTop,
+		compass = MinimapCompassTexture,
+		border = MinimapBorder,
+		north = MinimapNorthTag,
+		worldMap = MiniMapWorldMapButton,
+		toggle = MinimapToggleButton,
+		tracking = cluster and (cluster.Tracking or cluster.TrackingFrame) or MiniMapTracking,
+		clock = TimeManagerClockButton,
+		calendar = GameTimeFrame,
+		landing = ExpansionLandingPageMinimapButton,
+		compartment = AddonCompartmentFrame,
+	}
+end
+
+-- Frames of the minimap's files, never moved by our own minimap (OwnMinimap.lua).
+local ours = {}
+S.ours = ours
+
+function MiniMap.IsOurs(frame)
+	return ours[frame] or frame == mapBorder
+end
+
+-- Options that need the minimap rebuilt.
+-- Each part on its own: one failing (a frame missing in this client) leaves the others working.
+function S.Run(func)
+	local ok, err = pcall(func)
+	if not ok then
+		geterrorhandler()(err)
+	end
+end
+
+
+--[[ Shared helpers ]]--
+
+-- Tooltip in the look of ForeverGroups' button: white title, hint lines in the game's gold.
+function S.ShowTip(owner, title, text, anchor)
+	GameTooltip:SetOwner(owner, anchor or "ANCHOR_LEFT")
+	GameTooltip:SetText(title, 1, 1, 1, 1, true)
+	if text then
+		GameTooltip:AddLine(text, nil, nil, nil, true)
+	end
+	GameTooltip:Show()
+end
+
+-- A button that opens a menu and closes it when clicked again. The game closes a menu
+-- on any press outside it, and that may come before or after the button sees the press:
+-- so while the menu is open it is seen each frame, and a press within a moment of the
+-- menu being open (open now, or closed by this very press) only closes it.
+-- isOpen: whether the menu is open now. close: closes it.
+-- Returns the OnMouseDown and OnClick scripts.
+function S.MenuToggle(open, isOpen, close)
+	local lastSeenOpen, openAtPress = 0, false
+	local watcher = CreateFrame("Frame")
+	watcher:Hide()
+	watcher:SetScript("OnUpdate", function(self)
+		local now = GetTime()
+		if isOpen() then
+			lastSeenOpen = now
+		elseif now - lastSeenOpen > 1 then
+			self:Hide() -- closed for a while: nothing to watch
+		end
+	end)
+	local function OnMouseDown()
+		openAtPress = isOpen() or GetTime() - lastSeenOpen < 0.25
+	end
+	local function OnClick(...)
+		if openAtPress then
+			openAtPress = false
+			lastSeenOpen = 0
+			if isOpen() then
+				close()
+			end
+			return
+		end
+		open(...)
+		watcher:Show()
+	end
+	return OnMouseDown, OnClick
+end
+
+-- Closes every open menu of the game's menu system.
+function S.CloseAllMenus()
+	local manager = Menu and Menu.GetManager and Menu.GetManager()
+	if manager and manager.CloseMenus then
+		pcall(manager.CloseMenus, manager)
+	end
+end
+
+-- Room between a corner button's edge and its icon, as on the tracking button.
+local ICON_INSET = 3
+S.ICON_INSET = ICON_INSET
+
+-- Our painted icons of the bar and corner buttons (tools\import_icon_sheets.py): their
+-- art keeps its own thin margin, so unlike the game's square icons they are not cropped.
+S.MEDIA = ns.MEDIA .. "Minimap\\"
+
+-- The look of our corner and bar boxes (design system): a near-black body with a soft
+-- gold rim, the rim bright and the body lighter under the mouse (UI.Interactive).
+local BOX_STYLE = {
+	normal = {"window", "rimSoft"}, hover = {"hover", "rimStrong"},
+	pressed = {"pressed", "rimStrong"}, disabled = {"window", "line"},
+}
+
+-- Gives one of our frames the box of the corner buttons (Skin.Box, nine-slice fill and rim).
+function S.SkinBox(frame)
+	Skin.Box(frame)
+	frame.fuiStyle = BOX_STYLE
+	Skin.SetState(frame, "normal")
+end
+
+-- One look for the corner buttons (tracking, the launcher, the addon menu): the icon
+-- fills the square but for a thin edge. Hover: our boxes repaint their rim (Skin states);
+-- other buttons get a light over the whole square, or none when their home is one of our
+-- boxes (the box shows the hover instead). crop: a square game icon, its edges cut like
+-- the action bars do. inset: room around the icon, when not the usual (negative: an icon
+-- whose art has its own empty margin grows past the button's edge to match the others).
+function S.UniformLook(button, icon, crop, inset)
+	if not icon then return end
+	-- an adopted button is scaled to its slot: the edge is given in the slot's units
+	local home = button.fmapHome
+	inset = inset or ICON_INSET
+	if home and button:GetEffectiveScale() > 0 then
+		inset = inset * home:GetEffectiveScale() / button:GetEffectiveScale()
+	end
+	icon:ClearAllPoints()
+	icon:SetPoint("TOPLEFT", inset, -inset)
+	icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+	if crop then
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	end
+	if button.fuiStyle then return end -- one of our boxes: Skin states
+	if home and home.fuiStyle and button.ClearHighlightTexture then
+		button:ClearHighlightTexture()
+	elseif button.SetHighlightTexture then
+		button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		local light = button:GetHighlightTexture()
+		if light then
+			light:ClearAllPoints()
+			light:SetAllPoints(button)
+		end
+	end
+end
+
+function S.FadeTextures(frame)
+	if not frame then return end
+	if frame.GetObjectType and frame:GetObjectType() == "Texture" then
+		frame:SetAlpha(0)
+		return
+	end
+	for _, region in ipairs({frame:GetRegions()}) do
+		if region:GetObjectType() == "Texture" then
+			region:SetAlpha(0)
+		end
+	end
+end
+
+
+--[[ Shape and size ]]--
+
+function S.ApplyShape()
+	if not ns.db.miniSquare then return end
+	local blizzard = S.blizzard
+	Minimap:SetMaskTexture("Interface\\Buttons\\WHITE8X8")
+	-- read by minimap button libraries to place their buttons
+	function GetMinimapShape() return "SQUARE" end
+	-- quest/archaeology/task areas draw a checkered ring at the round map's
+	-- radius; the round border hides it, a square map shows it as an arc
+	for _, kind in ipairs({"Quest", "Arch", "Task"}) do
+		local scalar, alpha = Minimap["Set" .. kind .. "BlobRingScalar"], Minimap["Set" .. kind .. "BlobRingAlpha"]
+		if scalar then scalar(Minimap, 0) end
+		if alpha then alpha(Minimap, 0) end
+	end
+	-- the round ring and compass do not fit a square; the zone bar on top stays
+	for _, key in ipairs({"compass", "border", "north"}) do
+		S.FadeTextures(blizzard[key])
+	end
+	if blizzard.worldMap then blizzard.worldMap:SetParent(hiddenParent) end
+	if blizzard.toggle then blizzard.toggle:SetParent(hiddenParent) end
+
+	-- the thin gold rim of the addon's windows (Theme)
+	mapBorder = CreateFrame("Frame", nil, Minimap)
+	mapBorder:SetPoint("TOPLEFT", -5, 5)
+	mapBorder:SetPoint("BOTTOMRIGHT", 5, -5)
+	local fill, rim = Skin.Box(mapBorder)
+	fill:Hide() -- (the body is mapBack's, under the map)
+	mapBorder.fuiStyle = nil -- a fixed rim, no states
+	rim:SetVertexColor(T.RGBA("rim"))
+	mapBorder:SetFrameLevel(Minimap:GetFrameLevel() + 3) -- over our own minimap's squares and quest areas
+	-- the window's body under the map: shadow and dark gradient in the gap to the rim
+	mapBack = CreateFrame("Frame", nil, MinimapCluster or UIParent)
+	mapBack:SetFrameStrata(Minimap:GetFrameStrata())
+	mapBack:SetFrameLevel(max(0, Minimap:GetFrameLevel() - 1))
+	mapBack:SetAllPoints(mapBorder)
+	local _, backRim = Skin.Window(mapBack)
+	backRim:Hide() -- (the rim is mapBorder's, over the map)
+	ours[mapBack] = true
+	-- not a child of the map (it lies under it): hidden with it (the game's key that hides the
+	-- minimap leaves the cluster shown), as the rim is
+	local function FollowMap() mapBack:SetShown(Minimap:IsShown()) end
+	Minimap:HookScript("OnShow", FollowMap)
+	Minimap:HookScript("OnHide", FollowMap)
+	FollowMap()
+	S.mapBorder, S.mapBack = mapBorder, mapBack
+end
+
+-- The whole minimap box grows (zone bar, icons and the box Edit Mode shows),
+-- not the map alone: scaling only the map left the rest out of line.
+function MiniMap:ApplyScale()
+	Minimap:SetScale(1)
+	if MinimapCluster then
+		MinimapCluster:SetScale(ns.db.miniScale)
+	else
+		Minimap:SetScale(ns.db.miniScale)
+	end
+	self:UpdatePins(true)
+	if self.Align then self:Align() end
+end
+
+
+--[[ Clutter: shown while the mouse is over the minimap ]]--
+
+local hoverFrames = {}
+local hovering = false
+
+local function SetHover(shown)
+	hovering = shown
+	for _, frame in ipairs(hoverFrames) do
+		if not frame.fmapReplaced then
+			frame:SetAlpha(shown and 1 or 0)
+		end
+	end
+end
+
+local function CheckLeave()
+	if Minimap:IsMouseOver() then return end
+	for _, frame in ipairs(hoverFrames) do
+		if frame:IsShown() and frame:IsMouseOver() then return end
+	end
+	SetHover(false)
+end
+
+local function HoverEnter()
+	if not hovering then SetHover(true) end
+end
+
+local function HoverLeave()
+	ns:Defer("miniHover", CheckLeave, 0.4)
+end
+
+function S.AddHover(frame)
+	if not frame then return end
+	hoverFrames[#hoverFrames + 1] = frame
+	frame:HookScript("OnEnter", HoverEnter)
+	frame:HookScript("OnLeave", HoverLeave)
+	if frame.Button then
+		frame.Button:HookScript("OnEnter", HoverEnter)
+		frame.Button:HookScript("OnLeave", HoverLeave)
+	end
+	frame:SetAlpha(hovering and 1 or 0)
+end
+
+function S.ApplyClutter()
+	local blizzard = S.blizzard
+	if ns.db.miniWheel then
+		-- the mouse wheel zooms instead
+		for _, key in ipairs({"zoomIn", "zoomOut"}) do
+			if blizzard[key] then blizzard[key]:SetParent(hiddenParent) end
+		end
+	end
+	if not ns.db.miniClutter then return end
+	-- (the landing page button is left alone: in this client it can be the group finder)
+	for _, key in ipairs({"tracking", "calendar", "clock"}) do -- the addon menu opens from our corner button
+		S.AddHover(blizzard[key])
+	end
+	Minimap:HookScript("OnEnter", HoverEnter)
+	Minimap:HookScript("OnLeave", HoverLeave)
+	SetHover(false)
+end

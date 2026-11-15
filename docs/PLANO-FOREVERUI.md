@@ -243,3 +243,17 @@ Rodar em três situações: parado numa cidade, em combate e com o mapa aberto. 
 - **Os campos de busca das bolsas perderam o nome global** (`ForeverHubInventorySearch`, `ForeverHubBankSearch`). Nada os usava; o campo do tema não tem nome.
 - **O procurar grupo tem altura mínima de 620** (era 600), para os filtros caberem com todas as seções abertas.
 - **A aba própria do procurar grupo no painel da Blizzard** continua no visual do jogo, porque fica dentro de uma janela da Blizzard.
+
+## 11. Andamento da fase 4: interface do jogo (15/11/2026)
+
+**Feito (no código; falta testar no jogo, roteiro em [FUNCIONALIDADES.md](FUNCIONALIDADES.md), seção "Mudanças da fase 4"):**
+- `Blizzard/`: pasta nova com o que os visuais do jogo dividem (`Core.lua`: opções e regras) e três visuais: dicas (filete na cor da qualidade, nome na cor da classe), moldura do mapa-múndi e menus do jogo. Página nova **Visual do jogo**.
+- Chat (`Hub/ChatSkin.lua`, `Hub/ChatBar.lua`): caixas, abas, caixa de digitar e barra de canais com o sistema de design, sem `BackdropTemplate` e sem cores soltas. A caixa da janela segue a opacidade escolhida, com piso de 0,4; ao digitar, o filete tem a cor do canal, como antes.
+- Minimapa: `Map/Minimap.lua` (1679 linhas) dividido em `Map/Minimap/` (Core, Pins, Zoom, Buttons, Info, de 328 a 421 linhas cada), com a mesma API e a mesma ordem de início; moldura dourada e caixas do tema.
+- Validação: os visuais do jogo foram conferidos contra o código da Blizzard **deste cliente**, extraído com `tools/game/casc.py` (build 1.60.1.70938, família Mainline com arquivos "Camelot"). Revisores corrigiram oito defeitos antes do commit: cinco nos menus e no mapa-múndi, a aba piscando no chat, a caixa do minimapa escondido e o piso de opacidade.
+- luacheck: 0 avisos em 132 arquivos.
+
+**Mudanças em relação ao plano (e por quê):**
+- **Os visuais só mexem na aparência.** Transparência e cor de texturas e fontes, mais frames nossos por trás. Nunca `SetScript`, `Hide`, `SetPoint` ou campos nos frames do jogo, para não espalhar "taint" em combate. Por isso desligar um visual pede recarregar.
+- **Menus antigos (`UIDropDownMenu`)** não foram vestidos, porque o jogo usa o sistema novo de menus. As linhas dos menus (texto, marcas, destaque) continuam as do jogo.
+- **As fontes das dicas** não mudaram: a fonte do tema é a mesma Friz do jogo, e trocá-la exigiria alterar objetos de fonte globais.
