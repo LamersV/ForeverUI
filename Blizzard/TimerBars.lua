@@ -80,12 +80,9 @@ local parts = setmetatable({}, {__mode = "k"}) -- a game bar / item / viewer -> 
 
 --[[ Pieces ]]--
 
-local function Kit() return F.SkinKit end
+local Kit = F.SkinKit
 
-local function IsFrame(value)
-	return type(value) == "table" and type(value.GetObjectType) == "function"
-		and not (value.IsForbidden and value:IsForbidden())
-end
+local IsFrame = Kit.IsFrame
 
 local function Readable(value)
 	return type(value) == "number" and not (F.IsSecret and F.IsSecret(value))
@@ -126,7 +123,7 @@ end
 -- Our box, track, fill, gloss and spark on a game StatusBar; left: the box's left edge from the
 -- bar's (negative: past it). Returns the refs (kept in parts by the caller).
 local function BarBox(bar, left)
-	local K = Kit()
+	local K = Kit
 	local refs = {bar = bar}
 	local track = K.Sliced(bar, "fill", "BACKGROUND", -8)
 	track:SetVertexColor(TRACK[1], TRACK[2], TRACK[3], 1)
@@ -161,7 +158,7 @@ local function AnchorFill(refs)
 		refs.spark:Hide()
 		return
 	end
-	Kit().Fade(game)
+	Kit.Fade(game)
 	local fill = refs.fill
 	fill:ClearAllPoints()
 	fill:SetPoint("TOPLEFT", bar, "TOPLEFT", refs.left, 0)
@@ -204,7 +201,7 @@ local function DressMirror(frame)
 	if not IsFrame(frame) or parts[frame] then return end
 	local bar = frame.StatusBar
 	if not (IsFrame(bar) and bar.GetStatusBarTexture) then return end
-	local K = Kit()
+	local K = Kit
 	K.FadeRegions(frame) -- TextBorder, the background, Border (never set by code)
 
 	local refs = BarBox(bar, -OUT)
@@ -258,7 +255,7 @@ local function DressBuffIcon(iconFrame)
 	if not IsFrame(iconFrame) or parts[iconFrame] then return end
 	local icon = iconFrame.Icon
 	if not (IsFrame(icon) and icon.SetTexCoord) then return end
-	local K = Kit()
+	local K = Kit
 	for _, region in ipairs({iconFrame:GetRegions()}) do
 		if region ~= icon then
 			if region:IsObjectType("MaskTexture") then
@@ -284,7 +281,7 @@ local function DressBuffBar(item)
 	if not IsFrame(item) or parts[item] then return end
 	local bar = item.Bar
 	if not (IsFrame(bar) and bar.GetStatusBarTexture) then return end
-	local K = Kit()
+	local K = Kit
 	local refs = BarBox(bar, BUFF_LEFT)
 	parts[item] = refs
 
@@ -341,7 +338,7 @@ end
 --[[ Module ]]--
 
 function TimerBars.Apply()
-	local K = Kit()
+	local K = Kit
 	if not K then return end
 	K.OutOfCombat(function()
 		K.WhenLoaded("Blizzard_MirrorTimer", DressMirrors)

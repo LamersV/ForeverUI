@@ -304,16 +304,12 @@ end
 -- Background the role's glow at alpha 0.6 behind it): the glow held out of sight, our painted
 -- role icon over the atlas, ROLE_INSET of its size in from each edge (the atlas has a margin).
 local ROLE_INSET = 0.1
-local function HoldHidden(region, alpha)
-	if alpha ~= 0 then region:SetAlpha(0) end
-end
 
 local function DressRoleIcon(role)
 	local background = role.Background
 	if IsFrame(background) and not parts[background] then
 		parts[background] = true
-		background:SetAlpha(0)
-		hooksecurefunc(background, "SetAlpha", HoldHidden)
+		Kit.Hold(background)
 	end
 	local normal = role:GetNormalTexture()
 	local ours = Kit.SwapIcon(normal)

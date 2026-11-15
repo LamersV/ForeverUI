@@ -375,9 +375,6 @@ end
 -- it. A texture of ours on the game's mail frame; nothing of the game's moved or scripted.
 local MAIL_ICON = 26
 local mailIcon
-local function HoldHidden(texture, alpha)
-	if alpha ~= 0 then texture:SetAlpha(0) end
-end
 local function SyncMailIcon()
 	if mailIcon then mailIcon:SetShown(_G.MiniMapMailIcon:IsShown()) end
 end
@@ -388,8 +385,7 @@ local function DressMailIcon()
 	mailIcon:SetTexture(F.media .. "Media\\Tabs\\mail_inbox")
 	mailIcon:SetSize(MAIL_ICON, MAIL_ICON)
 	mailIcon:SetPoint("CENTER", game:GetParent(), "CENTER")
-	game:SetAlpha(0)
-	hooksecurefunc(game, "SetAlpha", HoldHidden)
+	F.SkinKit.Hold(game)
 	for _, method in ipairs({"Show", "Hide", "SetShown"}) do hooksecurefunc(game, method, SyncMailIcon) end
 	SyncMailIcon()
 end

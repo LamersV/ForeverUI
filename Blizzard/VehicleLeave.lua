@@ -32,6 +32,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 
 F.AddStrings({
 	OPT_SKIN_VEHICLELEAVE = "Leave button in ForeverUI's look",
@@ -42,7 +43,6 @@ F.AddStrings({
 })
 
 local ICON = F.media .. "Hub\\Media\\leave"
-local SLICE = T.slice.box
 local PUSHED_SHADE = 0.75 -- the arrow while the button is held down
 
 local Skin = {}
@@ -54,16 +54,7 @@ local fillAlpha = F.Skins.defaults.buttonAlpha
 
 -- A theme texture on button, nine-sliced, over its rect.
 local function SlicedTexture(button, file, layer, sublevel)
-	local texture = button:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(SLICE, SLICE, SLICE, SLICE)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-	elseif file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
+	local texture = Kit.Sliced(button, file, layer, sublevel)
 	texture:SetAllPoints(button)
 	return texture
 end

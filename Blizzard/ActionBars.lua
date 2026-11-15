@@ -83,8 +83,8 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 
-local SLICE = T.slice.box
 local OUTSET = 2 -- the small boxes' reach past their frame (arrows, panels)
 -- An action button's visible icon is the game's: its frame art covers the icon's outer few
 -- pixels, and the cooldown swipe is drawn that far inside the icon (ActionButtonTemplate.xml:
@@ -138,28 +138,12 @@ local passes = {} -- other files' dress passes (Blizzard/TotemBar.lua), run with
 
 --[[ Pieces ]]--
 
-local function IsFrame(frame)
-	return type(frame) == "table" and type(frame.GetObjectType) == "function"
-		and not (frame.IsForbidden and frame:IsForbidden())
-end
+local IsFrame = Kit.IsFrame
 
 -- A theme texture on a frame, nine-sliced, outset (default OUTSET) past the edges of around
 -- (default: the frame itself) (as Theme/Skin.lua's boxes, without writing fields on the frame).
 local function SlicedTexture(button, file, layer, sublevel, outset, around)
-	outset = outset or OUTSET
-	around = around or button
-	local texture = button:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(SLICE, SLICE, SLICE, SLICE)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-	elseif file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
-	texture:SetPoint("TOPLEFT", around, "TOPLEFT", -outset, outset)
-	texture:SetPoint("BOTTOMRIGHT", around, "BOTTOMRIGHT", outset, -outset)
+	local texture = Kit.Around(Kit.Sliced(button, file, layer, sublevel), around or button, outset or OUTSET)
 	-- (our own texture: kept out of a layout frame's size, as SpellFlyout's ResizeLayoutFrame
 	-- counts its regions, SharedXML/LayoutFrame.lua)
 	texture.ignoreInLayout = true
@@ -193,17 +177,7 @@ end
 
 -- Our chevron (the art points down), turned to point "up", "down", "left" or "right"
 -- (texture corners UL, LL, UR, LR, as Blizzard/SpellBook.lua).
-local function PointChevron(icon, direction)
-	if direction == "up" then
-		icon:SetTexCoord(0, 1, 1, 0)
-	elseif direction == "right" then
-		icon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
-	elseif direction == "left" then
-		icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
-	else
-		icon:SetTexCoord(0, 1, 0, 1)
-	end
-end
+local PointChevron = Kit.PointChevron
 
 local function Chevron(frame, size, direction, layer, sublevel, token)
 	local icon = frame:CreateTexture(nil, layer or "OVERLAY", nil, sublevel)
@@ -229,14 +203,7 @@ local function ArrowButton(button, direction, outset)
 end
 
 -- The textures of the game's dividers from one of a bar's pools at alpha 0.
-local function FadePool(pool)
-	if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return end
-	for divider in pool:EnumerateActive() do
-		if type(divider) == "table" and divider.GetRegions then
-			for _, region in ipairs({divider:GetRegions()}) do region:SetAlpha(0) end
-		end
-	end
-end
+local FadePool = Kit.FadePool
 
 -- The game's frame art to alpha 0 (shown or hidden as the game decides).
 local function HideArt(button)

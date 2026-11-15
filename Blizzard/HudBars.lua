@@ -61,6 +61,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 
 F.AddStrings({
 	OPT_SKIN_BAGBAR = "Bag buttons in ForeverUI's look",
@@ -74,7 +75,6 @@ F.AddStrings({
 	OPT_SKIN_MICROMENU_TIP = "Os botões pequenos do menu (personagem, grimório, missões...): a nossa caixa e filete no lugar dos quadros do jogo. Os ícones, piscadas e alertas continuam os do jogo.",
 })
 
-local SLICE = T.slice.box
 local OUTSET = 1 -- the bag buttons' box reaches this far past the icon (BagsBar's bagPadding
 	-- is 2: a wider box would cover its neighbour's rim)
 -- a micro button is 32x40 and its neighbours overlap it by 5 (the template's childXPadding);
@@ -104,9 +104,6 @@ local MICRO_ICONS = {
 	MainMenuMicroButton = "micro_menu",
 }
 
-local function HoldHidden(texture, alpha)
-	if alpha ~= 0 then texture:SetAlpha(0) end
-end
 local CROP = 0.08 -- of the icon's width, on each side
 local NUMBER_FONT = T.font.Number:GetFont()
 
@@ -130,23 +127,10 @@ local fillAlpha = F.Skins.defaults.buttonAlpha
 
 --[[ Pieces ]]--
 
-local function Slice(texture)
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(SLICE, SLICE, SLICE, SLICE)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-		return true
-	end
-end
 
 -- A theme texture on button, nine-sliced, over its rect grown by dx, dy px (shrunk if negative).
 local function SlicedTexture(button, file, layer, sublevel, dx, dy)
-	local texture = button:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	if not Slice(texture) and file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
+	local texture = Kit.Sliced(button, file, layer, sublevel)
 	texture:SetPoint("TOPLEFT", button, "TOPLEFT", -dx, dy)
 	texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", dx, -dy)
 	return texture
@@ -173,14 +157,7 @@ local function NumberFont(text)
 end
 
 -- The textures of the game's dividers from one of a bar's pools at alpha 0.
-local function FadePool(pool)
-	if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return end
-	for divider in pool:EnumerateActive() do
-		if type(divider) == "table" and divider.GetRegions then
-			for _, region in ipairs({divider:GetRegions()}) do region:SetAlpha(0) end
-		end
-	end
-end
+local FadePool = Kit.FadePool
 
 
 --[[ Bag buttons ]]--
@@ -198,7 +175,7 @@ local function AfterBagTextures(button)
 	if type(open) == "table" and open.SetTexture then
 		open:SetTexture(T.Texture("rim"))
 		open:SetTexCoord(0, 1, 0, 1)
-		Slice(open)
+		Kit.Slice(open)
 		open:SetBlendMode("BLEND")
 		open:SetVertexColor(T.RGBA("accent"))
 	end
@@ -280,8 +257,7 @@ local function DressMicroIcon(button, refs)
 	for _, method in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture"}) do
 		local texture = button[method] and button[method](button)
 		if texture then
-			texture:SetAlpha(0)
-			hooksecurefunc(texture, "SetAlpha", HoldHidden)
+			Kit.Hold(texture)
 		end
 	end
 	local icon = button:CreateTexture(nil, "ARTWORK", nil, 7)

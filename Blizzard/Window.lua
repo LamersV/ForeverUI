@@ -10,9 +10,12 @@
 		Kit.Fade(region, vertex)        alpha 0 (vertex: also its vertex alpha, for one whose alpha the game sets)
 		Kit.FadeRegions(frame)          every texture region of frame (not of its children) to alpha 0
 		Kit.Sliced(frame, file, layer, sublevel, color)   a theme texture, nine-sliced
+		Kit.Slice(texture)              the theme's nine-slice margins on a texture
 		Kit.Around(texture, region, outset)               texture over region, outset past its edges
 		Kit.Glyph(frame, file, size, layer, sublevel, color)  a theme icon
-		Kit.PointChevron(icon, direction)                 the chevron turned "left" or "right"
+		Kit.PointChevron(icon, direction)                 the chevron turned "up", "left", "right" or back down
+		Kit.Hold(region)                alpha 0, held there by a hook on its SetAlpha
+		Kit.FadePool(pool)              the regions of a pool's frames (dividers) at alpha 0
 		Kit.Shadowed(text), Kit.Font(text, font, color, keepSize)
 		Kit.Body(window, titleH)        our window body on a frame of ours behind window, a line under the title
 		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
@@ -80,16 +83,22 @@ function Kit.FadeRegions(frame)
 	end
 end
 
+-- the theme's nine-slice margins on a texture (its corners kept, the rest stretched); false on a
+-- client without nine-slice
+function Kit.Slice(texture)
+	if not texture.SetTextureSliceMargins then return false end
+	local margin = T.slice.box
+	texture:SetTextureSliceMargins(margin, margin, margin, margin)
+	if Enum.UITextureSliceMode then
+		texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+	end
+	return true
+end
+
 function Kit.Sliced(frame, file, layer, sublevel, color)
 	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
 	texture:SetTexture(T.Texture(file))
-	local margin = T.slice.box
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(margin, margin, margin, margin)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-	elseif file == "fill" then
+	if not Kit.Slice(texture) and file == "fill" then
 		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
 	end
 	if color then texture:SetVertexColor(T.RGBA(color)) end
@@ -114,12 +123,43 @@ function Kit.Glyph(frame, file, size, layer, sublevel, color)
 end
 local Glyph = Kit.Glyph
 
--- the chevron art points down: turned to point left or right (texture corners UL, LL, UR, LR)
+-- the chevron art points down: turned to point up, left or right, or back down (texture
+-- corners UL, LL, UR, LR)
 function Kit.PointChevron(icon, direction)
-	if direction == "right" then
+	if direction == "up" then
+		icon:SetTexCoord(0, 1, 1, 0)
+	elseif direction == "right" then
 		icon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
 	elseif direction == "left" then
 		icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+	else
+		icon:SetTexCoord(0, 1, 0, 1)
+	end
+end
+
+-- A game region at alpha 0 for good: held there by a hook on its SetAlpha (for art the game
+-- sets an alpha on again). True when the region could be held.
+local holding = setmetatable({}, {__mode = "k"})
+local function HoldAtZero(region, alpha)
+	if alpha ~= 0 then region:SetAlpha(0) end
+end
+function Kit.Hold(region)
+	if not (IsFrame(region) and region.SetAlpha) then return false end
+	region:SetAlpha(0)
+	if not holding[region] then
+		holding[region] = true
+		hooksecurefunc(region, "SetAlpha", HoldAtZero)
+	end
+	return true
+end
+
+-- the regions of every frame a pool has out (the game's segment dividers) at alpha 0
+function Kit.FadePool(pool)
+	if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return end
+	for frame in pool:EnumerateActive() do
+		if type(frame) == "table" and frame.GetRegions then
+			for _, region in ipairs({frame:GetRegions()}) do region:SetAlpha(0) end
+		end
 	end
 end
 

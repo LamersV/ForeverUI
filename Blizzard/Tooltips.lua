@@ -26,8 +26,8 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 
-local SLICE = T.slice.box
 local MIN_QUALITY = 2 -- uncommon; poor and common items keep the soft gold rim
 local QUALITY_ALPHA = 0.9
 
@@ -153,16 +153,7 @@ end
 -- A theme texture on the tooltip, nine-sliced (as Theme/Skin.lua's boxes, without writing
 -- fields on the tooltip).
 local function SlicedTexture(tooltip, file, sublevel)
-	local texture = tooltip:CreateTexture(nil, "BACKGROUND", nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(SLICE, SLICE, SLICE, SLICE)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-	elseif file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
+	local texture = Kit.Sliced(tooltip, file, "BACKGROUND", sublevel)
 	texture:SetAllPoints(tooltip)
 	return texture
 end

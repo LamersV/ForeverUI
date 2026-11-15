@@ -134,15 +134,10 @@ local function Body(owner, titleH)
 end
 
 -- a region whose alpha the game sets: alpha and vertex alpha 0 (Kit.Fade), and SetAlpha followed
-local hookedAlpha = setmetatable({}, {__mode = "k"})
 local function FadeKept(region)
 	if not IsFrame(region) then return end
 	Fade(region, true)
-	if hookedAlpha[region] or not region.SetAlpha then return end
-	hookedAlpha[region] = true
-	hooksecurefunc(region, "SetAlpha", function(self, alpha)
-		if alpha ~= 0 then self:SetAlpha(0) end
-	end)
+	Kit.Hold(region)
 end
 
 -- Our square box on a header button: the fill (at rest), our soft gold rim, the gold rim on

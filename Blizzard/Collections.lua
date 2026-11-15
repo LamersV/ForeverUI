@@ -615,9 +615,6 @@ local function SlotIcon(button)
 end
 
 -- the game's slot art: back to alpha 0 when the game sets another
-local function HoldHidden(texture, alpha)
-	if alpha ~= 0 then texture:SetAlpha(0) end
-end
 
 local function PaintSlots(items)
 	local slots = items.SlotsFrame
@@ -659,8 +656,7 @@ local function DressSlot(button)
 	local name = SlotIcon(button)
 	local art = button.NormalTexture or (button.GetNormalTexture and button:GetNormalTexture())
 	if not (name and IsFrame(art) and art.SetAlpha) then return end
-	art:SetAlpha(0)
-	hooksecurefunc(art, "SetAlpha", HoldHidden)
+	Kit.Hold(art)
 	local width = button:GetWidth()
 	if type(width) ~= "number" or width <= 0 then width = button.isSmallButton and 25 or 31 end
 	local icon = button:CreateTexture(nil, "OVERLAY", nil, 1)

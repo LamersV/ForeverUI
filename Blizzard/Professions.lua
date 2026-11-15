@@ -777,17 +777,13 @@ end
 -- sight, our square box (gold rim under the mouse) with our painted speech bubble (grey while
 -- disabled).
 local LINK_GAP, LINK_SIZE = 6, 22
-local function HoldHidden(region, alpha)
-	if alpha ~= 0 then region:SetAlpha(0) end
-end
 
 local function DressLinkButton(button, bar)
 	local rank = IsFrame(bar) and bar.Rank
 	if not (IsFrame(button) and IsFrame(rank)) or parts[button] then return end
 	for _, region in ipairs({button.Background, button.Icon}) do
 		if IsFrame(region) then
-			region:SetAlpha(0)
-			hooksecurefunc(region, "SetAlpha", HoldHidden)
+			Kit.Hold(region)
 		end
 	end
 	if not InCombatLockdown() and not button:IsProtected() then

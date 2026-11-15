@@ -97,6 +97,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 local Skin = T.Skin
 local L = F.L
 
@@ -148,10 +149,7 @@ local map, border -- the game's
 local back, front -- ours
 local parts = setmetatable({}, {__mode = "k"}) -- a game frame -> what we drew on it, its mouse state
 
-local function IsFrame(value)
-	return type(value) == "table" and type(value.GetObjectType) == "function"
-		and not (value.IsForbidden and value:IsForbidden())
-end
+local IsFrame = Kit.IsFrame
 
 -- Every texture region of frame (not of its children) to alpha 0, but keep.
 local function FadeArt(frame, keep)
@@ -190,20 +188,7 @@ end
 
 --[[ Drawing on the game's frames (textures only, nothing written on the frame) ]]--
 
-local function Sliced(frame, file, layer, sublevel)
-	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	local margin = T.slice.box
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(margin, margin, margin, margin)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-	elseif file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
-	return texture
-end
+local Sliced = Kit.Sliced
 
 -- Our box (rounded fill and rim, Theme/Skin.lua's art) on frame; the caller places box.fill.
 local function Box(frame)
@@ -227,13 +212,7 @@ local function Glyph(frame, file, size, layer)
 end
 
 -- the chevron art points down: turned to point left or right (texture corners UL, LL, UR, LR)
-local function PointChevron(icon, direction)
-	if direction == "right" then
-		icon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
-	elseif direction == "left" then
-		icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
-	end
-end
+local PointChevron = Kit.PointChevron
 
 -- Mouse state of a dressed frame, kept in parts; each part has its own paint(frame, part).
 local function OnEnter(self)
@@ -739,7 +718,6 @@ local QUEST_TAB_EDGE = 0
 local QUEST_TAB_ICONS = {QuestsTab = "map_quests", EventsTab = "map_events", MapLegendTab = "map_legend"}
 
 local function PaintQuestTab(tab)
-	local Kit = F.SkinKit
 	local box = parts[tab]
 	if not (Kit and box) then return end
 	Kit.CopyIcon(box.icon, tab.Icon)
@@ -751,7 +729,6 @@ local function OnQuestTabChecked(tab)
 end
 
 local function DressQuestTab(tab)
-	local Kit = F.SkinKit
 	if not (Kit and IsFrame(tab) and IsFrame(tab.Icon)) or parts[tab] then return end
 	FadeArt(tab) -- (Background, Icon, SelectedTexture, HighlightTexture; before ours exist)
 	Fade(tab.TabGlow, true) -- (its alpha is animated)

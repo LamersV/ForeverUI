@@ -52,6 +52,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 
 F.AddStrings({
 	OPT_SKIN_STATUSBARS = "Experience and reputation bars in ForeverUI's look",
@@ -63,7 +64,6 @@ F.AddStrings({
 	OPT_SKIN_STATUSBAR_TICKS = "Marcas suaves de segmento nas barras",
 })
 
-local SLICE = T.slice.box
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local INSET = 2 -- the fill, the band and the marks inside the track (clear of its rim)
 local TOP_LIFT, BOTTOM_DIM = 0.12, 0.3 -- the fill's gradient: toward white at the top, darker at the bottom
@@ -99,20 +99,8 @@ local tickAlpha = TICK_ALPHA
 
 --[[ Pieces ]]--
 
-local function Slice(texture)
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(SLICE, SLICE, SLICE, SLICE)
-		if Enum.UITextureSliceMode then texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
-		return true
-	end
-end
 
-local function Sliced(frame, file, layer, sublevel)
-	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	if not Slice(texture) and file == "fill" then texture:SetTexture(WHITE) end
-	return texture
-end
+local Sliced = Kit.Sliced
 
 local function Number(value)
 	if type(value) ~= "number" or (F.IsSecret and F.IsSecret(value)) then return nil end

@@ -52,6 +52,7 @@ Layout\EditMode.lua
 
 # The game's own interface in ForeverUI's look (the chat and the minimap skins live in Hub and Map)
 Blizzard\Core.lua
+Blizzard\Window.lua
 Blizzard\Tooltips.lua
 Blizzard\WorldMap.lua
 Blizzard\Menus.lua
@@ -64,7 +65,6 @@ Blizzard\Auras.lua
 Blizzard\Nameplates.lua
 Blizzard\ObjectiveTracker.lua
 Blizzard\VehicleLeave.lua
-Blizzard\Window.lua
 Blizzard\BagBar.lua
 Blizzard\SpellBook.lua
 Blizzard\Character.lua

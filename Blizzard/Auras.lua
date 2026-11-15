@@ -48,6 +48,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 
 F.AddStrings({
 	OPT_SKIN_AURAS = "Buffs and debuffs in ForeverUI's look",
@@ -57,7 +58,6 @@ F.AddStrings({
 	OPT_SKIN_AURAS_TIP = "Seus bônus, penalidades e encantamentos de arma (no canto superior direito da tela) numa caixa arredondada com filete fino: a cor do tipo nas penalidades, dourado suave nos bônus, roxo nos encantamentos de arma. Contagens e durações nas fontes do tema. Cliques e dicas continuam como no jogo.",
 })
 
-local SLICE = T.slice.box
 local OUTSET = 2 -- our box past the icon (corner radius 6: the icon's corners stay inside)
 local CROP = 0.08
 local NUMBER_FONT = T.font.Number:GetFont()
@@ -79,17 +79,7 @@ local arrows = setmetatable({}, {__mode = "k"}) -- arrow button -> {normal, high
 
 -- A theme texture ("fill" / "rim") nine-sliced around anchor, outset px past its edges.
 local function Sliced(owner, anchor, file, layer, sublevel, outset)
-	local texture = owner:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(SLICE, SLICE, SLICE, SLICE)
-		if Enum.UITextureSliceMode then texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
-	elseif file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1)
-	end
-	texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", -outset, outset)
-	texture:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", outset, -outset)
-	return texture
+	return Kit.Around(Kit.Sliced(owner, file, layer, sublevel), anchor, outset)
 end
 
 -- r, g, b of a debuff type ("Magic"...; nil or unknown: the game's colour for none)
