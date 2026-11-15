@@ -48,6 +48,7 @@ Skins.defaults = {
 	bagbar = true, -- the bag buttons next to the micro menu in our look (Blizzard/HudBars.lua)
 	micromenu = true, -- the micro menu buttons in our look (Blizzard/HudBars.lua)
 	vehicleleave = true, -- the taxi / vehicle leave button in our look (Blizzard/VehicleLeave.lua)
+	cursor = true, -- the world's mouse cursors (vendor, repair, herbs...) in our icons (Blizzard/Cursor.lua)
 }
 
 function Skins:DB()
@@ -125,6 +126,9 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.vehicleleave then
 			P:Check{"vehicleleave", L.OPT_SKIN_VEHICLELEAVE, tip = L.OPT_SKIN_VEHICLELEAVE_TIP, reload = true}
+		end
+		if Skins.modules.cursor then
+			P:Check{"cursor", L.OPT_SKIN_CURSOR, tip = L.OPT_SKIN_CURSOR_TIP, reload = true}
 		end
 		P:Slider{"buttonAlpha", L.OPT_SKIN_BUTTON_ALPHA, 0.1, 1, 0.05, percent = true, live = true,
 			tip = L.OPT_SKIN_BUTTON_ALPHA_TIP, disabled = ButtonAlphaOff, apply = function()

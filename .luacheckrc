@@ -106,7 +106,7 @@ read_globals = {
 	"ScrollUtil", "SEARCH", "securecallfunction", "SELECTED_CHAT_FRAME", "SELL_PRICE", "SendMailFrame",
 	"SendMailNameEditBox", "SendMailSubjectEditBox", "SetBinding", "SetCurrencyBackpack", "SetCVar",
 	"SetItemButtonCount", "SetItemButtonDesaturated", "SetItemButtonQuality", "SetItemButtonTexture",
-	"SetPortraitTexture", "Settings", "SettingsPanel", "SetUnitCursorTexture", "SHIFT_KEY_TEXT", "SOUNDKIT",
+	"SetPortraitTexture", "SetCursor", "ResetCursor", "GetMouseFoci", "GetMouseFocus", "Settings", "SettingsPanel", "SetUnitCursorTexture", "SHIFT_KEY_TEXT", "SOUNDKIT",
 	"StackSplitFrame", "STANDARD_TEXT_FONT", "StaticPopup_Show", "StaticPopupDialogs", "strsplit", "strtrim", "TabSystemMixin",
 	"TabSystemOwnerMixin", "TakeInboxItem", "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "tContains",
 	"tDeleteItem", "time", "TIMEMANAGER_TITLE", "TimeManager_Toggle", "TimeManagerClockButton", "tIndexOf",

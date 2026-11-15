@@ -58,6 +58,7 @@ Blizzard\ActionBars.lua
 Blizzard\StatusBars.lua
 Blizzard\HudBars.lua
 Blizzard\VehicleLeave.lua
+Blizzard\Cursor.lua
 # Unit frames: player, pet, target, target of target, focus, focus target
 UnitFrames\Core.lua
 UnitFrames\Layout.lua
