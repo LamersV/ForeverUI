@@ -85,6 +85,7 @@ local dressed = false
 local glueQueued = false
 
 local TITLE_H = 22 -- the title bar (the game's Bg starts 21 down, the community list 23)
+local PAD = 5 -- the guild info and news cards past their content (top and sides)
 local TAB_GAP = 2 -- between two bookmarks (the game chains its tabs 20 apart)
 local TAB_KEYS = {"ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab"}
 -- the portrait (60 x 60 at TOPLEFT -5, 8: its centre 25, -22) inside our dark disc and gold ring
@@ -495,7 +496,9 @@ local function DressInfo(info)
 	if not IsFrame(info) or parts[info] then return end
 	parts[info] = true
 	FadeRegions(info) -- the background, the header strips, the bars, the challenges' back
-	Card(info, 1, 0, -12, -1) -- (where the game's background was: 1 in, to 14 past its right)
+	-- (where the game's background was, 1 in, to 14 past its right; PAD more on the top and the
+	-- sides, so the headers and the text are not glued to our rim)
+	Card(info, 1 - PAD, -PAD, -12 - PAD, -1)
 	LineUnder(info, info.Header1)
 	LineUnder(info, info.Header2)
 	local name = info.GetName and info:GetName()
@@ -509,7 +512,7 @@ local function DressNews(news)
 	if not IsFrame(news) or parts[news] then return end
 	parts[news] = true
 	FadeRegions(news) -- the background and the header strip
-	Card(news, 4, 0, 12, -1)
+	Card(news, 4 - PAD, -PAD, 12 - PAD, -1)
 	LineUnder(news, news.Header)
 	F.Call(Kit.ScrollBar, news.ScrollBar)
 	Kit.EachElement(news.ScrollBox, DressNewsRow)
