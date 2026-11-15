@@ -290,8 +290,15 @@ local function DressSession(button)
 	if not IsFrame(button) or parts[button] then return end
 	Fade(button.Background)
 	Fade(button.Arrow)
-	parts[button] = HeaderBox(button, nil, HEADER_MID - SESSION_Y)
-	if Kit.Font(button.SessionName, "Body", "accent") then Kit.Shadowed(button.SessionName) end
+	local box = HeaderBox(button, nil, HEADER_MID - SESSION_Y)
+	parts[button] = box
+	local letter = button.SessionName
+	if Kit.Font(letter, "Body", "accent") then Kit.Shadowed(letter) end
+	-- the letter on our box's centre (the XML spreads it over the button; our box sits lower)
+	if IsFrame(letter) and not InCombatLockdown() then
+		letter:ClearAllPoints()
+		letter:SetPoint("CENTER", box, "CENTER", 0.5, 0)
+	end
 end
 
 -- The meter's type: the arrow (the game's box with an arrow) faded, our box and chevron; the

@@ -5,7 +5,7 @@
 	Quadrata on Latin clients), so the look stays WoW's and no Blizzard font object is
 	changed. Each has a size, a colour token and a soft shadow:
 
-		ForeverUIFontTitle      16  title    window titles
+		ForeverUIFontTitle      14  title    window titles (one size everywhere)
 		ForeverUIFontHeading    13  title    section headings
 		ForeverUIFontBody       12  text     labels, buttons, values
 		ForeverUIFontBodyMuted  12  muted    secondary labels
@@ -22,7 +22,7 @@ local base = (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
 local numbers = "Fonts\\ARIALN.TTF"
 
 local SPECS = {
-	{"Title", base, 16, "title"},
+	{"Title", base, 14, "title"},
 	{"Heading", base, 13, "title"},
 	{"Body", base, 12, "text"},
 	{"BodyMuted", base, 12, "textMuted"},

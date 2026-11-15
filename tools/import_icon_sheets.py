@@ -51,6 +51,8 @@ TINY_A = folder("Media/Pins", [
 TINY_B = folder("Media/Pins", [
     "boat", "zeppelin", "tram", "rare",
     "rare_elite", "rare_dead", "convergence_elemental", "convergence_leyline"] + [None] * 8)
+# death pins: the spirit healers' graveyards and the tombstone on the corpse
+DEATH = folder("Media/Pins", ["graveyard", "corpse"]) + [None] * 14
 
 # share of the icon's side the art fills, when not the usual (SIZE - 2 * MARGIN)
 FILL = {
@@ -119,6 +121,7 @@ SHEETS = [
     ("novos/equipment-slots-sheet.png", 4, 4, SLOTS),
     ("novos/class-icons-sheet.png", 4, 4, CLASSES),
     ("novos/bag-bar-icons-sheet.png", 4, 4, BAGS),
+    ("novos/death-pins-sheet.png", 4, 4, DEATH),
 ]
 
 

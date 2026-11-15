@@ -391,6 +391,28 @@ local function ClassFromCoords(texture)
 	end
 end
 
+-- the class whose icon file (Interface\Icons\ClassIcon_<Class>: Camelot's damage meter gives
+-- it as the row's "spec icon") the texture shows, by file ID or path, or nil
+local classFiles -- file ID or lower-case path -> class file name
+local function ClassFromFile(texture)
+	if not classFiles then
+		classFiles = {}
+		for _, class in ipairs({"WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE",
+			"WARLOCK", "DRUID", "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER"}) do
+			local name = class:sub(1, 1) .. class:sub(2):lower()
+			if class == "DEATHKNIGHT" then name = "DeathKnight" elseif class == "DEMONHUNTER" then name = "DemonHunter" end
+			local path = "Interface\\Icons\\ClassIcon_" .. name
+			classFiles[path:lower()] = class
+			local id = GetFileIDFromPath and GetFileIDFromPath(path)
+			if type(id) == "number" and id > 0 then classFiles[id] = class end
+		end
+	end
+	local value = texture:GetTexture()
+	if value == nil or F.IsSecret(value) then return nil end
+	if type(value) == "string" then value = value:lower():gsub("/", "\\"):gsub("%.blp$", "") end
+	return classFiles[value]
+end
+
 function Kit.SyncIcon(texture)
 	local ours = swaps[texture]
 	if not ours then return end
@@ -401,7 +423,7 @@ function Kit.SyncIcon(texture)
 	elseif atlas then
 		file, grey = F.IconForAtlas(atlas)
 	else
-		file = F.ClassIcon(ClassFromCoords(texture))
+		file = F.ClassIcon(ClassFromFile(texture) or ClassFromCoords(texture))
 	end
 	local shown = texture:IsShown()
 	if file and not F.IsSecret(shown) and shown then

@@ -108,6 +108,9 @@ local TAB_TOP, TAB_GAP = -36, 2
 -- the inbox's header (the band between the title line and the first letter, 70 down): how
 -- many letters, right of the medallion, centred in the band
 local COUNT_X, COUNT_Y = 60, -46
+-- the letters and the bottom buttons apart: the first letter LIST_TOP down (the XML's -70), the
+-- page arrows BUTTONS_Y up from the bottom (the XML's 10) and "Open all" 16 above them (26)
+local LIST_TOP, BUTTONS_Y = -64, 7
 local TAB_ICONS = {"mail_inbox", "mail_send"}
 -- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
 -- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
@@ -476,6 +479,21 @@ local function AfterInbox()
 	F.Call(DressInboxButtons)
 end
 
+-- More room between the last letter and the buttons (XML anchors only, never set by the game's
+-- code; plain frames, moved out of combat)
+local function SpreadInbox(inbox)
+	if InCombatLockdown() then return end
+	local function Move(frame, point, relative, x, y)
+		if not IsFrame(frame) or frame:IsProtected() then return end
+		frame:ClearAllPoints()
+		frame:SetPoint(point, inbox, relative, x, y)
+	end
+	Move(_G.MailItem1, "TOPLEFT", "TOPLEFT", 13, LIST_TOP)
+	Move(inbox.PrevPageButton, "BOTTOMLEFT", "BOTTOMLEFT", 14, BUTTONS_Y)
+	Move(inbox.NextPageButton, "BOTTOMRIGHT", "BOTTOMRIGHT", -14, BUTTONS_Y)
+	Move(_G.OpenAllMail, "CENTER", "BOTTOM", 0, BUTTONS_Y + 16)
+end
+
 local function DressInbox()
 	local inbox = _G.InboxFrame
 	FadeRegions(inbox) -- the parchment
@@ -488,6 +506,7 @@ local function DressInbox()
 	EachRow(function(row) F.Call(DressRow, row) end)
 	F.Call(DressPage, inbox.PrevPageButton, "left")
 	F.Call(DressPage, inbox.NextPageButton, "right")
+	F.Call(SpreadInbox, inbox)
 	AfterInbox()
 	if type(inbox.Update) == "function" then hooksecurefunc(inbox, "Update", AfterInbox) end
 end
