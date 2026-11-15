@@ -23,6 +23,7 @@
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
 		Kit.LargeSideTab(tab, iconName, paint)   a large side tab (its art faded) as that bookmark
+		Kit.MedallionIcon(icon, name, portrait)  our painted icon on a medallion, or the game's portrait
 		Kit.SideTabBox(tab, edge, withIcon)   a side tab as a square bookmark on the window's right
 		                                edge (the tab made as high: the column closes up)
 		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (default
@@ -344,6 +345,18 @@ function Kit.SideTabBox(tab, edge, withIcon)
 	end
 	Kit.PaintTabBox(box, false)
 	return box
+end
+
+-- A medallion's icon: our painted tab icon name (Media/Tabs/<name>) shown, the game's portrait
+-- (when given) held at alpha 0 under it; without a name ours hidden and the portrait back.
+function Kit.MedallionIcon(icon, name, portrait)
+	if name then
+		icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+		icon:Show()
+	else
+		icon:Hide()
+	end
+	if IsFrame(portrait) then portrait:SetAlpha(name and 0 or 1) end
 end
 
 -- A large side tab (LargeSideTabButtonTemplate: Background, SelectedTexture, TabGlow,

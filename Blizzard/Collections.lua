@@ -330,14 +330,7 @@ local function PaintPortrait()
 			break
 		end
 	end
-	if name then
-		refs.icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
-		refs.icon:Show()
-		portrait:SetAlpha(0)
-	else
-		refs.icon:Hide()
-		portrait:SetAlpha(1)
-	end
+	Kit.MedallionIcon(refs.icon, name, portrait)
 end
 
 local function PaintTab(tab)

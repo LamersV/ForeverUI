@@ -255,12 +255,7 @@ local function PaintMedallion()
 			break
 		end
 	end
-	if name then
-		medallion.icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
-		medallion.icon:Show()
-	else
-		medallion.icon:Hide()
-	end
+	Kit.MedallionIcon(medallion.icon, name)
 	if medallion.shield then medallion.shield:SetShown(not name) end
 end
 

@@ -262,14 +262,7 @@ local function PaintMedallion(frame, name)
 	local refs = IsFrame(container) and parts[container]
 	local portrait = IsFrame(container) and container.portrait
 	if type(refs) ~= "table" or not refs.icon or not IsFrame(portrait) then return end
-	if name then
-		refs.icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
-		refs.icon:Show()
-		portrait:SetAlpha(0)
-	else
-		refs.icon:Hide()
-		portrait:SetAlpha(1)
-	end
+	Kit.MedallionIcon(refs.icon, name, portrait)
 end
 
 -- One of the two windows: our body, its art faded (the portrait kept for the medallion), the
