@@ -93,6 +93,10 @@ local OUTSET = 2 -- the small boxes' reach past their frame (arrows, panels)
 -- kept) cuts the icon at the cooldown's edge, and our box (fill and rim) is that same rect.
 -- The cut also takes off the dark border painted in the icon art, so the icon is not cropped.
 local ICON_INSET = 3 -- when the cooldown's inset cannot be read
+-- The small buttons (totem, stance, pet, possess: icons under SMALL_ICON px) looked too small
+-- and too far apart with the full cut: their box reaches SMALL_GROW px past the cooldown's edge
+-- on each side (the cooldown then ends just inside our rim).
+local SMALL_ICON, SMALL_GROW = 40, 2
 local CROP = 0.08 -- of the icon's width, on each side (the totem bar's list icons)
 local NUMBER_FONT = T.font.Number:GetFont()
 local IsSecret = F.IsSecret or function() return false end
@@ -374,6 +378,11 @@ local function Dress(button)
 	-- and possess buttons the icon is inset in a larger button. Both are the visible icon's
 	-- rect: the icon less the cooldown's inset (see ICON_INSET).
 	local inset = IconInset(button, icon)
+	local width = icon:GetWidth()
+	if not (type(width) == "number" and width > 0) then width = button:GetWidth() end
+	if type(width) == "number" and width > 0 and width < SMALL_ICON then
+		inset = math.max(0, inset - SMALL_GROW)
+	end
 	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, -inset, icon)
 	fill:SetVertexColor(T.RGBA("control", fillAlpha))
 	fills[fill] = true
