@@ -370,7 +370,32 @@ local function SquareButton(button, slot, crop, inset)
 	button:HookScript("OnLeave", function() Skin.SetState(slot, "normal") end)
 end
 
+-- The new-mail icon (MiniMapMailIcon: the mail frame's MailIcon, shown / hidden by the game)
+-- in our painted envelope (Media/Tabs/mail_inbox): the game's held at alpha 0, ours shown with
+-- it. A texture of ours on the game's mail frame; nothing of the game's moved or scripted.
+local MAIL_ICON = 26
+local mailIcon
+local function HoldHidden(texture, alpha)
+	if alpha ~= 0 then texture:SetAlpha(0) end
+end
+local function SyncMailIcon()
+	if mailIcon then mailIcon:SetShown(_G.MiniMapMailIcon:IsShown()) end
+end
+local function DressMailIcon()
+	local game = _G.MiniMapMailIcon
+	if mailIcon or not (game and game.GetParent and game:GetParent()) then return end
+	mailIcon = game:GetParent():CreateTexture(nil, "ARTWORK", nil, 1)
+	mailIcon:SetTexture(F.media .. "Media\\Tabs\\mail_inbox")
+	mailIcon:SetSize(MAIL_ICON, MAIL_ICON)
+	mailIcon:SetPoint("CENTER", game:GetParent(), "CENTER")
+	game:SetAlpha(0)
+	hooksecurefunc(game, "SetAlpha", HoldHidden)
+	for _, method in ipairs({"Show", "Hide", "SetShown"}) do hooksecurefunc(game, method, SyncMailIcon) end
+	SyncMailIcon()
+end
+
 function S.PlaceCorners()
+	if not mailIcon then pcall(DressMailIcon) end
 	local iconScale = IconScale()
 	slotSize = SLOT * iconScale * BoxToMap()
 	-- tracking in the top left corner; mail and the like just under it
