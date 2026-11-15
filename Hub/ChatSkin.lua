@@ -163,19 +163,7 @@ end
 -- A rounded theme texture (Theme/Media "fill", nine-sliced) as a region of a game's frame:
 -- Skin.Box would write its fields on that frame, so the texture is made here.
 local function Rounded(frame, layer, color)
-	local texture = frame:CreateTexture(nil, layer)
-	texture:SetTexture(T.Texture("fill"))
-	if texture.SetTextureSliceMargins then
-		local slice = T.slice.box
-		texture:SetTextureSliceMargins(slice, slice, slice, slice)
-		if Enum.UITextureSliceMode then
-			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-		end
-	else
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
-	texture:SetVertexColor(T.RGBA(color))
-	return texture
+	return F.SkinKit.Sliced(frame, "fill", layer, nil, color) -- (the Kit's rounded fill)
 end
 
 local function Empty(texture)

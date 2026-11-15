@@ -306,14 +306,9 @@ local function Show()
 	holder:SetShown(count > 0)
 end
 
--- One pending check at a time: each Update replaces the one before.
-local checkID = 0
+-- One pending check at a time: each Update replaces the one before (F:After's own rule).
 local function Schedule(delay, func)
-	checkID = checkID + 1
-	local id = checkID
-	C_Timer.After(delay, function()
-		if id == checkID then func() end
-	end)
+	F:After("reminders-check", func, delay)
 end
 
 local function Update()
@@ -333,7 +328,7 @@ local function Update()
 	if settings.buffReminders or settings.petReminders then
 		Schedule((soonest and soonest < EXPIRING + 10) and 1 or 30, Update)
 	else
-		checkID = checkID + 1 -- off: no more checks
+		F:CancelAfter("reminders-check") -- off: no more checks
 	end
 end
 

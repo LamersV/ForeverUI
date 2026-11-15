@@ -44,6 +44,15 @@ function MiniMap.Diameter(zoom, indoor)
 	return OUTDOOR[zoom + 1] or OUTDOOR[1]
 end
 
+-- Inside the minimap's shape (square: the square minimap), half its side or radius less what a
+-- mark needs. (The pins here, the group's marks on our own minimap: OwnMinimap.lua.)
+function MiniMap.Inside(dx, dy, half, square)
+	if square then
+		return abs(dx) <= half and abs(dy) <= half
+	end
+	return dx * dx + dy * dy <= half * half
+end
+
 function MiniMap:CanZoomOutMore()
 	return OwnCovers() and self.extraOut < #EXTRA_OUT
 end
@@ -201,13 +210,7 @@ function MiniMap:UpdatePins(force)
 		end
 		-- (inside with room for the pin at its own size)
 		local edge = half - PIN_SIZE * scale * (candidate.entry.miniScale or 1) / 2
-		local inside
-		if square then
-			inside = abs(dx) <= edge and abs(dy) <= edge
-		else
-			inside = dx * dx + dy * dy <= edge * edge
-		end
-		if inside then
+		if MiniMap.Inside(dx, dy, edge, square) then
 			count = count + 1
 			local pin = GetPin(count)
 			local entry = candidate.entry

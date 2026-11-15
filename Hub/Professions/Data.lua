@@ -44,22 +44,20 @@ local VENDOR = {
 }
 
 local db, char
-local listeners = {}
 local index, producers -- reagent itemID -> {recipeID...}; product itemID -> recipeID (this character)
 Prof.live = {} -- recipeID -> recipe info of the open profession (this session)
 
 
 --[[ Messages ]]--
 
+-- (the Hub's own messages, kept apart by a prefix; each listener on its own: one that fails
+-- leaves the others)
 function Prof:On(message, func)
-	listeners[message] = listeners[message] or {}
-	table.insert(listeners[message], func)
+	ns:On("Professions." .. message, func)
 end
 
 function Prof:Fire(message, ...)
-	for _, func in ipairs(listeners[message] or {}) do
-		func(...)
-	end
+	ns:Fire("Professions." .. message, ...)
 end
 
 -- Runs func once after delay seconds, however often it is asked for meanwhile.

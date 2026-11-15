@@ -86,15 +86,7 @@ local tintOf = {} -- button -> the wash texture
 local function Tint(button)
 	local tint = tintOf[button]
 	if tint then return tint end
-	tint = button:CreateTexture(nil, "OVERLAY", nil, -8)
-	tint:SetTexture(T.Texture("fill"))
-	if tint.SetTextureSliceMargins then
-		local margin = T.slice.box
-		tint:SetTextureSliceMargins(margin, margin, margin, margin)
-		if Enum.UITextureSliceMode then tint:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
-	else
-		tint:SetColorTexture(1, 1, 1, 1)
-	end
+	tint = F.SkinKit.Sliced(button, "fill", "OVERLAY", -8) -- (the Kit's rounded fill)
 	tint:SetPoint("TOPLEFT", 1, -1)
 	tint:SetPoint("BOTTOMRIGHT", -1, 1)
 	tint:SetBlendMode("ADD")

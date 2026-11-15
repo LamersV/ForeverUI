@@ -193,12 +193,9 @@ local function Member(index)
 	return member
 end
 
--- Inside the minimap's shape, with room for a mark of this size.
+-- Inside the minimap's shape, with room for a mark of this size (Minimap/Pins.lua's test).
 local function Inside(dx, dy, half)
-	if ns.db.miniSquare then
-		return abs(dx) <= half and abs(dy) <= half
-	end
-	return dx * dx + dy * dy <= half * half
+	return ns.Minimap.Inside(dx, dy, half, ns.db.miniSquare)
 end
 
 -- A point outside the minimap brought onto its edge, toward it.
