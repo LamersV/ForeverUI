@@ -687,7 +687,7 @@ function Data:OnLogin()
 	-- player ticks "Show on backpack", which fires nothing, so the setter is hooked too
 	local function ScanCurrencies() Data:ScanCurrencies() end
 	local function DeferCurrencies() ns:Defer("bag-currencies", ScanCurrencies) end
-	pcall(ns.RegisterEvent, ns, "CURRENCY_DISPLAY_UPDATE", DeferCurrencies)
+	ns:RegisterEvent("CURRENCY_DISPLAY_UPDATE", DeferCurrencies)
 	if CI.SetCurrencyBackpack then
 		hooksecurefunc(CI, "SetCurrencyBackpack", DeferCurrencies)
 	elseif SetCurrencyBackpack then

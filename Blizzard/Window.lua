@@ -6,6 +6,7 @@
 	draw the same body, title, title buttons, boxes, scroll bars and check boxes:
 
 		Kit.parts                       weak table: a game frame -> what we drew on it (never a field on it)
+		Kit.Safe(fn)                    fn for a hook on a hot path: its errors reported, never thrown into the game's call
 		Kit.IsFrame(v)                  a usable (not forbidden) frame or region
 		Kit.Fade(region, vertex)        alpha 0 (vertex: also its vertex alpha, for one whose alpha the game sets)
 		Kit.FadeRegions(frame)          every texture region of frame (not of its children) to alpha 0
@@ -73,6 +74,19 @@ local items = setmetatable({}, {__mode = "k"}) -- item button -> our rim
 
 
 --[[ Pieces ]]--
+
+-- fn wrapped for a hook on a hot path of the game's (nameplates, cast bars, buttons): an error of
+-- ours goes to the error window and never into the game's call that ran the hook (the rest of
+-- its work, a plate's setup in combat, goes on). One wrapper per function, made once.
+local safe = setmetatable({}, {__mode = "k"})
+function Kit.Safe(fn)
+	local wrapped = safe[fn]
+	if not wrapped then
+		wrapped = function(...) return F.Call(fn, ...) end
+		safe[fn] = wrapped
+	end
+	return wrapped
+end
 
 function Kit.IsFrame(value)
 	return type(value) == "table" and type(value.GetObjectType) == "function"

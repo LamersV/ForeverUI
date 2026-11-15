@@ -1372,11 +1372,11 @@ function Bags:OnLogin()
 		ns:Defer("bags-usability", function() Bags:UpdateItems() end)
 	end
 	for _, event in ipairs({"PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_TAB"}) do
-		pcall(ns.RegisterEvent, ns, event, UsabilityChanged) -- some events may not exist in this client
+		ns:RegisterEvent(event, UsabilityChanged) -- (an event this client lacks is skipped quietly)
 	end
 
 	-- a bought bank tab: new slots and maybe no more tabs to buy
-	pcall(ns.RegisterEvent, ns, "BANK_TABS_CHANGED", function()
+	ns:RegisterEvent("BANK_TABS_CHANGED", function()
 		ns:Defer("bags-banktabs", function()
 			local bank = Bags.frames.bank
 			if bank and bank:IsShown() then

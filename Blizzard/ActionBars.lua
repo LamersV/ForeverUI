@@ -83,6 +83,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Safe = F.SkinKit.Safe -- (hooks on hot paths)
 local Kit = F.SkinKit
 
 local OUTSET = 2 -- the small boxes' reach past their frame (arrows, panels)
@@ -389,20 +390,20 @@ local function Dress(button)
 		refs.chevron = Chevron(button, 12, "up", "OVERLAY", 3, "gold")
 		refs.chevron:SetPoint("CENTER", arrow, "CENTER")
 		AfterArrow(button)
-		hooksecurefunc(button, "UpdateArrowShown", AfterArrow)
+		hooksecurefunc(button, "UpdateArrowShown", Safe(AfterArrow))
 		if type(button.UpdateArrowRotation) == "function" then
-			hooksecurefunc(button, "UpdateArrowRotation", AfterArrow)
+			hooksecurefunc(button, "UpdateArrowRotation", Safe(AfterArrow))
 		end
 	end
 
 	if type(button.UpdateButtonArt) == "function" then
-		hooksecurefunc(button, "UpdateButtonArt", AfterArt)
+		hooksecurefunc(button, "UpdateButtonArt", Safe(AfterArt))
 	end
 	-- the action bars' buttons update with Update, the pet bar's with UpdateButtonState
 	if type(button.Update) == "function" then
-		hooksecurefunc(button, "Update", AfterUpdate)
+		hooksecurefunc(button, "Update", Safe(AfterUpdate))
 	elseif type(button.UpdateButtonState) == "function" then
-		hooksecurefunc(button, "UpdateButtonState", AfterUpdate)
+		hooksecurefunc(button, "UpdateButtonState", Safe(AfterUpdate))
 	end
 	return refs
 end
@@ -426,7 +427,7 @@ local function DressMainBar()
 		Fade(caps.RightEndCap and caps.RightEndCap.Texture)
 	end
 	AfterDividers(bar)
-	if type(bar.UpdateDividers) == "function" then hooksecurefunc(bar, "UpdateDividers", AfterDividers) end
+	if type(bar.UpdateDividers) == "function" then hooksecurefunc(bar, "UpdateDividers", Safe(AfterDividers)) end
 
 	local page = bar.ActionBarPageNumber
 	if type(page) == "table" then
@@ -478,7 +479,7 @@ local function DressAll()
 	local flyout = _G.SpellFlyout
 	if IsFrame(flyout) and type(flyout.Toggle) == "function" then
 		F.Call(AfterSpellFlyout, flyout)
-		hooksecurefunc(flyout, "Toggle", AfterSpellFlyout)
+		hooksecurefunc(flyout, "Toggle", Safe(AfterSpellFlyout))
 	end
 	for _, pass in ipairs(passes) do F.Call(pass) end
 end
@@ -518,7 +519,7 @@ F.ActionButtons = {
 function ActionBars.Apply(_, db)
 	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
 	if type(_G.ActionButton_UpdateRangeIndicator) == "function" then
-		hooksecurefunc("ActionButton_UpdateRangeIndicator", AfterRange)
+		hooksecurefunc("ActionButton_UpdateRangeIndicator", Safe(AfterRange))
 	end
 	if InCombatLockdown() then
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", DressAll) -- (a reload in combat)

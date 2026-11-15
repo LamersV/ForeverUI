@@ -61,7 +61,7 @@ function Sparkles:OnLogin()
 	ApplyLootEffect()
 	-- account settings can arrive after login and overwrite it
 	C_Timer.After(5, ApplyLootEffect)
-	pcall(ns.RegisterEvent, ns, "CVAR_UPDATE", function(_, name)
+	ns:RegisterEvent("CVAR_UPDATE", function(_, name)
 		if type(name) == "string" and PRESETS[name:lower()] and active and settings.questLoot then
 			C_Timer.After(1, ApplyLootEffect)
 		end

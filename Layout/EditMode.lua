@@ -213,8 +213,8 @@ end
 local function Wanted(entry)
 	local check = entry.opts.shown
 	if not check then return true end
-	local ok, value = pcall(check, entry.frame)
-	return ok and value and true or false
+	-- (a callback's error is reported; the box then counts as not wanted)
+	return F.Call(check, entry.frame) and true or false
 end
 
 -- Shows or hides every box for the state now; true when any box is shown.

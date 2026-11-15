@@ -50,6 +50,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Safe = F.SkinKit.Safe -- (hooks on hot paths)
 local Kit = F.SkinKit
 
 F.AddStrings({
@@ -203,10 +204,10 @@ local function DressCast(bar)
 	PaintCast(bar)
 	SyncCastSpark(bar)
 	FontCast(bar)
-	hooksecurefunc(bar, "UpdateBarFillTexture", PaintCast)
-	if type(bar.ShowSpark) == "function" then hooksecurefunc(bar, "ShowSpark", SyncCastSpark) end
-	if type(bar.HideSpark) == "function" then hooksecurefunc(bar, "HideSpark", SyncCastSpark) end
-	if type(bar.SetLook) == "function" then hooksecurefunc(bar, "SetLook", FontCast) end
+	hooksecurefunc(bar, "UpdateBarFillTexture", Safe(PaintCast))
+	if type(bar.ShowSpark) == "function" then hooksecurefunc(bar, "ShowSpark", Safe(SyncCastSpark)) end
+	if type(bar.HideSpark) == "function" then hooksecurefunc(bar, "HideSpark", Safe(SyncCastSpark)) end
+	if type(bar.SetLook) == "function" then hooksecurefunc(bar, "SetLook", Safe(FontCast)) end
 end
 
 
@@ -239,7 +240,7 @@ local function DressSwing(frame, colour)
 
 	SyncSwingSpark(frame)
 	if type(frame.ApplyRangePresentation) == "function" then
-		hooksecurefunc(frame, "ApplyRangePresentation", SyncSwingSpark)
+		hooksecurefunc(frame, "ApplyRangePresentation", Safe(SyncSwingSpark))
 	end
 end
 

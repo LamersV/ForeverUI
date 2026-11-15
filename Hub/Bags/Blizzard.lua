@@ -219,7 +219,7 @@ function Hooks:OnLogin()
 
 	-- a bank slot was bought in Blizzard's window: back to ours, where the bag goes in
 	for _, event in ipairs({"BANK_TABS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED"}) do
-		pcall(ns.RegisterEvent, ns, event, function()
+		ns:RegisterEvent(event, function()
 			if useBlizzardBank then C_Timer.After(0.3, BackToOurBank) end
 		end)
 	end

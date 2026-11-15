@@ -1617,7 +1617,7 @@ function Glow:OnLogin()
 		end,
 	}
 	for event, func in pairs(events) do
-		pcall(ns.RegisterEvent, ns, event, func)
+		ns:RegisterEvent(event, func)
 	end
 	-- the bobber often lands past 15 yards: while the line is out the game searches farther
 	local function Line(_, unit)

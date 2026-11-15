@@ -679,7 +679,7 @@ function QuestGlow:OnLogin()
 	end)
 	-- an objective done: what it needed stops glowing; one taken: what it needs starts
 	for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_REMOVED", "GROUP_ROSTER_UPDATE"}) do
-		pcall(ns.RegisterEvent, ns, event, Schedule)
+		ns:RegisterEvent(event, Schedule)
 	end
 	-- nameplates already on the screen (after /reload)
 	for _, plate in ipairs(C_NamePlate and Ask(C_NamePlate.GetNamePlates) or {}) do

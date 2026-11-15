@@ -434,7 +434,7 @@ function Reminders:OnLogin()
 	for _, event in ipairs({"PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED",
 		"PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_UNGHOST", "PLAYER_ALIVE",
 		"PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED"}) do -- (flights start and end)
-		pcall(ns.RegisterEvent, ns, event, Later)
+		ns:RegisterEvent(event, Later)
 	end
 	-- unit events only for the player and the pet: registered on the addon's frame they
 	-- would arrive for every unit around (party, raid, nameplates)

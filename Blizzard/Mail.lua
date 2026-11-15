@@ -555,7 +555,8 @@ end
 local function LightLetter(body)
 	if not (IsFrame(body) and body.SetTextColor) then return end
 	local r, g, b, a = T.RGBA("text")
-	if not pcall(body.SetTextColor, body, r, g, b, a) then pcall(body.SetTextColor, body, "P", r, g, b, a) end
+	-- (the first call only probes which form this client's SimpleHTML takes)
+	if not pcall(body.SetTextColor, body, r, g, b, a) then body:SetTextColor("P", r, g, b, a) end
 end
 
 local INVOICE_TEXTS = {"OpenMailInvoiceItemLabel", "OpenMailInvoicePurchaser", "OpenMailInvoiceSalePrice",

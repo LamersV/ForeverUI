@@ -171,7 +171,7 @@ function ActionBars:OnLogin()
 
 	for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ACTIONBAR_PAGE_CHANGED",
 		"UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "SPELLS_CHANGED", "UPDATE_MACROS"}) do
-		pcall(ns.RegisterEvent, ns, event, All)
+		ns:RegisterEvent(event, All)
 	end
 	-- costs change with level and talents
 	local function CostsChanged()
@@ -179,10 +179,10 @@ function ActionBars:OnLogin()
 		All()
 	end
 	for _, event in ipairs({"PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE"}) do
-		pcall(ns.RegisterEvent, ns, event, CostsChanged)
+		ns:RegisterEvent(event, CostsChanged)
 	end
 	-- one slot changed (0 or none: all of them)
-	pcall(ns.RegisterEvent, ns, "ACTIONBAR_SLOT_CHANGED", function(_, slot)
+	ns:RegisterEvent("ACTIONBAR_SLOT_CHANGED", function(_, slot)
 		if not settings.manaCost and not next(labels) then return end
 		if issecretvalue(slot) or type(slot) ~= "number" or slot == 0 then
 			All()

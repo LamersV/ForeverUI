@@ -48,6 +48,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Safe = F.SkinKit.Safe -- (hooks on hot paths)
 local Kit = F.SkinKit
 
 F.AddStrings({
@@ -244,7 +245,7 @@ local function DressDuration(button)
 			text:Hide()
 		end
 	end)
-	if type(button.UpdateDuration) == "function" then hooksecurefunc(button, "UpdateDuration", ShortDuration) end
+	if type(button.UpdateDuration) == "function" then hooksecurefunc(button, "UpdateDuration", Safe(ShortDuration)) end
 end
 
 local function Dress(button)
@@ -271,8 +272,8 @@ local function Dress(button)
 
 	dressed[button] = {fill = fill, rim = rim}
 	PaintRim(button)
-	if type(button.Update) == "function" then hooksecurefunc(button, "Update", PaintRim) end
-	if type(button.UpdateAuraType) == "function" then hooksecurefunc(button, "UpdateAuraType", PaintRim) end
+	if type(button.Update) == "function" then hooksecurefunc(button, "Update", Safe(PaintRim)) end
+	if type(button.UpdateAuraType) == "function" then hooksecurefunc(button, "UpdateAuraType", Safe(PaintRim)) end
 end
 
 -- after TryEditModeUpdateAuraButtons(self): the samples' duration font again
@@ -315,7 +316,7 @@ local function DressArrow(button)
 	highlight:SetPoint("CENTER")
 	arrows[button] = {normal = normal, highlight = highlight}
 	AfterOrientation(button)
-	if type(button.UpdateOrientation) == "function" then hooksecurefunc(button, "UpdateOrientation", AfterOrientation) end
+	if type(button.UpdateOrientation) == "function" then hooksecurefunc(button, "UpdateOrientation", Safe(AfterOrientation)) end
 end
 
 
@@ -325,7 +326,7 @@ local function DressFrame(frame)
 	if type(frame) ~= "table" or type(frame.auraFrames) ~= "table" then return end
 	for _, button in ipairs(frame.auraFrames) do F.Call(Dress, button) end
 	if type(frame.TryEditModeUpdateAuraButtons) == "function" then
-		hooksecurefunc(frame, "TryEditModeUpdateAuraButtons", AfterEditMode)
+		hooksecurefunc(frame, "TryEditModeUpdateAuraButtons", Safe(AfterEditMode))
 	end
 end
 

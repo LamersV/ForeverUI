@@ -465,7 +465,9 @@ end
 local ping
 
 local function ShowPing(unit, x, y)
-	if not unit or UnitIsUnit(unit, "player") then return end
+	if not unit or issecret(unit) or issecret(x) or issecret(y) then return end
+	local mine = UnitIsUnit(unit, "player")
+	if issecret(mine) or mine then return end
 	local name = UnitName(unit)
 	if not name or issecret(name) then return end
 	local _, class = UnitClass(unit)
@@ -501,6 +503,6 @@ function S.SetupPing()
 		if Minimap.GetPingPosition then
 			x, y = Minimap:GetPingPosition()
 		end
-		pcall(ShowPing, unit, x, y) -- unit data can be secret
+		F.Call(ShowPing, unit, x, y) -- (secret unit data is checked in it)
 	end)
 end

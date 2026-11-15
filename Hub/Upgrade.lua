@@ -366,7 +366,7 @@ function Upgrade:OnLogin()
 		end
 	end
 	for _, event in ipairs({"CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_LEVEL_UP"}) do
-		pcall(ns.RegisterEvent, ns, event, Talents)
+		ns:RegisterEvent(event, Talents)
 	end
 	C_Timer.After(3, Talents) -- talents may not be known yet right at login
 end

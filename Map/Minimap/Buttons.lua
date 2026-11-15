@@ -391,7 +391,7 @@ local function DressMailIcon()
 end
 
 function S.PlaceCorners()
-	if not mailIcon then pcall(DressMailIcon) end
+	if not mailIcon then F.Call(DressMailIcon) end
 	local iconScale = IconScale()
 	slotSize = SLOT * iconScale * BoxToMap()
 	-- tracking in the top left corner; mail and the like just under it

@@ -241,6 +241,6 @@ function ChatBar:OnLogin()
 	end
 	for _, event in ipairs({"PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE",
 		"CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE", "ZONE_CHANGED_NEW_AREA", "UPDATE_CHAT_COLOR"}) do
-		pcall(ns.RegisterEvent, ns, event, Update)
+		ns:RegisterEvent(event, Update)
 	end
 end

@@ -221,7 +221,7 @@ function BagExtras:OnLogin()
 	-- the windows that turn a use into something else (Busy)
 	for _, event in ipairs({"MERCHANT_SHOW", "MERCHANT_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
 		"MAIL_SHOW", "MAIL_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED"}) do
-		pcall(ns.RegisterEvent, ns, event, Later)
+		ns:RegisterEvent(event, Later)
 	end
 	-- the equipped ammo can change without a bag update; only the player's own inventory
 	local inventory = CreateFrame("Frame")

@@ -52,6 +52,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Safe = F.SkinKit.Safe -- (hooks on hot paths)
 local Kit = F.SkinKit
 
 F.AddStrings({
@@ -270,11 +271,11 @@ local function HookBar(cover, bar)
 	local function OnValue()
 		if cover.bar == bar then SizeFill(cover) end
 	end
-	hooksecurefunc(statusBar, "SetValue", OnValue)
-	hooksecurefunc(statusBar, "SetMinMaxValues", OnValue)
+	hooksecurefunc(statusBar, "SetValue", Safe(OnValue))
+	hooksecurefunc(statusBar, "SetMinMaxValues", Safe(OnValue))
 	if type(statusBar.SetBarTexture) == "function" then
 		hooksecurefunc(statusBar, "SetBarTexture", function()
-			if cover.bar == bar then Refresh(cover) end
+			if cover.bar == bar then F.Call(Refresh, cover) end
 		end)
 	end
 	local text = bar.OverlayFrame and bar.OverlayFrame.Text
@@ -283,21 +284,21 @@ local function HookBar(cover, bar)
 		local function OnText()
 			if cover.bar == bar then SyncText(cover) end
 		end
-		hooksecurefunc(text, "SetText", OnText)
-		hooksecurefunc(text, "Show", OnText)
-		hooksecurefunc(text, "Hide", OnText)
+		hooksecurefunc(text, "SetText", Safe(OnText))
+		hooksecurefunc(text, "Show", Safe(OnText))
+		hooksecurefunc(text, "Hide", Safe(OnText))
 	end
 	-- the bar shown (SetShownBar: Hide / Show) and the rested band shown or not
 	local function Again() Refresh(cover) end
 	if type(bar.Show) == "function" then
-		hooksecurefunc(bar, "Show", Again)
-		hooksecurefunc(bar, "Hide", Again)
+		hooksecurefunc(bar, "Show", Safe(Again))
+		hooksecurefunc(bar, "Hide", Safe(Again))
 	end
 	local band = bar.ExhaustionLevelFillBar
 	if type(band) == "table" and type(band.Show) == "function" then
-		hooksecurefunc(band, "Show", Again)
-		hooksecurefunc(band, "Hide", Again)
-		if type(band.SetShown) == "function" then hooksecurefunc(band, "SetShown", Again) end
+		hooksecurefunc(band, "Show", Safe(Again))
+		hooksecurefunc(band, "Hide", Safe(Again))
+		if type(band.SetShown) == "function" then hooksecurefunc(band, "SetShown", Safe(Again)) end
 	end
 	-- the game's art out of sight past our rounded corners (no code sets this alpha)
 	if statusBar.Background then statusBar.Background:SetAlpha(0) end

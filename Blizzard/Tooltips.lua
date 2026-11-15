@@ -144,7 +144,7 @@ end
 
 local function OnUnit(tooltip, data)
 	if not db.tooltipClass or not boxes[tooltip] then return end
-	pcall(PaintName, tooltip, data) -- a secret value raises when used; the name then keeps its colour
+	F.Call(PaintName, tooltip, data) -- (every value it uses is checked for secrets first)
 end
 
 

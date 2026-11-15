@@ -340,9 +340,9 @@ function Prof:OnLogin()
 		Prof:Schedule("scan", 0.3, function() Prof:Scan() end)
 	end
 	for _, event in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED"}) do
-		pcall(ns.RegisterEvent, ns, event, Rescan)
+		ns:RegisterEvent(event, Rescan)
 	end
-	pcall(ns.RegisterEvent, ns, "TRADE_SKILL_CLOSE", function()
+	ns:RegisterEvent("TRADE_SKILL_CLOSE", function()
 		wipe(Prof.live)
 		Prof:Fire("Closed")
 	end)

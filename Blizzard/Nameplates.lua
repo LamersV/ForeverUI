@@ -75,6 +75,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Safe = F.SkinKit.Safe -- (hooks on hot paths)
 
 F.AddStrings({
 	OPT_SKIN_NAMEPLATES = "Nameplates in ForeverUI's look",
@@ -284,9 +285,9 @@ local function DressCast(bar)
 	StyleCast(bar)
 	PaintCast(bar)
 	SyncCastSpark(bar)
-	hooksecurefunc(bar, "UpdateBarFillTexture", PaintCast)
-	if type(bar.ShowSpark) == "function" then hooksecurefunc(bar, "ShowSpark", SyncCastSpark) end
-	if type(bar.HideSpark) == "function" then hooksecurefunc(bar, "HideSpark", SyncCastSpark) end
+	hooksecurefunc(bar, "UpdateBarFillTexture", Safe(PaintCast))
+	if type(bar.ShowSpark) == "function" then hooksecurefunc(bar, "ShowSpark", Safe(SyncCastSpark)) end
+	if type(bar.HideSpark) == "function" then hooksecurefunc(bar, "HideSpark", Safe(SyncCastSpark)) end
 end
 
 
@@ -331,7 +332,7 @@ local function DressAura(item, aurasFrame)
 		local r, g, b = look.TypeRGB(nil)
 		rim:SetVertexColor(r, g, b, look.DEBUFF_ALPHA)
 	end
-	if type(item.SetAura) == "function" then hooksecurefunc(item, "SetAura", PaintAura) end
+	if type(item.SetAura) == "function" then hooksecurefunc(item, "SetAura", Safe(PaintAura)) end
 end
 
 -- after aurasFrame:RefreshList(listFrame, auraList): the pool's new items
@@ -495,7 +496,7 @@ local function Paint(frame)
 	local name = size and size + NAME_BONUS + TEXT_DELTA
 	size = size and size + TEXT_DELTA
 	Font(frame.name, name)
-	pcall(LiftName, frame) -- (never stops the rest of the paint)
+	F.Call(LiftName, frame) -- (never stops the rest of the paint; a bug of ours is reported)
 	Font(healthBar.Text, size)
 	Font(healthBar.LeftText, size)
 	Font(healthBar.RightText, size)
@@ -564,15 +565,15 @@ local function Dress(frame)
 	PaintState(frame)
 	RecolorHealth(frame)
 	RecolorName(frame)
-	hooksecurefunc(frame, "UpdateAnchors", Paint)
-	if type(frame.UpdateIsTarget) == "function" then hooksecurefunc(frame, "UpdateIsTarget", PaintState) end
-	if type(frame.UpdateIsFocus) == "function" then hooksecurefunc(frame, "UpdateIsFocus", PaintState) end
+	hooksecurefunc(frame, "UpdateAnchors", Safe(Paint))
+	if type(frame.UpdateIsTarget) == "function" then hooksecurefunc(frame, "UpdateIsTarget", Safe(PaintState)) end
+	if type(frame.UpdateIsFocus) == "function" then hooksecurefunc(frame, "UpdateIsFocus", Safe(PaintState)) end
 	if type(healthBar.UpdateTextStringWithValues) == "function" then
-		hooksecurefunc(healthBar, "UpdateTextStringWithValues", MirrorValue)
+		hooksecurefunc(healthBar, "UpdateTextStringWithValues", Safe(MirrorValue))
 	end
 	local aurasFrame = frame.AurasFrame
 	if Usable(aurasFrame) and type(aurasFrame.RefreshList) == "function" then
-		hooksecurefunc(aurasFrame, "RefreshList", DressAuras)
+		hooksecurefunc(aurasFrame, "RefreshList", Safe(DressAuras))
 		DressAuras(aurasFrame)
 	end
 end
@@ -624,15 +625,15 @@ end
 local function Hook()
 	local driver = _G.NamePlateDriverFrame
 	if not (Usable(driver) and type(driver.OnNamePlateAdded) == "function") then return end
-	hooksecurefunc(driver, "OnNamePlateAdded", OnAdded)
+	hooksecurefunc(driver, "OnNamePlateAdded", Safe(OnAdded))
 	if type(_G.CompactUnitFrame_UpdateHealthColor) == "function" then
-		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", RecolorHealth)
+		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", Safe(RecolorHealth))
 	end
 	if type(_G.CompactUnitFrame_UpdateName) == "function" then
-		hooksecurefunc("CompactUnitFrame_UpdateName", RecolorName)
+		hooksecurefunc("CompactUnitFrame_UpdateName", Safe(RecolorName))
 	end
 	if type(_G.CompactUnitFrame_UpdatePlayerLevelDiff) == "function" then
-		hooksecurefunc("CompactUnitFrame_UpdatePlayerLevelDiff", MirrorLevel)
+		hooksecurefunc("CompactUnitFrame_UpdatePlayerLevelDiff", Safe(MirrorLevel))
 	end
 	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
 	local events = CreateFrame("Frame")

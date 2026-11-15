@@ -302,7 +302,7 @@ end
 function Disenchant:OnLogin()
 	-- a new rank or learning Enchanting changes what can be disenchanted
 	for _, event in ipairs({"SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_TAB", "SPELLS_CHANGED"}) do
-		pcall(ns.RegisterEvent, ns, event, function() skillCache = nil end)
+		ns:RegisterEvent(event, function() skillCache = nil end)
 	end
 	-- cache the material names so the first tooltip already shows them
 	for _, id in pairs(M) do
