@@ -45,6 +45,25 @@ for _, spec in ipairs(SPECS) do
 	T.font[key] = font
 end
 
+-- Small numbers over an icon (stack counts, key bindings, item levels, costs): the game's own
+-- recipe for them (ARIALN with a thin outline, as NumberFontNormal), at a whole size no smaller
+-- than T.ICON_TEXT_MIN, no shadow under the outline (the two edges together read as a smear)
+-- and on the pixel grid (a text between two pixels is drawn blurred).
+T.ICON_TEXT_MIN = 11
+function T.IconText(text, size, flags)
+	if not (text and text.SetFont) then return end
+	size = math.floor((tonumber(size) or 12) + 0.5)
+	if size < T.ICON_TEXT_MIN then size = T.ICON_TEXT_MIN end
+	text:SetFont(numbers, size, flags or "OUTLINE")
+	text:SetShadowOffset(0, 0)
+	text:SetShadowColor(0, 0, 0, 0)
+	if text.SetSnapToPixelGrid then
+		text:SetSnapToPixelGrid(true)
+		if text.SetTexelSnappingBias then text:SetTexelSnappingBias(0) end
+	end
+	return text
+end
+
 -- A font string in a theme font: T.Text(parent, "Body", layer).
 function T.Text(parent, key, layer)
 	local text = parent:CreateFontString(nil, layer or "OVERLAY")

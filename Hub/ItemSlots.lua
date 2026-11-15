@@ -16,8 +16,7 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 local SKIP = {[0] = true, [4] = true, [19] = true}
 
 -- the game's number font (ARIALN on Latin clients), small: a slot is 37 across
-local NUMBER_FONT = (_G.NumberFontNormal and _G.NumberFontNormal:GetFont()) or "Fonts\\ARIALN.TTF"
-local LEVEL_SIZE = 11
+local LEVEL_SIZE = 12
 
 local settings
 local labels = {} -- slot button -> {Level}
@@ -29,7 +28,7 @@ local function Labels(button)
 		-- the top right corner, small and outlined: the bottom holds the durability
 		-- (Durability.lua); both stay inside the icon, clear of each other
 		label.Level = button:CreateFontString(nil, "OVERLAY")
-		label.Level:SetFont(NUMBER_FONT, LEVEL_SIZE, "OUTLINE")
+		F.Theme.IconText(label.Level, LEVEL_SIZE)
 		label.Level:SetJustifyH("RIGHT")
 		label.Level:SetPoint("TOPRIGHT", -1, -2)
 		labels[button] = label

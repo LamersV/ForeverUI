@@ -94,6 +94,7 @@ local function UpdateButton(button, slot)
 	if cost then
 		if not label then
 			label = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+			F.Theme.IconText(label, 12)
 			label:SetPoint("TOPLEFT", 2, -2)
 			label:SetTextColor(0.35, 0.65, 1)
 			labels[button] = label

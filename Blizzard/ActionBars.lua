@@ -98,7 +98,6 @@ local ICON_INSET = 3 -- when the cooldown's inset cannot be read
 -- on each side (the cooldown then ends just inside our rim).
 local SMALL_ICON, SMALL_GROW = 40, 2
 local CROP = 0.08 -- of the icon's width, on each side (the totem bar's list icons)
-local NUMBER_FONT = T.font.Number:GetFont()
 local IsSecret = F.IsSecret or function() return false end
 -- the rim of an action button: the gold rim at RIM_ALPHA (clearly visible whatever the box's
 -- buttonAlpha), an empty slot's at EMPTY_RIM_ALPHA
@@ -265,12 +264,12 @@ local function TintGlows(button)
 	end
 end
 
--- A text in the number font, at the game's size, outlined (it sits on the icon).
+-- A text on the icon at the game's size (T.IconText: outlined, sharp, 11 at least).
 local function NumberFont(text, token)
 	if not text or not text.GetFont then return end
 	local _, size = text:GetFont()
 	if type(size) ~= "number" or size <= 0 then return end
-	text:SetFont(NUMBER_FONT, size, "OUTLINE")
+	T.IconText(text, size)
 	text:SetTextColor(T.RGBA(token))
 	return text
 end

@@ -37,12 +37,23 @@ Item.size = 37
 -- number font with an outline, readable on any icon.
 local overlayFont = CreateFont("ForeverUIFontItemOverlay")
 do
-	local path, size = T.font.Number:GetFont()
-	overlayFont:SetFont(path, size, "OUTLINE")
+	local path = T.font.Number:GetFont()
+	overlayFont:SetFont(path, 12, "OUTLINE")
 	overlayFont:SetTextColor(T.RGBA("text"))
-	overlayFont:SetShadowColor(T.RGBA("shadow", 0))
+	overlayFont:SetShadowColor(0, 0, 0, 0)
+	overlayFont:SetShadowOffset(0, 0)
 end
 Item.overlayFont = overlayFont
+local COUNT_SIZE = 13 -- the stack count (bottom right)
+
+-- an overlay text on the pixel grid (between two pixels it is drawn blurred)
+local function Snap(text)
+	if text.SetSnapToPixelGrid then
+		text:SetSnapToPixelGrid(true)
+		if text.SetTexelSnappingBias then text:SetTexelSnappingBias(0) end
+	end
+	return text
+end
 
 
 --[[ Slot background ]]--
@@ -190,17 +201,17 @@ local function AddMarkers(button)
 	markers.pulse = pulse
 
 	-- item level (top right) and "BoE" (bottom left)
-	markers.level = button:CreateFontString(nil, "OVERLAY")
+	markers.level = Snap(button:CreateFontString(nil, "OVERLAY"))
 	markers.level:SetFontObject(overlayFont)
 	markers.level:SetPoint("TOPRIGHT", -2, -2)
-	markers.boe = button:CreateFontString(nil, "OVERLAY")
+	markers.boe = Snap(button:CreateFontString(nil, "OVERLAY"))
 	markers.boe:SetFontObject(overlayFont)
 	markers.boe:SetPoint("BOTTOMLEFT", 2, 2)
 	markers.boe:SetText(ns.L.BOE)
 	markers.boe:SetTextColor(T.RGBA("text"))
 
 	-- upgrade over the equipped item (bottom right: gear never stacks, so no count there)
-	markers.upgrade = button:CreateFontString(nil, "OVERLAY")
+	markers.upgrade = Snap(button:CreateFontString(nil, "OVERLAY"))
 	markers.upgrade:SetFontObject(overlayFont)
 	markers.upgrade:SetPoint("BOTTOMRIGHT", -1, 2)
 
@@ -420,6 +431,7 @@ local function CreateLive()
 	end
 	AddBackground(button)
 	AddMarkers(button)
+	T.IconText(button.Count or _G[name .. "Count"], COUNT_SIZE)
 	button:HookScript("OnClick", LiveOnClick)
 	button:HookScript("OnLeave", LiveOnLeave) -- OnEnter is swapped for bank/keyring slots, OnLeave never is
 	ours[button] = true
