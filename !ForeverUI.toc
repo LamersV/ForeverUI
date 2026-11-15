@@ -16,6 +16,7 @@
 
 # Core: namespace, events, timers, commands, saved data and the migration from the old addons
 Core\Core.lua
+Core\Errors.lua
 Core\Locale.lua
 Core\Data.lua
 Core\Character.lua

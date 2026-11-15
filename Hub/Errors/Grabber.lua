@@ -1,7 +1,8 @@
 --[[
 	Errors - capture
-	Installed as early as possible (this file runs before almost every other addon)
-	so load-time errors of other addons are caught too.
+	Core/Errors.lua catches errors from the start of ForeverUI's load; this handler takes over
+	when this file loads and stores those first (with the stack and locals read then), so
+	load-time errors of ForeverUI's own files and of other addons are caught too.
 --]]
 
 local _, F = ...
@@ -101,7 +102,8 @@ local function IgnoreKey(message)
 	return (message:gsub("(%a+: )%x%x%x%x%x%x%x%x+", "%1?"))
 end
 
-local function Grab(message, simple)
+-- captured: an error Core/Errors.lua caught before this file loaded ({stack, locals})
+local function Grab(message, simple, captured)
 	if issecretvalue(message) then
 		message = "<error message is a secret value>"
 	else
@@ -133,20 +135,22 @@ local function Grab(message, simple)
 		return
 	end
 
-	-- new errors read the stack and locals (costly): limited
-	tokens = min(RATE, tokens + (now - lastGrab) * RATE)
-	lastGrab = now
-	if tokens < 1 then
-		if not throttled then
-			throttled = true
-			print(ns.color .. ns.name .. "|r:", L.ERRORS_THROTTLED)
+	-- new errors read the stack and locals (costly): limited (the early ones were read already)
+	if not captured then
+		tokens = min(RATE, tokens + (now - lastGrab) * RATE)
+		lastGrab = now
+		if tokens < 1 then
+			if not throttled then
+				throttled = true
+				print(ns.color .. ns.name .. "|r:", L.ERRORS_THROTTLED)
+			end
+			throttledAt = now
+			return
 		end
-		throttledAt = now
-		return
-	end
-	tokens = tokens - 1
-	if throttled and now - throttledAt > 5 then
-		throttled = false -- told once per flood
+		tokens = tokens - 1
+		if throttled and now - throttledAt > 5 then
+			throttled = false -- told once per flood
+		end
 	end
 
 	if err then
@@ -160,7 +164,9 @@ local function Grab(message, simple)
 	err.stack, err.locals = nil, nil
 	Store(err) -- store first, in case inspecting the stack fails
 
-	if not simple then
+	if captured then
+		err.stack, err.locals = captured.stack, captured.locals
+	elseif not simple then
 		local stack, level = GetStack()
 		err.stack = stack
 		err.locals = GetLocals(level)
@@ -175,10 +181,16 @@ end
 
 -- Respect a BugGrabber that already took over; the module stays off in that case.
 if not BugGrabber then
-	previousHandler = geterrorhandler()
+	local early = F.earlyErrors
+	-- (the handler before Core/Errors.lua's: the one to give back)
+	previousHandler = early and early.previous or geterrorhandler()
 	realSetErrorHandler(Handler)
 	seterrorhandler = function() end -- keep other addons from stealing the handler
 	installed = true
+	if early then
+		F.earlyErrors = nil
+		for _, caught in ipairs(early.list) do Grab(caught.message, false, caught) end
+	end
 end
 
 local function Uninstall()
