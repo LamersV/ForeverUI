@@ -131,10 +131,11 @@ local function IsFrame(frame)
 		and not (frame.IsForbidden and frame:IsForbidden())
 end
 
--- A theme texture on a frame, nine-sliced, outset (default OUTSET) past its edges (as
--- Theme/Skin.lua's boxes, without writing fields on the frame).
-local function SlicedTexture(button, file, layer, sublevel, outset)
+-- A theme texture on a frame, nine-sliced, outset (default OUTSET) past the edges of around
+-- (default: the frame itself) (as Theme/Skin.lua's boxes, without writing fields on the frame).
+local function SlicedTexture(button, file, layer, sublevel, outset, around)
 	outset = outset or OUTSET
+	around = around or button
 	local texture = button:CreateTexture(nil, layer, nil, sublevel)
 	texture:SetTexture(T.Texture(file))
 	if texture.SetTextureSliceMargins then
@@ -145,8 +146,8 @@ local function SlicedTexture(button, file, layer, sublevel, outset)
 	elseif file == "fill" then
 		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
 	end
-	texture:SetPoint("TOPLEFT", button, "TOPLEFT", -outset, outset)
-	texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", outset, -outset)
+	texture:SetPoint("TOPLEFT", around, "TOPLEFT", -outset, outset)
+	texture:SetPoint("BOTTOMRIGHT", around, "BOTTOMRIGHT", outset, -outset)
 	-- (our own texture: kept out of a layout frame's size, as SpellFlyout's ResizeLayoutFrame
 	-- counts its regions, SharedXML/LayoutFrame.lua)
 	texture.ignoreInLayout = true
@@ -341,11 +342,14 @@ local function Dress(button)
 	local icon = button.icon
 	if type(icon) ~= "table" or type(icon.SetTexCoord) ~= "function" then return end
 
-	-- our box: the fill under the icon (BACKGROUND, below its sublevel 0), the rim around it
-	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8)
+	-- our box: the fill under the icon (BACKGROUND, below its sublevel 0), the rim around it.
+	-- Around the ICON, not the button: on the totem, pet, stance and possess buttons the icon
+	-- (and the cooldown swipe drawn over it) is inset in a larger button, and a box around the
+	-- button looked bigger than the bar and its cooldown (on the 12-button bars both are the same)
+	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, nil, icon)
 	fill:SetVertexColor(T.RGBA("control", fillAlpha))
 	fills[fill] = true
-	local rim = SlicedTexture(button, "rim", "BORDER", -8)
+	local rim = SlicedTexture(button, "rim", "BORDER", -8, nil, icon)
 
 	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
 	HideArt(button)
