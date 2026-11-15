@@ -237,8 +237,9 @@ end
 
 -- the regions held while on (the backpack's icon, its free slots, the arrow) and while folded
 -- (the game's key ring, the bag slots)
+-- (the game's key ring too: its alpha did not hold either; ours stands in for it)
 local SLOT_NAMES = {"CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
-	"CharacterReagentBag0Slot"}
+	"CharacterReagentBag0Slot", "KeyRingButton"}
 
 local hiddenSlots = setmetatable({}, {__mode = "k"}) -- the slots we hid (shown again by us only)
 
