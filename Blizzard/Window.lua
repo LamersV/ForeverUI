@@ -1118,9 +1118,10 @@ end
 -- piece only when it is the box's own, a template's global name being shared by two boxes):
 -- that art faded (no middle found: every BACKGROUND texture of the box, where the input
 -- templates keep their frame art; their coin icons are in ARTWORK / OVERLAY), our input box from
--- the left piece's corner to the right one's. Without left and right pieces the box stays the
--- game's. parts[box] = the fill.
-function Kit.InputBox(box)
+-- the left piece's corner to the right one's (height: that high instead, centred on the pieces,
+-- lift px up: a tall template's text sits over its middle). Without left and right pieces the
+-- box stays the game's. parts[box] = the fill.
+function Kit.InputBox(box, height, lift)
 	if not IsFrame(box) or parts[box] then return end
 	local name = box.GetName and box:GetName()
 	local function Piece(key)
@@ -1143,8 +1144,14 @@ function Kit.InputBox(box)
 		end
 	end
 	local fill = Sliced(box, "fill", "BACKGROUND", -8, "control")
-	fill:SetPoint("TOPLEFT", left, "TOPLEFT")
-	fill:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT")
+	if height then
+		fill:SetPoint("LEFT", left, "LEFT", 0, lift or 0)
+		fill:SetPoint("RIGHT", right, "RIGHT", 0, lift or 0)
+		fill:SetHeight(height)
+	else
+		fill:SetPoint("TOPLEFT", left, "TOPLEFT")
+		fill:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT")
+	end
 	Sliced(box, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
 	parts[box] = fill
 	return fill

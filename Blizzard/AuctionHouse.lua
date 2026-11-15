@@ -100,7 +100,13 @@ local TITLE_H = 22 -- the title bar (the search bar starts 29 down)
 local ROW_GAP = 1 -- a row's box: 1 in from its top and bottom (2 px between two boxes)
 local SQUARE = 24 -- our box on the square icon buttons (32 x 32)
 local ARROW = 10 -- our chevron as a header's sort arrow
-local TAB_H, TAB_IN = 24, 4 -- the Auctions tab's own tabs: our box's height, in from the tab's sides
+-- the Auctions tab's own tabs: our box TAB_PAD above and below the tab's text (the game moves the
+-- text between the selected and the other state: the box goes with it), TAB_IN in from the sides
+local TAB_PAD, TAB_IN = 6, 4
+-- the large inputs (LargeInputBoxTemplate, 33 high, the text 5 px over the bottom inset): our box
+-- INPUT_H high, INPUT_LIFT up, so it lines up with the 22-high buttons beside it (Max: +2)
+local INPUT_H, INPUT_LIFT = 22, 2
+local CHECK_MARK = 12 -- our check mark in the buyout check box
 -- a category's box in from the button's left edge, by the game's kind of row
 local INDENT = {category = 0, subCategory = 10, subSubCategory = 20}
 -- the tabs' icons in their order (Buy, Sell, Auctions; temp/prompts/icons/54-auction-icons.md)
@@ -144,8 +150,25 @@ end
 -- A MoneyInputFrameTemplate (BidAmount) or LargeMoneyInputFrameTemplate: each coin's box ours.
 local function DressMoneyInput(frame)
 	if not IsFrame(frame) then return end
-	for _, key in ipairs({"gold", "silver", "copper", "GoldBox", "SilverBox", "CopperBox"}) do
-		F.Call(Kit.InputBox, frame[key])
+	for _, key in ipairs({"gold", "silver", "copper"}) do F.Call(Kit.InputBox, frame[key]) end
+	for _, key in ipairs({"GoldBox", "SilverBox", "CopperBox"}) do
+		F.Call(Kit.InputBox, frame[key], INPUT_H, INPUT_LIFT)
+	end
+end
+
+-- A check box: our box (Kit.Check), its check mark (a file art, yellow, twice the box) our check in
+-- the accent, centred.
+local function DressCheck(button)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.Check(button)
+	for _, mark in ipairs({button:GetCheckedTexture(), button:GetDisabledCheckedTexture()}) do
+		if IsFrame(mark) then
+			mark:SetTexture(T.Texture("check"))
+			mark:ClearAllPoints()
+			mark:SetPoint("CENTER")
+			mark:SetSize(CHECK_MARK, CHECK_MARK)
+			mark:SetVertexColor(T.RGBA("accent"))
+		end
 	end
 end
 
@@ -368,7 +391,7 @@ end
 -- A quantity input (AuctionHouseAlignedQuantityInputFrameTemplate): its box and Max button.
 local function DressQuantity(frame)
 	if not IsFrame(frame) then return end
-	F.Call(Kit.InputBox, frame.InputBox)
+	F.Call(Kit.InputBox, frame.InputBox, INPUT_H, INPUT_LIFT)
 	F.Call(Kit.PanelButton, frame.MaxButton)
 end
 
@@ -387,7 +410,7 @@ local function DressSellFrame(frame)
 	end
 	if IsFrame(frame.Duration) then F.Call(Kit.Dropdown, frame.Duration.Dropdown) end
 	F.Call(Kit.PanelButton, frame.PostButton)
-	F.Call(Kit.Check, frame.BuyoutModeCheckButton)
+	F.Call(DressCheck, frame.BuyoutModeCheckButton)
 end
 
 local function DressBuyFrames()
@@ -431,9 +454,20 @@ local function DressTopTab(tab)
 	if not IsFrame(tab) or parts[tab] then return end
 	FadeRegions(tab) -- the tab art (shown and hidden with the selection), its highlight
 	local fill = Sliced(tab, "fill", "BACKGROUND", -8, "raised")
-	fill:SetPoint("LEFT", tab, "LEFT", TAB_IN, 0)
-	fill:SetPoint("RIGHT", tab, "RIGHT", -TAB_IN, 0)
-	fill:SetHeight(TAB_H)
+	local text = tab.Text or tab:GetFontString()
+	if IsFrame(text) then
+		-- (centred on the text, which the game moves up and down with the state: the box goes
+		-- with it; as wide as the tab, again when the game resizes it)
+		fill:SetPoint("TOP", text, "TOP", 0, TAB_PAD)
+		fill:SetPoint("BOTTOM", text, "BOTTOM", 0, -TAB_PAD)
+		local function Width() fill:SetWidth(math.max(1, (tab:GetWidth() or 0) - 2 * TAB_IN)) end
+		Width()
+		tab:HookScript("OnSizeChanged", Width)
+	else
+		fill:SetPoint("LEFT", tab, "LEFT", TAB_IN, 0)
+		fill:SetPoint("RIGHT", tab, "RIGHT", -TAB_IN, 0)
+		fill:SetHeight(2 * TAB_PAD + 12)
+	end
 	local rim = Sliced(tab, "rim", "BORDER", -8, "rimSoft")
 	rim:SetAllPoints(fill)
 	Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
