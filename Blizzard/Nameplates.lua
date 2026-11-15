@@ -1,12 +1,16 @@
 --[[
 	ForeverUI - Nameplates: the game's nameplates in ForeverUI's look (see Blizzard/Core.lua for the rules)
 
-	Each plate's health bar sits in our dark rounded box with the thin soft rim (the accent rim
-	on the target, gold on the focus) and gets a flat fill; the colour of the fill stays the
-	game's (reaction, class, tapped, threat). The name and the health text are in the theme's
-	main font with a full shadow (as on our unit frames), the level in a small matching box
-	(its difficulty colour is the game's, written into the text), and the cast bar in the look
-	of Blizzard/CastBars.lua. Raid marks, threat glow and flash, auras and widgets stay the game's.
+	Each plate's health bar sits in our dark rounded box with the thin soft rim and gets a flat
+	fill. The rim tells the threat the way the game does (red: it attacks you; orange / yellow:
+	high threat, or it fights someone of your group; soft gold: no threat); with no threat the
+	target's rim is white and the focus' gold, and the target always has a soft white halo.
+	The fill of an NPC is recoloured in our unit frames' palette (hostile / neutral / friendly,
+	grey when tapped); players keep the game's (class) colours, threat-coloured bars the game's.
+	The name, the health texts, the level and the cast texts are in the game's nameplate font
+	(Friz Quadrata, outlined, slug-rendered) with a full shadow, the name larger and in a light
+	tint of its reaction. The health value is on the left of the bar, the percent (gold, as on
+	our unit frames) on the right. Raid marks, threat glow and flash, auras and widgets stay the game's.
 
 	What the game does with them (read from this client's Blizzard_NamePlates, Camelot build):
 	  * NamePlateDriverFrame (NamePlateDriverMixin) takes NAME_PLATE_UNIT_ADDED and its
@@ -14,14 +18,31 @@
 	    from a pool (NamePlateUnitFrameTemplate, or ForbiddenNamePlateUnitFrameTemplate: those
 	    are forbidden and skipped) and SetUnit runs ApplyFrameOptions -> UpdateAnchors, then
 	    OnUnitSet. Unit frames are recycled between plates: we dress a unit frame once
-	  * ApplyFrameOptions sets the font objects of name and health texts and their heights, the
-	    level and cast texts' heights; it ends with UpdateAnchors, which sets the fill texture
-	    again (healthBar.barTexture: an atlas, or UI-TargetingFrame-BarFill for the Classic
-	    style), the bar's back (bgTexture: an atlas, or the Classic Nameplate-Border) and the
-	    name's font height, and runs the cast bar's ApplyStyleAndAnchoring (Background,
-	    Spark, Border). UpdateAnchors is followed to put our fonts and fill back
-	  * the fill colour comes from CompactUnitFrame_UpdateHealthColor (SetStatusBarColor, kept);
-	    the target / focus border (healthBar.selectedBorder, PlayerLevelDiffFrame.selectedBorder)
+	  * ApplyFrameOptions sets the font objects of name and health texts (SystemFont_NamePlate or
+	    SystemFont_NamePlate_Outlined: FontFamilies with slug="true", so they stay sharp at any
+	    scale) and their heights, the level and cast texts' heights; it ends with UpdateAnchors,
+	    which sets the fill texture again (healthBar.barTexture: an atlas, or
+	    UI-TargetingFrame-BarFill for the Classic style), the bar's back (bgTexture: an atlas,
+	    or the Classic Nameplate-Border) and the name's font height, and runs the cast bar's
+	    ApplyStyleAndAnchoring (Background, Spark, Border). UpdateAnchors is followed to put our
+	    fonts and fill back
+	  * fonts: a plain SetFont(file, size) drops the slug rendering; plates are drawn scaled
+	    (distance, nameplate size), and the raster glyphs, minified, lose their thin stems
+	    ("Croco sco do R o"). So our texts keep the game's slug font object (outlined) and only
+	    get its height (SetTextHeight + SetFontHeight, as the game does) and a shadow
+	  * the health texts (TextStatusBarMixin, UpdateTextStringWithValues): with value and
+	    percent, the percent goes to healthBar.LeftText (anchored at the bar's right end) and the
+	    value to healthBar.RightText, just left of it (the mixin swaps the two keys on load). When
+	    the texts are inside the bar we fade RightText and show its text (secret-safe: GetText /
+	    SetText) in our own font string at the bar's left end; UpdateTextStringWithValues is followed
+	  * the fill colour comes from CompactUnitFrame_UpdateHealthColor (SetStatusBarColor; it
+	    compares with GetStatusBarColor, so it sets its colour again each time): followed, and an
+	    NPC's fill set again in our palette. The name's colour (SetVertexColor) comes from
+	    CompactUnitFrame_UpdateName: followed the same way
+	  * threat: the game reads UnitThreatSituation("player", unit) for enemy plates; we read the
+	    same on UNIT_THREAT_LIST_UPDATE / UNIT_TARGET of a plate unit and on the player's
+	    UNIT_THREAT_SITUATION_UPDATE / leaving combat (our own event frame)
+	  * the target / focus border (healthBar.selectedBorder, PlayerLevelDiffFrame.selectedBorder)
 	    is only shown / hidden / tinted: alpha 0 holds. UpdateIsTarget / UpdateIsFocus are
 	    followed to tint our rims (isTarget / isFocus read, never written)
 	  * the level (Camelot: PlayerLevelDiffFrame, its box an atlas, its text coloured with a
@@ -31,10 +52,11 @@
 	    state may be secret: then the fill is gold. The interrupt shield and the important /
 	    targeted-cast glows stay the game's (the shield is the only sign of a secret state)
 
-	Taint: our textures are made on the game's frames but kept in our own weak table keyed by
-	the unit frame; hooks are hooksecurefunc only; nothing of the game's is shown, hidden,
-	moved, sized or scripted. Values the game may keep secret (target state, cast state) are
-	checked with canaccessvalue before any test.
+	Taint: our textures and font strings are made on the game's frames but kept in our own weak
+	table keyed by the unit frame (and its health and cast bars); hooks are hooksecurefunc only;
+	nothing of the game's is shown, hidden, moved, sized or scripted. Values the game may keep
+	secret (target state, cast state, threat, reaction, unit flags) are checked with
+	canaccessvalue before any test.
 --]]
 
 local _, F = ...
@@ -42,17 +64,28 @@ local T = F.Theme
 
 F.AddStrings({
 	OPT_SKIN_NAMEPLATES = "Nameplates in ForeverUI's look",
-	OPT_SKIN_NAMEPLATES_TIP = "The nameplates over units in a dark rounded box with a thin rim (cyan on your target), a clean fill in the game's colours, the theme's font and a matching level box and cast bar. Which plates show and their colours stay the game's.",
+	OPT_SKIN_NAMEPLATES_TIP = "The nameplates over units in a dark rounded box whose rim shows threat (red: attacking you; orange / yellow: high threat or attacking your group), a white halo on your target, a clean fill in the colours of the unit frames, the health value and percent at the two ends of the bar, a larger name and a matching level box and cast bar. Which plates show stays the game's.",
 }, {
 	OPT_SKIN_NAMEPLATES = "Placas de nome no visual do ForeverUI",
-	OPT_SKIN_NAMEPLATES_TIP = "As placas de nome sobre as unidades numa caixa escura arredondada com filete fino (ciano no seu alvo), preenchimento limpo nas cores do jogo, a fonte do tema e caixa de nível e barra de lançamento combinando. Quais placas aparecem e suas cores continuam como no jogo.",
+	OPT_SKIN_NAMEPLATES_TIP = "As placas de nome sobre as unidades numa caixa escura arredondada cujo filete mostra a ameaça (vermelho: atacando você; laranja / amarelo: ameaça alta ou atacando seu grupo), halo branco no seu alvo, preenchimento nas cores dos quadros de unidade, vida e porcentagem nas duas pontas da barra, nome maior e caixa de nível e barra de lançamento combinando. Quais placas aparecem continua como no jogo.",
 })
 
 local OUT_X, OUT_Y = 3, 3 -- our box past a bar (the fill clears the rounded corners)
 local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
 local SPARK_WIDTH = 2
 local FLASH_ALPHA = 0.6
-local BODY_FONT = T.font.Body:GetFont()
+local FONT_OBJECT = "SystemFont_NamePlate_Outlined" -- the game's: Friz Quadrata, outlined, slug
+local BODY_FONT = T.font.Body:GetFont() -- only if that font object is missing
+local NAME_BONUS = 2 -- the name this much larger than the health texts
+local NAME_LIGHT = 0.55 -- the name's tint: its reaction colour this far toward white
+local TEXT_INSET = 4 -- our value text from the bar's left end (the game's percent: 4 from the right)
+local GLOW_SPREAD = 5
+
+-- the unit frames' colours (UnitFrames/Elements.lua)
+local HOSTILE = {0.87, 0.27, 0.27}
+local NEUTRAL = {0.93, 0.78, 0.25}
+local FRIENDLY = {0.30, 0.78, 0.30}
+local GREY = {0.5, 0.5, 0.5}
 
 local CAST_TOKENS = {
 	standard = "gold", applyingcrafting = "gold", applyingtalents = "gold",
@@ -64,7 +97,7 @@ local CAST_FX = {"Spark", "StandardGlow", "CraftGlow", "ChannelShadow", "EnergyG
 	"Flakes03", "BaseGlow", "WispGlow", "Sparkles01", "Sparkles02", "Shine", "InterruptGlow"}
 
 local Nameplates = {}
-local parts = setmetatable({}, {__mode = "k"}) -- a unit frame (or its cast bar) -> what we drew on it
+local parts = setmetatable({}, {__mode = "k"}) -- a unit frame (or its health / cast bar) -> what we drew on it
 
 
 --[[ Pieces ]]--
@@ -83,6 +116,12 @@ local function Bool(value)
 	return value and true or false
 end
 
+-- value when it can be read, else nil
+local function Readable(value)
+	if canaccessvalue and not canaccessvalue(value) then return nil end
+	return value
+end
+
 -- our box (fill and rim) over region, outset past its edges; returns the rim
 local function Box(owner, region, outX, outY, bottom)
 	local Kit = F.SkinKit
@@ -95,15 +134,23 @@ local function Box(owner, region, outX, outY, bottom)
 	return rim
 end
 
--- text in the theme's main font at size (the game's when it gives none), no outline, full shadow
+-- text in the game's nameplate font (slug, outlined) at size (the text's own when none is
+-- given), with a full shadow; a plain SetFont would drop the slug rendering (see the header)
 local function Font(text, size)
-	if not (Usable(text) and text.SetFont) then return end
+	if not (Usable(text) and text.SetFontObject) then return end
 	if type(size) ~= "number" or size <= 0 then
 		local _, own = text:GetFont()
-		size = own
+		size = Readable(own)
 	end
-	if type(size) ~= "number" or size <= 0 or not BODY_FONT then return end
-	text:SetFont(BODY_FONT, size, "")
+	if type(size) ~= "number" or size <= 0 then return end
+	if pcall(text.SetFontObject, text, FONT_OBJECT) then
+		text:SetTextHeight(size)
+		if text.SetFontHeight then text:SetFontHeight(text:GetLineHeight()) end
+	elseif BODY_FONT then
+		text:SetFont(BODY_FONT, size, "OUTLINE")
+	else
+		return
+	end
 	text:SetShadowColor(0, 0, 0, 1)
 	text:SetShadowOffset(1, -1)
 end
@@ -112,6 +159,57 @@ local function Option(key)
 	local options = _G.NamePlateSetupOptions
 	local value = type(options) == "table" and options[key]
 	return type(value) == "number" and value or nil
+end
+
+-- the health texts inside the bar (the name above it): room for the value at the left end
+local function SplitHealthText()
+	local options, constants = _G.NamePlateSetupOptions, _G.NamePlateConstants
+	local styles = type(constants) == "table" and constants.NAME_ANCHOR_STYLES
+	if type(options) ~= "table" or type(styles) ~= "table" then return false end
+	local style = options.unitNameAnchorStyle
+	if style == nil or style == styles.InsideHealthBar then return false end
+	return style == styles.CenteredAboveHealthBar or options.healthTextInsideBarWhenNameAboveHealthBar == true
+end
+
+
+--[[ Unit readers (secret-safe) ]]--
+
+local function OnThreatList(unit)
+	return Readable(UnitThreatSituation("player", unit)) ~= nil
+end
+
+-- an NPC's colour in our palette, or nil to keep the game's (players, dead, unreadable)
+local function ReactionColor(unit)
+	if Bool(UnitIsPlayer(unit)) or Bool(UnitIsDead(unit)) then return end
+	local treatAsPlayer = _G.UnitTreatAsPlayerForDisplay
+	if treatAsPlayer and Bool(treatAsPlayer(unit)) then return end
+	if Bool(UnitIsTapDenied(unit)) then return GREY end
+	local reaction = Readable(UnitReaction(unit, "player"))
+	if type(reaction) ~= "number" then return end
+	if reaction <= 3 then return HOSTILE end
+	if reaction == 4 then
+		-- the game's considerSelectionInCombatAsHostile: a neutral one fighting you is hostile
+		return OnThreatList(unit) and HOSTILE or NEUTRAL
+	end
+	return FRIENDLY
+end
+
+-- the rim's threat colour (r, g, b), or nothing when there is no threat to show
+local function ThreatColor(unit)
+	local status = Readable(UnitThreatSituation("player", unit))
+	if type(status) == "number" and status > 0 and GetThreatStatusColor then
+		return GetThreatStatusColor(status)
+	end
+	-- not on you: does it fight someone of your group?
+	if not IsInGroup() or not Bool(UnitAffectingCombat(unit)) then return end
+	local target = unit .. "target"
+	if Bool(UnitIsUnit(target, "player")) then return end
+	if Bool(UnitInParty(target)) or Readable(UnitInRaid(target)) then return T.RGBA("warning") end
+end
+
+local function FrameUnit(frame)
+	local unit = Readable(frame.unit)
+	return type(unit) == "string" and unit or nil
 end
 
 
@@ -184,16 +282,69 @@ end
 
 --[[ A plate's unit frame ]]--
 
--- after frame:UpdateIsTarget() / UpdateIsFocus(): the rims in the accent (target) or gold (focus)
+-- the rims: threat first; else white on the target, gold on the focus, soft gold; the halo on the target
 local function PaintState(frame)
 	local refs = parts[frame]
 	if not refs then return end
-	local token = Bool(frame.isTarget) and "accent" or Bool(frame.isFocus) and "gold" or "rimSoft"
-	if refs.token == token then return end
-	refs.token = token
-	local r, g, b, a = T.RGBA(token)
+	local isTarget = Bool(frame.isTarget)
+	local unit = FrameUnit(frame)
+	local r, g, b, a
+	if unit then r, g, b = ThreatColor(unit) end
+	if r then
+		a = 1
+	elseif isTarget then
+		r, g, b, a = T.RGBA("text", 0.9)
+	elseif Bool(frame.isFocus) then
+		r, g, b, a = T.RGBA("gold")
+	else
+		r, g, b, a = T.RGBA("rimSoft")
+	end
 	refs.rim:SetVertexColor(r, g, b, a)
 	if refs.levelRim then refs.levelRim:SetVertexColor(r, g, b, a) end
+	refs.glow:SetShown(isTarget)
+end
+
+-- after CompactUnitFrame_UpdateHealthColor(frame): an NPC's fill in our palette
+local function RecolorHealth(frame)
+	local refs = parts[frame]
+	if not refs then return end
+	local unit = FrameUnit(frame)
+	if not unit then return end
+	local options = frame.optionTable
+	if type(options) == "table" and options.healthBarColorOverride then return end
+	-- the game's threat-coloured bars (nameplateThreatDisplay) win
+	if Bool(frame.displayThreatHealthBarColor) then
+		local status = Readable(UnitThreatSituation("player", unit))
+		if type(status) == "number" and status > 0 then return end
+	end
+	local c = ReactionColor(unit)
+	if c then refs.healthBar:SetStatusBarColor(c[1], c[2], c[3]) end
+end
+
+-- after CompactUnitFrame_UpdateName(frame): an NPC's name in a light tint of its colour
+local function RecolorName(frame)
+	if not parts[frame] or not Usable(frame.name) then return end
+	local unit = FrameUnit(frame)
+	if not unit then return end
+	local options = frame.optionTable
+	if type(options) == "table" and options.nameMouseoverColor and Bool(UnitIsUnit(unit, "mouseover")) then return end
+	local c = ReactionColor(unit)
+	if not c or c == GREY then return end
+	frame.name:SetVertexColor(c[1] + (1 - c[1]) * NAME_LIGHT, c[2] + (1 - c[2]) * NAME_LIGHT,
+		c[3] + (1 - c[3]) * NAME_LIGHT)
+end
+
+-- after healthBar:UpdateTextStringWithValues(): the value at the bar's left end
+local function MirrorValue(healthBar)
+	local refs = parts[healthBar]
+	if not refs then return end
+	local source = healthBar.RightText
+	if not (refs.split and Usable(source)) then
+		refs.value:Hide()
+		return
+	end
+	refs.value:SetText(source:GetText()) -- may be secret: SetText takes it
+	refs.value:SetShown(source:IsShown())
 end
 
 -- after frame:UpdateAnchors() (the end of ApplyFrameOptions): fill, art and fonts again
@@ -207,10 +358,16 @@ local function Paint(frame)
 	Fade(healthBar.selectedBorder)
 
 	local size = Option("healthBarFontHeight")
-	Font(frame.name, size)
+	Font(frame.name, size and size + NAME_BONUS)
 	Font(healthBar.Text, size)
 	Font(healthBar.LeftText, size)
 	Font(healthBar.RightText, size)
+	Font(refs.value, size)
+	if Usable(healthBar.LeftText) then healthBar.LeftText:SetTextColor(T.RGBA("gold")) end
+	refs.value:SetTextColor(T.RGBA("text"))
+	refs.split = SplitHealthText()
+	if Usable(healthBar.RightText) then healthBar.RightText:SetAlpha(refs.split and 0 or 1) end
+	MirrorValue(healthBar)
 
 	local levelSize = Option("levelFontHeight")
 	local level = frame.PlayerLevelDiffFrame
@@ -231,10 +388,19 @@ local function Dress(frame)
 	if not (Usable(healthBar) and type(frame.UpdateAnchors) == "function") then return end
 
 	local refs = {healthBar = healthBar, rim = Box(healthBar, healthBar, OUT_X, OUT_Y)}
+	refs.glow = T.Skin.Glow(container, "text", GLOW_SPREAD)
+	local value = healthBar:CreateFontString(nil, "OVERLAY", nil, 7)
+	value:SetFontObject(T.font.Body) -- a font from the start; Paint gives the plate's
+	value:SetPoint("LEFT", healthBar, "LEFT", TEXT_INSET, 0)
+	value:SetJustifyH("LEFT")
+	value:SetWordWrap(false)
+	value:Hide()
+	refs.value = value
 	-- the level box: the game's frame starts 5 px right of the bar, 3 above, 2 below
 	local level = frame.PlayerLevelDiffFrame
 	if Usable(level) then refs.levelRim = Box(level, level, 0, 0, 1) end
 	parts[frame] = refs
+	parts[healthBar] = refs
 
 	local castContainer = frame.CastBarsContainer
 	local castBar = Usable(castContainer) and castContainer.castBar
@@ -245,9 +411,14 @@ local function Dress(frame)
 
 	Paint(frame)
 	PaintState(frame)
+	RecolorHealth(frame)
+	RecolorName(frame)
 	hooksecurefunc(frame, "UpdateAnchors", Paint)
 	if type(frame.UpdateIsTarget) == "function" then hooksecurefunc(frame, "UpdateIsTarget", PaintState) end
 	if type(frame.UpdateIsFocus) == "function" then hooksecurefunc(frame, "UpdateIsFocus", PaintState) end
+	if type(healthBar.UpdateTextStringWithValues) == "function" then
+		hooksecurefunc(healthBar, "UpdateTextStringWithValues", MirrorValue)
+	end
 end
 
 -- a plate (not forbidden: C_NamePlate gives those to the game's code only)
@@ -257,6 +428,8 @@ local function DressPlate(plate)
 	if not Usable(frame) then return end
 	if parts[frame] then
 		PaintState(frame)
+		RecolorHealth(frame)
+		RecolorName(frame)
 	else
 		Dress(frame)
 	end
@@ -268,13 +441,44 @@ local function OnAdded(_, token)
 	DressPlate(C_NamePlate.GetNamePlateForUnit(token))
 end
 
+
+--[[ Threat events ]]--
+
+local function PaintPlate(plate)
+	if Usable(plate) and Usable(plate.UnitFrame) then PaintState(plate.UnitFrame) end
+end
+
+local function PaintAll()
+	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do PaintPlate(plate) end
+end
+
+local function OnThreatEvent(_, event, unit)
+	unit = Readable(unit)
+	if event == "PLAYER_REGEN_ENABLED" or unit == "player" then
+		PaintAll()
+	elseif type(unit) == "string" and unit:sub(1, 9) == "nameplate" then
+		PaintPlate(C_NamePlate.GetNamePlateForUnit(unit))
+	end
+end
+
 local function Hook()
 	local driver = _G.NamePlateDriverFrame
 	if not (Usable(driver) and type(driver.OnNamePlateAdded) == "function") then return end
 	hooksecurefunc(driver, "OnNamePlateAdded", OnAdded)
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do F.Call(DressPlate, plate) end
+	if type(_G.CompactUnitFrame_UpdateHealthColor) == "function" then
+		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", RecolorHealth)
 	end
+	if type(_G.CompactUnitFrame_UpdateName) == "function" then
+		hooksecurefunc("CompactUnitFrame_UpdateName", RecolorName)
+	end
+	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
+	local events = CreateFrame("Frame")
+	for _, event in ipairs({"UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_TARGET",
+		"PLAYER_REGEN_ENABLED"}) do
+		events:RegisterEvent(event)
+	end
+	events:SetScript("OnEvent", OnThreatEvent)
+	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do F.Call(DressPlate, plate) end
 end
 
 
