@@ -152,6 +152,13 @@ local function Create()
 	end)
 	frame:SetScript("OnEnter", OnEnter)
 	frame:SetScript("OnLeave", OnLeave)
+	-- also moved in the game's Edit Mode (Layout/EditMode.lua): same key, save and reset
+	if F.HUD then
+		F.HUD:Register(frame, {key = "ForeverHubExperience", label = L.XP_TITLE,
+			save = function(self) ns:SavePosition(ns.db.positions, "ForeverHubExperience", self) end,
+			reset = function() Experience:ResetPosition() end,
+			shown = function(self) return self:IsShown() end})
+	end
 	frame:SetScript("OnShow", function()
 		Update()
 		ticker = ticker or C_Timer.NewTicker(5, ns:Track("experience:tick", Update))

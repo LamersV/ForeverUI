@@ -6,6 +6,7 @@ Toda a interface do WoW Forever em um addon: bolsas, chat, capturador de erros, 
 
 - `/foui` abre a janela de opções: todas as partes juntas, com busca, restaurar por seção, perfis e exportação. Também abre pelo botão do minimapa, por Opções > AddOns > ForeverUI ou por uma tecla (Teclas de atalho > ForeverUI).
 - `/foui help` (ou qualquer palavra desconhecida) lista os comandos; `/foui ui` mostra a galeria de widgets.
+- A HUD (linhas de XP e desempenho, lembretes) move pelo Modo de Edição do jogo ou por `/foui hud`. `/foui cpu` mostra quanto o ForeverUI pesa.
 - Comandos do mapa: `/foui map ...` (antes `/fmap`). Procurar grupo: `/foui groups` (antes `/fg`). `/way` continua igual.
 - Botão do minimapa (e menu de addons do jogo): clique abre o procurar grupo, clique direito abre um menu com todas as janelas e as opções, Shift+clique abre as opções. Mostra os erros da sessão (vermelho) e os sussurros não lidos (dourado).
 
@@ -26,7 +27,8 @@ O código antigo dos três está no histórico do git deste repositório e na pa
 | `Widgets/` | A biblioteca de controles (janela, botões, caixas, controle deslizante, campos, menus, cor, abas, listas, diálogo) e a galeria `/foui ui` |
 | `Settings/` | A janela de opções: o registro declarativo das opções, a janela, a página Geral, os perfis e a página em Opções > AddOns |
 | `Launcher/` | O botão do minimapa, a entrada no menu de addons e a tecla das opções |
-| `Blizzard/` | A interface do próprio jogo no visual do ForeverUI: dicas, moldura do mapa-múndi, menus |
+| `Blizzard/` | A interface do próprio jogo no visual do ForeverUI: dicas, moldura do mapa-múndi, menus, botões de ação |
+| `Layout/` | A HUD no Modo de Edição do jogo (`/foui hud`) |
 | `Hub/` | O que era o ForeverHub: bolsas, chat, erros, mover, brilho, dicas, profissões, comodidades |
 | `Map/` | O que era o ForeverMap: mapa-múndi, minimapa, pinos, destinos, raros |
 | `Groups/` | O que era o ForeverGroups: procurar grupo e sussurros |

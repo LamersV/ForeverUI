@@ -355,6 +355,13 @@ local function Create()
 		Skin.SetState(self, "normal")
 		GameTooltip_Hide()
 	end)
+	-- also moved in the game's Edit Mode (Layout/EditMode.lua): same key, save and reset
+	if F.HUD then
+		F.HUD:Register(frame, {key = POSITION, label = L.PERF_TITLE,
+			save = function(self) ns:SavePosition(ns.db.positions, POSITION, self) end,
+			reset = function() Performance:ResetPosition() end,
+			shown = function(self) return self:IsShown() end})
+	end
 	frame:SetScript("OnShow", function()
 		Update()
 		ticker = ticker or C_Timer.NewTicker(1, ns:Track("performance:tick", Tick))

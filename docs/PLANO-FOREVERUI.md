@@ -257,3 +257,14 @@ Rodar em três situações: parado numa cidade, em combate e com o mapa aberto. 
 - **Os visuais só mexem na aparência.** Transparência e cor de texturas e fontes, mais frames nossos por trás. Nunca `SetScript`, `Hide`, `SetPoint` ou campos nos frames do jogo, para não espalhar "taint" em combate. Por isso desligar um visual pede recarregar.
 - **Menus antigos (`UIDropDownMenu`)** não foram vestidos, porque o jogo usa o sistema novo de menus. As linhas dos menus (texto, marcas, destaque) continuam as do jogo.
 - **As fontes das dicas** não mudaram: a fonte do tema é a mesma Friz do jogo, e trocá-la exigiria alterar objetos de fonte globais.
+
+## 12. Andamento da fase 5: HUD, barras de ação e medição (15/11/2026)
+
+O plano deixava a fase 5 em aberto ("conforme decidir", sem menu radial). Escolhi três itens de baixo risco que cumprem decisões já tomadas:
+- **HUD no Modo de Edição do jogo** (`Layout/EditMode.lua`, `F.HUD`): enquanto o Modo de Edição está aberto, a linha de XP, a de desempenho e os lembretes ganham caixas para arrastar (grade de 8 px, clique direito volta ao lugar padrão). As posições ficam onde já ficavam. `/foui hud` e o botão em Opções > Geral fazem o mesmo sem o Modo de Edição. Nada se move em combate.
+- **Botões de ação no visual do ForeverUI** (`Blizzard/ActionBars.lua`, opção em Visual do jogo): ícone recortado, moldura escura arredondada, brilhos em ciano e dourado, textos na fonte numérica. Só aparência, conferida contra o código das barras deste cliente.
+- **`/foui cpu`** (`Core/Profiler.lua`): CPU do ForeverUI pelo `C_AddOnProfiler` (agora, média, pico, quadros acima de 5/10/50/100 ms, parte do jogo e dos addons) e memória. Era a medição pendente desde a fase 0.
+
+**Fora, de propósito:** quadros de unidade e barras de ação próprias. Elas substituem peças protegidas do jogo e pedem decisão do usuário antes.
+
+**Validação:** revisor independente com o código da Blizzard deste cliente; checagem geral do TOC (135 arquivos, todos presentes e listados). luacheck: 0 avisos.

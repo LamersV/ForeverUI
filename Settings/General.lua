@@ -1,6 +1,6 @@
 --[[
-	ForeverUI - the "General" page: the minimap button, the parts with their state (each
-	with a shortcut to its page), the commands and the credits.
+	ForeverUI - the "General" page: the minimap button, the HUD (moved in Edit Mode), the parts
+	with their state (each with a shortcut to its page), the commands and the credits.
 --]]
 
 local _, F = ...
@@ -64,6 +64,14 @@ S:AddPage({key = "general", title = L.PAGE_GENERAL, icon = F.media .. "Hub\\Medi
 			db = function() return F.Groups.db end, defaults = F.Groups.defaults.account,
 			apply = function() F.Launcher:Refresh() end}
 		P:Note(L.LAUNCHER_HELP)
+
+		-- the HUD moves in the game's Edit Mode (Layout/EditMode.lua); the button is /foui hud
+		P:Section(L.SEC_HUD)
+		P:Note(L.HUD_NOTE)
+		P:Button{L.HUD_MOVE_NOW, tip = L.HUD_MOVE_NOW_TIP, keywords = L.HUD_KEYWORDS, onClick = function()
+			-- out of the way, so the boxes can be seen and dragged
+			if F.HUD and F.HUD:Toggle() then S:Close() end
+		end}
 
 		P:Section(L.SEC_PARTS, {note = L.PARTS_NOTE})
 		P:Custom{label = L.SEC_PARTS, build = BuildParts}

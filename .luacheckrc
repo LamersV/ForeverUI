@@ -16,7 +16,6 @@ ignore = {
 -- written by the addon (GetMinimapShape: the square minimap tells other addons its shape;
 -- seterrorhandler: the error catcher keeps other addons from replacing it)
 globals = {
-	"StaticPopupDialogs",
 	"BINDING_HEADER_FOREVERGROUPS", "BINDING_NAME_FOREVERGROUPS_TOGGLE", "ForeverGroups_Toggle",
 	"ForeverUI_OnCompartmentClick", "ForeverUI_OnCompartmentEnter", "ForeverUI_OnCompartmentLeave",
 	"BINDING_NAME_FOREVERUI_OPTIONS", "ForeverUI_ToggleOptions",
@@ -48,7 +47,7 @@ read_globals = {
 	"COPY_CHARACTER_NAME", "CopyTable", "CreateColor", "CreateDataProvider", "CreateFont", "CreateFrame",
 	"CreateScrollBoxListLinearView", "CreateScrollBoxListTreeListView", "CreateTreeDataProvider",
 	"CreateVector2D", "CTRL_KEY_TEXT", "CursorHasItem", "CursorUpdate", "date", "debuglocals", "debugstack",
-	"DEFAULT_CHAT_FRAME", "DELETE", "ENCHANTED_TOOLTIP_LINE", "Enum", "ERR_NOT_ENOUGH_MONEY", "EventRegistry",
+	"DEFAULT_CHAT_FRAME", "DELETE", "EditModeManagerFrame", "ENCHANTED_TOOLTIP_LINE", "Enum", "ERR_NOT_ENOUGH_MONEY", "EventRegistry",
 	"EventUtil", "ExpandCurrencyList", "ExpansionLandingPageMinimapButton", "FACTION_ALLIANCE", "FACTION_HORDE",
 	"FCF_OpenNewWindow", "FCF_OpenTemporaryWindow", "FCFDock_GetSelectedWindow", "FCFDock_SelectWindow",
 	"FCFDock_UpdateTabs", "FCFTab_UpdateColors", "floor", "ForeverGroupsCharDB", "ForeverGroupsDB",
@@ -108,7 +107,7 @@ read_globals = {
 	"SendMailNameEditBox", "SendMailSubjectEditBox", "SetBinding", "SetCurrencyBackpack", "SetCVar",
 	"SetItemButtonCount", "SetItemButtonDesaturated", "SetItemButtonQuality", "SetItemButtonTexture",
 	"SetPortraitTexture", "Settings", "SettingsPanel", "SetUnitCursorTexture", "SHIFT_KEY_TEXT", "SOUNDKIT",
-	"StackSplitFrame", "STANDARD_TEXT_FONT", "StaticPopup_Show", "strsplit", "strtrim", "TabSystemMixin",
+	"StackSplitFrame", "STANDARD_TEXT_FONT", "StaticPopup_Show", "StaticPopupDialogs", "strsplit", "strtrim", "TabSystemMixin",
 	"TabSystemOwnerMixin", "TakeInboxItem", "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "tContains",
 	"tDeleteItem", "time", "TIMEMANAGER_TITLE", "TimeManager_Toggle", "TimeManagerClockButton", "tIndexOf",
 	"tinsert", "ToggleCalendar", "ToggleCharacter", "TokenFrame", "TooltipDataProcessor", "TradeFrame",

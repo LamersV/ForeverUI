@@ -20,6 +20,7 @@ Core\Locale.lua
 Core\Data.lua
 Core\Character.lua
 Core\Reload.lua
+Core\Profiler.lua
 
 # Theme and widgets: the look (tokens, fonts, art) and the controls every part builds with
 Theme\Tokens.lua
@@ -46,12 +47,14 @@ Settings\General.lua
 Settings\Profiles.lua
 Settings\Bridge.lua
 Launcher\Launcher.lua
+Layout\EditMode.lua
 
 # The game's own interface in ForeverUI's look (the chat and the minimap skins live in Hub and Map)
 Blizzard\Core.lua
 Blizzard\Tooltips.lua
 Blizzard\WorldMap.lua
 Blizzard\Menus.lua
+Blizzard\ActionBars.lua
 
 # Hub (was ForeverHub): bags, chat, errors, mover, glow and comforts
 Hub\Core.lua

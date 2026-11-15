@@ -679,6 +679,27 @@ Nova página **Opções > Visual do jogo** (dicas, mapa-múndi, menus). O chat e
 | F4-13 | Esconder o minimapa | Tecla de mostrar/esconder o minimapa → nenhuma caixa escura vazia fica na tela | ⬜ |
 | F4-14 | Minimapa: o resto igual | Zoom pela roda e o zoom extra com o minimapa próprio, ping, menu de rastreamento, gaveta de botões (ligada e desligada), lançador no canto de cima à direita, `/foui map quadros` | ⬜ |
 
+## Mudanças da fase 5: HUD no Modo de Edição e `/foui cpu` (o que testar além das linhas acima)
+
+O HUD do ForeverUI (linha de XP, linha de desempenho, lembretes) passa a se mover pelo **Modo de Edição** do jogo (Esc > Modo de Edição), com `/foui hud` como alternativa. O Modo de Edição só é escutado (callbacks `EditMode.Enter`/`EditMode.Exit`); ligar `/console taintLog 1` antes destes testes ajuda a pegar "ação bloqueada". Novo comando `/foui cpu`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| F5-01 | Caixas no Modo de Edição | Com a linha de XP e a de desempenho ligadas, abrir Esc > Modo de Edição → uma caixa ciano translúcida com o nome ("Experiência", "Desempenho") sobre cada uma; "Lembretes" aparece para classe com lembrete (mago, sacerdote, druida, bruxo, paladino, caçador, xamã, ladino) com a opção ligada | ⬜ |
+| F5-02 | Visual da caixa | Mouse em cima → filete ciano e dica (arrastar, clique direito); arrastando → caixa e filete dourados | ⬜ |
+| F5-03 | Arrastar e grade | Arrastar uma caixa e soltar → a linha vai junto e se encaixa numa grade de 8 px (soltar perto do meio horizontal → centralizada); `/reload` → continua no lugar novo | ⬜ |
+| F5-04 | Clique direito | Clique direito numa caixa → a linha volta ao lugar padrão (XP embaixo no meio, desempenho no alto, lembretes acima do meio); `/reload` → continua no padrão | ⬜ |
+| F5-05 | Fechar o Modo de Edição | Sair do Modo de Edição (Salvar ou Esc) → as caixas somem; as linhas ficam onde foram postas | ⬜ |
+| F5-06 | Modo de Edição escondido por outro painel | Com o Modo de Edição aberto, abrir um painel do jogo que o esconde sem sair dele (se houver um nesta versão) → as caixas somem junto; ao voltar ao Modo de Edição → voltam | ⬜ |
+| F5-07 | Nunca em combate | `/foui hud`, entrar em combate → as caixas somem e o chat avisa; arrastando quando o combate começa → nada se move; `/foui hud` em combate → aviso, nada aparece | ⬜ |
+| F5-08 | `/foui hud` sem Modo de Edição | `/foui hud` → caixas aparecem e o chat explica; arrastar e clique direito como no Modo de Edição; `/foui hud` de novo → somem. Com tudo desligado → mensagem "nada do HUD para mover" | ⬜ |
+| F5-09 | Botão nas opções | Opções > Geral > HUD → nota sobre o Modo de Edição e o botão "Mover o HUD agora" → a janela de opções fecha e as caixas aparecem; a busca por "modo de edição" ou "mover" acha o botão | ⬜ |
+| F5-10 | Movimentos próprios continuam | Sem Modo de Edição: arrastar a linha de XP e a de desempenho, Shift+arrastar os ícones de lembrete e Shift+clique na de desempenho (coleta de lixo) → funcionam como antes; o lugar salvo é o mesmo que as caixas usam | ⬜ |
+| F5-11 | Sem mancha (taint) | Depois de abrir/fechar o Modo de Edição e mover as caixas, mexer nas barras de ação e nos quadros do jogo no próprio Modo de Edição e salvar o layout, entrar em combate → nenhum "ação bloqueada" nem erro citando ForeverUI no taintLog | ⬜ |
+| F5-12 | `/foui cpu` | Digitar `/foui cpu` → título e linhas: agora (últimos 60 quadros) e média da sessão em ms por quadro com % do jogo e % de todos os addons, pico em ms, quadros acima de 5/10/50/100 ms e a memória do ForeverUI; depois de uma luta de chefe também a média da luta | ⬜ |
+| F5-13 | `/foui cpu` em combate e sem medidor | Em combate → a CPU aparece, a memória diz "só fora de combate"; se o medidor de addons do jogo estiver desligado ou ausente → uma linha explicando, sem erro | ⬜ |
+| F5-14 | Lista de comandos | `/foui ?` → `hud` e `cpu` com a descrição no idioma do cliente | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

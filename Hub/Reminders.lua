@@ -395,6 +395,21 @@ function Reminders:OnLogin()
 	end
 	holder:Hide()
 	CreateFace()
+	-- also moved in the game's Edit Mode (Layout/EditMode.lua), out of combat only (the icons
+	-- are secure buttons): same key and save; the box shows for a class with something to remind
+	if F.HUD then
+		F.HUD:Register(holder, {key = "ForeverHubReminders", label = L.SEC_REMINDERS,
+			save = function(self) ns:SavePosition(ns.db.positions, "ForeverHubReminders", self) end,
+			reset = function()
+				ns.db.positions.ForeverHubReminders = nil
+				holder:ClearAllPoints()
+				holder:SetPoint("CENTER", UIParent, "CENTER", 0, 170)
+			end,
+			shown = function()
+				return (settings.buffReminders and BUFFS[class] ~= nil)
+					or (settings.petReminders and (class == "HUNTER" or class == "WARLOCK")) or false
+			end})
+	end
 
 	-- remembers the blessing, aura, aspect, imbue and demon used last
 	local casts = CreateFrame("Frame")

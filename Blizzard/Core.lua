@@ -30,6 +30,7 @@ Skins.defaults = {
 	tooltipClass = true, -- a player's name in the class colour
 	worldmap = true, -- the world map's frame in our window look
 	menus = true, -- the game's menus (dropdowns, right-click menus) in our look
+	actionbars = true, -- the action buttons' frame, icon crop and texts in our look
 }
 
 function Skins:DB()
@@ -76,6 +77,7 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		P:Section(L.SEC_SKIN_WINDOWS)
 		P:Check{"worldmap", L.OPT_SKIN_WORLDMAP, tip = L.OPT_SKIN_WORLDMAP_TIP, reload = true}
 		P:Check{"menus", L.OPT_SKIN_MENUS, tip = L.OPT_SKIN_MENUS_TIP, reload = true}
+		P:Check{"actionbars", L.OPT_SKIN_ACTIONBARS, tip = L.OPT_SKIN_ACTIONBARS_TIP, reload = true}
 
 		P:Section(L.SEC_SKIN_ELSEWHERE)
 		P:Note(L.SKINS_ELSEWHERE)
