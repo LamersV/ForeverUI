@@ -290,9 +290,8 @@ local function UpdateHover()
 	label:SetText(name)
 	-- the quest whose area is under the cursor, unless a pin has the tooltip
 	local owner = GameTooltip:GetOwner()
-	if x and (not owner or owner == view) and ns.QuestAreas:Tooltip(areas, view, x, y) then
-		-- shown
-	elseif owner == view then
+	local shown = x and (not owner or owner == view) and ns.QuestAreas:Tooltip(areas, view, x, y)
+	if not shown and owner == view then
 		GameTooltip:Hide()
 	end
 	UpdateHighlight(x, y)

@@ -56,6 +56,8 @@ local function CollectData(data, mapID, info, add, makeEntry)
 	end
 end
 
+ns.CollectMapData = CollectData -- (graveyards, Death.lua)
+
 -- Entries are rebuilt per map change; their small tables are cheap and short-lived.
 local function NewEntry(item, x, y, sourceMap, icon, level)
 	-- (cluster: the same spot on a bigger map, as Blackrock Mountain from two zones, shares a pin)

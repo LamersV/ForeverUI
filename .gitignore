@@ -22,3 +22,6 @@ temp/
 
 # Cache do Python (tools)
 __pycache__/
+
+# luacheck baixado por tools/lint.ps1
+tools/bin/

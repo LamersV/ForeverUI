@@ -291,6 +291,10 @@ local function BuildWorldMap(p)
 		after = function() ns.Quests:Reset() end})
 	local convergences = p:Check(L.OPT_CONVERGENCES, "convergences", {tip = L.OPT_CONVERGENCES_DESC, after = Pins})
 	p:Check(L.OPT_CONVERGENCES_ALL, "convergencesAll", {parent = convergences, after = Pins})
+	p:Grid({
+		{L.OPT_GRAVEYARDS, "graveyards", {tip = L.OPT_GRAVEYARDS_DESC}},
+		{L.OPT_CORPSE, "corpse", {tip = L.OPT_CORPSE_DESC}},
+	}, Pins)
 	p:Check(L.OPT_PLAYER_ARROW, "playerArrow", {after = function() ns.Arrow:Apply() end})
 	p:Check(L.OPT_GAME_PINS, "gamePins", {tip = L.OPT_GAME_PINS_DESC, after = function() ns.GamePins:Apply() end})
 	p:Check(L.OPT_QUEST_LOG, "questLog", {tip = L.OPT_QUEST_LOG_DESC, after = function() ns.QuestLog:Apply() end})

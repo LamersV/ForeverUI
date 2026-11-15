@@ -2,7 +2,7 @@
 
     python -I convert_maputils.py [MapUtils dir] [ForeverMap dir]
 
-Writes Data\\Dungeons.lua, Piers.lua, Names.lua, QuestGivers.lua and Convergences.lua with
+Writes Data\\Dungeons.lua, Piers.lua, Graveyards.lua, Names.lua, QuestGivers.lua and Convergences.lua with
 MapUtils' Forever rules applied (forever-only entries kept, TBC and build-gated ones left out,
 the Forever positions used where it has them).
 """
@@ -122,6 +122,16 @@ for m in re.finditer(r"\npiers\[(\d+)\]\s*=\s*", pins):
 write("Dungeons.lua", map_table("dungeons", dungeons))
 write("Piers.lua", map_table("piers", piers))
 
+# --- graveyards: the spirit healers' places (MapUtils.SPIRITHEALERS, per uiMapID) --
+healers, _ = table_at(pins, pins.index("MapUtils.SPIRITHEALERS ="))
+graveyards = {}
+for map_id, lst in healers.items():
+    for spot in items(lst):
+        if get(spot, "kind", "spirithealer") != "spirithealer":
+            continue
+        graveyards.setdefault(map_id, []).append({"x": round5(spot["x"]), "y": round5(spot["y"])})
+write("Graveyards.lua", map_table("graveyards", graveyards))
+
 # --- ptBR names -----------------------------------------------------------------
 names = re.findall(r'MapUtils:AddName\("ptBR", (".*?"), (".*?")\)\s*$', read("locale", "names.lua"), re.M)
 write("Names.lua", HEADER + "local _, ns = ...\n" + 'if GetLocale() ~= "ptBR" then return end\n' + "ns.names = {\n"
@@ -189,6 +199,7 @@ write("Convergences.lua", "\n".join(lines) + "\n")
 
 print("dungeons:", sum(len(v) for v in dungeons.values()), "in", len(dungeons), "maps")
 print("piers:", sum(len(v) for v in piers.values()), "in", len(piers), "maps")
+print("graveyards:", sum(len(v) for v in graveyards.values()), "in", len(graveyards), "maps")
 print("names:", len(names))
 print("quest info:", len(info_lines))
 print("convergence points (before merging):", total)

@@ -19,6 +19,8 @@ local ENTRIES = {
 	{L.OPT_DUNGEONS, "dungeons", Pins},
 	{L.OPT_PIERS, "piers", Pins},
 	{L.OPT_FLIGHTS, "flights", Pins},
+	{L.OPT_GRAVEYARDS, "graveyards", Pins},
+	{L.OPT_CORPSE, "corpse", Pins},
 	{L.OPT_QUESTS, "quests", Pins},
 	{L.OPT_TURNINS, "turnins", Pins},
 	{L.OPT_TURNINS_PENDING, "turninsPending", Pins, "turnins"},

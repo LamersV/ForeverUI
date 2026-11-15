@@ -118,6 +118,14 @@ local function LocalName(npc)
 	return name, title ~= "" and title or nil
 end
 
+-- An NPC's name in the game's language (asked from the server the first time), or nil
+-- until the server has answered. (the graveyards' spirit healer, Death.lua)
+function ns.NpcName(npc)
+	local name = LocalName(npc)
+	if not name then Want(npc) end
+	return name
+end
+
 ns:On("Loaded", function()
 	-- names of another language are of no use
 	if ns.db.npcNamesLocale ~= GetLocale() then
