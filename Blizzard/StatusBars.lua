@@ -2,8 +2,8 @@
 	ForeverUI - StatusBars: the experience / reputation bars in our look (see Blizzard/Core.lua for the rules)
 
 	The game's status tracking bars (the long bars above the action bars) get our box: a dark
-	rounded fill with the thin soft gold rim, the game's frame, background and segment art
-	faded, a flat fill in our colours (experience purple, blue while rested, reputation in its
+	rounded track with a thin neutral rim, the game's frame, background and segment art
+	faded, a rounded fill with a soft gradient in our colours (experience purple, blue while rested, reputation in its
 	standing's colour as the game picks it), the rested band as a soft blue glass past the fill,
 	and the text in the theme's font. Which bars show, where, how wide, the animations (gain
 	flare, level-up flash, fades) and the tooltips stay the game's.
@@ -89,12 +89,16 @@ local OUTSET = 2 -- our box reaches this far past the bar (the container leaves 
 -- 14 px tall) squeezes its 8 px corners to a radius of ~5 px, so a full-height fill crossed
 -- the rounded ends; 3 + 2 px in from the ends and 1 + 2 px in from the top / bottom clears
 -- the corner's curve and the 1.5 px rim
-local INSET_X, INSET_Y = 3, 1
-local TICK_WIDTH = 3 -- the game's divider (StatusBarDividerTemplate)
-local TICK_ATLAS = "ui-hud-experiencebar-divider"
-local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8" -- the flat fill (as UI.ProgressBar)
-local TICK_ALPHA = 0.3 -- the segment marks when shown
-local RESTED_ALPHA = 0.35 -- the rested band past the fill
+local INSET_X, INSET_Y = 2, 2
+local TICK_WIDTH = 1 -- our segment mark: a hairline (the game's divider is 3 px of dark art)
+local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8" -- the rested band, and the fill without nine-slice
+local TICK_ALPHA = 0.12 -- the segment marks when shown (white)
+local RESTED_ALPHA = 0.3 -- the rested band past the fill
+-- the fill: a rounded pill (fill.tga nine-sliced, its ends round inside the box's round ends),
+-- a vertical gradient (TOP_LIFT toward white at the top, BOTTOM_DIM darker at the bottom) and
+-- a faint highlight line along its top
+local TOP_LIFT, BOTTOM_DIM = 0.25, 0.25
+local GLOSS_ALPHA = 0.18
 local BODY_FONT = T.font.Body:GetFont()
 
 -- Fill colours by the game's atlas ("UI-HUD-ExperienceBar-Fill-<name>"): data colours like the
@@ -115,6 +119,7 @@ local StatusBars = {}
 local containers = setmetatable({}, {__mode = "k"}) -- container -> number of segments (dressed)
 local bars = setmetatable({}, {__mode = "k"}) -- bar -> {box, rim, clip, fill, ticks}
 local fills = setmetatable({}, {__mode = "k"}) -- the game's StatusBar -> our fill texture
+local glosses = setmetatable({}, {__mode = "k"}) -- our fill -> its highlight line
 local bands = setmetatable({}, {__mode = "k"}) -- experience tick -> {band, fillBar}
 local ticks = setmetatable({}, {__mode = "k"}) -- the experience bar's StatusBar -> its tick
 local tickAlpha = TICK_ALPHA
@@ -183,30 +188,40 @@ local function HideGameFill(statusBar)
 	if texture then texture:SetAlpha(0) end
 end
 
--- Our fill: the flat texture in our colour, or the game's atlas untinted when unknown.
+-- The fill as our rounded pill in colour, lighter at the top.
+local function Pill(fill, colour)
+	fill:SetTexture(T.Texture("fill"))
+	if not Slice(fill) then fill:SetTexture(BAR_TEXTURE) end
+	local r, g, b = colour[1], colour[2], colour[3]
+	local function Lift(c) return math.min(c + (1 - c) * TOP_LIFT, 1) end
+	local dim = 1 - BOTTOM_DIM
+	if fill.SetGradient and CreateColor then
+		fill:SetGradient("VERTICAL", CreateColor(r * dim, g * dim, b * dim, 1), CreateColor(Lift(r), Lift(g), Lift(b), 1))
+	else
+		fill:SetVertexColor(r, g, b, 1)
+	end
+end
+
+-- Our fill: the rounded pill in our colour, or the game's atlas untinted when unknown.
 local function PaintFill(statusBar, atlas)
 	local fill = fills[statusBar]
 	if not fill then return end
 	local colour = ColourOf(atlas)
-	if colour then
-		fill:SetTexture(BAR_TEXTURE)
-		fill:SetVertexColor(colour[1], colour[2], colour[3], 1)
-	elseif type(atlas) == "string" then
+	if not colour and type(atlas) == "string" then
 		fill:SetAtlas(atlas)
 		fill:SetVertexColor(1, 1, 1, 1)
-	else -- (nothing to tell the kind by: our gold)
-		fill:SetTexture(BAR_TEXTURE)
-		fill:SetVertexColor(COLOURS.power[1], COLOURS.power[2], COLOURS.power[3], 1)
+	else -- (an unknown kind with no atlas: our gold)
+		Pill(fill, colour or COLOURS.power)
 	end
 	HideGameFill(statusBar)
 end
 
--- Our fill as wide as the game's would be (the clip cuts it at both ends).
+-- Our fill: the value's share of the clip (the pill's round ends stay inside the box).
 local function SizeFill(statusBar)
 	local fill = fills[statusBar]
 	if not fill then return end
 	local low, high = statusBar:GetMinMaxValues()
-	local value, width = statusBar:GetValue(), statusBar:GetWidth()
+	local value, width = statusBar:GetValue(), fill:GetParent():GetWidth()
 	local share = 0
 	if type(low) == "number" and type(high) == "number" and type(value) == "number" and high > low then
 		share = math.min(math.max((value - low) / (high - low), 0), 1)
@@ -214,9 +229,11 @@ local function SizeFill(statusBar)
 	if share <= 0 or type(width) ~= "number" or width <= 0 then
 		fill:Hide()
 	else
-		fill:SetWidth(width * share)
+		fill:SetWidth(math.max(width * share, 1))
 		fill:Show()
 	end
+	local gloss = glosses[fill]
+	if gloss then gloss:SetShown(fill:IsShown() and fill:GetWidth() > 8) end
 end
 
 -- The game's segment marks out of sight (ours are drawn in each bar's clip); how many.
@@ -245,11 +262,7 @@ local function LayoutTicks(container, refs)
 			local tick = refs.ticks[i]
 			if not tick then
 				tick = refs.clip:CreateTexture(nil, "OVERLAY")
-				if C_Texture.GetAtlasInfo(TICK_ATLAS) then
-					tick:SetAtlas(TICK_ATLAS, false)
-				else
-					tick:SetColorTexture(1, 1, 1, 0.5)
-				end
+				tick:SetColorTexture(1, 1, 1, 1)
 				refs.ticks[i] = tick
 			end
 			tick:ClearAllPoints()
@@ -344,10 +357,12 @@ local function DressBar(bar)
 	local statusBar = bar.StatusBar
 	if type(statusBar) ~= "table" or type(statusBar.SetStatusBarTexture) ~= "function" then return end
 
+	-- the track: a dark glass a little lighter than the controls, its rim neutral (quiet under
+	-- the action bars; the fill carries the colour)
 	local box = SlicedTexture(bar, statusBar, "fill", "BACKGROUND", -8)
-	box:SetVertexColor(T.RGBA("control"))
+	box:SetVertexColor(T.RGBA("surface", 0.85))
 	local rim = SlicedTexture(statusBar, statusBar, "rim", "OVERLAY", 7)
-	rim:SetVertexColor(T.RGBA("rimSoft"))
+	rim:SetVertexColor(T.RGBA("edgeHover"))
 	if statusBar.Background then statusBar.Background:SetAlpha(0) end
 
 	-- the clip (ours) inside the box, and our fill in it from the bar's left edge
@@ -358,10 +373,17 @@ local function DressBar(bar)
 	clip:SetClipsChildren(true)
 	local fill = clip:CreateTexture(nil, "ARTWORK", nil, 2)
 	fill:SetTexture(BAR_TEXTURE)
-	fill:SetPoint("TOPLEFT", statusBar, "TOPLEFT")
-	fill:SetPoint("BOTTOMLEFT", statusBar, "BOTTOMLEFT")
+	fill:SetPoint("TOPLEFT", clip, "TOPLEFT")
+	fill:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
 	fill:Hide()
 	fills[statusBar] = fill
+	local gloss = clip:CreateTexture(nil, "ARTWORK", nil, 3)
+	gloss:SetColorTexture(1, 1, 1, GLOSS_ALPHA)
+	gloss:SetHeight(1)
+	gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 3, -1)
+	gloss:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -3, -1)
+	gloss:Hide()
+	glosses[fill] = gloss
 	bars[bar] = {box = box, rim = rim, clip = clip, fill = fill, ticks = {}}
 	clip:SetScript("OnSizeChanged", function() SizeFill(statusBar) end) -- (our own frame)
 
