@@ -16,8 +16,10 @@
 	    page buttons
 	  * appearances: the "Items" / "Sets" top tabs as our boxes (Kit.TabBox), the model cards
 	    with our rim (soft gold; red when unusable, neutral when not collected; gold on hover;
-	    the models kept), the slot buttons with our small gold ring (cyan when selected), the
-	    search box, filter, class and weapon dropdowns and page buttons in our boxes
+	    the models kept), the slot buttons with our small gold ring (cyan when selected) and
+	    our painted slot_* icon (Media/Slots) in place of the game's slot art (the weapons'
+	    enchant buttons keep theirs), the search box, filter, class and weapon dropdowns and
+	    page buttons in our boxes
 	What everything does, the models, icons and texts stay the game's; the sets tab's list,
 	the mount equipment slot, the fanfare scenes and the help plate button are not dressed.
 
@@ -62,8 +64,12 @@
 	    shown and hidden by PanelTemplates_UpdateTabs, followed; the selected one disabled),
 	    SearchBox, FilterButton, ClassDropdown, ItemsCollectionFrame (CollectionsBackgroundTemplate;
 	    PagingFrame, WeaponDropdown, SlotsFrame.Buttons made by CreateSlotButtons in OnLoad:
-	    WardrobeSlotButtonTemplate / WardrobeSmallSlotButtonTemplate, NormalTexture (the slot's
-	    round art, kept), Highlight, SelectedTexture SetShown by SetActiveCategory (followed);
+	    WardrobeSlotButtonTemplate / WardrobeSmallSlotButtonTemplate, each with its slot in
+	    button.slot ("HEADSLOT" ...; Camelot's OverrideDefaults lists head .. wrist, hands ..
+	    feet, mainhand, secondaryhand, ranged) and transmogLocation (the small ones: the second
+	    shoulder, an appearance, and the weapons' enchants, illusions), NormalTexture (the
+	    slot's round atlas transmog-nav-slot-*: faded and held at alpha 0 where we paint ours),
+	    Highlight, SelectedTexture SetShown by SetActiveCategory (followed); never disabled;
 	    Models (WardrobeItemsModelTemplate, DressUpModel: a black BACKGROUND, Border atlas set
 	    by UpdateItems (followed), a HIGHLIGHT atlas)), SetsCollectionFrame (LeftInset,
 	    RightInset, ListContainer.ScrollBar)
@@ -71,7 +77,8 @@
 	Taint: as every skin, only looks: our textures are made on the game's frames but kept in
 	Blizzard/Window.lua's weak table; art is faded with alpha 0 (the game only sets its
 	texture, atlas, colour or shown state; the portrait's alpha goes back to 1 on a tab without
-	our icon); hooks are hooksecurefunc only (each side tab's
+	our icon; the slot buttons' art held at 0 by a hook on its SetAlpha); hooks are
+	hooksecurefunc only (each side tab's
 	SetChecked, MountJournal_InitMountButton, PetJournal_InitPetButton, PanelTemplates_UpdateTabs,
 	the SearchBoxTemplate globals, each paging frame's Update, the items frame's
 	SetActiveCategory and UpdateItems, HeirloomsJournal.UpdateButton, each scroll box's
@@ -110,6 +117,8 @@ local PAGE_BUTTON = 24 -- the page buttons' box (as Blizzard/SpellBook.lua's)
 local TAB_INSET, TAB_H, TAB_Y = 2, 20, -6
 -- the slot buttons' ring (ring.tga's ring is 25 of its 32 px): around the 31 / 25 px buttons
 local SLOT_RING, SMALL_RING = 30, 22
+-- our painted slot icon: about 80% of the button, centred in the ring
+local SLOT_ICON = 0.8
 -- the portrait as a medallion (as GroupFinder.lua's eye): its 58 px disc scaled down by
 -- PORTRAIT_SCALE, centred MEDAL_X / MEDAL_Y from the window's corner, in our disc and ring of
 -- MEDALLION px (dot.tga's disc is 26 of its 32 px); PORTRAIT_CX / CY: the disc's centre from
@@ -612,19 +621,66 @@ local function DressTopTabs(frame)
 	end
 end
 
+-- Our painted icon per slot (Media/Slots), by the button's slot name (button.slot, set by
+-- CreateSlotButtons: string.upper(slotString) .. "SLOT"; else its transmogLocation's
+-- GetSlotName), or by the inventory slot id (its transmogLocation's GetSlotID)
+local SLOT_ICONS = {
+	HEADSLOT = "slot_head", SHOULDERSLOT = "slot_shoulder", BACKSLOT = "slot_back",
+	CHESTSLOT = "slot_chest", SHIRTSLOT = "slot_shirt", TABARDSLOT = "slot_tabard",
+	WRISTSLOT = "slot_wrist", HANDSSLOT = "slot_hands", WAISTSLOT = "slot_waist",
+	LEGSSLOT = "slot_legs", FEETSLOT = "slot_feet", MAINHANDSLOT = "slot_mainhand",
+	SECONDARYHANDSLOT = "slot_offhand", RANGEDSLOT = "slot_ranged",
+}
+local SLOT_ID_ICONS = {
+	[1] = "slot_head", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
+	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
+	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [16] = "slot_mainhand",
+	[17] = "slot_offhand", [18] = "slot_ranged",
+}
+
+-- the slot's icon name, or nil: a small button only for an appearance (the second shoulder),
+-- never an illusion (the weapons' enchant buttons keep the game's art)
+local function SlotIcon(button)
+	local loc = button.transmogLocation
+	if type(loc) ~= "table" then loc = nil end
+	if button.isSmallButton then
+		if not (loc and type(loc.IsAppearance) == "function" and loc:IsAppearance()) then return end
+	end
+	local name = type(button.slot) == "string" and button.slot
+	if not name and loc and type(loc.GetSlotName) == "function" then name = loc:GetSlotName() end
+	if type(name) == "string" and SLOT_ICONS[name] then return SLOT_ICONS[name] end
+	if loc and type(loc.GetSlotID) == "function" then
+		local id = loc:GetSlotID()
+		if type(id) == "number" then return SLOT_ID_ICONS[id] end
+	end
+end
+
+-- the game's slot art: back to alpha 0 when the game sets another
+local function HoldHidden(texture, alpha)
+	if alpha ~= 0 then texture:SetAlpha(0) end
+end
+
 local function PaintSlots(items)
 	local slots = items.SlotsFrame
 	if not (IsFrame(slots) and type(slots.Buttons) == "table") then return end
 	for _, button in ipairs(slots.Buttons) do
-		local ring = parts[button]
-		if ring and IsFrame(button.SelectedTexture) then
-			ring:SetVertexColor(T.RGBA(button.SelectedTexture:IsShown() and "accent" or "rimSoft"))
+		local refs = parts[button]
+		if type(refs) == "table" and refs.ring and IsFrame(button.SelectedTexture) then
+			refs.ring:SetVertexColor(T.RGBA(button.SelectedTexture:IsShown() and "accent" or "rimSoft"))
+		end
+		if type(refs) == "table" and refs.icon then
+			-- (the game never disables them: kept for a client that does)
+			local enabled = not button.IsEnabled or button:IsEnabled()
+			refs.icon:SetDesaturated(not enabled)
+			refs.icon:SetVertexColor(1, 1, 1, enabled and 1 or 0.5)
 		end
 	end
 end
 
--- A slot button: its round art kept, the game's selection ring and highlight faded, our small
--- ring around it (soft gold, cyan when selected; bright gold under the mouse).
+-- A slot button: the game's selection ring and highlight faded, our small ring around it
+-- (soft gold, cyan when selected; bright gold under the mouse); a slot we know: its round art
+-- (NormalTexture) faded and held, our painted icon (SLOT_ICONS) whole in the ring, SLOT_ICON
+-- of the button, centred; any other (the enchant buttons) keeps the game's art.
 local function DressSlot(button)
 	if not IsFrame(button) or parts[button] then return end
 	Fade(button.SelectedTexture) -- (SetShown by SetActiveCategory: our ring follows it)
@@ -639,7 +695,21 @@ local function DressSlot(button)
 	hover:SetSize(size, size)
 	hover:SetPoint("CENTER")
 	hover:SetVertexColor(T.RGBA("rimStrong"))
-	parts[button] = ring
+	local refs = {ring = ring}
+	parts[button] = refs
+	local name = SlotIcon(button)
+	local art = button.NormalTexture or (button.GetNormalTexture and button:GetNormalTexture())
+	if not (name and IsFrame(art) and art.SetAlpha) then return end
+	art:SetAlpha(0)
+	hooksecurefunc(art, "SetAlpha", HoldHidden)
+	local width = button:GetWidth()
+	if type(width) ~= "number" or width <= 0 then width = button.isSmallButton and 25 or 31 end
+	local icon = button:CreateTexture(nil, "OVERLAY", nil, 1)
+	icon:SetTexture(F.media .. "Media\\Slots\\" .. name)
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:SetSize(width * SLOT_ICON, width * SLOT_ICON)
+	icon:SetPoint("CENTER")
+	refs.icon = icon
 end
 
 -- the card's rim in the state the game's (faded) border shows
