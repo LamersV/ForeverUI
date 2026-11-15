@@ -514,6 +514,13 @@ local function DressNews(news)
 	FadeRegions(news) -- the background and the header strip
 	Card(news, 4 - PAD, -PAD, 12 - PAD, -1)
 	LineUnder(news, news.Header)
+	-- the filters link (right of the header, as long as the language makes it: in Portuguese it
+	-- ran over the header's own text) a size smaller
+	local link = IsFrame(news.SetFiltersButton) and news.SetFiltersButton:GetFontString()
+	if IsFrame(link) then
+		local path, size, flags = link:GetFont()
+		if path and type(size) == "number" then link:SetFont(path, math.max(8, size - 2), flags or "") end
+	end
 	F.Call(Kit.ScrollBar, news.ScrollBar)
 	Kit.EachElement(news.ScrollBox, DressNewsRow)
 end
