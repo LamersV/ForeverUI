@@ -81,6 +81,20 @@ local OUTSET = 1 -- the bag buttons' box reaches this far past the icon (BagsBar
 -- the game's tile shows about 22x32 in the middle (measured on a screenshot of this client):
 -- our box sits there, this far inside the button
 local MICRO_INSET_X, MICRO_INSET_Y = 5, 4
+-- Our painted icon per micro button (Media/<path>.tga): the game's icon atlases (Normal /
+-- Pushed / Disabled / Highlight) at alpha 0, ours MICRO_ICON_INSET in from our box, 1 px down
+-- while pushed, grey while disabled. Buttons not listed keep the game's icon (the character
+-- portrait; those waiting for the micro menu's own sheet: temp/prompts/icons/46-micro-menu-icons.md).
+local MICRO_ICON_INSET = 2
+local MICRO_ICONS = {
+	ProfessionMicroButton = "Tabs\\prof_overview",
+	AchievementMicroButton = "Tabs\\legacy_challenges",
+	LegacyMicroButton = "Tabs\\legacy_track",
+	QuestLogMicroButton = "Tabs\\map_quests",
+	GuildMicroButton = "Tabs\\guild_info",
+	LFDMicroButton = "Tabs\\lfg_browse",
+	CollectionsMicroButton = "Tabs\\coll_mounts",
+}
 local CROP = 0.08 -- of the icon's width, on each side
 local NUMBER_FONT = T.font.Number:GetFont()
 
@@ -225,15 +239,52 @@ local function PaintMicroRim(button, pushed)
 	if refs then refs.rim:SetVertexColor(T.RGBA(pushed and "accent" or "rimSoft")) end
 end
 
+-- Our icon: 1 px down while pushed, grey while the button is disabled.
+local function PaintMicroIcon(button, pushed)
+	local refs = microButtons[button]
+	local icon = refs and refs.icon
+	if not icon then return end
+	local y = pushed and -1 or 0
+	icon:ClearAllPoints()
+	icon:SetPoint("TOPLEFT", refs.fill, "TOPLEFT", MICRO_ICON_INSET, -MICRO_ICON_INSET + y)
+	icon:SetPoint("BOTTOMRIGHT", refs.fill, "BOTTOMRIGHT", -MICRO_ICON_INSET, MICRO_ICON_INSET + y)
+	local enabled = not button.IsEnabled or button:IsEnabled()
+	icon:SetDesaturated(not enabled)
+	icon:SetVertexColor(1, 1, 1, enabled and 1 or 0.6)
+end
+
 -- after button:SetPushed() / button:SetNormal()
-local function AfterPushed(button) PaintMicroRim(button, true) end
-local function AfterNormal(button) PaintMicroRim(button, false) end
+local function AfterPushed(button) PaintMicroRim(button, true) PaintMicroIcon(button, true) end
+local function AfterNormal(button) PaintMicroRim(button, false) PaintMicroIcon(button, false) end
+
+-- The game's icon out of sight (its atlases are set again on each state: the alpha holds) and
+-- ours on the box.
+local function DressMicroIcon(button, refs)
+	local path = MICRO_ICONS[button:GetName() or ""]
+	if not path then return end
+	for _, method in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture"}) do
+		local texture = button[method] and button[method](button)
+		if texture then texture:SetAlpha(0) end
+	end
+	local icon = button:CreateTexture(nil, "ARTWORK", nil, 7)
+	icon:SetTexture(F.media .. "Media\\" .. path)
+	refs.icon = icon
+	PaintMicroIcon(button, button.GetButtonState and button:GetButtonState() == "PUSHED")
+	for _, method in ipairs({"Enable", "Disable", "SetEnabled"}) do
+		if type(button[method]) == "function" then
+			hooksecurefunc(button, method, function(self)
+				F.Call(PaintMicroIcon, self, self.GetButtonState and self:GetButtonState() == "PUSHED")
+			end)
+		end
+	end
+end
 
 local function DressMicroButton(button)
 	if microButtons[button] or type(button) ~= "table" or type(button.IsObjectType) ~= "function" then return end
 	if (button.IsForbidden and button:IsForbidden()) or not button:IsObjectType("Button") then return end
 
 	microButtons[button] = Box(button, -MICRO_INSET_X, -MICRO_INSET_Y)
+	F.Call(DressMicroIcon, button, microButtons[button])
 
 	if button.Background then button.Background:SetAlpha(0) end
 	if button.PushedBackground then button.PushedBackground:SetAlpha(0) end
