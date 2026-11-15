@@ -103,6 +103,12 @@ CLASSES = folder("../Media/Classes", ["class_warrior", "class_paladin", "class_h
 
 BAGS = folder("../Media/Bags", ["bag_backpack", "bag_keyring", "bag_reagent", "bag_bank"]) + [None] * 12
 
+# the quest marks, redone (temp/prompts/icons/53-quest-icons.md): after TINY_A in SHEETS, so
+# these replace its quest pins
+QUESTS = folder("Media/Pins", ["quest_available", "quest_turnin", "quest_daily_available", "quest_daily_turnin",
+    "quest_poi_complete", "quest_poi_complete_selected", "quest_poi_progress", "quest_poi_progress_selected",
+    "quest_turnin_incomplete"]) + ["Media/Tracking/lowquest"] + [None] * 6
+
 # the vendor window's tabs and buttons (temp/prompts/icons/52-merchant-icons.md)
 MERCHANT = folder("../Media/Tabs", ["merchant_buy", "merchant_buyback", "merchant_repair", "merchant_repair_one",
     "merchant_repair_guild", "merchant_junk"]) + [None] * 10
@@ -126,6 +132,7 @@ SHEETS = [
     ("novos/class-icons-sheet.png", 4, 4, CLASSES),
     ("novos/bag-bar-icons-sheet.png", 4, 4, BAGS),
     ("novos/merchant-icons-sheet.png", 4, 4, MERCHANT),
+    ("novos/quest-icons-sheet.png", 4, 4, QUESTS),
     ("novos/death-pins-sheet.png", 4, 4, DEATH),
 ]
 
@@ -302,6 +309,9 @@ def main():
     only = sys.argv[2:]  # sheet files to import (default: all)
     for file, cols, rows, names in SHEETS:
         if only and file not in only:
+            continue
+        if not os.path.exists(os.path.join(source, file)):
+            print("skip (no sheet yet):", file)
             continue
         width, height, rgba = read_png(os.path.join(source, file))
         cell_w, cell_h = width / cols, height / rows
