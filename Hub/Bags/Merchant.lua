@@ -342,6 +342,6 @@ function Merchant:OnLogin()
 	end)
 	ns:RegisterEvent("MERCHANT_CLOSED", function() SetAtMerchant(false) end)
 
-	ns:RegisterCommand("junk", function() Merchant:SellJunk() end, "Sell junk (at a merchant)")
-	ns:RegisterCommand("restock", RestockCommand, "Items to keep stocked: the window, or /foui restock [item link] [amount]")
+	ns:RegisterCommand("junk", function() Merchant:SellJunk() end, L.CMD_JUNK)
+	ns:RegisterCommand("restock", RestockCommand, L.CMD_RESTOCK)
 end

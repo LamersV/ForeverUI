@@ -158,4 +158,4 @@ local function Dump()
 	lines = nil
 end
 
-ns:RegisterCommand("bankinfo", Dump, "Show how this client's bank works (to copy)")
+ns:RegisterCommand("bankinfo", Dump, ns.L.CMD_BANKINFO)

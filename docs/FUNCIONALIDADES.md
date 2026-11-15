@@ -1,0 +1,644 @@
+# Funcionalidades: inventário e roteiro de teste
+
+Esta lista é o contrato de que nada se perde ao juntar o ForeverHub, o ForeverMap e o ForeverGroups no ForeverUI. Ela também é o roteiro de teste no jogo para cada fase: cada linha diz onde está no código, como acionar e o que deve acontecer.
+
+- **Status:** ⬜ não testado · ✅ funciona · ❌ quebrado · ➖ não se aplica nesta fase.
+- **Origem:** `Hub/` = `!ForeverHub`, `Map/` = `ForeverMap`, `Groups/` = `ForeverGroups`, sempre com arquivo:linha.
+- **Chaves das opções:** `db.` = `ForeverUIDB.hub` (era `ForeverHubDB`), `mapDB.` = `ForeverUIDB.map` (`ForeverMapDB`), `mapChar.` = `ForeverUICharDB.map` (`ForeverMapCharDB`), `fgDB.` = `ForeverUIDB.groups` (`ForeverGroupsDB`), `fgChar.` = `ForeverUICharDB.groups` (`ForeverGroupsCharDB`). Entre parênteses, o padrão e a faixa quando há.
+- "(recarregar)" quer dizer que a opção só vale depois de `/reload`.
+
+## Bolsas e banco
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| BAG-01 | Inventário numa janela só, no lugar das bolsas da Blizzard | `Hub/Bags/Container.lua:885`, `Hub/Bags/Blizzard.lua:63` | Tecla B, clique na mochila ou `/foui bags` | Apertar B → abre uma janela com todas as bolsas; apertar de novo → fecha. As bolsas da Blizzard não aparecem | ⬜ |
+| BAG-02 | Abre e fecha junto com o jogo (mercador, correio, troca, teclas da barra de bolsas) | `Hub/Bags/Blizzard.lua:50` | Automático | Falar com um mercador → o inventário abre junto; fechar o mercador → fecha | ⬜ |
+| BAG-03 | Banco numa janela própria | `Hub/Bags/Container.lua:885`, `Hub/Bags/Blizzard.lua:105` | Falar com um banqueiro | Abrir o banco → abre a janela "Banco" do addon; a da Blizzard fica invisível; fechar o banco → fecha | ⬜ |
+| BAG-04 | Banco offline (longe do banqueiro) | `Hub/Bags/Container.lua:1036`, `Hub/Bags/Data.lua:310` | `/foui bank` | Longe do banco → abre o banco com título "(offline)"; os itens só mostram dica, não podem ser usados | ⬜ |
+| BAG-05 | Botão para usar a janela de banco da Blizzard | `Hub/Bags/Container.lua:990`, `Hub/Bags/Blizzard.lua:82` | Botão no rodapé do banco | No banco, clicar → abre a janela original da Blizzard | ⬜ |
+| BAG-06 | Comprar espaço de bolsa no banco | `Hub/Bags/Container.lua:423`, `:435`, `Hub/Bags/Blizzard.lua:95` | Botão "Comprar espaço" no banco | Passar o mouse → mostra o custo (vermelho sem dinheiro); clicar → explica e abre o banco da Blizzard; comprar → volta para a janela do addon | ⬜ |
+| BAG-07 | Depositar reagentes no banco | `Hub/Bags/Container.lua:941`, `:1094` | Ícone de erva na barra do banco ou `/foui deposit` | No banco com tecido/ervas na bolsa → vão para o banco; sem nenhum → mensagem "nada para depositar" | ⬜ |
+| BAG-08 | Busca nas bolsas (nome, tipo; `q:` qualidade, `t:` tipo, `lvl:` nível, `!` nega) | `Hub/Bags/Container.lua:910`, `Hub/Bags/Search.lua:5`, `:155` | Caixa de busca no topo | Digitar "linho" → só ele fica aceso; `q:epic`, `lvl:>20`, `!t:armor` também filtram | ⬜ |
+| BAG-09 | Organizar itens | `Hub/Bags/Container.lua:934`, `:1063` | Botão da vassoura (inventário e banco) | Clicar → itens reorganizados, com som | ⬜ |
+| BAG-10 | Barra de bolsas: mostrar/esconder, esconder uma bolsa, arrastar bolsa | `Hub/Bags/Container.lua:927`, `:836`, `:783`, `:824` · `db.bags.showBagBar`, `db.bags.hiddenBags` | Ícone de bolsa no título | Clicar → aparece a barra; clicar numa bolsa → os espaços dela somem/voltam; arrastar uma bolsa → pega a bolsa | ⬜ |
+| BAG-11 | Bolsas de profissão em grupo próprio e com espaços coloridos | `Hub/Bags/Container.lua:133`, `Hub/Bags/Item.lua:63`, `Hub/Bags/Data.lua:164` | Automático | Com aljava/bolsa de ervas → os espaços dela ficam num grupo separado e tingidos | ⬜ |
+| BAG-12 | Contador de espaços livres (normais e, em verde, de profissão), vermelho quando pouco, "Bolsas cheias!" | `Hub/Bags/Container.lua:341` | Rodapé | Encher as bolsas → número fica vermelho e, sem espaço, aparece "Bolsas cheias!" | ⬜ |
+| BAG-13 | Dinheiro guardado no banco no rodapé | `Hub/Bags/Container.lua:373`, `Hub/Bags/Data.lua:112` | Rodapé do banco | Abrir o banco → aparece o valor guardado (quando o cliente tem) | ⬜ |
+| BAG-14 | Ver bolsas e banco de outro personagem | `Hub/Bags/Container.lua:687`, `:667` | Clique no retrato da janela | Clicar → menu com os personagens; escolher um → mostra os itens dele (offline) | ⬜ |
+| BAG-15 | Apagar um personagem salvo | `Hub/Bags/Container.lua:719`, `Hub/Bags/Data.lua:329` | Menu do retrato, linha vermelha "Apagar" | Apagar um alt → some do menu e das contagens na dica | ⬜ |
+| BAG-16 | Dica do ouro: ouro de cada personagem e total | `Hub/Bags/Container.lua:733` | Mouse no ouro do rodapé | Passar o mouse → lista de personagens com ouro e o total | ⬜ |
+| BAG-17 | Moedas no rodapé (as marcadas "Mostrar na mochila") | `Hub/Bags/Container.lua:572`, `Hub/Bags/Data.lua:494` | Automático | Marcar uma moeda na aba de moedas → ela aparece ao lado do ouro com a quantidade | ⬜ |
+| BAG-18 | Menu de moedas e atalho para a aba de moedas | `Hub/Bags/Container.lua:476`, `:540`, `Hub/Bags/Data.lua:554` | Clique direito no ouro ou numa moeda; clique esquerdo na moeda | Marcar uma moeda no menu → aparece no rodapé; acima do limite → aviso; clique esquerdo → abre a aba de moedas | ⬜ |
+| BAG-19 | Quantos de cada item cada personagem tem, na dica | `Hub/Bags/Tooltip.lua:51` · `db.bags.tooltipCounts` | Mouse num item | Item que um alt também tem → linhas "Nome: bolsas X, banco Y" | ⬜ |
+| BAG-20 | Marca de qualidade (borda colorida) | `Hub/Bags/Item.lua:561` · `db.bags.qualityBorder` | Automático | Item verde/azul → borda da cor | ⬜ |
+| BAG-21 | Marca de item de missão (moldura dourada) e "!" em item que inicia missão | `Hub/Bags/Item.lua:98`, `:111` · `db.bags.questIcon` | Automático | Item de missão → moldura dourada; item que começa missão → "!" no canto | ⬜ |
+| BAG-22 | Marca de lixo (ícone escuro e moeda) | `Hub/Bags/Item.lua:117` · `db.bags.junkIcon` | Automático | Item cinza → moeda dourada no canto | ⬜ |
+| BAG-23 | Item inutilizável em vermelho | `Hub/Bags/Item.lua:128`, `:229` · `db.bags.unusable` | Automático | Arma que a classe não usa → ícone avermelhado | ⬜ |
+| BAG-24 | Brilho em item novo (some ao passar o mouse) | `Hub/Bags/Item.lua:134`, `:179`, `:339` · `db.bags.newGlow` | Automático | Saquear algo → o espaço pulsa; passar o mouse → para | ⬜ |
+| BAG-25 | Nível do item no canto dos equipamentos | `Hub/Bags/Item.lua:152`, `:210` · `db.bags.itemLevel` | Automático | Equipamento → número no canto de cima | ⬜ |
+| BAG-26 | "BoE" em equipamento que vincula ao equipar | `Hub/Bags/Item.lua:152`, `:217` · `db.bags.boe` | Automático | Item "vincula ao equipar" → "BoE" no canto de baixo | ⬜ |
+| BAG-27 | % de melhoria sobre o equipado | `Hub/Bags/Item.lua:160`, `:264`, `Hub/Upgrade.lua:304` · `db.bags.upgrade` | Automático | Peça melhor que a vestida → "+12%" verde; pior → vermelho; espaço vazio → "novo" | ⬜ |
+| BAG-28 | Marca "vale desencantar" (encantadores) | `Hub/Bags/Item.lua:164`, `Hub/Disenchant.lua:280` · `db.bags.disenchantMark` | Automático | Com Encantamento, verde que não é melhoria → ícone de desencantar no canto | ⬜ |
+| BAG-29 | Recarga nos itens de uso | `Hub/Bags/Item.lua:484` | Automático | Usar uma poção → o espaço mostra a recarga | ⬜ |
+| BAG-30 | Alt+clique marca como lixo (ou guarda um cinza para nunca vender) | `Hub/Bags/Item.lua:347`, `Hub/Bags/Merchant.lua:107` · `db.bags.junkMarked`, `db.bags.junkKeep` | Alt+clique esquerdo num item | Item branco → chat "marcado como lixo" e a moeda aparece; item cinza → "guardado"; de novo desfaz | ⬜ |
+| BAG-31 | Itens offline aceitam clique com tecla (Shift linka, Ctrl prova) | `Hub/Bags/Item.lua:506` | Shift+clique no banco offline | Shift+clique → link do item no chat | ⬜ |
+| BAG-32 | Dica nos espaços do banco principal e do chaveiro | `Hub/Bags/Item.lua:324`, `Hub/Bags/Data.lua:45` | Mouse | Passar o mouse num item do banco principal ou numa chave → dica normal | ⬜ |
+| BAG-33 | Botão de opções na janela | `Hub/Bags/Container.lua:946` | Engrenagem no título | Clicar → abre as opções na página Bolsas | ⬜ |
+| BAG-34 | Posição das janelas salva | `Hub/Widgets.lua:33` · `db.bags.positions` | Arrastar pelo título | Mover a janela, `/reload` → abre no mesmo lugar | ⬜ |
+| BAG-35 | Botão para abrir caixas, mariscos e sacos, um por clique, com contagem | `Hub/BagExtras.lua:70`, `:56`, `:48` · `db.qol.openBoxes` | Botão no rodapé | Com um marisco → aparece o botão com "1"; clicar abre; com mercador/banco/correio/troca abertos o botão some | ⬜ |
+| BAG-36 | Munição equipada e fragmentos de alma no rodapé | `Hub/BagExtras.lua:112`, `:93` · `db.qol.ammo` | Automático | Caçador com arco → número de flechas no rodapé; bruxo → fragmentos | ⬜ |
+| BAG-37 | Aviso no chat quando munição/fragmentos acabam | `Hub/BagExtras.lua:101` · `db.qol.ammoWarn`, `db.qol.ammoLow` (200) | Automático | Ficar abaixo de 200 flechas → aviso no chat uma vez | ⬜ |
+| BAG-38 | Opção: ligar o módulo de bolsas (recarregar) | `Hub/Options.lua:310` · `db.modules.bags` | Opções > Bolsas | Desligar e recarregar → voltam as bolsas da Blizzard | ⬜ |
+| BAG-39 | Opção: colunas do inventário e do banco | `Hub/Options.lua:317`, `:318` · `db.bags.columns` (12, 6-24), `db.bags.bankColumns` (16, 6-30) | Opções > Bolsas | Mudar para 8 → janela fica mais estreita na hora | ⬜ |
+| BAG-40 | Opção: tamanho dos itens e espaço entre eles | `Hub/Options.lua:319`, `:320` · `db.bags.itemScale` (1, 0.5-1.5), `db.bags.spacing` (2, 0-8) | Opções > Bolsas | Mudar → ícones maiores/menores e mais/menos espaço | ⬜ |
+| BAG-41 | Opção: aviso de pouco espaço | `Hub/Options.lua:321` · `db.bags.lowSpace` (4, 0-10) | Opções > Bolsas | Pôr 10 → contador fica vermelho com 10 livres | ⬜ |
+| BAG-42 | Opção: inverter ordem, separar profissão, colorir profissão | `Hub/Options.lua:322-326` · `db.bags.reverseBags`, `db.bags.splitBags`, `db.bags.colorBags` | Opções > Bolsas | Cada uma muda a janela na hora | ⬜ |
+| BAG-43 | Opção: marcas (qualidade, nível, lixo, missão, inutilizável, novo, BoE) | `Hub/Options.lua:329-337` · `db.bags.qualityBorder`, `itemLevel`, `junkIcon`, `questIcon`, `unusable`, `newGlow`, `boe` | Opções > Bolsas | Desligar cada uma → a marca some na hora | ⬜ |
+| BAG-44 | Opção: comparar com o equipado, só melhorias, modo (atributos ou nível) | `Hub/Options.lua:341-348` · `db.bags.upgrade`, `db.bags.upgradeOnly`, `db.bags.upgradeMode` ("stats") | Opções > Bolsas | "Só melhorias" → somem os números vermelhos; modo "nível" → compara só o nível | ⬜ |
+| BAG-45 | Opção: módulo de desencantar, marca na bolsa, marca também sem Encantamento | `Hub/Options.lua:353-355` · `db.modules.disenchant`, `db.bags.disenchantMark`, `db.bags.disenchantMarkAlways` | Opções > Bolsas | "Também sem Encantamento" → a marca aparece num personagem sem a profissão | ⬜ |
+| BAG-46 | Opção: contagem na dica, abrir caixas, munição, aviso de munição | `Hub/Options.lua:368-371` · `db.bags.tooltipCounts`, `db.qol.openBoxes`, `db.qol.ammo`, `db.qol.ammoWarn` | Opções > Bolsas | Desligar cada uma → some o item correspondente | ⬜ |
+
+## Vendedor e automações
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| VEND-01 | Vende o lixo ao abrir o mercador, em lotes pequenos | `Hub/Bags/Merchant.lua:309`, `:67` · `db.merchant.autoSell` | Abrir um mercador | Com lixo na bolsa → o lixo é vendido e o chat mostra quantos e o total | ⬜ |
+| VEND-02 | Botão "Vender lixo" no rodapé, com o valor na dica | `Hub/Bags/Container.lua:961`, `:447` · `db.bags.sellJunkButton` | Botão no rodapé (só no mercador com lixo) | Desligar a venda automática, abrir mercador → botão aparece; clicar vende | ⬜ |
+| VEND-03 | Conserta ao abrir o mercador | `Hub/Bags/Merchant.lua:280`, `:268` · `db.merchant.autoRepair` | Abrir ferreiro | Com armadura gasta → conserta e mostra o custo; sem dinheiro → aviso | ⬜ |
+| VEND-04 | Usa o dinheiro da guilda primeiro | `Hub/Bags/Merchant.lua:289` · `db.merchant.guildRepair` | Abrir ferreiro numa guilda que paga | Chat "consertado com o dinheiro da guilda"; sem permissão → usa o seu | ⬜ |
+| VEND-05 | Reabastece os itens da lista ao abrir o mercador | `Hub/Bags/Merchant.lua:210`, `:157`, `:184` · `db.merchant.restockEnabled`, `db.merchant.restock` | Abrir mercador que vende o item | Lista "Flecha: 1000" com 400 na bolsa → compra o que falta (em pilhas) e mostra no chat | ⬜ |
+| VEND-06 | Ordem: vender, consertar, reabastecer | `Hub/Bags/Merchant.lua:309` | Abrir mercador | O dinheiro do lixo aparece antes do conserto no chat | ⬜ |
+| VEND-07 | Shift ao abrir o mercador pula tudo | `Hub/Bags/Merchant.lua:310` | Segurar Shift ao falar com o mercador | Nada é vendido, consertado nem comprado | ⬜ |
+| VEND-08 | Janela de reabastecimento: soltar item para adicionar | `Hub/Bags/Restock.lua:169`, `:193` | `/foui restock` ou botão nas opções | Arrastar uma pilha de flechas para o espaço do topo → nova linha com a pilha como quantidade | ⬜ |
+| VEND-09 | Quantidade a manter (Enter aplica, 0 remove) e quanto a bolsa tem | `Hub/Bags/Restock.lua:50`, `:110`, `:134` | Caixa de número na linha | Digitar 500 + Enter → salva; digitar 0 → linha some | ⬜ |
+| VEND-10 | Botão remover na linha | `Hub/Bags/Restock.lua:85` | Botão X na linha | Clicar → item sai da lista | ⬜ |
+| VEND-11 | Liga/desliga o reabastecimento automático pela janela | `Hub/Bags/Restock.lua:226` · `db.merchant.restockEnabled` | Caixa no rodapé da janela | Desmarcar → abrir mercador não compra | ⬜ |
+| VEND-12 | "Comprar agora" | `Hub/Bags/Restock.lua:231`, `Hub/Bags/Merchant.lua:232` | Botão no rodapé (no mercador) | Com automático desligado, clicar → compra o que falta; nada faltando → aviso | ⬜ |
+| VEND-13 | Opções: vender lixo, botão de lixo, consertar, guilda, reabastecer, abrir janela | `Hub/Options.lua:377-384` · chaves acima | Opções > Vendedor | Cada caixa liga/desliga o passo correspondente | ⬜ |
+| VEND-14 | Saque mais rápido (com saque automático) | `Hub/Automation.lua:97` · `db.automation.fasterLoot` | Saquear um corpo | Tudo é pego de uma vez, sem a janela piscar | ⬜ |
+| VEND-15 | Aviso de limite de item único no saque | `Hub/Automation.lua:77`, `:42` · `db.automation.lootLimit` | Saquear item "Único (N)" que não cabe | Chat explica quantos tem, o limite e por que ficou | ⬜ |
+| VEND-16 | Aceita ressurreição (não de quem está em combate nem em Zul'Gurub) | `Hub/Automation.lua:119` · `db.automation.autoRes` | Receber ressurreição | Morrer, alguém fora de combate ressuscita → aceita sozinho | ⬜ |
+| VEND-17 | Esconde os erros vermelhos repetitivos (mantém os importantes) | `Hub/Automation.lua:142`, `:150` · `db.automation.hideErrors` | Automático | Usar habilidade sem fúria → sem texto vermelho; bolsa cheia → aviso continua | ⬜ |
+
+## Mover janelas
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| MOV-01 | Arrastar janelas da Blizzard (lista em FrameList) | `Hub/Mover/Mover.lua:125`, `:192`, `Hub/Mover/FrameList.lua:1` | Arrastar a janela | Abrir o personagem (C) e arrastar → a janela vai junto | ⬜ |
+| MOV-02 | Também as janelas que carregam depois (talentos, profissões, leilão...) | `Hub/Mover/Mover.lua:240`, `:269` | Abrir a janela | Abrir Talentos pela primeira vez → também arrasta | ⬜ |
+| MOV-03 | Escala com Ctrl+roda | `Hub/Mover/Mover.lua:148` · `db.mover.scaling` (recarregar) | Ctrl+roda sobre a janela | A janela cresce/diminui sem pular do lugar | ⬜ |
+| MOV-04 | Shift+clique direito restaura uma janela | `Hub/Mover/Mover.lua:133`, `:105` | Shift+clique direito | Volta para a posição e escala do jogo | ⬜ |
+| MOV-05 | Posição mantida mesmo quando o jogo reposiciona | `Hub/Mover/Mover.lua:207`, `:69` | Automático | Mover o Livro de feitiços, abrir outra janela ao lado → não volta | ⬜ |
+| MOV-06 | Salvar posições: desligado, na sessão ou sempre | `Hub/Options.lua:550`, `Hub/Mover/Mover.lua:291`, `:93` · `db.mover.save` ("session"), `db.mover.positions` | Opções > Janelas | "Sempre" + `/reload` → janela continua onde estava; "Sessão" → volta ao padrão | ⬜ |
+| MOV-07 | Tecla exigida para arrastar | `Hub/Options.lua:556`, `Hub/Mover/Mover.lua:49` · `db.mover.modifier` ("NONE") | Opções > Janelas | Escolher Alt → só arrasta segurando Alt | ⬜ |
+| MOV-08 | Restaurar todas as janelas (fora de combate) | `Hub/Options.lua:564`, `Hub/Mover/Mover.lua:277` | Botão nas opções ou `/foui reset` | Todas voltam ao padrão e chat confirma | ⬜ |
+| MOV-09 | Opção: ligar o módulo de mover (recarregar) | `Hub/Options.lua:548` · `db.modules.mover` | Opções > Janelas | Desligar + recarregar → janelas não arrastam | ⬜ |
+
+## Erros
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| ERR-01 | Captura em silêncio os erros de Lua, também os de outros addons ao carregar | `Hub/Errors/Grabber.lua:103`, `:176` | Automático | `/foui test` → nenhuma janela vermelha do jogo; erro fica guardado | ⬜ |
+| ERR-02 | Erro repetido só soma (x5); pausa quando há erros demais | `Hub/Errors/Grabber.lua:113`, `:135` | Automático | Repetir `/foui test` → contador "x2, x3" na janela | ⬜ |
+| ERR-03 | Também ações bloqueadas e avisos de Lua | `Hub/Errors/Grabber.lua:194`, `:198` | Automático | Quando um addon é bloqueado → aparece "[addon] tentou chamar a função protegida..." | ⬜ |
+| ERR-04 | Esconde a janela de erros da Blizzard (recarregar) | `Hub/Errors/Grabber.lua:249` · `db.errors.suppressBlizzard` | Opções > Janelas | Com a opção ligada → erro não abre a janela do jogo | ⬜ |
+| ERR-05 | Janela de erros | `Hub/Errors/Window.lua:101`, `:279` | `/foui errors`, `/foui bugs`, clique esquerdo no botão do minimapa | Abre a janela com o último erro; de novo fecha | ⬜ |
+| ERR-06 | Abas Sessão, Anterior, Todas | `Hub/Errors/Window.lua:106` | Botões no topo | "Anterior" → erros da sessão passada | ⬜ |
+| ERR-07 | Filtro por addon, com a contagem de cada um | `Hub/Errors/Window.lua:125`, `Hub/Errors/Grabber.lua:275` | Botão "Addon" | Escolher um addon → só os erros dele | ⬜ |
+| ERR-08 | Mostrar variáveis locais | `Hub/Errors/Window.lua:149` · `db.errors.showLocals` | Caixa "Locais" | Marcar → o texto ganha as variáveis | ⬜ |
+| ERR-09 | Navegar entre erros | `Hub/Errors/Window.lua:196`, `:202` | Botões < e > | Muda o erro e o "2 / 5" | ⬜ |
+| ERR-10 | Copiar um erro e copiar todos | `Hub/Errors/Window.lua:218`, `:229` | Botões "Copiar" e "Copiar todos" | Abre o texto já selecionado; Ctrl+C copia | ⬜ |
+| ERR-11 | Ignorar um erro conhecido (some e não volta) | `Hub/Errors/Window.lua:238`, `Hub/Errors/Grabber.lua:303` · `db.errors.ignored` | Botão "Ignorar" | Ignorar o erro do teste, `/foui test` → não é mais guardado | ⬜ |
+| ERR-12 | Voltar a pegar os ignorados | `Hub/Errors/Window.lua:331`, `Hub/Errors/Grabber.lua:317` | `/foui errors unignore` | Chat diz quantos; `/foui test` volta a ser guardado | ⬜ |
+| ERR-13 | Limpar todos | `Hub/Errors/Window.lua:211` | Botão "Limpar" | Lista fica vazia e chat confirma | ⬜ |
+| ERR-14 | Aviso no chat com link `[Erros]` (no máximo 1 a cada 2 s) | `Hub/Errors/Window.lua:290`, `:306`, `:323` · `db.errors.chat` | Automático | `/foui test` → linha no chat; clicar no link → abre o erro | ⬜ |
+| ERR-15 | Som ao pegar erro | `Hub/Errors/Window.lua:311` · `db.errors.sound` | Opções > Janelas | Ligar, `/foui test` → toca o som de aviso | ⬜ |
+| ERR-16 | Abrir a janela sozinho num erro novo | `Hub/Errors/Window.lua:314` · `db.errors.popup` | Opções > Janelas | Ligar, `/foui test` → janela abre | ⬜ |
+| ERR-17 | Erros do carregamento avisados no login | `Hub/Errors/Window.lua:348` | Automático | Com erro ao carregar → chat "N erros nesta sessão - /foui errors" | ⬜ |
+| ERR-18 | Opções: ligar o módulo (recarregar) e botão "Abrir janela" | `Hub/Options.lua:569`, `:574` · `db.modules.errors` | Opções > Janelas | Botão abre a janela de erros | ⬜ |
+
+## Chat
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| CHAT-01 | Botão de copiar em cada janela de chat | `Hub/Chat.lua:106`, `:98` · `db.chat.copyButton` | Botão no canto do chat (ou `/foui copychat`) | Clicar → abre o texto do chat, sem cores, pronto para Ctrl+C | ⬜ |
+| CHAT-02 | Endereços da web viram links | `Hub/Chat.lua:161`, `:149` · `db.chat.urls` | Automático | Alguém escreve "www.site.com" → link; clicar abre o endereço para copiar | ⬜ |
+| CHAT-03 | Dica ao passar o mouse em links (item, feitiço, missão...) | `Hub/ChatFrames.lua:40` · `db.chat.tooltips` | Mouse no link | Passar o mouse num item do chat → dica aparece sem clicar | ⬜ |
+| CHAT-04 | Ícone, nível e melhoria ao lado dos links de itens | `Hub/Chat.lua:178`, `:206` · `db.chat.itemInfo` | Automático | Link de arma no chat → ícone antes, "(25)" e "+8%" depois; Shift+clique ainda cola o link | ⬜ |
+| CHAT-05 | Termos do WoW viram links com o significado (LFM, LoS, RFC, WTS...) | `Hub/ChatTerms.lua:179`, `:187` · `db.chat.terms` | Mouse no termo | "LFM RFC" → passar o mouse mostra "procura mais" e o nome da masmorra no idioma do jogo | ⬜ |
+| CHAT-06 | Clique no termo mantém a explicação aberta; outro clique fecha | `Hub/ChatTerms.lua:227` | Clique no termo | Clicar → janela de link fica; clicar de novo → fecha | ⬜ |
+| CHAT-07 | Canais abreviados (`[2. Comércio - Cidade]` vira `[C]`) | `Hub/ChatFrames.lua:107`, `:120` · `db.chat.shortChannels` | Automático | Mensagem no Comércio → aparece `[C]` | ⬜ |
+| CHAT-08 | Ícone da classe e nível antes do nome de quem fala | `Hub/ChatNames.lua:63`, `:98` · `db.chat.playerInfo` | Automático | Alguém do grupo fala → ícone da classe e nível antes do nome | ⬜ |
+| CHAT-09 | Destaque do seu nome e de palavras escolhidas (laranja) | `Hub/Chat.lua:292`, `:243` · `db.chat.highlight`, `db.chat.keywords` | Opções > Chat (caixa de palavras, separar por vírgula) | Pôr "tanque"; alguém escreve "tanque" → palavra em laranja | ⬜ |
+| CHAT-10 | Som do destaque (no máximo 1 a cada 2 s) | `Hub/Chat.lua:303` · `db.chat.highlightSound` | Automático | Seu nome no chat → toca um som | ⬜ |
+| CHAT-11 | Últimas linhas voltam depois de `/reload` e login | `Hub/ChatFrames.lua:181`, `:209` · `db.chat.history` (`db.chatHistory`) | Automático | Conversar, `/reload` → as linhas continuam no chat | ⬜ |
+| CHAT-12 | O que foi digitado volta (setas) | `Hub/ChatFrames.lua:230`, `:242` · `db.chatTyped` | Automático | Digitar algo, `/reload`, abrir o chat e apertar ↑ → aparece | ⬜ |
+| CHAT-13 | Setas ↑ ↓ sem Alt | `Hub/ChatFrames.lua:255`, `:344` · `db.chat.arrows` | Na caixa de digitar | Apertar ↑ → volta a última linha, sem segurar Alt | ⬜ |
+| CHAT-14 | Alt+clique no nome convida | `Hub/ChatFrames.lua:268` · `db.chat.altInvite` | Alt+clique num nome | Convite enviado ao jogador | ⬜ |
+| CHAT-15 | Saque compacto ("+ [Linho] x3", dinheiro e saque do grupo) | `Hub/ChatLoot.lua:89`, `:59` · `db.chat.compactLoot` | Automático | Saquear 3 linhos → "+ [Linho] x3"; alguém do grupo → "Nome: [item]" | ⬜ |
+| CHAT-16 | Barra de canais na linha das abas (só os canais disponíveis) | `Hub/ChatBar.lua:177`, `:22` · `db.chat.channelBar` | Automático | Entrar num grupo → aparece a letra do Grupo; sair → some | ⬜ |
+| CHAT-17 | Clique numa letra abre a aba só daquele canal | `Hub/ChatBar.lua:68`, `Hub/ChatTabs.lua:288` | Clique na letra | Clicar "G" → abre aba "Guilda" ao lado de Geral, com o que foi dito | ⬜ |
+| CHAT-18 | Botão "+" no chat com menu de canais (marca os que já têm aba) | `Hub/ChatTabs.lua:355`, `:375` · `db.chat.filterButton` | Botão no canto do chat | Escolher "Sussurros" → abre a aba; de novo → seleciona a existente | ⬜ |
+| CHAT-19 | A aba nova já vem com as últimas linhas daquele canal | `Hub/ChatTabs.lua:259`, `:107` | Abrir uma aba de canal | A aba "Comércio" já mostra as mensagens recentes do Comércio | ⬜ |
+| CHAT-20 | Abas lembradas por personagem e seguem o canal se o número mudar | `Hub/ChatTabs.lua:170`, `:202` · `db.chatTabs` | Automático | Entrar nos canais em outra ordem → a aba continua com o canal certo | ⬜ |
+| CHAT-21 | Aviso quando todas as janelas de chat estão em uso | `Hub/ChatTabs.lua:308` | Abrir muitas abas | Chat avisa e nenhuma aba é apagada | ⬜ |
+| CHAT-22 | Esconder os botões laterais do chat (recarregar) | `Hub/ChatFrames.lua:286`, `:376` · `db.chat.hideButtons` | Opções > Chat | Ligado → sem botões de menu/canal/voz ao lado do chat | ⬜ |
+| CHAT-23 | Visual do chat: abas numa faixa escura, janela e caixa na mesma caixa (recarregar) | `Hub/ChatSkin.lua:86`, `:203`, `:387` · `db.chat.skin` | Opções > Chat | Aba selecionada em dourado, borda dourada fina em volta do chat | ⬜ |
+| CHAT-24 | Borda da caixa de digitar na cor do canal | `Hub/ChatSkin.lua:117` | Abrir a caixa de digitar | /g → borda verde; /p → azul | ⬜ |
+| CHAT-25 | Janelas de sussurro abertas depois recebem tudo isso | `Hub/ChatFrames.lua:366` | Receber sussurro em janela própria | A nova janela tem botão de copiar, "+" e visual | ⬜ |
+| CHAT-26 | Opções de leitura, destaque, comodidades e visual | `Hub/Options.lua:434-482` · chaves `db.chat.*` | Opções > Chat | Cada caixa liga/desliga o item correspondente | ⬜ |
+
+## Missões
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| QST-01 | Nível da missão antes do nome, na cor da dificuldade, no rastreador | `Hub/Quests.lua:45`, `:88` · `db.qol.questLevels` | Automático | Acompanhar uma missão → "[16] Nome" colorido no rastreador | ⬜ |
+| QST-02 | O mesmo no registro de missões | `Hub/Quests.lua:58`, `:74` | Abrir o registro (L) | Missões com "[nível]" na cor certa | ⬜ |
+| QST-03 | XP das missões prontas ("Prontas +38%") na linha de experiência e na dica | `Hub/Quests.lua:129`, `Hub/Experience.lua:60` · `db.qol.readyXP` | Automático | Completar uma missão → linha de XP mostra "Prontas +X%" | ⬜ |
+| QST-04 | Melhor recompensa: moeda na mais valiosa, "+12%" na melhor melhoria, linha no chat | `Hub/Quests.lua:258`, `:223`, `:315` · `db.qol.bestReward` | Entregar missão com escolha | Marcas nos botões de recompensa e resumo no chat | ⬜ |
+| QST-05 | Na dica de um item, as missões que o pedem, com o progresso | `Hub/Quests.lua:192`, `:159` · `db.tooltip.questItem` | Mouse num item de missão | Dica mostra "Missão X: 3/8" (verde quando completo) | ⬜ |
+
+## Correio
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| MAIL-01 | "Pegar tudo" na caixa de entrada (se o jogo não tiver o próprio) | `Hub/Mail.lua:105`, `:72` · `db.qol.mailTakeAll` | Botão na caixa de correio | Com várias cartas → pega dinheiro e itens carta por carta | ⬜ |
+| MAIL-02 | Pula contra-reembolso e o que não pode pegar (único, limite de ouro) | `Hub/Mail.lua:43`, `:67` | "Pegar tudo" | Carta com contra-reembolso fica; o resto é pego | ⬜ |
+| MAIL-03 | Botão ao lado do destinatário com seus personagens e os recentes | `Hub/Mail.lua:159`, `:142`, `:125` · `db.qol.mailRecipients` | Aba Enviar | Clicar → menu com alts da mesma facção e últimos destinatários; escolher preenche | ⬜ |
+| MAIL-04 | Último destinatário já preenchido e selecionado | `Hub/Mail.lua:195`, `:224` | Abrir aba Enviar | Nome do último aparece selecionado (digitar troca) | ⬜ |
+| MAIL-05 | Opções do correio | `Hub/Options.lua:399`, `:400` | Opções > Vendedor | Desligar → botões somem | ⬜ |
+
+## Personagem
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| CHAR-01 | Nível do item no alto de cada espaço da janela do personagem | `Hub/ItemSlots.lua:72`, `:32` · `db.qol.slotLevels` | Abrir personagem (C) | Cada peça mostra o nível na cor da qualidade | ⬜ |
+| CHAR-02 | O mesmo na janela de inspecionar | `Hub/ItemSlots.lua:77` | Inspecionar alguém | Peças do outro com o nível | ⬜ |
+| CHAR-03 | Durabilidade (%) embaixo de cada espaço | `Hub/Durability.lua:37` · `db.durability.show` | Abrir personagem | Peça gasta mostra "45%" colorido | ⬜ |
+| CHAR-04 | Aviso de durabilidade baixa (uma vez por queda) | `Hub/Durability.lua:128` · `db.durability.warn`, `db.durability.threshold` (20, 5-50) | Automático | Peça abaixo de 20% → aviso laranja no chat com o custo de reparo | ⬜ |
+| CHAR-05 | Custo de reparo na dica de cada item danificado | `Hub/Durability.lua:109`, `:75` · `db.durability.repairCost` | Mouse num item gasto | Dica mostra "Reparo: 1g 20s" | ⬜ |
+| CHAR-06 | Custo total de reparo na dica do ouro das bolsas | `Hub/Durability.lua:119` | Mouse no ouro | Linha com o custo total, mesmo longe do ferreiro | ⬜ |
+
+## Lembretes
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| REM-01 | Ícone de buff da classe faltando ou acabando (fora de combate) | `Hub/Reminders.lua:126`, `:35` · `db.qol.buffReminders` | Automático | Mago sem Intelecto Arcano → ícone acima do meio da tela, com tempo quando acabando | ⬜ |
+| REM-02 | Clique no ícone lança a magia | `Hub/Reminders.lua:242` | Clique | Clicar → lança o buff em você e o ícone some | ⬜ |
+| REM-03 | Lembra a variante usada por último (bênção, aura, aspecto, armadura, veneno) | `Hub/Reminders.lua:113`, `:396` | Automático | Paladino usa Bênção de Sabedoria → o lembrete passa a pedir essa | ⬜ |
+| REM-04 | Ajudante: chamar, reviver, alimentar (caçador) e invocar o último demônio (bruxo) | `Hub/Reminders.lua:195` · `db.qol.petReminders` | Automático | Caçador sem ajudante → ícone de chamar; morto → reviver | ⬜ |
+| REM-05 | Não pede demônio depois de Sacrifício Demoníaco | `Hub/Reminders.lua:186` | Automático | Bruxo sacrifica → nenhum lembrete de demônio | ⬜ |
+| REM-06 | Felicidade do ajudante do caçador no quadro do pet | `Hub/Reminders.lua:358`, `:347` | Automático | Ajudante com fome → carinha muda no quadro do pet | ⬜ |
+| REM-07 | Somem ao entrar em combate e voltam depois | `Hub/Reminders.lua:415` | Entrar em combate | Ícones somem; sair do combate → voltam | ⬜ |
+| REM-08 | Shift+arrastar move os ícones | `Hub/Reminders.lua:258` | Shift+arrastar | Os ícones mudam de lugar | ⬜ |
+
+## Brilho
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| GLOW-01 | Luz no objeto que você vai usar: minério, ervas, missão, baús, boia, corpos com saque e outros | `Hub/Glow/Glow.lua:39`, `:80` · `db.glow.categories` ("outros" desligado) | Chegar perto do objeto | Perto de um veio de cobre → luz laranja sobre ele, com nome e ícone da ação | ⬜ |
+| GLOW-02 | Estados: fraca fora de alcance, viva ao alcance, cinza quando o jogo recusa | `Hub/Glow/Effects.lua:5`, `Hub/Glow/Glow.lua:8` | Aproximar e afastar | Longe → fraca; perto → forte; erva acima da perícia → cinza | ⬜ |
+| GLOW-03 | Objeto de missão com o progresso (3/8) | `Hub/QuestGlow.lua:111`, `Hub/Glow/Glow.lua:461` · `db.glow.questObjects` | Perto de objeto de missão | Luz dourada com "3/8" | ⬜ |
+| GLOW-04 | Boia de pesca, até 60 m enquanto a linha está na água | `Hub/Glow/Glow.lua:30`, `:524`, `:1550` | Pescar | Lançar a linha longe → a boia brilha | ⬜ |
+| GLOW-05 | Baús aprendidos pelo saque | `Hub/Glow/Glow.lua:508`, `:1542` · `db.glow.containers` | Saquear um baú | Depois de saquear, baús iguais ganham a cor de baú | ⬜ |
+| GLOW-06 | Janela do brilho (páginas Aparência e Ajustes) | `Hub/Glow/Window.lua:643`, `:659` | `/foui glow` ou botão em Opções > Interface | Abre a janela; as abas na borda direita trocam a página | ⬜ |
+| GLOW-07 | Faixa de tipos: ligar/desligar cada tipo e escolher qual editar | `Hub/Glow/Window.lua:405`, `:682` · `db.glow.categories` | Faixa no topo | Desmarcar "Ervas" → ervas param de brilhar | ⬜ |
+| GLOW-08 | Cor de cada tipo (clique escolhe, clique direito volta ao padrão) | `Hub/Glow/Window.lua:368` · `db.glow.colors` | Quadradinho de cor | Mudar a cor do minério → a luz muda na hora | ⬜ |
+| GLOW-09 | Prévia 3D do objeto (arrastar gira, clique direito move, roda dá zoom) | `Hub/Glow/Preview.lua:290`, `:297` | Prévia na página Aparência | Arrastar → modelo gira; a luz passa pelos estados em ciclo | ⬜ |
+| GLOW-10 | 15 efeitos (Aura, Sutil, Selo, Mira, Vórtice, Fenda, Chama, Tempestade, Feixe, Gêiser, Farol, Órbita, Espírito, Ondas, Faíscas) | `Hub/Glow/Window.lua:325`, `Hub/Glow/Effects.lua:349` · `db.glow.effect` ("aura") | Grade de efeitos | Escolher "Chama" → prévia e objeto real mudam | ⬜ |
+| GLOW-11 | Tamanho, intensidade e altura da luz | `Hub/Glow/Window.lua:702-704` · `db.glow.size` (120, 40-300), `db.glow.intensity` (100, 30-150), `db.glow.offsetY` (-45, -200 a 200) | Controles deslizantes | Mudar → a luz muda | ⬜ |
+| GLOW-12 | A luz passa atrás do personagem (silhueta) | `Hub/Glow/Window.lua:706` · `db.glow.silhouette` | Caixa | Ficar na frente do objeto → a luz não cobre o personagem | ⬜ |
+| GLOW-13 | Some junto com a placa de nome | `Hub/Glow/Window.lua:711` · `db.glow.followAlpha` | Caixa | Objeto atrás de parede → a luz some com a placa | ⬜ |
+| GLOW-14 | Nome e ícone acima da luz, tamanho do texto e fonte | `Hub/Glow/Window.lua:713-717`, `:211` · `db.glow.showName`, `showIcon`, `textSize` (100, 60-200), `font` ("game") | Caixas, controle e lista de fontes | Escolher Morpheus → o nome muda de fonte | ⬜ |
+| GLOW-15 | Aparência para todos ou só para um tipo; botão "usar a geral" | `Hub/Glow/Window.lua:432`, `:695` · `db.glow.own` | Escolher o tipo na faixa e mudar | Mudar só "Baús" → os outros não mudam; "usar a geral" desfaz | ⬜ |
+| GLOW-16 | Alcance | `Hub/Glow/Window.lua:733` · `db.glow.range` (15, 5-15) | Ajustes | Pôr 5 → só brilha bem perto | ⬜ |
+| GLOW-17 | Direção (bem à frente, na frente, em volta) | `Hub/Glow/Window.lua:734` · `db.glow.arc` (2, 0-2) | Ajustes | "Bem à frente" → só o que está na frente acende | ⬜ |
+| GLOW-18 | Modo exclusivo (o jogo só marca o que brilha; PNJs continuam com a tecla) | `Hub/Glow/Window.lua:736` · `db.glow.exclusive` | Ajustes | Ligado → caixa de correio sem marca, mas a tecla de interagir abre | ⬜ |
+| GLOW-19 | Tecla de interagir | `Hub/Glow/Window.lua:471`, `Hub/Glow/Glow.lua:1354` | Botão "Tecla" (clicar e apertar a tecla) | Escolher F → F interage; tecla já usada → pede confirmação; em combate → aviso | ⬜ |
+| GLOW-20 | Ignorar objeto pelo nome (botão, contagem; Shift+clique direito limpa) | `Hub/Glow/Window.lua:556`, `Hub/Glow/Glow.lua:1297`, `:1308` · `db.glow.ignored` | Botão "Ignorar alvo" ou `/foui glow ignore` | Mirar um objeto e ignorar → para de brilhar; de novo → volta | ⬜ |
+| GLOW-21 | Ligar o brilho; "só a luz" (sem nome/ícone do addon) | `Hub/Glow/Window.lua:741-742` · `db.glow.enabled`, `db.glow.glowOnly` | Ajustes | "Só a luz" → fica a placa do jogo e a luz | ⬜ |
+| GLOW-22 | Esconder em combate, em instâncias, quando recusado, sem a profissão | `Hub/Glow/Window.lua:767-770` · `db.glow.hideInCombat`, `hideInInstance`, `hideLocked`, `hideUntrained` (ligado) | Ajustes | Sem Mineração → minério não brilha (padrão) | ⬜ |
+| GLOW-23 | Área recortada em volta do personagem (tamanho, altura, mostrar a área) | `Hub/Glow/Window.lua:774-776` · `db.glow.bodyScale` (100, 40-300), `db.glow.bodyShift` (0, -100 a 100) | Ajustes | "Mostrar" → aparece a área; mudar o tamanho → ela acompanha | ⬜ |
+| GLOW-24 | Depuração do brilho | `Hub/Glow/Window.lua:750` · `db.glow.debug` | Ajustes ou `/foui glow debug` | Ligado → mensagens de depuração no chat | ⬜ |
+| GLOW-25 | Restaurar padrões (pede confirmação) | `Hub/Glow/Window.lua:798` | Botão no rodapé da janela | Clicar 2 vezes → tudo volta ao padrão | ⬜ |
+| GLOW-26 | Ajustes do jogo (alvo suave) devolvidos ao desligar e ao sair | `Hub/Glow/Glow.lua:293`, `:1490` · `db.glow.savedCVars` | Desligar o brilho ou sair | Desligar → as opções de alvo suave voltam como estavam | ⬜ |
+| GLOW-27 | Brilho do jogo nos itens de missão mantido (mesmo após presets gráficos) | `Hub/Sparkles.lua:32`, `:44` · `db.sparkles.questLoot` | Automático | Trocar o preset gráfico → corpo com item de missão continua brilhando; desligar avisa que precisa reiniciar o jogo | ⬜ |
+| GLOW-28 | Farol nas criaturas de missão (aura, estrela, marca) | `Hub/QuestGlow.lua:216`, `:373` · `db.sparkles.questMobs` | Automático | Criatura que a missão precisa → aura e marca de missão sobre ela | ⬜ |
+| GLOW-29 | Progresso (3/8) ao lado da marca e feixe de luz | `Hub/QuestGlow.lua:238`, `:289` · `db.sparkles.questProgress`, `db.sparkles.questBeam` | Automático | Desligar o feixe → some a coluna de luz, a marca continua | ⬜ |
+| GLOW-30 | Cor, tamanho e intensidade do farol | `Hub/QuestGlow.lua:270`, `Hub/Options.lua:536-541` · `db.sparkles.questColor` ("gold"), `questScale` (100, 60-160), `questIntensity` (50, 10-100) | Opções > Interface | Mudar a cor → o farol muda | ⬜ |
+| GLOW-31 | Farol mais fraco quando outro jogador marcou a criatura | `Hub/QuestGlow.lua:369`, `:475` | Automático | Criatura atacada por outro → luz mais fraca | ⬜ |
+| GLOW-32 | Opções: módulo de brilhos, botão da janela, brilho de missão, farol | `Hub/Options.lua:518-531`, `Hub/Glow/Window.lua:744-746` · `db.modules.sparkles` | Opções > Interface | Desligar o módulo → nenhuma luz nem farol | ⬜ |
+
+## Informações (XP, durabilidade, desempenho, ouro)
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| INFO-01 | Linha de experiência: nível, %, XP/h, tempo até o nível, descansado | `Hub/Experience.lua:105`, `:45` · `db.xp.show` | Automático | Matar algo → XP/h e tempo aparecem | ⬜ |
+| INFO-02 | Dica da linha de experiência | `Hub/Experience.lua:85` | Mouse na linha | Mostra os detalhes, inclusive a XP das missões prontas | ⬜ |
+| INFO-03 | Arrastar move; clique direito recomeça a contagem | `Hub/Experience.lua:121`, `:128` · `db.positions.ForeverHubExperience` | Arrastar / clique direito | Clique direito → XP/h zera | ⬜ |
+| INFO-04 | Restaurar a posição da linha de XP | `Hub/Options.lua:418`, `Hub/Experience.lua:158` | Opções > Personagem | Volta ao lugar padrão | ⬜ |
+| INFO-05 | Some no nível máximo | `Hub/Experience.lua:23` | Automático | Personagem no nível máximo → a linha não aparece | ⬜ |
+| INFO-06 | Linha de desempenho: FPS e latência coloridos (pior entre casa e mundo) | `Hub/Performance.lua:299`, `:79` · `db.performance.show` | Automático | A linha mostra "60 fps 45 ms" em verde | ⬜ |
+| INFO-07 | Escolher o que mostrar: FPS, latência, memória, relógio | `Hub/Options.lua:503-508` · `db.performance.fps`, `latency`, `memory` (desligado), `clock` (desligado) | Opções > Interface | Ligar o relógio → a hora aparece na linha | ⬜ |
+| INFO-08 | Dica: média e mínimo de FPS, tempo por quadro, latência casa/mundo, banda, memória e CPU por addon | `Hub/Performance.lua:222`, `:119`, `:193` | Mouse na linha | Lista dos addons que mais usam memória e CPU | ⬜ |
+| INFO-09 | Clique direito zera média e mínimo; Shift+clique libera memória (fora de combate); arrastar move | `Hub/Performance.lua:325-330`, `:287` | Cliques | Shift+clique → chat "liberados X MB"; em combate → aviso | ⬜ |
+| INFO-10 | Restaurar a posição da linha de desempenho | `Hub/Options.lua:509`, `Hub/Performance.lua:353` | Opções > Interface | Volta ao lugar padrão | ⬜ |
+| INFO-11 | Ouro ganho e gasto na sessão e no dia, saldo e saldo por hora (dica do ouro) | `Hub/Gold.lua:24`, `:61` · `db.gold.show`, `db.gold.days` | Mouse no ouro das bolsas | Vender algo → "Ganho" sobe na dica | ⬜ |
+| INFO-12 | Custo de mana em azul nos botões de ação | `Hub/ActionBars.lua:83` · `db.actionbars.manaCost` | Automático | Mago → número azul no canto dos botões | ⬜ |
+| INFO-13 | Custo de mana também em macros (segue a magia da macro) | `Hub/ActionBars.lua:34`, `:129` | Automático | Macro com `[mod]` → o número muda ao segurar a tecla | ⬜ |
+| INFO-14 | Opções: XP, XP das prontas, ouro, desempenho, custo de mana | `Hub/Options.lua:415-418`, `:493`, `:502-513` | Opções > Personagem / Dicas / Interface | Desligar → a linha some | ⬜ |
+
+## Dicas
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| TIP-01 | Nível do item na dica dos equipamentos | `Hub/Tooltips.lua:35` · `db.tooltip.itemLevel` | Mouse num equipamento | "Nível do item 25" (não em bolsas, camisas, tabardos, munição) | ⬜ |
+| TIP-02 | Melhoria na dica, com a árvore de talentos usada | `Hub/Tooltips.lua:55`, `Hub/Upgrade.lua:135` · `db.bags.upgrade` | Mouse num equipamento | "+8% (Proteção)" na dica | ⬜ |
+| TIP-03 | ID do item e do feitiço | `Hub/Tooltips.lua:20`, `:83` · `db.tooltip.ids` (desligado) | Mouse | Ligar → "ID do item: 2589" | ⬜ |
+| TIP-04 | Preço de venda da pilha e de cada unidade | `Hub/Bags/Tooltip.lua:100`, `:89` · `db.tooltip.unitPrice` | Mouse numa pilha | Pilha de 20 → total e "(1s cada)" | ⬜ |
+| TIP-05 | Alvo da unidade sob o mouse | `Hub/Tooltips.lua:87` · `db.tooltip.targetOfTarget` | Mouse num monstro com alvo | Linha "Alvo: Nome" | ⬜ |
+| TIP-06 | O que dá ao desencantar (chance e quantidade) em verdes, azuis e roxos | `Hub/Disenchant.lua:255`, `:217` · `db.tooltip.disenchant` | Mouse num verde | Lista de materiais com % | ⬜ |
+| TIP-07 | Nos materiais de Encantamento, os níveis de item que os dão | `Hub/Disenchant.lua:233` | Mouse num Pó Estranho | Faixas de nível por qualidade | ⬜ |
+| TIP-08 | Perícia exigida colorida (verde pode, vermelho baixa, cinza sem Encantamento) | `Hub/Disenchant.lua:222`, `:114` | Mouse num verde | Linha de perícia na cor certa | ⬜ |
+| TIP-09 | Exigir Shift, Ctrl ou Alt para as linhas de desencantar | `Hub/Disenchant.lua:244`, `Hub/Options.lua:357` · `db.tooltip.disenchantModifier` ("NONE") | Opções > Bolsas | Escolher Shift → as linhas só aparecem com Shift | ⬜ |
+| TIP-10 | Opções da página Dicas | `Hub/Options.lua:488-493` | Opções > Dicas | Cada caixa liga/desliga a linha | ⬜ |
+
+## Profissões
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| PROF-01 | Receitas lidas ao abrir a janela da profissão (só a própria) e salvas para todos | `Hub/Professions/Data.lua:171` · `db.professions.recipes`, `db.professions.chars` | Abrir a profissão | Abrir Couraria → a dica dos materiais passa a citar as receitas | ⬜ |
+| PROF-02 | Guia para subir a perícia ao lado da janela (laranja, amarela, verde; primeiro o que dá para fazer) | `Hub/Professions/Guide.lua:158`, `:238`, `:68` · `db.professions.guide` | Abrir a profissão | Painel ao lado com receitas, quantas dá para fazer ou o que falta; aviso no máximo do nível | ⬜ |
+| PROF-03 | Clique abre a receita; Shift põe 1 na lista, Ctrl põe 5 | `Hub/Professions/Guide.lua:100` | Clique numa linha do guia | Ctrl+clique → chat "adicionado x5" | ⬜ |
+| PROF-04 | Recolher o guia | `Hub/Professions/Guide.lua:185` · `db.professions.guideCollapsed` | Botão do painel | Recolhe e lembra ao reabrir | ⬜ |
+| PROF-05 | Botão "Adicionar à lista" com a quantidade do campo de criar | `Hub/Professions/Guide.lua:323`, `:316` | Botão nos detalhes da receita | Pôr 3 e clicar → receita x3 na lista | ⬜ |
+| PROF-06 | Janela da lista de compras (receitas e materiais, tem/precisa, "vendedor", "você fabrica", "banco") | `Hub/Professions/Shopping.lua:173`, `:216` · `db.professions.shopping`, `db.professions.list` | Automático com itens na lista | A janela mostra "Linha 2/6 (vendedor)" | ⬜ |
+| PROF-07 | Clique direito na receita tira 1 (Shift tira tudo); Shift+clique no material linka | `Hub/Professions/Shopping.lua:113` | Cliques | Clique direito → a quantidade cai 1 | ⬜ |
+| PROF-08 | Limpar a lista (Shift+clique) | `Hub/Professions/Shopping.lua:200` | Botão limpar | Sem Shift → dica de como limpar; com Shift → limpa | ⬜ |
+| PROF-09 | Criar uma receita da lista tira uma | `Hub/Professions/Shopping.lua:389` | Criar o item | A lista cai 1; ao zerar → chat "pronto" | ⬜ |
+| PROF-10 | Botão no mercador que compra os materiais que faltam | `Hub/Professions/Shopping.lua:315` | Abrir mercador que vende algo da lista | Botão acima do mercador com o custo na dica; clicar compra | ⬜ |
+| PROF-11 | Lembra o preço dos materiais nos vendedores | `Hub/Professions/Shopping.lua:366` · `db.professions.vendor` | Abrir mercador | O guia passa a estimar o custo por ponto | ⬜ |
+| PROF-12 | Arrastar a janela da lista e restaurar a posição | `Hub/Professions/Shopping.lua:147`, `:299`, `Hub/Options.lua:584` | Arrastar / botão nas opções | Volta ao lugar padrão | ⬜ |
+| PROF-13 | Dica dos materiais: receitas (de todos os personagens) que usam e quanto a lista precisa | `Hub/Professions/Tooltip.lua:27` · `db.professions.tooltip` | Mouse num material | "Couraria: Gibão (2)" na cor da dificuldade | ⬜ |
+| PROF-14 | Perícia de esfolar na dica das feras e dos corpos esfoláveis | `Hub/Professions/Tooltip.lua:100`, `:74` · `db.professions.skinning` | Mouse numa fera | "Esfolamento 75" colorido pela chance | ⬜ |
+| PROF-15 | Opções da página Profissões | `Hub/Options.lua:582-588` | Opções > Profissões | Desligar o guia → o painel some | ⬜ |
+
+## Gráficos e câmera (CVars)
+
+Só os valores mudados aqui ficam guardados em `db.cvars` e são aplicados de novo no login e depois dos presets gráficos.
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| CVAR-01 | Qualidade das sombras (`graphicsShadowQuality`) | `Hub/CVars.lua:44` · `db.cvars.graphicsShadowQuality` | Opções > Gráficos | Mudar → as sombras mudam; `/console graphicsShadowQuality` confirma | ⬜ |
+| CVAR-02 | Detalhe dos objetos do cenário (`doodadLodScale`) | `Hub/CVars.lua:46` · `db.cvars.doodadLodScale` | Opções > Gráficos | Mudar → valor aplicado | ⬜ |
+| CVAR-03 | Distância em que objetos somem (`lodObjectFadeScale`) | `Hub/CVars.lua:48` · `db.cvars.lodObjectFadeScale` | Opções > Gráficos | Mudar → valor aplicado | ⬜ |
+| CVAR-04 | Física (`physicsLevel`) | `Hub/CVars.lua:50` · `db.cvars.physicsLevel` | Opções > Gráficos | Mudar → valor aplicado | ⬜ |
+| CVAR-05 | Escala de renderização (`RenderScale`) | `Hub/CVars.lua:52` · `db.cvars.RenderScale` | Opções > Gráficos | Baixar → imagem mais borrada | ⬜ |
+| CVAR-06 | FPS máximo (`maxFPS`, com `useMaxFPS`) | `Hub/CVars.lua:54` · `db.cvars.maxFPS` | Opções > Gráficos | Pôr 30 → a linha de desempenho fica em até 30 | ⬜ |
+| CVAR-07 | Densidade da grama (`groundEffectDensity`) | `Hub/CVars.lua:58` · `db.cvars.groundEffectDensity` | Opções > Gráficos | Mudar → mais/menos grama | ⬜ |
+| CVAR-08 | Distância da grama (`groundEffectDist`) | `Hub/CVars.lua:60` · `db.cvars.groundEffectDist` | Opções > Gráficos | Mudar → grama mais longe | ⬜ |
+| CVAR-09 | Suavizar o fim da grama (`groundEffectFade`) | `Hub/CVars.lua:62` · `db.cvars.groundEffectFade` | Opções > Gráficos | Mudar → valor aplicado | ⬜ |
+| CVAR-10 | Detalhe do terreno (`terrainLodDist`) | `Hub/CVars.lua:64` · `db.cvars.terrainLodDist` | Opções > Gráficos | Mudar → terreno distante mais detalhado | ⬜ |
+| CVAR-11 | Tamanho mínimo dos objetos (`lodObjectCullSize`) | `Hub/CVars.lua:66` · `db.cvars.lodObjectCullSize` | Opções > Gráficos | Mudar → objetos pequenos somem ou aparecem | ⬜ |
+| CVAR-12 | Reflexos na água (`reflectionMode`) | `Hub/CVars.lua:68` · `db.cvars.reflectionMode` | Opções > Gráficos | Mudar → os reflexos mudam | ⬜ |
+| CVAR-13 | Densidade do clima (`weatherDensity`) | `Hub/CVars.lua:70` · `db.cvars.weatherDensity` | Opções > Gráficos | Mudar → mais/menos chuva | ⬜ |
+| CVAR-14 | Nitidez (`ResampleAlwaysSharpen`) | `Hub/CVars.lua:72` · `db.cvars.ResampleAlwaysSharpen` | Opções > Gráficos | Ligar → imagem mais nítida | ⬜ |
+| CVAR-15 | Zoom máximo da câmera (`cameraDistanceMaxZoomFactor`, 1-4) | `Hub/CVars.lua:76` · `db.cvars.cameraDistanceMaxZoomFactor` | Opções > Câmera | Pôr 4 → a câmera afasta mais | ⬜ |
+| CVAR-16 | Distância das placas de nome (`nameplateMaxDistance`) | `Hub/CVars.lua:77` · `db.cvars.nameplateMaxDistance` | Opções > Câmera | Aumentar → placas aparecem mais longe | ⬜ |
+| CVAR-17 | Ação ao apertar a tecla (`ActionButtonUseKeyDown`) | `Hub/CVars.lua:81` · `db.cvars.ActionButtonUseKeyDown` | Opções > Câmera (Jogo) | Marcar → a magia sai ao apertar, não ao soltar | ⬜ |
+| CVAR-18 | Números de recarga nos botões (`countdownForCooldowns`) | `Hub/CVars.lua:82` · `db.cvars.countdownForCooldowns` | Opções > Câmera (Jogo) | Marcar → números nas recargas | ⬜ |
+| CVAR-19 | Saque automático (`autoLootDefault`) | `Hub/CVars.lua:83` · `db.cvars.autoLootDefault` | Opções > Câmera (Jogo) | Marcar → saque sem janela | ⬜ |
+| CVAR-20 | Som com o jogo em segundo plano (`Sound_EnableSoundWhenGameIsInBG`) | `Hub/CVars.lua:84` · `db.cvars.Sound_EnableSoundWhenGameIsInBG` | Opções > Câmera (Jogo) | Marcar e trocar de janela → o som continua | ⬜ |
+| CVAR-21 | Botão "Aplicar sugeridos" (desempenho) | `Hub/Options.lua:618` | Opções > Gráficos | Clicar → os controles vão para os valores sugeridos | ⬜ |
+| CVAR-22 | Botão "Padrão" em cada valor | `Hub/Options.lua:635`, `:680` | Opções > Gráficos / Câmera | Clicar → volta ao padrão do jogo e deixa de ser gerenciado | ⬜ |
+| CVAR-23 | Situação de cada valor: padrão, "gerenciado", "limitado pelo jogo", "em combate", "não existe" | `Hub/Options.lua:650-666` | Mudar um valor | Valor fora do limite → aviso "o jogo limitou para X"; valor que não existe → controle apagado | ⬜ |
+| CVAR-24 | Reaplicar depois dos presets gráficos | `Hub/CVars.lua:257`, `:4` | Trocar o preset do jogo | O valor escolhido no addon volta sozinho | ⬜ |
+
+## Mapa-múndi
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| MAP-01 | Mapa fica transparente enquanto anda (opaco com o mouse em cima) | `Map/MapFrame.lua:39`, `:55` · `mapDB.fade`, `mapDB.fadeAlpha` (0.5, 0.1-0.9) | Abrir o mapa (M) e andar | Andar → mapa fica meio transparente; mouse em cima → opaco | ⬜ |
+| MAP-02 | Arrastar o mapa pelo título e escala própria (só quando o mover do Hub está desligado) | `Map/MapFrame.lua:17`, `:89`, `:131`, `:137`, `Map/Settings.lua:340-346` · `mapDB.scale` (1, 0.5-1.5) | Arrastar o título; opções do mapa | Com o mover desligado: arrastar move, escala muda, "Restaurar" volta; com o mover ligado: a página só mostra a nota | ⬜ |
+| MAP-03 | Mapa próprio desenhado por cima do mapa do jogo | `Map/OwnMap.lua:773`, `:804`, `:678` · `mapDB.ownMap` | Opção, botão junto do zoom ou `/foui map mapa` | Abrir o mapa → mesma arte, mas com zoom suave e pinos no nosso visual | ⬜ |
+| MAP-04 | Ligar ou desligar o mapa próprio com o mapa aberto vale ao reabrir | `Map/OwnMap.lua:780` | Trocar com o mapa aberto | Chat avisa para reabrir o mapa | ⬜ |
+| MAP-05 | Botão liga/desliga do mapa próprio junto do zoom | `Map/MapZoom.lua:176` · `mapDB.ownMapButton` | Botão no canto do mapa | Clicar → alterna (vale ao reabrir) | ⬜ |
+| MAP-06 | Zoom suave com a roda e com os botões + e − | `Map/OwnMap.lua:384`, `:730`, `Map/MapZoom.lua:148`, `:154` · `mapDB.mapMaxZoom` (4, 2-8), `mapDB.mapButtons` | Roda ou botões | Rodar → aproxima até 4x; botões fazem o mesmo | ⬜ |
+| MAP-07 | Centralizar no personagem | `Map/MapZoom.lua:163`, `Map/OwnMap.lua:395` | Botão centralizar | Clicar → mapa aproxima e centra em você | ⬜ |
+| MAP-08 | Seguir o personagem com zoom | `Map/OwnMap.lua:443` · `mapDB.mapFollow` | Aproximar no mapa onde você está e andar | A vista acompanha; arrastar para de seguir | ⬜ |
+| MAP-09 | Arrastar o mapa com zoom | `Map/OwnMap.lua:425`, `:443` | Segurar e arrastar | O mapa desliza | ⬜ |
+| MAP-10 | Clique numa zona abre; clique direito volta; Ctrl+clique marca o destino | `Map/OwnMap.lua:412`, `:432` | Cliques no mapa próprio | Clicar em Elwynn no continente → abre a zona; clique direito → volta; Ctrl+clique → seta do jogo aponta ali | ⬜ |
+| MAP-11 | Áreas exploradas e destaque da zona sob o cursor | `Map/OwnMap.lua:172`, `:230` | Mouse sobre o continente | A zona sob o cursor fica destacada | ⬜ |
+| MAP-12 | Missões do registro no mapa próprio (clique acompanha) | `Map/OwnMap.lua:514`, `:554` | Clique na marca da missão | Clicar → a missão passa a ser a rastreada | ⬜ |
+| MAP-13 | Pontos de interesse (capitais) no mapa próprio | `Map/OwnMap.lua:613`, `:631` | Abrir um continente | Capitais com ícone e dica | ⬜ |
+| MAP-14 | Destino, personagem (seta pintada) e grupo (disco na cor da classe) no mapa próprio | `Map/OwnMap.lua:652`, `:332`, `:318`, `Map/Core.lua:447` | Automático | Em grupo → colegas como discos coloridos; mouse → nome | ⬜ |
+| MAP-15 | A barra de navegação do jogo continua valendo e o mapa próprio a acompanha | `Map/OwnMap.lua:822`, `:826` | Usar a barra do topo do mapa | Escolher outra zona na barra → o mapa próprio troca | ⬜ |
+| MAP-16 | Áreas de todas as missões em andamento, com dica dos objetivos | `Map/QuestAreas.lua:94`, `:109`, `:48` · `mapDB.questAreas`, `mapDB.questAreaAlpha` (0.45, 0.15-0.9) | Automático | Zona com missões → manchas azuis; mouse → objetivos | ⬜ |
+| MAP-17 | Alça para redimensionar a janela do mapa (mantém o formato) | `Map/MapZoom.lua:322`, `:287`, `:384` · `mapDB.mapResize`, `mapDB.mapExtraW` | Arrastar o canto inferior direito | Mapa cresce; botão "Restaurar tamanho" volta | ⬜ |
+| MAP-18 | Zoom e tamanho desligados quando o OpenMap está carregado | `Map/MapZoom.lua:31`, `Map/Settings.lua:362` | Automático | Com OpenMap → página mostra só a nota | ⬜ |
+| MAP-19 | Coordenadas do jogador e do cursor no mapa | `Map/Coords.lua:27`, `:63` · `mapDB.coordsMap` (desligado) | Opção | Ligar → linha "Jogador 45,2 33,1 · Cursor ..." no mapa | ⬜ |
+| MAP-20 | Nível da zona (sob o cursor ou a aberta), colorido | `Map/ZoneLevels.lua:114`, `:94` · `mapDB.zoneLevels` | Mouse no continente | Linha "Floresta de Elwynn (1-10)" na cor da dificuldade | ⬜ |
+| MAP-21 | Painel de missões: detalhes na altura toda, fonte padrão, linha com nível, mínimo, zona, XP e "pronta para entregar" | `Map/QuestLog.lua:189`, `:249`, `:56` · `mapDB.questLog` | Abrir missão no painel do mapa | Sob o título aparece "Nível 12 (mín. 8) · Zona · 850 XP" | ⬜ |
+| MAP-22 | Lista do painel: faixa verde nas prontas e objetivos feitos (2/3) nas outras | `Map/QuestLog.lua:325`, `:314` | Lista de missões do mapa | Missão pronta com faixa verde; outra com "2/3" | ⬜ |
+| MAP-23 | Pontos do jogo com arte pintada (missões "..." e "?" dourado, anel na rastreada, capitais com casa) | `Map/GamePins.lua:94`, `:27`, `:35` · `mapDB.gamePins` | Abrir o mapa do jogo | Missões com ícones pintados em tamanho fixo | ⬜ |
+| MAP-24 | Seta pintada do personagem | `Map/Arrow.lua:69`, `:96` · `mapDB.playerArrow` | Automático | Seta própria no minimapa e no mapa próprio; desligar → volta a do jogo | ⬜ |
+| MAP-25 | Menu de filtro (lupa): liga/desliga cada tipo de ícone sem abrir as opções | `Map/MapFilter.lua:48`, `:17`, `Map/MapZoom.lua:195` · `mapDB.mapFilterButton` | Botão da lupa | Desmarcar "Entradas" → somem na hora; menu fica aberto | ⬜ |
+| MAP-26 | Filtro: submenu de serviços por tipo e "Mais opções" | `Map/MapFilter.lua:62-72` | Lupa > Serviços | Desmarcar "Banqueiro" → some; "Mais opções" abre a página do mapa | ⬜ |
+| MAP-27 | Opções da página Mapa-múndi (ícones, informações, janela, mapa próprio, zoom) | `Map/Settings.lua:277-373` | Opções > ForeverMap > Mapa-múndi | Cada caixa e controle muda o mapa | ⬜ |
+
+## Pinos e destinos
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| PIN-01 | Entradas de masmorras e raides com faixa de nível colorida | `Map/Points.lua:83`, `:98`, `Map/Core.lua:460` · `mapDB.dungeons` | Abrir a zona | Ícone na entrada de Minas Mortas; mouse → nome e "(17-26)" | ⬜ |
+| PIN-02 | Barcos, zepelins e metrô, com os destinos | `Map/Points.lua:127`, `:136` · `mapDB.piers` | Abrir zona com porto | Ícone do barco; dica lista os destinos | ⬜ |
+| PIN-03 | Clique direito no porto abre o mapa do destino | `Map/Points.lua:160` | Clique direito | Abre o mapa do outro lado (no mapa próprio) | ⬜ |
+| PIN-04 | Mestres de voo com asa da facção; não descobertos em cinza | `Map/Points.lua:225`, `:251` · `mapDB.flights`, `mapChar.flights`, `mapChar.flightMaps` | Falar com um mestre de voo | Depois → os que você não conhece ficam cinza | ⬜ |
+| PIN-05 | Cemitérios (curandeiros espirituais) com o nome no idioma do jogo | `Map/Death.lua:68`, `:87` · `mapDB.graveyards` | Abrir a zona | Cruz azulada; dica com o nome do curandeiro | ⬜ |
+| PIN-06 | Lápide no corpo enquanto morto (mapa próprio e minimapa) | `Map/Death.lua:159`, `:188`, `:203` · `mapDB.corpse` | Morrer e soltar o espírito | Lápide onde está o corpo; clicar marca o destino; reviver → some | ⬜ |
+| PIN-07 | NPCs com missões que o personagem pode pegar agora | `Map/Quests.lua:389`, `:260`, `:282` · `mapDB.quests` | Abrir a zona | "!" nos NPCs; mouse → lista das missões | ⬜ |
+| PIN-08 | Onde entregar as missões concluídas | `Map/Quests.lua:305` · `mapDB.turnins` | Completar uma missão | "?" dourado no NPC de entrega | ⬜ |
+| PIN-09 | Em cinza, onde entregar as que estão em andamento | `Map/Quests.lua:338` · `mapDB.turninsPending` (desligado) | Opção | Ligar → "?" cinza nos NPCs de missões não terminadas | ⬜ |
+| PIN-10 | Repetíveis em azul (recompensas, reputação, diárias) | `Map/Quests.lua:108`, `:319` · `mapDB.repeatables` | Automático | NPC de entrega de reputação com ícone azul | ⬜ |
+| PIN-11 | Dica dos NPCs de missão (missões, níveis) | `Map/Quests.lua:456`, `:444` | Mouse no NPC | Lista com títulos e níveis | ⬜ |
+| PIN-12 | Convergências elementais (Horda) e linhas de Ley (Aliança) para Skyborne, ou para todos | `Map/Convergences.lua:22`, `:85`, `:96` · `mapDB.convergences`, `mapDB.convergencesAll` | Personagem Skyborne | Pontos aparecem na zona; "para todos" mostra em qualquer personagem | ⬜ |
+| PIN-13 | Serviços das cidades no mapa, por tipo (conserto, comida e reagentes desligados) | `Map/Services.lua:233`, `:218` · `mapDB.mapServices`, `mapDB.svc_innkeeper`, `svc_banker`, `svc_auctioneer`, `svc_mailbox`, `svc_classtrainer`, `svc_professiontrainer`, `svc_stablemaster`, `svc_battlemaster`, `svc_repair`, `svc_food`, `svc_reagents` | Abrir uma cidade | Ícones de estalajadeiro, banco...; ligar "Conserto" → aparecem ferreiros | ⬜ |
+| PIN-14 | Nome e título dos NPCs no idioma do jogo, pedidos ao servidor e guardados | `Map/Services.lua:70`, `:123` · `mapDB.npcNames` | Automático | Dica do serviço em português | ⬜ |
+| PIN-15 | Indicação dos guardas (estrela no ponto pedido) no mapa e minimapa próprios | `Map/Directions.lua:58`, `:75` | Pedir direção a um guarda | Estrela no banco no mapa próprio; clique marca o destino | ⬜ |
+| PIN-16 | Ícones próximos se agrupam com número | `Map/Pins.lua:221`, `:210` | Abrir uma cidade com zoom baixo | Ícones juntos viram um com "3" | ⬜ |
+| PIN-17 | Anel de seleção no pino sob o mouse ou no destino | `Map/Pins.lua:96`, `:313` | Mouse no pino | Aparece o anel | ⬜ |
+| PIN-18 | Clique num pino marca o destino (de novo tira) | `Map/Pins.lua:160`, `Map/Waypoint.lua:58` | Clique esquerdo | Marca do jogo e seta na tela; clicar de novo → some | ⬜ |
+| PIN-19 | Clique direito num pino volta ao mapa de cima (mapa próprio) | `Map/Pins.lua:164` | Clique direito | Sobe para o continente | ⬜ |
+| PIN-20 | Tamanho dos pinos no mapa | `Map/Pins.lua:275` · `mapDB.pinScale` (1, 0.6-1.6) | Opções > Mapa-múndi | Mudar → pinos maiores/menores | ⬜ |
+| PIN-21 | Destino por coordenadas (vírgula decimal aceita; ID do mapa opcional) | `Map/Core.lua:479`, `:504`, `:548` | `/way 45,2 33,1` ou `/way 1429 45,2 33,1` | Chat confirma; seta do jogo aponta ali | ⬜ |
+| PIN-22 | Tirar o destino | `Map/Core.lua:505`, `Map/Waypoint.lua:27` | `/way clear` | O marcador some | ⬜ |
+| PIN-23 | Com o TomTom ativo, `/way` fica com ele e o destino é por `/foui map way` | `Map/Core.lua:526`, `:549` | `/foui map way 45 33` | Funciona igual | ⬜ |
+| PIN-24 | Marcadores próprios: botão junto do zoom, paleta de ícones, clique coloca (Shift coloca vários, clique direito cancela) | `Map/Markers.lua:313`, `:273`, `:240`, `:214` | Botão de marcadores no mapa | Escolher um ícone e clicar no mapa → marcador aparece | ⬜ |
+| PIN-25 | Clique direito no marcador: renomear, trocar ícone, remover | `Map/Markers.lua:111`, `:192`, `:101` | Clique direito no marcador | Renomear → dica mostra o nome novo | ⬜ |
+| PIN-26 | Marcadores no continente e no minimapa, para todos os personagens; clique esquerdo marca o destino | `Map/Markers.lua:69`, `:89` · `mapDB.markers` | Automático | Trocar de personagem → marcadores continuam | ⬜ |
+| PIN-27 | Mostrar marcadores e apagar todos | `Map/Settings.lua:322-330`, `Map/Markers.lua:136` · `mapDB.markersShown` | Opções > Mapa-múndi | "Apagar todos (N)" → somem e o contador vai a 0 | ⬜ |
+| PIN-28 | Destino usa a marca e a seta do próprio jogo (um por vez) | `Map/Waypoint.lua:17` | Marcar dois destinos | O segundo substitui o primeiro | ⬜ |
+
+## Raros
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| RARE-01 | Raros vistos no mapa e no minimapa, vivos ou mortos | `Map/Rares.lua:325`, `:134` · `mapDB.rares`, `mapDB.rareSeen` | Ver um raro | Depois de ver um raro → ícone no mapa onde ele estava | ⬜ |
+| RARE-02 | Fontes: vinhetas do jogo (posição exata), placas, alvo e mouse (posição aproximada) | `Map/Rares.lua:205`, `:181` | Automático | Mirar o raro → entra na lista | ⬜ |
+| RARE-03 | Morte pelo registro de combate e pela vida do raro | `Map/Rares.lua:88`, `:174` | Matar o raro | Ícone vira "morto" | ⬜ |
+| RARE-04 | Vivos ficam 30 min, mortos 1 h | `Map/Rares.lua:66` | Esperar | Depois do tempo o ícone some | ⬜ |
+| RARE-05 | Dica com há quanto tempo foi visto / morto | `Map/Rares.lua:348`, `:107` | Mouse no ícone | "Visto há 5 min" | ⬜ |
+| RARE-06 | Aviso na tela e no chat quando um raro vivo aparece | `Map/Rares.lua:117` · `mapDB.raresAlert` | Ver um raro vivo | Texto de aviso no meio da tela e linha no chat | ⬜ |
+| RARE-07 | Som do aviso | `Map/Rares.lua:126` · `mapDB.raresSound` | Ver um raro vivo | Toca o som de aviso de raide | ⬜ |
+| RARE-08 | Botão "Esquecer raros" nas opções | `Map/Settings.lua:318`, `Map/Rares.lua:306` | Opções > Mapa-múndi | Clicar → ícones de raros somem | ⬜ |
+| RARE-09 | Compartilhado entre personagens e mantido no `/reload` | `Map/Rares.lua:16` · `mapDB.rareSeen` | `/reload` ou trocar de personagem | Raro visto continua no mapa | ⬜ |
+
+## Minimapa
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| MINI-01 | Minimapa quadrado com a borda das janelas do jogo (recarregar) | `Map/Minimap.lua:180` · `mapDB.miniSquare` | Opções > Minimapa | Ligado → minimapa quadrado | ⬜ |
+| MINI-02 | Tamanho do minimapa | `Map/Minimap.lua:209` · `mapDB.miniScale` (1, 0.7-1.6) | Opções > Minimapa | Mudar → cresce/diminui | ⬜ |
+| MINI-03 | Tamanho dos ícones no minimapa (separado do mapa) | `Map/Minimap.lua:764` · `mapDB.miniPinScale` (0.8, 0.5-1.5) | Opções > Minimapa | Mudar → ícones mudam | ⬜ |
+| MINI-04 | Botões dos cantos só com o mouse em cima (recarregar) | `Map/Minimap.lua:263` · `mapDB.miniClutter` (desligado) | Opções > Minimapa | Ligar → botões aparecem só com o mouse no minimapa | ⬜ |
+| MINI-05 | Botões de addons saem do minimapa e ficam no menu de addons (mesmo se o addon tentar devolver) (recarregar) | `Map/Minimap.lua:631`, `:618`, `:609` · `mapDB.miniButtons` | Automático | Botões de outros addons somem da borda e aparecem no menu | ⬜ |
+| MINI-06 | Botão do menu de addons do jogo, com quantos addons há nele; clicar de novo fecha | `Map/Minimap.lua:680`, `:662`, `:711` | Botão de engrenagens no canto | Clicar → abre o menu; o número mostra quantos | ⬜ |
+| MINI-07 | Barra no topo: dia e noite | `Map/Minimap.lua:919` | Automático | Ícone de sol/lua muda com a hora do jogo | ⬜ |
+| MINI-08 | Barra no topo: zona (a do jogo, colorida pelo JxJ) | `Map/Minimap.lua:13`, `:1058` | Automático | Nome da zona na barra, cor certa em zona contestada | ⬜ |
+| MINI-09 | Hora real e do jogo; clique abre o relógio do jogo | `Map/Minimap.lua:965`, `:980`, `:1047` | Mouse/clique na hora | Dica com as duas horas; clicar abre alarme e cronômetro | ⬜ |
+| MINI-10 | Calendário | `Map/Minimap.lua:1021` | Botão do calendário | Clicar → abre o calendário | ⬜ |
+| MINI-11 | Botão de rastreamento, com o aviso de correio embaixo | `Map/Minimap.lua:1004`, `:1148` | Botão no canto | Clicar → abre o menu de rastreamento; com carta nova → ícone de correio embaixo | ⬜ |
+| MINI-12 | Menu de rastreamento sem opções que não existem no Forever nem nomes repetidos; clicar de novo fecha | `Map/Minimap.lua:548`, `:387`, `:77` | Botão de rastreamento | Menu limpo; segundo clique fecha | ⬜ |
+| MINI-13 | Clique direito no minimapa abre o rastreamento | `Map/Minimap.lua:581` · `mapDB.miniTracking` | Clique direito no minimapa | Abre o menu de rastreamento | ⬜ |
+| MINI-14 | Zoom com a roda do mouse (botões de zoom escondidos) (recarregar) | `Map/Minimap.lua:300`, `:325` · `mapDB.miniWheel` | Roda sobre o minimapa | Rodar → aproxima/afasta | ⬜ |
+| MINI-15 | Zoom volta ao normal depois de alguns segundos | `Map/Minimap.lua:283` · `mapDB.miniZoomReset` (15, 0-60; 0 = nunca) | Dar zoom e esperar | Depois de 15 s volta à vista mais larga | ⬜ |
+| MINI-16 | Zoom além do mais largo do jogo (com o minimapa próprio); o ping segue o zoom | `Map/Minimap.lua:1291`, `:1299`, `:316` | Rodar para trás no zoom mínimo | Mostra área maior; clicar → ping no ponto certo | ⬜ |
+| MINI-17 | Pinos do mapa por perto (entradas, barcos, voo, NPCs de missão, raros), com clique para marcar o destino | `Map/Minimap.lua:1383`, `:1352`, `:1527` · `mapDB.miniPins` | Andar perto de um NPC de missão | Ícone no minimapa; clicar → destino | ⬜ |
+| MINI-18 | Mestres de voo próprios (desliga o rastreamento antigo do jogo por baixo) | `Map/Minimap.lua:462` · `mapDB.miniOwnFlights` | Opções > Minimapa | Ligado → só o nosso ícone de voo | ⬜ |
+| MINI-19 | Nome de quem deu ping | `Map/Minimap.lua:1601`, `:1623` · `mapDB.miniPing` | Colega dá ping | Nome dele na cor da classe aparece no ponto | ⬜ |
+| MINI-20 | Coordenadas do jogador sob o minimapa | `Map/Coords.lua:87` · `mapDB.coordsMinimap` (desligado) | Opção | Ligar → "45,2 33,1" sob o minimapa | ⬜ |
+| MINI-21 | Botões do ForeverHub e do ForeverGroups nos cantos, no mesmo visual | `Map/Minimap.lua:1155`, `:1163`, `:868` | Automático | Besouro no canto de cima e portal no de baixo | ⬜ |
+| MINI-22 | Minimapa próprio desenhado por cima do jogo (mesmas imagens, gira com o jogo) | `Map/OwnMinimap.lua:492`, `:567`, `:126` · `mapDB.ownMinimap` | Opção ou `/foui map minimapa` | Ligado → minimapa com nossos ícones e seta | ⬜ |
+| MINI-23 | Seta, grupo e destino (na borda quando longe) no minimapa próprio | `Map/OwnMinimap.lua:214`, `:278` | Marcar um destino longe | Marca do destino presa na borda | ⬜ |
+| MINI-24 | Seta dourada na borda apontando para o que o jogo rastreia | `Map/OwnMinimap.lua:426`, `:396` | Rastrear uma missão longe | Seta dourada na borda | ⬜ |
+| MINI-25 | "?" das missões concluídas do registro no minimapa | `Map/OwnMap.lua:571`, `:575` | Completar uma missão | "?" no NPC de entrega no minimapa | ⬜ |
+| MINI-26 | Onda onde deram ping | `Map/OwnMinimap.lua:292` | Dar ping | Onda aparece no ponto | ⬜ |
+| MINI-27 | Serviços das cidades no minimapa próprio (só os ligados no rastreamento, do seu lado e da sua classe) | `Map/Services.lua:190`, `:159` · `mapDB.ownMinimapServices` | Entrar numa cidade | Ícone de estalajadeiro no minimapa com o rastreamento ligado | ⬜ |
+| MINI-28 | Volta o minimapa do jogo com um rastreamento de magia ligado (ervas, minérios, criaturas) | `Map/OwnMinimap.lua:313` · `mapDB.ownMinimapTracking` | Ligar Encontrar Ervas | O minimapa do jogo volta com os pontos de erva | ⬜ |
+| MINI-29 | Volta o minimapa do jogo em lugares fechados, em Undercity, em masmorras, fora dos continentes e como fantasma | `Map/OwnMinimap.lua:60`, `:450` | Entrar numa caverna/masmorra | O minimapa do jogo aparece; ao sair → o próprio volta | ⬜ |
+| MINI-30 | Áreas das missões no minimapa próprio (menos quando ele gira) | `Map/OwnMinimap.lua:368`, `:354` | Zona com missões | Manchas azuis no minimapa | ⬜ |
+| MINI-31 | Opções da página Minimapa | `Map/Settings.lua:376-405` | Opções > ForeverMap > Minimapa | Cada caixa e controle muda o minimapa | ⬜ |
+
+## Procurar grupo
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| GRP-01 | Janela própria do localizador (usa o `C_LFGList` do jogo); abre também em combate | `Groups/UI/Window.lua:103`, `:193` | `/foui groups`, botão do minimapa, compartimento, tecla de atalho | `/foui groups` → janela abre; de novo → fecha | ⬜ |
+| GRP-02 | Mover, redimensionar, Esc fecha, posição e tamanho salvos | `Groups/UI/Window.lua:109`, `:127`, `:129`, `:189`, `:40` · `fgDB.window` | Arrastar e puxar o canto | Mudar tamanho, `/reload` → volta igual; Esc fecha | ⬜ |
+| GRP-03 | Restaurar posição e tamanho da janela | `Groups/UI/Window.lua:64`, `Groups/Settings.lua:152` | `/foui groups reset` ou botão nas opções | Janela volta ao centro e tamanho padrão; chat confirma | ⬜ |
+| GRP-04 | Categoria (lembrada) | `Groups/UI/Filters.lua:440`, `:118`, `:143` · `fgDB.category` | Lista de categoria | Escolher "Masmorras" → atividades mudam | ⬜ |
+| GRP-05 | Atividades (sem nenhuma marcada, busca todas; marcar grupo inteiro) | `Groups/UI/Filters.lua:442`, `:76`, `:64` | Lista de atividades | Marcar 2 → texto "2 selecionadas" | ⬜ |
+| GRP-06 | Só atividades do seu nível (opção para todas) | `Groups/Data.lua:57` · `fgDB.showAllLevels` (desligado) | Opções do ForeverGroups | Ligar → aparecem atividades fora do nível | ⬜ |
+| GRP-07 | Faixa de nível depois de cada atividade "(17 - 24)" | `Groups/Data.lua:91` · `fgDB.showLevelRanges` | Opções | Desligar → some a faixa | ⬜ |
+| GRP-08 | Buscar | `Groups/UI/Filters.lua:449`, `Groups/Data.lua:330` | Botão Buscar | Resultados aparecem na lista; com erro → aviso | ⬜ |
+| GRP-09 | Filtros de grupo: falta tanque, cura ou dano; já tem tanque ou cura | `Groups/UI/Filters.lua:518`, `Groups/Data.lua:433` | Seção Grupos + Buscar | Marcar "falta cura" → só grupos sem cura | ⬜ |
+| GRP-10 | Esconder grupos que têm certas classes | `Groups/UI/Filters.lua:536`, `Groups/Data.lua:448` | Lista "Esconder grupos com" | Marcar Guerreiro → somem grupos com guerreiro | ⬜ |
+| GRP-11 | Filtros de jogadores: função e faixa de nível | `Groups/UI/Filters.lua:559`, `:571`, `Groups/Data.lua:466` | Seção Jogadores | Nível 20-25 → só jogadores nessa faixa | ⬜ |
+| GRP-12 | Filtro de classes dos jogadores (marcar todas / nenhuma) | `Groups/UI/Filters.lua:586`, `:602` | Seção Classes | Só Sacerdote → só sacerdotes | ⬜ |
+| GRP-13 | Mais filtros: estilo de jogo e idiomas | `Groups/UI/Filters.lua:610`, `Groups/Data.lua:491`, `:185` | Seção Mais | Escolher um idioma → só anúncios nele | ⬜ |
+| GRP-14 | Filtrar resultados por texto (líder, comentário, atividade, zona) sem buscar de novo | `Groups/UI/Filters.lua:459`, `Groups/Data.lua:519` | Caixa de texto | Digitar "rfc" → lista reduz na hora | ⬜ |
+| GRP-15 | Meus filtros: salvar até 10 com nome, aplicar, apagar | `Groups/UI/Filters.lua:395`, `:552`, `:364`, `Groups/Data.lua:282`, `:296`, `:301` · `fgDB.myFilters` | Links no cabeçalho de Grupos | Salvar "Tanque" → aparece no menu; aplicar → filtros voltam; 11º → aviso "cheio" | ⬜ |
+| GRP-16 | Restaurar os filtros | `Groups/UI/Filters.lua:555`, `:191` | Link "Restaurar" | Tudo desmarca | ⬜ |
+| GRP-17 | Filtros da última busca voltam na próxima sessão | `Groups/Data.lua:275`, `:245` · `fgDB.filters` | Buscar e dar `/reload` | Filtros continuam marcados | ⬜ |
+| GRP-18 | Seções recolhíveis, lembradas | `Groups/UI/Filters.lua:312`, `:298` · `fgDB.collapsed` | Clicar no título da seção | Recolhe; `/reload` → continua recolhida | ⬜ |
+| GRP-19 | Lista de grupos e de jogadores com os ícones da Blizzard e dica | `Groups/UI/List.lua:170`, `:218` | Buscar | Linhas iguais ao localizador do jogo; mouse → dica | ⬜ |
+| GRP-20 | Seu anúncio primeiro, depois guilda e amigos (com ícone) | `Groups/Data.lua:531`, `:567`, `Groups/UI/List.lua:266` · `fgDB.markGuild`, `fgDB.markFriends` | Buscar | Membro da guilda no topo com ícone | ⬜ |
+| GRP-21 | Ordem dos jogadores: recentes, antigos, nível maior/menor, classe | `Groups/Data.lua:560`, `Groups/Settings.lua:120` · `fgDB.playerSort` ("newest") | Opções | Escolher "classe" → jogadores agrupados por classe | ⬜ |
+| GRP-22 | Recolher "Grupos" ou "Jogadores" na lista | `Groups/UI/List.lua:389` | Clicar no divisor | A parte some/volta | ⬜ |
+| GRP-23 | Rodapé com contagens e hora da última busca; avisos (combate, sem resultados, falha) | `Groups/UI/List.lua:300`, `:309-336` | Buscar | "5 grupos · 12 jogadores · 14:32" | ⬜ |
+| GRP-24 | Convidar (sussurra a mensagem pronta, se ligado) | `Groups/UI/List.lua:47-53`, `Groups/Data.lua:783` · `fgDB.inviteWhisper` | Botão convidar na linha do jogador | Convite + sussurro com a mensagem | ⬜ |
+| GRP-25 | Pedir para entrar (sussurra a mensagem pronta) | `Groups/UI/List.lua:61-67`, `Groups/Data.lua:754` · `fgDB.askWhisper` | Botão na linha do grupo | Sussurro ao líder com a mensagem | ⬜ |
+| GRP-26 | Pausa de 2 s entre ações (sem convite duplo) | `Groups/Core.lua:209` | Clique duplo em convidar | Só um convite; botões ficam apagados 2 s | ⬜ |
+| GRP-27 | Clique direito na linha abre o menu da Blizzard (sussurrar, denunciar...) | `Groups/UI/List.lua:242` | Clique direito | Menu do jogo aparece | ⬜ |
+| GRP-28 | Shift+clique na linha abre sussurro ao líder | `Groups/UI/List.lua:246` | Shift+clique | Caixa de chat com /w Nome | ⬜ |
+| GRP-29 | Mensagens editáveis com marcadores `%class%`, `%level%`, `%talents%`, `%points%`, `%role%`, `%name%`, `%dungeon%`, por personagem | `Groups/Settings.lua:65`, `:77`, `Groups/Data.lua:695`, `:718` · `fgChar.messages` | Opções do ForeverGroups | Editar e pedir para entrar → marcadores trocados pelos valores | ⬜ |
+| GRP-30 | Idioma das mensagens (português, inglês, espanhol) no rodapé e nas opções | `Groups/UI/Window.lua:151`, `Groups/Settings.lua:56`, `Groups/Messages.lua:94` · `fgChar.messageLanguage` | Link no rodapé da janela | Escolher inglês → classe e funções saem em inglês; opções mostram o texto desse idioma | ⬜ |
+| GRP-31 | Verificar funções do grupo (líder ou assistente) | `Groups/UI/Filters.lua:469`, `:423` | Botão "Verificar funções" | Sendo líder → abre a checagem; sem ser → botão apagado com dica | ⬜ |
+| GRP-32 | Engrenagem abre as opções | `Groups/UI/Filters.lua:507` | Engrenagem | Abre Opções > ForeverGroups | ⬜ |
+| GRP-33 | Abas laterais: criar anúncio, procurar e Lista de Quem da Blizzard | `Groups/UI/Window.lua:73`, `:18`, `:24` | Abas à direita da janela | Clicar "Criar" → abre o localizador do jogo nessa aba; em combate → aviso | ⬜ |
+| GRP-34 | Aba no Localizador de Grupos da Blizzard que abre a nossa janela | `Groups/BlizzardTab.lua:11` | Abrir o localizador do jogo | Aba com o ícone do ForeverGroups abaixo de "Quem" | ⬜ |
+| GRP-35 | Opções da página do ForeverGroups (mensagens, busca, sussurros, interface) | `Groups/Settings.lua:33-158` | Opções > ForeverGroups | Cada item muda o comportamento | ⬜ |
+
+## Sussurros
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| WHIS-01 | Registro dos sussurros desde o login (só na memória) | `Groups/Whispers.lua:47` | Receber sussurro | Aparece na aba Sussurros mesmo sem ter aberto a janela antes | ⬜ |
+| WHIS-02 | Linha com nome, nível, ícone da classe e a mensagem | `Groups/UI/WhisperLog.lua:133` | Aba Sussurros | Dados corretos na linha | ⬜ |
+| WHIS-03 | Responder | `Groups/UI/WhisperLog.lua:91` | Link "Responder" | Abre /w para a pessoa | ⬜ |
+| WHIS-04 | Onde está (/who) | `Groups/UI/WhisperLog.lua:176` | Link "Onde está" | Abre o chat com `/who "Nome"` | ⬜ |
+| WHIS-05 | Convidar | `Groups/UI/WhisperLog.lua:179` | Link "Convidar" | Convite enviado | ⬜ |
+| WHIS-06 | Remover uma linha | `Groups/UI/WhisperLog.lua:88`, `Groups/Whispers.lua:35` | Link "Remover" | A linha some | ⬜ |
+| WHIS-07 | Limpar o registro | `Groups/UI/Filters.lua:644`, `Groups/Whispers.lua:29` | Link "Limpar" no cabeçalho | Tudo some | ⬜ |
+| WHIS-08 | Clique direito: menu do jogador (sem "copiar nome") | `Groups/UI/WhisperLog.lua:99`, `:36`, `:22` | Clique direito na linha | Menu do jogo aparece | ⬜ |
+| WHIS-09 | Dica com a mensagem inteira | `Groups/UI/WhisperLog.lua:103` | Mouse na linha | Mostra o texto todo | ⬜ |
+| WHIS-10 | Contador de não lidos na aba | `Groups/UI/Filters.lua:668`, `Groups/Whispers.lua:40` | Receber sussurro com outra aba aberta | Número na aba; abrir a aba → zera | ⬜ |
+| WHIS-11 | Contador de não lidos no botão do minimapa | `Groups/Minimap.lua:34`, `:78` · `fgDB.unreadCounter` | Receber sussurro | Número no botão e na dica | ⬜ |
+| WHIS-12 | Tamanho do registro | `Groups/Whispers.lua:19`, `Groups/Settings.lua:130` · `fgDB.whisperLogSize` (200, 50-1000) | Opções | Pôr 50 → guarda só os 50 últimos | ⬜ |
+
+## Lançadores (minimapa, compartimento, atalho)
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| LAUNCH-01 | Botão do minimapa do Hub (besouro): esquerdo abre os erros, direito as opções | `Hub/Minimap.lua:77`, `Hub/Core.lua:540` | Clique no botão | Esquerdo → janela de erros; direito → opções | ⬜ |
+| LAUNCH-02 | Arrastar o botão do Hub em volta do minimapa; ângulo salvo | `Hub/Minimap.lua:52`, `:27`, `:87` · `db.minimap.angle` (205) | Arrastar | `/reload` → botão no mesmo lugar | ⬜ |
+| LAUNCH-03 | Número vermelho de erros da sessão no botão | `Hub/Minimap.lua:35` | `/foui test` | Aparece "1" vermelho | ⬜ |
+| LAUNCH-04 | Mostrar/esconder o botão do Hub | `Hub/Options.lua:296`, `Hub/Minimap.lua:102`, `:123` · `db.minimap.hide` | Opção na página geral ou `/foui minimap` | Botão some/volta | ⬜ |
+| LAUNCH-05 | Compartimento de addons do Hub: esquerdo erros, direito opções; dica com versão e contagem de erros | `Hub/Core.lua:540`, `:550`, `Hub/!ForeverHub.toc:10-12` | Menu de addons do minimapa | Mouse → "ForeverHub 1.0.0 · N erros"; cliques como no botão | ⬜ |
+| LAUNCH-06 | Compartimento do ForeverMap: clique abre as opções | `Map/Core.lua:558`, `Map/ForeverMap.toc:10` | Menu de addons | Abre Opções > ForeverUI > Mapa | ⬜ |
+| LAUNCH-07 | Compartimento do ForeverGroups: esquerdo janela, direito opções, dica | `Groups/Core.lua:245`, `:253`, `Groups/ForeverGroups.toc:12-14` | Menu de addons | Esquerdo → janela; direito → opções | ⬜ |
+| LAUNCH-08 | Botão do minimapa do ForeverGroups: esquerdo janela, direito opções, arrastar; dica com não lidos | `Groups/Minimap.lua:40`, `:68`, `:26` · `fgDB.minimap.angle` (225) | Clique / arrastar | Esquerdo abre a janela; arrastar muda o lugar | ⬜ |
+| LAUNCH-09 | Mostrar/esconder o botão do ForeverGroups | `Groups/Settings.lua:148`, `Groups/Minimap.lua:93` · `fgDB.minimap.hide` | Opções do ForeverGroups | Desmarcar → botão some | ⬜ |
+| LAUNCH-10 | Tecla de atalho para abrir/fechar o ForeverGroups | `Groups/Bindings.xml:3`, `Groups/Core.lua:224-228`, `Groups/Settings.lua:155` | Opções > Teclas de atalho > ForeverGroups | Definir uma tecla → apertar abre e fecha a janela | ⬜ |
+| LAUNCH-11 | Opções do Hub: página geral e 10 páginas (Bolsas, Vendedor, Personagem, Chat, Dicas, Interface, Janelas, Profissões, Gráficos, Câmera), montadas na primeira vez | `Hub/Options.lua:718`, `:744`, `:732` | Opções > AddOns > ForeverHub ou `/foui` | Todas as páginas abrem sem erro | ⬜ |
+| LAUNCH-12 | Faixa "Recarregar" no rodapé quando uma opção pede `/reload` | `Hub/Options.lua:23`, `:218`, `Map/Settings.lua:21`, `:223` | Mudar uma opção marcada (recarregar) | Faixa laranja com botão Recarregar aparece em todas as páginas | ⬜ |
+| LAUNCH-13 | Sub-opções ficam cinza quando a opção de cima está desligada | `Hub/Options.lua:60`, `Map/Settings.lua:46` | Desligar uma opção-pai | As filhas ficam cinza e sem clique | ⬜ |
+| LAUNCH-14 | Página geral do Hub: botão do minimapa e lista de comandos | `Hub/Options.lua:295-298` | Opções > ForeverHub | Mostra a caixa do minimapa e o texto dos comandos | ⬜ |
+| LAUNCH-15 | Opções do ForeverMap: página geral (comandos, `/way`, créditos), Mapa-múndi e Minimapa | `Map/Settings.lua:268`, `:423` | Opções > ForeverMap ou `/foui map` | As três páginas abrem | ⬜ |
+| LAUNCH-16 | Opções do ForeverMap pedidas em combate abrem quando o combate acaba | `Map/Settings.lua:439`, `:451` | `/foui map` em combate | Chat avisa; ao sair do combate a página abre | ⬜ |
+| LAUNCH-17 | Opções do ForeverGroups | `Groups/Settings.lua:161`, `:167` | Opções > ForeverGroups ou `/foui groups config` | Página abre | ⬜ |
+| LAUNCH-18 | Botão de opções dentro das janelas (bolsas, brilho, ForeverGroups) | `Hub/Bags/Container.lua:946`, `Hub/Options.lua:520`, `Groups/UI/Filters.lua:507` | Engrenagem / botão | Cada um abre a página certa | ⬜ |
+
+## Comandos
+
+| ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
+|---|---|---|---|---|---|
+| CMD-01 | Abrir as opções (também `config` e `options`; apelido `/foreverui`) | `Hub/Core.lua:479-489` | `/foui` | Abre Opções > ForeverUI | ⬜ |
+| CMD-02 | Lista dos comandos quando o subcomando não existe | `Hub/Core.lua:490-499` | `/foui ajuda` (qualquer palavra desconhecida) | Chat lista todos os `/foui ...` com a explicação | ⬜ |
+| CMD-03 | Abrir/fechar o inventário | `Hub/Bags/Container.lua:1277` | `/foui bags` | Inventário abre/fecha | ⬜ |
+| CMD-04 | Banco (offline longe do banqueiro) | `Hub/Bags/Container.lua:1278` | `/foui bank` | Banco abre com "(offline)" | ⬜ |
+| CMD-05 | Depositar reagentes (no banco) | `Hub/Bags/Container.lua:1279` | `/foui deposit` | Reagentes vão para o banco | ⬜ |
+| CMD-06 | Listar as bolsas e o tipo detectado | `Hub/Bags/Container.lua:1280` | `/foui bagtypes` | Chat: "1: [Bolsa de Ervas] family=32 Ervas" | ⬜ |
+| CMD-07 | Mostrar como o banco deste cliente funciona (para copiar) | `Hub/Bags/BankInfo.lua:73`, `:160` | `/foui bankinfo` | Abre janela com o texto pronto para copiar | ⬜ |
+| CMD-08 | Vender o lixo (no mercador) | `Hub/Bags/Merchant.lua:344` | `/foui junk` | Lixo vendido; longe do mercador → nada | ⬜ |
+| CMD-09 | Janela de reabastecimento | `Hub/Bags/Merchant.lua:239`, `:345` | `/foui restock` | Abre a janela | ⬜ |
+| CMD-10 | Definir item e quantidade a manter | `Hub/Bags/Merchant.lua:238`, `:260` | `/foui restock [link] 200` (0 tira) | Chat confirma; janela mostra a linha | ⬜ |
+| CMD-11 | Janela de erros (apelido `bugs`) | `Hub/Errors/Window.lua:338`, `:339` | `/foui errors` ou `/foui bugs` | Abre/fecha a janela | ⬜ |
+| CMD-12 | Voltar a pegar os erros ignorados | `Hub/Errors/Window.lua:331` | `/foui errors unignore` | Chat diz quantos voltaram | ⬜ |
+| CMD-13 | Gerar um erro de teste | `Hub/Errors/Window.lua:340` | `/foui test` | Erro pego, aviso no chat, número no botão | ⬜ |
+| CMD-14 | Restaurar as janelas movidas | `Hub/Mover/Mover.lua:273` | `/foui reset` | Janelas voltam ao padrão | ⬜ |
+| CMD-15 | Janela do brilho | `Hub/Glow/Glow.lua:1458`, `:1569` | `/foui glow` | Abre/fecha a janela do brilho | ⬜ |
+| CMD-16 | Ligar/desligar o brilho | `Hub/Glow/Glow.lua:1455` | `/foui glow on` / `/foui glow off` | Chat confirma; luz some/volta | ⬜ |
+| CMD-17 | Depuração do brilho | `Hub/Glow/Glow.lua:1446` | `/foui glow debug` | Chat "depuração ligada/desligada" | ⬜ |
+| CMD-18 | Estado do brilho | `Hub/Glow/Glow.lua:1449` | `/foui glow status` | Chat mostra o estado atual | ⬜ |
+| CMD-19 | Ignorar o objeto mirado | `Hub/Glow/Glow.lua:1451`, `:1308` | `/foui glow ignore` | Chat "ignorado: Nome"; de novo desfaz | ⬜ |
+| CMD-20 | Diagnóstico do farol de missão | `Hub/Glow/Glow.lua:1453`, `Hub/QuestGlow.lua:438` | `/foui glow quest` (com alvo) | Chat mostra objetivos lidos e se o alvo é necessário | ⬜ |
+| CMD-21 | Resumo do ouro da sessão e do dia | `Hub/Gold.lua:81`, `:105` | `/foui gold` | Chat com ganho, gasto e saldo | ⬜ |
+| CMD-22 | Mostrar/esconder a linha de desempenho | `Hub/Performance.lua:373`, `:389` | `/foui perf` | Linha aparece/some | ⬜ |
+| CMD-23 | Medir o que aloca memória (rodar de novo para ver) | `Hub/Core.lua:505-535` | `/foui mem` | 1ª vez → "começou"; 2ª → lista por módulo e evento | ⬜ |
+| CMD-24 | Copiar o chat selecionado | `Hub/Chat.lua:390` | `/foui copychat` | Abre o texto para copiar | ⬜ |
+| CMD-25 | Diagnóstico das abas de um canal | `Hub/ChatTabs.lua:414`, `:431` | `/foui chattabs` | Chat mostra linhas e eventos guardados | ⬜ |
+| CMD-26 | Mostrar os valores de gráficos e câmera | `Hub/CVars.lua:264` | `/foui cvars` | Chat lista os valores | ⬜ |
+| CMD-27 | Voltar todos os gráficos e câmera ao padrão do jogo | `Hub/CVars.lua:265` | `/foui cvars reset` | Chat confirma; opções mostram o padrão | ⬜ |
+| CMD-28 | Ligar/desligar o log de "contaminação" do jogo (Logs\taint.log) | `Hub/CVars.lua:275` | `/foui taintlog` | Chat diz ligado/desligado | ⬜ |
+| CMD-29 | Mostrar/esconder o botão do minimapa do Hub | `Hub/Minimap.lua:123` | `/foui minimap` | Botão some/volta | ⬜ |
+| CMD-30 | Mostrar/esconder a lista de compras | `Hub/Professions/Shopping.lua:426` | `/foui lista` | Janela aparece/some | ⬜ |
+| CMD-31 | Esvaziar a lista de compras | `Hub/Professions/Shopping.lua:427` | `/foui lista limpar` (ou `clear`) | Lista vazia | ⬜ |
+| CMD-32 | Abrir as opções do mapa (também `config`, `options`) | `Map/Core.lua:521-541` | `/foui map` | Abre Opções > ForeverUI > Mapa | ⬜ |
+| CMD-33 | Ajuda do ForeverMap para subcomando desconhecido | `Map/Core.lua:542` | `/foui map xyz` | Chat mostra a linha de ajuda | ⬜ |
+| CMD-34 | Destino por coordenadas pelo ForeverMap | `Map/Core.lua:526` | `/foui map way 45,2 33,1` · `/foui map way clear` | Igual ao `/way` | ⬜ |
+| CMD-35 | Listar raros e vinhetas | `Map/Core.lua:528`, `Map/Rares.lua:375` | `/foui map raros` (ou `rares`) | Chat lista raros vistos e vinhetas do jogo | ⬜ |
+| CMD-36 | Esquecer todos os raros | `Map/Rares.lua:376` | `/foui map raros limpar` (ou `clear`) | Chat confirma; ícones somem | ⬜ |
+| CMD-37 | Ligar/desligar o mapa próprio | `Map/Core.lua:532`, `Map/OwnMap.lua:809` | `/foui map mapa` (ou `map`) | Chat "mapa próprio ligado/desligado" | ⬜ |
+| CMD-38 | Ligar/desligar o minimapa próprio | `Map/Core.lua:534`, `Map/OwnMinimap.lua:581` | `/foui map minimapa` (ou `minimap`) | Chat confirma; minimapa troca | ⬜ |
+| CMD-39 | O que o jogo desenha sob o cursor no mapa (todos: lista tudo) | `Map/Core.lua:538`, `Map/Pins.lua:446` | `/foui map pinos` / `/foui map pinos todos` (ou `pins all`) | Com o mapa aberto → lista os pinos sob o cursor | ⬜ |
+| CMD-40 | Diagnóstico dos botões do mapa | `Map/Core.lua:536`, `Map/MapZoom.lua:247` | `/foui map botoes` (ou `buttons`) | Chat mostra se achou o botão de pinos | ⬜ |
+| CMD-41 | Diagnóstico dos quadros do minimapa | `Map/Core.lua:530`, `Map/Minimap.lua:1226` | `/foui map quadros` (ou `frames`) | Chat descreve as peças do minimapa | ⬜ |
+| CMD-42 | Destino rápido (quando o TomTom não está ativo) | `Map/Core.lua:548-552` | `/way 45,2 33,1` · `/way <mapa> x y` · `/way clear` · `/way` sozinho tira | Destino marcado/tirado; formato errado → chat mostra o uso | ⬜ |
+| CMD-43 | Abrir/fechar a janela do procurar grupo | `Groups/Core.lua:230-241` | `/foui groups` | Janela abre/fecha | ⬜ |
+| CMD-44 | Opções do ForeverGroups | `Groups/Core.lua:234` | `/foui groups config` (ou `options`) | Abre a página | ⬜ |
+| CMD-45 | Restaurar a janela do ForeverGroups | `Groups/Core.lua:236` | `/foui groups reset` | Volta ao centro e tamanho padrão | ⬜ |
+| CMD-46 | Ajuda do ForeverGroups | `Groups/Core.lua:238` | `/foui groups help` | Chat mostra os comandos | ⬜ |
+
+
+## Mudanças da fase 0 (o que testar além das linhas acima)
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| F0-01 | Dados trazidos dos três addons no primeiro login | Logar → chat diz "configurações e dados do ForeverHub/ForeverMap/ForeverGroups trazidos"; `/foui migrate` mostra "trazido" com data | ⬜ |
+| F0-02 | Dados por personagem (voos, mensagens) trazidos no primeiro login de cada um | Em cada personagem: `/foui migrate` → "este personagem: trazido" | ⬜ |
+| F0-03 | Bolsas e banco dos outros personagens continuam aparecendo | Abrir as bolsas → seletor de personagem lista todos | ⬜ |
+| F0-04 | Posições das janelas mantidas | Bolsas, banco, erros e procurar grupo abrem onde estavam | ⬜ |
+| F0-05 | Uma entrada no menu de addons do minimapa | Clique → erros; clique direito → opções; Shift+clique → procurar grupo; dica mostra versão e erros | ⬜ |
+| F0-06 | Opções numa categoria só | Opções > AddOns > ForeverUI: página "Módulos" e as páginas do Hub, Mapa, Mapa-múndi, Minimapa e Procurar grupo | ⬜ |
+| F0-07 | Opções pedidas em combate abrem depois da luta | Em combate, `/foui` → aviso no chat; ao sair do combate a janela abre | ⬜ |
+| F0-08 | Lista de comandos traduzida | `/foui ajuda` → lista com `map`, `groups`, `migrate` e os do Hub, em português | ⬜ |
+| F0-09 | Tecla do procurar grupo | A tecla configurada antes abre a janela; aparece em Teclas de atalho > ForeverUI | ⬜ |
+| F0-10 | Checagem de carga | Logar normalmente → nenhum aviso de "arquivos que não carregaram" | ⬜ |
+| F0-11 | Pontes não carregam depois da migração | Depois de logar todos, `/foui migrate` → tudo "trazido"; apagar as 3 pastas não muda nada | ⬜ |
+
+## Comandos (antes → depois)
+
+| Antes | Depois | Observação |
+|---|---|---|
+| `/fh` | `/foui` | Abre as opções |
+| `/fh config` · `/fh options` | `/foui config` · `/foui options` | Abrem as opções |
+| `/fh <desconhecido>` | `/foui <desconhecido>` | Lista os comandos |
+| `/foreverhub` | (removido) | `/foreverui` é o apelido de `/foui` |
+| `/fh bags` | `/foui bags` | |
+| `/fh bank` | `/foui bank` | |
+| `/fh deposit` | `/foui deposit` | |
+| `/fh bagtypes` | `/foui bagtypes` | Diagnóstico |
+| `/fh bankinfo` | `/foui bankinfo` | Diagnóstico |
+| `/fh junk` | `/foui junk` | |
+| `/fh restock [item] [qtd]` | `/foui restock [item] [qtd]` | |
+| `/fh errors` · `/fh errors unignore` | `/foui errors` · `/foui errors unignore` | |
+| `/fh bugs` | `/foui bugs` | Apelido de `errors` |
+| `/fh test` | `/foui test` | |
+| `/fh reset` | `/foui reset` | Janelas movidas (não confundir com `/foui groups reset`) |
+| `/fh glow [on/off/debug/status/ignore/quest]` | `/foui glow [on/off/debug/status/ignore/quest]` | |
+| `/fh gold` | `/foui gold` | |
+| `/fh perf` | `/foui perf` | |
+| `/fh mem` | `/foui mem` | Diagnóstico |
+| `/fh copychat` | `/foui copychat` | |
+| `/fh chattabs` | `/foui chattabs` | Diagnóstico |
+| `/fh cvars` · `/fh cvars reset` | `/foui cvars` · `/foui cvars reset` | |
+| `/fh taintlog` | `/foui taintlog` | Diagnóstico |
+| `/fh minimap` | `/foui minimap` | Botão do minimapa do Hub (não confundir com `/foui map minimapa`) |
+| `/fh lista` · `/fh lista limpar` | `/foui lista` · `/foui lista limpar` | |
+| `/fh disableold` | (removido) | Ver "Removido de propósito" |
+| `/fmap` | `/foui map` | Opções do mapa |
+| `/fmap config` · `/fmap options` | `/foui map config` · `/foui map options` | |
+| `/forevermap` | (removido) | |
+| `/fmap way ...` · `/fmap way clear` | `/foui map way ...` · `/foui map way clear` | Para quando o TomTom tem o `/way` |
+| `/fmap raros` (`rares`) · `/fmap raros limpar` | `/foui map raros` · `/foui map raros limpar` | |
+| `/fmap mapa` (`map`) | `/foui map mapa` | |
+| `/fmap minimapa` (`minimap`) | `/foui map minimapa` | |
+| `/fmap pinos` (`pins`) · `/fmap pinos todos` | `/foui map pinos` · `/foui map pinos todos` | Diagnóstico |
+| `/fmap botoes` (`buttons`) | `/foui map botoes` | Diagnóstico |
+| `/fmap quadros` (`frames`) | `/foui map quadros` | Diagnóstico |
+| `/way ...` · `/way clear` | `/way ...` · `/way clear` | Fica igual (só sem o TomTom) |
+| `/fg` | `/foui groups` | Abre/fecha a janela |
+| `/fg config` · `/fg options` | `/foui groups config` | |
+| `/fg reset` | `/foui groups reset` | |
+| `/fg help` | `/foui groups help` | Não estava no pedido; sugestão |
+| `/forevergroups` | (removido) | |
+| Tecla FOREVERGROUPS_TOGGLE | A mesma tecla, agora no grupo "ForeverUI" dos atalhos | O nome interno não mudou: a tecla já escolhida continua valendo |
+
+## Removido de propósito
+
+Estes pedaços só existiam para conviver com Bagnon, BagBrother, BlizzMove, BugSack/BugGrabber, Leatrix, DisenchantBuddy, ForeverLootSparkles e Lueur. Não entram no ForeverUI e não precisam de teste.
+
+| O que | Origem (arquivo:linha) | O que muda |
+|---|---|---|
+| Comando `/fh disableold` e botão "Desativar os addons antigos" | `Hub/Core.lua:360`, `:503`, `Hub/Options.lua:293` | Some |
+| Aviso de conflito no login (`CONFLICTS`) | `Hub/Core.lua:338`, `:314` | Some |
+| Lista de addons substituídos e suas partes (`ns.replaces`, `SATELLITES`, `GetConflict`) | `Hub/Core.lua:321`, `:330`, `:352` | Some |
+| Módulo desligado quando o addon original está ativo (`IsModuleActive` olhando conflito) | `Hub/Core.lua:382`; usado em `Hub/Bags/Data.lua:576`, `Hub/Mover/Mover.lua:244`, `:261`, `Hub/Glow/Glow.lua:1374`, `Hub/QuestGlow.lua:429`, `Hub/Sparkles.lua:38`, `:59`, `Hub/Minimap.lua:37`, `Hub/Core.lua:543`, `:553` | Fica só o liga/desliga de cada módulo (`db.modules.*`) |
+| Página geral: quadro "Addons substituídos" com situação e conflito | `Hub/Options.lua:253-291` | Virou o quadro "Módulos": cada parte com o estado (ativo/desligado) e o botão "Abrir", incluindo Mapa e Procurar grupo |
+| Nota de conflito sob o liga/desliga de cada módulo e na janela do brilho | `Hub/Options.lua:200-203`, `Hub/Glow/Window.lua:756` | Some |
+| Deixar o trabalho para o Leatrix Plus quando a mesma opção está ligada nele (`LeatrixHas`) | `Hub/Core.lua:377`; usado em `Hub/Automation.lua:98`, `:120`, `:151`, `Hub/Bags/Merchant.lua:281`, `:314` | O ForeverUI sempre faz (saque rápido, ressurreição, erros, conserto, venda) |
+| Linhas de desencantar somem da dica com o DisenchantBuddy carregado | `Hub/Disenchant.lua:308` | Some |
+| Capturador de erros fica desligado se o BugGrabber já pegou o controle | `Hub/Errors/Grabber.lua:176` | Some |
+| Brilho desligado com ForeverLootSparkles ou Lueur | `Hub/Sparkles.lua:8`, `Hub/Glow/Glow.lua:18` | Some |
+| Textos de "substitui o Bagnon..." no README, no TOC e nas opções | `Hub/README.md:3`, `Hub/!ForeverHub.toc:3-4`, `Hub/Locale.lua:5` | Some |

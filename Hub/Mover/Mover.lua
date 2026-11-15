@@ -271,7 +271,7 @@ function Mover:OnLogin()
 		RegisterAddon(addon)
 	end)
 
-	ns:RegisterCommand("reset", function() Mover:ResetAll() end, "Reset positions of moved frames")
+	ns:RegisterCommand("reset", function() Mover:ResetAll() end, L.CMD_RESET)
 	self.active = true
 end
 

@@ -270,12 +270,12 @@ function CVars:OnLogin()
 			ns:Print(L.MODULE_GRAPHICS)
 			PrintValues()
 		end
-	end, "Show graphics/camera values (\"/foui cvars reset\" restores the game defaults)")
+	end, L.CMD_CVARS)
 
 	-- The game's own taint log (Logs\taint.log) names which addon code tainted a blocked call.
 	ns:RegisterCommand("taintlog", function()
 		local on = GetCVar("taintLog") ~= "0"
 		SetCVar("taintLog", on and "0" or "1")
 		ns:Print(on and L.TAINTLOG_OFF or L.TAINTLOG_ON)
-	end, "Turn the game's taint log (Logs\\taint.log) on or off")
+	end, L.CMD_TAINTLOG)
 end

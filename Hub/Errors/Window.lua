@@ -336,9 +336,9 @@ function Window:OnInitialize()
 		end
 		Window:Toggle()
 	end
-	ns:RegisterCommand("errors", Open, "Open the error window (unignore: catch the ignored errors again)")
-	ns:RegisterCommand("bugs", Open, "Open the error window")
-	ns:RegisterCommand("test", function() error("ForeverHub test error") end, "Raise a test error")
+	ns:RegisterCommand("errors", Open, L.CMD_ERRORS)
+	ns:RegisterCommand("bugs", Open, L.CMD_BUGS)
+	ns:RegisterCommand("test", function() error("ForeverUI test error") end, L.CMD_TEST)
 end
 
 function Window:OnLogin()

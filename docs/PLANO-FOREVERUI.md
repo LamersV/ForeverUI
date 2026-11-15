@@ -166,3 +166,24 @@ Rodar em três situações: parado numa cidade, em combate e com o mapa aberto. 
 | **C2** | Histórico do git | Novo repositório `!ForeverUI` com o histórico dos três trazido por `git subtree` (cada um na sua pasta de módulo), para o `git log` e o `blame` continuarem funcionando |
 | **C3** | Comandos antigos | Só `/foui` e `/way`. Os antigos (`/fh`, `/fmap`, `/fg`) saem; o atalho de teclado do Groups continua |
 | **C4** | `tools/lint.ps1` aparece apagado nos três repositórios, sem commit | Se foi de propósito, uso o `luacheck.exe` direto; se não, restauro uma versão única no ForeverUI |
+
+## 7. Andamento da fase 0 (15/11/2026)
+
+**Feito (no código, sem teste no jogo ainda):**
+- Repositório `!ForeverUI` com o histórico completo dos três (`git subtree`); o código antigo está em `_forever_\_arquivo\` com o `.git`.
+- Núcleo (`Core/`): eventos com isolamento por handler, fila fora de combate, `NextFrame`/`After`, domínios, `/foui`, raiz das opções (abre depois do combate), medição de memória, checagem de carga e dados salvos com a migração pelas pontes.
+- Os três viraram domínios (`F.Hub`, `F.Map`, `F.Groups`); cada arquivo mudou só o cabeçalho.
+- Removida a convivência com Bagnon, BlizzMove, BugSack, Leatrix, DisenchantBuddy e Lueur.
+- Uma entrada no compartimento; uma categoria nas opções; comandos `/foui`, `/foui map`, `/foui groups`, `/way`; ajudas dos comandos traduzidas.
+- Pontes `!ForeverHub`, `ForeverMap` e `ForeverGroups` (só TOC, `LoadOnDemand`).
+- luacheck: 0 avisos nos 103 arquivos. Inventário em [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
+
+**Mudanças em relação ao plano (e por quê):**
+- **Pastas por origem (`Hub/`, `Map/`, `Groups/`) na fase 0, não por função.** Mover arquivos agora não traz ganho e aumenta o risco; cada parte é reorganizada quando for redesenhada (fases 2 a 4).
+- **Chave GUID nos dados dos outros personagens foi para a fase 3** (bolsas). Ela mexe na lógica dos dados de bolsas, banco, ouro e correio, e o problema já existia antes da fusão.
+- **Divisão do `Map/Minimap.lua` (1686 linhas) foi para a fase 4** (minimapa), junto com a unificação dos botões.
+- **Tradução:** sem metatabela que devolve a chave. O inglês já é a base de cada tabela (o português só substitui), e o `Plural` do Hub depende de uma chave ausente dar `nil`.
+- **Nomes de frames, da tecla e dos links do chat mantidos** (`ForeverHubInventory`, `FOREVERGROUPS_TOGGLE`, `addon:ForeverHub:...`), para posições salvas, a tecla e o histórico do chat continuarem valendo.
+- **Linha de base (0.2) não foi medida antes da troca.** Para medir, basta trocar temporariamente as pastas do `_arquivo` de volta (desligando o ForeverUI).
+
+**Falta para fechar a fase 0:** o teste no jogo (checklist de `FUNCIONALIDADES.md`, incluindo a seção "Mudanças da fase 0") e a medição de memória e CPU.

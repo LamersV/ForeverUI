@@ -259,4 +259,4 @@ ns:RegisterCommand("mem", function()
 		F:StartProfile()
 		ns:Print(ns.L.MEM_STARTED)
 	end
-end, "Measure what allocates memory (run again to see the result)")
+end, ns.L.CMD_MEM)

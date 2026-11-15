@@ -123,5 +123,5 @@ function MinimapButton:OnLogin()
 	end
 	ns:RegisterCommand("minimap", function()
 		MinimapButton:SetShown(settings.hide)
-	end, "Show or hide the minimap button")
+	end, ns.L.CMD_MINIMAP)
 end

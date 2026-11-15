@@ -1567,6 +1567,6 @@ function Glow:OnLogin()
 		local unit = plate.unitToken or plate.namePlateUnitToken
 		if type(unit) == "string" and not IsSecret(unit) then plates[unit] = true end
 	end
-	ns:RegisterCommand("glow", Command, "Object glow: window · debug · status · ignore · quest · on/off")
+	ns:RegisterCommand("glow", Command, L.CMD_GLOW)
 	self:Refresh()
 end

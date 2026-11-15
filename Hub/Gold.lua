@@ -103,5 +103,5 @@ function Gold:OnLogin()
 
 	sessionStart, lastMoney = GetTime(), GetMoney()
 	ns:RegisterEvent("PLAYER_MONEY", OnMoney)
-	ns:RegisterCommand("gold", PrintSummary, "Gold gained and spent this session and today")
+	ns:RegisterCommand("gold", PrintSummary, L.CMD_GOLD)
 end

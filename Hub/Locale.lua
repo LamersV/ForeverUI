@@ -2,6 +2,26 @@ local _, F = ...
 local ns = F.Hub
 
 local L = {
+	-- /foui commands (the help of each in the command list)
+	CMD_BANKINFO = "Show how this client's bank works (to copy)",
+	CMD_BAGS = "Toggle the inventory",
+	CMD_BANK = "Show your bank (offline when not at a banker)",
+	CMD_DEPOSIT = "Deposit reagents into the bank (at a banker)",
+	CMD_BAGTYPES = "List your bags and the type detected for each",
+	CMD_JUNK = "Sell junk (at a merchant)",
+	CMD_RESTOCK = "Items to keep stocked: the window, or /foui restock [item link] [amount]",
+	CMD_COPYCHAT = "Copy the text of the chat window",
+	CMD_CHATTABS = "Chat tabs: what was kept from each place",
+	CMD_MEM = "Measure what allocates memory (run again to see the result)",
+	CMD_CVARS = "Show graphics/camera values (\"/foui cvars reset\" restores the game defaults)",
+	CMD_TAINTLOG = "Turn the game's taint log (Logs\\taint.log) on or off",
+	CMD_ERRORS = "Open the error window (unignore: catch the ignored errors again)",
+	CMD_BUGS = "Open the error window",
+	CMD_TEST = "Raise a test error",
+	CMD_GLOW = "Object glow: window · debug · status · ignore · quest · on/off",
+	CMD_GOLD = "Gold gained and spent this session and today",
+	CMD_MINIMAP = "Show or hide the minimap button",
+	CMD_RESET = "Reset positions of moved frames",
 	-- general
 	COMMANDS = "available commands:",
 	RELOAD_NEEDED = "Reload the interface to apply this change.",
@@ -614,6 +634,26 @@ local L = {
 
 if GetLocale() == "ptBR" then
 	local pt = {
+		-- comandos /foui
+		CMD_BANKINFO = "Mostra como o banco deste cliente funciona (para copiar)",
+		CMD_BAGS = "Abre ou fecha o inventário",
+		CMD_BANK = "Mostra o seu banco (o salvo, longe do banqueiro)",
+		CMD_DEPOSIT = "Deposita os reagentes no banco (no banqueiro)",
+		CMD_BAGTYPES = "Lista as suas bolsas e o tipo detectado de cada uma",
+		CMD_JUNK = "Vende o lixo (no vendedor)",
+		CMD_RESTOCK = "Itens para reabastecer: a janela, ou /foui restock [link do item] [quantidade]",
+		CMD_COPYCHAT = "Copia o texto da janela de chat",
+		CMD_CHATTABS = "Abas do chat: o que foi guardado de cada lugar",
+		CMD_MEM = "Mede o que aloca memória (rode de novo para ver o resultado)",
+		CMD_CVARS = "Mostra os valores de gráficos e câmera (\"/foui cvars reset\" volta aos padrões do jogo)",
+		CMD_TAINTLOG = "Liga ou desliga o registro de taint do jogo (Logs\\taint.log)",
+		CMD_ERRORS = "Abre a janela de erros (unignore: volta a capturar os erros ignorados)",
+		CMD_BUGS = "Abre a janela de erros",
+		CMD_TEST = "Gera um erro de teste",
+		CMD_GLOW = "Brilho dos objetos: janela · debug · status · ignore · quest · on/off",
+		CMD_GOLD = "Ouro ganho e gasto nesta sessão e hoje",
+		CMD_MINIMAP = "Mostra ou esconde o botão do minimapa",
+		CMD_RESET = "Volta as janelas movidas para o lugar original",
 		COMMANDS = "comandos disponíveis:",
 		RELOAD_NEEDED = "Recarregue a interface para aplicar a mudança.",
 		RELOAD = "Recarregar",

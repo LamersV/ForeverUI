@@ -388,5 +388,5 @@ function Chat:OnLogin()
 		end
 	end, Chat)
 
-	ns:RegisterCommand("copychat", function() CopyChat(SELECTED_CHAT_FRAME or ChatFrame1) end, "Copy the text of the chat window")
+	ns:RegisterCommand("copychat", function() CopyChat(SELECTED_CHAT_FRAME or ChatFrame1) end, L.CMD_COPYCHAT)
 end

@@ -429,5 +429,5 @@ end
 
 function ChatTabs:OnLogin()
 	self:AddButtons()
-	ns:RegisterCommand("chattabs", function() ChatTabs:Debug() end, "Chat tabs: what was kept from each place")
+	ns:RegisterCommand("chattabs", function() ChatTabs:Debug() end, L.CMD_CHATTABS)
 end

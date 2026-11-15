@@ -1275,9 +1275,9 @@ function Bags:OnLogin()
 		end)
 	end)
 
-	ns:RegisterCommand("bags", function() Bags:Toggle("inventory") end, "Toggle the inventory")
-	ns:RegisterCommand("bank", function() Bags:Toggle("bank") end, "Show your bank (offline when not at a banker)")
-	ns:RegisterCommand("deposit", function() Bags:DepositReagents() end, "Deposit reagents into the bank (at a banker)")
+	ns:RegisterCommand("bags", function() Bags:Toggle("inventory") end, L.CMD_BAGS)
+	ns:RegisterCommand("bank", function() Bags:Toggle("bank") end, L.CMD_BANK)
+	ns:RegisterCommand("deposit", function() Bags:DepositReagents() end, L.CMD_DEPOSIT)
 	ns:RegisterCommand("bagtypes", function()
 		-- lists what the client reports for each bag, to tune type detection
 		local frame = Bags:GetFrame("inventory", true)
@@ -1290,6 +1290,6 @@ function Bags:OnLogin()
 					bagType and (L["BAGTYPE_" .. bagType.key] or bagType.key) or L.BAGTYPE_normal))
 			end
 		end
-	end, "List your bags and the type detected for each")
+	end, L.CMD_BAGTYPES)
 	self.active = true
 end
