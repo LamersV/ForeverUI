@@ -311,7 +311,10 @@ local function DressListing(listing)
 	local solo = listing.SoloRoleButtons
 	if IsFrame(solo) and type(solo.RoleButtons) == "table" then
 		for _, role in ipairs(solo.RoleButtons) do
-			if IsFrame(role) then F.Call(Kit.Check, role.CheckButton) end
+			if IsFrame(role) then
+				F.Call(Kit.Check, role.CheckButton)
+				F.Call(Kit.SwapIcon, role:GetNormalTexture()) -- our painted role icon
+			end
 		end
 	end
 	local friendly = listing.NewPlayerFriendlyButton

@@ -33,9 +33,8 @@ end
 local function Icon(class)
 	local icon = iconOf[class]
 	if icon == nil then
-		local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
-		icon = coords and ("|TInterface\\TargetingFrame\\UI-Classes-Circles:0:0:0:0:256:256:%d:%d:%d:%d|t"):format(
-			coords[1] * 256, coords[2] * 256, coords[3] * 256, coords[4] * 256) or false
+		local file = F.ClassIcon(class) -- our painted class icon
+		icon = file and ("|T%s:0|t"):format(file) or false
 		iconOf[class] = icon
 	end
 	return icon or ""

@@ -47,6 +47,50 @@ function F.Readable(value, fallback)
 end
 
 
+--[[ Our painted class and role icons (Media/Classes) ]]--
+
+local CLASS_ICONS = {
+	WARRIOR = "class_warrior", PALADIN = "class_paladin", HUNTER = "class_hunter",
+	ROGUE = "class_rogue", PRIEST = "class_priest", SHAMAN = "class_shaman",
+	MAGE = "class_mage", WARLOCK = "class_warlock", DRUID = "class_druid",
+}
+local ROLE_ICONS = {
+	TANK = "role_tank", HEALER = "role_healer", DAMAGER = "role_damage",
+	tank = "role_tank", healer = "role_healer", dps = "role_damage", damager = "role_damage",
+}
+
+-- The file of our icon for a class file name ("MAGE"), or nil (unknown or secret class).
+function F.ClassIcon(class)
+	if type(class) ~= "string" or not canaccessvalue(class) then return nil end
+	local name = CLASS_ICONS[class:upper()]
+	return name and F.media .. "Media\\Classes\\" .. name or nil
+end
+
+-- The file of our icon for a role ("TANK" / "HEALER" / "DAMAGER", or tank / healer / dps).
+function F.RoleIcon(role)
+	if type(role) ~= "string" or not canaccessvalue(role) then return nil end
+	local name = ROLE_ICONS[role]
+	return name and F.media .. "Media\\Classes\\" .. name or nil
+end
+
+-- Our icon for one of the game's class or role atlases ("classicon-mage",
+-- "groupfinder-icon-class-mage", "UI-LFG-RoleIcon-Tank-Micro", "roleicon-tiny-healer"...),
+-- or nil. The second value is true for a "disabled" role atlas (shown grey).
+function F.IconForAtlas(atlas)
+	if type(atlas) ~= "string" or not canaccessvalue(atlas) then return nil end
+	local lower = atlas:lower()
+	local class = lower:match("classicon%-(%a+)$") or lower:match("icon%-class%-(%a+)$")
+	if class then return F.ClassIcon(class) end
+	if not lower:find("role", 1, true) or lower:find("leader", 1, true) or lower:find("guide", 1, true)
+		or lower:find("background", 1, true) then
+		return nil
+	end
+	local role = lower:find("tank", 1, true) and "TANK" or lower:find("heal", 1, true) and "HEALER"
+		or (lower:find("dps", 1, true) or lower:find("damage", 1, true)) and "DAMAGER"
+	return role and F.RoleIcon(role), lower:find("disabled", 1, true) ~= nil
+end
+
+
 --[[ Allocation profile (/foui mem) ]]--
 
 -- While on, every event, deferred call and tracked function adds up the Lua memory it

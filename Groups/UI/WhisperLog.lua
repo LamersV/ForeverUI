@@ -159,10 +159,10 @@ local function FillRow(row, entry)
 		row.Name:SetTextColor(T.RGBA("title"))
 	end
 
-	local atlas = ns.ClassAtlas(entry.class)
-	local decorated = atlas ~= nil and entry.level ~= nil
+	local icon = ns.ClassIcon(entry.class)
+	local decorated = icon ~= nil and entry.level ~= nil
 	if decorated then
-		row.ClassIcon:SetAtlas(atlas, false)
+		row.ClassIcon:SetTexture(icon)
 		row.Level:SetFormattedText("%s %s", L.LEVEL_ABBR, entry.level)
 	end
 	row.ClassIcon:SetShown(decorated)

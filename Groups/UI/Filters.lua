@@ -26,10 +26,10 @@ local ROW = 26
 local SECTION_GAP = 10
 local LEVEL_BOX = 40
 
-local ROLE_ATLAS = {
-	tank = "groupfinder-icon-role-large-tank",
-	healer = "groupfinder-icon-role-large-heal",
-	dps = "groupfinder-icon-role-large-dps",
+local ROLE_ICON = {
+	tank = F.RoleIcon("tank"),
+	healer = F.RoleIcon("healer"),
+	dps = F.RoleIcon("dps"),
 }
 
 local panel
@@ -271,7 +271,10 @@ local function SetupMultiMenus()
 		for _, class in ipairs(ns.classes) do
 			local color = RAID_CLASS_COLORS[class]
 			local text = color and color:WrapTextInColorCode(ns.ClassName(class)) or ns.ClassName(class)
-			root:CreateCheckbox(text, function(key) return panel.hideClasses[key] == true end, Toggle("hideClasses"), class)
+			local entry = root:CreateCheckbox(text, function(key) return panel.hideClasses[key] == true end,
+				Toggle("hideClasses"), class)
+			local icon = ns.ClassIcon(class)
+			entry:AddInitializer(function(button) F.SkinKit.MenuEntryIcon(button, icon, 16) end)
 		end
 	end)
 
@@ -499,7 +502,7 @@ local function BuildGroupSection()
 		{"hasHealer", "healer", L.GROUP_HAS_HEALER, 2, 2},
 	}
 	for _, cell in ipairs(cells) do
-		local check = W.IconCheck(content, ROLE_ATLAS[cell[2]], cell[3], function() section:Refresh() end, COLUMN - 6)
+		local check = W.IconCheck(content, ROLE_ICON[cell[2]], cell[3], function() section:Refresh() end, COLUMN - 6)
 		check:SetPoint("TOPLEFT", Cell(section, cell[4], cell[5]))
 		panel.groupChecks[cell[1]] = check
 	end
@@ -576,7 +579,7 @@ local function BuildPlayerSection()
 	panel.roleChecks = {}
 	local roles = {{"tank", L.ROLE_TANK}, {"healer", L.ROLE_HEALER}, {"dps", L.ROLE_DAMAGE}}
 	for index, role in ipairs(roles) do
-		local check = W.IconCheck(content, ROLE_ATLAS[role[1]], role[2], function() section:Refresh() end, COLUMN - 6)
+		local check = W.IconCheck(content, ROLE_ICON[role[1]], role[2], function() section:Refresh() end, COLUMN - 6)
 		check:SetPoint("TOPLEFT", Cell(section, index, 1))
 		panel.roleChecks[role[1]] = check
 	end
@@ -598,7 +601,7 @@ local function BuildClassSection()
 	panel.classChecks = {}
 	for index, class in ipairs(ns.classes) do
 		local color = RAID_CLASS_COLORS[class]
-		local check = W.IconCheck(content, ns.ClassAtlas(class), ns.ClassName(class), function() section:Refresh() end, COLUMN - 6)
+		local check = W.IconCheck(content, ns.ClassIcon(class), ns.ClassName(class), function() section:Refresh() end, COLUMN - 6)
 		if color then check.Text:SetTextColor(color.r, color.g, color.b) end
 		check:SetPoint("TOPLEFT", Cell(section, (index - 1) % 3 + 1, math.floor((index - 1) / 3) + 1))
 		panel.classChecks[class] = check

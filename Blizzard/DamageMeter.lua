@@ -242,6 +242,7 @@ local function DressEntry(entry)
 	if IsFrame(holder) and IsFrame(holder.Icon) and holder.CreateTexture then
 		Sliced(holder, "fill", "BACKGROUND", -8, "control"):SetAllPoints(holder)
 		Sliced(holder, "rim", "OVERLAY", 7, "rimSoft"):SetAllPoints(holder)
+		F.Call(Kit.SwapIcon, holder.Icon) -- a class atlas: our painted class icon (a spec / spell stays)
 	end
 	parts[entry] = fill
 end

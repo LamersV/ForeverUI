@@ -362,6 +362,102 @@ function Kit.CopyIcon(ours, source)
 	if source.IsDesaturated then ours:SetDesaturated(source:IsDesaturated()) end
 end
 
+-- Our painted class / role icon (F.IconForAtlas: Media/Classes) over a game texture while the
+-- game gives it a class or role atlas (or the class circles' coordinates, CLASS_ICON_TCOORDS):
+-- ours on its points one sublevel up, the game's held at
+-- alpha 0; any other atlas, a file, a secret or the texture hidden brings the game's back.
+-- Followed through the texture's own SetAtlas / SetTexture / SetTexCoord / Show / Hide /
+-- SetShown / SetDesaturated (manual: no hook on the texture, for frames whose code reads its
+-- fields raw, the group frames); code that
+-- sets it another way (through the metatable) calls Kit.SyncIcon(texture) after.
+local swaps = setmetatable({}, {__mode = "k"}) -- game texture -> our texture
+local held = setmetatable({}, {__mode = "k"}) -- game texture -> true while ours stands in
+
+local function HoldSwapped(texture, alpha)
+	if held[texture] and alpha ~= 0 then texture:SetAlpha(0) end
+end
+
+-- the class whose part of the class circles (CLASS_ICON_TCOORDS) the texture shows, or nil
+local function NEAR(a, b) return math.abs(a - b) < 0.002 end
+local function ClassFromCoords(texture)
+	if type(CLASS_ICON_TCOORDS) ~= "table" then return nil end
+	local left, top, _, bottom, right = texture:GetTexCoord()
+	if type(left) ~= "number" or F.IsSecret(left) or F.IsSecret(right) or F.IsSecret(top)
+		or F.IsSecret(bottom) then return nil end
+	for class, c in pairs(CLASS_ICON_TCOORDS) do
+		if NEAR(left, c[1]) and NEAR(right, c[2]) and NEAR(top, c[3]) and NEAR(bottom, c[4]) then
+			return class
+		end
+	end
+end
+
+function Kit.SyncIcon(texture)
+	local ours = swaps[texture]
+	if not ours then return end
+	local atlas = texture:GetAtlas()
+	local file, grey
+	if atlas then
+		file, grey = F.IconForAtlas(atlas)
+	else
+		file = F.ClassIcon(ClassFromCoords(texture))
+	end
+	local shown = texture:IsShown()
+	if file and not F.IsSecret(shown) and shown then
+		ours:SetTexture(file)
+		local desaturated = texture.IsDesaturated and texture:IsDesaturated()
+		ours:SetDesaturated(grey or (not F.IsSecret(desaturated) and desaturated) or false)
+		ours:Show()
+		held[texture] = true
+		texture:SetAlpha(0)
+	else
+		ours:Hide()
+		if held[texture] then
+			held[texture] = nil
+			texture:SetAlpha(1)
+		end
+	end
+end
+
+local function SyncIconCall(texture) F.Call(Kit.SyncIcon, texture) end
+
+-- An icon file on a menu entry (from an initializer: button is the entry, built by the game's
+-- radio / checkbox variants), between its radio / check and its text; attached through the
+-- entry's compositor, so it goes when the entry is released.
+function Kit.MenuEntryIcon(button, file, size)
+	if not (button and type(file) == "string" and button.AttachTexture) then return end
+	local icon = button:AttachTexture()
+	icon:SetTexture(file)
+	icon:SetSize(size or 16, size or 16)
+	local box, text = button.leftTexture1, button.fontString
+	if box then
+		icon:SetPoint("LEFT", box, "RIGHT", 1, 0)
+	else
+		icon:SetPoint("LEFT", button, "LEFT", 0, 0)
+	end
+	if text then text:SetPoint("LEFT", icon, "RIGHT", 3, 0) end
+	return icon
+end
+
+function Kit.SwapIcon(texture, manual)
+	if not (IsFrame(texture) and texture.GetAtlas and texture.GetParent) or swaps[texture] then return end
+	local layer, sublevel = texture:GetDrawLayer()
+	local ours = texture:GetParent():CreateTexture(nil, layer or "ARTWORK", nil, math.min((sublevel or 0) + 1, 7))
+	ours:SetAllPoints(texture)
+	ours:Hide()
+	swaps[texture] = ours
+	if manual then
+		Kit.SyncIcon(texture)
+		return ours
+	end
+	for _, method in ipairs({"SetAtlas", "SetTexture", "SetTexCoord", "Show", "Hide", "SetShown",
+		"SetDesaturated"}) do
+		hooksecurefunc(texture, method, SyncIconCall)
+	end
+	hooksecurefunc(texture, "SetAlpha", HoldSwapped)
+	Kit.SyncIcon(texture)
+	return ours
+end
+
 
 -- The rim in the colour the game gives the item's border (shown for a quality), else ours.
 local function PaintItem(button)

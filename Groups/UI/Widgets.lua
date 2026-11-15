@@ -63,18 +63,21 @@ end
 
 -- onClick(check, checked) when the player clicks it; check:SetChecked(value) is silent.
 -- width: a fixed width (the label is cut with "..." past it).
-function W.IconCheck(parent, atlas, label, onClick, width)
+-- icon: a file path (our painted icons) or an atlas name
+function W.IconCheck(parent, icon, label, onClick, width)
 	local check = UI.Check(parent, {label = label, width = width,
 		onChange = onClick and function(value, widget) onClick(widget, value) end})
-	local icon = check:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(ICON, ICON)
-	icon:SetPoint("LEFT", check.fuiBox, "RIGHT", T.space.xs, 0)
-	if atlas then icon:SetAtlas(atlas, false) end
-	check.Icon = icon
+	local art = check:CreateTexture(nil, "ARTWORK")
+	art:SetSize(ICON, ICON)
+	art:SetPoint("LEFT", check.fuiBox, "RIGHT", T.space.xs, 0)
+	if type(icon) == "string" then
+		if icon:find("\\", 1, true) then art:SetTexture(icon) else art:SetAtlas(icon, false) end
+	end
+	check.Icon = art
 
 	local text = check.fuiLabel
 	text:ClearAllPoints()
-	text:SetPoint("LEFT", icon, "RIGHT", T.space.xs, 0)
+	text:SetPoint("LEFT", art, "RIGHT", T.space.xs, 0)
 	if width then
 		text:SetPoint("RIGHT")
 	else

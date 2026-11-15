@@ -717,10 +717,10 @@ function Container:UpdateTitle()
 
 	local portrait = self.PortraitContainer and self.PortraitContainer.portrait or self.portrait
 	if portrait then
-		local coords = self.owner and char and char.class and CLASS_ICON_TCOORDS[char.class]
-		if coords then
-			portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-			portrait:SetTexCoord(unpack(coords))
+		local file = self.owner and char and F.ClassIcon(char.class) -- our painted class icon
+		if file then
+			portrait:SetTexture(file)
+			portrait:SetTexCoord(0, 1, 0, 1)
 		else
 			portrait:SetTexCoord(0, 1, 0, 1)
 			SetPortraitTexture(portrait, "player")

@@ -813,8 +813,33 @@ local function Setup()
 	F.Call(DressWardrobe, _G.WardrobeCollectionFrame)
 end
 
+-- The appearances' class menu (tag MENU_WARDROBE_CLASS: one radio per class, its data the
+-- class info): our painted class icon between the radio and the name. Through Menu.ModifyMenu,
+-- the menu system's own way for addons to add to a menu (an initializer per entry, run when
+-- the entry is built; the icon is attached through the entry's compositor and goes with it).
+-- Only this menu: it sets a collection filter, nothing protected.
+local function ClassEntryIcon(button, description)
+	local data = description and description.GetData and description:GetData()
+	if type(data) == "table" then Kit.MenuEntryIcon(button, F.ClassIcon(data.classFile), 16) end
+end
+
+local function ClassMenuIcons(_, root)
+	if type(root) ~= "table" or type(root.EnumerateElementDescriptions) ~= "function" then return end
+	for _, description in root:EnumerateElementDescriptions() do
+		description:AddInitializer(function(button, desc) F.Call(ClassEntryIcon, button, desc) end)
+	end
+end
+
+local menuHooked = false
+local function HookClassMenu()
+	if menuHooked or not (Menu and type(Menu.ModifyMenu) == "function") then return end
+	menuHooked = true
+	Menu.ModifyMenu("MENU_WARDROBE_CLASS", ClassMenuIcons)
+end
+
 function Collections.Apply()
 	Kit.WhenLoaded("Blizzard_Collections", function() Kit.OutOfCombat(Setup) end)
+	F.Call(HookClassMenu)
 end
 
 F.Skins:Register("collections", Collections)

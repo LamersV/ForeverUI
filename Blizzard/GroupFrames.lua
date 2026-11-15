@@ -189,6 +189,9 @@ local function Dress(frame)
 		gloss:SetAllPoints(barFill)
 		gloss:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.22), CreateColor(1, 1, 1, 0.12))
 	end
+	-- the role icon: ours while the game shows a tank / healer / damage atlas (synced after
+	-- CompactUnitFrame_UpdateRoleIcon: the game sets it through the metatable, no hook on it)
+	if Usable(frame.roleIcon) then refs.role = Kit.SwapIcon(frame.roleIcon, true) end
 	parts[frame] = refs
 	F.Call(DressGroup, frame:GetParent())
 	Paint(frame)
@@ -226,6 +229,12 @@ end
 -- after CompactUnitFrame_SetUpFrame(frame, setupFunc, ...)
 local function AfterSetUp(frame)
 	F.Call(Take, frame)
+end
+
+-- after CompactUnitFrame_UpdateRoleIcon(frame)
+local function AfterRoleIcon(frame)
+	local refs = parts[frame]
+	if type(refs) == "table" and refs.role then F.Call(Kit.SyncIcon, frame.roleIcon) end
 end
 
 -- after CompactUnitFrame_UpdateSelectionHighlight / _UpdateAggroHighlight(frame)
@@ -286,6 +295,9 @@ local function Hook()
 	end
 	if type(_G.CompactUnitFrame_UpdateAggroHighlight) == "function" then
 		hooksecurefunc("CompactUnitFrame_UpdateAggroHighlight", AfterHighlight)
+	end
+	if type(_G.CompactUnitFrame_UpdateRoleIcon) == "function" then
+		hooksecurefunc("CompactUnitFrame_UpdateRoleIcon", AfterRoleIcon)
 	end
 	DressExisting()
 end

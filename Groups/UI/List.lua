@@ -116,13 +116,14 @@ local function LayOutName(row, isSolo, member, relation)
 		return atlas and 18 or 0
 	end
 	row.NewPlayerFriendlyIcon:SetPoint("LEFT", row.ClassIcon, "RIGHT", 2, 0)
-	local classAtlas = member and ns.ClassAtlas(member.classFilename)
+	local classIcon = member and ns.ClassIcon(member.classFilename)
 	local level = member and member.level
-	if not classAtlas or level == nil then
+	if not classIcon or level == nil then
 		row.ClassIcon:Hide()
 		row.Level:Hide()
 	else
-		row.ClassIcon:SetAtlas(classAtlas, false)
+		row.ClassIcon:SetTexture(classIcon)
+		row.ClassIcon:SetTexCoord(0, 1, 0, 1)
 		row.ClassIcon:Show()
 		if canaccess(level) then
 			row.Level:SetFormattedText("%s %s", L.LEVEL_ABBR, level)

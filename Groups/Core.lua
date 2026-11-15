@@ -83,9 +83,9 @@ end
 
 ns.classes = CLASS_SORT_ORDER or {"WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"}
 
-function ns.ClassAtlas(class)
-	class = ns.Readable(class, nil)
-	return class and "groupfinder-icon-class-" .. class:lower() or nil
+-- our painted class icon's file (Media/Classes), or nil
+function ns.ClassIcon(class)
+	return F.ClassIcon(ns.Readable(class, nil))
 end
 
 function ns.ClassColor(class)

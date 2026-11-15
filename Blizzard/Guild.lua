@@ -466,6 +466,7 @@ local function DressMember(row)
 	parts[row] = true
 	Fade(row:GetNormalTexture()) -- the dark stripe
 	HoverBand(row)
+	F.Call(Kit.SwapIcon, row.Class) -- the class circle: our painted class icon
 	F.Call(DressProfessionHeader, row.ProfessionHeader)
 end
 
