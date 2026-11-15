@@ -8,7 +8,9 @@
 	  * the overview ("Professions") page: the two primary rows and three secondary cards
 	    (Cooking, Fishing, First Aid) as our cards (surface fill, neutral rim) with the
 	    profession's icon as a large faint watermark in the corner, the spell buttons' icons in
-	    our box, the unlearn "X" as our small ghost box with our close glyph (red under the mouse)
+	    our box (the profession's own spell, the one named like the card, with our painted
+	    prof_* icon over the game's, faded; the other spells keep the game's icon), the unlearn
+	    "X" as our small ghost box with our close glyph (red under the mouse)
 	  * the crafting page: the recipe list as our card (our scroll bar, search box and filter
 	    button; category headers in our heading look with our +/- glyph, recipe rows with our
 	    gold hover band and a cyan selected band with a marker), the schematic panel as our card
@@ -38,8 +40,12 @@
 	    SecondaryProfession1..3 (225 x 275, overlapping 6 px). Each card's art is ONE texture,
 	    Background (setAllPoints; SetAtlas on every FormatProfession / in OnLoad): faded.
 	    FormatProfession(card, index) is followed for the watermark (SpellButton1's icon, set by
-	    UpdateButton during it); spell buttons (ProfessionButtonTemplate: SecureFrameTemplate, a
-	    CheckButton that casts): IconTexture masked by OutlineMask 3 px in, IconBorder,
+	    UpdateButton during it) and our painted spell icon; it sets card.skillLine / skillName
+	    from GetProfessionInfo and fills spellButtons[1..numSpells] with the skill's spellbook
+	    spells in the book's order (not the profession's spell first: Skinning's or Fishing's
+	    is the second), each spellString the spell's name; spell buttons (ProfessionButtonTemplate:
+	    SecureFrameTemplate, a CheckButton that casts): IconTexture masked by OutlineMask 3 px
+	    in (UpdateButton sets its file and vertex colour, never its alpha), IconBorder,
 	    IconTextureOverlay, Pushed / Highlight / Checked art, spellString / subSpellString;
 	    UnlearnButton: Icon, Overlay
 	  * the bars (ProfessionsRankBarTemplate, strata HIGH): Background / Border (OnLoad only),
@@ -76,8 +82,10 @@
 	hooks are hooksecurefunc only (listed above, plus the SearchBoxTemplate globals and the
 	scroll box's Update); nothing of the game's is shown, hidden, moved, sized or scripted
 	(scripts are set on our own frames only). The output icon's round mask is taken off its
-	Icon (RemoveMaskTexture: a look). The secure spell buttons only get textures and fonts. The
-	first pass waits for the end of combat.
+	Icon (RemoveMaskTexture: a look). The secure spell buttons only get textures, fonts and
+	their art's alpha (the profession's spell's IconTexture at 0 under our painted icon, back
+	to 1 when ours is hidden; never its texture). Our spell icons are in this file's weak
+	table. The first pass waits for the end of combat.
 --]]
 
 local _, F = ...
@@ -101,6 +109,7 @@ local dressed = false
 local columnHeight -- the side tabs' bookmark height, once the column's pitch can be read
 local marks = setmetatable({}, {__mode = "k"}) -- card -> our watermark
 local reagents = setmetatable({}, {__mode = "k"}) -- reagent button -> our rim
+local spellIcons = setmetatable({}, {__mode = "k"}) -- spell button -> our painted icon
 
 local TITLE_H = 25 -- the title bar (the primary row starts 41 down, the recipe list 72)
 local TITLE_SIDE = 28 -- the title's text kept clear of the close box, the same on both sides
@@ -383,8 +392,39 @@ local function DressSpellButton(button)
 	-- (the icon shows through OutlineMask, 3 px in from the button: our box around that)
 	local mask = button.OutlineMask
 	parts[button] = Kit.IconBox(button, IsFrame(mask) and mask or icon)
+	-- our painted icon for the profession's own spell (PaintSpellIcons), over the game's
+	-- (BORDER) where it shows through the mask, drawn whole
+	local ours = button:CreateTexture(nil, "ARTWORK")
+	ours:SetAllPoints(IsFrame(mask) and mask or icon)
+	ours:SetTexCoord(0, 1, 0, 1)
+	ours:Hide()
+	spellIcons[button] = ours
 	Kit.Font(button.spellString, "Body", nil, true) -- (its colour is the game's: passive or not)
 	Kit.Font(button.subSpellString, "Small", nil, true)
+end
+
+-- The profession's own spell (the button named like the card's profession: the book's order
+-- varies) shows our painted icon (PROFESSION_ICONS, by the card's skill line), the game's
+-- faded; the other spells, and a profession we have no icon for, keep the game's icon.
+local function PaintSpellIcons(card)
+	if type(card.spellButtons) ~= "table" then return end
+	local name = PROFESSION_ICONS[card.skillLine]
+	local skill = card.professionInitialized and card.skillName
+	for _, button in ipairs(card.spellButtons) do
+		local ours, icon = spellIcons[button], button.IconTexture
+		if ours and IsFrame(icon) then
+			local text = IsFrame(button.spellString) and button.spellString:GetText()
+			if name and type(skill) == "string" and skill ~= "" and text == skill then
+				ours:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+				ours:SetVertexColor(icon:GetVertexColor()) -- (greyed as the game greys its icon)
+				ours:Show()
+				icon:SetAlpha(0)
+			else
+				ours:Hide()
+				icon:SetAlpha(1)
+			end
+		end
+	end
 end
 
 -- The unlearn "X": our ghost box (a fill under the mouse) with our close glyph, red on hover.
@@ -438,6 +478,7 @@ local function DressCard(card)
 	Kit.Font(card.missingText, "Small", "textMuted", true)
 	if type(card.spellButtons) == "table" then
 		for _, button in ipairs(card.spellButtons) do F.Call(DressSpellButton, button) end
+		F.Call(PaintSpellIcons, card)
 	end
 	F.Call(DressBar, card.StatusBar)
 	F.Call(DressUnlearn, card.UnlearnButton)
@@ -448,7 +489,10 @@ local function DressBook(book)
 	for _, key in ipairs(CARDS) do F.Call(DressCard, content[key]) end
 	if type(book.FormatProfession) == "function" then
 		hooksecurefunc(book, "FormatProfession", function(_, card, index)
-			if marks[card] then F.Call(PaintMark, card, index ~= nil) end
+			if marks[card] then
+				F.Call(PaintMark, card, index ~= nil)
+				F.Call(PaintSpellIcons, card)
+			end
 		end)
 	end
 end

@@ -3,9 +3,10 @@
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our title font and close button; the shield portrait as a medallion in the top left corner
-	(our dark disc and gold ring, a copy of the game's shield in it); the side tabs as one column
-	of bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; our painted
-	icons), the same as Blizzard/GroupFinder.lua and Blizzard/Professions.lua.
+	(our dark disc and gold ring, in it our painted icon of the selected tab: legacy_track,
+	legacy_challenges or legacy_tree; a copy of the game's shield for any other); the side
+	tabs as one column of bookmarks on our body's right edge (Kit.SideTabBox; the selected one
+	cyan; our painted icons), the same as Blizzard/GroupFinder.lua and Blizzard/Professions.lua.
 	  * the progress track ("Trilha de progresso"): the crown / shield emblem and its points
 	    stay the game's art (on our body: the page's background goes), the label in our font;
 	    the progress bar as our bars (Blizzard/StatusBars.lua: a dark track with a neutral rim,
@@ -38,7 +39,8 @@
 	    LegacyRewardTrackTab / LegacyChallengeTab / LegacyTreeTab (LegacySystemTabTemplate <
 	    LargeSideTabButtonTemplate: Background, Icon (SetTexture(iconTexture) in OnLoad),
 	    SelectedTexture, TabGlow, HighlightTexture; the first at the window's TOPRIGHT, 60 down,
-	    the others 2 below); SelectPage calls each tab's SetChecked: followed. Pages
+	    the others 2 below); SelectPage calls each tab's SetChecked: followed (the bookmarks
+	    and the medallion's icon). Pages
 	    (parentArray, frame level 100, one shown at a time): RewardTrackPage, ChallengesPage,
 	    TreePage
 	  * RewardTrackPage: Background (atlas), Icon (the emblem), Points, PointsLabel,
@@ -105,6 +107,7 @@ local parts = Kit.parts
 local bars = setmetatable({}, {__mode = "k"}) -- a game's progress bar -> our track, fill, gloss
 local window -- LegacySystemFrame
 local trackPage -- its RewardTrackPage
+local medallion -- our medallion's textures (disc, shield, icon; also in parts)
 local dressed = false
 
 local TITLE_H = 22 -- the title bar
@@ -112,6 +115,9 @@ local TITLE_H = 22 -- the title bar
 -- ring of MEDALLION px centred MEDAL_X / MEDAL_Y from the corner (as Blizzard/GroupFinder.lua's
 -- eye; dot.tga's disc is 26 of its 32 px, ring.tga's ring 25), the shield SHIELD_H high in it
 local MEDALLION, MEDAL_X, MEDAL_Y, SHIELD_H = 44, 27, -25, 30
+-- our painted icon in the medallion in place of the shield: about 70% of the ring's opening
+-- (ring.tga's opening is 22 of its 32 px), centred
+local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
 local PORTRAIT_ATLAS = "Legacy-up-c60"
 -- the bars (as Blizzard/StatusBars.lua): our track BAR_OUTSET past the game's bar, our pill
 -- filling the bar's own rect, lighter at the top, a gloss line
@@ -166,7 +172,8 @@ end
 
 -- The shield (the game's portrait, faded with the portrait frame) as our medallion: a frame of
 -- ours over the pages (they cover the window at frame level 100), a copy of the portrait's
--- atlas at its own proportions; the ring frame takes no mouse.
+-- atlas at its own proportions, and our painted icon (shown in the shield's place by
+-- PaintMedallion); the ring frame takes no mouse.
 local function DressMedallion()
 	local holder = CreateFrame("Frame", nil, window)
 	holder:SetSize(MEDALLION, MEDALLION)
@@ -188,6 +195,12 @@ local function DressMedallion()
 	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
 	ring:SetPoint("CENTER")
 	ring:SetVertexColor(T.RGBA("rim"))
+	local icon = holder:CreateTexture(nil, "ARTWORK", nil, 1)
+	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
+	icon:SetPoint("CENTER")
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:Hide()
+	medallion = {disc = disc, icon = icon}
 	-- the shield: the portrait's atlas (its own proportions), else nothing
 	local portrait = type(window.GetPortrait) == "function" and window:GetPortrait()
 	local atlas = IsFrame(portrait) and portrait.GetAtlas and portrait:GetAtlas() or PORTRAIT_ATLAS
@@ -199,8 +212,9 @@ local function DressMedallion()
 		local width = (type(w) == "number" and type(h) == "number" and h > 0) and SHIELD_H * w / h or SHIELD_H
 		shield:SetSize(width, SHIELD_H)
 		shield:SetPoint("CENTER", holder, "CENTER", 0, 0)
+		medallion.shield = shield
 	end
-	parts[holder] = disc
+	parts[holder] = medallion
 end
 
 local function DressWindow()
@@ -219,13 +233,6 @@ local function IsSideTab(tab)
 		and type(tab.SetChecked) == "function"
 end
 
-local function PaintTab(tab)
-	local box = parts[tab]
-	if type(box) ~= "table" or not box.side then return end
-	Kit.CopyIcon(box.icon, tab.Icon)
-	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
-end
-
 -- Our painted icon per tab (keys of LegacySystemFrame, Kit.SetTabIcon); a tab not listed keeps
 -- a copy of the game's.
 local TAB_ICONS = {
@@ -233,6 +240,37 @@ local TAB_ICONS = {
 	LegacyChallengeTab = "legacy_challenges",
 	LegacyTreeTab = "legacy_tree",
 }
+
+-- The medallion follows the selected tab (the one whose SelectedTexture shows): its painted
+-- icon in place of our copy of the shield (the game's portrait stays faded with the portrait
+-- frame); a tab with none, the shield again.
+local function PaintMedallion()
+	if type(medallion) ~= "table" or not medallion.icon or type(window.Tabs) ~= "table" then return end
+	local name
+	for _, tab in ipairs(window.Tabs) do
+		if IsSideTab(tab) and tab.SelectedTexture:IsShown() then
+			for key, icon in pairs(TAB_ICONS) do
+				if window[key] == tab then name = icon end
+			end
+			break
+		end
+	end
+	if name then
+		medallion.icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+		medallion.icon:Show()
+	else
+		medallion.icon:Hide()
+	end
+	if medallion.shield then medallion.shield:SetShown(not name) end
+end
+
+local function PaintTab(tab)
+	local box = parts[tab]
+	if type(box) ~= "table" or not box.side then return end
+	Kit.CopyIcon(box.icon, tab.Icon)
+	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
+	F.Call(PaintMedallion)
+end
 
 local function DressTab(tab)
 	if not IsSideTab(tab) or parts[tab] then return end

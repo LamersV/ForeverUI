@@ -3,9 +3,11 @@
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our close button; the portrait as a medallion in the top left corner (our dark disc and gold
-	ring around the game's round portrait, as Blizzard/GroupFinder.lua's eye); the side tabs as
-	one column of bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; our
-	painted icons). Each tab's content:
+	ring around the game's round portrait, as Blizzard/GroupFinder.lua's eye; for the mounts,
+	pets, toys, heirlooms and appearances tabs our painted coll_* icon in the ring, the game's
+	portrait faded; any other tab keeps the game's picture); the side tabs as one column of
+	bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; our painted
+	icons). Each tab's content:
 	  * mounts and pets: the list's rows in our boxes (cyan when selected, a red tint when the
 	    game marks one unusable, gold rim under the mouse), their icons in our box (pets: the
 	    rim in the quality colour), our scroll bar, the insets and the model panel as our cards,
@@ -24,13 +26,14 @@
 	  * CollectionsJournal (PortraitFrameTemplate, 703 x 606, strata HIGH): NineSlice, Bg,
 	    TopTileStreaks, PortraitContainer (frame level 400, 1 x 1 at the TOPLEFT; its portrait
 	    texture 62 x 62 at -5, 7, masked round by CircleMask 2 in: a 58 px disc; each page sets
-	    it with SetPortraitToAsset, nothing moves the container), TitleContainer.TitleText
-	    (SetTitle on every tab change), CloseButton
+	    it with SetPortraitToAsset, never its alpha; nothing moves the container),
+	    TitleContainer.TitleText (SetTitle on every tab change), CloseButton
 	  * TabContainer (Camelot/Blizzard_CollectionsTabs.xml: 55 wide, TOPLEFT on the window's
 	    TOPRIGHT): Tabs = MountsTab, PetsTab, ToysTab, HeirloomsTab, WardrobeTab
 	    (LargeSideTabButtonTemplate: Background, Icon (set once by SetupTabs), SelectedTexture,
 	    TabGlow, HighlightTexture). CollectionsJournal_SetTab_Internal calls each tab's
-	    SetChecked (followed); CollectionsJournal_CheckAndDisplayTabs (every OnShow) shows the
+	    SetChecked (followed: the bookmarks and the medallion's icon);
+	    CollectionsJournal_CheckAndDisplayTabs (every OnShow) shows the
 	    valid ones and chains them 2 apart from 60 down: points only, never their size
 	  * MountJournal (Mainline): LeftInset / BottomLeftInset / RightInset (InsetFrameTemplate:
 	    Bg, NineSlice), searchBox (SearchBoxTemplate), FilterDropdown (WowStyle1FilterDropdown),
@@ -67,7 +70,8 @@
 
 	Taint: as every skin, only looks: our textures are made on the game's frames but kept in
 	Blizzard/Window.lua's weak table; art is faded with alpha 0 (the game only sets its
-	texture, atlas, colour or shown state); hooks are hooksecurefunc only (each side tab's
+	texture, atlas, colour or shown state; the portrait's alpha goes back to 1 on a tab without
+	our icon); hooks are hooksecurefunc only (each side tab's
 	SetChecked, MountJournal_InitMountButton, PetJournal_InitPetButton, PanelTemplates_UpdateTabs,
 	the SearchBoxTemplate globals, each paging frame's Update, the items frame's
 	SetActiveCategory and UpdateItems, HeirloomsJournal.UpdateButton, each scroll box's
@@ -112,6 +116,9 @@ local SLOT_RING, SMALL_RING = 30, 22
 -- the container's TOPLEFT (unscaled)
 local PORTRAIT_SCALE, MEDAL_X, MEDAL_Y, MEDALLION = 0.66, 27, -25, 44
 local PORTRAIT_CX, PORTRAIT_CY = 26, -22
+-- our painted icon in the medallion: about 70% of the ring's opening (ring.tga's opening is 22
+-- of its 32 px, its ring 25), centred
+local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
 
 
 --[[ Boxes ]]--
@@ -300,7 +307,8 @@ end
 
 -- The portrait container (a plain frame, never moved by the game) scaled down and moved so
 -- its round portrait sits in the corner, a dark disc under it and our gold ring over its
--- edge (frames of ours one level under / five over it; the ring frame takes no mouse).
+-- edge (frames of ours one level under / five over it; the ring frame takes no mouse); our
+-- painted icon on the ring's frame, under the ring (PaintPortrait).
 local function DressPortrait()
 	local container = window.PortraitContainer
 	if not IsFrame(container) or parts[container] then return end
@@ -323,7 +331,12 @@ local function DressPortrait()
 	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
 	ring:SetPoint("CENTER", disc, "CENTER")
 	ring:SetVertexColor(T.RGBA("rim"))
-	parts[container] = under
+	local icon = over:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
+	icon:SetPoint("CENTER", disc, "CENTER")
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:Hide()
+	parts[container] = {under = under, icon = icon}
 	container:SetScale(PORTRAIT_SCALE)
 	container:ClearAllPoints()
 	container:SetPoint("TOPLEFT", window, "TOPLEFT",
@@ -343,16 +356,42 @@ end
 
 --[[ Side tabs ]]--
 
+-- Our painted icon per tab, by the tab's id (TABS_DATA's index: mounts, pets, toys, heirlooms,
+-- appearances; Kit.SetTabIcon); a tab not listed (warband scenes, 6) keeps a copy of the game's.
+local TAB_ICONS = {"coll_mounts", "coll_pets", "coll_toys", "coll_heirlooms", "coll_appearances"}
+
+-- The medallion follows the selected tab (the one whose SelectedTexture shows): its painted
+-- icon over the game's portrait (faded); a tab with none, the game's portrait (alpha 1, as
+-- before: this file never set it).
+local function PaintPortrait()
+	local container = window.PortraitContainer
+	local refs = IsFrame(container) and parts[container]
+	local portrait = IsFrame(container) and container.portrait
+	if type(refs) ~= "table" or not refs.icon or not IsFrame(portrait) then return end
+	local name
+	for _, tab in ipairs(window.TabContainer.Tabs) do
+		if IsFrame(tab) and IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown() then
+			name = TAB_ICONS[tab:GetID()]
+			break
+		end
+	end
+	if name then
+		refs.icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+		refs.icon:Show()
+		portrait:SetAlpha(0)
+	else
+		refs.icon:Hide()
+		portrait:SetAlpha(1)
+	end
+end
+
 local function PaintTab(tab)
 	local box = parts[tab]
 	if type(box) ~= "table" or not box.side then return end
 	Kit.CopyIcon(box.icon, tab.Icon)
 	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
+	F.Call(PaintPortrait)
 end
-
--- Our painted icon per tab, by the tab's id (TABS_DATA's index: mounts, pets, toys, heirlooms,
--- appearances; Kit.SetTabIcon); a tab not listed (warband scenes, 6) keeps a copy of the game's.
-local TAB_ICONS = {"coll_mounts", "coll_pets", "coll_toys", "coll_heirlooms", "coll_appearances"}
 
 local function DressTab(tab)
 	if not (IsFrame(tab) and IsFrame(tab.Icon) and IsFrame(tab.SelectedTexture)) or parts[tab] then return end

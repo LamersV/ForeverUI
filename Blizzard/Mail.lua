@@ -3,7 +3,9 @@
 
 	Two windows like ours (Blizzard/Window.lua): the mailbox and the open letter, each a dark
 	body, thin gold rim, a line under the title, our close button; the game's portrait as a
-	medallion in the top left corner (our dark disc and gold ring, the picture made smaller);
+	medallion in the top left corner (our dark disc and gold ring, the picture made smaller;
+	our painted icon in the ring in its place: the mailbox's mail_inbox or mail_send by the
+	selected tab, the open letter's mail_inbox);
 	the tabs as side bookmarks with an icon (Kit.SideTabBox: cyan when selected; moved). Inbox: each of the 7 letters in a
 	dark row box (cyan when it is the open one, gold rim with the mouse on its item button,
 	the only part of the row that takes clicks), its item in our box with the rim in the item's
@@ -19,8 +21,8 @@
 	before PLAYER_LOGIN; Kit.WhenLoaded covers both cases):
 	  * MailFrame (ButtonFrameTemplate: NineSlice, PortraitContainer.portrait (62 x 62 at the
 	    container's TOPLEFT -5, 7, a circle mask anchored on it; SetPortraitToAsset only sets its
-	    texture), Bg, TopTileStreaks, TitleContainer.TitleText, CloseButton, Inset (Bg,
-	    NineSlice; re-anchored by MailFrameTab_OnClick)). Tabs MailFrameTab1 / 2
+	    texture, never its alpha), Bg, TopTileStreaks, TitleContainer.TitleText, CloseButton,
+	    Inset (Bg, NineSlice; re-anchored by MailFrameTab_OnClick)). Tabs MailFrameTab1 / 2
 	    (FriendsFrameTabTemplate < PanelTabButtonTemplate: Left / Middle / Right, *Active,
 	    *Highlight, shown / hidden by PanelTemplates_SelectTab / DeselectTab, which also move
 	    the text between 2 and -3 from the tab's centre), 32 high under the window (BOTTOMLEFT
@@ -44,7 +46,8 @@
 	    Silver / Copper), SendMailSendMoneyButton / SendMailCODButton (UIRadioButtonTemplate:
 	    file art), SendMailMoneyInset, SendMailMoneyBg (ThinGoldEdgeTemplate),
 	    SendMailMoneyFrame, SendMailMailButton / SendMailCancelButton (UIPanelButtonTemplate)
-	  * OpenMailFrame (ButtonFrameTemplate as MailFrame; its portrait set by InboxFrame:Update):
+	  * OpenMailFrame (ButtonFrameTemplate as MailFrame; its portrait, the letter's stationery
+	    icon, set by InboxFrame:Update):
 	    two horizontal bars, OpenMailScrollFrame (stationery as above, OpenMailBodyText a
 	    SimpleHTML in MailTextFontNormal, OpenMailInvoiceFrame / ConsortiumMailFrame texts in
 	    InvoiceTextFontNormal: nothing in the game's code sets their colour),
@@ -57,10 +60,11 @@
 	Taint: as every skin, only looks: our textures are made on the game's frames but kept in
 	Blizzard/Window.lua's weak table; art is faded with alpha 0 (the game only sets its texture
 	or shows / hides it); hooks are hooksecurefunc only (InboxFrame.Update, the globals
-	MailFrameTab_OnClick and SendMailFrame_Update; Kit's SetItemButtonQuality). The only
-	geometry of the game's we touch is the portrait texture's size and place (no code of the
-	game's anchors it again; none of these frames is protected). The first pass waits for the
-	end of combat.
+	MailFrameTab_OnClick (the bookmarks and the medallion's icon) and SendMailFrame_Update;
+	Kit's SetItemButtonQuality); the portraits' alpha is 0 under our icon, 1 again without
+	it. The only geometry of the game's we touch is the portrait texture's size and place (no
+	code of the game's anchors it again; none of these frames is protected). The first pass
+	waits for the end of combat.
 --]]
 
 local _, F = ...
@@ -108,8 +112,10 @@ local TAB_ICONS = {"mail_inbox", "mail_send"}
 -- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
 -- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
 -- circle mask is 4 px narrower and sits MASK_SHIFT px above its centre: TOPLEFT 2, 0 /
--- BOTTOMRIGHT -2, 4); dot.tga's disc is 26 of its 32 px, ring.tga's ring 25
+-- BOTTOMRIGHT -2, 4); dot.tga's disc is 26 of its 32 px, ring.tga's ring 25 (its opening 22);
+-- our painted icon MEDAL_ICON px in place of the picture: about 70% of the ring's opening
 local MEDAL_X, MEDAL_Y, MEDALLION, PORTRAIT, MASK_SHIFT = 27, -25, 44, 40, 2
+local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
 
 
 --[[ Pieces ]]--
@@ -223,7 +229,8 @@ end
 
 -- The portrait (a texture of PortraitContainer, frame level 400) made smaller in the corner,
 -- our dark disc under it and our gold ring over its edge (frames of ours one level under / over
--- the container; they take no mouse).
+-- the container; they take no mouse); our painted icon on the ring's frame, under the ring
+-- (PaintMedallion).
 local function Medallion(frame)
 	local container = frame.PortraitContainer
 	local portrait = IsFrame(container) and container.portrait
@@ -245,10 +252,32 @@ local function Medallion(frame)
 	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
 	ring:SetPoint("CENTER", disc, "CENTER")
 	ring:SetVertexColor(T.RGBA("rim"))
-	parts[container] = under
+	local icon = over:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
+	icon:SetPoint("CENTER", disc, "CENTER")
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:Hide()
+	parts[container] = {under = under, icon = icon}
 	portrait:ClearAllPoints()
 	portrait:SetSize(PORTRAIT, PORTRAIT)
 	portrait:SetPoint("CENTER", frame, "TOPLEFT", MEDAL_X, MEDAL_Y - MASK_SHIFT)
+end
+
+-- Our painted icon (Media/Tabs/<name>.tga) in frame's medallion, the game's portrait faded; no
+-- name: ours hidden, the portrait's alpha back to 1 (as before: this file never set it).
+local function PaintMedallion(frame, name)
+	local container = IsFrame(frame) and frame.PortraitContainer
+	local refs = IsFrame(container) and parts[container]
+	local portrait = IsFrame(container) and container.portrait
+	if type(refs) ~= "table" or not refs.icon or not IsFrame(portrait) then return end
+	if name then
+		refs.icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+		refs.icon:Show()
+		portrait:SetAlpha(0)
+	else
+		refs.icon:Hide()
+		portrait:SetAlpha(1)
+	end
 end
 
 -- One of the two windows: our body, its art faded (the portrait kept for the medallion), the
@@ -275,6 +304,7 @@ local function PaintTabs()
 	EachTab(function(tab)
 		Kit.PaintTabBox(parts[tab], selected == tab:GetID())
 	end)
+	F.Call(PaintMedallion, window, TAB_ICONS[selected])
 end
 
 -- The tabs (bottom left in the game, XML anchors only) as a column of bookmarks on the window's
@@ -553,6 +583,7 @@ local CONSORTIUM_TEXTS = {"OpeningText", "CrafterText", "CommissionReceived", "C
 local function DressOpen()
 	local open = _G.OpenMailFrame
 	F.Call(DressFrame, open)
+	F.Call(PaintMedallion, open, "mail_inbox") -- (the letter's stationery icon varies: ours always)
 	local scroll = _G.OpenMailScrollFrame
 	if IsFrame(scroll) then
 		FadeRegions(scroll) -- the stationery
