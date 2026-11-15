@@ -65,10 +65,7 @@ local SPARK_WIDTH = 2
 local FLASH_ALPHA = 0.6 -- the end flash, tinted
 
 -- The cast bar's states (CastingBarType on this client) -> a theme token.
-local CAST_TOKENS = {
-	standard = "gold", applyingcrafting = "gold", applyingtalents = "gold",
-	channel = "accent", uninterruptable = "textMuted", interrupted = "danger",
-}
+local CAST_TOKENS = T.castColor
 local EMPOWERED = "empowered"
 
 local SWING_TIME_BONUS = 3 -- the swing time a little larger than the game's (read at a glance)

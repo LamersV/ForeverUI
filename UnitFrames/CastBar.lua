@@ -40,11 +40,15 @@ local QUESTION_MARK = 134400
 local SAMPLE_ICON = "Interface\\Icons\\Spell_Fire_FlameBolt"
 local HOLD = 0.7 -- seconds an interrupted cast stays red
 
--- the game's cast colours, toned for the dark plate
-local CAST = {0.80, 0.60, 0.36}
-local CHANNEL = {0.30, 0.65, 0.90}
-local LOCKED = {0.55, 0.55, 0.55} -- can't be interrupted
-local INTERRUPTED = {0.85, 0.12, 0.10}
+-- the cast colours of every cast bar (Theme/Tokens.lua: the player's and the nameplates' too)
+local function Colour(token)
+	local r, g, b = T.RGBA(token)
+	return {r, g, b}
+end
+local CAST = Colour(T.castColor.standard)
+local CHANNEL = Colour(T.castColor.channel)
+local LOCKED = Colour(T.castColor.uninterruptable) -- can't be interrupted
+local INTERRUPTED = Colour(T.castColor.interrupted)
 
 local BACK_STYLE = {normal = {"window", "rimSoft"}}
 local BODY_FONT = T.font.Body:GetFont()

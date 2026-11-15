@@ -100,16 +100,11 @@ local GLOW_SPREAD = 5
 local LEVEL_GAP = 2 -- between the bar's box and the level box
 local LEVEL_WIDTH = 22 -- the level box when the game's frame gives no width
 
--- the unit frames' colours (UnitFrames/Elements.lua)
-local HOSTILE = {0.87, 0.27, 0.27}
-local NEUTRAL = {0.93, 0.78, 0.25}
-local FRIENDLY = {0.30, 0.78, 0.30}
-local GREY = {0.5, 0.5, 0.5}
+-- the unit frames' colours (Theme/Tokens.lua)
+local HOSTILE, NEUTRAL = T.reaction.hostile, T.reaction.neutral
+local FRIENDLY, GREY = T.reaction.friendly, T.reaction.grey
 
-local CAST_TOKENS = {
-	standard = "gold", applyingcrafting = "gold", applyingtalents = "gold",
-	channel = "accent", uninterruptable = "textMuted", interrupted = "danger",
-}
+local CAST_TOKENS = T.castColor
 local EMPOWERED = "empowered"
 local CAST_ART = {"Background", "Border"}
 local CAST_FX = {"Spark", "StandardGlow", "CraftGlow", "ChannelShadow", "EnergyGlow", "Flakes01", "Flakes02",

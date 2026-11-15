@@ -35,10 +35,8 @@ local canaccess = canaccessvalue or function() return true end
 
 -- unit colours (the game's meanings): reaction, tapped / offline, mana a little brighter than
 -- the game's deep blue so it reads on the dark plate
-local HOSTILE = {0.87, 0.27, 0.27}
-local NEUTRAL = {0.93, 0.78, 0.25}
-local FRIENDLY = {0.30, 0.78, 0.30}
-local GREY = {0.5, 0.5, 0.5}
+local HOSTILE, NEUTRAL = T.reaction.hostile, T.reaction.neutral
+local FRIENDLY, GREY = T.reaction.friendly, T.reaction.grey
 local MANA = {0.18, 0.48, 1.0}
 local GOLD = {1, 0.82, 0}
 local RESTING = {1.0, 0.82, 0.35}

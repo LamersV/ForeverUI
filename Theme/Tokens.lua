@@ -57,6 +57,21 @@ T.color = {
 	danger = {0.95, 0.33, 0.36, 1},
 }
 
+-- A cast bar's state (the game's CastingBarType) -> its colour above: the same on every cast bar
+-- (the player's, Blizzard/CastBars.lua; the nameplates'; the unit frames', UnitFrames/CastBar.lua).
+T.castColor = {
+	standard = "gold", applyingcrafting = "gold", applyingtalents = "gold",
+	channel = "accent", uninterruptable = "textMuted", interrupted = "danger",
+}
+
+-- A unit's reaction (data colours, as the class colours): the unit frames and the nameplates.
+T.reaction = {
+	hostile = {0.87, 0.27, 0.27},
+	neutral = {0.93, 0.78, 0.25},
+	friendly = {0.30, 0.78, 0.30},
+	grey = {0.5, 0.5, 0.5}, -- tapped by others, offline
+}
+
 -- 4 px grid
 T.space = {xs = 4, sm = 8, md = 12, lg = 16, xl = 24, xxl = 32}
 
