@@ -37,6 +37,11 @@ local RESCAN_DELAY = 0.4 -- quest updates come in bursts
 local BADGE_ICON = F.media .. "Map\\Media\\Pins\\quest_poi_complete" -- (the quest badge with the "?")
 local BADGE_SIZE = 16
 local MARK_SIZE = 24 -- the beacon's mark above the name (the same badge, larger)
+local BADGE_LIFT = 20 -- the badge's frame level over the plate's unit frame (its auras, CC icons)
+
+local function IsFrameish(value)
+	return type(value) == "table" and type(value.GetFrameLevel) == "function"
+end
 local BADGE_GAP = 3 -- from the plate's right end (the level box's, or the bar's)
 local BADGE_TEXT = 10
 local PLATE_FONT = "SystemFont_NamePlate_Outlined" -- slug: sharp on scaled plates
@@ -113,8 +118,10 @@ local function IsLetter(char)
 end
 
 -- Whether name is in text (lowercase; original: the same text as written) as whole words (an
--- "s" / "es" plural allowed) and not the start of a longer name (the next word capitalized):
--- "pantera" is not in "Pantera Jovem morta", "young panther" is in "Kill 10 Young Panthers".
+-- "s" / "es" plural allowed) and not part of a longer name: the next word capitalized
+-- ("pantera" is not in "Pantera Jovem morta"), or the word before capitalized when it is not the
+-- first word of the text ("panther" is not in "0/10 Young Panther slain"; "kobold miner" is in
+-- "Slay Kobold Miners", "young panther" in "Kill 10 Young Panthers").
 local function HasWholeName(text, original, name)
 	local start = 1
 	while true do
@@ -126,6 +133,12 @@ local function HasWholeName(text, original, name)
 		local after = rest:sub(tail, tail)
 		local nextWord = original:sub(last + tail, last + tail + 1)
 		local longer = nextWord:match("^ %u") ~= nil
+		if not longer and before == " " then
+			local head = original:sub(1, first - 2)
+			local previous = head:match("(%S+)$")
+			local firstWord = head:match("^%s*%S+$") ~= nil
+			longer = previous ~= nil and not firstWord and previous:match("^%u") ~= nil
+		end
 		if not IsLetter(before) and not IsLetter(after) and not longer then return true end
 		start = first + 1
 	end
@@ -420,6 +433,11 @@ end
 -- right of the plate's level box (or bar), at the health bar's height
 local function PlaceBadge(badge, plate)
 	badge:ClearAllPoints()
+	-- over the plate's unit frame and what hangs from it (the game anchors its crowd-control and
+	-- loss-of-control icons right of the level box too: they covered the badge)
+	local unitFrame = plate.UnitFrame
+	local level = IsFrameish(unitFrame) and Ask(unitFrame.GetFrameLevel, unitFrame) or Ask(plate.GetFrameLevel, plate)
+	if type(level) == "number" then badge:SetFrameLevel(level + BADGE_LIFT) end
 	-- after our level box (Blizzard/Nameplates.lua), when the nameplate skin dressed the plate
 	local rightEnd = F.NameplateRightEnd and F.NameplateRightEnd(plate)
 	if rightEnd then
@@ -516,6 +534,10 @@ local function Needed(unit)
 		or Ask(UnitIsDead, unit) == true then
 		return false
 	end
+	-- (a secret GUID, in instances: its tooltip lines and name are secret too, nothing to read; a
+	-- full tooltip read for every plate of a pull found nothing)
+	local ok, guid = pcall(UnitGUID, unit)
+	if ok and Secret(guid) then return false end
 	local id = CreatureID(unit)
 	local entry = id and cache[id]
 	if not entry then
@@ -660,7 +682,8 @@ function QuestGlow:Debug()
 		if i > 10 then break end
 		local kind, text = line.type, line.leftText
 		print(("  %d. type %s: %s%s"):format(i, Secret(kind) and "?" or tostring(kind),
-			Secret(text) and "?" or tostring(text), line.completed == true and " (ok)" or ""))
+			Secret(text) and "?" or tostring(text),
+			(not Secret(line.completed) and line.completed == true) and " (ok)" or ""))
 	end
 end
 
@@ -672,6 +695,11 @@ function QuestGlow:OnLogin()
 	ns:RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit)
 		shown[unit] = true
 		Update(unit)
+		-- placed again a frame later: the game (and our nameplate skin) may set the plate's unit
+		-- frame up after this handler, and the badge then hung from the bare plate, over the name
+		C_Timer.After(0, function()
+			if shown[unit] and lit[unit] then Update(unit) end
+		end)
 	end)
 	ns:RegisterEvent("NAME_PLATE_UNIT_REMOVED", function(_, unit)
 		shown[unit] = nil
