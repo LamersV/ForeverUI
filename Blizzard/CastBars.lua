@@ -1,0 +1,241 @@
+--[[
+	ForeverUI - CastBars: the player's cast bar and the weapon swing bars in our look (see
+	Blizzard/Core.lua for the rules)
+
+	The player's cast bar (PlayerCastingBarFrame) and the swing bars of this client
+	(SwingTimerMainHandFrame / SwingTimerOffHandFrame / SwingTimerRangedFrame, the "Mão
+	principal" bar) get the look of Blizzard/StatusBars.lua: our dark rounded box with the thin
+	soft rim, a flat fill in our colours (a cast gold, a channel cyan, a cast that cannot be
+	interrupted grey, an interrupted / failed one red; the swings calm blues and greens), a
+	thin spark of ours at the fill's end, the texts in the theme's fonts and the game's art
+	faded. When and where the bars show, their timing, texts, fades and colours of the
+	texts stay the game's.
+
+	What the game does with them (read from this client's files):
+	  * the cast bar (Blizzard_UIPanels_Game: Shared/CastingBarFrame.lua,
+	    Mainline/CastingBarFrame.xml, PlayerCastingBarFrameTemplate 208 x 11) is a StatusBar
+	    whose fill is set per state by CastingBarMixin:UpdateBarFillTexture(isFull) (on cast
+	    start, delay, the interruptible state changing, stop, interrupt / failure and finish:
+	    SetStatusBarTexture(atlas) and SetStatusBarColor(1, 1, 1), the state in self.barType).
+	    It is followed (hooksecurefunc on the bar) to put our flat texture and colour back. The
+	    empowered state (an empty atlas: the stage tiers draw it) is left to the game
+	  * its art (Border, Background, TextBorder, DropShadow, BorderShield) is never touched by
+	    code after the XML; the spark (Spark: SetAtlas in ShowSpark, an alpha animation on
+	    interrupt), the end flash (Flash: SetAtlas and alpha animations) and the cast effects
+	    (StandardGlow, CraftGlow, ChannelShadow, EnergyGlow, Flakes, Sparkles, wisps, Shine,
+	    InterruptGlow: alpha animations) have their region alpha set by the game, so they go
+	    to vertex alpha 0 (the flash: tinted in the state's colour instead). ShowSpark /
+	    HideSpark are followed to show our spark with the game's
+	  * the spell name (Text) gets its font object again from SetLook (edit mode attaching the
+	    bar to the player frame or not): followed to set our font again; the time
+	    (CastTimeText) and the target name (CastTargetNameText) keep the font we set
+	  * the swing bars (Blizzard_SwingTimer, Camelot only, loaded at login) are frames with
+	    Background and Border (BACKGROUND, whose alpha ApplyRangePresentation sets on every
+	    swing: vertex alpha 0 holds) and a StatusBar (5 / 4 px in) with the fill (its atlas
+	    set once in OnLoad), the Pip (shown / hidden by ResetSwingTimer / ClearSwingTimer),
+	    TypeLabelShadow, TypeLabel and TimeLabel (fonts never set by code; the text colours,
+	    white or red out of range, stay the game's). ApplyRangePresentation ends both Reset
+	    and Clear: followed to show our spark with the pip. Out of range the game dims the
+	    StatusBar, so our box (on it) dims along
+	The StatusBar keeps its fill texture object when the texture changes, so our spark is
+	anchored to the fill's right edge. Our box reaches CAST_OUT_X / CAST_OUT_Y px past each
+	bar so that a full-height fill stays inside its rounded corners (radius 6) and rim.
+
+	Taint: our textures are made on the game's bars but kept in our own weak table (no field
+	is written on a game frame); hooks are hooksecurefunc only (the cast bar's
+	UpdateBarFillTexture, ShowSpark, HideSpark and SetLook; each swing bar's
+	ApplyRangePresentation); nothing of the game's is shown, hidden, moved, sized or
+	scripted. The first pass waits for the end of combat.
+--]]
+
+local _, F = ...
+local T = F.Theme
+
+F.AddStrings({
+	OPT_SKIN_CASTBARS = "Cast bar and swing bars in ForeverUI's look",
+	OPT_SKIN_CASTBARS_TIP = "Your cast bar and the weapon swing bars in a dark rounded box with a thin rim, a clean fill (casts in gold, channels in cyan, interrupted in red) and the theme's fonts. When and where they show stay the game's.",
+}, {
+	OPT_SKIN_CASTBARS = "Barra de lançamento e barras de golpe no visual do ForeverUI",
+	OPT_SKIN_CASTBARS_TIP = "Sua barra de lançamento e as barras de golpe da arma numa caixa escura arredondada com filete fino, preenchimento limpo (lançamentos em dourado, canalizações em ciano, interrompidos em vermelho) e as fontes do tema. Quando e onde aparecem continuam como no jogo.",
+})
+
+local CAST_OUT_X, CAST_OUT_Y = 4, 3 -- our box past the bar (the fill clears the 6 px corners and the rim)
+local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
+local SPARK_WIDTH = 2
+local FLASH_ALPHA = 0.6 -- the end flash, tinted
+
+-- The cast bar's states (CastingBarType on this client) -> a theme token.
+local CAST_TOKENS = {
+	standard = "gold", applyingcrafting = "gold", applyingtalents = "gold",
+	channel = "accent", uninterruptable = "textMuted", interrupted = "danger",
+}
+local EMPOWERED = "empowered"
+
+-- The swing bars: calm data colours (not theme tokens), one per hand.
+local SWING = {
+	{name = "SwingTimerMainHandFrame", colour = {0.45, 0.66, 0.82}}, -- steel blue
+	{name = "SwingTimerOffHandFrame", colour = {0.42, 0.72, 0.62}}, -- sage
+	{name = "SwingTimerRangedFrame", colour = {0.62, 0.58, 0.84}}, -- lavender
+}
+
+-- The cast bar's regions faded: static art (alpha holds) and animated ones (vertex alpha).
+local CAST_ART = {"Border", "Background", "TextBorder", "DropShadow", "BorderShield"}
+local CAST_FX = {"Spark", "StandardGlow", "CraftGlow", "ChannelShadow", "EnergyGlow", "Flakes01", "Flakes02",
+	"Flakes03", "BaseGlow", "WispGlow", "Sparkles01", "Sparkles02", "Shine", "InterruptGlow"}
+
+local CastBars = {}
+local parts = setmetatable({}, {__mode = "k"}) -- a game bar -> {box, rim, spark}
+
+
+--[[ Pieces ]]--
+
+local function Fade(region, vertex)
+	if type(region) == "table" and region.SetAlpha then F.SkinKit.Fade(region, vertex) end
+end
+
+-- Our box (fill and rim) around a bar, on owner.
+local function Box(owner, bar)
+	local Kit = F.SkinKit
+	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "control")
+	local rim = Kit.Sliced(owner, "rim", "OVERLAY", 7, "rimSoft")
+	for _, texture in ipairs({box, rim}) do
+		texture:SetPoint("TOPLEFT", bar, "TOPLEFT", -CAST_OUT_X, CAST_OUT_Y)
+		texture:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", CAST_OUT_X, -CAST_OUT_Y)
+	end
+	return box, rim
+end
+
+-- A thin spark of ours at the right edge of statusBar's fill (hidden until the game shows its own).
+local function Spark(statusBar)
+	local fill = statusBar:GetStatusBarTexture()
+	if not fill then return end
+	local spark = statusBar:CreateTexture(nil, "OVERLAY", nil, 6)
+	spark:SetColorTexture(T.RGBA("text", 0.9))
+	spark:SetWidth(SPARK_WIDTH)
+	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
+	spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
+	spark:Hide()
+	return spark
+end
+
+-- text in one of our fonts at the game's size, outlined (it sits on the fill or on the world)
+local function Font(text, font)
+	if type(text) ~= "table" or not text.GetFont then return end
+	local _, size = text:GetFont()
+	local path = T.font[font]:GetFont()
+	if type(size) ~= "number" or size <= 0 or not path then return end
+	text:SetFont(path, size, "OUTLINE")
+end
+
+
+--[[ The cast bar ]]--
+
+-- The state's token, or nil for the empowered state (left to the game).
+local function CastToken(bar)
+	local barType = bar.barType
+	if canaccessvalue and not canaccessvalue(barType) then return "gold" end
+	if barType == EMPOWERED then return end
+	return CAST_TOKENS[barType] or "gold"
+end
+
+-- after bar:UpdateBarFillTexture(isFull)
+local function PaintCast(bar)
+	local refs = parts[bar]
+	if not refs then return end
+	local token = CastToken(bar)
+	if not token then
+		if refs.spark then refs.spark:Hide() end
+		return
+	end
+	local r, g, b = T.RGBA(token)
+	bar:SetStatusBarTexture(BAR_TEXTURE)
+	bar:SetStatusBarColor(r, g, b, 1)
+	if bar.Flash and bar.Flash.SetVertexColor then bar.Flash:SetVertexColor(r, g, b, FLASH_ALPHA) end
+end
+
+-- after bar:ShowSpark() / bar:HideSpark()
+local function SyncCastSpark(bar)
+	local refs = parts[bar]
+	if not (refs and refs.spark) then return end
+	Fade(bar.Spark, true) -- (ShowSpark sets its atlas again)
+	local shown = type(bar.Spark) == "table" and bar.Spark:IsShown() and CastToken(bar) ~= nil
+	refs.spark:SetShown(shown and true or false)
+end
+
+-- after bar:SetLook(look): the spell name's font object comes back
+local function FontCast(bar)
+	if not parts[bar] then return end
+	Font(bar.Text, "Body")
+	Font(bar.CastTimeText, "Number")
+	Font(bar.CastTargetNameText, "Body")
+end
+
+local function DressCast(bar)
+	if parts[bar] or type(bar) ~= "table" or type(bar.UpdateBarFillTexture) ~= "function" then return end
+	local box, rim = Box(bar, bar)
+	parts[bar] = {box = box, rim = rim, spark = Spark(bar)}
+	for _, key in ipairs(CAST_ART) do Fade(bar[key]) end
+	for _, key in ipairs(CAST_FX) do Fade(bar[key], true) end
+	if bar.Icon and bar.Icon.SetTexCoord then
+		local crop = F.SkinKit.CROP
+		bar.Icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
+	end
+
+	PaintCast(bar)
+	SyncCastSpark(bar)
+	FontCast(bar)
+	hooksecurefunc(bar, "UpdateBarFillTexture", PaintCast)
+	if type(bar.ShowSpark) == "function" then hooksecurefunc(bar, "ShowSpark", SyncCastSpark) end
+	if type(bar.HideSpark) == "function" then hooksecurefunc(bar, "HideSpark", SyncCastSpark) end
+	if type(bar.SetLook) == "function" then hooksecurefunc(bar, "SetLook", FontCast) end
+end
+
+
+--[[ The swing bars ]]--
+
+-- after frame:ApplyRangePresentation() (the end of ResetSwingTimer and ClearSwingTimer)
+local function SyncSwingSpark(frame)
+	local refs = parts[frame]
+	local pip = refs and refs.statusBar.Pip
+	if refs and refs.spark then refs.spark:SetShown(type(pip) == "table" and pip:IsShown() and true or false) end
+end
+
+local function DressSwing(frame, colour)
+	if parts[frame] or type(frame) ~= "table" then return end
+	local statusBar = frame.StatusBar
+	if type(statusBar) ~= "table" or type(statusBar.SetStatusBarTexture) ~= "function" then return end
+	Fade(frame.Background, true)
+	Fade(frame.Border, true)
+	Fade(statusBar.TypeLabelShadow, true)
+	Fade(statusBar.Pip, true)
+
+	-- the box on the StatusBar: the game dims it out of range, ours along
+	local box, rim = Box(statusBar, statusBar)
+	statusBar:SetStatusBarTexture(BAR_TEXTURE)
+	statusBar:SetStatusBarColor(colour[1], colour[2], colour[3], 1)
+	parts[frame] = {box = box, rim = rim, statusBar = statusBar, spark = Spark(statusBar)}
+	Font(statusBar.TypeLabel, "Body")
+	Font(statusBar.TimeLabel, "Number")
+
+	SyncSwingSpark(frame)
+	if type(frame.ApplyRangePresentation) == "function" then
+		hooksecurefunc(frame, "ApplyRangePresentation", SyncSwingSpark)
+	end
+end
+
+local function DressSwings()
+	for _, swing in ipairs(SWING) do F.Call(DressSwing, _G[swing.name], swing.colour) end
+end
+
+
+--[[ Module ]]--
+
+function CastBars.Apply()
+	local Kit = F.SkinKit
+	Kit.OutOfCombat(function()
+		DressCast(_G.PlayerCastingBarFrame)
+		Kit.WhenLoaded("Blizzard_SwingTimer", DressSwings)
+	end)
+end
+
+F.Skins:Register("castbars", CastBars)

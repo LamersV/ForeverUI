@@ -22,19 +22,21 @@
 	  * a container's frame art is its BarFrameTexture ("UI-HUD-ExperienceBar-Frame",
 	    OVERLAY); no code touches it after the XML, so alpha 0 holds
 	  * the segment marks are frames from the container's HorizontalDividersPool
-	    (StatusBarDividerTemplate, texture BarDividerTexture), released and acquired again by
-	    container:UpdateDividers on every layout change (CheckForLayoutChange); it is followed
-	    (hooksecurefunc on each container) to set their alpha again
+	    (StatusBarDividerTemplate, texture BarDividerTexture, 3 x 10, LEFT at container width /
+	    segments * i, i = 1 .. segments - 1), released and acquired again by
+	    container:UpdateDividers(numSegments) on every layout change (CheckForLayoutChange); it
+	    is followed (hooksecurefunc on each container) to fade them again and lay out ours
 	  * each bar is a frame with a StatusBar child (GradualAnimatedStatusBarTemplate), whose
 	    Background texture ("UI-HUD-ExperienceBar-Background") is never touched by code: alpha 0
 	    holds. The fill is the StatusBar's own texture, set by statusBar:SetBarTexture(atlas,
 	    defer) -> SetStatusBarTexture(atlas) (the experience bar on every rest-state change,
 	    the reputation bar on every update, deferred to the next level and applied later by
 	    ApplyPendingTextures, which calls SetBarTexture again without defer). SetBarTexture is
-	    followed (hooksecurefunc on each StatusBar): after a real change our flat texture and
-	    colour replace the atlas; an atlas we do not know keeps the game's art, untinted.
-	    The StatusBar keeps its texture object (the gain flare is anchored to it), so the
-	    animations still run over our fill
+	    followed (hooksecurefunc on each StatusBar): after a real change our fill takes our
+	    colour for that atlas (an atlas we do not know: the atlas itself, untinted), and the
+	    game's fill texture goes to alpha 0 again. Its value comes from SetMinMaxValues /
+	    SetValue (GradualAnimatedStatusBar: every step of the gain animation too), both
+	    followed (hooksecurefunc on each StatusBar) to size our fill
 	  * the experience bar's rested band is ExhaustionLevelFillBar (ARTWORK -1 on the bar,
 	    11 px tall at the bottom of the 14 px bar): shown / hidden and sized by
 	    ExhaustionTick:UpdateTickPosition only. It goes to alpha 0 and a band of ours (on the
@@ -52,15 +54,18 @@
 	    their atlas once, in OnLoad, before our hook: when the texture cannot tell its atlas,
 	    the first paint takes it from the bar's kind (bar.barIndex, read only)
 
-	Where our pieces sit: the fill on the bar frame (BACKGROUND -8: under the rested band and
-	under the StatusBar, a child one level up), the rested band on the bar frame (ARTWORK -2),
-	the rim on the StatusBar (OVERLAY 7: over its fill, under the text, which is on the
-	OverlayFrame, MEDIUM strata). Both reach OUTSET px past the bar, inside the container.
+	Where our pieces sit: the box (fill BACKGROUND -8 on the bar frame, rim OVERLAY 7 on the
+	StatusBar, under the text, which is on the OverlayFrame, MEDIUM strata) reaches OUTSET px
+	past the bar, inside the container. Inside it a clipping frame of ours (at the StatusBar's
+	level), INSET_X / INSET_Y px in from the bar's edges so nothing crosses the box's rounded
+	ends or its rim, holds the rested band (ARTWORK 1), our flat fill (ARTWORK 2, its width
+	from the StatusBar's value) and our segment marks (OVERLAY: the game's at alpha 0, ours
+	at the same places, cut by the clip at the top and bottom).
 
 	Taint: our textures are made on the bars but kept in our own weak tables (no field is
 	written on a bar, a StatusBar or a container); hooks are hooksecurefunc only (each
-	container's UpdateDividers, each StatusBar's SetBarTexture, the experience tick's
-	UpdateTickPosition) and one HookScript (the experience tick's OnEvent); nothing of the game's is shown, hidden, moved, sized or scripted, and
+	container's UpdateDividers, each StatusBar's SetBarTexture, SetMinMaxValues and SetValue,
+	the experience tick's UpdateTickPosition) and one HookScript (the experience tick's OnEvent); nothing of the game's is shown, hidden, moved, sized or scripted, and
 	only our own band is shown / hidden. The pass waits for the end of combat when the game
 	loads in combat. The pet experience bar of the stable (PetExpBar) is not dressed.
 --]]
@@ -80,6 +85,13 @@ F.AddStrings({
 
 local SLICE = T.slice.box
 local OUTSET = 2 -- our box reaches this far past the bar (the container leaves 1-2 px around it)
+-- the clip of the fill, the band and the marks, in from the bar's edges: the box (bar + 2 px,
+-- 14 px tall) squeezes its 8 px corners to a radius of ~5 px, so a full-height fill crossed
+-- the rounded ends; 3 + 2 px in from the ends and 1 + 2 px in from the top / bottom clears
+-- the corner's curve and the 1.5 px rim
+local INSET_X, INSET_Y = 3, 1
+local TICK_WIDTH = 3 -- the game's divider (StatusBarDividerTemplate)
+local TICK_ATLAS = "ui-hud-experiencebar-divider"
 local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8" -- the flat fill (as UI.ProgressBar)
 local TICK_ALPHA = 0.3 -- the segment marks when shown
 local RESTED_ALPHA = 0.35 -- the rested band past the fill
@@ -100,8 +112,9 @@ local COLOURS = {
 }
 
 local StatusBars = {}
-local containers = setmetatable({}, {__mode = "k"}) -- container -> true (dressed)
-local bars = setmetatable({}, {__mode = "k"}) -- bar -> {fill, rim}
+local containers = setmetatable({}, {__mode = "k"}) -- container -> number of segments (dressed)
+local bars = setmetatable({}, {__mode = "k"}) -- bar -> {box, rim, clip, fill, ticks}
+local fills = setmetatable({}, {__mode = "k"}) -- the game's StatusBar -> our fill texture
 local bands = setmetatable({}, {__mode = "k"}) -- experience tick -> {band, fillBar}
 local ticks = setmetatable({}, {__mode = "k"}) -- the experience bar's StatusBar -> its tick
 local tickAlpha = TICK_ALPHA
@@ -164,24 +177,96 @@ local function KnownAtlas(bar)
 	end
 end
 
--- The fill: our flat texture in our colour, or the game's atlas untinted when unknown.
+-- The game's fill out of sight (our fill stands for it).
+local function HideGameFill(statusBar)
+	local texture = statusBar:GetStatusBarTexture()
+	if texture then texture:SetAlpha(0) end
+end
+
+-- Our fill: the flat texture in our colour, or the game's atlas untinted when unknown.
 local function PaintFill(statusBar, atlas)
+	local fill = fills[statusBar]
+	if not fill then return end
 	local colour = ColourOf(atlas)
 	if colour then
-		statusBar:SetStatusBarTexture(BAR_TEXTURE)
-		statusBar:SetStatusBarColor(colour[1], colour[2], colour[3], 1)
+		fill:SetTexture(BAR_TEXTURE)
+		fill:SetVertexColor(colour[1], colour[2], colour[3], 1)
+	elseif type(atlas) == "string" then
+		fill:SetAtlas(atlas)
+		fill:SetVertexColor(1, 1, 1, 1)
+	else -- (nothing to tell the kind by: our gold)
+		fill:SetTexture(BAR_TEXTURE)
+		fill:SetVertexColor(COLOURS.power[1], COLOURS.power[2], COLOURS.power[3], 1)
+	end
+	HideGameFill(statusBar)
+end
+
+-- Our fill as wide as the game's would be (the clip cuts it at both ends).
+local function SizeFill(statusBar)
+	local fill = fills[statusBar]
+	if not fill then return end
+	local low, high = statusBar:GetMinMaxValues()
+	local value, width = statusBar:GetValue(), statusBar:GetWidth()
+	local share = 0
+	if type(low) == "number" and type(high) == "number" and type(value) == "number" and high > low then
+		share = math.min(math.max((value - low) / (high - low), 0), 1)
+	end
+	if share <= 0 or type(width) ~= "number" or width <= 0 then
+		fill:Hide()
 	else
-		statusBar:SetStatusBarColor(1, 1, 1, 1)
+		fill:SetWidth(width * share)
+		fill:Show()
 	end
 end
 
--- The segment marks of a container at the option's alpha.
+-- The game's segment marks out of sight (ours are drawn in each bar's clip); how many.
 local function FadeDividers(container)
 	local pool = container.HorizontalDividersPool
-	if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return end
+	if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return 0 end
+	local count = 0
 	for divider in pool:EnumerateActive() do
 		local texture = type(divider) == "table" and divider.BarDividerTexture
-		if texture then texture:SetAlpha(tickAlpha) end
+		if texture then texture:SetAlpha(0) end
+		count = count + 1
+	end
+	return count
+end
+
+-- Our marks on one bar where the game puts its own (container width / segments * i), in the
+-- bar's clip: only between the ends, never past the rounded box.
+local function LayoutTicks(container, refs)
+	local segments = containers[container] or 0
+	local width = container:GetWidth()
+	local step = (segments > 1 and type(width) == "number" and width > 0) and width / segments or 0
+	local used = 0
+	if step > 0 then
+		for i = 1, segments - 1 do
+			used = i
+			local tick = refs.ticks[i]
+			if not tick then
+				tick = refs.clip:CreateTexture(nil, "OVERLAY")
+				if C_Texture.GetAtlasInfo(TICK_ATLAS) then
+					tick:SetAtlas(TICK_ATLAS, false)
+				else
+					tick:SetColorTexture(1, 1, 1, 0.5)
+				end
+				refs.ticks[i] = tick
+			end
+			tick:ClearAllPoints()
+			tick:SetPoint("TOPLEFT", container, "TOPLEFT", step * i, 0)
+			tick:SetPoint("BOTTOMRIGHT", container, "BOTTOMLEFT", step * i + TICK_WIDTH, 0)
+			tick:SetAlpha(tickAlpha)
+			tick:Show()
+		end
+	end
+	for i = used + 1, #refs.ticks do refs.ticks[i]:Hide() end
+end
+
+local function LayoutContainerTicks(container)
+	if type(container.bars) ~= "table" then return end
+	for _, bar in pairs(container.bars) do
+		local refs = bars[bar]
+		if refs then LayoutTicks(container, refs) end
 	end
 end
 
@@ -214,18 +299,21 @@ local function AfterBarTexture(statusBar, atlas, defer)
 end
 
 -- after container:UpdateDividers(numSegments)
-local function AfterDividers(container)
-	if containers[container] then FadeDividers(container) end
+local function AfterDividers(container, numSegments)
+	if not containers[container] then return end
+	FadeDividers(container)
+	containers[container] = type(numSegments) == "number" and numSegments or 0
+	LayoutContainerTicks(container)
 end
 
 
 --[[ Bars ]]--
 
 -- The experience bar's rested band (see the header).
-local function DressRested(bar, statusBar)
+local function DressRested(bar, statusBar, clip)
 	local fillBar, tick = bar.ExhaustionLevelFillBar, bar.ExhaustionTick
 	if type(fillBar) ~= "table" or type(tick) ~= "table" or type(tick.UpdateTickPosition) ~= "function" then return end
-	local band = bar:CreateTexture(nil, "ARTWORK", nil, -2)
+	local band = clip:CreateTexture(nil, "ARTWORK", nil, 1) -- (under our fill; cut by the clip)
 	band:SetTexture(BAR_TEXTURE)
 	local c = COLOURS.rested
 	band:SetVertexColor(c[1], c[2], c[3], RESTED_ALPHA)
@@ -256,36 +344,54 @@ local function DressBar(bar)
 	local statusBar = bar.StatusBar
 	if type(statusBar) ~= "table" or type(statusBar.SetStatusBarTexture) ~= "function" then return end
 
-	local fill = SlicedTexture(bar, statusBar, "fill", "BACKGROUND", -8)
-	fill:SetVertexColor(T.RGBA("control"))
+	local box = SlicedTexture(bar, statusBar, "fill", "BACKGROUND", -8)
+	box:SetVertexColor(T.RGBA("control"))
 	local rim = SlicedTexture(statusBar, statusBar, "rim", "OVERLAY", 7)
 	rim:SetVertexColor(T.RGBA("rimSoft"))
 	if statusBar.Background then statusBar.Background:SetAlpha(0) end
-	bars[bar] = {fill = fill, rim = rim}
+
+	-- the clip (ours) inside the box, and our fill in it from the bar's left edge
+	local clip = CreateFrame("Frame", nil, bar)
+	clip:SetPoint("TOPLEFT", statusBar, "TOPLEFT", INSET_X, -INSET_Y)
+	clip:SetPoint("BOTTOMRIGHT", statusBar, "BOTTOMRIGHT", -INSET_X, INSET_Y)
+	clip:SetFrameLevel(statusBar:GetFrameLevel())
+	clip:SetClipsChildren(true)
+	local fill = clip:CreateTexture(nil, "ARTWORK", nil, 2)
+	fill:SetTexture(BAR_TEXTURE)
+	fill:SetPoint("TOPLEFT", statusBar, "TOPLEFT")
+	fill:SetPoint("BOTTOMLEFT", statusBar, "BOTTOMLEFT")
+	fill:Hide()
+	fills[statusBar] = fill
+	bars[bar] = {box = box, rim = rim, clip = clip, fill = fill, ticks = {}}
+	clip:SetScript("OnSizeChanged", function() SizeFill(statusBar) end) -- (our own frame)
 
 	-- the fill now (when the game has set its atlas already) and after every change
 	local texture = statusBar:GetStatusBarTexture()
 	local atlas = texture and texture.GetAtlas and texture:GetAtlas() or KnownAtlas(bar)
-	if atlas then PaintFill(statusBar, atlas) end
+	PaintFill(statusBar, atlas)
+	SizeFill(statusBar)
 	if type(statusBar.SetBarTexture) == "function" then
 		hooksecurefunc(statusBar, "SetBarTexture", AfterBarTexture)
 	end
+	hooksecurefunc(statusBar, "SetMinMaxValues", SizeFill)
+	hooksecurefunc(statusBar, "SetValue", SizeFill)
 
-	DressRested(bar, statusBar)
+	DressRested(bar, statusBar, clip)
 	ThemeFont(bar.OverlayFrame and bar.OverlayFrame.Text)
 end
 
 local function DressContainer(container)
 	if containers[container] or type(container) ~= "table" or type(container.CreateTexture) ~= "function" then return end
-	containers[container] = true
 	if container.BarFrameTexture then container.BarFrameTexture:SetAlpha(0) end
-	FadeDividers(container)
+	local active = FadeDividers(container)
+	containers[container] = active > 0 and active + 1 or 0
 	if type(container.UpdateDividers) == "function" then
 		hooksecurefunc(container, "UpdateDividers", AfterDividers)
 	end
 	if type(container.bars) == "table" then
 		for _, bar in pairs(container.bars) do F.Call(DressBar, bar) end
 	end
+	LayoutContainerTicks(container)
 end
 
 local function DressAll()
@@ -310,7 +416,9 @@ end
 -- statusbarTicks changed (live): the marks faded or shown now.
 function StatusBars.Refresh(_, db)
 	tickAlpha = db.statusbarTicks and TICK_ALPHA or 0
-	for container in pairs(containers) do FadeDividers(container) end
+	for _, refs in pairs(bars) do
+		for _, tick in ipairs(refs.ticks) do tick:SetAlpha(tickAlpha) end
+	end
 end
 
 F.Skins:Register("statusbars", StatusBars)

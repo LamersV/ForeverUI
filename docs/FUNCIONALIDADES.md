@@ -764,6 +764,22 @@ Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/TotemBar.
 | R9-06 | Barras de ação completas | Arte da barra principal (grifos, moldura, divisórias) some; setas e número de página do tema; possessão, veículo, botão extra e listas suspensas (formas, portais) no tema, com o chevron girando junto | ⬜ |
 | R9-07 | Barra de totens (xamã) | Filete de cada botão na cor do elemento; espaço vazio com anel colorido; setas e lista de totens no tema, "sem totem" com o nosso X; invocar/recolher; `/reload` em combate aplica ao sair | ⬜ |
 
+## Ajustes da quinta rodada de testes (o que testar além das linhas acima)
+
+Pedidos de 15/11/2026. Reiniciar o jogo: há um arquivo novo (`Blizzard/CastBars.lua`).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R10-01 | Áreas de missão no zoom | Zoom com a roda com áreas visíveis: as áreas acompanham o mapa durante o zoom e não pulam no fim; conferir a fluidez com muitas missões | ⬜ |
+| R10-02 | Pinos sobrepostos | "!" de quem dá missão e "…" do registro lado a lado, sem um cobrir o outro; pinos agrupados não cobrem os vizinhos; clicar num agrupado várias vezes passa de missão em missão (a dica marca a escolhida) e depois limpa | ⬜ |
+| R10-03 | Nível na dica do pino | "[31] Título" na cor da dificuldade, nos pinos do registro e nos de quem dá missão (também "Entregar" e "Em andamento") | ⬜ |
+| R10-04 | Grimório alinhado | Nomes 13, grau 11, sem quebrar quando cabem; título alinhado aos ícones; linha na largura das magias; página e setas na borda direita. Clicar, arrastar e Shift+clicar magias, dentro e fora de combate, sem "ação bloqueada". A quantidade por página continua a do jogo (12; 26 maximizado) | ⬜ |
+| R10-05 | Cura e custo previstos | Cura chegando: trecho verde translúcido depois da vida, nunca além do fim. Magia com tempo de lançamento: trecho escurecido no fim da mana, some ao terminar ou interromper | ⬜ |
+| R10-06 | Ameaça | Com um inimigo em você: borda e brilho vermelhos na placa, anel aceso sem piscar; perto de puxar (grupo): amarelo suave. Em grupo ou com ajudante: % de ameaça ao lado do alvo e do foco, mudando de cor | ⬜ |
+| R10-07 | Barra de lançamento | Lançar, canalizar, ser interrompido: caixa do tema, preenchimento dourado (canalizar ciano, interrompido vermelho, não interrompível cinza), faísca fina, nome e tempo nas fontes do tema, sem a arte dourada do jogo | ⬜ |
+| R10-08 | Barras de ataque da arma | Mão principal, secundária e à distância: caixa do tema, preenchimento calmo, faísca, rótulos do tema; fora de alcance esmaece | ⬜ |
+| R10-09 | Pontas das barras de XP e reputação | Preenchimento, faixa de descanso e divisões dentro das pontas arredondadas; ganhar XP anima; marcas de divisão ligam/desligam na hora | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

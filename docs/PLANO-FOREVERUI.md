@@ -308,3 +308,11 @@ Feito no código; falta testar no jogo (roteiro R9 em [FUNCIONALIDADES.md](FUNCI
 - **Quadros de unidade**: o borrado vinha da fonte numérica fina com contorno e sombra em 8-9 px de tela; nome e números passaram à fonte principal com sombra. Espadas de combate cabem no disco do nível.
 - **Janelas do jogo**: base comum `Blizzard/Window.lua` (corpo, título, botões, caixas de ícone e de item com a cor da qualidade, barra de rolagem, caixa de marcar), usada pelo grimório, pela janela do personagem (`Character.lua`: as seis abas da versão Camelot) e pela de saque (`Loot.lua`).
 - **Barras**: todas as barras de ação no tema, inclusive totens (`TotemBar.lua`, filete na cor do elemento), possessão, veículo, botão extra, listas suspensas e a arte da barra principal.
+
+## 17. Quinta rodada de ajustes (15/11/2026)
+
+Feito no código; falta testar no jogo (roteiro R10 em [FUNCIONALIDADES.md](FUNCIONALIDADES.md)).
+- **Mapa**: áreas de missão redesenhadas depois da nova escala, a cada quadro do zoom (antes: no máximo 10 vezes por segundo e com a escala anterior); pinos de tipos diferentes afastados; nível nas dicas.
+- **Grimório**: textos, título e paginação alinhados. A quantidade de magias por página continua a do jogo: a disposição lê alturas de modelo e campos próprios, e alterá-los pelo addon contaminaria o lançar magias pelo grimório.
+- **Quadros de unidade**: cura chegando, custo da magia, ameaça mais visível no personagem e % de ameaça no alvo/foco (APIs que o FlareUI usa neste cliente).
+- **Barras** (`Blizzard/CastBars.lua`): barra de lançamento e as de ataque da arma (`Blizzard_SwingTimer`, exclusivo Camelot) no tema; XP e reputação com preenchimento e divisões nossos, recortados dentro das pontas arredondadas.

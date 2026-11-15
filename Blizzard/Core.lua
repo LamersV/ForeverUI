@@ -45,6 +45,7 @@ Skins.defaults = {
 	buttonAlpha = 0.4, -- opacity of the dark box behind the action, bag and menu buttons (live)
 	statusbars = true, -- the experience / reputation bars in our look (Blizzard/StatusBars.lua)
 	statusbarTicks = true, -- faint segment marks on those bars (live)
+	castbars = true, -- the player's cast bar and the weapon swing bars in our look (Blizzard/CastBars.lua)
 	bagbar = true, -- the bag buttons next to the micro menu in our look (Blizzard/HudBars.lua)
 	micromenu = true, -- the micro menu buttons in our look (Blizzard/HudBars.lua)
 	vehicleleave = true, -- the taxi / vehicle leave button in our look (Blizzard/VehicleLeave.lua)
@@ -129,6 +130,9 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 			P:Check{"statusbarTicks", L.OPT_SKIN_STATUSBAR_TICKS, parent = statusbars,
 				disabled = function() return not Skins.applied.statusbars end, -- (live once dressed)
 				apply = function() Skins:Refresh("statusbars") end}
+		end
+		if Skins.modules.castbars then
+			P:Check{"castbars", L.OPT_SKIN_CASTBARS, tip = L.OPT_SKIN_CASTBARS_TIP, reload = true}
 		end
 		if Skins.modules.bagbar then
 			P:Check{"bagbar", L.OPT_SKIN_BAGBAR, tip = L.OPT_SKIN_BAGBAR_TIP, reload = true}
