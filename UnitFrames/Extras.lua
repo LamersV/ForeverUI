@@ -145,11 +145,9 @@ function UF.UpdateCombo(f)
 end
 
 
--- the theme's nine-sliced art (square corners where the client can't slice)
+-- the theme's nine-sliced art (square corners where the client can't slice): the Kit's
 local function Sliced(texture, margin)
-	if not texture.SetTextureSliceMargins then return end
-	texture:SetTextureSliceMargins(margin, margin, margin, margin)
-	if Enum.UITextureSliceMode then texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
+	F.SkinKit.Slice(texture, margin)
 end
 
 

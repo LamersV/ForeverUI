@@ -37,7 +37,6 @@ local UF = F.UnitFrames
 local SMALL, LARGE, SPACING = 17, 21, 3
 local GAP = 4 -- from the plate
 local TEMPLATE = "CustomAuraContainerTemplate"
-local NUMBER_FONT = F.Theme.font.Number:GetFont()
 local NO_FILTER = {}
 local NOT_PLAYERS = {isFromPlayerOrPlayerPet = false}
 
@@ -82,7 +81,7 @@ local function InitButton(button, size, isDebuff)
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetPoint("TOPLEFT", 1, -1)
 	icon:SetPoint("BOTTOMRIGHT", -1, 1)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon:SetTexCoord(look.CROP, 1 - look.CROP, look.CROP, 1 - look.CROP) -- (the buffs' crop: F.AuraLook)
 
 	local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
 	cooldown:SetAllPoints(icon)
@@ -98,7 +97,7 @@ local function InitButton(button, size, isDebuff)
 	count:SetDrawLayer("OVERLAY", 3)
 	count:SetPoint("BOTTOMRIGHT", 1, 0)
 	count:SetJustifyH("RIGHT")
-	count:SetFont(NUMBER_FONT, math.max(8, math.floor(size * 0.55)), "OUTLINE")
+	count:SetFont(look.NUMBER_FONT, math.max(8, math.floor(size * 0.55)), "OUTLINE")
 
 	pcall(button.SetIcon, button, icon)
 	pcall(button.SetDurationCooldown, button, cooldown)

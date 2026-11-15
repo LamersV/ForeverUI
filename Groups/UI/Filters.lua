@@ -596,7 +596,8 @@ local function BuildPlayerSection()
 end
 
 local function BuildClassSection()
-	local section = NewSection("classes", L.SECTION_CLASSES, 3)
+	-- (three to a row, as many rows as the client's classes need)
+	local section = NewSection("classes", L.SECTION_CLASSES, math.ceil(#ns.classes / 3))
 	local content = section.Content
 	panel.classChecks = {}
 	for index, class in ipairs(ns.classes) do

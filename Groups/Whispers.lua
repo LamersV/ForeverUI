@@ -17,13 +17,14 @@ ns.Whispers = Whispers
 
 local Readable, canaccess = ns.Readable, ns.canaccess
 
-function Whispers:Trim()
+-- silent: the caller tells the log itself (a new whisper: WhisperReceived, one refresh, not two)
+function Whispers:Trim(silent)
 	local excess = #self.entries - (ns.db.whisperLogSize or 200)
 	if excess > 0 then
 		for _ = 1, excess do
 			table.remove(self.entries, 1)
 		end
-		ns:Fire("WhispersChanged")
+		if not silent then ns:Fire("WhispersChanged") end
 	end
 end
 
@@ -63,7 +64,7 @@ local function OnWhisper(_, text, sender, _, _, _, _, _, _, _, _, lineID, guid)
 		time = time(),
 	})
 	Whispers.unread = Whispers.unread + 1
-	Whispers:Trim()
+	Whispers:Trim(true)
 	ns:Fire("WhisperReceived")
 end
 

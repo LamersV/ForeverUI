@@ -107,11 +107,11 @@ function Kit.FadeRegions(frame)
 	end
 end
 
--- the theme's nine-slice margins on a texture (its corners kept, the rest stretched); false on a
--- client without nine-slice
-function Kit.Slice(texture)
+-- the theme's nine-slice margins on a texture (its corners kept, the rest stretched; margin: the
+-- art's own, the box's by default); false on a client without nine-slice
+function Kit.Slice(texture, margin)
 	if not texture.SetTextureSliceMargins then return false end
-	local margin = T.slice.box
+	margin = margin or T.slice.box
 	texture:SetTextureSliceMargins(margin, margin, margin, margin)
 	if Enum.UITextureSliceMode then
 		texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)

@@ -70,6 +70,7 @@ local L = F.L
 F.AddStrings({
 	UF_PAGE = "Unit frames",
 	UF_DESC = "Your character, target, focus and their companions in ForeverUI's look: round portrait in the bronze ring, level disc and the bars on a dark plate.",
+	UF_GAMEPAD_RELOAD = "the gamepad interface changed: /reload so the target's menu works with it.",
 	UF_ENABLE = "Use ForeverUI's unit frames",
 	UF_ENABLE_TIP = "Replaces the game's player, pet, target and focus frames. Turned off, the game's frames come back after reloading.",
 	UF_SEC_FRAMES = "Frames",
@@ -115,6 +116,7 @@ F.AddStrings({
 }, {
 	UF_PAGE = "Quadros de unidade",
 	UF_DESC = "Seu personagem, alvo, foco e os ajudantes deles no visual do ForeverUI: retrato redondo no aro de bronze, disco de nível e as barras numa placa escura.",
+	UF_GAMEPAD_RELOAD = "a interface de controle mudou: use /reload para o menu do alvo funcionar com ela.",
 	UF_ENABLE = "Usar os quadros de unidade do ForeverUI",
 	UF_ENABLE_TIP = "Substitui os quadros do jogo de personagem, ajudante, alvo e foco. Desligado, os do jogo voltam depois de recarregar.",
 	UF_SEC_FRAMES = "Quadros",
@@ -276,13 +278,20 @@ local function RawHide(frame)
 	pcall(hide, frame)
 end
 
-local function Silence(frame)
+local function Silence(frame, nested)
 	pcall(frame.UnregisterAllEvents, frame)
 	for _, key in ipairs(CHILD_KEYS) do
 		local child = frame[key]
 		if type(child) == "table" and type(child.UnregisterAllEvents) == "function" then
 			pcall(child.UnregisterAllEvents, child)
+			-- (the target of target's own health and mana bars listen too)
+			if not nested and key == "totFrame" then Silence(child, true) end
 		end
+	end
+	-- the target / focus aura container (a native widget fed a unit): no unit, no aura work
+	local container = type(frame.GetAuraContainer) == "function" and select(2, pcall(frame.GetAuraContainer, frame))
+	if type(container) == "table" and type(container.SetUnit) == "function" then
+		pcall(container.SetUnit, container, nil)
 	end
 end
 
@@ -405,6 +414,16 @@ function UF.UpdateAllFrames()
 end
 
 local POWER_EVENTS = {UNIT_POWER_UPDATE = true, UNIT_POWER_FREQUENT = true, UNIT_MAXPOWER = true, UNIT_DISPLAYPOWER = true}
+
+-- A class with combo points (read once it is known: the player's class never changes)
+local comboClass
+local function ComboClass()
+	if comboClass == nil then
+		local _, class = UnitClass("player")
+		if type(class) == "string" and canaccess(class) then comboClass = class == "ROGUE" or class == "DRUID" end
+	end
+	return comboClass ~= false
+end
 local INDICATOR_EVENTS = {
 	PLAYER_UPDATE_RESTING = true, GROUP_ROSTER_UPDATE = true, PARTY_LEADER_CHANGED = true,
 	PLAYER_REGEN_DISABLED = true, PLAYER_REGEN_ENABLED = true, PLAYER_FLAGS_CHANGED = true,
@@ -438,7 +457,11 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 		end
 	elseif POWER_EVENTS[event] then
 		if arg1 == "player" and unit ~= "player" then
-			-- the target's combo points are the player's power (and a druid's form decides them)
+			-- the target's combo points are the player's power (and a druid's form decides them):
+			-- only a rogue's or a druid's, and only its combo points or its form (every mana, rage
+			-- or energy tick of every class came here); a secret power type is not compared
+			if not ComboClass() then return end
+			if event ~= "UNIT_DISPLAYPOWER" and canaccess(arg2) and arg2 ~= "COMBO_POINTS" then return end
 			if event == "UNIT_DISPLAYPOWER" or not RepeatedPower(f, event, "comboFrequentAt") then UF.UpdateCombo(f) end
 			return
 		end
@@ -716,7 +739,17 @@ local function ParkAll()
 		Park("PlayerFrame")
 	end
 	if UF.frames.target then
-		if IsGamepadUI() then KeepAsMenuOwner("TargetFrame", UF.frames.target) else Park("TargetFrame") end
+		-- (chosen once: the game's target frame is parked or kept as the menu's owner; a switch of
+		-- the interface later asks for a reload, said when it happens)
+		local gamepad = IsGamepadUI()
+		if gamepad then KeepAsMenuOwner("TargetFrame", UF.frames.target) else Park("TargetFrame") end
+		local told = false
+		F:RegisterEvent("GAME_PAD_ACTIVE_CHANGED", function()
+			if not told and IsGamepadUI() ~= gamepad then
+				told = true
+				F:Print(F.L.UF_GAMEPAD_RELOAD)
+			end
+		end)
 	end
 	if UF.frames.focus then Park("FocusFrame") end
 end
