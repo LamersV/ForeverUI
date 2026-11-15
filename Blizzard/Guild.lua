@@ -91,7 +91,13 @@ local TAB_KEYS = {"ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "G
 -- the portrait (60 x 60 at TOPLEFT -5, 8: its centre 25, -22) inside our dark disc and gold ring
 -- of MEDALLION px (dot.tga's disc is 26 of its 32 px, ring.tga's ring 25)
 local PORTRAIT_X, PORTRAIT_Y, MEDALLION = 25, -22, 60
-local EDIT_H, EDIT_OUT = 24, 6 -- the chat input's box (the game's art: 32 high, 10 past each side)
+local EDIT_H, EDIT_OUT = 24, -2 -- the chat input's box (32 high in the game: 8 in from the chat's card)
+-- Breathing room in the full window (the game's numbers in brackets): the community list
+-- LIST_LEFT in from our body's left (-1) and LIST_TOP under the title line (-23), as wide (171);
+-- the chat CHAT_RIGHT from the member list (-32: its scroll bar ran into the members' card) and
+-- CHAT_BOTTOM up (28), its card CHAT_CARD_BOTTOM past the inset (0), so the input sits inside it
+local LIST_LEFT, LIST_TOP, LIST_WIDTH = 6, -31, 166
+local CHAT_RIGHT, CHAT_BOTTOM, CHAT_CARD_BOTTOM = -42, 38, 10
 local CHEVRON = 10
 local ROW_INSET_X, ROW_INSET_Y = 4, 3 -- a community button's box inside its 68 px
 
@@ -419,7 +425,8 @@ local function DressChat(chat)
 		FadeInset(inset)
 		-- (on a frame inside the inset, so it hides with it while minimized; at the chat's
 		-- level, under the messages)
-		CardBehind(inset, inset, chat:GetFrameLevel())
+		local holder = CardBehind(inset, inset, chat:GetFrameLevel())
+		if holder then holder:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", 0, -CHAT_CARD_BOTTOM) end
 	end
 	F.Call(Kit.ScrollBar, chat.ScrollBar)
 	F.Call(DressPanelButton, _G.JumpToUnreadButton)
@@ -576,6 +583,47 @@ local function DressControls()
 end
 
 
+--[[ Layout ]]--
+
+-- The full window's breathing room (see LIST_LEFT...): the community list once (only its XML
+-- places it), the chat again after each maximize (OnMaximize sets its points). Minimized, the
+-- game's own. Out of combat (once combat ends when asked in combat).
+local layoutQueued
+local function Layout()
+	if InCombatLockdown() then
+		if not layoutQueued then
+			layoutQueued = true
+			F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function()
+				layoutQueued = false
+				F.Call(Layout)
+			end)
+		end
+		return
+	end
+	local modes = _G.COMMUNITIES_FRAME_DISPLAY_MODES
+	if type(window.GetDisplayMode) == "function" and type(modes) == "table" and window:GetDisplayMode() == modes.MINIMIZED then
+		return
+	end
+	local list, chat, members = window.CommunitiesList, window.Chat, window.MemberList
+	if list:IsProtected() or chat:IsProtected() then return end
+	list:ClearAllPoints()
+	list:SetPoint("TOPLEFT", window, "TOPLEFT", LIST_LEFT, LIST_TOP)
+	list:SetPoint("BOTTOMRIGHT", window, "BOTTOMLEFT", LIST_LEFT + LIST_WIDTH, 29)
+	chat:SetPoint("BOTTOMRIGHT", members, "BOTTOMLEFT", CHAT_RIGHT, CHAT_BOTTOM)
+end
+
+local function SetupLayout()
+	Layout()
+	local sizer = window.MaximizeMinimizeFrame
+	if IsFrame(sizer) and type(sizer.Maximize) == "function" then
+		hooksecurefunc(sizer, "Maximize", function() F.Call(Layout) end)
+	end
+	if type(window.SetDisplayMode) == "function" then
+		hooksecurefunc(window, "SetDisplayMode", function() F.Call(Layout) end)
+	end
+end
+
+
 --[[ Setup ]]--
 
 local function Setup()
@@ -603,6 +651,7 @@ local function Setup()
 	F.Call(DressDetails, frame.GuildDetailsFrame)
 	F.Call(DressBenefits, frame.GuildBenefitsFrame)
 	F.Call(DressPlaySettings, frame.GuildPreferredPlaySettingsFrame)
+	F.Call(SetupLayout)
 end
 
 function Guild.Apply()
