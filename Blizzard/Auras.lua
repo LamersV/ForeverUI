@@ -261,7 +261,8 @@ local function Dress(button)
 	local count = button.Count
 	if count and count.GetFont then
 		local _, size = count:GetFont()
-		Crisp(count, NUMBER_FONT, type(size) == "number" and size > 0 and size or 12)
+		-- (the theme's numbers on icons, as the action buttons' stack counts)
+		T.IconText(count, type(size) == "number" and size > 0 and size or 12)
 	end
 	SetFonts(button)
 	DressDuration(button)

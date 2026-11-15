@@ -105,7 +105,6 @@ local MICRO_ICONS = {
 }
 
 local CROP = 0.08 -- of the icon's width, on each side
-local NUMBER_FONT = T.font.Number:GetFont()
 
 local BAG_BUTTONS = {
 	"MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot",
@@ -152,7 +151,7 @@ local function NumberFont(text)
 	if type(text) ~= "table" or not text.GetFont then return end
 	local _, size = text:GetFont()
 	if type(size) ~= "number" or size <= 0 then return end
-	text:SetFont(NUMBER_FONT, size, "OUTLINE")
+	T.IconText(text, size) -- (the theme's numbers on icons, as the action buttons')
 	text:SetTextColor(T.RGBA("text"))
 end
 

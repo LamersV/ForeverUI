@@ -247,7 +247,10 @@ local function DressItem(button)
 		button.Glow:SetDesaturated(true)
 		button.Glow:SetVertexColor(T.RGBA("gold"))
 	end
-	Font(button.Count, "Number")
+	if IsFrame(button.Count) and button.Count.GetFont then
+		local _, size = button.Count:GetFont()
+		T.IconText(button.Count, F.Readable(size)) -- (the theme's numbers on icons)
+	end
 	return F.SkinKit.IconBox(button, icon)
 end
 
