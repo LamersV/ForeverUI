@@ -1,0 +1,589 @@
+--[[
+	ForeverUI - Guild: the game's Guild & Communities window in our look (see Blizzard/Core.lua for the rules)
+
+	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
+	our close and maximize / minimize buttons; the portrait (guild tabard or community avatar)
+	as a medallion in the top left corner (our dark disc under it, our gold ring over its edge);
+	the side tabs as one column of bookmarks on our body's right edge, glued together (Kit.SideTabBox;
+	the selected one cyan; a copy of their icons); the community list, the chat, the member list
+	and the guild info / news / benefits / play settings panes in our cards; the community list's
+	buttons as our row boxes (cyan when selected, a gold rim under the mouse), the member and news
+	rows with our gold hover band; the dropdowns, the buttons (invite, guild control, log...), the
+	chat input, the "show offline" check box and every scroll bar in our boxes. What everything
+	does stays the game's; the tabard, the avatars, the dialogs (member details, guild log, text
+	edit, avatar picker, settings, guild / community finder, invitations) stay as they are.
+
+	What this client's code is (Blizzard_Communities, load on demand, build 1.60.1):
+	  * CommunitiesFrame (ButtonFrameTemplateMinimizable < ButtonFrameTemplate: NineSlice, Bg,
+	    TopTileStreaks, PortraitContainer, TitleContainer.TitleText (SetTitle once in OnLoad),
+	    CloseButton, Inset = CommunitiesFrameInset (Bg, NineSlice; shown / hidden by
+	    SetDisplayMode)); MaximizeMinimizeFrame (MaximizeButton / MinimizeButton, left of the
+	    close button; its callbacks resize the window, move the chat and the stream dropdown and
+	    show / hide PortraitOverlay and Chat.InsetFrame)
+	  * PortraitOverlay (setAllPoints, frame level 300): Portrait (60 x 60 at TOPLEFT -5, 8,
+	    masked round), TabardBackground / TabardEmblem / TabardBorder (the guild's, shown by
+	    UpdatePortrait; SetLargeGuildTabardTextures sets their files)
+	  * the side tabs ChatTab, RosterTab, GuildBenefitsTab, GuildInfoTab,
+	    GuildPreferredPlaySettingsTab (CommunitiesFrameTabTemplate < RightSideTabTemplate, a
+	    CheckButton, 32 wide; iconTexture a key value; the first at the window's TOPRIGHT, 36 down,
+	    each next 20 below the one above). UpdateCommunitiesTabs (from OnShow, SetDisplayMode and
+	    OnClubSelected) shows / hides them, anchors GuildInfoTab under RosterTab again when the
+	    benefits are off, and calls SetChecked on each: followed
+	  * CommunitiesList (useParentLevel): Bg, TopFiligree, BottomFiligree, FilligreeOverlay
+	    (corners and bars, level 100), InsetFrame (level 200: NineSlice), ScrollBox of
+	    CommunitiesListEntryTemplate buttons (Background / Selection: file or atlas set by Init,
+	    Selection SetShown by Init; HighlightTexture; NewCommunityFlash flashed by UIFrameFlash:
+	    left alone), ScrollBar
+	  * Chat (CommunitiesChatTemplate): MessageFrame, ScrollBar (strata HIGH), JumpToUnreadButton,
+	    InsetFrame (NineSlice; hidden while minimized). ChatEditBox (level 1200): Left / Right / Mid
+	  * MemberList: InsetFrame (level 100), ScrollBar (its Background), WatermarkFrame (kept),
+	    ShowOfflineButton (UICheckButtonTemplate), ColumnDisplay (the roster's headers: its art,
+	    column buttons from LayoutColumns: followed), ScrollBox of CommunitiesMemberListEntryTemplate
+	    buttons (NormalTexture, HighlightTexture, ProfessionHeader's Left / Middle / Right)
+	  * GuildDetailsFrame: InsetBorder* textures, Info (its art: background, headers, bars;
+	    MOTDScrollFrame / DetailsFrame: ScrollFrameTemplate), News (background, Header, ScrollBox,
+	    ScrollBar). GuildBenefitsFrame: Perks / Rewards (backgrounds, scroll bars).
+	    GuildPreferredPlaySettingsFrame: LocaleDropdown / DatacenterDropdown and their apply buttons
+	  * dropdowns: StreamDropdown, CommunitiesListDropdown, Guild / CommunityMemberListDropdown
+	    (WowStyle1DropdownTemplate: Background and Arrow atlases set again on each state, alpha
+	    holds), AddToChatButton (WowStyle1ArrowDropdownTemplate); buttons: InviteButton,
+	    GuildLogButton, CommunitiesControlFrame's three (UIPanelButtonTemplate: Left / Middle /
+	    Right, files set again on each state, alpha holds)
+
+	Geometry (out of combat only, never on a protected frame): Kit.SideTabBox makes each side tab
+	44 high, and each shown tab after the first is anchored 2 under the shown one above it (the
+	game chains them 20 apart), again after every UpdateCommunitiesTabs (which may anchor
+	GuildInfoTab back under RosterTab); one that runs in combat is followed once combat ends.
+	A point is not a Lua value: the game's code reading the tabs stays untainted.
+
+	Taint: only looks otherwise: our textures are made on the game's frames (and small frames of
+	ours under the panels) but kept in Blizzard/Window.lua's weak table; art is faded with alpha 0;
+	hooks are hooksecurefunc only (UpdateCommunitiesTabs, UpdatePortrait, each side tab's
+	SetChecked / OnClick, each list entry's Init, ColumnDisplay's LayoutColumns, the chat input's
+	focus globals, each scroll box's Update); no script, attribute or visibility of the game's is
+	touched. The first pass waits for the end of combat.
+--]]
+
+local _, F = ...
+local T = F.Theme
+local Skin = T.Skin
+local Kit = F.SkinKit
+local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+
+F.AddStrings({
+	OPT_SKIN_GUILD = "Guild & Communities window in ForeverUI's look",
+	OPT_SKIN_GUILD_TIP = "The game's Guild & Communities window like ForeverUI's windows: dark body, side tabs as bookmarks, the community list, chat, member list and guild info in our boxes, the buttons, dropdowns and scroll bars like ours. The guild emblem and the dialogs stay the game's.",
+}, {
+	OPT_SKIN_GUILD = "Guilda e comunidades no visual do ForeverUI",
+	OPT_SKIN_GUILD_TIP = "A janela de guilda e comunidades do jogo como as janelas do ForeverUI: fundo escuro, abas laterais como marcadores, a lista de comunidades, o chat, a lista de membros e as informações da guilda nas nossas caixas, os botões, menus e barras de rolagem como os nossos. O brasão da guilda e as caixas de diálogo continuam do jogo.",
+})
+
+local Guild = {}
+local parts = Kit.parts
+local window -- CommunitiesFrame
+local dressed = false
+local glueQueued = false
+
+local TITLE_H = 22 -- the title bar (the game's Bg starts 21 down, the community list 23)
+local TAB_GAP = 2 -- between two bookmarks (the game chains its tabs 20 apart)
+local TAB_KEYS = {"ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab"}
+-- the portrait (60 x 60 at TOPLEFT -5, 8: its centre 25, -22) inside our dark disc and gold ring
+-- of MEDALLION px (dot.tga's disc is 26 of its 32 px, ring.tga's ring 25)
+local PORTRAIT_X, PORTRAIT_Y, MEDALLION = 25, -22, 60
+local EDIT_H, EDIT_OUT = 24, 6 -- the chat input's box (the game's art: 32 high, 10 past each side)
+local CHEVRON = 10
+local ROW_INSET_X, ROW_INSET_Y = 4, 3 -- a community button's box inside its 68 px
+
+-- The window glyphs, 1-pixel segments {x, y, width, height} from the bottom left of 12 x 12
+-- (as Blizzard/SpellBook.lua's).
+local MAXIMIZE = {{0, 0, 12, 1}, {0, 11, 12, 1}, {0, 10, 12, 1}, {0, 0, 1, 12}, {11, 0, 1, 12}}
+local RESTORE = {
+	{0, 0, 9, 1}, {0, 8, 9, 1}, {0, 0, 1, 9}, {8, 0, 1, 9},
+	{3, 11, 9, 1}, {11, 3, 1, 9}, {3, 9, 1, 2}, {9, 3, 2, 1},
+}
+
+
+--[[ Pieces ]]--
+
+-- our card (surface fill, neutral rim) as textures on frame, inset from its edges
+local function Card(frame, left, top, right, bottom)
+	local fill = Sliced(frame, "fill", "BACKGROUND", -8, "surface")
+	fill:SetPoint("TOPLEFT", frame, "TOPLEFT", left or 0, -(top or 0))
+	fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(right or 0), bottom or 0)
+	Sliced(frame, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
+	return fill
+end
+
+-- Our card on a frame of ours (child of parent, at level, over region's rect): for the panes
+-- whose own level is the window's (a texture of theirs would tie with our body) or whose inset
+-- frame lies over their rows. A child under its parent's level is fine for a plain frame.
+local function CardBehind(parent, region, level)
+	if not (IsFrame(parent) and IsFrame(region)) or parts[region] then return end
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetAllPoints(region)
+	holder:SetFrameLevel(math.max(0, level))
+	Card(holder)
+	parts[region] = holder
+	return holder
+end
+
+-- An inset frame (InsetFrameTemplate): its marble and its nine-slice out of sight.
+local function FadeInset(inset)
+	if not IsFrame(inset) then return end
+	FadeRegions(inset)
+	Fade(inset.NineSlice)
+end
+
+-- A line of ours on owner under region (a header strip of the game's, faded).
+local function LineUnder(owner, region)
+	if not (IsFrame(owner) and IsFrame(region)) then return end
+	local line = Skin.Line(owner, "rimSoft", false, "BORDER")
+	line:SetPoint("BOTTOMLEFT", region, "BOTTOMLEFT", T.space.sm, 0)
+	line:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", -T.space.sm, 0)
+end
+
+-- our button box (raised fill, soft gold rim, gold rim on hover) over a button's own rect
+local function ButtonBox(button, fillColor, rimColor)
+	local fill = Sliced(button, "fill", "BACKGROUND", -8, fillColor or "raised")
+	fill:SetAllPoints(button)
+	Sliced(button, "rim", "BORDER", -8, rimColor or "rimSoft"):SetAllPoints(fill)
+	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	return fill
+end
+
+-- UIPanelButtonTemplate (and its dynamic-resize kin): its three pieces faded, our button box.
+local function DressPanelButton(button)
+	if not IsFrame(button) or parts[button] then return end
+	Fade(button.Left)
+	Fade(button.Middle)
+	Fade(button.Right)
+	Fade(button.GetHighlightTexture and button:GetHighlightTexture())
+	parts[button] = ButtonBox(button)
+end
+
+-- WowStyle1DropdownTemplate / WowStyle1ArrowDropdownTemplate: the background and arrow atlases
+-- faded (set again on each state: alpha holds), our control box with our chevron (on the right,
+-- or centred on an arrow-only one).
+local function DressDropdown(dropdown, arrowOnly)
+	if not IsFrame(dropdown) or parts[dropdown] then return end
+	Fade(dropdown.Background)
+	Fade(dropdown.Arrow)
+	if arrowOnly then
+		Fade(dropdown.GetNormalTexture and dropdown:GetNormalTexture())
+		Fade(dropdown.GetPushedTexture and dropdown:GetPushedTexture())
+		Fade(dropdown.GetDisabledTexture and dropdown:GetDisabledTexture())
+	end
+	Fade(dropdown.GetHighlightTexture and dropdown:GetHighlightTexture())
+	local fill = ButtonBox(dropdown, "control", "edge")
+	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
+		local glyph = Glyph(dropdown, "chevron", CHEVRON, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
+		if arrowOnly then
+			glyph:SetPoint("CENTER", fill)
+		else
+			glyph:SetPoint("RIGHT", fill, "RIGHT", -T.space.sm, 0)
+		end
+	end
+	parts[dropdown] = fill
+end
+
+-- A row's gold band under the mouse (HIGHLIGHT: the rows are buttons), its own highlight faded.
+local function HoverBand(row)
+	Fade(row.GetHighlightTexture and row:GetHighlightTexture())
+	Sliced(row, "fill", "HIGHLIGHT", 0, "goldSoft"):SetAllPoints(row)
+end
+
+
+--[[ Window: body, title, title buttons, portrait ]]--
+
+local function DressTitleButtons()
+	Kit.TitleButton(window.CloseButton or _G.CommunitiesFrameCloseButton, Kit.TITLE_RIGHT, "close")
+	local sizer = window.MaximizeMinimizeFrame
+	if IsFrame(sizer) then
+		-- (the frame sits right against the close button, whose box starts 1 in: ours 4 apart)
+		Kit.TitleButton(sizer.MaximizeButton, 3, MAXIMIZE)
+		Kit.TitleButton(sizer.MinimizeButton, 3, RESTORE)
+	end
+end
+
+-- The tabard's own ring (a file the game sets again with the tabard): ours instead.
+local function FadeTabardRing()
+	local overlay = window.PortraitOverlay
+	if IsFrame(overlay) then Fade(overlay.TabardBorder) end
+end
+
+-- The portrait as a medallion: our dark disc under it and our gold ring over its edge, as
+-- textures of PortraitOverlay (they go with it: hidden while minimized). Nothing is moved.
+local function DressPortrait()
+	local overlay = window.PortraitOverlay
+	if not IsFrame(overlay) or parts[overlay] then return end
+	local disc = overlay:CreateTexture(nil, "BACKGROUND", nil, -8)
+	disc:SetTexture(T.Texture("dot"))
+	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
+	disc:SetPoint("CENTER", overlay, "TOPLEFT", PORTRAIT_X, PORTRAIT_Y)
+	disc:SetVertexColor(T.RGBA("window"))
+	local ring = overlay:CreateTexture(nil, "OVERLAY", nil, 7)
+	ring:SetTexture(T.Texture("ring"))
+	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
+	ring:SetPoint("CENTER", disc, "CENTER")
+	ring:SetVertexColor(T.RGBA("rim"))
+	parts[overlay] = ring
+	FadeTabardRing()
+	if type(window.UpdatePortrait) == "function" then
+		hooksecurefunc(window, "UpdatePortrait", function() F.Call(FadeTabardRing) end)
+	end
+end
+
+local function DressWindow()
+	Kit.Body(window, TITLE_H)
+	Kit.FadePortraitFrame(window)
+	FadeInset(window.Inset or _G.CommunitiesFrameInset)
+	Kit.Title(window)
+	F.Call(DressTitleButtons)
+	F.Call(DressPortrait)
+end
+
+
+--[[ Side tabs ]]--
+
+local function Tabs()
+	local list = {}
+	for _, key in ipairs(TAB_KEYS) do
+		local tab = window[key]
+		if IsFrame(tab) then list[#list + 1] = tab end
+	end
+	return list
+end
+
+-- Our copy of the tab's icon: its iconTexture (a key value of the XML), else the game's icon.
+local function SyncTabIcon(tab)
+	local box = parts[tab]
+	if not (type(box) == "table" and box.icon) then return end
+	local file = tab.iconTexture
+	if type(file) == "string" or type(file) == "number" then
+		box.icon:SetTexture(file)
+		box.icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	else
+		Kit.CopyIcon(box.icon, IsFrame(tab.Icon) and tab.Icon or tab:GetNormalTexture())
+	end
+end
+
+local function PaintTab(tab)
+	local box = parts[tab]
+	if not (type(box) == "table" and box.side) then return end
+	Kit.PaintTabBox(box, tab:GetChecked() and true or false)
+end
+
+local function DressTab(tab)
+	if parts[tab] or type(tab.GetChecked) ~= "function" then return end
+	Fade(tab.Background)
+	Fade(tab.Icon)
+	Fade(tab:GetNormalTexture())
+	Fade(tab:GetPushedTexture())
+	Fade(tab:GetHighlightTexture())
+	Fade(tab:GetCheckedTexture())
+	Fade(tab:GetDisabledTexture())
+	-- (the tabs start at the window's right edge, where our body's rim is)
+	parts[tab] = Kit.SideTabBox(tab, 0, true)
+	SyncTabIcon(tab)
+	hooksecurefunc(tab, "SetChecked", PaintTab)
+	-- (a click on the shown tab toggles its checked state without SetChecked)
+	if type(tab.OnClick) == "function" then
+		hooksecurefunc(tab, "OnClick", function(self) F.Call(PaintTab, self) end)
+	end
+	PaintTab(tab)
+end
+
+-- Each shown tab after the first 2 under the shown one above it (out of combat; once combat
+-- ends when asked in combat).
+local function GlueTabs()
+	if InCombatLockdown() then
+		if not glueQueued then
+			glueQueued = true
+			F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function()
+				glueQueued = false
+				F.Call(GlueTabs)
+			end)
+		end
+		return
+	end
+	local above
+	for _, tab in ipairs(Tabs()) do
+		if tab:IsShown() and not tab:IsProtected() then
+			if above then tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -TAB_GAP) end
+			above = tab
+		end
+	end
+end
+
+local function DressTabs()
+	for _, tab in ipairs(Tabs()) do F.Call(DressTab, tab) end
+	GlueTabs()
+	if type(window.UpdateCommunitiesTabs) == "function" then
+		hooksecurefunc(window, "UpdateCommunitiesTabs", function()
+			F.Call(GlueTabs)
+			for _, tab in ipairs(Tabs()) do F.Call(PaintTab, tab) end
+		end)
+	end
+end
+
+
+--[[ Community list ]]--
+
+-- the community button's box in the game's selection (its Selection texture, faded, shown by Init)
+local function PaintEntry(row)
+	local box = parts[row]
+	if not (type(box) == "table" and box.wash) then return end
+	Fade(row.Background) -- (its file or atlas set again by Init: faded again to be sure)
+	Fade(row.Selection)
+	local selected = IsFrame(row.Selection) and row.Selection:IsShown() and true or false
+	box.wash:SetShown(selected)
+	box.rim:SetVertexColor(T.RGBA(selected and "accent" or "edge"))
+end
+
+local function DressEntry(row)
+	if parts[row] then PaintEntry(row) return end
+	if not (IsFrame(row.Background) and IsFrame(row.Selection)) then return end
+	Fade(row:GetHighlightTexture())
+	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
+	fill:SetPoint("TOPLEFT", row, "TOPLEFT", ROW_INSET_X, -ROW_INSET_Y)
+	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -ROW_INSET_X, ROW_INSET_Y)
+	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
+	wash:SetAllPoints(fill)
+	wash:Hide()
+	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
+	rim:SetAllPoints(fill)
+	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	parts[row] = {wash = wash, rim = rim}
+	if type(row.Init) == "function" then hooksecurefunc(row, "Init", PaintEntry) end
+	PaintEntry(row)
+end
+
+local function DressList(list)
+	if not IsFrame(list) then return end
+	FadeRegions(list) -- Bg, TopFiligree, BottomFiligree
+	FadeRegions(list.FilligreeOverlay) -- the corners and the gold bars
+	FadeInset(list.InsetFrame)
+	-- (the list takes the window's level: our card one above it, under the rows)
+	CardBehind(list, IsFrame(list.InsetFrame) and list.InsetFrame or list, list:GetFrameLevel() + 1)
+	F.Call(Kit.ScrollBar, list.ScrollBar)
+	Kit.EachElement(list.ScrollBox, DressEntry)
+end
+
+
+--[[ Chat ]]--
+
+local function PaintEdit(box)
+	local refs = parts[box]
+	if not (type(refs) == "table" and refs.rim) then return end
+	refs.rim:SetVertexColor(T.RGBA(box:HasFocus() and "accent" or "edge"))
+end
+
+local function DressEditBox(box)
+	if not IsFrame(box) or parts[box] then return end
+	Fade(box.Left)
+	Fade(box.Right)
+	Fade(box.Mid)
+	local fill = Sliced(box, "fill", "BACKGROUND", -8, "control")
+	fill:SetPoint("LEFT", box, "LEFT", -EDIT_OUT, 0)
+	fill:SetPoint("RIGHT", box, "RIGHT", EDIT_OUT, 0)
+	fill:SetHeight(EDIT_H)
+	local rim = Sliced(box, "rim", "BORDER", -8, "edge")
+	rim:SetAllPoints(fill)
+	parts[box] = {fill = fill, rim = rim}
+	for _, name in ipairs({"CommunitiesChatEditBox_OnFocusGained", "EditBox_ClearHighlight"}) do
+		if type(_G[name]) == "function" then
+			hooksecurefunc(name, function(target) if target == box then F.Call(PaintEdit, box) end end)
+		end
+	end
+	PaintEdit(box)
+end
+
+local function DressChat(chat)
+	if not IsFrame(chat) then return end
+	local inset = chat.InsetFrame
+	if IsFrame(inset) then
+		FadeInset(inset)
+		-- (on a frame inside the inset, so it hides with it while minimized; at the chat's
+		-- level, under the messages)
+		CardBehind(inset, inset, chat:GetFrameLevel())
+	end
+	F.Call(Kit.ScrollBar, chat.ScrollBar)
+	F.Call(DressPanelButton, _G.JumpToUnreadButton)
+end
+
+
+--[[ Member list ]]--
+
+local function DressProfessionHeader(header)
+	if not IsFrame(header) or parts[header] then return end
+	Fade(header.Left)
+	Fade(header.Middle)
+	Fade(header.Right)
+	local fill = Sliced(header, "fill", "BACKGROUND", -8, "raised")
+	fill:SetPoint("TOPLEFT", header, "TOPLEFT", 2, -1)
+	fill:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -2, 1)
+	Sliced(header, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
+	Sliced(header, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	parts[header] = fill
+end
+
+local function DressMember(row)
+	if parts[row] then return end
+	parts[row] = true
+	Fade(row:GetNormalTexture()) -- the dark stripe
+	HoverBand(row)
+	F.Call(DressProfessionHeader, row.ProfessionHeader)
+end
+
+-- the roster's column headers (buttons from a pool, laid out again by LayoutColumns)
+local function DressColumns(display)
+	FadeRegions(display) -- its background, streaks and inset border pieces
+	for _, button in ipairs({display:GetChildren()}) do
+		if IsFrame(button) and button:IsObjectType("Button") and not parts[button] then
+			Fade(button.Left)
+			Fade(button.Middle)
+			Fade(button.Right)
+			Fade(button:GetHighlightTexture())
+			parts[button] = ButtonBox(button, "surface", "edge")
+		end
+	end
+end
+
+local function DressMemberList(members)
+	if not IsFrame(members) then return end
+	local inset = members.InsetFrame
+	if IsFrame(inset) then
+		FadeInset(inset)
+		-- (the inset sits at level 100, over the rows: our card on a frame at the list's level)
+		CardBehind(members, inset, members:GetFrameLevel())
+	end
+	F.Call(Kit.ScrollBar, members.ScrollBar)
+	F.Call(Kit.Check, members.ShowOfflineButton)
+	local display = members.ColumnDisplay
+	if IsFrame(display) then
+		F.Call(DressColumns, display)
+		if type(display.LayoutColumns) == "function" then
+			hooksecurefunc(display, "LayoutColumns", function() F.Call(DressColumns, display) end)
+		end
+	end
+	Kit.EachElement(members.ScrollBox, DressMember)
+end
+
+
+--[[ Guild info, news, benefits, play settings ]]--
+
+local function DressNewsRow(row)
+	if parts[row] then return end
+	parts[row] = true
+	HoverBand(row)
+end
+
+local function DressInfo(info)
+	if not IsFrame(info) or parts[info] then return end
+	parts[info] = true
+	FadeRegions(info) -- the background, the header strips, the bars, the challenges' back
+	Card(info, 1, 0, -12, -1) -- (where the game's background was: 1 in, to 14 past its right)
+	LineUnder(info, info.Header1)
+	LineUnder(info, info.Header2)
+	local name = info.GetName and info:GetName()
+	LineUnder(info, name and _G[name .. "Header3"])
+	for _, scroll in ipairs({info.MOTDScrollFrame, info.DetailsFrame}) do
+		if IsFrame(scroll) then F.Call(Kit.ScrollBar, scroll.ScrollBar) end
+	end
+end
+
+local function DressNews(news)
+	if not IsFrame(news) or parts[news] then return end
+	parts[news] = true
+	FadeRegions(news) -- the background and the header strip
+	Card(news, 4, 0, 12, -1)
+	LineUnder(news, news.Header)
+	F.Call(Kit.ScrollBar, news.ScrollBar)
+	Kit.EachElement(news.ScrollBox, DressNewsRow)
+end
+
+local function DressDetails(details)
+	if not IsFrame(details) then return end
+	FadeRegions(details) -- the inset border pieces between the two panes
+	F.Call(DressInfo, details.Info)
+	F.Call(DressNews, details.News)
+end
+
+local function DressBenefits(benefits)
+	if not IsFrame(benefits) then return end
+	FadeRegions(benefits) -- the inset border pieces
+	for _, pane in ipairs({benefits.Perks, benefits.Rewards}) do
+		if IsFrame(pane) and not parts[pane] then
+			parts[pane] = true
+			FadeRegions(pane) -- its background
+			Card(pane)
+			F.Call(Kit.ScrollBar, pane.ScrollBar)
+		end
+	end
+end
+
+local function DressPlaySettings(settings)
+	if not IsFrame(settings) or parts[settings] then return end
+	parts[settings] = true
+	Card(settings)
+	F.Call(DressDropdown, settings.LocaleDropdown)
+	F.Call(DressDropdown, settings.DatacenterDropdown)
+	F.Call(DressPanelButton, settings.LocaleApplyButton)
+	F.Call(DressPanelButton, settings.DatacenterApplyButton)
+end
+
+
+--[[ Controls ]]--
+
+local function DressControls()
+	for _, key in ipairs({"StreamDropdown", "CommunitiesListDropdown", "GuildMemberListDropdown",
+		"CommunityMemberListDropdown"}) do
+		F.Call(DressDropdown, window[key])
+	end
+	F.Call(DressDropdown, window.AddToChatButton, true)
+	F.Call(DressPanelButton, window.InviteButton)
+	F.Call(DressPanelButton, window.GuildLogButton)
+	local control = window.CommunitiesControlFrame
+	if IsFrame(control) then
+		F.Call(DressPanelButton, control.CommunitiesSettingsButton)
+		F.Call(DressPanelButton, control.GuildControlButton)
+		F.Call(DressPanelButton, control.GuildRecruitmentButton)
+	end
+	F.Call(DressEditBox, window.ChatEditBox)
+end
+
+
+--[[ Setup ]]--
+
+local function Setup()
+	if dressed then return end
+	local frame = _G.CommunitiesFrame
+	-- not the frame we know (its side tabs, list, chat and member list): nothing is touched
+	if not (IsFrame(frame) and IsFrame(frame.ChatTab) and IsFrame(frame.CommunitiesList)
+		and IsFrame(frame.Chat) and IsFrame(frame.MemberList) and frame.TitleContainer) then
+		return
+	end
+	if InCombatLockdown() then
+		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
+		return
+	end
+	dressed = true
+	window = frame
+
+	-- (each part on its own: one that fails leaves the others dressed)
+	F.Call(DressWindow)
+	F.Call(DressTabs)
+	F.Call(DressList, frame.CommunitiesList)
+	F.Call(DressChat, frame.Chat)
+	F.Call(DressMemberList, frame.MemberList)
+	F.Call(DressControls)
+	F.Call(DressDetails, frame.GuildDetailsFrame)
+	F.Call(DressBenefits, frame.GuildBenefitsFrame)
+	F.Call(DressPlaySettings, frame.GuildPreferredPlaySettingsFrame)
+end
+
+function Guild.Apply()
+	Kit.WhenLoaded("Blizzard_Communities", function() Kit.OutOfCombat(Setup) end)
+end
+
+F.Skins:Register("guild", Guild)
