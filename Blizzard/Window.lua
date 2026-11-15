@@ -371,6 +371,7 @@ end
 -- fields raw, the group frames); code that
 -- sets it another way (through the metatable) calls Kit.SyncIcon(texture) after.
 local swaps = setmetatable({}, {__mode = "k"}) -- game texture -> our texture
+local resolvers = setmetatable({}, {__mode = "k"}) -- game texture -> function(texture): our file or nil
 local held = setmetatable({}, {__mode = "k"}) -- game texture -> true while ours stands in
 
 local function HoldSwapped(texture, alpha)
@@ -416,17 +417,24 @@ end
 function Kit.SyncIcon(texture)
 	local ours = swaps[texture]
 	if not ours then return end
-	local atlas = texture:GetAtlas()
 	local file, grey
-	if F.IsSecret(atlas) then
-		file = nil
-	elseif atlas then
-		file, grey = F.IconForAtlas(atlas)
+	local resolve = resolvers[texture]
+	if resolve then
+		file = resolve(texture)
 	else
-		file = F.ClassIcon(ClassFromFile(texture) or ClassFromCoords(texture))
+		local atlas = texture:GetAtlas()
+		if F.IsSecret(atlas) then
+			file = nil
+		elseif atlas then
+			file, grey = F.IconForAtlas(atlas)
+		else
+			file = F.ClassIcon(ClassFromFile(texture) or ClassFromCoords(texture))
+		end
 	end
 	local shown = texture:IsShown()
-	if file and not F.IsSecret(shown) and shown then
+	-- (a secret shown state: shown when the owner said which icon, else the game's stays)
+	if F.IsSecret(shown) then shown = resolve ~= nil end
+	if file and shown then
 		ours:SetTexture(file)
 		local desaturated = texture.IsDesaturated and texture:IsDesaturated()
 		ours:SetDesaturated(grey or (not F.IsSecret(desaturated) and desaturated) or false)
@@ -462,13 +470,19 @@ function Kit.MenuEntryIcon(button, file, size)
 	return icon
 end
 
-function Kit.SwapIcon(texture, manual)
+-- resolve (optional): function(texture) returning our file (or nil: the game's icon), used
+-- in place of reading the texture (the owner knows the class, e.g. the damage meter's row).
+function Kit.SwapIcon(texture, manual, resolve)
 	if not (IsFrame(texture) and texture.GetAtlas and texture.GetParent) or swaps[texture] then return end
 	local layer, sublevel = texture:GetDrawLayer()
-	local ours = texture:GetParent():CreateTexture(nil, layer or "ARTWORK", nil, math.min((sublevel or 0) + 1, 7))
+	-- (both may be secret: a texture that held secrets, the meter's icons)
+	if F.IsSecret(layer) or type(layer) ~= "string" then layer = "ARTWORK" end
+	if F.IsSecret(sublevel) or type(sublevel) ~= "number" then sublevel = 0 end
+	local ours = texture:GetParent():CreateTexture(nil, layer, nil, math.min(sublevel + 1, 7))
 	ours:SetAllPoints(texture)
 	ours:Hide()
 	swaps[texture] = ours
+	resolvers[texture] = resolve
 	if manual then
 		Kit.SyncIcon(texture)
 		return ours

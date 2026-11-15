@@ -190,6 +190,14 @@ local function FollowColour(fill, r, g, b)
 	pcall(fill.SetVertexColor, fill, r, g, b, FILL_ALPHA)
 end
 
+-- our class icon for a player's row (its class as the game set it on the row; nil for a
+-- creature, an unknown or secret class: the game's icon stays)
+local function ClassIconOf(entry)
+	local class = entry.classFilename
+	if type(class) ~= "string" or F.IsSecret(class) or class == "" then return nil end
+	return F.ClassIcon(class)
+end
+
 -- One row (pooled: dressed once, what the game sets later follows by itself): the icon in our
 -- box; the bar's art faded, our track, our fill on the game's (faded) bar texture with the
 -- game's colour, our shade and highlight line over it, our rim; the texts sharp.
@@ -242,7 +250,11 @@ local function DressEntry(entry)
 	if IsFrame(holder) and IsFrame(holder.Icon) and holder.CreateTexture then
 		Sliced(holder, "fill", "BACKGROUND", -8, "control"):SetAllPoints(holder)
 		Sliced(holder, "rim", "OVERLAY", 7, "rimSoft"):SetAllPoints(holder)
-		F.Call(Kit.SwapIcon, holder.Icon) -- a class atlas: our painted class icon (a spec / spell stays)
+		-- a player's row: our painted class icon from the row's own class (Camelot gives the class
+		-- icon as a file ID, the "spec icon"); a spell's row (the breakdown) keeps the spell
+		if type(entry.GetSpellID) ~= "function" then
+			F.Call(Kit.SwapIcon, holder.Icon, false, function() return ClassIconOf(entry) end)
+		end
 	end
 	parts[entry] = fill
 end

@@ -58,13 +58,13 @@ Blizzard\ActionBars.lua
 Blizzard\TotemBar.lua
 Blizzard\StatusBars.lua
 Blizzard\HudBars.lua
-Blizzard\BagBar.lua
 Blizzard\CastBars.lua
 Blizzard\Auras.lua
 Blizzard\Nameplates.lua
 Blizzard\ObjectiveTracker.lua
 Blizzard\VehicleLeave.lua
 Blizzard\Window.lua
+Blizzard\BagBar.lua
 Blizzard\SpellBook.lua
 Blizzard\Character.lua
 Blizzard\Loot.lua
