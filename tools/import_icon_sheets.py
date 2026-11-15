@@ -69,6 +69,17 @@ GLOW = folder("../Hub/Glow/Media", ["cat_ore", "cat_herb", "cat_quest", "cat_che
 # the character window's sub-tabs (temp/prompts/icons/44-character-tab-icons.md)
 CHARACTER = folder("../Media/Character", ["tab_stats", "tab_titles", "tab_equipment"]) + [None] * 13
 
+# the windows' side tabs (temp/prompts/icons/45-window-tab-icons.md)
+TABS_A = folder("../Media/Tabs", ["char_reputation", "char_skills", "char_pvp", "char_currency", "char_statistics",
+    "map_quests", "map_events", "map_legend", "lfg_listing", "lfg_browse", "lfg_who", "lfg_groups", "mail_inbox",
+    "mail_send", "legacy_track", "legacy_challenges"])
+TABS_B = folder("../Media/Tabs", ["legacy_tree", "guild_chat", "guild_roster", "guild_benefits", "guild_info",
+    "guild_playstyle", "coll_mounts", "coll_pets", "coll_toys", "coll_heirlooms", "coll_appearances",
+    "prof_overview"]) + [None] * 4
+TABS_C = folder("../Media/Tabs", ["prof_alchemy", "prof_blacksmithing", "prof_enchanting", "prof_engineering",
+    "prof_herbalism", "prof_leatherworking", "prof_mining", "prof_skinning", "prof_tailoring", "prof_cooking",
+    "prof_firstaid", "prof_fishing"]) + [None] * 4
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -79,6 +90,9 @@ SHEETS = [
     ("novos/hud-icons-sheet.png", 4, 4, HUD),
     ("novos/glow-category-icons-sheet.png", 4, 4, GLOW),
     ("novos/character-window-tabs-sheet.png", 4, 4, CHARACTER),
+    ("novos/window-tabs-sheet-a.png", 4, 4, TABS_A),
+    ("novos/window-tabs-sheet-b.png", 4, 4, TABS_B),
+    ("novos/window-tabs-sheet-c.png", 4, 4, TABS_C),
 ]
 
 
