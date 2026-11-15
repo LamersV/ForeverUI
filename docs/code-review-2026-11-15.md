@@ -22,6 +22,11 @@
 | A-02 | Corrigido: `Kit.SearchBox` (com `HookScript`) no lugar das cinco cópias; a caixa do chat da guilda segue os próprios scripts | `aeaa572` |
 | A-03 | Corrigido: cor de reação em cache por placa, relida em unidade nova, `UNIT_FACTION`, `UNIT_FLAGS` e ameaça | `52ffac9` |
 | A-04 | Corrigido: `Bags:ShowDetached`; o próximo B ou o botão da mochila fecha a janela "aberta por fora", e `CloseAllBags()` também | `c5ff243` |
+| M-03 | Corrigido: o acesso é checado antes da comparação com `nil` (`F.Readable`, Groups); `ns.Readable = F.Readable` | `94c9d24` |
+| M-04 | Corrigido: `F:After` guarda o próximo vencimento e reconfere cada chave antes de rodar | `94c9d24` |
+| M-14 | Corrigido: `Core/Errors.lua` captura desde logo após o Core; o `Grabber` assume e guarda esses erros com pilha e variáveis locais | `7eadadc` |
+| M-16 | Corrigido: `questStyle = "icon"` nos padrões; o remendo saiu | `a436895` |
+| M-02 | Corrigido: a migração não copia por cima de dados que o ForeverUI já tem; o login e o `/foui migrate` avisam | `aa0534e` |
 
 Nenhuma das correções foi testada no jogo.
 
