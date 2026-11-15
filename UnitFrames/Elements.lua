@@ -32,7 +32,7 @@ local UF = F.UnitFrames
 
 local Yes, Readable = UF.Yes, UF.Readable
 local canaccess = canaccessvalue or function() return true end
-local QUEST_BADGE = F.media .. "Map\\Media\\Pins\\quest_poi_progress" -- (our painted quest badge)
+local QUEST_BADGE = F.media .. "Map\\Media\\Pins\\quest_poi_complete" -- (our "?" badge, as on the nameplates)
 
 -- unit colours (the game's meanings): reaction, tapped / offline, mana a little brighter than
 -- the game's deep blue so it reads on the dark plate
@@ -363,7 +363,7 @@ end
 local function UpdateQuest(f, unit)
 	local show = not Yes(UnitIsPlayer(unit)) and Yes(UnitIsQuestBoss(unit))
 	if show then
-		-- (a creature a quest needs: our in-progress badge, as on its nameplate and the quest list)
+		-- (a creature a quest needs: our "?" badge, as on its nameplate)
 		f.QuestIcon:SetTexture(QUEST_BADGE)
 		f.QuestIcon:SetTexCoord(0, 1, 0, 1)
 	end
