@@ -86,7 +86,8 @@ local SPARK_WIDTH = 2
 local FLASH_ALPHA = 0.6
 local FONT_OBJECT = "SystemFont_NamePlate_Outlined" -- the game's: Friz Quadrata, outlined, slug
 local BODY_FONT = T.font.Body:GetFont() -- only if that font object is missing
-local NAME_BONUS = 2 -- the name this much larger than the health texts
+local NAME_BONUS = 1 -- the name this much larger than the health texts
+local TEXT_DELTA = -1 -- the health texts (value, percent) and the level against the game's size
 local NAME_LIGHT = 0.55 -- the name's tint: its reaction colour this far toward white
 local TEXT_INSET = 4 -- our value text from the bar's left end (the game's percent: 4 from the right)
 local GLOW_SPREAD = 5
@@ -323,6 +324,11 @@ end
 -- after item:SetAura(aura): the rim by the aura's kind
 local function PaintAura(item, aura)
 	local rim = auras[item]
+	-- the aura data itself can be a secret table (in instances): not indexed then, soft rim
+	if rim and type(aura) == "table" and ((_G.canaccesstable and not _G.canaccesstable(aura)) or not Readable(aura)) then
+		rim:SetVertexColor(T.RGBA("rimSoft"))
+		return
+	end
 	if not rim or type(aura) ~= "table" then return end
 	local look = F.AuraLook
 	if Readable(aura.isHarmful) == false or Readable(aura.isHelpful) == true then
@@ -455,7 +461,9 @@ local function Paint(frame)
 	Fade(healthBar.selectedBorder)
 
 	local size = Option("healthBarFontHeight")
-	Font(frame.name, size and size + NAME_BONUS)
+	local name = size and size + NAME_BONUS + TEXT_DELTA
+	size = size and size + TEXT_DELTA
+	Font(frame.name, name)
 	Font(healthBar.Text, size)
 	Font(healthBar.LeftText, size)
 	Font(healthBar.RightText, size)
@@ -466,7 +474,8 @@ local function Paint(frame)
 	if Usable(healthBar.RightText) then healthBar.RightText:SetAlpha(refs.split and 0 or 1) end
 	MirrorValue(healthBar)
 
-	local levelSize = Option("levelFontHeight")
+	-- the level as large as the health texts (the game's level font is smaller)
+	local levelSize = size or Option("levelFontHeight")
 	local level = frame.PlayerLevelDiffFrame
 	if Usable(level) and refs.levelText then
 		Fade(level.playerLevelDiffIcon)
