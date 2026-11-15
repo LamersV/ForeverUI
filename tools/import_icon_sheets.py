@@ -80,6 +80,11 @@ TABS_C = folder("../Media/Tabs", ["prof_alchemy", "prof_blacksmithing", "prof_en
     "prof_herbalism", "prof_leatherworking", "prof_mining", "prof_skinning", "prof_tailoring", "prof_cooking",
     "prof_firstaid", "prof_fishing"]) + [None] * 4
 
+# the micro menu (temp/prompts/icons/46-micro-menu-icons.md)
+MICRO = folder("../Media/Micro", ["micro_professions", "micro_spellbook", "micro_talents", "micro_achievements",
+    "micro_legacy", "micro_questlog", "micro_guild", "micro_groupfinder", "micro_collections", "micro_journal",
+    "micro_help", "micro_store", "micro_menu", "micro_housing"]) + [None] * 2
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -93,6 +98,7 @@ SHEETS = [
     ("novos/window-tabs-sheet-a.png", 4, 4, TABS_A),
     ("novos/window-tabs-sheet-b.png", 4, 4, TABS_B),
     ("novos/window-tabs-sheet-c.png", 4, 4, TABS_C),
+    ("novos/micro-menu-icons-sheet.png", 4, 4, MICRO),
 ]
 
 
