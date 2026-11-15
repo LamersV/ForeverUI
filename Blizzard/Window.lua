@@ -24,8 +24,11 @@
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.Medallion(frame)            a portrait frame's portrait as our round medallion in its corner;
 		                                Kit.PaintMedallion(frame, name): our painted icon in it, or the portrait
-		Kit.SideTabs(window, prefix, icons)   the window's bottom tabs (prefix .. 1..n) as a column of
-		                                side bookmarks with our icons; returns paint(selectedID)
+		Kit.SideTabs(window, prefix, icons)   the window's bottom tabs (prefix .. 1..n, or a list) as a
+		                                column of side bookmarks with our icons; returns paint(selectedID)
+		Kit.FadeInset(inset)            an InsetFrameTemplate's art out of sight
+		Kit.MoneyBox(inset, edge)       a money box (inset + ThinGoldEdgeTemplate) as our dark box
+		Kit.InputBox(box)               an edit box's Left / Middle / Right art as our input box
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
 		Kit.RowHover(owner, fill)       a row's hover: a soft gold wash and a gold rim over our row box
 		Kit.CoverRect(button, area, out)   a button's click area grown over a whole row (hit rect insets)
@@ -649,19 +652,38 @@ local function DressSideTab(tab, icon)
 	tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- A window's tabs (PanelTabButtonTemplate kin, named prefix .. 1..window.numTabs; under the
+-- A window's tabs (PanelTabButtonTemplate kin, named prefix .. 1..window.numTabs, or prefix a
+-- list of the tabs (a window whose tabs have other names: the auction house's); under the
 -- window in the game, by XML anchors only) as a column of side bookmarks on its right edge
 -- (Kit.SideTabBox): the first SIDE_TAB_TOP under the top right corner, each SIDE_TAB_GAP under
--- the one above, our painted icon icons[id] in each (Kit.SetTabIcon), the name in a tooltip.
--- Placed again after PanelTemplates_TabResize (it sets the width again on show: followed); plain
--- Buttons, never protected, moved out of combat only. Returns paint(selectedID): the selected
--- bookmark cyan (Kit.PaintTabBox).
+-- the one above, our painted icon icons[id] in each (Kit.SetTabIcon; id: the tab's id, or its
+-- place in the list), the name in a tooltip. Placed again after PanelTemplates_TabResize (it
+-- sets the width again on show: followed); plain Buttons, never protected, moved out of combat
+-- only. Returns paint(selectedID): the selected bookmark cyan (Kit.PaintTabBox).
 function Kit.SideTabs(window, prefix, icons)
+	local list = type(prefix) == "table" and prefix or nil
 	local function Each(fn)
+		if list then
+			for i, tab in ipairs(list) do
+				if IsFrame(tab) then fn(tab, i) end
+			end
+			return
+		end
 		for i = 1, window.numTabs or #icons do
 			local tab = _G[prefix .. i]
-			if IsFrame(tab) then fn(tab) end
+			if IsFrame(tab) then fn(tab, tab:GetID()) end
 		end
+	end
+	local function Ours(tab)
+		if not parts[tab] then return false end
+		if list then
+			for _, each in ipairs(list) do
+				if each == tab then return true end
+			end
+			return false
+		end
+		local name = type(tab.GetName) == "function" and tab:GetName()
+		return type(name) == "string" and name:sub(1, #prefix) == prefix
 	end
 	local function Place()
 		if InCombatLockdown() then return end
@@ -678,16 +700,15 @@ function Kit.SideTabs(window, prefix, icons)
 			above = tab
 		end)
 	end
-	Each(function(tab) F.Call(DressSideTab, tab, icons[tab:GetID()]) end)
+	Each(function(tab, id) F.Call(DressSideTab, tab, icons[id]) end)
 	Place()
 	if type(_G.PanelTemplates_TabResize) == "function" then
 		hooksecurefunc("PanelTemplates_TabResize", function(tab)
-			local name = parts[tab] and type(tab.GetName) == "function" and tab:GetName()
-			if type(name) == "string" and name:sub(1, #prefix) == prefix then F.Call(Place) end
+			if IsFrame(tab) and Ours(tab) then F.Call(Place) end
 		end)
 	end
 	return function(selected)
-		Each(function(tab) Kit.PaintTabBox(parts[tab], selected == tab:GetID()) end)
+		Each(function(tab, id) Kit.PaintTabBox(parts[tab], selected == id) end)
 	end
 end
 
@@ -1064,6 +1085,65 @@ function Kit.PaintPageButton(button)
 	local chevron = IsFrame(button) and parts[button]
 	if not IsFrame(chevron) then return end
 	chevron:SetVertexColor(T.RGBA(button:IsEnabled() and "text" or "textDisabled"))
+end
+
+
+--[[ Insets, money boxes, inputs ]]--
+
+-- An inset (InsetFrameTemplate: Bg, NineSlice) out of sight.
+function Kit.FadeInset(inset)
+	if not IsFrame(inset) then return end
+	Kit.FadeRegions(inset)
+	Kit.Fade(inset.NineSlice)
+end
+
+-- A money box (an InsetFrameTemplate under a ThinGoldEdgeTemplate): both faded, our dark box
+-- over the edge's rect (shown and hidden with it). parts[edge] = the fill.
+function Kit.MoneyBox(inset, edge)
+	Kit.FadeInset(inset)
+	if not IsFrame(edge) or parts[edge] then return end
+	Kit.FadeRegions(edge)
+	local fill = Sliced(edge, "fill", "BACKGROUND", -8, "control")
+	fill:SetAllPoints(edge)
+	Sliced(edge, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
+	parts[edge] = fill
+	return fill
+end
+
+-- An edit box with Left / Middle / Right art (by key, either case, or as $parentLeft...: a named
+-- piece only when it is the box's own, a template's global name being shared by two boxes):
+-- that art faded (no middle found: every BACKGROUND texture of the box, where the input
+-- templates keep their frame art; their coin icons are in ARTWORK / OVERLAY), our input box from
+-- the left piece's corner to the right one's. Without left and right pieces the box stays the
+-- game's. parts[box] = the fill.
+function Kit.InputBox(box)
+	if not IsFrame(box) or parts[box] then return end
+	local name = box.GetName and box:GetName()
+	local function Piece(key)
+		local piece = box[key] or box[key:lower()]
+		if not IsFrame(piece) and name then
+			piece = _G[name .. key]
+			if IsFrame(piece) and piece:GetParent() ~= box then piece = nil end
+		end
+		return IsFrame(piece) and piece or nil
+	end
+	local left, middle, right = Piece("Left"), Piece("Middle"), Piece("Right")
+	if not (left and right) then return end
+	Kit.Fade(left)
+	Kit.Fade(right)
+	if middle then
+		Kit.Fade(middle)
+	else
+		for _, region in ipairs({box:GetRegions()}) do
+			if region:IsObjectType("Texture") and region:GetDrawLayer() == "BACKGROUND" then region:SetAlpha(0) end
+		end
+	end
+	local fill = Sliced(box, "fill", "BACKGROUND", -8, "control")
+	fill:SetPoint("TOPLEFT", left, "TOPLEFT")
+	fill:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT")
+	Sliced(box, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
+	parts[box] = fill
+	return fill
 end
 
 

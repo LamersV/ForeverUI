@@ -122,12 +122,7 @@ local function FadeRegionsBut(frame, keep)
 	end
 end
 
--- An inset of the template (Bg, NineSlice) faded.
-local function FadeInset(inset)
-	if not IsFrame(inset) then return end
-	FadeRegions(inset)
-	Fade(inset.NineSlice)
-end
+local FadeInset = Kit.FadeInset -- an inset's art (Bg, NineSlice) out of sight
 
 -- Our dark page on owner around region, outset past its edges (fill under, soft rim).
 local function Page(owner, region, outset, sublevel)
@@ -150,27 +145,8 @@ local function IsPanelButton(frame)
 		and IsFrame(frame.Left) and IsFrame(frame.Middle) and IsFrame(frame.Right)
 end
 
--- An edit box with Left / Middle / Right art (by key or as $parentLeft...): the art faded, our
--- input box where it was. Without that art the box stays the game's.
-local function DressInput(box)
-	if not IsFrame(box) or parts[box] then return end
-	local name = box.GetName and box:GetName()
-	local function Piece(key)
-		local piece = box[key]
-		if not IsFrame(piece) and name then piece = _G[name .. key] end
-		return IsFrame(piece) and piece or nil
-	end
-	local left, middle, right = Piece("Left"), Piece("Middle"), Piece("Right")
-	if not (left and right) then return end
-	Fade(left)
-	Fade(middle)
-	Fade(right)
-	local fill = Sliced(box, "fill", "BACKGROUND", -8, "control")
-	fill:SetPoint("TOPLEFT", left, "TOPLEFT")
-	fill:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT")
-	Sliced(box, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	parts[box] = fill
-end
+-- An edit box with Left / Middle / Right art: our input box where it was (Kit.InputBox).
+local DressInput = Kit.InputBox
 
 -- The rim of a slot of ours in the colour the game gives the item's border (shown for a
 -- quality; greyed by the game on a read letter), else ours.

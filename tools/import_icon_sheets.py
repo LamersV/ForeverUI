@@ -113,6 +113,9 @@ QUESTS = folder("Media/Pins", ["quest_available", "quest_turnin", "quest_daily_a
 MERCHANT = folder("../Media/Tabs", ["merchant_buy", "merchant_buyback", "merchant_repair", "merchant_repair_one",
     "merchant_repair_guild", "merchant_junk"]) + [None] * 10
 
+# the auction house window's tabs (temp/prompts/icons/54-auction-icons.md)
+AUCTION = folder("../Media/Tabs", ["auction_buy", "auction_sell", "auction_auctions"]) + [None] * 13
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -132,6 +135,7 @@ SHEETS = [
     ("novos/class-icons-sheet.png", 4, 4, CLASSES),
     ("novos/bag-bar-icons-sheet.png", 4, 4, BAGS),
     ("novos/merchant-icons-sheet.png", 4, 4, MERCHANT),
+    ("novos/auction-icons-sheet.png", 4, 4, AUCTION),
     ("novos/quest-icons-sheet.png", 4, 4, QUESTS),
     ("novos/death-pins-sheet.png", 4, 4, DEATH),
 ]

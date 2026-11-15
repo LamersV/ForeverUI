@@ -79,6 +79,7 @@ Blizzard\Mail.lua
 Blizzard\Merchant.lua
 Blizzard\Trainer.lua
 Blizzard\Taxi.lua
+Blizzard\AuctionHouse.lua
 Blizzard\Calendar.lua
 Blizzard\DamageMeter.lua
 Blizzard\GroupFrames.lua

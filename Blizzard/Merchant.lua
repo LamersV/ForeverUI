@@ -113,28 +113,6 @@ local TOOL_ICONS = {
 }
 
 
---[[ Pieces ]]--
-
--- An inset of the template (Bg, NineSlice) faded.
-local function FadeInset(inset)
-	if not IsFrame(inset) then return end
-	FadeRegions(inset)
-	Fade(inset.NineSlice)
-end
-
--- A money box (ThinGoldEdgeTemplate): its edge faded, our dark box over its rect (its inset
--- faded); both shown and hidden with the game's frames.
-local function DressMoneyBox(inset, edge)
-	FadeInset(inset)
-	if not IsFrame(edge) or parts[edge] then return end
-	FadeRegions(edge)
-	local fill = Sliced(edge, "fill", "BACKGROUND", -8, "control")
-	fill:SetAllPoints(edge)
-	Sliced(edge, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	parts[edge] = fill
-end
-
-
 --[[ Items ]]--
 
 -- An item's row (MerchantItemN, MerchantBuyBackItem): the slot and name art faded, our row box
@@ -309,7 +287,7 @@ local function DressFrame()
 	local body = Kit.Body(window, TITLE_H)
 	Fade(window.NineSlice)
 	FadeRegions(window) -- Bg, TopTileStreaks, MerchantFramePortrait, BuybackBG, the bottom band
-	FadeInset(window.Inset)
+	Kit.FadeInset(window.Inset)
 	F.Call(Kit.Medallion, window)
 	Kit.Title(window)
 	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
@@ -358,8 +336,8 @@ local function Setup()
 	F.Call(DressPage, _G.MerchantNextPageButton, "right")
 	Kit.Font(_G.MerchantPageText, "Small", "textMuted")
 	for name, icon in pairs(TOOL_ICONS) do F.Call(DressTool, _G[name], icon) end
-	F.Call(DressMoneyBox, _G.MerchantMoneyInset, _G.MerchantMoneyBg)
-	F.Call(DressMoneyBox, _G.MerchantExtraCurrencyInset, _G.MerchantExtraCurrencyBg)
+	F.Call(Kit.MoneyBox, _G.MerchantMoneyInset, _G.MerchantMoneyBg)
+	F.Call(Kit.MoneyBox, _G.MerchantExtraCurrencyInset, _G.MerchantExtraCurrencyBg)
 	F.Call(Kit.Dropdown, window.FilterDropdown)
 	F.Call(AfterUpdate)
 	hooksecurefunc("MerchantFrame_Update", function() F.Call(AfterUpdate) end)

@@ -811,6 +811,11 @@ Pedido de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Merchant.l
 | TRN-03 | Treinador de ajudante (caçador) | Lista sem categorias, pontos de treino na caixa de baixo, custo em pontos em cada linha | ⬜ |
 | TAX-01 | Mapa de voo (arquivo novo `Blizzard/Taxi.lua`: reiniciar o jogo) | Fundo escuro com borda dourada, título e fechar do tema, borda discreta no mapa; asas da sua facção onde dá para voar, anel ciano onde você está, asa cinza onde não dá (vermelha com o mouse), asinha apagada nos pontos distantes de uma rota; anel dourado com o mouse; rotas em ciano; clicar voa | ⬜ |
 | SKN-01 | Peças comuns movidas para o Kit | Correio (abas laterais, medalhão), coleções, guilda, calendário, legado e profissões (filtros e listas suspensas) com a mesma cara de antes | ⬜ |
+| AH-01 | Casa de leilões (arquivo novo `Blizzard/AuctionHouse.lua` e ícones `Media/Tabs/auction_*`, provisórios até a folha de `temp/prompts/icons/54-auction-icons.md`: reiniciar o jogo) | Fundo escuro com borda dourada, retrato do leiloeiro no medalhão, título e fechar do tema; Comprar, Vender e Leilões como marcadores à direita (escolhido em ciano, nome na dica); dinheiro numa caixa escura | ⬜ |
+| AH-02 | Comprar | Busca, filtro, favoritos e Buscar nas nossas caixas; categorias como linhas (categoria em caixa elevada, subcategorias recuadas, escolhida em ciano); resultados em linhas com hover dourado e escolhida em ciano, cabeçalhos em caixas com a seta de ordenação nossa; clicar num item abre a compra: cabeçalho do item quadrado com a cor da qualidade, lances e arremate, quantidade e Máx nas nossas caixas | ⬜ |
+| AH-03 | Vender | Arrastar um item para o espaço: caixa do item quadrada; quantidade, preço (ouro, prata, cobre), duração e Publicar nas nossas caixas; caixa de arremate; lista de preços à direita nas nossas linhas | ⬜ |
+| AH-04 | Leilões | Abas Leilões e Lances no topo nas nossas caixas (escolhida em ciano); lista da esquerda e listas da direita nas nossas linhas; cancelar leilão, lance e arremate; a janela de confirmação de compra na nossa caixa | ⬜ |
+| SKN-02 | Caixa de entrada, caixa de dinheiro e abas laterais no Kit | Correio (nome, assunto, ouro/prata/cobre) e vendedor (dinheiro e moedas) com a mesma cara de antes | ⬜ |
 
 ## Comandos (antes → depois)
 
