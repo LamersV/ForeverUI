@@ -228,6 +228,8 @@ S:AddPage(Page("interface", F.L.PAGE_SCREEN, "INV_Misc_Gear_01", 60), function(P
 
 	P:Section(L.SECTION_QUEST_GLOW)
 	P:Check{sparkles .. "questMobs", L.OPT_QUEST_MOBS, tip = L.OPT_QUEST_MOBS_TIP, parent = module, apply = Beacon}
+	P:Choice{sparkles .. "questStyle", L.OPT_QUEST_STYLE, {{"icon", L.OPT_QUEST_STYLE_ICON}, {"beacon", L.OPT_QUEST_STYLE_BEACON}},
+		tip = L.OPT_QUEST_STYLE_TIP, parent = module, apply = Beacon}
 	P:Check{sparkles .. "questProgress", L.OPT_QUEST_PROGRESS, parent = module, apply = Beacon}
 	P:Check{sparkles .. "questBeam", L.OPT_QUEST_BEAM, parent = module, apply = Beacon}
 	local colors = {}

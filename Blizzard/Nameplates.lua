@@ -45,8 +45,18 @@
 	  * the target / focus border (healthBar.selectedBorder, PlayerLevelDiffFrame.selectedBorder)
 	    is only shown / hidden / tinted: alpha 0 holds. UpdateIsTarget / UpdateIsFocus are
 	    followed to tint our rims (isTarget / isFocus read, never written)
-	  * the level (Camelot: PlayerLevelDiffFrame, its box an atlas, its text coloured with a
-	    colour code by CompactUnitFrame_UpdatePlayerLevelDiff) keeps our font
+	  * the level (Camelot: PlayerLevelDiffFrame, anchored 5 px right of the bar, 3 above and 2
+	    below it, sized by ApplyFrameOptions; its box an atlas, its text centred on it and
+	    coloured with a colour code by CompactUnitFrame_UpdatePlayerLevelDiff, followed): our box
+	    is anchored to the bar itself (as tall as the bar's box, 2 px after it, the game's width),
+	    the game's text faded and shown in our own font string centred in our box (GetText /
+	    SetText: secret-safe). Our textures live on the level frame, so they hide with it
+	  * the auras (AurasFrame, NamePlateAurasMixin): its pool makes NameplateAuraItemTemplate
+	    frames (Icon masked, an unnamed OVERLAY ring atlas, Cooldown, CountFrame.Count) lazily;
+	    RefreshList is followed to dress the new ones in F.AuraLook (Blizzard/Auras.lua: box, rim,
+	    cropped icon; the ring faded) and each item's SetAura(aura) to tint the rim (a buff: soft
+	    gold; a debuff: its dispel type's colour when readable, else the plain debuff colour).
+	    The count gets the plate's slug font (a raster number font loses glyphs on scaled plates)
 	  * the cast bar (CastBarsContainer.castBar, a CastingBarMixin) sets its fill per state in
 	    UpdateBarFillTexture (followed) and its spark in ShowSpark / HideSpark (followed). Its
 	    state may be secret: then the fill is gold. The interrupt shield and the important /
@@ -80,6 +90,8 @@ local NAME_BONUS = 2 -- the name this much larger than the health texts
 local NAME_LIGHT = 0.55 -- the name's tint: its reaction colour this far toward white
 local TEXT_INSET = 4 -- our value text from the bar's left end (the game's percent: 4 from the right)
 local GLOW_SPREAD = 5
+local LEVEL_GAP = 2 -- between the bar's box and the level box
+local LEVEL_WIDTH = 22 -- the level box when the game's frame gives no width
 
 -- the unit frames' colours (UnitFrames/Elements.lua)
 local HOSTILE = {0.87, 0.27, 0.27}
@@ -98,6 +110,7 @@ local CAST_FX = {"Spark", "StandardGlow", "CraftGlow", "ChannelShadow", "EnergyG
 
 local Nameplates = {}
 local parts = setmetatable({}, {__mode = "k"}) -- a unit frame (or its health / cast bar) -> what we drew on it
+local auras = setmetatable({}, {__mode = "k"}) -- a plate aura item -> its rim
 
 
 --[[ Pieces ]]--
@@ -123,15 +136,29 @@ local function Readable(value)
 end
 
 -- our box (fill and rim) over region, outset past its edges; returns the rim
-local function Box(owner, region, outX, outY, bottom)
+local function Box(owner, region, outX, outY)
 	local Kit = F.SkinKit
 	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "control")
 	local rim = Kit.Sliced(owner, "rim", "OVERLAY", 7, "rimSoft")
 	for _, texture in ipairs({box, rim}) do
 		texture:SetPoint("TOPLEFT", region, "TOPLEFT", -outX, outY)
-		texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", outX, -(bottom or outY))
+		texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", outX, -outY)
 	end
 	return rim
+end
+
+-- our level box on the level frame, anchored to the bar: as tall as the bar's box, LEVEL_GAP after it
+local function LevelBox(level, healthBar)
+	local Kit = F.SkinKit
+	local box = Kit.Sliced(level, "fill", "BACKGROUND", -8, "control")
+	local rim = Kit.Sliced(level, "rim", "OVERLAY", 7, "rimSoft")
+	local x = OUT_X + LEVEL_GAP
+	for _, texture in ipairs({box, rim}) do
+		texture:SetPoint("TOPLEFT", healthBar, "TOPRIGHT", x, OUT_Y)
+		texture:SetPoint("BOTTOMLEFT", healthBar, "BOTTOMRIGHT", x, -OUT_Y)
+		texture:SetWidth(LEVEL_WIDTH)
+	end
+	return box, rim
 end
 
 -- text in the game's nameplate font (slug, outlined) at size (the text's own when none is
@@ -280,6 +307,55 @@ local function DressCast(bar)
 end
 
 
+--[[ Auras ]]--
+
+-- after item:SetAura(aura): the rim by the aura's kind
+local function PaintAura(item, aura)
+	local rim = auras[item]
+	if not rim or type(aura) ~= "table" then return end
+	local look = F.AuraLook
+	if Readable(aura.isHarmful) == false or Readable(aura.isHelpful) == true then
+		rim:SetVertexColor(T.RGBA("rimSoft"))
+		return
+	end
+	local name = Readable(aura.dispelName)
+	local r, g, b = look.TypeRGB(type(name) == "string" and name ~= "" and name or nil)
+	rim:SetVertexColor(r, g, b, look.DEBUFF_ALPHA)
+end
+
+local function DressAura(item, aurasFrame)
+	if auras[item] or not (Usable(item) and Usable(item.Icon)) then return end
+	local look = F.AuraLook
+	local _, rim = look.Box(item, item.Icon)
+	auras[item] = rim
+	item.Icon:SetTexCoord(look.CROP, 1 - look.CROP, look.CROP, 1 - look.CROP)
+	for _, region in ipairs({item:GetRegions()}) do
+		if region ~= item.Icon and region:GetObjectType() == "Texture" and region:GetDrawLayer() == "OVERLAY" then
+			region:SetAlpha(0) -- the game's round ring
+		end
+	end
+	local countFrame = item.CountFrame
+	if Usable(countFrame) then Font(countFrame.Count) end
+	-- a first rim by its list (SetAura ran before we dressed it); SetAura sets it from now on
+	if item:GetParent() == aurasFrame.BuffListFrame then
+		rim:SetVertexColor(T.RGBA("rimSoft"))
+	else
+		local r, g, b = look.TypeRGB(nil)
+		rim:SetVertexColor(r, g, b, look.DEBUFF_ALPHA)
+	end
+	if type(item.SetAura) == "function" then hooksecurefunc(item, "SetAura", PaintAura) end
+end
+
+-- after aurasFrame:RefreshList(listFrame, auraList): the pool's new items
+local function DressAuras(aurasFrame)
+	local pool = aurasFrame.auraItemFramePool
+	if not (F.AuraLook and type(pool) == "table" and type(pool.EnumerateActive) == "function") then return end
+	for item in pool:EnumerateActive() do
+		if not auras[item] then DressAura(item, aurasFrame) end
+	end
+end
+
+
 --[[ A plate's unit frame ]]--
 
 -- the rims: threat first; else white on the target, gold on the focus, soft gold; the halo on the target
@@ -334,6 +410,16 @@ local function RecolorName(frame)
 		c[3] + (1 - c[3]) * NAME_LIGHT)
 end
 
+-- after CompactUnitFrame_UpdatePlayerLevelDiff(frame): the level in our box
+local function MirrorLevel(frame)
+	local refs = parts[frame]
+	if not (refs and refs.levelText) then return end
+	local source = frame.PlayerLevelDiffFrame.playerLevelDiffText
+	if not Usable(source) then return end
+	refs.levelText:SetText(source:GetText()) -- a colour code and the level; may be secret
+	refs.levelText:SetShown(source:IsShown())
+end
+
 -- after healthBar:UpdateTextStringWithValues(): the value at the bar's left end
 local function MirrorValue(healthBar)
 	local refs = parts[healthBar]
@@ -371,10 +457,16 @@ local function Paint(frame)
 
 	local levelSize = Option("levelFontHeight")
 	local level = frame.PlayerLevelDiffFrame
-	if Usable(level) then
+	if Usable(level) and refs.levelText then
 		Fade(level.playerLevelDiffIcon)
 		Fade(level.selectedBorder)
-		Font(level.playerLevelDiffText, levelSize)
+		Fade(level.playerLevelDiffText)
+		Font(refs.levelText, levelSize)
+		local width = Readable(level:GetWidth())
+		width = type(width) == "number" and width > 0 and width or LEVEL_WIDTH
+		refs.levelBox:SetWidth(width)
+		refs.levelRim:SetWidth(width)
+		MirrorLevel(frame)
 	end
 	if Usable(frame.LevelFrame) then Font(frame.LevelFrame.LevelText, levelSize) end
 
@@ -396,9 +488,15 @@ local function Dress(frame)
 	value:SetWordWrap(false)
 	value:Hide()
 	refs.value = value
-	-- the level box: the game's frame starts 5 px right of the bar, 3 above, 2 below
 	local level = frame.PlayerLevelDiffFrame
-	if Usable(level) then refs.levelRim = Box(level, level, 0, 0, 1) end
+	if Usable(level) then
+		refs.levelBox, refs.levelRim = LevelBox(level, healthBar)
+		local levelText = level:CreateFontString(nil, "OVERLAY", nil, 7)
+		levelText:SetFontObject(T.font.Body) -- a font from the start; Paint gives the plate's
+		levelText:SetPoint("CENTER", refs.levelRim, "CENTER", 0, 0)
+		levelText:SetWordWrap(false)
+		refs.levelText = levelText
+	end
 	parts[frame] = refs
 	parts[healthBar] = refs
 
@@ -418,6 +516,11 @@ local function Dress(frame)
 	if type(frame.UpdateIsFocus) == "function" then hooksecurefunc(frame, "UpdateIsFocus", PaintState) end
 	if type(healthBar.UpdateTextStringWithValues) == "function" then
 		hooksecurefunc(healthBar, "UpdateTextStringWithValues", MirrorValue)
+	end
+	local aurasFrame = frame.AurasFrame
+	if Usable(aurasFrame) and type(aurasFrame.RefreshList) == "function" then
+		hooksecurefunc(aurasFrame, "RefreshList", DressAuras)
+		DressAuras(aurasFrame)
 	end
 end
 
@@ -470,6 +573,9 @@ local function Hook()
 	end
 	if type(_G.CompactUnitFrame_UpdateName) == "function" then
 		hooksecurefunc("CompactUnitFrame_UpdateName", RecolorName)
+	end
+	if type(_G.CompactUnitFrame_UpdatePlayerLevelDiff) == "function" then
+		hooksecurefunc("CompactUnitFrame_UpdatePlayerLevelDiff", MirrorLevel)
 	end
 	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
 	local events = CreateFrame("Frame")

@@ -8,10 +8,16 @@
 	Objects a quest needs get the object glow instead (Glow\Glow.lua), which reads them with
 	QuestGlow.Read below.
 
-	The beacon: an aura on the body with a turning star, the quest mark above the name with
-	the progress beside it, and a beam of light rising from the mark, seen from afar.
-	All motion is done by animation groups inside the game engine (no Lua runs per frame);
-	they stop by themselves when the nameplate leaves the screen.
+	Two looks (settings.questStyle):
+	  * "icon" (the default): our quest icon (Map/Media/Pins/quest_progress) just right of the
+	    plate's level box, the progress small beside it. It is anchored to the plate base (the
+	    unit frame fills it, SetAllPoints), at the health bar's height read from
+	    NamePlateSetupOptions (the cast bars' height, the spacing, the bar's height, the inset):
+	    the unit frames are pooled and change plates, the plate base does not
+	  * "beacon": an aura on the body with a turning star, the quest mark above the name with
+	    the progress beside it, and a beam of light rising from the mark, seen from afar.
+	    All motion is done by animation groups inside the game engine (no Lua runs per frame);
+	    they stop by themselves when the nameplate leaves the screen.
 --]]
 
 local _, F = ...
@@ -25,6 +31,11 @@ local MARK_ATLAS, MARK_FILE = "QuestNormal", "Interface\\GossipFrame\\AvailableQ
 local BODY = -46 -- the creature's body, below its nameplate
 local TAPPED = 0.35 -- alpha of a creature someone else tagged
 local RESCAN_DELAY = 0.4 -- quest updates come in bursts
+local BADGE_ICON = F.media .. "Map\\Media\\Pins\\quest_progress"
+local BADGE_SIZE = 16
+local BADGE_GAP = 3 -- from the plate's right end (the level box's, or the bar's)
+local BADGE_TEXT = 10
+local PLATE_FONT = "SystemFont_NamePlate_Outlined" -- slug: sharp on scaled plates
 
 QuestGlow.COLORS = {
 	{"gold", 1, 0.78, 0.2},
@@ -323,9 +334,76 @@ local function Acquire()
 	return beacon
 end
 
-local function Release(beacon)
-	Detach(beacon)
-	pool[#pool + 1] = beacon
+
+--[[ The icon ]]--
+
+local function CreateBadge()
+	local badge = CreateFrame("Frame")
+	badge:SetSize(BADGE_SIZE, BADGE_SIZE)
+	badge:Hide()
+	badge.isBadge = true
+	local icon = badge:CreateTexture(nil, "OVERLAY")
+	icon:SetAllPoints()
+	icon:SetTexture(BADGE_ICON)
+	local text = badge:CreateFontString(nil, "OVERLAY")
+	if pcall(text.SetFontObject, text, PLATE_FONT) then
+		text:SetTextHeight(BADGE_TEXT)
+		if text.SetFontHeight then text:SetFontHeight(text:GetLineHeight()) end
+	else
+		text:SetFontObject("NumberFontNormal")
+	end
+	text:SetTextColor(1, 1, 1)
+	text:SetShadowColor(0, 0, 0, 1)
+	text:SetShadowOffset(1, -1)
+	text:SetPoint("LEFT", icon, "RIGHT", 1, 0)
+	badge.text = text
+	return badge
+end
+
+local function Number(options, key)
+	local value = options[key]
+	return type(value) == "number" and not Secret(value) and value or nil
+end
+
+-- right of the plate's level box (or bar), at the health bar's height
+local function PlaceBadge(badge, plate)
+	badge:ClearAllPoints()
+	local options = _G.NamePlateSetupOptions
+	if type(options) == "table" then
+		local inset, cast, icon = Number(options, "insetWidth"), Number(options, "castBarHeight"), Number(options, "castIconHeight")
+		local spacing, bar = Number(options, "castBarToHealthBarSpacing"), Number(options, "healthBarHeight")
+		if inset and cast and spacing and bar then
+			if not options.spellNameInsideCastBar then cast = cast + (icon or 0) end
+			badge:SetPoint("LEFT", plate, "BOTTOMRIGHT", BADGE_GAP - inset, cast + spacing + bar / 2)
+			return
+		end
+	end
+	badge:SetPoint("LEFT", plate, "RIGHT", BADGE_GAP, 0)
+end
+
+local badges = {}
+
+local function AcquireBadge()
+	local badge = table.remove(badges) or CreateBadge()
+	badge.text:SetShown(settings.questProgress and true or false)
+	return badge
+end
+
+local function Release(object)
+	if object.isBadge then
+		object:Hide()
+		object:ClearAllPoints()
+		object:SetParent(nil)
+		object.plate = nil
+		badges[#badges + 1] = object
+		return
+	end
+	Detach(object)
+	pool[#pool + 1] = object
+end
+
+local function IconStyle()
+	return settings.questStyle ~= "beacon"
 end
 
 
@@ -376,16 +454,25 @@ local function Update(unit)
 	local needed, progress = Needed(unit)
 	local plate = needed and C_NamePlate and Ask(C_NamePlate.GetNamePlateForUnit, unit)
 	if not plate then return Unlight(unit) end
+	local icon = IconStyle()
 	local beacon = lit[unit]
-	if beacon and beacon.plate ~= plate then
+	if beacon and (beacon.plate ~= plate or (beacon.isBadge or false) ~= icon) then
 		Unlight(unit)
 		beacon = nil
 	end
 	if not beacon then
-		beacon = Acquire()
+		if icon then
+			beacon = AcquireBadge()
+			beacon:SetParent(plate)
+			beacon.plate = plate
+			beacon:Show()
+		else
+			beacon = Acquire()
+			Attach(beacon, plate)
+		end
 		lit[unit] = beacon
-		Attach(beacon, plate)
 	end
+	if icon then PlaceBadge(beacon, plate) end
 	SetProgress(beacon, progress)
 	beacon:SetAlpha(Tapped(unit) and TAPPED or 1)
 end
@@ -426,13 +513,27 @@ end
 
 --[[ Module ]]--
 
+local lastStyle
+
 function QuestGlow:Refresh()
 	enabled = ns:IsModuleActive("sparkles")
 	for _, beacon in pairs(lit) do
-		Style(beacon)
+		if beacon.isBadge then
+			beacon.text:SetShown(settings.questProgress and true or false)
+		else
+			Style(beacon)
+		end
 	end
 	-- the look alone (sliders, colors) needs no new reading of the creatures; turning the
-	-- beacon on finds the signature cleared and reads them
+	-- beacon on finds the signature cleared and reads them; another style: all again
+	local style = IconStyle()
+	if lastStyle ~= nil and style ~= lastStyle then
+		for unit in pairs(lit) do Unlight(unit) end
+		lastStyle = style
+		Rescan(true)
+		return
+	end
+	lastStyle = style
 	Rescan(false)
 end
 
@@ -461,6 +562,7 @@ end
 
 function QuestGlow:OnInitialize()
 	settings = ns.db.sparkles
+	if settings.questStyle == nil then settings.questStyle = "icon" end -- (older saved data)
 end
 
 function QuestGlow:OnLogin()
