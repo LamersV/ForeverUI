@@ -32,6 +32,11 @@
 | M-10 | Corrigido: as barras seguem `Show`/`Hide` de cada barra e da faixa de descanso, mais `UPDATE_EXHAUSTION` e `PLAYER_UPDATE_RESTING`; o gradiente só é repintado quando a cor muda; checagem de segurança a cada 3 s | `7f89b20` |
 | M-05 | Corrigido: fusão e empurrão por grade de células do tamanho de um pin (só as 9 vizinhas); validado por simulação, sem perda de itens nem pares do mesmo tipo a menos de um pin | `c37cdfc` |
 | M-06 | Em parte: a tentativa de apontar os dados de missão para o mesmo mapa vai até 2 vezes em 15 s e depois descansa (`a09606c`). O redesenho a cada frame do zoom fica, por decisão (`fc1e6d0` tirou o limite para as áreas acompanharem o deslize; o desenho é nativo). O hover no registro de missões também fica, porque as chamadas se juntam numa por frame | `a09606c` |
+| M-19 | Corrigido: `Blizzard\Window.lua` logo depois de `Blizzard\Core.lua` | `421a0e9` |
+| M-20 | Em parte: `Kit.Slice`, `Kit.Hold`, `Kit.FadePool` e `Kit.PointChevron` no lugar das cópias locais das skins (`421a0e9`); `Kit.ButtonBox`, `Kit.PanelButton` e `Kit.PageButton` (`776b4ae`); `Kit.SearchBox` (`aeaa572`); as cópias de `Readable` viraram `F.Readable` (`8678d60`). Faltam: o medalhão, a aba lateral grande, a caixa e o preenchimento de barra, o visual da barra de lançamento e o texto nítido | vários |
+| M-21 | Em parte: cores de lançamento (`T.castColor`) e de reação (`T.reaction`) no tema, as mesmas em todas as barras e placas | `2e54bf8` |
+| M-22 | Corrigido: uma fila de combate só (`F:RunOutOfCombat` conta o combate a partir de `PLAYER_REGEN_DISABLED`); `UF.Protected`, `Kit.OutOfCombat` e as filas da guilda passam por ela | `f9cc087` |
+| M-23 | Em parte: os invólucros mortos do Groups saíram | `595e954` |
 | M-12 | Corrigido: só `CURSOR_CHANGED` (tipos `Item`, `Merchant` e `GuildBank`, como o jogo), listas de regiões resolvidas uma vez, reencadeamento dos espaços depois de um layout feito com eles escondidos, e a dica usa as contagens do último evento e lê itens novos no máximo 1 vez por segundo | `15a46e7` |
 
 Nenhuma das correções foi testada no jogo.
