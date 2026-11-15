@@ -33,6 +33,10 @@
 	    QuestScrollFrame.headerFramePool, set up in QuestLogQuests_Update; the title colour is
 	    set by ListHeaderMixin on enter/leave; the +/- is CollapseButton.Icon (atlas per state)
 	  * quest log toggle (map.SidePanelToggle, 32 x 32 at the view's BOTTOMRIGHT -2, +1)
+	  * the log's side tabs (QuestMapFrame.TabButtons: QuestsTab, EventsTab, MapLegendTab,
+	    LargeSideTabButtonTemplate, 55 high, 3 apart): QuestsTab TOPLEFT at the log's TOPRIGHT
+	    +3, -28 (Camelot), so at the window's right edge, 53 down; SetChecked (SetDisplayMode)
+	    swaps the icon's atlas and shows SelectedTexture. Events / map legend may be hidden
 
 	What is drawn (textures and frames of ours; every game texture named here goes to alpha 0,
 	or vertex alpha 0 where the game animates its alpha, and keeps its place):
@@ -54,6 +58,8 @@
 	    heading font, our + and -), brighter under the mouse
 	  * quest log toggle: a rail button (same size and margin as the rail), chevron
 	    pointing where the log goes, a tooltip
+	  * the log's side tabs: bookmarks on our body's right edge (Blizzard/Window.lua's
+	    Kit.SideTabBox, as the character window's), our copy of the icon; the art goes
 
 	Moved (all non-protected children of WorldMapFrame / QuestMapFrame, nothing in them is
 	protected or anchored by protected frames; checked again before each move in combat):
@@ -79,8 +85,8 @@
 	Hooks: hooksecurefunc on the map's SynchronizeDisplayState and the border's SetBorder
 	(the documented secure way: it replaces those methods on the game's frames with secure
 	wrappers, the game's code running first and untainted), on the globals
-	NavBar_CheckLength and QuestLogQuests_Update; HookScript (OnShow, OnEnter/OnLeave, mouse
-	down/up, edit focus) on the map, the help button and the dressed buttons. Beyond those
+	NavBar_CheckLength and QuestLogQuests_Update, and each log side tab's SetChecked;
+	HookScript (OnShow, OnEnter/OnLeave, mouse down/up, edit focus) on the map, the help button and the dressed buttons. Beyond those
 	wrappers nothing is written on the game's frames: our state lives in our own weak table
 	(parts); no SetScript. Fonts: SetFont/SetFontObject on the game's font strings,
 	Set*FontObject on the quest headers (looks only).
@@ -723,6 +729,41 @@ local function OnQuestsUpdate()
 	if QuestScrollFrame then RepaintSearch(QuestScrollFrame.SearchBox) end
 end
 
+-- The log's side tabs (QuestsTab, EventsTab, MapLegendTab: LargeSideTabButtonTemplate, as the
+-- character window's) as bookmarks on our body's right edge (Blizzard/Window.lua's
+-- Kit.SideTabBox): the first tab's left is the map's right edge (QuestMapFrame at TOPRIGHT -3,
+-- the tab at its TOPRIGHT +3, -28), so the bookmark starts there. SetChecked (by SetDisplayMode)
+-- swaps the icon's atlas and shows SelectedTexture: our copy and colour follow it.
+local QUEST_TAB_EDGE = 0
+
+local function PaintQuestTab(tab)
+	local Kit = F.SkinKit
+	local box = parts[tab]
+	if not (Kit and box) then return end
+	Kit.CopyIcon(box.icon, tab.Icon)
+	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
+end
+
+local function OnQuestTabChecked(tab)
+	F.Call(PaintQuestTab, tab)
+end
+
+local function DressQuestTab(tab)
+	local Kit = F.SkinKit
+	if not (Kit and IsFrame(tab) and IsFrame(tab.Icon)) or parts[tab] then return end
+	FadeArt(tab) -- (Background, Icon, SelectedTexture, HighlightTexture; before ours exist)
+	Fade(tab.TabGlow, true) -- (its alpha is animated)
+	parts[tab] = Kit.SideTabBox(tab, QUEST_TAB_EDGE, true)
+	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", OnQuestTabChecked) end
+	PaintQuestTab(tab)
+end
+
+local function DressQuestTabs(log)
+	local tabs = log.TabButtons
+	if type(tabs) ~= "table" then tabs = {log.QuestsTab, log.EventsTab, log.MapLegendTab} end
+	for _, tab in pairs(tabs) do F.Call(DressQuestTab, tab) end
+end
+
 local deco -- ours, on the quest log
 local function DressQuestLog()
 	local list = QuestScrollFrame
@@ -754,6 +795,7 @@ local function DressQuestLog()
 	DressCog(list.SettingsDropdown)
 	MoveRow(list)
 	DressHeaders()
+	DressQuestTabs(QuestMapFrame)
 	return true
 end
 

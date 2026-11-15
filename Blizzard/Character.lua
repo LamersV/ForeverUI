@@ -5,8 +5,9 @@
 	bottom, so the model's square background sits inside our rim; anchored to the window, it
 	follows UpdateSize in both states), thin gold rim, the title centred over the whole window, a
 	line under it and one between the two panes, our close button; the side tabs as one column
-	of separate square boxes (Kit.TabBox, a small clear gap between two) just past our body (the
-	selected one in cyan, a copy of their icons cropped evenly), the paper doll's sidebar tabs as
+	of bookmarks on our body's right edge (Kit.SideTabBox: rounded outside, our body's rim their
+	inner side; the selected one in cyan, brighter and 2 further out; a copy of their icons
+	cropped evenly), the paper doll's sidebar tabs as
 	one row of separate boxes, the item slots as our boxes with the rim in the
 	item's quality colour, the stats' section headers in our heading look and their rows in quiet stripes, the
 	list headers (+/-) like ours, the reputation and skill bars as our bars (dark rounded box,
@@ -97,11 +98,10 @@ local PANE_TOP = 20 -- the panes start 20 down (LeftPaneHost at TOPLEFT 0, -20)
 -- (CharacterModelScene, to LeftPaneHost's left, right and bottom) then sits inside our rim
 local EDGE = T.space.xs
 local TITLE_SIDE = 28 -- the title's text kept clear of the close box, the same on both sides
--- the side tabs (55 high, 2 apart: UpdateTabLayout) in boxes of SIDE_TAB_BOX, SIDE_TAB_GAP past
--- our body's right edge and centred on the tab's height; the paper doll's sidebar tabs (42 x 42,
--- edge to edge) in boxes of Kit.TAB_SIZE centred on each (their icons: 36 x 33, or 42 x 42 with
--- the art's own margin, under our rim)
-local SIDE_TAB_BOX, SIDE_TAB_GAP = 46, 3
+-- the side tabs (55 high, 2 apart: UpdateTabLayout) as bookmarks on our body's right edge
+-- (Kit.SideTabBox); the paper doll's sidebar tabs (42 x 42, edge to edge) in boxes of
+-- Kit.TAB_SIZE centred on each (their icons: 36 x 33, or 42 x 42 with the art's own margin,
+-- under our rim)
 local PAGE_BUTTON = 24
 local BAR_H = 19 -- our box around a bar's 15-high fill
 local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
@@ -210,9 +210,8 @@ end
 
 -- Each tab's icon is the game's 50 x 50 Icon, 4 left of the tab's centre (Camelot), its size and
 -- texture coordinates set again by every SetChecked, moved 1 on a press: our own copy instead,
--- in our tab box (Kit.TabBox): one column of squares a little smaller than the game's pitch (a
--- tab's height plus the 2 UpdateTabLayout puts between two), so two keep a small clear gap, just
--- past our body's right edge.
+-- in our bookmark (Kit.SideTabBox): from our body's right edge out, centred on the tab's 55, so
+-- the column keeps the game's pitch (equal bookmarks, equal gaps).
 local function SyncModeTabIcon(tab)
 	local box = parts[tab]
 	local ours = box and box.icon
@@ -241,7 +240,7 @@ local function DressModeTab(tab)
 	Fade(tab.HighlightTexture)
 	Fade(icon)
 	-- (the tab starts at the window's right edge, our body EDGE past it)
-	parts[tab] = Kit.TabBox(tab, SIDE_TAB_BOX, "LEFT", EDGE + SIDE_TAB_GAP, 0, true)
+	parts[tab] = Kit.SideTabBox(tab, EDGE, true)
 	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", PaintModeTab) end
 	PaintModeTab(tab)
 end

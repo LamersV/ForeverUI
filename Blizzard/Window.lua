@@ -210,40 +210,86 @@ function Kit.IconBox(owner, region)
 	return rim
 end
 
---[[ Tabs: a row or column of separate boxes ]]--
+--[[ Tabs: a row or column of separate boxes, or a column of bookmarks on a window's side ]]--
 
 Kit.TAB_SIZE = 40 -- a tab's box (a square), unless the caller gives one
 Kit.TAB_INSET = 3 -- our copy of a tab's icon inside its box (the rim's 1.5 and a little air)
+-- a side tab's bookmark: its width out from the window's edge (at most: never past the tab's
+-- click area) and its height (centred on the tab's)
+Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT = 42, 50
+-- the selected bookmark: TAB_GROW further out, and TAB_TUCK in over the window's rim (1.5)
+local TAB_GROW, TAB_TUCK = 2, 2
+-- the right part of the box art (32 px, 8 px slice margins): its outer corners rounded, no rim
+-- on its inner side (the window's rim is that side)
+local OUTER_LEFT = 0.25
+
+-- our fill, rim (over the tab's content, OVERLAY: a game icon left in the tab cannot hide it)
+-- and the gold rim on hover (HIGHLIGHT), the rim and hover on the fill; outer: the right part
+local function TabTextures(tab, outer)
+	local fill = Sliced(tab, "fill", "BACKGROUND", -8, "control")
+	local rim = Sliced(tab, "rim", "OVERLAY", 6, "rimSoft")
+	local hover = Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong")
+	rim:SetAllPoints(fill)
+	hover:SetAllPoints(fill)
+	if outer then
+		for _, texture in ipairs({fill, rim, hover}) do texture:SetTexCoord(OUTER_LEFT, 1, 0, 1) end
+	end
+	return {fill = fill, rim = rim}
+end
+
+local function TabIcon(tab, box, size)
+	local icon = tab:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(size - 2 * Kit.TAB_INSET, size - 2 * Kit.TAB_INSET)
+	box.icon = icon
+	return icon
+end
 
 -- A tab's box (the tab itself stays the game's: its click area, size and place): our fill, rim
--- (soft gold, Kit.PaintTabBox: cyan when selected) and a gold rim on hover (HIGHLIGHT), a square
--- of size (default TAB_SIZE) at point (default CENTER: centred on the tab's click area) of the
--- tab, x, y from it. Smaller than the game's pitch, so two neighbours keep a small clear gap.
--- The rim is drawn over the box's content (OVERLAY), so a game icon left in the tab cannot hide
--- it. withIcon: our own icon in it, TAB_INSET in (filled by Kit.CopyIcon). Returns {fill, rim, icon}.
+-- (soft gold, Kit.PaintTabBox: cyan when selected) and a gold rim on hover, a square of size
+-- (default TAB_SIZE) at point (default CENTER: centred on the tab's click area) of the tab, x, y
+-- from it. Smaller than the game's pitch, so two neighbours keep a small clear gap. withIcon:
+-- our own icon in it, TAB_INSET in (filled by Kit.CopyIcon). Returns {fill, rim, icon}.
 function Kit.TabBox(tab, size, point, x, y, withIcon)
 	size = size or Kit.TAB_SIZE
 	point = point or "CENTER"
-	local fill = Sliced(tab, "fill", "BACKGROUND", -8, "control")
-	fill:SetSize(size, size)
-	fill:SetPoint(point, tab, point, x or 0, y or 0)
-	local rim = Sliced(tab, "rim", "OVERLAY", 6, "rimSoft")
-	rim:SetAllPoints(fill)
-	Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	local box = {fill = fill, rim = rim}
+	local box = TabTextures(tab)
+	box.fill:SetSize(size, size)
+	box.fill:SetPoint(point, tab, point, x or 0, y or 0)
+	if withIcon then TabIcon(tab, box, size):SetPoint("CENTER", box.fill) end
+	return box
+end
+
+-- A side tab (hanging right of a window) as a bookmark on the window: a box from the window's
+-- edge (edge: its x from the tab's left) out, Kit.SIDE_TAB_WIDTH wide (less when the tab's click
+-- area ends sooner) and Kit.SIDE_TAB_HEIGHT high, centred on the tab's height (all tabs of a
+-- column the same size, the game's pitch between them); rounded on its outer side only, its
+-- inner side the window's rim. Kit.PaintTabBox: the selected one cyan, brighter, TAB_GROW
+-- further out and over the window's rim. withIcon: our icon centred on the box at rest, the
+-- same inset. Returns {fill, rim, icon, side}.
+function Kit.SideTabBox(tab, edge, withIcon)
+	local width = Kit.SIDE_TAB_WIDTH
+	local room = tab:GetWidth() - edge
+	if room >= Kit.TAB_SIZE and room < width then width = room end
+	local height = Kit.SIDE_TAB_HEIGHT
+	local box = TabTextures(tab, true)
+	box.side = {tab = tab, edge = edge, width = width, height = height}
 	if withIcon then
-		local icon = tab:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(size - 2 * Kit.TAB_INSET, size - 2 * Kit.TAB_INSET)
-		icon:SetPoint("CENTER", fill)
-		box.icon = icon
+		TabIcon(tab, box, math.min(width, height)):SetPoint("CENTER", tab, "LEFT", edge + width / 2, 0)
 	end
+	Kit.PaintTabBox(box, false)
 	return box
 end
 
 function Kit.PaintTabBox(box, selected)
-	if type(box) == "table" and box.rim then
-		box.rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
-	end
+	if not (type(box) == "table" and box.rim) then return end
+	box.rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
+	local side = box.side
+	if not side then return end
+	local tuck, grow = selected and TAB_TUCK or 0, selected and TAB_GROW or 0
+	box.fill:ClearAllPoints()
+	box.fill:SetPoint("LEFT", side.tab, "LEFT", side.edge - tuck, 0)
+	box.fill:SetSize(side.width + tuck + grow, side.height)
+	box.fill:SetVertexColor(T.RGBA(selected and "raised" or "window"))
 end
 
 -- texture's coordinates cropped evenly by Kit.CROP of what they show now
