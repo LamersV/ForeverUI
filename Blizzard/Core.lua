@@ -65,6 +65,7 @@ Skins.defaults = {
 	mail = true, -- the mailbox window (inbox, send, open mail) in our look (Blizzard/Mail.lua)
 	merchant = true, -- the vendor window (buy, buy back, repair) in our look (Blizzard/Merchant.lua)
 	trainer = true, -- the class, profession and pet trainers' window in our look (Blizzard/Trainer.lua)
+	taxi = true, -- the flight master's map with our wings (Blizzard/Taxi.lua)
 	calendar = true, -- the calendar window in our look (Blizzard/Calendar.lua)
 	damagemeter = true, -- the game's damage meter in our look (Blizzard/DamageMeter.lua)
 	damageMeterAlpha = 0.6, -- its background's and rim's opacity (live)
@@ -165,6 +166,9 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.trainer then
 			P:Check{"trainer", L.OPT_SKIN_TRAINER, tip = L.OPT_SKIN_TRAINER_TIP, reload = true}
+		end
+		if Skins.modules.taxi then
+			P:Check{"taxi", L.OPT_SKIN_TAXI, tip = L.OPT_SKIN_TAXI_TIP, reload = true}
 		end
 		if Skins.modules.calendar then
 			P:Check{"calendar", L.OPT_SKIN_CALENDAR, tip = L.OPT_SKIN_CALENDAR_TIP, reload = true}

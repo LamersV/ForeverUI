@@ -809,6 +809,7 @@ Pedido de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Merchant.l
 | TRN-01 | Treinador de classe | Fundo escuro, retrato no medalhão, lista num cartão escuro com a nossa barra de rolagem; cada habilidade numa caixa com o ícone na nossa caixa, nome claro, requisitos discretos (vermelho quando falta), preço; escolhida em ciano; o que ainda não pode aprender mais escuro; botão Treinar e filtro nas nossas caixas; dinheiro numa caixa escura | ⬜ |
 | TRN-02 | Treinador de profissão | Barra de perícia arredondada em ciano com o texto por cima; categorias com cabeçalho do tema, régua e +/−; recolher e abrir categoria; a linha da próxima patente (quando aparece) num cartão próprio acima da lista; aprender uma profissão nova (pede confirmação) | ⬜ |
 | TRN-03 | Treinador de ajudante (caçador) | Lista sem categorias, pontos de treino na caixa de baixo, custo em pontos em cada linha | ⬜ |
+| TAX-01 | Mapa de voo (arquivo novo `Blizzard/Taxi.lua`: reiniciar o jogo) | Fundo escuro com borda dourada, título e fechar do tema, borda discreta no mapa; asas da sua facção onde dá para voar, anel ciano onde você está, asa cinza onde não dá (vermelha com o mouse), asinha apagada nos pontos distantes de uma rota; anel dourado com o mouse; rotas em ciano; clicar voa | ⬜ |
 | SKN-01 | Peças comuns movidas para o Kit | Correio (abas laterais, medalhão), coleções, guilda, calendário, legado e profissões (filtros e listas suspensas) com a mesma cara de antes | ⬜ |
 
 ## Comandos (antes → depois)
