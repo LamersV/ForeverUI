@@ -12,6 +12,8 @@
 	UI.ScrollArea(parent)          free content that scrolls: returns the area and its
 	                               content frame (set the content's height to what it holds)
 
+	UI.SkinScrollBar(bar)          the theme's look on a MinimalScrollBar (both above use it)
+
 	Rows light up gold under the mouse, as every clickable row of the interface does.
 --]]
 
@@ -21,6 +23,77 @@ local Skin = T.Skin
 local UI = F.UI
 
 local BAR_GAP = 6
+local THUMB_WIDTH = 4
+
+
+--[[ Scroll bar ]]--
+
+-- The game's thin scroll bar (MinimalScrollBar: its scrolling, dragging and steppers) with
+-- our look: its art goes (alpha 0 survives the atlases it swaps on hover) and a neutral
+-- track, thumb and chevrons are drawn on top.
+
+local function HideArt(frame)
+	if not frame then return end
+	for _, region in ipairs({frame:GetRegions()}) do
+		if region:IsObjectType("Texture") then region:SetAlpha(0) end
+	end
+end
+
+local function PaintThumb(thumb)
+	local color = thumb.fuiDragging and "accent" or (thumb.fuiHover and "textMuted" or "edgeHover")
+	thumb.fuiTexture:SetColorTexture(T.RGBA(color))
+end
+
+local function PaintStepper(stepper)
+	local color = not stepper:IsEnabled() and "textDisabled" or (stepper.fuiHover and "text" or "textMuted")
+	stepper.fuiIcon:SetVertexColor(T.RGBA(color))
+end
+
+local function SkinStepper(stepper, up)
+	if not stepper then return end
+	HideArt(stepper)
+	local icon = Skin.Icon(stepper, "chevron", 10, "textMuted", "OVERLAY")
+	icon:SetPoint("CENTER")
+	if up then icon:SetTexCoord(0, 1, 1, 0) end -- (the chevron points down; flipped, it points up)
+	stepper.fuiIcon = icon
+	stepper:HookScript("OnEnter", function(self) self.fuiHover = true; PaintStepper(self) end)
+	stepper:HookScript("OnLeave", function(self) self.fuiHover = false; PaintStepper(self) end)
+	stepper:HookScript("OnEnable", PaintStepper)
+	stepper:HookScript("OnDisable", PaintStepper)
+	PaintStepper(stepper)
+end
+
+function UI.SkinScrollBar(bar)
+	if not bar or bar.fuiSkinned then return bar end
+	bar.fuiSkinned = true
+	local track = bar.GetTrack and bar:GetTrack() or bar.Track
+	local thumb = bar.GetThumb and bar:GetThumb() or (track and track.Thumb)
+	HideArt(bar)
+	HideArt(track)
+	if track then
+		local line = track:CreateTexture(nil, "BACKGROUND", nil, 1)
+		line:SetColorTexture(T.RGBA("line"))
+		line:SetPoint("TOP")
+		line:SetPoint("BOTTOM")
+		line:SetWidth(2)
+	end
+	if thumb then
+		HideArt(thumb)
+		local texture = thumb:CreateTexture(nil, "OVERLAY")
+		texture:SetPoint("TOP")
+		texture:SetPoint("BOTTOM")
+		texture:SetWidth(THUMB_WIDTH)
+		thumb.fuiTexture = texture
+		thumb:HookScript("OnEnter", function(self) self.fuiHover = true; PaintThumb(self) end)
+		thumb:HookScript("OnLeave", function(self) self.fuiHover = false; PaintThumb(self) end)
+		thumb:HookScript("OnMouseDown", function(self) self.fuiDragging = true; PaintThumb(self) end)
+		thumb:HookScript("OnMouseUp", function(self) self.fuiDragging = false; PaintThumb(self) end)
+		PaintThumb(thumb)
+	end
+	SkinStepper(bar.GetBackStepper and bar:GetBackStepper() or bar.Back, true)
+	SkinStepper(bar.GetForwardStepper and bar:GetForwardStepper() or bar.Forward, false)
+	return bar
+end
 
 
 --[[ List ]]--
@@ -36,6 +109,7 @@ function UI.List(parent, opts)
 	local bar = CreateFrame("EventFrame", nil, list, "MinimalScrollBar")
 	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", BAR_GAP, -2)
 	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", BAR_GAP, 2)
+	UI.SkinScrollBar(bar)
 	list.ScrollBox, list.ScrollBar = box, bar
 
 	local empty = UI.Label(list, opts.empty, "Small")
@@ -89,6 +163,7 @@ function UI.ScrollArea(parent)
 	local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
 	bar:SetPoint("TOPLEFT", area, "TOPRIGHT", BAR_GAP, -2)
 	bar:SetPoint("BOTTOMLEFT", area, "BOTTOMRIGHT", BAR_GAP, 2)
+	UI.SkinScrollBar(bar)
 	area.ScrollBar = bar
 	if ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar then
 		ScrollUtil.InitScrollFrameWithScrollBar(area, bar)

@@ -99,7 +99,7 @@ São objetos de fonte próprios, feitos com a fonte do jogo no idioma do cliente
 
 Estilos (`Skin.styles`):
 - `button`, `primary`, `ghost`: botões.
-- `control`: campos, menus, caixas de marcar.
+- `control`: campos, menus, caixas de marcar (`checkedDisabled`: caixa marcada e desligada, cinza).
 - `card`: caixas de agrupar.
 - `row`: linha clicável, dourada com o mouse em cima.
 - `selected`: linha selecionada, ciano.
@@ -128,6 +128,7 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}`, `width`, `selected`, `onSelect` | Navegação lateral das janelas com seções |
 | `UI.List(pai, opts)` | `rowHeight`, `build(row)`, `update(row, dado)`, `onClick`, `empty` | Linhas recicladas (ScrollBox do jogo); `:SetData(lista)`, `:Refresh()` |
 | `UI.ScrollArea(pai)` | | Conteúdo livre com rolagem; devolve a área e o conteúdo |
+| `UI.SkinScrollBar(barra)` | | A barra fina do jogo (`MinimalScrollBar`) com o nosso visual: trilho neutro, polegar cinza (ciano ao arrastar), setas em chevron. Lista e área com rolagem já usam |
 | `UI.Header(pai, texto, largura)` | | Cabeçalho de seção (dourado com filete) |
 | `UI.Separator`, `UI.Note`, `UI.Label` | | Linha, texto cinza com quebra, texto numa fonte do tema |
 | `UI.Card(pai, opts)` | `width`, `height`, `title` | `card.content` |
@@ -144,7 +145,11 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 4. **Nada protegido nos widgets.** Eles não são seguros: ações que o jogo reserva aos próprios botões (usar item, lançar magia, recarregar a interface) usam botões seguros à parte.
 5. **Medir antes de enfeitar.** Nenhum `OnUpdate` permanente: os estados mudam por eventos de mouse e foco.
 
-## O que confirmar no jogo (fase 1)
+## Conferido no jogo (fase 1)
+
+Conferido pelas capturas da galeria em 15/11/2026: cantos e filete nítidos, menu suspenso sem a arte original, lista reciclando linhas. Corrigido depois: barra de rolagem com a arte da Blizzard, caixa marcada e desligada sem caixa, textos da galeria e filetes curtos.
+
+## O que confirmar no jogo (fase 1, lista original)
 
 Itens que dependem do cliente e só aparecem no jogo; a galeria (`/foui ui`) mostra todos:
 

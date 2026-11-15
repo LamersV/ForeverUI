@@ -37,6 +37,7 @@ Skin.styles = {
 		normal = {"control", "edge"}, hover = {"control", "edgeHover"},
 		focus = {"control", "accent"}, disabled = {"control", "line"},
 		checked = {"accent", "accent"}, checkedHover = {"accent", "text"},
+		checkedDisabled = {"raised", "line"}, -- (a dark box would hide behind its grey mark)
 	},
 	card = {normal = {"surface", "edge"}},
 	selected = {normal = {"accentSoft", "none"}, hover = {"accentSoft", "none"}},

@@ -30,9 +30,11 @@ local function CheckSetValue(self, value, silent)
 	if not silent then UI.Notify(self, value) end
 end
 
--- checked and disabled: the box goes dark, so the mark turns grey instead of dark
+-- checked and disabled: a grey box with a grey mark, instead of the cyan one
 local function CheckOnState(self, state)
-	self.fuiMark:SetVertexColor(T.RGBA(state == "disabled" and "textDisabled" or "textOnAccent"))
+	local disabled = state == "disabled"
+	if disabled and self.fuiChecked then Skin.SetState(self.fuiBox, "checkedDisabled") end
+	self.fuiMark:SetVertexColor(T.RGBA(disabled and "textMuted" or "textOnAccent"))
 end
 
 local function SetLabel(self, text)

@@ -27,6 +27,8 @@ local G = {
 	fonts = "Fonts", colors = "Colour tokens", sample = "The quick fox jumps over the lazy dog 1234567890",
 	nav = "Side navigation", list = "List (200 rows, recycled)", row = "Row %d", ready = "Ready.",
 	tooltipTitle = "Tooltip", tooltipText = "Every widget can explain itself on hover.",
+	tab = "Tab", accepted = "accepted", cancelled = "cancelled", search = "Search",
+	navBags = "Bags", navChat = "Chat", navMap = "Map", navGroups = "Groups", navPlain = "No icon",
 }
 if GetLocale() == "ptBR" then
 	G = {
@@ -46,11 +48,13 @@ if GetLocale() == "ptBR" then
 		fonts = "Fontes", colors = "Cores do tema", sample = "Zebras caolhas de Java querem passar fax 1234567890",
 		nav = "Navegação lateral", list = "Lista (200 linhas, recicladas)", row = "Linha %d", ready = "Pronto.",
 		tooltipTitle = "Dica", tooltipText = "Todo widget pode se explicar ao passar o mouse.",
+		tab = "Aba", accepted = "aceito", cancelled = "cancelado", search = "Procurar",
+		navBags = "Bolsas", navChat = "Chat", navMap = "Mapa", navGroups = "Grupos", navPlain = "Sem ícone",
 	}
 end
 
 local window, status
-local COL = 372 -- column width
+local COL = 384 -- column width: two columns and the 28 px gutter fill the 796 px of content
 
 local function Report(what, value)
 	if status then
@@ -123,7 +127,7 @@ local function BuildControls(page)
 	right:Add(UI.Header(page, G.text, COL))
 	right:Add(UI.Input(page, {width = COL, placeholder = G.namePlaceholder,
 		onChange = function(text) Report(G.text, text) end, onCommit = function(text) Report(G.text .. " (commit)", text) end}))
-	right:Add(UI.SearchBox(page, {width = COL, onChange = function(text) Report(SEARCH or "Search", text) end}))
+	right:Add(UI.SearchBox(page, {width = COL, onChange = function(text) Report(G.search, text) end}))
 	right:Add(UI.Input(page, {width = 120, numeric = true, placeholder = G.numberPlaceholder,
 		onCommit = function(text) Report(G.numberPlaceholder, text) end}))
 
@@ -155,7 +159,7 @@ local function BuildControls(page)
 	right:Add(Row(page, {
 		UI.Button(page, {text = G.confirm, onClick = function()
 			UI.Confirm({title = G.dialogs, text = G.confirmText,
-				onAccept = function() Report(G.confirm, "accept") end, onCancel = function() Report(G.confirm, "cancel") end})
+				onAccept = function() Report(G.confirm, G.accepted) end, onCancel = function() Report(G.confirm, G.cancelled) end})
 		end}),
 		UI.Button(page, {text = G.prompt, onClick = function()
 			UI.Confirm({text = G.promptText, input = true, placeholder = G.namePlaceholder,
@@ -163,7 +167,7 @@ local function BuildControls(page)
 		end}),
 		UI.Button(page, {text = G.delete, onClick = function()
 			UI.Confirm({text = G.deleteText, accept = G.deleteButton, danger = true,
-				onAccept = function() Report(G.delete, "accept") end})
+				onAccept = function() Report(G.delete, G.accepted) end})
 		end}),
 	}))
 end
@@ -221,17 +225,23 @@ end
 local function BuildLists(page)
 	local header = UI.Header(page, G.nav, 200)
 	header:SetPoint("TOPLEFT")
-	local nav = UI.SideNav(page, {width = 200, onSelect = function(key) Report(G.nav, key) end, items = {
-		{"bags", "Bags", "Interface\\Icons\\INV_Misc_Bag_08"},
-		{"chat", "Chat", "Interface\\Icons\\INV_Letter_15"},
-		{"map", "Map", "Interface\\Icons\\INV_Misc_Map_01"},
-		{"groups", "Groups", "Interface\\Icons\\Achievement_Dungeon_Gloryofthehero"},
-		{"plain", "No icon"},
-	}})
+	local items = {
+		{"bags", G.navBags, "Interface\\Icons\\INV_Misc_Bag_08"},
+		{"chat", G.navChat, "Interface\\Icons\\INV_Letter_15"},
+		{"map", G.navMap, "Interface\\Icons\\INV_Misc_Map_01"},
+		{"groups", G.navGroups, "Interface\\Icons\\Achievement_Dungeon_Gloryofthehero"},
+		{"plain", G.navPlain},
+	}
+	local nav = UI.SideNav(page, {width = 200, items = items, onSelect = function(key)
+		for _, item in ipairs(items) do
+			if item[1] == key then Report(G.nav, item[2]) end
+		end
+	end})
 	nav:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -T.space.sm)
 
-	local listHeader = UI.Header(page, G.list, 500)
+	local listHeader = UI.Header(page, G.list)
 	listHeader:SetPoint("TOPLEFT", 228, 0)
+	listHeader:SetPoint("TOPRIGHT") -- (the line runs to the list's right edge)
 	local list = UI.List(page, {rowHeight = 24,
 		build = function(row)
 			row.name = UI.Label(row, nil, "Body")
@@ -247,9 +257,9 @@ local function BuildLists(page)
 	})
 	list:SetPoint("TOPLEFT", listHeader, "BOTTOMLEFT", 0, -T.space.sm)
 	list:SetPoint("BOTTOMRIGHT", 0, 0)
-	local items = {}
-	for i = 1, 200 do items[i] = {index = i, value = i * 137} end
-	list:SetData(items)
+	local rows = {}
+	for i = 1, 200 do rows[i] = {index = i, value = i * 137} end
+	list:SetData(rows)
 end
 
 
@@ -264,10 +274,13 @@ local function Build()
 	local function Show(key)
 		for name, page in pairs(pages) do page:SetShown(name == key) end
 	end
-	local tabs = UI.Tabs(window.content, {
-		tabs = {{"controls", G.tabControls}, {"type", G.tabType}, {"lists", G.tabLists}},
-		onSelect = function(key) Show(key); Report("Tabs", key) end,
-	})
+	local tabList = {{"controls", G.tabControls}, {"type", G.tabType}, {"lists", G.tabLists}}
+	local tabs = UI.Tabs(window.content, {tabs = tabList, onSelect = function(key)
+		Show(key)
+		for _, tab in ipairs(tabList) do
+			if tab[1] == key then Report(G.tab, tab[2]) end
+		end
+	end})
 	tabs:SetPoint("TOPLEFT")
 	tabs:SetPoint("TOPRIGHT")
 
