@@ -63,7 +63,8 @@
 	  * the cast bar (CastBarsContainer.castBar, a CastingBarMixin) sets its fill per state in
 	    UpdateBarFillTexture (followed) and its spark in ShowSpark / HideSpark (followed). Its
 	    state may be secret: then the fill is gold. The interrupt shield and the important /
-	    targeted-cast glows stay the game's (the shield is the only sign of a secret state)
+	    targeted-cast glows stay the game's (the shield is the only sign of a secret state). Fill, spark and icon: the
+	    player's cast bar's look (F.CastBarLook, Blizzard/CastBars.lua)
 
 	Taint: our textures and font strings are made on the game's frames but kept in our own weak
 	table keyed by the unit frame (and its health and cast bars); hooks are hooksecurefunc only;
@@ -85,8 +86,6 @@ F.AddStrings({
 
 local OUT_X, OUT_Y = 3, 3 -- our box past a bar (the fill clears the rounded corners)
 local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
-local SPARK_WIDTH = 2
-local FLASH_ALPHA = 0.6
 local FONT_OBJECT = "SystemFont_NamePlate_Outlined" -- the game's: Friz Quadrata, outlined, slug
 local BODY_FONT = T.font.Body:GetFont() -- only if that font object is missing
 local NAME_BONUS = 1 -- the name this much larger than the health texts
@@ -104,11 +103,8 @@ local LEVEL_WIDTH = 22 -- the level box when the game's frame gives no width
 local HOSTILE, NEUTRAL = T.reaction.hostile, T.reaction.neutral
 local FRIENDLY, GREY = T.reaction.friendly, T.reaction.grey
 
-local CAST_TOKENS = T.castColor
-local EMPOWERED = "empowered"
+-- the cast bar: the look of Blizzard/CastBars.lua (F.CastBarLook); the interrupt shield kept
 local CAST_ART = {"Background", "Border"}
-local CAST_FX = {"Spark", "StandardGlow", "CraftGlow", "ChannelShadow", "EnergyGlow", "Flakes01", "Flakes02",
-	"Flakes03", "BaseGlow", "WispGlow", "Sparkles01", "Sparkles02", "Shine", "InterruptGlow"}
 
 local Nameplates = {}
 local parts = setmetatable({}, {__mode = "k"}) -- a unit frame (or its health / cast bar) -> what we drew on it
@@ -258,41 +254,22 @@ end
 
 --[[ The cast bar ]]--
 
-local function CastToken(bar)
-	local barType = bar.barType
-	if canaccessvalue and not canaccessvalue(barType) then return "gold" end
-	if barType == EMPOWERED then return end
-	return CAST_TOKENS[barType] or "gold"
-end
-
 -- after bar:UpdateBarFillTexture(isFull)
 local function PaintCast(bar)
 	local refs = parts[bar]
-	if not refs then return end
-	local token = CastToken(bar)
-	if not token then
-		refs.spark:Hide()
-		return
-	end
-	local r, g, b = T.RGBA(token)
-	bar:SetStatusBarTexture(BAR_TEXTURE)
-	bar:SetStatusBarColor(r, g, b, 1)
-	if Usable(bar.Flash) and bar.Flash.SetVertexColor then bar.Flash:SetVertexColor(r, g, b, FLASH_ALPHA) end
+	if refs then F.CastBarLook.Paint(bar, refs) end
 end
 
 -- after bar:ShowSpark() / bar:HideSpark()
 local function SyncCastSpark(bar)
 	local refs = parts[bar]
-	if not refs then return end
-	Fade(bar.Spark, true)
-	local shown = Usable(bar.Spark) and bar.Spark:IsShown() and CastToken(bar) ~= nil
-	refs.spark:SetShown(shown and true or false)
+	if refs then F.CastBarLook.SyncSpark(bar, refs) end
 end
 
 -- after the game's ApplyStyleAndAnchoring (in UpdateAnchors): its art and fonts again
 local function StyleCast(bar)
 	for _, key in ipairs(CAST_ART) do Fade(bar[key]) end
-	for _, key in ipairs(CAST_FX) do Fade(bar[key], true) end
+	for _, key in ipairs(F.CastBarLook.FX) do Fade(bar[key], true) end
 	local size = Option("castBarFontHeight")
 	Font(bar.Text, size)
 	Font(bar.CastTargetNameText, size)
@@ -300,19 +277,10 @@ end
 
 local function DressCast(bar)
 	if parts[bar] or not (Usable(bar) and type(bar.UpdateBarFillTexture) == "function") then return end
-	local fill = bar:GetStatusBarTexture()
-	if not fill then return end
-	local spark = bar:CreateTexture(nil, "OVERLAY", nil, 6)
-	spark:SetColorTexture(T.RGBA("text", 0.9))
-	spark:SetWidth(SPARK_WIDTH)
-	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
-	spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
-	spark:Hide()
+	local spark = F.CastBarLook.Spark(bar)
+	if not spark then return end
 	parts[bar] = {rim = Box(bar, bar, OUT_X, OUT_Y), spark = spark}
-	if Usable(bar.Icon) and bar.Icon.SetTexCoord then
-		local crop = F.SkinKit.CROP
-		bar.Icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
-	end
+	F.CastBarLook.CropIcon(bar)
 
 	StyleCast(bar)
 	PaintCast(bar)

@@ -50,6 +50,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Kit = F.SkinKit
 
 F.AddStrings({
 	OPT_SKIN_CASTBARS = "Cast bar and swing bars in ForeverUI's look",
@@ -89,12 +90,11 @@ local parts = setmetatable({}, {__mode = "k"}) -- a game bar -> {box, rim, spark
 --[[ Pieces ]]--
 
 local function Fade(region, vertex)
-	if type(region) == "table" and region.SetAlpha then F.SkinKit.Fade(region, vertex) end
+	if type(region) == "table" and region.SetAlpha then Kit.Fade(region, vertex) end
 end
 
 -- Our box (fill and rim) around a bar, on owner.
 local function Box(owner, bar)
-	local Kit = F.SkinKit
 	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "control")
 	local rim = Kit.Sliced(owner, "rim", "OVERLAY", 7, "rimSoft")
 	for _, texture in ipairs({box, rim}) do
@@ -102,19 +102,6 @@ local function Box(owner, bar)
 		texture:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", CAST_OUT_X, -CAST_OUT_Y)
 	end
 	return box, rim
-end
-
--- A thin spark of ours at the right edge of statusBar's fill (hidden until the game shows its own).
-local function Spark(statusBar)
-	local fill = statusBar:GetStatusBarTexture()
-	if not fill then return end
-	local spark = statusBar:CreateTexture(nil, "OVERLAY", nil, 6)
-	spark:SetColorTexture(T.RGBA("text", 0.9))
-	spark:SetWidth(SPARK_WIDTH)
-	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
-	spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
-	spark:Hide()
-	return spark
 end
 
 -- text in one of our fonts at the game's size (plus bonus px), outlined (it sits on the fill or
@@ -128,21 +115,40 @@ local function Font(text, font, bonus)
 end
 
 
---[[ The cast bar ]]--
+--[[ The cast bar's look: shared with the nameplates' cast bars (Blizzard/Nameplates.lua) ]]--
 
--- The state's token, or nil for the empowered state (left to the game).
-local function CastToken(bar)
+-- What a CastingBarMixin bar gets on both: the fill flat in the state's colour (T.castColor),
+-- the end flash tinted the same, our thin spark in place of the game's, the icon cropped. The
+-- box, the art faded and the fonts are each file's own (the plates keep the interrupt shield,
+-- the only sign of a secret state, and their slug font).
+local Look = {FX = CAST_FX}
+F.CastBarLook = Look
+
+-- The state's token, or nil for the empowered state (left to the game); a secret state: gold.
+function Look.Token(bar)
 	local barType = bar.barType
 	if canaccessvalue and not canaccessvalue(barType) then return "gold" end
 	if barType == EMPOWERED then return end
 	return CAST_TOKENS[barType] or "gold"
 end
 
--- after bar:UpdateBarFillTexture(isFull)
-local function PaintCast(bar)
-	local refs = parts[bar]
-	if not refs then return end
-	local token = CastToken(bar)
+-- A thin spark of ours at the right edge of statusBar's fill (hidden until the game shows its
+-- own), or nil when the bar has no fill yet.
+function Look.Spark(statusBar)
+	local fill = statusBar:GetStatusBarTexture()
+	if not fill then return end
+	local spark = statusBar:CreateTexture(nil, "OVERLAY", nil, 6)
+	spark:SetColorTexture(T.RGBA("text", 0.9))
+	spark:SetWidth(SPARK_WIDTH)
+	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
+	spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
+	spark:Hide()
+	return spark
+end
+
+-- after bar:UpdateBarFillTexture(isFull); refs.spark: ours
+function Look.Paint(bar, refs)
+	local token = Look.Token(bar)
 	if not token then
 		if refs.spark then refs.spark:Hide() end
 		return
@@ -150,16 +156,38 @@ local function PaintCast(bar)
 	local r, g, b = T.RGBA(token)
 	bar:SetStatusBarTexture(BAR_TEXTURE)
 	bar:SetStatusBarColor(r, g, b, 1)
-	if bar.Flash and bar.Flash.SetVertexColor then bar.Flash:SetVertexColor(r, g, b, FLASH_ALPHA) end
+	if Kit.IsFrame(bar.Flash) and bar.Flash.SetVertexColor then bar.Flash:SetVertexColor(r, g, b, FLASH_ALPHA) end
 end
 
--- after bar:ShowSpark() / bar:HideSpark()
+-- after bar:ShowSpark() / bar:HideSpark(): ours shown with the game's (faded: ShowSpark sets
+-- its atlas again)
+function Look.SyncSpark(bar, refs)
+	if not refs.spark then return end
+	Fade(bar.Spark, true)
+	local shown = Kit.IsFrame(bar.Spark) and bar.Spark:IsShown() and Look.Token(bar) ~= nil
+	refs.spark:SetShown(shown and true or false)
+end
+
+function Look.CropIcon(bar)
+	local icon = bar.Icon
+	if Kit.IsFrame(icon) and icon.SetTexCoord then
+		icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	end
+end
+
+local Spark = Look.Spark
+
+
+--[[ The cast bar ]]--
+
+local function PaintCast(bar)
+	local refs = parts[bar]
+	if refs then Look.Paint(bar, refs) end
+end
+
 local function SyncCastSpark(bar)
 	local refs = parts[bar]
-	if not (refs and refs.spark) then return end
-	Fade(bar.Spark, true) -- (ShowSpark sets its atlas again)
-	local shown = type(bar.Spark) == "table" and bar.Spark:IsShown() and CastToken(bar) ~= nil
-	refs.spark:SetShown(shown and true or false)
+	if refs then Look.SyncSpark(bar, refs) end
 end
 
 -- after bar:SetLook(look): the spell name's font object comes back
@@ -176,10 +204,7 @@ local function DressCast(bar)
 	parts[bar] = {box = box, rim = rim, spark = Spark(bar)}
 	for _, key in ipairs(CAST_ART) do Fade(bar[key]) end
 	for _, key in ipairs(CAST_FX) do Fade(bar[key], true) end
-	if bar.Icon and bar.Icon.SetTexCoord then
-		local crop = F.SkinKit.CROP
-		bar.Icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
-	end
+	Look.CropIcon(bar)
 
 	PaintCast(bar)
 	SyncCastSpark(bar)
@@ -231,7 +256,6 @@ end
 --[[ Module ]]--
 
 function CastBars.Apply()
-	local Kit = F.SkinKit
 	Kit.OutOfCombat(function()
 		DressCast(_G.PlayerCastingBarFrame)
 		Kit.WhenLoaded("Blizzard_SwingTimer", DressSwings)
