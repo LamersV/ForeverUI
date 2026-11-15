@@ -1,0 +1,403 @@
+--[[
+	ForeverUI - ObjectiveTracker: the game's quest / objective tracker in our look (see
+	Blizzard/Core.lua for the rules)
+
+	Calm and readable over the world: the headers as our section headings (gold text in the
+	heading font, a thin gold line, our + / - for collapsing instead of the red button), quest
+	titles in our body font (the difficulty colours stay the game's), objectives in the body
+	font muted (finished ones in our success colour), the quest buttons as our map's quest pins
+	(Map/Media/Pins), the quest item buttons in our box and a soft band behind a quest under the
+	mouse. The game's background (its Edit Mode opacity, 0 by default) becomes our dark box.
+
+	What the game does with it (Blizzard_ObjectiveTracker, read from this client; its only
+	Camelot override, Blizzard_QuestObjectiveTrackerOverride.lua, turns timer bars off and
+	changes the quest tags):
+	  * ObjectiveTrackerFrame (ObjectiveTrackerContainerTemplate): a NineSlice background whose
+	    frame alpha is the Edit Mode opacity (SetBackgroundAlpha) and a Header ("Todos os
+	    objetivos": Background, Text, MinimizeButton, FilterButton). Header:SetCollapsed sets the
+	    button's atlases again
+	  * the modules (ObjectiveTrackerManager:Init's list: QuestObjectiveTracker, Campaign...,
+	    Achievement..., Bonus..., Scenario...) each have a Header (Background, Text, Shine and
+	    Glow under alpha animations, MinimizeButton; SetCollapsed sets its atlases again) and lay
+	    out on every update: BeginLayout, LayoutContents, EndLayout. Blocks, lines and the right
+	    edge buttons come from frame pools (ObjectiveTrackerManager:AcquireFrame) and are
+	    reused for other quests: they are dressed the first time they are seen, after EndLayout
+	  * a block (ObjectiveTrackerBlockTemplate): HeaderText (the title, coloured by difficulty
+	    in UpdateHighlight), HeaderButton over it (the mouse), usedLines; a quest block also has
+	    poiButton (POIButtonTemplate from the tracker's own pool: NormalTexture, PushedTexture
+	    whose alpha UpdateButtonAlpha sets, HighlightTexture, Glow and the Display frame, set
+	    by SetStyle / UpdateButtonStyle)
+	  * a line (ObjectiveTrackerLineTemplate / ObjectiveTrackerAnimLineTemplate): Dash, Text
+	    (its colour set by SetStringText only when its colorStyle changes, and by the block's
+	    UpdateHighlight), Icon (the check of a finished objective)
+	  * the right edge buttons (module.usedRightEdgeFrames): QuestObjectiveItemButtonTemplate
+	    (icon, NormalTexture frame, Glow under an alpha animation, Count, Cooldown; the item is
+	    used by its click, so it is never scripted, moved or shown from here) and the find
+	    group button
+	The play button on the right of some titles is Spoken's own (Spoken_Quests): left alone.
+
+	Taint: only looks. Our textures are made on the game's frames but kept in a weak table;
+	fonts, colours and alphas are set on the game's regions; hooks are hooksecurefunc only
+	(each module's EndLayout, each header's SetCollapsed, each block's UpdateHighlight); a
+	protected button met in combat waits for the next layout.
+--]]
+
+local _, F = ...
+local T = F.Theme
+
+F.AddStrings({
+	OPT_SKIN_TRACKER = "Quest tracker in ForeverUI's look",
+	OPT_SKIN_TRACKER_TIP = "The quest list at the side of the screen: headings in gold with a thin line and our + / - buttons, titles and objectives in the theme's fonts (finished objectives in green), the quest buttons as the map's quest pins and the quest items in our box. Its background follows the tracker's opacity in Edit Mode.",
+}, {
+	OPT_SKIN_TRACKER = "Rastreador de missões no visual do ForeverUI",
+	OPT_SKIN_TRACKER_TIP = "A lista de missões ao lado da tela: títulos de seção em dourado com um filete fino e nossos botões + / -, títulos e objetivos nas fontes do tema (objetivos concluídos em verde), os botões das missões como os marcadores de missão do mapa e os itens de missão na nossa caixa. O fundo segue a opacidade do rastreador no Modo de Edição.",
+})
+
+local PINS = F.media .. "Map\\Media\\Pins\\"
+local POI_SIZE = 20 -- our pin on a quest button (the button is 20 x 20)
+local RING_SIZE = 1.5 -- the selection ring, times the pin (as on the map)
+local HOVER_LEFT, HOVER_PAD = 30, 3 -- the hover band past a block: left over its quest button
+local GLYPH, TOGGLE_BOX = 10, 16 -- the headers' + / -
+local FIND_BOX = 20 -- the find group button's box
+
+-- The modules of ObjectiveTrackerManager:Init (those this client has).
+local MODULES = {
+	"ScenarioObjectiveTracker", "UIWidgetObjectiveTracker", "CampaignQuestObjectiveTracker",
+	"QuestObjectiveTracker", "AdventureObjectiveTracker", "AchievementObjectiveTracker",
+	"MonthlyActivitiesObjectiveTracker", "InitiativeTasksObjectiveTracker", "ProfessionsRecipeTracker",
+	"BonusObjectiveTracker", "WorldQuestObjectiveTracker",
+}
+
+local Tracker = {}
+local parts = setmetatable({}, {__mode = "k"}) -- a game frame -> what we drew on it
+local installed = false
+
+
+--[[ Pieces ]]--
+
+local function IsFrame(value)
+	return F.SkinKit.IsFrame(value)
+end
+
+local function NoSnap(texture)
+	if texture.SetSnapToPixelGrid then
+		texture:SetSnapToPixelGrid(false)
+		texture:SetTexelSnappingBias(0)
+	end
+	return texture
+end
+
+-- text in one of our fonts at the game's size (the game measured it in its own), shadowed
+local function Font(text, font)
+	if F.SkinKit.Font(text, font, nil, true) then F.SkinKit.Shadowed(text) end
+end
+
+-- a texture's own alpha may be set by the game or an animation: its vertex alpha holds
+local function Hide(region)
+	if IsFrame(region) and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 0) end
+end
+
+local function Unhide(region)
+	if IsFrame(region) and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 1) end
+end
+
+-- A line fading out to the right, in token.
+local function FadingLine(owner, token, layer)
+	local line = owner:CreateTexture(nil, layer or "BORDER")
+	line:SetColorTexture(1, 1, 1, 1)
+	line:SetHeight(1)
+	local r, g, b, a = T.RGBA(token)
+	line:SetGradient("HORIZONTAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0))
+	return line
+end
+
+
+--[[ Headers: the tracker's ("Todos os objetivos") and each module's ("Missões") ]]--
+
+local function OwnerCollapsed(header)
+	local owner = header:GetParent()
+	return owner and type(owner.IsCollapsed) == "function" and owner:IsCollapsed() or false
+end
+
+-- after header:SetCollapsed(collapsed): its atlases are new, ours follow the state
+local function PaintToggle(header, collapsed)
+	local refs = parts[header]
+	local button = header.MinimizeButton
+	if not (refs and IsFrame(button)) then return end
+	Hide(button:GetNormalTexture())
+	Hide(button:GetPushedTexture())
+	Hide(button:GetHighlightTexture())
+	collapsed = collapsed and true or false
+	refs.plus:SetShown(collapsed)
+	refs.minus:SetShown(not collapsed)
+end
+
+local function DressHeader(header)
+	if not IsFrame(header) or parts[header] then return end
+	local refs = {}
+	parts[header] = refs
+	Hide(header.Background)
+	Hide(header.Shine)
+	Hide(header.Glow)
+	if F.SkinKit.Font(header.Text, "Heading", "title") then F.SkinKit.Shadowed(header.Text) end
+
+	local line = FadingLine(header, "rim")
+	line:SetPoint("LEFT", header, "LEFT", 4, 0)
+	line:SetPoint("RIGHT", header, "RIGHT", 0, 0)
+	if IsFrame(header.Text) then
+		line:SetPoint("TOP", header.Text, "BOTTOM", 0, -3)
+	else
+		line:SetPoint("BOTTOM", header, "BOTTOM", 0, 3)
+	end
+
+	local button = header.MinimizeButton
+	if IsFrame(button) then
+		local hover = F.SkinKit.Sliced(button, "fill", "HIGHLIGHT", 0, "goldSoft")
+		hover:SetSize(TOGGLE_BOX, TOGGLE_BOX)
+		hover:SetPoint("CENTER")
+		refs.plus = F.SkinKit.Glyph(button, "plus", GLYPH, "OVERLAY", 1, "gold")
+		refs.minus = F.SkinKit.Glyph(button, "minus", GLYPH, "OVERLAY", 1, "gold")
+		refs.plus:SetPoint("CENTER")
+		refs.minus:SetPoint("CENTER")
+		PaintToggle(header, OwnerCollapsed(header))
+		if type(header.SetCollapsed) == "function" then
+			hooksecurefunc(header, "SetCollapsed", function(self, collapsed)
+				F.Call(PaintToggle, self, collapsed)
+			end)
+		end
+	end
+end
+
+-- The game's background (alpha: the Edit Mode opacity) as our dark box.
+local function DressBackground(tracker)
+	local nine = tracker.NineSlice
+	if not IsFrame(nine) or parts[nine] then return end
+	F.SkinKit.FadeRegions(nine)
+	local fill = F.SkinKit.Sliced(nine, "fill", "BACKGROUND", -8, "window")
+	fill:SetAllPoints(nine)
+	parts[nine] = fill
+end
+
+
+--[[ Quest buttons: our map's quest pins ]]--
+
+local function PoiIcon(button)
+	local util = _G.POIButtonUtil
+	local styles = type(util) == "table" and util.Style
+	if not (styles and type(button.GetStyle) == "function") then return end
+	local style = button:GetStyle()
+	if style == styles.QuestInProgress then
+		return PINS .. "quest_progress"
+	elseif style == styles.QuestComplete then
+		return PINS .. "quest_turnin"
+	end
+end
+
+-- The game's art of a quest button (all set again by its style, none of it vertex coloured).
+local function PoiArt(button, shown)
+	local swap = shown and Unhide or Hide
+	swap(button.NormalTexture)
+	swap(button.PushedTexture)
+	swap(button.HighlightTexture)
+	swap(button.Glow)
+	if IsFrame(button.Display) then button.Display:SetAlpha(shown and 1 or 0) end
+end
+
+local function PaintPoi(button)
+	if not IsFrame(button) then return end
+	local refs = parts[button]
+	if not refs then
+		refs = {}
+		refs.ring = NoSnap(button:CreateTexture(nil, "ARTWORK", nil, -1))
+		refs.ring:SetTexture(PINS .. "selection_ring")
+		refs.ring:SetSize(POI_SIZE * RING_SIZE, POI_SIZE * RING_SIZE)
+		refs.ring:SetPoint("CENTER")
+		refs.icon = NoSnap(button:CreateTexture(nil, "OVERLAY", nil, 7))
+		refs.icon:SetSize(POI_SIZE, POI_SIZE)
+		refs.icon:SetPoint("CENTER")
+		refs.hover = NoSnap(button:CreateTexture(nil, "HIGHLIGHT", nil, 0))
+		refs.hover:SetTexture(PINS .. "selection_ring")
+		refs.hover:SetAllPoints(refs.ring)
+		parts[button] = refs
+	end
+	local icon = PoiIcon(button)
+	if not icon then
+		-- another style (a world quest, a disabled quest): the game's art
+		if refs.ours then PoiArt(button, true) end
+		refs.ours = false
+		refs.icon:Hide()
+		refs.ring:Hide()
+		refs.hover:SetAlpha(0)
+		return
+	end
+	refs.ours = true
+	PoiArt(button, false)
+	refs.icon:SetTexture(icon)
+	refs.icon:Show()
+	local selected = type(button.IsSelected) == "function" and button:IsSelected()
+	refs.ring:SetShown(selected and true or false)
+	refs.hover:SetAlpha(selected and 0 or 0.6)
+end
+
+
+--[[ Right edge buttons: the quest item, find group ]]--
+
+local function DressItem(button)
+	local icon = button.icon
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
+	local crop = F.SkinKit.CROP
+	icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
+	F.SkinKit.Fade(button:GetNormalTexture())
+	F.SkinKit.Fade(button:GetPushedTexture())
+	F.SkinKit.Fade(button:GetHighlightTexture())
+	if IsFrame(button.Glow) then
+		button.Glow:SetDesaturated(true)
+		button.Glow:SetVertexColor(T.RGBA("gold"))
+	end
+	Font(button.Count, "Number")
+	return F.SkinKit.IconBox(button, icon)
+end
+
+local function DressFindGroup(button)
+	F.SkinKit.Fade(button:GetNormalTexture())
+	F.SkinKit.Fade(button:GetPushedTexture())
+	F.SkinKit.Fade(button:GetDisabledTexture())
+	F.SkinKit.Fade(button:GetHighlightTexture())
+	local Kit = F.SkinKit
+	local fill = Kit.Sliced(button, "fill", "BACKGROUND", -8, "control")
+	fill:SetSize(FIND_BOX, FIND_BOX)
+	fill:SetPoint("CENTER", -1, 0)
+	Kit.Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
+	Kit.Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	return fill
+end
+
+local RIGHT_EDGE = {
+	QuestObjectiveItemButtonTemplate = DressItem,
+	QuestObjectiveFindGroupButtonTemplate = DressFindGroup,
+}
+
+local function DressRightEdge(frame)
+	if not IsFrame(frame) or parts[frame] then return end
+	local dress = RIGHT_EDGE[frame.template]
+	if not dress then return end
+	if InCombatLockdown() and frame:IsProtected() then return end -- (the next layout tries again)
+	parts[frame] = dress(frame) or true
+end
+
+
+--[[ Blocks and lines ]]--
+
+local function LineToken(style)
+	local colors = _G.OBJECTIVE_TRACKER_COLOR
+	if type(colors) ~= "table" or style == nil then return end
+	if style == colors.Normal then
+		return "textMuted"
+	elseif style == colors.NormalHighlight then
+		return "text"
+	elseif style == colors.Complete then
+		return "success"
+	elseif style == colors.Failed or style == colors.FailedHighlight then
+		return "danger"
+	elseif style == colors.TimeLeft or style == colors.TimeLeftHighlight then
+		return "warning"
+	end
+end
+
+local function PaintLine(line, highlighted)
+	if not parts[line] then
+		parts[line] = true
+		Font(line.Text, "Body")
+		Font(line.Dash, "Body")
+		if IsFrame(line.Icon) and line.Icon:IsObjectType("Texture") then
+			line.Icon:SetDesaturated(true)
+			line.Icon:SetVertexColor(T.RGBA("success"))
+		end
+	end
+	local text = line.Text
+	if not IsFrame(text) then return end
+	local token = LineToken(text.colorStyle)
+	if token then text:SetTextColor(T.RGBA(token)) end
+	if IsFrame(line.Dash) then line.Dash:SetTextColor(T.RGBA(highlighted and "text" or "textMuted")) end
+end
+
+-- after block:UpdateHighlight() and after each layout: the lines' colours in ours
+local function PaintBlock(block)
+	local lines = block.usedLines
+	if type(lines) ~= "table" then return end
+	local highlighted = block.isHighlighted and true or false
+	for _, line in pairs(lines) do
+		if IsFrame(line) then PaintLine(line, highlighted) end
+	end
+end
+
+-- A soft band behind the quest while the mouse is on its title (the title button's HIGHLIGHT
+-- layer: the game shows it under the mouse, no script of ours).
+local function HoverBand(block, button)
+	local r, g, b = T.RGBA("gold")
+	local band = button:CreateTexture(nil, "HIGHLIGHT", nil, -8)
+	band:SetColorTexture(1, 1, 1, 1)
+	band:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.10), CreateColor(r, g, b, 0))
+	band:SetPoint("TOPLEFT", block, "TOPLEFT", -HOVER_LEFT, HOVER_PAD)
+	band:SetPoint("BOTTOMRIGHT", block, "BOTTOMRIGHT", HOVER_PAD, -HOVER_PAD)
+	local edge = button:CreateTexture(nil, "HIGHLIGHT", nil, -7)
+	edge:SetColorTexture(T.RGBA("gold", 0.7))
+	edge:SetWidth(2)
+	edge:SetPoint("TOPLEFT", band, "TOPLEFT")
+	edge:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT")
+end
+
+local function DressBlock(block)
+	if parts[block] then return end
+	parts[block] = true
+	Font(block.HeaderText, "Body")
+	if IsFrame(block.HeaderButton) then HoverBand(block, block.HeaderButton) end
+	if type(block.UpdateHighlight) == "function" then
+		hooksecurefunc(block, "UpdateHighlight", function(self) F.Call(PaintBlock, self) end)
+	end
+end
+
+-- after module:EndLayout(): every block, line and button it shows now
+local function DressModule(module)
+	if type(module.usedBlocks) == "table" then
+		for _, blocks in pairs(module.usedBlocks) do
+			if type(blocks) == "table" then
+				for _, block in pairs(blocks) do
+					if IsFrame(block) and block.used then
+						DressBlock(block)
+						PaintBlock(block)
+						if block.poiButton then PaintPoi(block.poiButton) end
+					end
+				end
+			end
+		end
+	end
+	if type(module.usedRightEdgeFrames) == "table" then
+		for _, frame in pairs(module.usedRightEdgeFrames) do DressRightEdge(frame) end
+	end
+end
+
+
+--[[ Module ]]--
+
+local function Install()
+	local tracker = _G.ObjectiveTrackerFrame
+	if installed or not IsFrame(tracker) then return end
+	installed = true
+	DressHeader(tracker.Header)
+	DressBackground(tracker)
+	for _, name in ipairs(MODULES) do
+		local module = _G[name]
+		if IsFrame(module) and type(module.EndLayout) == "function" then
+			DressHeader(module.Header)
+			hooksecurefunc(module, "EndLayout", function(self) F.Call(DressModule, self) end)
+			F.Call(DressModule, module)
+		end
+	end
+end
+
+function Tracker.Apply()
+	F.SkinKit.WhenLoaded("Blizzard_ObjectiveTracker", Install)
+end
+
+F.Skins:Register("tracker", Tracker)

@@ -60,6 +60,7 @@ Blizzard\StatusBars.lua
 Blizzard\HudBars.lua
 Blizzard\CastBars.lua
 Blizzard\Nameplates.lua
+Blizzard\ObjectiveTracker.lua
 Blizzard\VehicleLeave.lua
 Blizzard\Window.lua
 Blizzard\SpellBook.lua
