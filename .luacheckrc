@@ -73,7 +73,7 @@ read_globals = {
 	"GetNumQuestLeaderBoards", "GetNumSkillLines", "GetNumSubgroupMembers", "GetNumTalentTabs",
 	"GetPetHappiness", "GetPlayerFacing", "GetPlayerInfoByGUID", "GetProfessionInfo", "GetProfessions",
 	"GetQuestDifficultyColor", "GetQuestGreenRange", "GetQuestItemInfo", "GetQuestItemLink",
-	"GetQuestLogLeaderBoard", "GetQuestLogRewardXP", "GetQuestLogTitle", "GetQuestUiMapID", "GetRealmName",
+	"QuestMapUpdateAllQuests", "GetQuestLogLeaderBoard", "GetQuestLogRewardXP", "GetQuestLogTitle", "GetQuestUiMapID", "GetRealmName",
 	"GetRealZoneText", "GetRepairAllCost", "GetSkillLineInfo", "GetSpellInfo", "GetSpellPowerCost",
 	"GetSpellTexture", "GetTalentTabInfo", "GetTime", "GetWeaponEnchantInfo", "GetXPExhaustion",
 	"GRAY_FONT_COLOR", "GroupFinderVanillaStyle_LoadUI", "HandleModifiedItemClick", "HasKey", "HideUIPanel",

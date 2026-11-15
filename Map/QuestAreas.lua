@@ -164,6 +164,39 @@ local function SizeOnScreen(frame)
 	return (frame:GetWidth() or 0) * frame:GetEffectiveScale()
 end
 
+-- The game rebuilds its quest data after a quest event (a kill, a pick-up, a turn-in): for a
+-- moment the map holds none of its quests' spots, and an area drawn then draws nothing. An
+-- area frame that already shows this map at this size is not wiped while the data has none of
+-- the quests it would draw: it is kept and drawn again a moment later, RETRIES times at most
+-- (then the data is taken as it is: those quests have no area here any more). Each retry asks
+-- the game to rebuild the data for the map it holds (QuestMapUpdateAllQuests, what its own map
+-- does when it opens: with its map closed nothing else rebuilds it). Before this the minimap's
+-- areas vanished after each kill until the map was opened and closed.
+local RETRIES, RETRY_EVERY = 4, 1
+local retries = 0
+local onMapIDs = {}
+
+-- true when the game's data for mapID holds at least one of the quests to draw
+local function DataReady(mapID, quests, inFocus)
+	if not C_QuestLog.GetQuestsOnMap then return true end
+	local ok, onMap = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+	if not ok or type(onMap) ~= "table" then return true end
+	wipe(onMapIDs)
+	for _, quest in ipairs(onMap) do
+		local id = quest.questID
+		if type(id) == "number" and not issecret(id) then onMapIDs[id] = true end
+	end
+	for _, questID in ipairs(quests) do
+		if onMapIDs[questID] then return true end
+	end
+	if inFocus then
+		for _, questID in ipairs(inFocus) do
+			if onMapIDs[questID] then return true end
+		end
+	end
+	return false
+end
+
 local function Wipe(frame, focus, mapID)
 	frame:DrawNone()
 	if focus then focus:DrawNone() end
@@ -189,6 +222,14 @@ function QuestAreas:Draw(frame, mapID)
 		end
 		return
 	end
+	local shown = drawnMap[frame] == mapID and drawnSize[frame] == SizeOnScreen(frame)
+	if shown and retries < RETRIES and not DataReady(mapID, QuestsToDraw(), inFocus) then
+		retries = retries + 1
+		if type(QuestMapUpdateAllQuests) == "function" then QuestMapUpdateAllQuests() end
+		ns:Defer("questAreasRetry", Redraw, RETRY_EVERY)
+		return -- (what it drew is kept meanwhile)
+	end
+	retries = 0
 	Wipe(frame, focus, mapID)
 	if ns.db.questAreas then
 		frame:SetMapID(mapID)
