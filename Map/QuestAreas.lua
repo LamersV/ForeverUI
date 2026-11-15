@@ -117,26 +117,64 @@ end
 -- it shows, or to where you are): when it took it back right after we pointed it, it is not
 -- taken again for 2 seconds, so the two never pull it back and forth every frame.
 local pointedMap, pointedAt = nil, 0
+local GUARD = 2
+local function Redraw() ns:Fire("QuestAreasChanged") end
+
+-- True when the game's data is for mapID (now, or pointed at it just now), so it can be drawn.
 local function PointQuestDataAt(mapID)
-	if not (C_QuestLog.SetMapForQuestPOIs and WorldMapFrame) then return end
-	if WorldMapFrame:IsShown() and mapID ~= ns.ShownMapID() then return end
-	local current = C_QuestLog.GetMapForQuestPOIs and C_QuestLog.GetMapForQuestPOIs()
-	if current == mapID then return end
-	if pointedMap == mapID and GetTime() - pointedAt < 2 then return end
+	if not C_QuestLog.SetMapForQuestPOIs then return true end
+	-- (a client that does not tell the map held: taken as held once pointed at)
+	local Current = C_QuestLog.GetMapForQuestPOIs or function() return pointedMap end
+	if Current() == mapID then return true end
+	if WorldMapFrame and WorldMapFrame:IsShown() and mapID ~= ns.ShownMapID() then
+		return false -- (drawn again when it closes, below)
+	end
+	local wait = pointedMap == mapID and GUARD - (GetTime() - pointedAt)
+	if wait and wait > 0 then
+		-- taken back right after we pointed it: pointed again (and drawn) once the 2 s are over;
+		-- without this the areas stayed missing until the next change of the quest log
+		ns:Defer("questAreas", Redraw, wait + 0.05)
+		return false
+	end
 	pointedMap, pointedAt = mapID, GetTime()
 	C_QuestLog.SetMapForQuestPOIs(mapID)
+	-- (its data may come a moment later: drawn once more then, also if no QUEST_POI_UPDATE says so)
+	ns:Defer("questAreas", Redraw, 0.3)
+	return Current() == mapID
+end
+
+-- What a frame's drawing is for (the map, and its size on screen: drawn for one size).
+local drawnMap, drawnSize = {}, {}
+local function SizeOnScreen(frame)
+	return (frame:GetWidth() or 0) * frame:GetEffectiveScale()
+end
+
+local function Wipe(frame, focus, mapID)
+	frame:DrawNone()
+	if focus then focus:DrawNone() end
+	drawnMap[frame], drawnSize[frame] = mapID, SizeOnScreen(frame)
 end
 
 -- Draws on a frame the areas the quests have on a map.
+-- The game's data is for one map at a time: while it holds another one (the game took it back
+-- for its own map, or its map is open on another), drawing would draw nothing and the areas
+-- went missing for a while. Then what the frame drew for this map at this size is kept, and
+-- it is drawn again once the data is back (QUEST_POI_UPDATE, the map closed, the guard over).
 function QuestAreas:Draw(frame, mapID)
 	if not frame then return end
-	frame:DrawNone()
 	local focus = focusOf[frame]
-	if focus then focus:DrawNone() end
-	if not mapID then return end
 	local inFocus = focus and FocusQuests()
-	if not (ns.db.questAreas or (inFocus and inFocus[1])) then return end
-	PointQuestDataAt(mapID)
+	if not (mapID and (ns.db.questAreas or (inFocus and inFocus[1]))) then
+		Wipe(frame, focus, mapID)
+		return
+	end
+	if not PointQuestDataAt(mapID) then
+		if drawnMap[frame] ~= mapID or drawnSize[frame] ~= SizeOnScreen(frame) then
+			Wipe(frame, focus, mapID) -- (another zone's, or another size's: out of place)
+		end
+		return
+	end
+	Wipe(frame, focus, mapID)
 	if ns.db.questAreas then
 		frame:SetMapID(mapID)
 		for _, questID in ipairs(QuestsToDraw()) do

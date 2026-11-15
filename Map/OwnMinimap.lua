@@ -92,6 +92,8 @@ local function Cover(on)
 	last.x = nil
 	if on then
 		KeepAbove()
+		-- the areas drawn again once placed: their changes were not drawn while uncovered
+		areaSize = nil
 		OwnMinimap.LoadAreas()
 	end
 	ns.Arrow.ApplyMinimap()
