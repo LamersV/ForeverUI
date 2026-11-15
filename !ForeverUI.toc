@@ -67,6 +67,9 @@ Blizzard\Window.lua
 Blizzard\SpellBook.lua
 Blizzard\Character.lua
 Blizzard\Loot.lua
+Blizzard\Talents.lua
+Blizzard\Professions.lua
+Blizzard\GroupFinder.lua
 Blizzard\Cursor.lua
 # Unit frames: player, pet, target, target of target, focus, focus target
 UnitFrames\Core.lua

@@ -55,6 +55,9 @@ Skins.defaults = {
 	spellbook = true, -- the spellbook window in our look (Blizzard/SpellBook.lua)
 	character = true, -- the character window and its tabs in our look (Blizzard/Character.lua)
 	loot = true, -- the loot window in our look (Blizzard/Loot.lua)
+	talents = true, -- the talents window in our look (Blizzard/Talents.lua)
+	professions = true, -- the professions window in our look (Blizzard/Professions.lua)
+	groupfinder = true, -- the game's group finder window in our look (Blizzard/GroupFinder.lua)
 	cursor = true, -- the world's mouse cursors (vendor, repair, herbs...) in our icons (Blizzard/Cursor.lua)
 }
 
@@ -123,6 +126,15 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.loot then
 			P:Check{"loot", L.OPT_SKIN_LOOT, tip = L.OPT_SKIN_LOOT_TIP, reload = true}
+		end
+		if Skins.modules.talents then
+			P:Check{"talents", L.OPT_SKIN_TALENTS, tip = L.OPT_SKIN_TALENTS_TIP, reload = true}
+		end
+		if Skins.modules.professions then
+			P:Check{"professions", L.OPT_SKIN_PROFESSIONS, tip = L.OPT_SKIN_PROFESSIONS_TIP, reload = true}
+		end
+		if Skins.modules.groupfinder then
+			P:Check{"groupfinder", L.OPT_SKIN_GROUPFINDER, tip = L.OPT_SKIN_GROUPFINDER_TIP, reload = true}
 		end
 
 		P:Section(L.SEC_SKIN_HUD)
