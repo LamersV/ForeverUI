@@ -296,18 +296,52 @@ function QuestAreas:Tooltip(frame, owner, x, y)
 	return true
 end
 
--- The quests or their areas changed: "QuestAreasChanged", once for a burst of events.
+-- What the areas depend on: the quests to draw and, for each, how many of its objectives are
+-- done (an area changes when an objective is done, not with each count). QUEST_LOG_UPDATE comes
+-- with every loot, interaction and count: a redraw then wiped areas that were right and, at those
+-- moments, drew them back empty (only the selected quest's stayed, until the world map was
+-- opened and closed). Now the areas are drawn again only when this changes.
+local signature
+local function Signature()
+	local parts = {}
+	for _, questID in ipairs(QuestsToDraw()) do
+		local done = 0
+		local ok, objectives = pcall(C_QuestLog.GetQuestObjectives, questID)
+		if ok and type(objectives) == "table" then
+			for _, objective in ipairs(objectives) do
+				if objective.finished == true then done = done + 1 end
+			end
+		end
+		parts[#parts + 1] = questID .. ":" .. done
+	end
+	return table.concat(parts, ",")
+end
+
+-- after a burst of quest events: drawn again only when the quests or their done objectives changed
+local function AfterLogBurst()
+	local now = Signature()
+	if now == signature then return end
+	signature = now
+	ns:Fire("QuestAreasChanged")
+end
+
+-- The quests may have changed: looked at once for a burst of events.
 local function Changed()
 	shownQuest = nil -- (its objectives may have changed)
 	listDirty = true
-	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
+	ns:Defer("questAreas", AfterLogBurst, 0.3)
 end
 for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED"}) do
 	ns:RegisterEvent(event, Changed)
 end
--- (the areas' data arrived: drawn again, the list of quests is the same)
+-- The areas' data arrived: drawn again when we had pointed it at our map just before (its answer
+-- to SetMapForQuestPOIs), else only if the quests changed (it also comes with the quest events).
 ns:RegisterEvent("QUEST_POI_UPDATE", function()
-	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
+	if pointedMap and GetTime() - pointedAt < 5 then
+		ns:Defer("questAreas", Redraw, 0.3)
+	else
+		Changed()
+	end
 end)
 -- the quests in focus changed: drawn again at once (the same key: a pending draw is this one)
 local function FocusChanged()
@@ -337,7 +371,7 @@ end
 
 function QuestAreas:Report(rest)
 	if rest == "refresh" then
-		pointedMap, repoints, retries = nil, 0, 0
+		pointedMap, repoints, retries, signature = nil, 0, 0, nil
 		local mapID
 		for _, frame in ipairs(frames) do
 			if not isFocus[frame] and type(drawnMap[frame]) == "number" then mapID = drawnMap[frame] end
