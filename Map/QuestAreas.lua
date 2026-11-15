@@ -327,8 +327,8 @@ ns:On("Login", function()
 end)
 
 -- /foui map areas: the state of the quest areas, to see why they are missing (english, a
--- diagnostic: kept short). With "refresh": the game's data pointed at the drawn map again and
--- rebuilt, then drawn, as when the world map closes.
+-- diagnostic: kept short). With "refresh": what the world map does when it opens (the data
+-- pointed at the drawn map, the quest data rebuilt), then drawn.
 local function MapLabel(id)
 	if type(id) ~= "number" then return tostring(id) end
 	local info = C_Map.GetMapInfo(id)
@@ -338,8 +338,16 @@ end
 function QuestAreas:Report(rest)
 	if rest == "refresh" then
 		pointedMap, repoints, retries = nil, 0, 0
+		local mapID
+		for _, frame in ipairs(frames) do
+			if not isFocus[frame] and type(drawnMap[frame]) == "number" then mapID = drawnMap[frame] end
+		end
+		if mapID and C_QuestLog.SetMapForQuestPOIs then C_QuestLog.SetMapForQuestPOIs(mapID) end
+		if type(QuestMapUpdateAllQuests) == "function" then QuestMapUpdateAllQuests() end
+		if type(QuestPOIUpdateIcons) == "function" then QuestPOIUpdateIcons() end
+		listDirty = true
 		Redraw()
-		ns:Print("quest areas: pointed again and drawn")
+		ns:Print("quest areas: data pointed at " .. MapLabel(mapID) .. ", rebuilt and drawn")
 		return
 	end
 	local held = C_QuestLog.GetMapForQuestPOIs and C_QuestLog.GetMapForQuestPOIs()
@@ -350,7 +358,7 @@ function QuestAreas:Report(rest)
 		.. "  ·  we pointed: " .. MapLabel(pointedMap)
 		.. (pointedMap and (" %.0fs ago, repoints %d"):format(GetTime() - pointedAt, repoints) or "")
 		.. ", retries " .. retries)
-	ns:Print("  selected quest: " .. tostring(ns.SuperTrackedQuest()))
+	ns:Print("  selected quest: " .. tostring((ns.SuperTrackedQuest())))
 	listDirty = true
 	local quests = QuestsToDraw()
 	for i, frame in ipairs(frames) do
