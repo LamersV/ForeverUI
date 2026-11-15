@@ -59,6 +59,9 @@ FILL = {
     "Media/Pins/player_arrow": 0.72,
 }
 
+# the bag and bank windows' buttons and the leave-flight button (temp/prompts/icons/04-hud-icons.md)
+HUD = ["../Hub/Media/sort", "../Hub/Media/buyslot", "../Hub/Media/bank", "../Hub/Media/leave"] + [None] * 12
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -66,6 +69,7 @@ SHEETS = [
     ("novos/map-ui-42-sheet-c.png", 4, 4, UI_C),
     ("novos/tiny-map-icons-sheet-a.png", 4, 4, TINY_A),
     ("novos/tiny-map-icons-sheet-b.png", 4, 4, TINY_B),
+    ("novos/hud-icons-sheet.png", 4, 4, HUD),
 ]
 
 

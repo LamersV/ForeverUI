@@ -93,7 +93,8 @@ ns.defaults = {
 		days = {}, -- character key (F:CharKey) -> {day = "YYYY-MM-DD", gained, spent}
 	},
 	tooltip = {itemLevel = true, ids = false, unitPrice = true, targetOfTarget = true, disenchant = true, disenchantModifier = "NONE",
-		questItem = true}, -- questItem: the quests that ask for an item
+		questItem = true, -- questItem: the quests that ask for an item
+		anchor = "default"}, -- anchor: "default" (the game's fixed corner) or "cursor" (Tooltips.lua)
 	chat = {
 		copyButton = true, urls = true,
 		tooltips = true, -- tooltip when the mouse is over a link

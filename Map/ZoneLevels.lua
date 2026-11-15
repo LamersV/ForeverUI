@@ -160,7 +160,7 @@ end
 function ZoneLevels:Place()
 	if not bar then return end
 	bar:ClearAllPoints()
-	bar:SetPoint("BOTTOM", self.holder, "BOTTOM", 0, ns.db.coordsMap and 22 or 2)
+	bar:SetPoint("BOTTOM", self.holder, "BOTTOM", 0, ns.db.coordsMap and (ns.Coords.BAR_SPACE + 2) or 2)
 end
 
 function ZoneLevels:Refresh()

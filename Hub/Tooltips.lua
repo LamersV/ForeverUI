@@ -114,6 +114,20 @@ function Tooltips:OnInitialize()
 	settings = ns.db.tooltip
 end
 
+-- Where tooltips go (settings.anchor): "default" is the game's fixed corner; "cursor" puts
+-- every tooltip the game anchors to that corner (the world, unit frames, most panels) next
+-- to the mouse instead. ForeverUI's own hover tooltips (chat links, quest areas on the map)
+-- call GameTooltip_SetDefaultAnchor too, so one choice moves them all alike. Tooltips the
+-- game ties to a button (ANCHOR_RIGHT and the like) stay beside that button.
+local CURSOR_X, CURSOR_Y = 12, 4
+
+local function AfterDefaultAnchor(tooltip, parent)
+	if not settings or settings.anchor ~= "cursor" or type(tooltip) ~= "table" or not tooltip.SetOwner then return end
+	tooltip:SetOwner(parent or UIParent, "ANCHOR_CURSOR_RIGHT", CURSOR_X, CURSOR_Y)
+end
+
+hooksecurefunc("GameTooltip_SetDefaultAnchor", AfterDefaultAnchor)
+
 function Tooltips:OnLogin()
 	if not (TooltipDataProcessor and Enum.TooltipDataType) then return end
 	local types = Enum.TooltipDataType

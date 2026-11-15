@@ -9,6 +9,7 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+local T = F.Theme
 
 local format = string.format
 
@@ -38,13 +39,14 @@ local function MapLine()
 
 	local player
 	if px then
-		player = format("%s |cffffffff%.1f, %.1f|r", L.PLAYER, px * 100, py * 100)
+		player = T.Paint("textMuted", L.PLAYER) .. " " .. T.Paint("text", format("%.1f, %.1f", px * 100, py * 100))
 	else
-		player = L.PLAYER .. " |cff999999--|r"
+		player = T.Paint("textMuted", L.PLAYER) .. " " .. T.Paint("textDisabled", "--")
 	end
 
 	if cx then
-		return format("%s     %s |cffffffff%.1f, %.1f|r", player, L.CURSOR, cx * 100, cy * 100)
+		return player .. "     " .. T.Paint("textMuted", L.CURSOR) .. " "
+			.. T.Paint("accent", format("%.1f, %.1f", cx * 100, cy * 100))
 	end
 	return player
 end
@@ -57,22 +59,26 @@ local function OnUpdate(_, delta)
 	if line ~= lastText then
 		lastText = line
 		text:SetText(line)
-		bar:SetWidth(text:GetStringWidth() + 24)
+		bar:SetWidth(text:GetStringWidth() + 2 * T.space.md)
 	end
 end
+
+-- A small dark box of the theme (rounded, soft gold rim) at the bottom middle of the map:
+-- the player's position, and the cursor's in the accent colour while it is over the map.
+local BAR_HEIGHT, BAR_BOTTOM = 22, 6
 
 local function CreateMapBar()
 	local scroll = WorldMapFrame.ScrollContainer
 	if not scroll then return end
-	-- as wide as its text, in the middle: the corners keep the game's own buttons and coordinates
+	-- as wide as its text, in the middle: the corners keep the map's own buttons
 	bar = CreateFrame("Frame", nil, scroll)
-	bar:SetPoint("BOTTOM")
-	bar:SetSize(200, 20)
+	bar:SetPoint("BOTTOM", 0, BAR_BOTTOM)
+	bar:SetSize(200, BAR_HEIGHT)
 	bar:SetFrameLevel(scroll:GetFrameLevel() + 500)
-	local background = bar:CreateTexture(nil, "BACKGROUND")
-	background:SetAllPoints()
-	background:SetColorTexture(0, 0, 0, 0.55)
-	text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	T.Skin.Box(bar, "card")
+	bar.fuiFill:SetVertexColor(T.RGBA("window", 0.85))
+	bar.fuiRim:SetVertexColor(T.RGBA("rimSoft"))
+	text = T.Text(bar, "SmallText", "OVERLAY")
 	text:SetPoint("CENTER")
 	bar:SetScript("OnUpdate", OnUpdate)
 end
@@ -115,6 +121,7 @@ end
 
 local Coords = {}
 ns.Coords = Coords
+Coords.BAR_SPACE = BAR_HEIGHT + BAR_BOTTOM -- what the zone levels line (ZoneLevels.lua) sits above
 
 function Coords:Refresh()
 	if ns.db.coordsMap and not bar then

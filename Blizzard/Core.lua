@@ -47,6 +47,7 @@ Skins.defaults = {
 	statusbarTicks = true, -- faint segment marks on those bars (live)
 	bagbar = true, -- the bag buttons next to the micro menu in our look (Blizzard/HudBars.lua)
 	micromenu = true, -- the micro menu buttons in our look (Blizzard/HudBars.lua)
+	vehicleleave = true, -- the taxi / vehicle leave button in our look (Blizzard/VehicleLeave.lua)
 }
 
 function Skins:DB()
@@ -83,7 +84,7 @@ end)
 --[[ Options: Interface > The game's look ]]--
 
 -- The buttons' opacity acts only on a skin dressed since login and still on.
-local BUTTON_SKINS = {"actionbars", "bagbar", "micromenu"}
+local BUTTON_SKINS = {"actionbars", "bagbar", "micromenu", "vehicleleave"}
 local function ButtonAlphaOff()
 	local db = Skins:DB()
 	for _, key in ipairs(BUTTON_SKINS) do
@@ -122,11 +123,15 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		if Skins.modules.micromenu then
 			P:Check{"micromenu", L.OPT_SKIN_MICROMENU, tip = L.OPT_SKIN_MICROMENU_TIP, reload = true}
 		end
+		if Skins.modules.vehicleleave then
+			P:Check{"vehicleleave", L.OPT_SKIN_VEHICLELEAVE, tip = L.OPT_SKIN_VEHICLELEAVE_TIP, reload = true}
+		end
 		P:Slider{"buttonAlpha", L.OPT_SKIN_BUTTON_ALPHA, 0.1, 1, 0.05, percent = true, live = true,
 			tip = L.OPT_SKIN_BUTTON_ALPHA_TIP, disabled = ButtonAlphaOff, apply = function()
 				Skins:Refresh("actionbars")
 				Skins:Refresh("bagbar")
 				Skins:Refresh("micromenu")
+				Skins:Refresh("vehicleleave")
 			end}
 
 		P:Section(L.SEC_SKIN_ELSEWHERE)

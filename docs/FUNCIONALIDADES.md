@@ -722,6 +722,20 @@ Pedidos do usuário depois de testar (capturas de 15/11/2026). Reiniciar o jogo:
 | R6-14 | Quadros: Modo de Edição e opções | Modo de Edição: arrastar cada quadro, clique direito volta ao lugar, amostras sem alvo; Opções > Quadros de unidade: tamanho e largura mudam na hora sem deslocar o quadro; desligar tudo + recarregar → quadros do jogo de volta | ⬜ |
 | R6-15 | Quadros em combate | Lutar, trocar de alvo, pôr totens, entrar e sair de forma; depois conferir `Logs\taint.log` e se apareceu "ação bloqueada" | ⬜ |
 
+## Ajustes da segunda rodada de testes (o que testar além das linhas acima)
+
+Pedidos de 15/11/2026 (capturas do banco, do minimapa em casa e do botão de sair do voo). Reiniciar o jogo: há um arquivo novo (`Blizzard/VehicleLeave.lua`).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R7-01 | Posição das dicas | Opções > Dicas > "Onde as dicas aparecem": Fixas → no canto, como o jogo (também links do chat e áreas de missão do mapa). Junto ao mouse → no mundo, nos quadros de unidade, nos painéis, nos links do chat e no mapa a dica segue o cursor; dicas de botões continuam ao lado do botão | ⬜ |
+| R7-02 | Banco com ícones | No banco: "Banco" (abrir a janela do jogo) e "Comprar espaço" viraram botões de ícone no rodapé, com dica; comprar fica cinza sem ouro | ⬜ |
+| R7-03 | Botão de sair do voo | Num voo (mantícora) ou veículo: o botão de sair na caixa do tema com a seta pintada, filete dourado com o mouse, mais escuro ao apertar; clicar ainda faz descer. Opções > Visual do jogo tem a opção | ⬜ |
+| R7-04 | Minimapa dentro de casas | Entrar numa casa ou caverna: os ícones de rastreamento do minimapa do jogo (mestre de voo, banqueiro, correio, ervas, minérios...) aparecem com os nossos ícones pintados | ⬜ |
+| R7-05 | Coordenadas no mapa | Abrir o mapa: caixa do tema embaixo, no meio, com "Jogador x, y"; com o mouse sobre o mapa também "Cursor x, y" em ciano. A linha de níveis da zona fica logo acima. Opção em Mapa-múndi | ⬜ |
+
+Ícones provisórios: banco (saco de moedas), comprar espaço (moedas), sair (seta dourada virada) e a vassoura feita em Python. Os definitivos saem do prompt `temp/prompts/icons/04-hud-icons.md`; depois de gerar, `python -I tools/import_icon_sheets.py temp novos/hud-icons-sheet.png` troca os quatro.
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

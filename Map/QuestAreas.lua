@@ -121,7 +121,7 @@ function QuestAreas:Tooltip(frame, owner, x, y)
 	if type(title) ~= "string" or issecret(title) then return false end
 	local info = C_QuestLog.GetInfo(index)
 	local level = info and (info.difficultyLevel or info.level)
-	GameTooltip:SetOwner(owner, "ANCHOR_CURSOR_RIGHT", 12, 0)
+	GameTooltip_SetDefaultAnchor(GameTooltip, owner) -- (the tooltip position option, Hub/Tooltips.lua)
 	if type(level) == "number" and level > 0 then
 		local color = GetQuestDifficultyColor(level)
 		GameTooltip:SetText(("[%d] %s"):format(level, title), color.r, color.g, color.b)

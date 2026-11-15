@@ -39,6 +39,7 @@ local MIN_WIDTH = 270
 local GROUP_GAP = T.space.sm -- space between bag type groups
 local GROUP_LABEL = 16 -- height of a group's title
 local TOOL_SIZE = T.size.iconButton
+local FOOTER_TOOL = 22 -- the footer's icon buttons (sell junk, buy a bank slot, the game's bank)
 
 local BANK_CONTAINER = BANK_CONTAINER
 local KEYRING_CONTAINER = KEYRING_CONTAINER or -2
@@ -434,14 +435,45 @@ local function BuySlotOnEnter(self)
 	GameTooltip:Show()
 end
 
+-- The addon's painted icons (tools\import_icon_sheets.py, tools\make_tool_icons.py) for the
+-- toolbar buttons: their art keeps its own thin margin, so they are not cropped.
+local TOOL_ICONS = {
+	bags = F.media .. "Hub\\Media\\icon", -- backpack
+	sort = F.media .. "Hub\\Media\\sort", -- broom
+	deposit = F.media .. "Map\\Media\\Tracking\\reagents", -- flask
+	options = F.media .. "Map\\Media\\Minimap\\addons", -- gears
+	junk = F.media .. "Map\\Media\\Tracking\\auctioneer", -- coins
+	bank = F.media .. "Hub\\Media\\bank", -- the game's bank window
+	buyslot = F.media .. "Hub\\Media\\buyslot", -- buy a bank bag slot
+}
+
+-- Painted art keeps its own colours (the theme's icon buttons tint a white glyph instead);
+-- greyed out while disabled.
+local function PaintedOnState(self, state)
+	local disabled = state == "disabled"
+	local value = disabled and 0.6 or 1
+	self.fuiIcon:SetDesaturated(disabled)
+	self.fuiIcon:SetVertexColor(value, value, value)
+end
+
+-- A square toolbar button holding a painted icon (the theme's raised box, gold rim on hover).
+local function ToolButton(parent, icon, tooltip, onClick, size)
+	size = size or TOOL_SIZE
+	local button = UI.IconButton(parent, {icon = TOOL_ICONS[icon], size = size, iconSize = size - 4, style = "button",
+		tooltip = tooltip, tooltipAnchor = "ANCHOR_TOP", onClick = onClick})
+	button.fuiOnState = PaintedOnState
+	UI.Refresh(button)
+	return button
+end
+
 -- Buying is protected and Blizzard's purchase script misbehaves outside its own
 -- frame, so the button only opens Blizzard's bank, where the purchase is made.
 local function CreateBuySlotButton(frame)
-	local button = W.CreateButton(frame, L.BUY_SLOT, 130, function()
+	local button = ToolButton(frame, "buyslot", nil, function()
 		ns:Print(L.BUY_SLOT_HOWTO)
 		Bags:UseBlizzardBank()
-	end)
-	button:SetPoint("RIGHT", frame.BlizzardBank, "LEFT", -T.space.sm, 0)
+	end, FOOTER_TOOL)
+	button:SetPoint("RIGHT", frame.BlizzardBank, "LEFT", -T.space.xs, 0)
 	-- (hooked: the button's own hover look runs on these too)
 	button:HookScript("OnEnter", BuySlotOnEnter)
 	button:HookScript("OnLeave", GameTooltip_Hide)
@@ -941,34 +973,6 @@ end
 
 --[[ Construction ]]--
 
--- The addon's painted icons (tools\import_icon_sheets.py, tools\make_tool_icons.py) for the
--- toolbar buttons: their art keeps its own thin margin, so they are not cropped.
-local TOOL_ICONS = {
-	bags = F.media .. "Hub\\Media\\icon", -- backpack
-	sort = F.media .. "Hub\\Media\\sort", -- broom
-	deposit = F.media .. "Map\\Media\\Tracking\\reagents", -- flask
-	options = F.media .. "Map\\Media\\Minimap\\addons", -- gears
-	junk = F.media .. "Map\\Media\\Tracking\\auctioneer", -- coins
-}
-
--- Painted art keeps its own colours (the theme's icon buttons tint a white glyph instead);
--- greyed out while disabled.
-local function PaintedOnState(self, state)
-	local disabled = state == "disabled"
-	local value = disabled and 0.6 or 1
-	self.fuiIcon:SetDesaturated(disabled)
-	self.fuiIcon:SetVertexColor(value, value, value)
-end
-
--- A square toolbar button holding a painted icon (the theme's raised box, gold rim on hover).
-local function ToolButton(parent, icon, tooltip, onClick, size)
-	size = size or TOOL_SIZE
-	local button = UI.IconButton(parent, {icon = TOOL_ICONS[icon], size = size, iconSize = size - 4, style = "button",
-		tooltip = tooltip, tooltipAnchor = "ANCHOR_TOP", onClick = onClick})
-	button.fuiOnState = PaintedOnState
-	UI.Refresh(button)
-	return button
-end
 
 -- The portrait at the left of the title bar opens the character menu: it sits on a button
 -- that lights up under the mouse.
@@ -1065,7 +1069,7 @@ local function CreateContainer(kind)
 
 	if kind == "inventory" then
 		-- sell junk: only shown at a merchant when there is something to sell
-		local junk = ToolButton(footer, "junk", nil, function() ns.Merchant:SellJunk() end, 22)
+		local junk = ToolButton(footer, "junk", nil, function() ns.Merchant:SellJunk() end, FOOTER_TOOL)
 		junk:SetPoint("LEFT", frame.Free, "RIGHT", T.space.sm, 0)
 		-- (hooked: the button's own hover look runs on these too)
 		junk:HookScript("OnEnter", JunkOnEnter)
@@ -1093,11 +1097,10 @@ local function CreateContainer(kind)
 		frame.Currencies:SetPoint("RIGHT", frame.Money, "LEFT", -CURRENCY_GAP, 0)
 		frame.Currencies.buttons = {}
 	else
-		frame.BlizzardBank = W.CreateButton(footer, BANK or "Blizzard", 100, function()
+		frame.BlizzardBank = ToolButton(footer, "bank", {BANK or L.BANK, L.USE_BLIZZARD_BANK}, function()
 			Bags:UseBlizzardBank()
-		end)
+		end, FOOTER_TOOL)
 		frame.BlizzardBank:SetPoint("RIGHT", -PADDING, 0)
-		W.AttachTooltip(frame.BlizzardBank, L.USE_BLIZZARD_BANK)
 	end
 
 	-- (replaces the window's own open/close sounds with the backpack's)

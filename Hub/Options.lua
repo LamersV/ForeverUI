@@ -182,6 +182,10 @@ end)
 
 S:AddPage(Page("tooltips", L.PAGE_TOOLTIPS, "INV_Misc_QuestionMark", 50), function(P)
 	P:Section(L.SECTION_TOOLTIPS)
+	P:Choice{"tooltip.anchor", L.OPT_TIP_ANCHOR, {
+		{"default", L.TIP_ANCHOR_DEFAULT},
+		{"cursor", L.TIP_ANCHOR_CURSOR},
+	}, tip = L.OPT_TIP_ANCHOR_TIP, width = 240}
 	P:Check{"tooltip.itemLevel", L.OPT_TIP_ITEM_LEVEL, tip = L.OPT_TIP_ITEM_LEVEL_TIP}
 	P:Check{"tooltip.ids", L.OPT_TIP_IDS}
 	P:Check{"tooltip.unitPrice", L.OPT_TIP_UNIT_PRICE}

@@ -42,14 +42,14 @@ local function LinkEnter(frame, link)
 	if not settings.tooltips or issecretvalue(link) or type(link) ~= "string" then return end
 	local term = link:match("^addon:ForeverHub:term:(.+)$")
 	if term and ns.ChatTerms then
-		GameTooltip:SetOwner(frame, "ANCHOR_CURSOR_RIGHT", 12, 4)
+		GameTooltip_SetDefaultAnchor(GameTooltip, frame) -- (the tooltip position option, Tooltips.lua)
 		ns.ChatTerms:Fill(GameTooltip, term)
 		GameTooltip:Show()
 		return
 	end
 	local kind = link:match("^(%a+):")
 	if not kind or not TIP_KINDS[kind] then return end
-	GameTooltip:SetOwner(frame, "ANCHOR_CURSOR_RIGHT", 12, 4)
+	GameTooltip_SetDefaultAnchor(GameTooltip, frame) -- (the tooltip position option, Tooltips.lua)
 	if pcall(GameTooltip.SetHyperlink, GameTooltip, link) then
 		GameTooltip:Show()
 	else

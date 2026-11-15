@@ -282,3 +282,13 @@ O usuário testou as fases 3 a 5 e mandou capturas com oito pedidos. Todos feito
 **Decisão tomada com o pedido:** os quadros de unidade (deixados de fora na fase 5) passam a existir, porque o usuário pediu com uma referência. Ficaram de fora: verificação de prontidão, auras do ajudante, previsão de cura, número do grupo em raide, texto de dano no retrato e o piscar de pouca vida.
 
 **Validação:** quatro agentes escreveram (cada um com seus arquivos) e cinco revisores independentes leram o código contra o da Blizzard deste cliente. Os achados procedentes foram corrigidos antes do commit, entre eles: auras de outros jogadores que nunca apareceriam, totens que podiam sumir e espalhar "taint" pelo Modo de Edição, canalização interrompida sem aviso, menu do alvo no modo controle, lembrete do chat por cima de texto não enviado, caixas fora da área de clique no mapa. luacheck: 0 avisos.
+
+## 14. Segunda rodada de ajustes (15/11/2026)
+
+Feito no código; falta testar no jogo (roteiro R7 em [FUNCIONALIDADES.md](FUNCIONALIDADES.md)).
+- **Posição das dicas** (Hub/Tooltips.lua): opção fixa (padrão) ou junto ao mouse, por um gancho em `GameTooltip_SetDefaultAnchor`; as dicas próprias que antes seguiam o mouse sempre (links do chat, áreas de missão) passaram a usar a âncora padrão, para obedecer à mesma opção.
+- **Banco**: os botões de texto do rodapé viraram botões de ícone pintado.
+- **Botão de sair do voo/veículo** (`Blizzard/VehicleLeave.lua`): no visual do tema, só textura.
+- **Minimapa em lugares fechados**: este cliente não deixa trocar os ícones do minimapa do jogo (não há `Minimap:SetBlipTexture`; são atlas do motor). Como já era feito com os mestres de voo, o rastreamento desses serviços no jogo fica desligado e os nossos pinos são desenhados também no minimapa do jogo; o que o jogador escolhe no menu de rastreamento fica guardado à parte. Ervas, minérios e peixes (magias de rastreamento) continuam com os ícones do jogo: as posições deles não chegam aos addons.
+- **Coordenadas no mapa-múndi**: estavam desligadas por engano (o jogo deste cliente não as mostra); agora ligadas e no visual do tema.
+- Ícones novos pedidos por prompt (`temp/prompts/icons/04-hud-icons.md`); até lá, provisórios.
