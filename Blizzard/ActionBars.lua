@@ -45,6 +45,34 @@
 	    define, and some TOC entries add "ExcludeLoadGameType camelot" to keep one out), so the
 	    Mainline UpdateButtonArt above may well run here; either way the alpha holds
 
+	The other buttons and the bars' art (same files, plus Blizzard_Flyout and
+	Blizzard_OverrideActionBar, read from this client):
+	  * PossessButton1..2 (PossessActionBar, SmallActionButtonTemplate: only SetTexture and
+	    SetVertexColor on the icon), OverrideActionBarButton1..6 (the vehicle / override bar,
+	    ActionBarButtonTemplate) and ExtraActionButton1 (its "style" art only gets SetTexture;
+	    Camelot has no extra bar, the button is dressed in case) get the same dress
+	  * the flyout arrow of a button holding a flyout (FlyoutButtonMixin: Arrow, shown by
+	    UpdateArrowShown, turned by UpdateArrowRotation with texture coordinates, its atlas
+	    swapped by UpdateArrowTexture; none sets its alpha) is at alpha 0 and our chevron sits on
+	    its centre: both functions are followed (hooksecurefunc on each button) to show / hide and
+	    turn ours. BorderShadow (shown while the popup is open) is at alpha 0
+	  * SpellFlyout (the popup of forms, portals, pets...): its buttons come from a pool in
+	    :Toggle (SpellFlyoutPopupButtonTemplate, SmallActionButtonTemplate's look): :Toggle is
+	    followed (hooksecurefunc on SpellFlyout) to dress the new ones. Its Background pieces
+	    (Start / End / Vertical / HorizontalMiddle) only get points, rotation (coordinates),
+	    SetShown and SetVertexColor (SetBorderColor): alpha 0 holds; our panel is in their place
+	  * main bar (MainActionBar): BorderArt (only Hide / SetScale by code), the end caps'
+	    Texture (SetAtlas by faction) and the dividers (frames of its Horizontal / Vertical
+	    DividersPool, acquired again by UpdateDividers, which is followed) at alpha 0; the page
+	    arrows (UpButton / DownButton: atlases from the XML, never set again) at alpha 0 inside
+	    our small boxes with our chevron; the page number (ActionBarPageNumber.Text, only
+	    SetText) in the number font
+	  * OverrideActionBar: the frame pieces of its skin (_BG, end caps, border, dividers, the
+	    micro / button / exit backgrounds) only get SetTexture (SetSkin): alpha 0, our panel in
+	    their place; the pitch, leave, health, power and xp art stay the game's
+	  * Blizzard/TotemBar.lua dresses the shaman totem bar with the helpers below
+	    (F.ActionButtons)
+
 	Taint: our textures are made on the buttons but kept in our own weak table (no field is
 	written on a button); hooks are hooksecurefunc only (the global range function and each
 	button's UpdateButtonArt and Update / UpdateButtonState); nothing of the game's is shown,
@@ -62,6 +90,7 @@ local CROP = 0.08 -- of the icon's width, on each side
 local NUMBER_FONT = T.font.Number:GetFont()
 local IsSecret = F.IsSecret or function() return false end
 local EMPTY_RIM_ALPHA = 0.16 -- an empty slot's rim: the gold rim (rimSoft, 35%) at about half
+local TINT_ALPHA, TINT_EMPTY_ALPHA = 0.6, 0.3 -- a tinted rim (the totem elements), filled / empty
 
 -- name prefix, number of buttons (Shared/ActionBar.lua names them; a missing one is skipped)
 local BARS = {
@@ -75,18 +104,37 @@ local BARS = {
 	{"MultiBar7Button", 12},
 	{"PetActionButton", 10},
 	{"StanceButton", 10},
+	{"PossessButton", 2},
+	{"OverrideActionBarButton", 6},
+	{"ExtraActionButton", 1},
+}
+
+-- the vehicle / override bar's frame pieces (OverrideActionBar.lua's textureList, less the
+-- pitch, leave and unit bars art); looked up on the bar, then on its pitch and leave frames
+local OVERRIDE_ART = {
+	"_BG", "EndCapL", "EndCapR", "_Border", "Divider1", "Divider2", "Divider3", "ExitBG",
+	"MicroBGL", "MicroBGR", "_MicroBGMid", "ButtonBGL", "ButtonBGR", "_ButtonBGMid",
 }
 
 local ActionBars = {}
-local dressed = setmetatable({}, {__mode = "k"}) -- button -> {fill, rim, hotkey}
+local dressed = setmetatable({}, {__mode = "k"}) -- button -> {fill, rim, hotkey, chevron, tint}
+local fills = setmetatable({}, {__mode = "k"}) -- every box fill painted with buttonAlpha -> true
+local panels = setmetatable({}, {__mode = "k"}) -- frame -> true (our panel made)
 local fillAlpha = F.Skins.defaults.buttonAlpha -- the box's opacity (the skins page's buttonAlpha)
+local passes = {} -- other files' dress passes (Blizzard/TotemBar.lua), run with ours
 
 
 --[[ Pieces ]]--
 
--- A theme texture on the button, nine-sliced, OUTSET past its edges (as Theme/Skin.lua's
--- boxes, without writing fields on the button).
-local function SlicedTexture(button, file, layer, sublevel)
+local function IsFrame(frame)
+	return type(frame) == "table" and type(frame.GetObjectType) == "function"
+		and not (frame.IsForbidden and frame:IsForbidden())
+end
+
+-- A theme texture on a frame, nine-sliced, outset (default OUTSET) past its edges (as
+-- Theme/Skin.lua's boxes, without writing fields on the frame).
+local function SlicedTexture(button, file, layer, sublevel, outset)
+	outset = outset or OUTSET
 	local texture = button:CreateTexture(nil, layer, nil, sublevel)
 	texture:SetTexture(T.Texture(file))
 	if texture.SetTextureSliceMargins then
@@ -97,9 +145,84 @@ local function SlicedTexture(button, file, layer, sublevel)
 	elseif file == "fill" then
 		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
 	end
-	texture:SetPoint("TOPLEFT", button, "TOPLEFT", -OUTSET, OUTSET)
-	texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", OUTSET, -OUTSET)
+	texture:SetPoint("TOPLEFT", button, "TOPLEFT", -outset, outset)
+	texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", outset, -outset)
+	-- (our own texture: kept out of a layout frame's size, as SpellFlyout's ResizeLayoutFrame
+	-- counts its regions, SharedXML/LayoutFrame.lua)
+	texture.ignoreInLayout = true
 	return texture
+end
+
+-- Our box on a small button that is not an action button: the glass fill (buttonAlpha), the
+-- soft rim and the gold rim the game shows on mouse-over (HIGHLIGHT layer).
+local function Box(frame, outset)
+	local fill = SlicedTexture(frame, "fill", "BACKGROUND", -8, outset)
+	fill:SetVertexColor(T.RGBA("control", fillAlpha))
+	fills[fill] = true
+	local rim = SlicedTexture(frame, "rim", "BORDER", -8, outset)
+	rim:SetVertexColor(T.RGBA("rimSoft"))
+	local hover = SlicedTexture(frame, "rim", "HIGHLIGHT", 7, outset)
+	hover:SetVertexColor(T.RGBA("rimStrong"))
+	return fill, rim
+end
+
+-- Our panel behind a bar or a popup (in the place of the game's art), once per frame.
+local function Panel(frame, outset)
+	if panels[frame] then return end
+	panels[frame] = true
+	SlicedTexture(frame, "fill", "BACKGROUND", -8, outset or 0):SetVertexColor(T.RGBA("window", 0.9))
+	SlicedTexture(frame, "rim", "BORDER", -8, outset or 0):SetVertexColor(T.RGBA("rimSoft"))
+end
+
+local function Fade(texture)
+	if type(texture) == "table" and type(texture.SetAlpha) == "function" then texture:SetAlpha(0) end
+end
+
+-- Our chevron (the art points down), turned to point "up", "down", "left" or "right"
+-- (texture corners UL, LL, UR, LR, as Blizzard/SpellBook.lua).
+local function PointChevron(icon, direction)
+	if direction == "up" then
+		icon:SetTexCoord(0, 1, 1, 0)
+	elseif direction == "right" then
+		icon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+	elseif direction == "left" then
+		icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+	else
+		icon:SetTexCoord(0, 1, 0, 1)
+	end
+end
+
+local function Chevron(frame, size, direction, layer, sublevel, token)
+	local icon = frame:CreateTexture(nil, layer or "OVERLAY", nil, sublevel)
+	icon:SetTexture(T.Texture("chevron"))
+	icon:SetSize(size, size)
+	icon:SetVertexColor(T.RGBA(token or "textMuted"))
+	PointChevron(icon, direction)
+	return icon
+end
+
+-- A small arrow button (page up / down, the totem bar's flyout openers): the game's textures
+-- at alpha 0, our box, our chevron, a lighter chevron on mouse-over.
+local function ArrowButton(button, direction, outset)
+	if not IsFrame(button) or panels[button] then return end
+	panels[button] = true
+	Fade(button:GetNormalTexture())
+	Fade(button:GetPushedTexture())
+	Fade(button.GetDisabledTexture and button:GetDisabledTexture())
+	Fade(button:GetHighlightTexture())
+	Box(button, outset or 0)
+	Chevron(button, 10, direction, "OVERLAY", 0):SetPoint("CENTER")
+	Chevron(button, 10, direction, "HIGHLIGHT", 1, "gold"):SetPoint("CENTER")
+end
+
+-- The textures of the game's dividers from one of a bar's pools at alpha 0.
+local function FadePool(pool)
+	if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return end
+	for divider in pool:EnumerateActive() do
+		if type(divider) == "table" and divider.GetRegions then
+			for _, region in ipairs({divider:GetRegions()}) do region:SetAlpha(0) end
+		end
+	end
 end
 
 -- The game's frame art to alpha 0 (shown or hidden as the game decides).
@@ -109,6 +232,8 @@ local function HideArt(button)
 	local slotArt, slotBackground = button.SlotArt, button.SlotBackground
 	if slotArt then slotArt:SetAlpha(0) end
 	if slotBackground then slotBackground:SetAlpha(0) end
+	Fade(button.BorderShadow) -- (the flyout's open shadow)
+	Fade(button.style) -- (the extra button's art)
 end
 
 -- The glows in theme colours: checked in the accent (the state), hover in gold. Only the
@@ -144,13 +269,36 @@ local function AfterArt(button)
 	if dressed[button] then HideArt(button) end
 end
 
--- Our rim: the soft gold around an action, fainter around an empty slot (its icon hidden).
+-- Our rim: the soft gold around an action, fainter around an empty slot (its icon hidden);
+-- a button given a tint (the totem bar's elements) has its rim in that colour.
 local function PaintRim(button)
 	local refs = dressed[button]
 	if not refs then return end
 	local icon = button.icon
 	local empty = not (icon and icon:IsShown())
-	refs.rim:SetVertexColor(T.RGBA("rimSoft", empty and EMPTY_RIM_ALPHA or nil))
+	local tint = refs.tint
+	if tint then
+		refs.rim:SetVertexColor(tint[1], tint[2], tint[3], empty and TINT_EMPTY_ALPHA or TINT_ALPHA)
+	else
+		refs.rim:SetVertexColor(T.RGBA("rimSoft", empty and EMPTY_RIM_ALPHA or nil))
+	end
+end
+
+-- after FlyoutButtonMixin:UpdateArrowShown() / :UpdateArrowRotation(): our chevron shows
+-- with the game's arrow and points where it points (0 up, 90 right, 180 down, 270 left).
+local ROTATION_DIRECTION = {[0] = "up", [90] = "right", [180] = "down", [270] = "left"}
+local function AfterArrow(button)
+	local refs = dressed[button]
+	local chevron = refs and refs.chevron
+	if not chevron then return end
+	local arrow = button.Arrow
+	chevron:SetShown(arrow:IsShown())
+	if type(button.GetArrowRotation) == "function" then
+		local rotation = button:GetArrowRotation()
+		if type(rotation) == "number" then
+			PointChevron(chevron, ROTATION_DIRECTION[rotation % 360] or "up")
+		end
+	end
 end
 
 -- true when the key text carries the game's out-of-range red (RED_FONT_COLOR, set only by
@@ -196,6 +344,7 @@ local function Dress(button)
 	-- our box: the fill under the icon (BACKGROUND, below its sublevel 0), the rim around it
 	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8)
 	fill:SetVertexColor(T.RGBA("control", fillAlpha))
+	fills[fill] = true
 	local rim = SlicedTexture(button, "rim", "BORDER", -8)
 
 	icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
@@ -211,8 +360,22 @@ local function Dress(button)
 	NumberFont(button.Count, "text")
 	NumberFont(button.Name, "text")
 
-	dressed[button] = {fill = fill, rim = rim, hotkey = hotkey}
+	local refs = {fill = fill, rim = rim, hotkey = hotkey}
+	dressed[button] = refs
 	PaintRim(button)
+
+	-- the flyout arrow (buttons holding a flyout): our chevron on its centre
+	local arrow = button.Arrow
+	if type(arrow) == "table" and type(arrow.GetObjectType) == "function" and type(button.UpdateArrowShown) == "function" then
+		arrow:SetAlpha(0)
+		refs.chevron = Chevron(button, 12, "up", "OVERLAY", 3, "gold")
+		refs.chevron:SetPoint("CENTER", arrow, "CENTER")
+		AfterArrow(button)
+		hooksecurefunc(button, "UpdateArrowShown", AfterArrow)
+		if type(button.UpdateArrowRotation) == "function" then
+			hooksecurefunc(button, "UpdateArrowRotation", AfterArrow)
+		end
+	end
 
 	if type(button.UpdateButtonArt) == "function" then
 		hooksecurefunc(button, "UpdateButtonArt", AfterArt)
@@ -222,6 +385,65 @@ local function Dress(button)
 		hooksecurefunc(button, "Update", AfterUpdate)
 	elseif type(button.UpdateButtonState) == "function" then
 		hooksecurefunc(button, "UpdateButtonState", AfterUpdate)
+	end
+	return refs
+end
+
+
+--[[ Bars ]]--
+
+-- after MainActionBar:UpdateDividers()
+local function AfterDividers(bar)
+	FadePool(bar.HorizontalDividersPool)
+	FadePool(bar.VerticalDividersPool)
+end
+
+local function DressMainBar()
+	local bar = _G.MainActionBar or _G.MainMenuBar
+	if not IsFrame(bar) then return end
+	Fade(bar.BorderArt)
+	local caps = bar.EndCaps
+	if type(caps) == "table" then
+		Fade(caps.LeftEndCap and caps.LeftEndCap.Texture)
+		Fade(caps.RightEndCap and caps.RightEndCap.Texture)
+	end
+	AfterDividers(bar)
+	if type(bar.UpdateDividers) == "function" then hooksecurefunc(bar, "UpdateDividers", AfterDividers) end
+
+	local page = bar.ActionBarPageNumber
+	if type(page) == "table" then
+		NumberFont(page.Text, "text")
+		ArrowButton(page.UpButton, "up")
+		ArrowButton(page.DownButton, "down")
+	end
+end
+
+-- the vehicle / override bar: its frame pieces at alpha 0, our panel in their place
+local function DressOverrideBar()
+	local bar = _G.OverrideActionBar
+	if not IsFrame(bar) then return end
+	for _, key in ipairs(OVERRIDE_ART) do
+		Fade(bar[key] or (type(bar.pitchFrame) == "table" and bar.pitchFrame[key])
+			or (type(bar.leaveFrame) == "table" and bar.leaveFrame[key]))
+	end
+	Panel(bar)
+end
+
+-- after SpellFlyout:Toggle(...): the pool's new buttons dressed, the game's background faded
+-- under our panel.
+local function AfterSpellFlyout(flyout)
+	local background = flyout.Background
+	if type(background) == "table" then
+		Fade(background.Start)
+		Fade(background.End)
+		Fade(background.VerticalMiddle)
+		Fade(background.HorizontalMiddle)
+	end
+	Panel(flyout)
+	if type(flyout.buttons) == "table" then
+		for _, button in ipairs(flyout.buttons) do
+			if not dressed[button] then F.Call(Dress, button) end
+		end
 	end
 end
 
@@ -233,7 +455,44 @@ local function DressAll()
 			if button and not dressed[button] then F.Call(Dress, button) end
 		end
 	end
+	F.Call(DressMainBar)
+	F.Call(DressOverrideBar)
+	local flyout = _G.SpellFlyout
+	if IsFrame(flyout) and type(flyout.Toggle) == "function" then
+		F.Call(AfterSpellFlyout, flyout)
+		hooksecurefunc(flyout, "Toggle", AfterSpellFlyout)
+	end
+	for _, pass in ipairs(passes) do F.Call(pass) end
 end
+
+
+--[[ For the other bars' files (Blizzard/TotemBar.lua) ]]--
+
+F.ActionButtons = {
+	-- dress one action button (once); returns its refs or nil
+	Dress = function(button)
+		if not dressed[button] then F.Call(Dress, button) end
+		return dressed[button]
+	end,
+	-- a colour for the button's rim (r, g, b), or nil for the gold again
+	SetTint = function(button, r, g, b)
+		local refs = dressed[button]
+		if not refs then return end
+		refs.tint = r and {r, g, b} or nil
+		PaintRim(button)
+	end,
+	AfterUpdate = AfterUpdate,
+	Box = Box, -- (frame, outset): glass fill, soft rim, gold rim on mouse-over
+	Panel = Panel, -- (frame, outset): our panel behind a popup
+	Chevron = Chevron, -- (frame, size, direction, layer, sublevel, token)
+	PointChevron = PointChevron,
+	ArrowButton = ArrowButton, -- (button, direction, outset)
+	Fade = Fade,
+	NumberFont = NumberFont,
+	CROP = CROP,
+	-- a function run with the first pass (after combat when the game loads in combat)
+	AddPass = function(pass) passes[#passes + 1] = pass end,
+}
 
 
 --[[ Module ]]--
@@ -253,8 +512,8 @@ end
 -- buttonAlpha changed (live): every box repainted now.
 function ActionBars.Refresh(_, db)
 	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
-	for _, refs in pairs(dressed) do
-		refs.fill:SetVertexColor(T.RGBA("control", fillAlpha))
+	for fill in pairs(fills) do
+		fill:SetVertexColor(T.RGBA("control", fillAlpha))
 	end
 end
 

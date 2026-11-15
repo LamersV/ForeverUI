@@ -55,6 +55,7 @@ Blizzard\Tooltips.lua
 Blizzard\WorldMap.lua
 Blizzard\Menus.lua
 Blizzard\ActionBars.lua
+Blizzard\TotemBar.lua
 Blizzard\StatusBars.lua
 Blizzard\HudBars.lua
 Blizzard\VehicleLeave.lua

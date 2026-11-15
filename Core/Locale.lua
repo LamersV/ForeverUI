@@ -50,7 +50,7 @@ local L = {
 	OPT_SKIN_MENUS = "Menus in ForeverUI's look",
 	OPT_SKIN_MENUS_TIP = "The game's drop-down and right-click menus with the dark box and thin rim.",
 	OPT_SKIN_ACTIONBARS = "Action buttons in ForeverUI's look",
-	OPT_SKIN_ACTIONBARS_TIP = "Rounded dark frame, cropped icons and the theme's colours for the key, count and macro texts. The bars themselves (place, size, what they hold) stay the game's.",
+	OPT_SKIN_ACTIONBARS_TIP = "Rounded dark frame, cropped icons and the theme's colours for the key, count and macro texts, on every bar: action, pet, stance and forms, totems, possess and vehicle, flyouts; the bar art and page arrows too. The bars themselves (place, size, what they hold) stay the game's.",
 	SEC_SKIN_ELSEWHERE = "Elsewhere",
 	SKINS_ELSEWHERE = "The chat's look is on the Chat page (Look); the minimap's shape and border, on the Minimap page.",
 
@@ -234,7 +234,7 @@ if GetLocale() == "ptBR" then
 		OPT_SKIN_MENUS = "Menus no visual do ForeverUI",
 		OPT_SKIN_MENUS_TIP = "Os menus suspensos e de clique direito do jogo com a caixa escura e o filete fino.",
 		OPT_SKIN_ACTIONBARS = "Botões de ação no visual do ForeverUI",
-		OPT_SKIN_ACTIONBARS_TIP = "Moldura escura arredondada, ícones recortados e as cores do tema na tecla, na contagem e no nome da macro. As barras em si (lugar, tamanho, o que guardam) continuam as do jogo.",
+		OPT_SKIN_ACTIONBARS_TIP = "Moldura escura arredondada, ícones recortados e as cores do tema na tecla, na contagem e no nome da macro, em todas as barras: ação, ajudante, posturas e formas, totens, possessão e veículo, listas suspensas; a arte das barras e as setas de página também. As barras em si (lugar, tamanho, o que guardam) continuam as do jogo.",
 		SEC_SKIN_ELSEWHERE = "Em outras páginas",
 		SKINS_ELSEWHERE = "O visual do chat fica na página Chat (Aparência); a forma e a borda do minimapa, na página Minimapa.",
 
