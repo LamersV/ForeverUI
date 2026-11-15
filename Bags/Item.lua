@@ -31,7 +31,7 @@ poolParent:Hide()
 local cooldownOf, questOf = {}, {} -- live button -> child regions (template names vary by client)
 local templateOnEnter, templateUpdateTooltip = {}, {}
 local linkOf = {} -- cached button -> hyperlink
-local backgroundOf, tintOf = {}, {} -- button -> slot background / bag type tint
+local tintOf = {} -- button -> bag type tint
 local ours = {} -- every item button created here
 
 Item.size = 37
@@ -47,7 +47,6 @@ local function AddBackground(button)
 	else
 		background:SetTexture(CLASSIC_EMPTY)
 	end
-	backgroundOf[button] = background
 
 	-- The empty-slot art is drawn on the icon itself (BORDER layer), so the tint sits
 	-- above it and is shown only while the slot is empty.

@@ -92,12 +92,23 @@ local lastFired = setmetatable({}, {__mode = "k"}) -- error -> when its listener
 local REPEAT_NOTIFY = 0.5 -- seconds between two notices of the same repeating error
 local trailing = setmetatable({}, {__mode = "k"}) -- error -> a later notice is planned
 
+-- The same error as text without the memory addresses, which change at each /reload
+-- ("table: 0x1a2b", or on Windows "table: 000001D8A4F3E2B0"): what an ignored error is
+-- remembered by.
+local function IgnoreKey(message)
+	message = message:gsub("0x%x+", "0x")
+	return (message:gsub("(%a+: )%x%x%x%x%x%x%x%x+", "%1?"))
+end
+
 local function Grab(message, simple)
 	if issecretvalue(message) then
 		message = "<error message is a secret value>"
 	else
 		message = tostring(message)
 	end
+	-- ignored for good (before the saved variables load, nothing is ignored yet)
+	local ignored = ns.db and ns.db.errors.ignored
+	if ignored and next(ignored) and ignored[IgnoreKey(message)] then return end
 
 	-- a repeat of this session is only counted (cheap, never throttled): an error repeating
 	-- every frame keeps its true count and leaves room for new ones
@@ -219,13 +230,16 @@ function Errors:OnInitialize()
 	end
 	for i = 1, #early do
 		local err = early[i]
-		local old = byMessage[err.message]
-		if old then
-			Remove(old)
+		-- (caught before the ignore list could be read)
+		if not db.errors.ignored[IgnoreKey(err.message)] then
+			local old = byMessage[err.message]
+			if old then
+				Remove(old)
+			end
+			err.session = session
+			byMessage[err.message] = err
+			Store(err)
 		end
-		err.session = session
-		byMessage[err.message] = err
-		Store(err)
 	end
 	db.errorLog = log
 
@@ -254,17 +268,63 @@ function Errors:GetSession()
 	return session
 end
 
--- Returns a new list of errors for a session filter: "current", "previous" or "all".
-function Errors:GetErrors(filter)
+-- The addon an error belongs to: the one a blocked call names, else the first AddOns\<name>\
+-- of the message or the stack. nil for the game's own code (its Blizzard_* folders too) or
+-- when it cannot be told.
+local addonOf = setmetatable({}, {__mode = "k"})
+function Errors:AddonOf(err)
+	local name = addonOf[err]
+	if name == nil then
+		local text = err.message or ""
+		name = text:match("AddOn '([^']+)'") or text:match("AddOns[/\\]([^/\\]+)[/\\]")
+			or (type(err.stack) == "string" and err.stack:match("AddOns[/\\]([^/\\]+)[/\\]")) or false
+		if name and name:find("^Blizzard_") then name = false end
+		addonOf[err] = name
+	end
+	return name or nil
+end
+
+-- Returns a new list of errors for a session filter ("current", "previous" or "all") and,
+-- when given, of one addon (false: the game's own code).
+function Errors:GetErrors(filter, addon)
 	local result = {}
 	local target = filter == "previous" and session - 1 or session
 	for i = 1, #log do
 		local err = log[i]
-		if filter == "all" or err.session == target then
+		if (filter == "all" or err.session == target)
+			and (addon == nil or (self:AddonOf(err) or false) == addon) then
 			result[#result + 1] = err
 		end
 	end
 	return result
+end
+
+-- Never caught again: this error and the ones already kept with the same text go.
+function Errors:Ignore(err)
+	local key = IgnoreKey(err.message)
+	ns.db.errors.ignored[key] = true
+	for i = #log, 1, -1 do
+		local other = log[i]
+		if IgnoreKey(other.message) == key then
+			tremove(log, i)
+			if byMessage[other.message] == other then byMessage[other.message] = nil end
+		end
+	end
+	Fire(nil, false)
+end
+
+-- Every ignored error is caught again. Returns how many there were.
+function Errors:Unignore()
+	local count = 0
+	for _ in pairs(ns.db.errors.ignored) do count = count + 1 end
+	wipe(ns.db.errors.ignored)
+	return count
+end
+
+function Errors:CountIgnored()
+	local count = 0
+	for _ in pairs(ns.db.errors.ignored) do count = count + 1 end
+	return count
 end
 
 function Errors:CountAll()

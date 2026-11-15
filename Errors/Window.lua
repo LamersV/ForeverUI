@@ -11,6 +11,7 @@ local Errors = ns.Errors
 local Window = ns:NewModule("ErrorWindow")
 
 local filter = "current"
+local addonFilter -- nil: every addon; false: the game's own code; else that addon's name
 local list, index = {}, 0
 local frame
 local linked = setmetatable({}, {__mode = "v"}) -- chat link id -> error
@@ -82,12 +83,15 @@ local function Refresh()
 	for key, tab in pairs(frame.Tabs) do
 		tab:SetEnabled(key ~= filter)
 	end
-	local counts = L.ERRORS_COUNT:format(Errors:CountSession()) .. " · " .. L.ERRORS_TOTAL:format(Errors:CountAll())
+	frame.Addon:SetText(L.ERR_ADDON_FILTER:format(addonFilter == nil and L.ERR_ADDON_ALL
+		or addonFilter == false and L.ERR_ADDON_GAME or addonFilter))
+	frame.Ignore:SetEnabled(err ~= nil)
+	local counts = ns:Plural("ERRORS_COUNT", Errors:CountSession()) .. " · " .. L.ERRORS_TOTAL:format(Errors:CountAll())
 	W.SetTitle(frame, ("%s%s|r %s  |cffaaaaaa(%s)|r"):format(ns.color, ns.name, L.ERRORS_TITLE, counts))
 end
 
 local function Reload(jumpToEnd)
-	list = Errors:GetErrors(filter)
+	list = Errors:GetErrors(filter, addonFilter)
 	if jumpToEnd or index > #list or index < 1 then
 		index = #list
 	end
@@ -116,6 +120,31 @@ local function Build()
 		frame.Tabs[info[1]] = tab
 		anchor = tab
 	end
+
+	-- one addon only: a menu of the addons with errors in the session shown, with their count
+	frame.Addon = W.CreateButton(frame, "", 150, function(self)
+		if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+		local counts, names = {}, {}
+		for _, err in ipairs(Errors:GetErrors(filter)) do
+			local name = Errors:AddonOf(err) or false
+			if not counts[name] then names[#names + 1] = name end
+			counts[name] = (counts[name] or 0) + 1
+		end
+		table.sort(names, function(a, b)
+			if a == false or b == false then return b == false and a ~= false end
+			return a:lower() < b:lower()
+		end)
+		MenuUtil.CreateContextMenu(self, function(_, root)
+			root:CreateRadio(L.ERR_ADDON_ALL, function() return addonFilter == nil end,
+				function() addonFilter = nil; Reload(true) end)
+			for _, name in ipairs(names) do
+				local label = ("%s  |cff999999(%d)|r"):format(name == false and L.ERR_ADDON_GAME or name, counts[name])
+				root:CreateRadio(label, function() return addonFilter == name end,
+					function() addonFilter = name; Reload(true) end)
+			end
+		end)
+	end)
+	frame.Addon:SetPoint("LEFT", anchor, "RIGHT", 10, 0)
 
 	local locals = W.CreateCheck(frame, L.LOCALS,
 		function() return ns.db.errors.showLocals end,
@@ -192,7 +221,7 @@ local function Build()
 			texts[i] = Format(err, false)
 		end
 		if #texts > 0 then
-			ns.Chat:OpenCopy(L.ERR_COPY_TITLE:format(#texts), table.concat(texts, "\n\n----------\n\n"))
+			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", #texts), table.concat(texts, "\n\n----------\n\n"))
 		end
 	end)
 	copyAll:SetPoint("RIGHT", clear, "LEFT", -6, 0)
@@ -200,10 +229,27 @@ local function Build()
 	local copy = W.CreateButton(frame, L.ERR_COPY, 90, function()
 		local err = list[index]
 		if err then
-			ns.Chat:OpenCopy(L.ERR_COPY_TITLE:format(1), Format(err, false))
+			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", 1), Format(err, false))
 		end
 	end)
 	copy:SetPoint("RIGHT", copyAll, "LEFT", -6, 0)
+
+	-- a known error that is not worth seeing again
+	frame.Ignore = W.CreateButton(frame, L.ERR_IGNORE, 90, function()
+		local err = list[index]
+		if err then
+			Errors:Ignore(err)
+			ns:Print(L.ERR_IGNORED)
+		end
+	end)
+	frame.Ignore:SetPoint("RIGHT", copy, "LEFT", -6, 0)
+	frame.Ignore:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(L.ERR_IGNORE, 1, 1, 1)
+		GameTooltip:AddLine(L.ERR_IGNORE_TIP:format(Errors:CountIgnored()), nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	frame.Ignore:SetScript("OnLeave", GameTooltip_Hide)
 
 	frame:SetScript("OnShow", function() Reload(true) end)
 end
@@ -214,6 +260,8 @@ function Window:Open(err)
 	end
 	if err then
 		filter = err.session == Errors:GetSession() and "current" or "all"
+		-- an error of another addon than the one chosen: all of them again, so it is there
+		if (Errors:AddonOf(err) or false) ~= addonFilter then addonFilter = nil end
 	end
 	frame:Show()
 	Reload(true)
@@ -280,8 +328,14 @@ function Window:OnInitialize()
 		end
 	end, Window) -- explicit owner: each module keeps its own SetItemRef callback
 
-	local function Open() Window:Toggle() end
-	ns:RegisterCommand("errors", Open, "Open the error window")
+	local function Open(arg)
+		if arg == "unignore" then
+			ns:Print(ns:Plural("ERR_UNIGNORED", Errors:Unignore()))
+			return
+		end
+		Window:Toggle()
+	end
+	ns:RegisterCommand("errors", Open, "Open the error window (unignore: catch the ignored errors again)")
 	ns:RegisterCommand("bugs", Open, "Open the error window")
 	ns:RegisterCommand("test", function() error("ForeverHub test error") end, "Raise a test error")
 end
@@ -291,6 +345,6 @@ function Window:OnLogin()
 	if not Errors:IsActive() then return end
 	local count = Errors:CountSession()
 	if count > 0 and ns.db.errors.chat then
-		ns:Print(L.ERRORS_COUNT:format(count) .. " - |cffffd200/fh errors|r")
+		ns:Print(ns:Plural("ERRORS_COUNT", count) .. " - |cffffd200/fh errors|r")
 	end
 end

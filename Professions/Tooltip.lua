@@ -43,7 +43,7 @@ local function AddMaterial(tooltip, data)
 
 	local chars = Prof:GetCharacters()
 	local profession = chars[uses[1].key] and chars[uses[1].key][uses[1].line]
-	tooltip:AddLine(L.PROF_TIP_USED:format(#uses, profession and profession.name or ""), 1, 0.82, 0)
+	tooltip:AddLine(ns:Plural("PROF_TIP_USED", #uses, profession and profession.name or ""), 1, 0.82, 0)
 	for i = 1, math.min(#uses, MAX_RECIPES) do
 		local use = uses[i]
 		local recipe = Prof:GetRecipe(use.recipe)

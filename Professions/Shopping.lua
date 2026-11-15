@@ -239,7 +239,7 @@ local function Render()
 		local recipe = Prof:GetRecipe(recipeID)
 		if n >= MAX_ROWS / 2 then
 			n = n + 1
-			SetRow(n, GRAY .. L.PROF_LIST_MORE_RECIPES:format(#recipes - i + 1) .. "|r")
+			SetRow(n, GRAY .. ns:Plural("PROF_LIST_MORE_RECIPES", #recipes - i + 1) .. "|r")
 			break
 		end
 		n = n + 1
@@ -249,7 +249,7 @@ local function Render()
 	for i, id in ipairs(order) do
 		if n >= MAX_ROWS then
 			n = n + 1
-			SetRow(n, GRAY .. L.PROF_LIST_MORE:format(#order - i + 1) .. "|r")
+			SetRow(n, GRAY .. ns:Plural("PROF_LIST_MORE", #order - i + 1) .. "|r")
 			break
 		end
 		local need = needs[id]
@@ -327,25 +327,25 @@ function Shopping:UpdateBuyButton()
 		return
 	end
 	if not buyButton then
-		buyButton = ns.Widgets.CreateButton(MerchantFrame, "", 200, function(self)
+		buyButton = ns.Widgets.CreateButton(MerchantFrame, "", 200, function(button)
 			-- what is missing is counted from the bags: no second purchase before they update
 			awaitingBags = true
-			self:Disable()
+			button:Disable()
 			local bought = ns.Merchant:Buy(Missing)
 			if #bought > 0 then
 				ns:Print(L.PROF_LIST_BOUGHT:format(table.concat(bought, ", ")))
 			else
 				-- nothing bought: no bag update will come to turn it back on
 				awaitingBags = false
-				self:Enable()
+				button:Enable()
 				ns:Print(ERR_NOT_ENOUGH_MONEY or L.PROF_LIST_BUY)
 			end
 		end)
 		buyButton:SetPoint("BOTTOMRIGHT", MerchantFrame, "TOPRIGHT", 0, 2)
-		buyButton:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		buyButton:SetScript("OnEnter", function(button)
+			GameTooltip:SetOwner(button, "ANCHOR_TOP")
 			GameTooltip:SetText(L.PROF_LIST_BUY)
-			for _, entry in ipairs(self.plan or {}) do
+			for _, entry in ipairs(button.plan or {}) do
 				GameTooltip:AddDoubleLine(("%dx %s"):format(entry.amount, Prof:ItemName(entry.id) or entry.id),
 					GetMoneyString(entry.cost, true), 1, 1, 1, 1, 1, 1)
 			end

@@ -19,7 +19,7 @@
 	reference for the game's behaviour. ForeverHub stays off while Lueur is enabled.
 --]]
 
-local ADDON, ns = ...
+local _, ns = ...
 local L = ns.L
 local FX = ns.GlowFX
 

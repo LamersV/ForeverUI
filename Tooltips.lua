@@ -77,6 +77,7 @@ local function OnItem(tooltip, data)
 	AddUpgrade(tooltip)
 	AddDisenchant(tooltip)
 	AddID(tooltip, L.TIP_ITEM_ID, data and data.id)
+	if ns.Durability and ns.Durability.AddItemRepair then ns.Durability:AddItemRepair(tooltip, data) end
 end
 
 local function OnSpell(tooltip, data)

@@ -9,8 +9,8 @@ Ninguém rodou o addon no jogo ainda; estes itens ajudam a encontrar e corrigir 
 
 - [ ] **Comando de diagnóstico `/fh debug`.** Mostra o que o addon detectou no cliente: banco com abas ou bolsas clássicas, quantas bolsas existem, se `HasKey` e `TooltipDataProcessor` existem, quais módulos estão ativos e quais conflitos foram encontrados. Junto com um erro, essa saída permite corrigir sem adivinhar.
 - [x] **Chaveiro provavelmente nunca aparece.** Corrigido em 05/11/2026: a checagem foi para o login. Em [Bags/Data.lua:35](../Bags/Data.lua#L35), `HasKey()` é chamado quando o arquivo carrega, antes do login, quando o jogo costuma responder "não". A checagem precisa ir para o login.
-- [ ] **Plural nas mensagens.** Hoje aparece "1 erros nesta sessão". Separar singular e plural nas traduções.
-- [ ] **Proteção no `Defer`.** Em [Core.lua:247](../Core.lua#L247), se uma das funções agendadas der erro, as outras agendadas no mesmo quadro não rodam. Envolver cada chamada em proteção evita que um erro numa parte trave a atualização das bolsas.
+- [x] **Plural nas mensagens.** Feito em 15/11/2026: `ns:Plural` escolhe a forma de 1 (chaves `_ONE`) nas mensagens com contagem.
+- [x] **Proteção no `Defer`.** Feito em 14/11/2026 (com o despachante de eventos e a fila de combate). Em [Core.lua:247](../Core.lua#L247), se uma das funções agendadas der erro, as outras agendadas no mesmo quadro não rodam. Envolver cada chamada em proteção evita que um erro numa parte trave a atualização das bolsas.
 
 ## 2. Qualidade de vida nas bolsas
 
@@ -30,16 +30,16 @@ Ninguém rodou o addon no jogo ainda; estes itens ajudam a encontrar e corrigir 
 
 ## 4. Capturador de erros
 
-- [ ] **Filtrar por addon.**
-- [ ] **Copiar todos** os erros de uma vez, para mandar um relatório completo.
+- [x] **Filtrar por addon.** Feito em 15/11/2026: botão "Addon" na janela de erros, com a contagem de cada um.
+- [x] **Copiar todos** os erros de uma vez, para mandar um relatório completo.
 - [x] **Contador no ícone do minimapa**, vermelho quando há erros na sessão. Feito em 04/11/2026 no botão próprio do minimapa.
-- [ ] **Ignorar um erro** específico já conhecido.
+- [x] **Ignorar um erro** específico já conhecido. Feito em 15/11/2026: botão "Ignorar"; `/fh errors unignore` desfaz.
 
 ## 5. Maiores (mais trabalho)
 
 - [ ] **Banco da guilda** no mesmo estilo das bolsas (hoje continua a janela da Blizzard).
 - [ ] **Perfis por personagem** (hoje as configurações valem para a conta toda).
-- [ ] **Medidor de desempenho** `/fh perf`: tempo e memória usados por módulo.
+- [x] **Medidor de desempenho**: `/fh perf` (CPU e memória por addon) e `/fh mem` (memória alocada por módulo e evento).
 - [ ] **Mais idiomas** além de inglês e português.
 
 ## 6. Qualidade de vida (levantamento de 05/11/2026)
@@ -57,10 +57,10 @@ Sugestões pensadas para o conteúdo clássico. O que o Leatrix Plus e o Leatrix
 
 ### Pendentes
 
-- [ ] **Contador de munição e fragmentos de alma** no rodapé das bolsas.
+- [x] **Contador de munição e fragmentos de alma** no rodapé das bolsas.
 - [ ] **Travar espaços na organização**: itens marcados não se mexem com a vassoura.
-- [ ] **Nível de item e qualidade** nos espaços da janela do personagem e de inspecionar.
-- [ ] **Janela para editar o reabastecimento** (hoje é só por comando).
+- [x] **Nível de item e qualidade** nos espaços da janela do personagem e de inspecionar.
+- [x] **Janela para editar o reabastecimento**, feito em 15/11/2026 ([Bags/Restock.lua](../Bags/Restock.lua)).
 
 ### Feito em 05/11/2026 (segunda parte)
 
@@ -174,3 +174,34 @@ Arquivos em [Professions/](../Professions/). Valem para qualquer profissão; os 
 - [x] **Nível do item** (cor da qualidade), no alto dos espaços do personagem e de inspecionar ([ItemSlots.lua](../ItemSlots.lua)).
 - [x] **Lembretes** de buff da classe faltando ou acabando e do ajudante (chamar, reviver, alimentar, invocar o último demônio), clicáveis, só fora de combate ([Reminders.lua](../Reminders.lua)).
 - [ ] **Nível de pesca das zonas**: falta uma fonte confiável dos valores.
+
+## 12. Levantamento de 15/11/2026
+
+Análise de melhorias e funcionalidades novas. Ficou de fora o que os outros addons do Forever já fazem (mapa, grupos, diário de masmorras, equipamento por nível, talentos) e qualquer automação de jogo.
+
+### Feito em 15/11/2026
+
+- [x] **Janela do reabastecimento** ([Bags/Restock.lua](../Bags/Restock.lua)): soltar um item das bolsas para adicionar, quantidade a manter (Enter aplica, 0 remove), quanto as bolsas têm, remover, o automático liga/desliga e "Comprar agora" no mercador. Abre com `/fh restock` e pelas opções.
+- [x] **Para que serve um item de missão** ([Quests.lua](../Quests.lua)): na dica do item, cada missão do registro que o pede, com o progresso (3/8), em verde quando concluído.
+- [x] **Saque compacto no chat** ([ChatLoot.lua](../ChatLoot.lua)): "Você recebe saque: [Linho]x3." vira "+ [Linho] x3"; também dinheiro e o saque do grupo. Reconhece as linhas pelos textos do próprio jogo (funciona em qualquer idioma).
+- [x] **Custo de reparo** ([Durability.lua](../Durability.lua)): também longe do mercador, pelo `repairCost` dos dados de dica do jogo. De cada item danificado na dica dele, de tudo na dica do ouro das bolsas e no aviso de durabilidade baixa. Sem o desconto de reputação do mercador.
+- [x] **Verificação automática com luacheck** ([.luacheckrc](../.luacheckrc), [tools/lint.ps1](../tools/lint.ps1)): `powershell -ExecutionPolicy Bypass -File tools\lint.ps1`. Na primeira vez baixa o luacheck oficial e confere o hash. Todo global lido pelo addon está listado: um nome novo "indefinido" é uma API a acrescentar ou uma variável local usada antes de ser definida (erro que só apareceria no jogo). O ForeverMap tem a mesma verificação.
+- [x] **Plural nas mensagens**, **erros por addon** e **ignorar um erro** (seções 1 e 4).
+- [x] No ForeverMap: **cemitérios no mapa** e **lápide no lugar do corpo** enquanto morto.
+
+### Pendentes
+
+- [ ] **Janela de personagens (alts)**: nível, XP descansado, ouro, onde parou, perícia das profissões, durabilidade e o equipamento salvo (`player.equip`) de cada personagem.
+- [ ] **Recargas de profissão em todos os personagens** (transmutar, Tecido Lunar, Saleiro...), com aviso quando ficam prontas.
+- [ ] **Reputação automática**: ao ganhar reputação, a facção vira a acompanhada na barra (`SetWatchedFactionIndex` não é protegida).
+- [ ] **Anti-spam no chat**: esconder mensagens repetidas no Comércio e no Geral por alguns segundos (filtro de mensagem, como o saque compacto).
+- [ ] **Mover janelas**: modo "destravar" (`/fh move`) e cadeado para restaurar (seção 3).
+- [ ] **Perfis por personagem** e **exportar/importar** as opções num texto.
+- [ ] **Pesca**: contador da sessão (peixes por hora, o que pescou por zona).
+- [ ] **Busca**: por espaço de equipamento, "vinculado", "inutilizável" e buscas salvas (seção 7).
+- [ ] **Espaços livres no ícone de cada bolsa** e **juntar os espaços vazios num só** (seção 7).
+- [ ] **Contar itens do correio** na dica (seção 2).
+- [ ] **Teclas de atalho** (`Bindings.xml`): bolsas, banco offline, erros, brilho (seção 2).
+- [ ] **`/fh debug`**: resumo do que o addon detectou no cliente, para colar junto de um erro (seção 1).
+- [ ] **Grandes:** preços do leilão (varrer e lembrar, na dica e na lista de compras) e bolsas por categoria.
+- Deixado de fora de propósito: clique duplo para pescar (teclas sobrepostas, perto de automação) e banco da guilda (o clássico não tem; conferir com `/fh bankinfo` se o Forever tiver).

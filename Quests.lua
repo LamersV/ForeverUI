@@ -14,6 +14,7 @@ local L = ns.L
 local Quests = ns:NewModule("Quests")
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+local issecretvalue = issecretvalue or function() return false end
 local settings
 
 
@@ -145,6 +146,68 @@ function Quests:ReadyXP()
 end
 
 
+--[[ What a quest item is for ]]--
+
+-- Item name (lowercase) -> the quest objectives that ask for it: {title, have, need, done}.
+-- Read from the quest log when a tooltip needs it after the log changed.
+local itemQuests, itemsDirty = {}, true
+
+local function Readable(value)
+	return type(value) == "string" and not issecretvalue(value) and value ~= ""
+end
+
+local function BuildItemQuests()
+	itemsDirty = false
+	wipe(itemQuests)
+	if not C_QuestLog.GetQuestObjectives then return end
+	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(index)
+		if info and not info.isHeader and info.questID and Readable(info.title) then
+			local ok, objectives = pcall(C_QuestLog.GetQuestObjectives, info.questID)
+			for _, objective in ipairs(ok and type(objectives) == "table" and objectives or {}) do
+				local text = objective.text
+				if objective.type == "item" and Readable(text) then
+					-- "Linen Cloth: 3/8" (some clients write "3/8 Linen Cloth")
+					local name, have, need = text:match("^%s*(.-)%s*:%s*(%d+)%s*/%s*(%d+)")
+					if not name then
+						have, need, name = text:match("^%s*(%d+)%s*/%s*(%d+)%s+(.-)%s*$")
+					end
+					if Readable(name) then
+						local key = name:lower()
+						itemQuests[key] = itemQuests[key] or {}
+						-- the counts the game gives, else those of the text
+						local fulfilled, required = objective.numFulfilled, objective.numRequired
+						if type(fulfilled) ~= "number" or issecretvalue(fulfilled) then fulfilled = tonumber(have) end
+						if type(required) ~= "number" or issecretvalue(required) then required = tonumber(need) end
+						table.insert(itemQuests[key], {title = info.title, have = fulfilled, need = required,
+							done = objective.finished and true or false})
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Under the item's tooltip: each quest that asks for it, with the progress.
+local function AddItemQuests(tooltip, data)
+	if not ns.db.tooltip.questItem or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then return end
+	local id = data and data.id
+	if not id or issecretvalue(id) then return end
+	local name = GetItemInfo(id)
+	if not Readable(name) then return end
+	if itemsDirty then BuildItemQuests() end
+	local list = itemQuests[name:lower()]
+	if not list then return end
+	tooltip:AddLine(" ")
+	for _, entry in ipairs(list) do
+		local r, g, b = 1, 1, 1
+		if entry.done then r, g, b = 0.25, 1, 0.25 end
+		local progress = entry.need and entry.have and ("%d/%d"):format(entry.have, entry.need) or ""
+		tooltip:AddDoubleLine(L.QUEST_ITEM_FOR:format(entry.title), progress, 1, 0.82, 0, r, g, b)
+	end
+end
+
+
 --[[ Best reward ]]--
 
 local marks = {} -- reward button -> {Coin, Upgrade}
@@ -262,8 +325,11 @@ end
 
 function Quests:OnLogin()
 	HookTracker()
+	if TooltipDataProcessor and Enum.TooltipDataType then
+		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, ns:Track("quests:item-tip", AddItemQuests))
+	end
 	local function Changed()
-		readyDirty = true
+		readyDirty, itemsDirty = true, true
 		ns:Defer("quests-ready", function()
 			if ns.Experience and ns.Experience.UpdateText then ns.Experience:UpdateText() end
 		end)

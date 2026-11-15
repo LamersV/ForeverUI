@@ -155,6 +155,7 @@ ns.defaults = {
 		showLocals = false,
 		popup = false,
 		suppressBlizzard = true,
+		ignored = {}, -- error key (message without addresses) -> true: never caught again
 	},
 	mover = {
 		save = "session", -- "off" | "session" | "always"
@@ -205,7 +206,7 @@ ns.defaults = {
 		autoRes = true, -- accept resurrections (not from someone in combat)
 		hideErrors = true, -- hide the red error spam, keep the important ones
 	},
-	durability = {show = true, warn = true, threshold = 20},
+	durability = {show = true, warn = true, threshold = 20, repairCost = true},
 	xp = {show = true},
 	actionbars = {manaCost = true},
 	professions = {
@@ -224,7 +225,8 @@ ns.defaults = {
 		show = true,
 		days = {}, -- "Name-Realm" -> {day = "YYYY-MM-DD", gained, spent}
 	},
-	tooltip = {itemLevel = true, ids = false, unitPrice = true, targetOfTarget = true, disenchant = true, disenchantModifier = "NONE"},
+	tooltip = {itemLevel = true, ids = false, unitPrice = true, targetOfTarget = true, disenchant = true, disenchantModifier = "NONE",
+		questItem = true}, -- questItem: the quests that ask for an item
 	chat = {
 		copyButton = true, urls = true,
 		tooltips = true, -- tooltip when the mouse is over a link
@@ -240,6 +242,7 @@ ns.defaults = {
 		filterButton = true, -- button on each chat window: open a tab with only one channel
 		skin = true, -- tabs, windows and edit box in the look of the channel bar (after /reload)
 		terms = true, -- WoW terms (LFM, LoS, RFC...) become links with their meaning
+		compactLoot = true, -- loot lines shortened: + [item] x3
 	},
 	sparkles = {
 		questLoot = true, -- the game's sparkle on quest items, kept on (the object glow: ns.db.glow)
@@ -398,6 +401,14 @@ function ns:ChatWindows()
 	return list
 end
 
+-- L[key] formatted with count (and the rest), or L[key .. "_ONE"] when count is 1:
+-- "1 error", not "1 errors".
+function ns:Plural(key, count, ...)
+	local L = ns.L
+	local text = count == 1 and L[key .. "_ONE"] or L[key]
+	return text:format(count, ...)
+end
+
 function ns:Print(...)
 	print(ns.color .. ns.name .. "|r:", ...)
 end
@@ -540,7 +551,7 @@ function ForeverHub_OnCompartmentEnter(_, frame)
 	GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
 	GameTooltip:AddLine(ns.color .. ns.name .. "|r " .. ns.version)
 	if ns.Errors and ns:IsModuleActive("errors") then
-		GameTooltip:AddLine(ns.L.ERRORS_COUNT:format(ns.Errors:CountSession()), 1, 1, 1)
+		GameTooltip:AddLine(ns:Plural("ERRORS_COUNT", ns.Errors:CountSession()), 1, 1, 1)
 	end
 	GameTooltip:AddLine(ns.L.COMPARTMENT_HINT, 0.7, 0.7, 0.7)
 	GameTooltip:Show()

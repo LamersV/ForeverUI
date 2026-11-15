@@ -346,8 +346,8 @@ function Container:UpdateFooter()
 		local special = bag ~= KEYRING_CONTAINER and self:GetBagType(bag) ~= nil
 		for slot in pairs(slots) do
 			local empty = not (live and live[slot] or data and data[slot])
-			if bag == KEYRING_CONTAINER then
-				-- keys only: counted in neither
+			-- (the keyring holds keys only: counted in neither)
+			if bag == KEYRING_CONTAINER then -- luacheck: ignore 542
 			elseif special then
 				totalSpecial = totalSpecial + 1
 				freeSpecial = freeSpecial + (empty and 1 or 0)
@@ -447,7 +447,7 @@ end
 local function JunkOnEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	GameTooltip:SetText(L.JUNK_SELL)
-	GameTooltip:AddDoubleLine(L.JUNK_ITEMS:format(self.count or 0), GetMoneyString(self.value or 0, true), 1, 1, 1, 1, 1, 1)
+	GameTooltip:AddDoubleLine(ns:Plural("JUNK_ITEMS", self.count or 0), GetMoneyString(self.value or 0, true), 1, 1, 1, 1, 1, 1)
 	GameTooltip:AddLine(L.JUNK_HINT, 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end
@@ -746,6 +746,9 @@ local function MoneyOnEnter(self)
 	GameTooltip:AddDoubleLine(L.TOTAL, GetMoneyString(total, true), 1, 0.82, 0, 1, 1, 1)
 	if ns.Gold then
 		ns.Gold:AddTooltipLines(GameTooltip)
+	end
+	if not self.container.owner and ns.Durability then
+		ns.Durability:AddTooltipTotal(GameTooltip)
 	end
 	if not self.container.owner then
 		GameTooltip:AddLine(" ")
@@ -1117,7 +1120,7 @@ function Bags:DepositReagents()
 			local entry = slots[index]
 			if not entry then
 				depositing = false
-				ns:Print(L.DEPOSITED:format(#slots))
+				ns:Print(ns:Plural("DEPOSITED", #slots))
 				return
 			end
 			if IsReagent(C_Container.GetContainerItemInfo(entry[1], entry[2])) then

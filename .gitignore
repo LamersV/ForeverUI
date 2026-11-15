@@ -16,3 +16,6 @@ desktop.ini
 
 # Configurações locais do Claude Code
 .claude/
+
+# luacheck baixado por tools/lint.ps1
+tools/bin/

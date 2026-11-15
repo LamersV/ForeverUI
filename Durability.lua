@@ -1,6 +1,8 @@
 --[[
 	Durability: percentage on the character window's item slots, and a warning
 	when any equipped item drops to the threshold (once per drop, again after a repair).
+	Repair cost, also away from a merchant: of each damaged item in its tooltip, of everything
+	in the tooltip of the bag window's money and in the warning.
 --]]
 
 local _, ns = ...
@@ -53,6 +55,76 @@ local function UpdateLabels()
 	end
 end
 
+--[[ Repair cost ]]--
+
+-- The game gives each damaged item's repair cost in its tooltip data ("repairCost"), also far
+-- from a merchant. The sum is an estimate: a merchant's reputation discount is not counted.
+local issecretvalue = issecretvalue or function() return false end
+local costCache -- the total, or false when it cannot be told; nil: to read again
+
+local function DataCost(data)
+	local cost = type(data) == "table" and data.repairCost
+	if type(cost) == "number" and not issecretvalue(cost) then return cost end
+end
+
+local function Damaged(current, maximum)
+	return type(current) == "number" and type(maximum) == "number" and current < maximum
+end
+
+-- Every damaged item, equipped and in the bags (a full repair at a merchant also takes these).
+function Durability:RepairCost()
+	if costCache ~= nil then return costCache or nil end
+	costCache = false
+	if not (C_TooltipInfo and C_TooltipInfo.GetInventoryItem) then return nil end
+	local total, damaged, known = 0, false, false
+	local function Add(ok, data)
+		damaged = true
+		local cost = ok and DataCost(data)
+		if cost then
+			total, known = total + cost, true
+		end
+	end
+	for slot = 1, INVSLOT_LAST_EQUIPPED or 19 do
+		if Damaged(GetInventoryItemDurability(slot)) then
+			Add(pcall(C_TooltipInfo.GetInventoryItem, "player", slot))
+		end
+	end
+	local bagDurability = C_Container and C_Container.GetContainerItemDurability
+	if bagDurability and C_TooltipInfo.GetBagItem then
+		for bag = 0, NUM_BAG_SLOTS or 4 do
+			for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+				if Damaged(bagDurability(bag, slot)) then
+					Add(pcall(C_TooltipInfo.GetBagItem, bag, slot))
+				end
+			end
+		end
+	end
+	-- nothing damaged costs nothing; damaged items without a cost in their data: unknown
+	if damaged and not known then return nil end
+	costCache = total
+	return total
+end
+
+-- The cost of one item, under its tooltip (bags and character window).
+function Durability:AddItemRepair(tooltip, data)
+	-- (the main tooltips only: not the comparison ones beside them)
+	if not settings.repairCost or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then return end
+	local cost = DataCost(data)
+	if cost and cost > 0 then
+		tooltip:AddDoubleLine(L.REPAIR_ITEM, GetMoneyString(cost, true), 1, 0.82, 0, 1, 1, 1)
+	end
+end
+
+-- The total, in the tooltip of the money on the bag window.
+function Durability:AddTooltipTotal(tooltip)
+	if not settings.repairCost then return end
+	local cost = self:RepairCost()
+	if cost and cost > 0 then
+		tooltip:AddLine(" ")
+		tooltip:AddDoubleLine(L.REPAIR_TOTAL, GetMoneyString(cost, true), 1, 0.82, 0, 1, 1, 1)
+	end
+end
+
 local function CheckWarning()
 	if not settings.warn then return end
 	local lowest
@@ -66,6 +138,10 @@ local function CheckWarning()
 		if not warned then
 			warned = true
 			local text = L.DURABILITY_LOW:format(math.floor(lowest))
+			local cost = settings.repairCost and Durability:RepairCost()
+			if cost and cost > 0 then
+				text = text .. " " .. L.REPAIR_ABOUT:format(GetMoneyString(cost, true))
+			end
 			ns:Print("|cffff6040" .. text .. "|r")
 			if UIErrorsFrame then
 				UIErrorsFrame:AddMessage(text, 1, 0.35, 0.2)
@@ -93,8 +169,16 @@ function Durability:OnLogin()
 		end
 	end
 
-	ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function() ns:Defer("durability", function() Durability:Refresh() end) end)
-	ns:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function() ns:Defer("durability", function() Durability:Refresh() end) end)
+	ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function()
+		costCache = nil
+		ns:Defer("durability", function() Durability:Refresh() end)
+	end)
+	ns:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function()
+		costCache = nil
+		ns:Defer("durability", function() Durability:Refresh() end)
+	end)
+	-- damaged items moved into or out of the bags
+	ns:RegisterEvent("BAG_UPDATE_DELAYED", function() costCache = nil end)
 	if CharacterFrame then
 		CharacterFrame:HookScript("OnShow", UpdateLabels)
 	end

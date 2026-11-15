@@ -87,7 +87,7 @@ function Merchant:SellJunk(silent, onDone)
 			local entry = slots[index]
 			if not entry then
 				selling = false
-				ns:Print(L.JUNK_SOLD:format(#slots, GetMoneyString(value, true)))
+				ns:Print(ns:Plural("JUNK_SOLD", #slots, GetMoneyString(value, true)))
 				-- give the server a moment to credit the money before repairing
 				if onDone then C_Timer.After(SELL_DELAY, onDone) end
 				return
@@ -205,8 +205,10 @@ end
 
 -- reserved: money the repair just asked for, which GetMoney() still counts until the server
 -- answers (and the guild repair may fall back to the character's own gold).
-local function Restock(reserved)
-	if not ns.db.merchant.restockEnabled or not next(restock) then return end
+-- force: from the restock window's button (also with the automatic restock turned off).
+-- Returns how many items were bought.
+local function Restock(reserved, force)
+	if not (force or ns.db.merchant.restockEnabled) or not next(restock) then return 0 end
 	local bought = Merchant:Buy(function(id)
 		local want = restock[id]
 		return want and want - GetItemCount(id)
@@ -214,10 +216,31 @@ local function Restock(reserved)
 	if #bought > 0 then
 		ns:Print(L.RESTOCKED:format(table.concat(bought, ", ")))
 	end
+	return #bought
+end
+
+-- For the restock window (Bags/Restock.lua): this character's list, itemID -> amount.
+function Merchant:GetRestockList()
+	return restock
+end
+
+function Merchant:SetRestock(itemID, amount)
+	restock[itemID] = amount and amount > 0 and amount or nil
+end
+
+-- Buys now what the list misses (at a merchant). Returns how many items were bought.
+function Merchant:RestockNow()
+	if not self.atMerchant then return 0 end
+	return Restock(0, true)
 end
 
 -- /fh restock [item] [amount]
 local function RestockCommand(rest)
+	-- no arguments: the window
+	if rest == "" and ns.Restock then
+		ns.Restock:Toggle()
+		return
+	end
 	local id = tonumber(rest:match("item:(%d+)") or rest:match("^(%d+)%s"))
 	local amount = tonumber(rest:match("(%d+)%s*$"))
 	if not id or not amount or rest:match("^%d+$") then
@@ -235,6 +258,7 @@ local function RestockCommand(rest)
 	restock[id] = amount > 0 and amount or nil
 	local link = select(2, GetItemInfo(id)) or ("item " .. id)
 	ns:Print(amount > 0 and L.RESTOCK_SET:format(link, amount) or L.RESTOCK_REMOVED:format(link))
+	if ns.Restock then ns.Restock:Refresh() end
 end
 
 
@@ -318,5 +342,5 @@ function Merchant:OnLogin()
 	ns:RegisterEvent("MERCHANT_CLOSED", function() SetAtMerchant(false) end)
 
 	ns:RegisterCommand("junk", function() Merchant:SellJunk() end, "Sell junk (at a merchant)")
-	ns:RegisterCommand("restock", RestockCommand, "Items to keep stocked: /fh restock [item link] [amount]")
+	ns:RegisterCommand("restock", RestockCommand, "Items to keep stocked: the window, or /fh restock [item link] [amount]")
 end

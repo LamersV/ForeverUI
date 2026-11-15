@@ -27,6 +27,7 @@ Bags\Container.lua
 Bags\Blizzard.lua
 Bags\Tooltip.lua
 Bags\Merchant.lua
+Bags\Restock.lua
 Bags\BankInfo.lua
 Upgrade.lua
 Durability.lua
@@ -41,6 +42,7 @@ Professions\Data.lua
 Professions\Shopping.lua
 Professions\Guide.lua
 Professions\Tooltip.lua
+ChatLoot.lua
 Chat.lua
 ChatFrames.lua
 ChatNames.lua

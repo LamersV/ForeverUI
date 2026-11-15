@@ -5,7 +5,6 @@
 --]]
 
 local _, ns = ...
-local L = ns.L
 
 local MinimapButton = ns:NewModule("MinimapButton")
 local button, settings

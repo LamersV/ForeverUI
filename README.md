@@ -18,24 +18,25 @@ Addon tudo-em-um para o WoW Forever: bolsas, mover janelas, capturador de erros 
 - Moedas (honra, Favor Mercantil etc.) no rodapé, ao lado do ouro: as marcadas com "Mostrar na mochila", ou escolhidas com clique direito no ouro.
 
 **Vendedor e automações**
-- Vende o lixo e conserta ao abrir o vendedor (com o dinheiro da guilda primeiro, quando permitido); reabastece itens escolhidos.
+- Vende o lixo e conserta ao abrir o vendedor (com o dinheiro da guilda primeiro, quando permitido); reabastece itens escolhidos, com uma janela para editar a lista (`/fh restock`: soltar o item, quantidade a manter, "Comprar agora").
 - Saque mais rápido, aviso de limite de item único, aceitar ressurreição e esconder as mensagens de erro vermelhas (as importantes, como bolsa cheia, continuam).
 
 **Mover janelas**
 - Arraste e mude a escala das janelas da Blizzard; posições salvas na sessão ou sempre.
 
 **Capturador de erros**
-- Guarda os erros de Lua em silêncio, com contador no minimapa, link `[Erros]` no chat e uma janela para ler e copiar.
+- Guarda os erros de Lua em silêncio, com contador no minimapa, link `[Erros]` no chat e uma janela para ler e copiar (um ou todos), filtrar por addon e ignorar um erro conhecido (`/fh errors unignore` desfaz).
 
 **Chat**
 - Links da web clicáveis, botão para copiar o chat, dica ao passar o mouse em links, ícone, nível e melhoria ao lado dos itens.
+- Saque compacto: "Você recebe saque: [Linho]x3." vira "+ [Linho] x3" (também dinheiro e o saque do grupo).
 - Canais abreviados, destaque do seu nome e de palavras escolhidas, histórico depois do `/reload`, setas sem Alt e Alt+clique para convidar.
 - Visual do chat: abas numa faixa escura com borda dourada fina, separadas por linhas finas (a selecionada em dourado), a janela e a caixa de digitar na mesma caixa; a borda da caixa de digitar fica da cor do canal.
 - Barra de canais: uma faixa escura com borda dourada fina e os canais separados por linhas finas, todos do mesmo tamanho, na linha das abas. Um clique numa letra (ou o botão "+" no canto do chat) abre uma aba do jogo, ao lado de Geral, só com um canal (Grupo, Guilda, Sussurros, Comércio...), já com o que foi dito recentemente.
 - Termos do WoW no chat viram links: passar o mouse ou clicar em LFM, LoS, RFC, WTS, BoE, SR... mostra o significado (nomes de masmorras no idioma do jogo).
 
 **Missões, correio e lembretes**
-- Nível das missões no rastreador e no registro; XP das missões prontas na linha de experiência; melhor recompensa marcada.
+- Nível das missões no rastreador e no registro; XP das missões prontas na linha de experiência; melhor recompensa marcada; na dica de um item, as missões que o pedem, com o progresso.
 - Correio: "Pegar tudo", seus personagens e destinatários recentes, o último já preenchido.
 - Nível do item nos espaços do personagem e de inspecionar (a durabilidade fica embaixo de cada espaço).
 - Lembretes clicáveis, fora de combate, de buffs da classe faltando ou acabando e do ajudante (chamar, reviver, alimentar, invocar).
@@ -49,10 +50,14 @@ Addon tudo-em-um para o WoW Forever: bolsas, mover janelas, capturador de erros 
 - Farol de missão: aura pulsante no corpo, marca de missão com o progresso (3/8) e feixe de luz em todas as criaturas que uma missão ainda precisa. Cor, tamanho e intensidade da luz ajustáveis.
 
 **Informações**
-- Linha de experiência (XP/h, tempo até o próximo nível, descansado), durabilidade, FPS e latência, ouro ganho e gasto, custo de mana nas barras de ação.
+- Linha de experiência (XP/h, tempo até o próximo nível, descansado), durabilidade e custo de reparo (também longe do mercador), FPS e latência, ouro ganho e gasto, custo de mana nas barras de ação.
 - Dicas: IDs, preço unitário, alvo do alvo e o que dá ao desencantar.
 - Profissões: lista de compras, guia para subir a perícia, receitas que usam cada material e perícia de esfolar nos inimigos.
 - Gráficos e câmera: densidade e distância da grama, detalhe do terreno, distância e tamanho mínimo dos objetos, reflexos na água, densidade do clima, nitidez, zoom máximo, distância das placas de nome e outras configurações do jogo.
+
+## Verificação do código
+
+`powershell -ExecutionPolicy Bypass -File tools\lint.ps1` roda o [luacheck](https://github.com/lunarmodules/luacheck) com as regras de [.luacheckrc](.luacheckrc). Na primeira vez ele baixa o luacheck oficial para `tools\bin` (ignorado pelo git) e confere o hash. Pega variáveis locais usadas antes de definidas e APIs que não estão na lista do addon, erros que só apareceriam no jogo.
 
 ## Documentos
 

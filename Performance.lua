@@ -213,7 +213,7 @@ local function AddCpu()
 			GameTooltip:AddDoubleLine("   " .. row.name, ("%.2f ms"):format(row.ms), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
 		end
 		if cpuCount > CPU_ROWS then
-			GameTooltip:AddLine("   " .. L.PERF_MORE:format(cpuCount - CPU_ROWS), 0.6, 0.6, 0.6)
+			GameTooltip:AddLine("   " .. ns:Plural("PERF_MORE", cpuCount - CPU_ROWS), 0.6, 0.6, 0.6)
 		end
 	end
 	GameTooltip:AddLine(L.PERF_CPU_SYSTEM, 0.6, 0.6, 0.6, true)
@@ -254,7 +254,7 @@ local function OnEnter(self)
 			GameTooltip:AddDoubleLine("   " .. row.name, Memory(row.kb), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
 		end
 		if addonCount > ADDON_ROWS then
-			GameTooltip:AddLine("   " .. L.PERF_MORE:format(addonCount - ADDON_ROWS), 0.6, 0.6, 0.6)
+			GameTooltip:AddLine("   " .. ns:Plural("PERF_MORE", addonCount - ADDON_ROWS), 0.6, 0.6, 0.6)
 		end
 	elseif InCombatLockdown() then
 		GameTooltip:AddLine("   " .. L.PERF_ADDONS_COMBAT, 0.6, 0.6, 0.6)
