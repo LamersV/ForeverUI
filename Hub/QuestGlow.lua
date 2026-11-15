@@ -659,7 +659,6 @@ end
 
 function QuestGlow:OnInitialize()
 	settings = ns.db.sparkles
-	if settings.questStyle == nil then settings.questStyle = "icon" end -- (older saved data)
 end
 
 function QuestGlow:OnLogin()

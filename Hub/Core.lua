@@ -115,6 +115,7 @@ ns.defaults = {
 	sparkles = {
 		questLoot = true, -- the game's sparkle on quest items, kept on (the object glow: ns.db.glow)
 		questMobs = true, -- quest beacon on every nameplate of a creature a quest needs
+		questStyle = "icon", -- "icon" (our quest icon beside the plate) or "beacon"
 		questProgress = true, questBeam = true, -- "3/8" beside the mark, beam rising from it
 		questColor = "gold", questScale = 100, -- beacon color and size (%)
 		questIntensity = 50, -- strength of the light (%); the mark and progress stay sharp
