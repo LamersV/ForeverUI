@@ -121,6 +121,7 @@ ns.defaults = {
 	convergencesAll = false, -- ...on every character
 	playerArrow = true, -- our painted arrow for the character (Arrow.lua)
 	gamePins = true, -- the game's quest pins in our look (GamePins.lua)
+	questLog = true, -- the quest panel beside the map: more about each quest, standard font (QuestLog.lua)
 	rares = true, -- rares seen nearby (alive or dead)
 	raresAlert = true, -- warning on screen when one is seen alive
 	raresSound = true,
@@ -274,10 +275,34 @@ function ns.MapCursor()
 	end
 end
 
--- Player position on a map (0-1), or nil (instances, other continent, hidden).
--- unit: another unit of the group (default the player).
-function ns.PlayerPosition(mapID, unit)
-	if not mapID then return end
+local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+local mapTypes, continentsOf = {}, {}
+
+local function MapType(mapID)
+	local mapType = mapTypes[mapID]
+	if mapType == nil then
+		local info = C_Map.GetMapInfo(mapID)
+		mapType = info and info.mapType or false
+		mapTypes[mapID] = mapType
+	end
+	return mapType
+end
+
+-- The continents shown on a world map, worked out once.
+local function Continents(mapID)
+	local list = continentsOf[mapID]
+	if not list then
+		list = {}
+		local ok, children = pcall(C_Map.GetMapChildrenInfo, mapID, CONTINENT, true)
+		for _, child in ipairs(ok and children or {}) do
+			list[#list + 1] = child.mapID
+		end
+		continentsOf[mapID] = list
+	end
+	return list
+end
+
+local function PositionOn(mapID, unit)
 	local rect = MapRect(mapID)
 	if not rect then return end
 	local worldX, worldY, _, instance = UnitPosition(unit or "player")
@@ -286,6 +311,27 @@ function ns.PlayerPosition(mapID, unit)
 	local x, y = (worldY - rect[2]) / rect[4], (worldX - rect[1]) / rect[3]
 	if x < 0 or x > 1 or y < 0 or y > 1 then return end
 	return x, y
+end
+
+-- Player position on a map (0-1), or nil (instances, other continent, hidden).
+-- unit: another unit of the group (default the player).
+-- The world map (Azeroth) holds no world coordinates of its own (they came out in the
+-- middle of the sea): the spot on the unit's continent is carried onto it.
+function ns.PlayerPosition(mapID, unit)
+	if not mapID then return end
+	local mapType = MapType(mapID)
+	if mapType and mapType < CONTINENT then
+		for _, continentID in ipairs(Continents(mapID)) do
+			local x, y = PositionOn(continentID, unit)
+			if x then
+				local rect = ns.ChildRect(continentID, mapID) -- left, right, top, bottom
+				if not rect then return end
+				return rect[1] + x * (rect[2] - rect[1]), rect[3] + y * (rect[4] - rect[3])
+			end
+		end
+		return
+	end
+	return PositionOn(mapID, unit)
 end
 
 -- Where a child map sits on an ancestor map: left, right, top, bottom (0-1).
@@ -332,16 +378,38 @@ function ns.ChildRect(childID, mapID)
 	return rect or nil
 end
 
--- Whether our code may change the game's map now. Changing it makes the game take pins for
--- the new map, and in combat it blocks the protected calls that makes when they come from an
--- addon (ADDON_ACTION_BLOCKED, "SetPassThroughButtons"): not in combat, with a note instead
--- (the map's own navigation bar still works).
-local combatNote = 0
-function ns.CanChangeMap()
-	if not InCombatLockdown() then return true end
-	if GetTime() - combatNote > 5 then
-		combatNote = GetTime()
-		ns:Print(ns.L.MAP_COMBAT)
+-- Our code never changes the game's map. A map set by an addon is marked as the addon's for
+-- the rest of the session (every reading of it by the game is), and each pin the game takes
+-- reads it: in combat their protected setup is then blocked (ADDON_ACTION_BLOCKED,
+-- "SetPassThroughButtons"), even long after. So our own map (OwnMap.lua) moves between maps
+-- by itself, and the game's changes only by the game's own doing (opening, its navigation
+-- bar, its clicks), which our map follows.
+
+-- The map on screen: our own map's, or the game's.
+function ns.ShownMapID()
+	local own = ns.OwnMap
+	if own and own:IsActive() then
+		return own:MapID()
+	end
+	return WorldMapFrame and WorldMapFrame:GetMapID()
+end
+
+-- Opens a map from our code: on our own map only (false on the game's).
+function ns.ShowMap(mapID)
+	local own = ns.OwnMap
+	if mapID and own and own:IsActive() then
+		own:ShowMap(mapID)
+		return true
+	end
+	return false
+end
+
+function ns.ShowParentMap()
+	local mapID = ns.ShownMapID()
+	local info = mapID and C_Map.GetMapInfo(mapID)
+	local parent = info and info.parentMapID
+	if type(parent) == "number" and parent > 0 then
+		return ns.ShowMap(parent)
 	end
 	return false
 end

@@ -92,7 +92,7 @@ end
 local lastMap, lastX, lastY, lastID, lastName
 
 local function Target()
-	local mapID = WorldMapFrame:GetMapID()
+	local mapID = ns.ShownMapID()
 	if not mapID then return end
 	local x, y = ns.MapCursor()
 	-- a hundredth of the map is far below any zone's size

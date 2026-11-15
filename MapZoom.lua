@@ -122,10 +122,18 @@ local function ApplyWheel()
 end
 
 -- Builds the levels again (after a setting changes), as the game does when the window resizes.
+-- Built from our code, the game's levels and scale are marked as an addon's until the game
+-- builds them again itself (another map): the pins it takes read the scale, and in combat
+-- their protected setup is then blocked. So never while our own map is on (the game's canvas
+-- is hidden: nothing to fit), only when it goes off (OwnMap.lua).
 local function Rebuild()
-	if map:IsShown() and sc.OnCanvasSizeChanged and not InCombatLockdown() then
+	if map:IsShown() and sc.OnCanvasSizeChanged and not InCombatLockdown() and not Own() then
 		sc:OnCanvasSizeChanged()
 	end
+end
+
+function MapZoom:Rebuild()
+	if map and not openMap then Rebuild() end
 end
 
 local function Levels()
@@ -218,7 +226,7 @@ end
 -- After a zoom target is set: the center moved back onto the map for that scale.
 local keeping = false
 local function KeepOnMap(_, scale)
-	if keeping then return end
+	if keeping or Own() then return end
 	local x, y = sc.targetScrollX, sc.targetScrollY
 	if type(x) ~= "number" or type(y) ~= "number" then return end
 	local cx, cy = Clamp(x, y, scale)
@@ -229,21 +237,16 @@ local function KeepOnMap(_, scale)
 	end
 end
 
--- Centers on the character (zooming in when the map is whole) and follows again. On another
--- map it goes back to the one you are in first. switched: already went back (no second try).
-function MapZoom:Center(switched)
+-- Centers on the character (zooming in when the map is whole) and follows again, on the map
+-- you are in.
+function MapZoom:Center()
 	if Own() then return ns.OwnMap:Center() end
 	if not ZoomOn() or CombatBlocked() then return end
 	follow.paused = false
 	local x, y = PlayerHere()
-	if not x then
-		local mapID = not switched and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-		if not mapID or mapID == map:GetMapID() or not ns.CanChangeMap() then return end
-		map:SetMapID(mapID)
-		-- the new map builds its zoom levels as it shows: centered on the next frame
-		C_Timer.After(0, function() MapZoom:Center(true) end)
-		return
-	end
+	-- (on another map nothing: going to yours would be our code changing the game's map, see
+	-- Core.lua, ShownMapID; its navigation bar does it)
+	if not x then return end
 	if not Zoomed() then
 		local levels = Levels()
 		if levels and levels[1] then

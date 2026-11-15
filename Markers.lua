@@ -210,7 +210,7 @@ local function StopPlacing()
 end
 
 local function Place(keep)
-	local mapID = WorldMapFrame:GetMapID()
+	local mapID = ns.ShownMapID()
 	local x, y = ns.MapCursor()
 	if not (mapID and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
 	local marker = {m = mapID, x = x, y = y, i = placing or 1}

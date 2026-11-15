@@ -25,7 +25,7 @@ local function Tenth(value)
 end
 
 local function MapLine()
-	local mapID = WorldMapFrame:GetMapID()
+	local mapID = ns.ShownMapID()
 	local px, py = ns.PlayerPosition(mapID)
 	local cx, cy = ns.MapCursor()
 	if not (cx and cx >= 0 and cx <= 1 and cy and cy >= 0 and cy <= 1) then

@@ -27,7 +27,7 @@ ns.OwnMap = OwnMap
 local STEP, CENTER_ZOOM, DRAG_PIXELS, FOLLOW_EVERY = ns.ZOOM_STEP, ns.CENTER_ZOOM, ns.DRAG_PIXELS, ns.FOLLOW_EVERY
 local HOVER_EVERY = 0.05 -- the zone under the cursor, explored areas shown by hovering, units
 local ARROW_SIZE = 30 -- on screen, times the pin scale option
-local MEMBER_SIZE = 16
+local MEMBER_SIZE = 14
 local POI_ICONS = "Interface\\Minimap\\POIIcons"
 
 local ceil, min, max, abs = math.ceil, math.min, math.max, math.abs
@@ -52,6 +52,10 @@ local hoverGroup
 
 function OwnMap:IsActive()
 	return active
+end
+
+function OwnMap:MapID()
+	return mapID
 end
 
 
@@ -395,10 +399,9 @@ function OwnMap:Center(switched)
 	local x, y = ns.PlayerPosition(mapID)
 	if not x then
 		local best = not switched and C_Map.GetBestMapForUnit("player")
-		if not best or best == mapID or not ns.CanChangeMap() then return end
-		map:SetMapID(best)
-		C_Timer.After(0, function() OwnMap:Center(true) end)
-		return
+		if not best or best == mapID then return end
+		OwnMap:ShowMap(best)
+		return OwnMap:Center(true)
 	end
 	if target < 1.01 then
 		target = min(MaxZoom(), CENTER_ZOOM)
@@ -415,8 +418,8 @@ local function Click()
 		return
 	end
 	local info = C_Map.GetMapInfoAtPosition(mapID, x, y)
-	if info and info.mapID and info.mapID ~= mapID and ns.CanChangeMap() then
-		map:SetMapID(info.mapID)
+	if info and info.mapID and info.mapID ~= mapID then
+		OwnMap:ShowMap(info.mapID)
 	end
 end
 
@@ -433,7 +436,7 @@ local function OnMouseUp(_, button)
 		drag = nil
 		if held and not held.moved then Click() end
 	elseif button == "RightButton" then
-		if map.NavigateToParentMap and ns.CanChangeMap() then map:NavigateToParentMap() end
+		ns.ShowParentMap()
 	end
 end
 
@@ -549,9 +552,8 @@ end
 function Quests:OnClick(_, button, entry)
 	if button ~= "LeftButton" then return end
 	local questID = entry.questID
-	if IsShiftKeyDown() and QuestMapFrame_OpenToQuestDetails then
-		pcall(QuestMapFrame_OpenToQuestDetails, questID)
-	elseif C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+	-- (no Shift+click to the quest's details: the game's function changes the game's map)
+	if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
 		C_SuperTrack.SetSuperTrackedQuestID(ns.SuperTrackedQuest() == questID and 0 or questID)
 	end
 	return true
@@ -729,11 +731,13 @@ local function Create()
 	view:Hide()
 end
 
--- Builds the shown map (a new map starts whole).
-local function LoadMap(force)
+-- Builds the shown map (a new map starts whole): the one asked for, or the game's (it changed
+-- its map: opening, its navigation bar). Our map moves by itself: see Core.lua, ShownMapID.
+local function LoadMap(force, wanted)
 	if not active then return end
-	local id = map:GetMapID()
-	if id ~= mapID or force then
+	local id = wanted or map:GetMapID()
+	local changed = id ~= mapID
+	if changed or force then
 		if id ~= mapID then
 			zoom, target, wantX, wantY = 1, 1, 0.5, 0.5
 			drag = nil
@@ -749,6 +753,13 @@ local function LoadMap(force)
 		label:SetText("")
 	end
 	Place()
+	if changed or force then
+		ns:Fire("ShownMapChanged", mapID)
+	end
+end
+
+function OwnMap:ShowMap(id)
+	LoadMap(false, id)
 end
 
 local function Switch(on)
@@ -767,6 +778,8 @@ local function Switch(on)
 		gameCanvas:Show()
 		ns.Pins:SetHost(gameCanvas)
 		ns.GamePins:Apply() -- the game's pins in our look again (left alone while ours was on)
+		ns:Fire("ShownMapChanged", map:GetMapID())
+		ns.MapZoom:Rebuild() -- the game's canvas fitted to the window again (not done while ours was on)
 	end
 	laidScale = nil
 	ns.MapZoom:RefreshButtons()

@@ -13,7 +13,8 @@
 	Gone while ours shows: the game's own dots (mailbox, smith, innkeeper... the old
 	icons that cannot be repainted), the quest areas and the dots of tracked herbs, ores
 	or creatures. So the game's minimap comes back by itself:
-	  * indoors (the game shows the building's own map there) and away from the two
+	  * indoors (the game shows the building's own map there), in Undercity (under the
+	    ground, but outdoors for the game: ours would show the surface) and away from the two
 	    continents (dungeons, other maps), or where the game keeps the position secret
 	  * while the character is a ghost (the corpse is shown by the game's)
 	  * while a tracking spell (herbs, minerals, creatures...) is on, by option
@@ -27,7 +28,7 @@ ns.OwnMinimap = OwnMinimap
 
 local SQUARE = 1600 / 3 -- yards of a map square
 local OUTDOOR = ns.Minimap.OUTDOOR -- the minimap's width in yards at each zoom (Minimap.lua)
-local MEMBER_SIZE = 14
+local MEMBER_SIZE = 12
 local WAYPOINT_SIZE = 20
 local ARROW_SIZE = 26 -- the edge arrow toward what is tracked
 local QUEST_ARROW = "Interface\\Minimap\\MiniMap-QuestArrow"
@@ -119,8 +120,7 @@ end
 -- The squares around you. Each keeps its texture while it is in sight (its image is set
 -- once), and its size and turn change only with the zoom and the facing: as you walk, each
 -- frame only moves them.
-local function Draw(px, py, set, facing, zoom, width)
-	local diameter = OUTDOOR[zoom + 1] or OUTDOOR[1]
+local function Draw(px, py, set, facing, diameter, width)
 	local perYard = width / diameter
 	local size = SQUARE * perYard
 	local reach = diameter / 2 * (facing ~= 0 and 1.42 or 1) + 1 -- yards from the middle to the farthest corner
@@ -283,8 +283,11 @@ local function ShowRipple(x, y)
 		x, y = Minimap:GetPingPosition()
 	end
 	if type(x) ~= "number" or type(y) ~= "number" or issecret(x) or issecret(y) then return end
+	-- the game gives the spot on its own zoom; ours may be wider (past its widest zoom)
+	local zoom = Minimap:GetZoom()
+	local k = (OUTDOOR[zoom + 1] or OUTDOOR[1]) / ns.Minimap.Diameter(zoom, false)
 	ripple:ClearAllPoints()
-	ripple:SetPoint("CENTER", view, "CENTER", x * Minimap:GetWidth(), y * Minimap:GetHeight())
+	ripple:SetPoint("CENTER", view, "CENTER", x * k * Minimap:GetWidth(), y * k * Minimap:GetHeight())
 	ripple.Grow:Stop()
 	ripple.Grow.waves = 1
 	ripple:Show()
@@ -424,6 +427,19 @@ end
 
 --[[ Update ]]--
 
+-- Maps under the ground that the game counts as outdoors (IsIndoors is false there): our
+-- squares would show the surface above, the game's minimap shows the city's own map.
+local UNDERGROUND = {
+	[1458] = true, -- Undercity (classic map ID)
+	[90] = true, -- Undercity (later clients)
+}
+local underground = false
+
+local function CheckUnderground()
+	local mapID = C_Map.GetBestMapForUnit("player")
+	underground = type(mapID) == "number" and not issecret(mapID) and UNDERGROUND[mapID] or false
+end
+
 local function OnUpdate(_, elapsed)
 	if areasDirty then
 		areasDirty = false
@@ -434,26 +450,28 @@ local function OnUpdate(_, elapsed)
 	-- (the arrow over ours needs the facing even when the minimap does not turn)
 	local playerFacing = GetPlayerFacing and GetPlayerFacing()
 	if not set or issecret(px) or issecret(py) or type(playerFacing) ~= "number" or issecret(playerFacing)
-		or (IsIndoors and IsIndoors()) or UnitIsGhost("player")
+		or (IsIndoors and IsIndoors()) or underground or UnitIsGhost("player")
 		or (tracking and ns.db.ownMinimapTracking) then
 		Cover(false)
 		return
 	end
 	Cover(true)
 	local facing = ns.Minimap:IsRotating() and playerFacing or 0
-	local zoom, width = Minimap:GetZoom(), Minimap:GetWidth()
+	local width = Minimap:GetWidth()
 	if not (width and width > 0) then return end
+	-- yards across: the game's zoom, or ours past its widest (Minimap.lua)
+	local diameter = ns.Minimap.Diameter(Minimap:GetZoom(), false)
 	-- the squares only when the view changed; the group (which moves by itself) a few times a second
-	local moved = not (px == last.x and py == last.y and facing == last.facing and zoom == last.zoom and width == last.width)
+	local moved = not (px == last.x and py == last.y and facing == last.facing and diameter == last.diameter and width == last.width)
 	unitsWait = unitsWait - elapsed
 	if not moved and unitsWait > 0 then return end
 	if moved then
-		last.x, last.y, last.facing, last.zoom, last.width = px, py, facing, zoom, width
-		Draw(px, py, set, facing, zoom, width)
-		PlaceAreas(px, py, instance, width / (OUTDOOR[zoom + 1] or OUTDOOR[1]), facing)
+		last.x, last.y, last.facing, last.diameter, last.width = px, py, facing, diameter, width
+		Draw(px, py, set, facing, diameter, width)
+		PlaceAreas(px, py, instance, width / diameter, facing)
 	end
 	unitsWait = UNITS_EVERY
-	UpdateUnits(px, py, instance, width / (OUTDOOR[zoom + 1] or OUTDOOR[1]), sin(facing), cos(facing), facing ~= 0)
+	UpdateUnits(px, py, instance, width / diameter, sin(facing), cos(facing), facing ~= 0)
 end
 
 
@@ -564,8 +582,10 @@ end)
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
 	if view then UpdateTarget() end
 end)
-for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_ENTERING_WORLD"}) do
+for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD"}) do
 	ns:RegisterEvent(event, function(event)
+		CheckUnderground()
+		if event == "ZONE_CHANGED_INDOORS" then return end
 		if covering then
 			LoadAreas() -- (a new zone's areas are drawn once placed; a subzone keeps them)
 			if event == "PLAYER_ENTERING_WORLD" then KeepAbove() end -- (a loading screen may lay frames out again)

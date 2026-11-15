@@ -158,9 +158,7 @@ local function OnClick(pin, button)
 	if not entry then return end
 	if entry.provider.OnClick and entry.provider:OnClick(pin, button, entry) then return end
 	if button == "RightButton" then
-		if WorldMapFrame.NavigateToParentMap and ns.CanChangeMap() then
-			WorldMapFrame:NavigateToParentMap()
-		end
+		ns.ShowParentMap() -- (on our own map; the game's goes up by a right-click beside the icon)
 		return
 	end
 	ns:ToggleWaypoint(Target(entry))
@@ -331,7 +329,7 @@ function Pins:Refresh()
 		return
 	end
 	dirty = false
-	currentMap = WorldMapFrame:GetMapID()
+	currentMap = ns.ShownMapID()
 	wipe(entries)
 	local info = currentMap and C_Map.GetMapInfo(currentMap)
 	if info then
@@ -461,7 +459,11 @@ end
 ns:On("Login", function()
 	canvas = WorldMapFrame:GetCanvas()
 	baseLevel = BaseLevel()
-	hooksecurefunc(WorldMapFrame, "OnMapChanged", function() Pins:Refresh() end)
+	-- (our own map tells its own changes, after building the new map)
+	hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
+		if not (ns.OwnMap and ns.OwnMap:IsActive()) then Pins:Refresh() end
+	end)
+	ns:On("ShownMapChanged", function() Pins:Refresh() end)
 	if WorldMapFrame.OnCanvasScaleChanged then
 		hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() Pins:Layout() end)
 	end
@@ -469,7 +471,7 @@ ns:On("Login", function()
 		hooksecurefunc(WorldMapFrame, "OnCanvasSizeChanged", function() Pins:Layout() end)
 	end
 	WorldMapFrame:HookScript("OnShow", function()
-		if dirty or WorldMapFrame:GetMapID() ~= currentMap then
+		if dirty or ns.ShownMapID() ~= currentMap then
 			Pins:Refresh()
 		end
 	end)

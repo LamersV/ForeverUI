@@ -281,6 +281,7 @@ end
 --[[ Zoom ]]--
 
 local function ResetZoom()
+	MiniMap:SetExtraOut(0)
 	if Minimap:GetZoom() ~= 0 then
 		Minimap:SetZoom(0)
 	end
@@ -288,6 +289,12 @@ end
 
 local function Wheel(_, delta)
 	if not ns.db.miniWheel then return end
+	-- past the game's widest zoom, and back (OUTDOOR, EXTRA_OUT below)
+	if delta < 0 and Minimap:GetZoom() == 0 and MiniMap:CanZoomOutMore() then
+		return MiniMap:SetExtraOut(MiniMap.extraOut + 1)
+	elseif delta > 0 and MiniMap:IsZoomedOutMore() then
+		return MiniMap:SetExtraOut(MiniMap.extraOut - 1)
+	end
 	local zoom = Minimap:GetZoom() + (delta > 0 and 1 or -1)
 	zoom = max(0, min(Minimap:GetZoomLevels() - 1, zoom))
 	Minimap:SetZoom(zoom)
@@ -300,6 +307,7 @@ local function SetupZoom()
 	end
 	-- any zoom (wheel, buttons, keys) goes back after the chosen time
 	hooksecurefunc(Minimap, "SetZoom", function(_, zoom)
+		if zoom ~= 0 then MiniMap.extraOut = 0 end -- (zoomed in by the game's keys or buttons)
 		local seconds = ns.db.miniZoomReset
 		if zoom ~= 0 and seconds > 0 then
 			ns:Defer("miniZoom", ResetZoom, seconds)
@@ -1206,6 +1214,49 @@ MiniMap.Dump = Dump
 local OUTDOOR = {466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3}
 local INDOOR = {300, 240, 180, 120, 80, 50}
 MiniMap.OUTDOOR = OUTDOOR -- (also OwnMinimap.lua's)
+
+-- Past the game's widest zoom: more of the map, wheeling out once the game's zoom is all
+-- the way out. Only while our own minimap (OwnMinimap.lua) covers the game's: it draws the
+-- squares itself, the game's cannot show more. The game's zoom stays at its widest.
+local EXTRA_OUT = {600, 800, 1066 + 2 / 3}
+MiniMap.extraOut = 0
+
+local function OwnCovers()
+	return ns.OwnMinimap and ns.OwnMinimap:IsCovering()
+end
+
+-- The minimap's width in yards now (ours, past the game's zoom, included).
+function MiniMap.Diameter(zoom, indoor)
+	if indoor then
+		return INDOOR[zoom + 1] or INDOOR[1]
+	end
+	if zoom == 0 and MiniMap.extraOut > 0 and OwnCovers() then
+		return EXTRA_OUT[MiniMap.extraOut]
+	end
+	return OUTDOOR[zoom + 1] or OUTDOOR[1]
+end
+
+function MiniMap:CanZoomOutMore()
+	return OwnCovers() and self.extraOut < #EXTRA_OUT
+end
+
+function MiniMap:IsZoomedOutMore()
+	return self.extraOut > 0 and OwnCovers() or false
+end
+
+function MiniMap:SetExtraOut(level)
+	level = max(0, min(#EXTRA_OUT, level))
+	if level == self.extraOut then return end
+	self.extraOut = level
+	local seconds = ns.db.miniZoomReset
+	if level > 0 and seconds > 0 then
+		ns:Defer("miniZoom", function()
+			MiniMap:SetExtraOut(0)
+			if Minimap:GetZoom() ~= 0 then Minimap:SetZoom(0) end
+		end, seconds)
+	end
+	self:UpdatePins(true)
+end
 local PIN_SIZE = 22
 
 local pinLayer, updater
@@ -1289,12 +1340,12 @@ function MiniMap:UpdatePins(force)
 	local indoor = IsIndoors and IsIndoors() or false
 	local facing = rotate and GetPlayerFacing and GetPlayerFacing() or 0
 	if issecret(facing) then facing = 0 end
-	if not force and px == last.x and py == last.y and zoom == last.zoom and indoor == last.indoor and facing == last.facing then
+	local diameter = MiniMap.Diameter(zoom, indoor)
+	if not force and px == last.x and py == last.y and diameter == last.diameter and facing == last.facing then
 		return
 	end
-	last.x, last.y, last.zoom, last.indoor, last.facing = px, py, zoom, indoor, facing
+	last.x, last.y, last.diameter, last.facing = px, py, diameter, facing
 
-	local diameter = (indoor and INDOOR or OUTDOOR)[zoom + 1] or OUTDOOR[1]
 	local half = Minimap:GetWidth() / 2
 	local perYard = half * 2 / diameter
 	local limit = half - PIN_SIZE / 2
@@ -1499,9 +1550,14 @@ local function ShowPing(unit, x, y)
 	local color = class and not issecret(class) and RAID_CLASS_COLORS[class]
 	ping.Text:SetText(color and color:WrapTextInColorCode(name) or name)
 	local width, height = Minimap:GetWidth(), Minimap:GetHeight()
+	-- the game gives the spot on its own zoom; ours may be wider (past its widest zoom)
+	local zoom = Minimap:GetZoom()
+	local indoor = IsIndoors and IsIndoors() or false
+	local k = (indoor and 1) or (OUTDOOR[zoom + 1] or OUTDOOR[1]) / MiniMap.Diameter(zoom, false)
+	x, y = (x or 0) * k, (y or 0) * k
 	local limitX = width / 2 - ping.Text:GetStringWidth() / 2 - 2
-	local px = max(-limitX, min(limitX, (x or 0) * width))
-	local py = max(-height / 2 + 8, min(height / 2 - 20, (y or 0) * height + 14))
+	local px = max(-limitX, min(limitX, x * width))
+	local py = max(-height / 2 + 8, min(height / 2 - 20, y * height + 14))
 	ping:ClearAllPoints()
 	ping:SetPoint("CENTER", Minimap, "CENTER", px, py)
 	ping:Show()

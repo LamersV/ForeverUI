@@ -1,0 +1,365 @@
+--[[
+	ForeverMap: the quest panel beside the world map (the game's QuestMapFrame).
+
+	  * height: the quest's details had a fixed height; on a taller window (MapZoom.lua)
+	    an empty band was left under them. They now reach the bottom of the window (always,
+	    with the option off too)
+	  * details: a line under the title with the quest's level in its difficulty color (and
+	    the lowest level to take it, from Data\QuestGivers.lua), its zone, the XP and the
+	    share of your level it is worth, and "ready to hand in"
+	  * list: the quests ready to hand in get a green band; the others show how many of
+	    their objectives are done (2/3)
+	  * look: the parchment stays, down to the rewards on a taller window; the quest's
+	    title, headers and text in the game's standard font instead of the quest font
+
+	Only looks and anchors are touched: buttons, clicks, tracking and the quest data are the
+	game's. Nothing here writes into the game's tables (our marks are kept apart), so the
+	map's pins are not affected (see MapZoom.lua for why that matters in combat).
+--]]
+
+local _, ns = ...
+local L = ns.L
+
+local QuestLog = {}
+ns.QuestLog = QuestLog
+
+local READY = {0.3, 0.85, 0.35} -- the list's band (on its dark background)
+-- the line under the title, on the parchment: dark ink
+local INK = {0.24, 0.16, 0.08}
+local INK_SOFT = {0.36, 0.3, 0.24}
+local INK_XP = {0.4, 0.15, 0.6}
+local INK_READY = {0.1, 0.45, 0.1}
+-- the quest's level by its difficulty for you, in inks that read on the parchment (the
+-- game's difficulty colors are made for dark backgrounds: its yellow is lost on it)
+local LEVEL_INK = {
+	impossible = {0.7, 0.05, 0.05},
+	difficult = {0.72, 0.3, 0},
+	fair = {0.45, 0.32, 0},
+	easy = {0.08, 0.42, 0.08},
+	trivial = {0.38, 0.36, 0.34},
+}
+local floor = math.floor
+
+local frame, details, infoLine
+local marks = setmetatable({}, {__mode = "k"}) -- a list button -> our regions on it
+
+local function On()
+	return ns.db.questLog
+end
+
+
+--[[ Height ]]--
+
+-- The details down to the bottom of the panel, and their text with them (the rewards and
+-- the buttons are anchored to the bottom already). The list's own background follows too.
+local function Fill()
+	local parent = details:GetParent()
+	if parent then
+		details:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 3)
+	end
+	if details.ScrollFrame then
+		details.ScrollFrame:SetPoint("BOTTOMRIGHT", details, "BOTTOMRIGHT", -5, 29)
+	end
+	local list = QuestScrollFrame
+	if list and list.Background then
+		list.Background:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT")
+	end
+end
+
+
+--[[ Parchment ]]--
+
+-- The game sizes the parchment to the panel but stops at 440 high: on a taller window it now
+-- reaches down to the rewards (stretched a little).
+local function FillParchment()
+	if details.Bg then
+		details.Bg:SetPoint("BOTTOM", details, "BOTTOM", 0, 23)
+	end
+end
+
+-- An earlier version turned on the game's dark "quest text contrast": the player's own
+-- value goes back (only if it is still the one that version set).
+local CONTRAST_CVAR, CONTRAST_DARK = "QuestTextContrast", 4
+local function GiveBackContrast()
+	local was = ns.db.questContrastWas
+	if was == nil then return end
+	ns.db.questContrastWas = nil
+	if C_CVar and C_CVar.GetCVarInfo and C_CVar.GetCVarInfo(CONTRAST_CVAR) ~= nil
+		and tonumber(GetCVar(CONTRAST_CVAR)) == CONTRAST_DARK then
+		SetCVar(CONTRAST_CVAR, was)
+	end
+end
+
+
+--[[ Headers in the game's standard font ]]--
+
+-- The quest's title and headers use the game's quest font (decorated): on the panel they get
+-- the standard one, a little smaller. The title is shared with the quest giver's window, so
+-- its own font goes back whenever another window shows a quest. (SetFont, not
+-- SetFontObject: the colors the game set stay.)
+local HEADER_SCALE = 0.85
+local BODY_SCALE = 0.92 -- (the standard font is wider than the quest font at the same size)
+local DESCRIPTION_SCALE = 1 -- the description, the longest text, a little bigger
+local saved = {} -- font string -> {file, size, flags} the game gave it
+
+local function PlainFont(region, plain, scale)
+	if not region then return end
+	local font = saved[region]
+	if not font then
+		local file, size, flags = region:GetFont()
+		if not file then return end
+		font = {file, size, flags or ""}
+		saved[region] = font
+	end
+	if plain then
+		region:SetFont(STANDARD_TEXT_FONT, floor(font[2] * (scale or HEADER_SCALE) + 0.5), font[3])
+	else
+		region:SetFont(font[1], font[2], font[3])
+	end
+end
+
+-- Headers and text of the quest (shared with the quest giver's window, like the title).
+local BODY = {"QuestInfoObjectivesText", "QuestInfoDescriptionText", "QuestInfoGroupSize", "QuestInfoRewardText",
+	"QuestInfoTimerText", "QuestInfoSpellObjectiveLearnLabel", "QuestInfoRequiredMoneyText"}
+
+local function PlainHeaders(plain)
+	PlainFont(QuestInfoTitleHeader, plain)
+	PlainFont(QuestInfoDescriptionHeader, plain)
+	PlainFont(QuestInfoObjectivesHeader, plain)
+	for _, name in ipairs(BODY) do
+		PlainFont(_G[name], plain, name == "QuestInfoDescriptionText" and DESCRIPTION_SCALE or BODY_SCALE)
+	end
+	-- the objectives' lines (the game makes more as quests need them)
+	local objectives = QuestInfoObjectivesFrame and QuestInfoObjectivesFrame.Objectives
+	for _, line in ipairs(objectives or {}) do
+		PlainFont(line, plain, BODY_SCALE)
+	end
+end
+
+local function PlainRewardsLabel(plain)
+	local rewards = details.RewardsFrameContainer and details.RewardsFrameContainer.RewardsFrame
+	PlainFont(rewards and rewards.Label, plain)
+end
+
+
+--[[ Details: a line under the title ]]--
+
+local function Colored(text, r, g, b)
+	return ("|cff%02x%02x%02x%s|r"):format(floor(r * 255), floor(g * 255), floor(b * 255), text)
+end
+
+-- How hard a quest of this level is for you, as the game colors it: red 5 levels above you,
+-- orange 3, yellow near you, green below, gray when it no longer gives much.
+local function Difficulty(level)
+	local diff = level - (UnitLevel("player") or level)
+	if diff >= 5 then return "impossible" end
+	if diff >= 3 then return "difficult" end
+	if diff >= -2 then return "fair" end
+	local range = GetQuestGreenRange and GetQuestGreenRange() or 8
+	if -diff <= range then return "easy" end
+	return "trivial"
+end
+
+local function InfoText(questID)
+	local parts = {}
+	local index = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(questID)
+	local info = index and C_QuestLog.GetInfo(index)
+	local level = info and info.level
+	if type(level) == "number" and level > 0 then
+		local text = L.QL_LEVEL:format(level)
+		local data = ns.questInfo and ns.questInfo[questID]
+		local minLevel = data and data[2]
+		if type(minLevel) == "number" and minLevel > 0 and minLevel < level then
+			text = text .. " " .. L.QL_MIN_LEVEL:format(minLevel)
+		end
+		local ink = LEVEL_INK[Difficulty(level)]
+		parts[#parts + 1] = Colored(text, ink[1], ink[2], ink[3])
+	end
+
+	local mapID = GetQuestUiMapID and GetQuestUiMapID(questID)
+	local mapInfo = type(mapID) == "number" and mapID > 0 and C_Map.GetMapInfo(mapID)
+	if mapInfo and mapInfo.name and mapInfo.name ~= "" then
+		parts[#parts + 1] = Colored(mapInfo.name, INK_SOFT[1], INK_SOFT[2], INK_SOFT[3])
+	end
+
+	local ok, xp = pcall(GetQuestLogRewardXP, questID)
+	local maxXP = UnitXPMax("player")
+	if ok and type(xp) == "number" and xp > 0 then
+		local text = L.QL_XP:format(BreakUpLargeNumbers(xp))
+		if type(maxXP) == "number" and maxXP > 0 then
+			text = text .. " " .. L.QL_XP_SHARE:format(floor(xp / maxXP * 100 + 0.5))
+		end
+		parts[#parts + 1] = Colored(text, INK_XP[1], INK_XP[2], INK_XP[3])
+	end
+
+	if C_QuestLog.IsComplete(questID) then
+		parts[#parts + 1] = Colored(L.QL_READY, INK_READY[1], INK_READY[2], INK_READY[3])
+	end
+	return #parts > 0 and table.concat(parts, "  ·  ") or nil
+end
+
+-- What the game laid under the title: moved under our line, with the same gap.
+local function MoveUnderLine(contents)
+	for _, region in ipairs({contents:GetRegions()}) do
+		if region ~= infoLine and region:IsShown() then
+			local point, relative, relativePoint, x, y = region:GetPoint(1)
+			if relative == QuestInfoTitleHeader and point == "TOPLEFT" and relativePoint == "BOTTOMLEFT" then
+				region:SetPoint("TOPLEFT", infoLine, "BOTTOMLEFT", x, y)
+				return
+			end
+		end
+	end
+	for _, child in ipairs({contents:GetChildren()}) do
+		if child:IsShown() then
+			local point, relative, relativePoint, x, y = child:GetPoint(1)
+			if relative == QuestInfoTitleHeader and point == "TOPLEFT" and relativePoint == "BOTTOMLEFT" then
+				child:SetPoint("TOPLEFT", infoLine, "BOTTOMLEFT", x, y)
+				return
+			end
+		end
+	end
+end
+
+local function OnDisplay(template)
+	if template == QUEST_TEMPLATE_MAP_REWARDS then return end -- (shown right after the details)
+	local contents = details.ScrollFrame and details.ScrollFrame.Contents
+	if not contents or not QuestInfoTitleHeader then return end
+	if template ~= QUEST_TEMPLATE_MAP_DETAILS or not On() then
+		-- another window took the title (the quest giver's): our line stays out of it, and
+		-- the headers get the game's font back
+		if infoLine then infoLine:Hide() end
+		if next(saved) then PlainHeaders(false) end
+		return
+	end
+	PlainHeaders(true)
+	local questID = details.questID
+	local text = questID and InfoText(questID)
+	if not text then
+		if infoLine then infoLine:Hide() end
+		return
+	end
+	if not infoLine then
+		infoLine = contents:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		infoLine:SetJustifyH("LEFT")
+		infoLine:SetWordWrap(true)
+		infoLine:SetTextColor(INK[1], INK[2], INK[3]) -- (the separators; each part has its own color)
+		infoLine:SetShadowColor(0, 0, 0, 0)
+	end
+	infoLine:SetWidth(math.max(100, (QuestInfoTitleHeader:GetWidth() or 280)))
+	infoLine:ClearAllPoints()
+	infoLine:SetPoint("TOPLEFT", QuestInfoTitleHeader, "BOTTOMLEFT", 0, -4)
+	infoLine:SetText(text)
+	infoLine:Show()
+	MoveUnderLine(contents)
+end
+
+
+--[[ List: ready quests and objectives done ]]--
+
+local function Mark(button)
+	local mark = marks[button]
+	if mark then return mark end
+	mark = {}
+	mark.band = button:CreateTexture(nil, "BACKGROUND")
+	mark.band:SetColorTexture(READY[1], READY[2], READY[3], 0.1)
+	mark.band:SetPoint("TOPLEFT", 2, -2)
+	mark.band:SetPoint("BOTTOMRIGHT", -2, 2)
+	mark.edge = button:CreateTexture(nil, "ARTWORK")
+	mark.edge:SetColorTexture(READY[1], READY[2], READY[3], 0.9)
+	mark.edge:SetWidth(2)
+	mark.edge:SetPoint("TOPLEFT", 2, -2)
+	mark.edge:SetPoint("BOTTOMLEFT", 2, 2)
+	mark.count = button:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	mark.count:SetPoint("TOPRIGHT", button, "TOPRIGHT", -6, -28)
+	mark.count:SetJustifyH("RIGHT")
+	marks[button] = mark
+	return mark
+end
+
+local function HideMark(mark)
+	mark.band:Hide()
+	mark.edge:Hide()
+	mark.count:Hide()
+end
+
+-- Objectives done and in all, or nil when the quest has none.
+local function Progress(questLogIndex)
+	local total = GetNumQuestLeaderBoards(questLogIndex) or 0
+	if total == 0 then return end
+	local done = 0
+	for i = 1, total do
+		local _, _, finished = GetQuestLogLeaderBoard(i, questLogIndex)
+		if finished then done = done + 1 end
+	end
+	return done, total
+end
+
+local function UpdateList()
+	local list = QuestScrollFrame
+	if not (list and list.titleFramePool) then return end
+	for button in list.titleFramePool:EnumerateActive() do
+		local questID, index = button.questID, button.questLogIndex
+		local mark = (On() or marks[button]) and Mark(button)
+		if mark then
+			HideMark(mark)
+			if On() and type(questID) == "number" and type(index) == "number" then
+				if C_QuestLog.IsComplete(questID) then
+					mark.band:Show()
+					mark.edge:Show()
+				elseif (button:GetHeight() or 0) >= 40 then -- (room under the tracking box: its objectives show)
+					local done, total = Progress(index)
+					if done then
+						mark.count:SetText(("%d/%d"):format(done, total))
+						if done > 0 then
+							mark.count:SetTextColor(1, 0.82, 0)
+						else
+							mark.count:SetTextColor(0.6, 0.6, 0.6)
+						end
+						mark.count:Show()
+					end
+				end
+			end
+		end
+	end
+end
+
+
+--[[ Module ]]--
+
+function QuestLog:Apply()
+	if not frame then return end
+	GiveBackContrast()
+	PlainRewardsLabel(On() and true or false)
+	if not On() then
+		for _, mark in pairs(marks) do HideMark(mark) end
+		if infoLine then infoLine:Hide() end
+		if next(saved) then PlainHeaders(false) end
+	else
+		UpdateList()
+	end
+end
+
+local function Setup()
+	frame = QuestMapFrame
+	details = frame and frame.DetailsFrame
+	if not details then return end
+	Fill()
+	FillParchment()
+	if QuestInfo_Display then
+		hooksecurefunc("QuestInfo_Display", OnDisplay)
+	end
+	if QuestLogQuests_Update then
+		hooksecurefunc("QuestLogQuests_Update", UpdateList)
+	end
+	QuestLog:Apply()
+end
+
+ns:On("Login", function()
+	if QuestMapFrame then
+		Setup()
+	elseif EventUtil and EventUtil.ContinueOnAddOnLoaded then
+		EventUtil.ContinueOnAddOnLoaded("Blizzard_WorldMap", function()
+			if QuestMapFrame then Setup() end
+		end)
+	end
+end)

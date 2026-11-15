@@ -70,11 +70,27 @@ local function QuestsToDraw()
 	return list
 end
 
+-- The game keeps the quest areas of one map at a time: the map it shows, else the one you
+-- are in (often a smaller map than the zone, which our minimap draws). Drawing another map
+-- without asking first draws nothing: the minimap's areas went missing until the map was
+-- opened and closed. So the game is pointed at the map drawn, unless its own map is open on
+-- another one (it keeps its own; ours draw again when it closes, below). It answers with
+-- QUEST_POI_UPDATE, which draws again.
+local function PointQuestDataAt(mapID)
+	if not (C_QuestLog.SetMapForQuestPOIs and WorldMapFrame) then return end
+	if WorldMapFrame:IsShown() and mapID ~= ns.ShownMapID() then return end
+	local current = C_QuestLog.GetMapForQuestPOIs and C_QuestLog.GetMapForQuestPOIs()
+	if current ~= mapID then
+		C_QuestLog.SetMapForQuestPOIs(mapID)
+	end
+end
+
 -- Draws on a frame the areas the quests have on a map.
 function QuestAreas:Draw(frame, mapID)
 	if not frame then return end
 	frame:DrawNone()
 	if not (mapID and ns.db.questAreas) then return end
+	PointQuestDataAt(mapID)
 	frame:SetMapID(mapID)
 	for _, questID in ipairs(QuestsToDraw()) do
 		pcall(frame.DrawBlob, frame, questID, true)
@@ -125,3 +141,11 @@ end
 for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED"}) do
 	ns:RegisterEvent(event, Changed)
 end
+-- the game's map closed: the minimap's areas are drawn again for your zone (see above)
+ns:On("Login", function()
+	if WorldMapFrame then
+		WorldMapFrame:HookScript("OnHide", function()
+			ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
+		end)
+	end
+end)
