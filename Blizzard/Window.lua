@@ -30,12 +30,14 @@
 		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
 		                                writing fields or scripts on the game's bar)
 		Kit.Check(button)               a check box with our box, the game's check mark in the accent
+		Kit.SearchBox(box, height, keepFont)   a search box in our box, repainted on focus and text
 		Kit.EachElement(scrollBox, fn)  fn(frame) for every frame the box shows, now and after each Update
 		Kit.WhenLoaded(addon, fn)       fn now when addon is loaded, else when it loads
 		Kit.OutOfCombat(fn)             fn now, or once combat ends
 
 	Taint: as every skin, only looks; our textures are made on the game's frames but kept in Kit.parts;
-	hooks are hooksecurefunc only (the global SetItemButtonQuality, each scroll box's Update).
+	hooks are hooksecurefunc (the global SetItemButtonQuality, each scroll box's Update) and
+	HookScript (a search box's focus and text scripts).
 --]]
 
 local _, F = ...
@@ -606,6 +608,53 @@ function Kit.Check(button)
 		checked:SetVertexColor(T.RGBA("accent"))
 	end
 	parts[button] = fill
+end
+
+
+--[[ Search boxes (SearchBoxTemplate and SpellSearchBoxTemplate: Left / Middle / Right,
+	searchIcon, Instructions) ]]--
+
+local function PaintSearch(box)
+	local part = parts[box]
+	if type(part) ~= "table" or not part.searchGlyph then return end
+	local focused = box:HasFocus()
+	local style = Skin.styles.control[focused and "focus" or "normal"]
+	part.fill:SetVertexColor(T.RGBA(style[1]))
+	part.rim:SetVertexColor(T.RGBA(style[2]))
+	part.searchGlyph:SetVertexColor(T.RGBA((focused or box:GetText() ~= "") and "text" or "textMuted"))
+end
+
+local function RepaintSearch(box)
+	F.Call(PaintSearch, box)
+end
+
+-- Our box over a search box, height high; its text in our small font unless keepFont. Repainted
+-- from the box's own scripts: the template binds the SearchBoxTemplate_* globals into them by
+-- value, so a hook on those globals misses the focus changes.
+function Kit.SearchBox(box, height, keepFont)
+	if not IsFrame(box) or parts[box] then return end
+	Kit.Fade(box.Left)
+	Kit.Fade(box.Right)
+	Kit.Fade(box.Middle)
+	Kit.Fade(box.searchIcon) -- (the game sets its vertex colour, never its alpha)
+	local fill = Sliced(box, "fill", "BACKGROUND", -8)
+	fill:SetPoint("LEFT", box, "LEFT", -5, 0) -- (where the game's art was: LEFT -5 to RIGHT 0)
+	fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+	fill:SetHeight(height)
+	local rim = Sliced(box, "rim", "BORDER", -8)
+	rim:SetAllPoints(fill)
+	local glyph = Kit.Glyph(box, "search", 10)
+	glyph:SetPoint("LEFT", box, "LEFT", 2, 0) -- (the text starts 16 in)
+	if IsFrame(box.Instructions) then
+		box.Instructions:SetFontObject(T.font.Small)
+		box.Instructions:SetTextColor(T.RGBA("textMuted"))
+	end
+	if not keepFont then box:SetFontObject(T.font.SmallText) end
+	parts[box] = {fill = fill, rim = rim, searchGlyph = glyph}
+	box:HookScript("OnEditFocusGained", RepaintSearch)
+	box:HookScript("OnEditFocusLost", RepaintSearch)
+	box:HookScript("OnTextChanged", RepaintSearch)
+	PaintSearch(box)
 end
 
 

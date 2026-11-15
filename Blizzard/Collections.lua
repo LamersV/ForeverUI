@@ -80,7 +80,7 @@
 	our icon; the slot buttons' art held at 0 by a hook on its SetAlpha); hooks are
 	hooksecurefunc only (each side tab's
 	SetChecked, MountJournal_InitMountButton, PetJournal_InitPetButton, PanelTemplates_UpdateTabs,
-	the SearchBoxTemplate globals, each paging frame's Update, the items frame's
+	each paging frame's Update, the items frame's
 	SetActiveCategory and UpdateItems, HeirloomsJournal.UpdateButton, each scroll box's
 	Update); no script or field of the game's is set. Geometry: the side tabs' height
 	(Kit.SideTabBox) and the portrait container's scale and place (a plain frame the game never
@@ -217,51 +217,10 @@ end
 
 --[[ Search boxes (as Blizzard/Professions.lua's) ]]--
 
-local function PaintSearch(box)
-	local part = parts[box]
-	if type(part) ~= "table" or not part.glyph then return end
-	local focused = box:HasFocus()
-	local style = Skin.styles.control[focused and "focus" or "normal"]
-	part.fill:SetVertexColor(T.RGBA(style[1]))
-	part.rim:SetVertexColor(T.RGBA(style[2]))
-	part.glyph:SetVertexColor(T.RGBA((focused or box:GetText() ~= "") and "text" or "textMuted"))
-end
 
-local searchHooked = false
-local function HookSearch()
-	if searchHooked then return end
-	searchHooked = true
-	for _, name in ipairs({"SearchBoxTemplate_OnEditFocusGained", "SearchBoxTemplate_OnEditFocusLost",
-		"SearchBoxTemplate_OnTextChanged"}) do
-		if type(_G[name]) == "function" then
-			hooksecurefunc(name, function(box)
-				if box ~= nil and type(parts[box]) == "table" then F.Call(PaintSearch, box) end
-			end)
-		end
-	end
-end
 
 local function DressSearch(box)
-	if not IsFrame(box) or parts[box] then return end
-	Fade(box.Left)
-	Fade(box.Right)
-	Fade(box.Middle)
-	Fade(box.searchIcon) -- (the game sets its vertex colour, never its alpha)
-	local fill = Sliced(box, "fill", "BACKGROUND", -8)
-	fill:SetPoint("LEFT", box, "LEFT", -5, 0) -- (where the game's art was: LEFT -5 to RIGHT 0)
-	fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-	fill:SetHeight(SEARCH_H)
-	local rim = Sliced(box, "rim", "BORDER", -8)
-	rim:SetAllPoints(fill)
-	local glyph = Glyph(box, "search", 10)
-	glyph:SetPoint("LEFT", box, "LEFT", 2, 0) -- (the text starts 16 in)
-	if IsFrame(box.Instructions) then
-		box.Instructions:SetFontObject(T.font.Small)
-		box.Instructions:SetTextColor(T.RGBA("textMuted"))
-	end
-	parts[box] = {fill = fill, rim = rim, glyph = glyph}
-	PaintSearch(box)
-	HookSearch()
+	Kit.SearchBox(box, SEARCH_H, true)
 end
 
 

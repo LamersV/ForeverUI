@@ -65,7 +65,7 @@
 	    LegacySquare; an unnamed "Talents-Square-Box-c60" box behind its SpendText, faded) from
 	    the frame's pools, each given its node by SetNodeID -> OnButtonNodeIDSet (followed)
 	  * ChallengesPage: Background, VerticalDivider (an unnamed texture), CategoryList (SearchBox
-	    (SearchBoxTemplate; the SearchBoxTemplate globals followed), FilterDropdown
+	    (SearchBoxTemplate: Kit.SearchBox), FilterDropdown
 	    (WowStyle1FilterDropdownTemplate), ScrollBox of LegacyChallengeCategoryTemplate rows
 	    (ListHeaderVisualTemplate: normal / highlight atlases set again by RefreshCardArt (alpha
 	    holds), SetSelected (followed) -> self.selected, CollapseButton:UpdateCollapsedState
@@ -521,48 +521,10 @@ local function DressButton(button)
 	hooksecurefunc(button, "SetEnabled", PaintButton)
 end
 
-local function PaintSearch(box)
-	local part = parts[box]
-	if type(part) ~= "table" or not part.glyph then return end
-	local focused = box:HasFocus()
-	local style = Skin.styles.control[focused and "focus" or "normal"]
-	part.fill:SetVertexColor(T.RGBA(style[1]))
-	part.rim:SetVertexColor(T.RGBA(style[2]))
-	part.glyph:SetVertexColor(T.RGBA((focused or box:GetText() ~= "") and "text" or "textMuted"))
-end
 
-local searchHooked = false
-local function OnSearchBox(box)
-	if parts[box] then F.Call(PaintSearch, box) end
-end
 
 local function DressSearch(box)
-	if not IsFrame(box) or parts[box] then return end
-	Fade(box.Left)
-	Fade(box.Right)
-	Fade(box.Middle)
-	Fade(box.searchIcon) -- (the game sets its vertex colour, never its alpha)
-	local fill = Sliced(box, "fill", "BACKGROUND", -8)
-	fill:SetPoint("LEFT", box, "LEFT", -5, 0) -- (where the game's art was: LEFT -5 to RIGHT 0)
-	fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-	fill:SetHeight(SEARCH_H)
-	local rim = Sliced(box, "rim", "BORDER", -8)
-	rim:SetAllPoints(fill)
-	local glyph = Glyph(box, "search", 10)
-	glyph:SetPoint("LEFT", box, "LEFT", 2, 0) -- (the text starts 16 in)
-	if IsFrame(box.Instructions) then
-		box.Instructions:SetFontObject(T.font.Small)
-		box.Instructions:SetTextColor(T.RGBA("textMuted"))
-	end
-	box:SetFontObject(T.font.SmallText)
-	parts[box] = {fill = fill, rim = rim, glyph = glyph}
-	PaintSearch(box)
-	if searchHooked then return end
-	searchHooked = true
-	for _, name in ipairs({"SearchBoxTemplate_OnEditFocusGained", "SearchBoxTemplate_OnEditFocusLost",
-		"SearchBoxTemplate_OnTextChanged"}) do
-		if type(_G[name]) == "function" then hooksecurefunc(name, OnSearchBox) end
-	end
+	Kit.SearchBox(box, SEARCH_H)
 end
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box

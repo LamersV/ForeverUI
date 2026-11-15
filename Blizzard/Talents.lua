@@ -53,8 +53,7 @@
 	    SetEnabled only in UpdateConfigButtonsState (followed). ActiveSpec.ActivateButton is the
 	    same template. UndoButton / ResetButton (IconButtonTemplate, atlas icons) stay the game's
 	  * SearchBox (SpellSearchBoxTemplate, as the spellbook's: Left / Middle / Right, searchIcon,
-	    Instructions; its mixin calls the globals SearchBoxTemplate_OnEditFocusGained / _Lost /
-	    _OnTextChanged, followed), anchored in code: SetSearchBoxDefaultPosition (OnLoad and
+	    Instructions: Kit.SearchBox, repainted from its own scripts), anchored in code: SetSearchBoxDefaultPosition (OnLoad and
 	    every UpdateInspecting; followed) at BackgroundBorder's TOPRIGHT -32, 4, the frame's
 	    BOTTOMLEFT 53, 27 while inspecting, next to the gamepad icons by PlayerSpellsFrame's
 	    InitializeGamepad. SearchOptionsDropdown (its look the game's) at the box's RIGHT 3, -2
@@ -104,7 +103,7 @@ local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 local Kit = F.SkinKit
-local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced
 
 F.AddStrings({
 	OPT_SKIN_TALENTS = "Talents window in ForeverUI's look",
@@ -273,42 +272,11 @@ end
 
 --[[ Search box (as Blizzard/SpellBook.lua's: the same template) ]]--
 
-local function PaintSearch(box)
-	local part = parts[box]
-	if type(part) ~= "table" or not part.glyph then return end
-	local focused = box:HasFocus()
-	local style = Skin.styles.control[focused and "focus" or "normal"]
-	part.fill:SetVertexColor(T.RGBA(style[1]))
-	part.rim:SetVertexColor(T.RGBA(style[2]))
-	part.glyph:SetVertexColor(T.RGBA((focused or box:GetText() ~= "") and "text" or "textMuted"))
-end
 
 local function DressSearch(box)
-	if not IsFrame(box) or parts[box] then return end
-	Fade(box.Left)
-	Fade(box.Right)
-	Fade(box.Middle)
-	Fade(box.searchIcon) -- (the game sets its vertex colour, never its alpha)
-	local fill = Sliced(box, "fill", "BACKGROUND", -8)
-	fill:SetPoint("LEFT", box, "LEFT", -5, 0) -- (where the game's art was: LEFT -5 to RIGHT 0)
-	fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-	fill:SetHeight(ROW_H)
-	local rim = Sliced(box, "rim", "BORDER", -8)
-	rim:SetAllPoints(fill)
-	local glyph = Glyph(box, "search", 10)
-	glyph:SetPoint("LEFT", box, "LEFT", 2, 0) -- (the text starts 16 in)
-	if IsFrame(box.Instructions) then
-		box.Instructions:SetFontObject(T.font.Small)
-		box.Instructions:SetTextColor(T.RGBA("textMuted"))
-	end
-	box:SetFontObject(T.font.SmallText)
-	parts[box] = {fill = fill, rim = rim, glyph = glyph}
-	PaintSearch(box)
+	Kit.SearchBox(box, ROW_H)
 end
 
-local function OnSearchBox(box)
-	if parts[box] then F.Call(PaintSearch, box) end
-end
 
 -- The search box on the band's middle, its options button's right edge on the art's right edge
 -- (the button hangs SEARCH_GAP right of the box: SetSearchBoxDefaultPosition). The game anchors
@@ -496,10 +464,6 @@ local function Setup()
 	end
 
 	F.Call(DressSearch, talents.SearchBox)
-	for _, name in ipairs({"SearchBoxTemplate_OnEditFocusGained", "SearchBoxTemplate_OnEditFocusLost",
-		"SearchBoxTemplate_OnTextChanged"}) do
-		if type(_G[name]) == "function" then hooksecurefunc(name, OnSearchBox) end
-	end
 	F.Call(PlaceSearch)
 	if type(talents.SetSearchBoxDefaultPosition) == "function" then
 		hooksecurefunc(talents, "SetSearchBoxDefaultPosition", QueuePlaceSearch)

@@ -423,11 +423,11 @@ local function DressEditBox(box)
 	local rim = Sliced(box, "rim", "BORDER", -8, "edge")
 	rim:SetAllPoints(fill)
 	parts[box] = {fill = fill, rim = rim}
-	for _, name in ipairs({"CommunitiesChatEditBox_OnFocusGained", "EditBox_ClearHighlight"}) do
-		if type(_G[name]) == "function" then
-			hooksecurefunc(name, function(target) if target == box then F.Call(PaintEdit, box) end end)
-		end
-	end
+	-- (its own scripts: the XML binds CommunitiesChatEditBox_OnFocusGained and
+	-- EditBox_ClearHighlight by value, so hooks on those globals never ran)
+	local function Repaint() F.Call(PaintEdit, box) end
+	box:HookScript("OnEditFocusGained", Repaint)
+	box:HookScript("OnEditFocusLost", Repaint)
 	PaintEdit(box)
 end
 

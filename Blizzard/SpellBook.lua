@@ -24,8 +24,7 @@
 	    Icon (36 x 35, SquareMask) on SquareBackground / -Active / -ActiveGlow, which
 	    SetTabSelected shows and hides (never an alpha); a selected tab is disabled
 	  * SearchBox (SpellSearchBoxTemplate < SearchBoxTemplate, 30 high, its art 20 high:
-	    Left / Middle / Right, searchIcon); its mixin calls the globals
-	    SearchBoxTemplate_OnEditFocusGained / _OnEditFocusLost / _OnTextChanged.
+	    Left / Middle / Right, searchIcon): Kit.SearchBox, repainted from its own scripts.
 	    SettingsDropdown (UIPanelArrowDropdownButtonTemplate, 15 x 16: Icon and a HIGHLIGHT
 	    copy) right of it
 	  * pages: PagedSpellsFrame (View1, View2: View2 hidden while minimized); its frames come
@@ -311,42 +310,11 @@ end
 
 --[[ Search box and settings ]]--
 
-local function PaintSearch(box)
-	local part = parts[box]
-	if not part then return end
-	local focused = box:HasFocus()
-	local style = Skin.styles.control[focused and "focus" or "normal"]
-	part.fill:SetVertexColor(T.RGBA(style[1]))
-	part.rim:SetVertexColor(T.RGBA(style[2]))
-	part.glyph:SetVertexColor(T.RGBA((focused or box:GetText() ~= "") and "text" or "textMuted"))
-end
 
 local function DressSearch(box)
-	if not IsFrame(box) or parts[box] then return end
-	Fade(box.Left)
-	Fade(box.Right)
-	Fade(box.Middle)
-	Fade(box.searchIcon) -- (the game sets its vertex colour, never its alpha)
-	local fill = Sliced(box, "fill", "BACKGROUND", -8)
-	fill:SetPoint("LEFT", box, "LEFT", -5, 0) -- (where the game's art was: LEFT -5 to RIGHT 0)
-	fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-	fill:SetHeight(ROW_H)
-	local rim = Sliced(box, "rim", "BORDER", -8)
-	rim:SetAllPoints(fill)
-	local glyph = Glyph(box, "search", 10)
-	glyph:SetPoint("LEFT", box, "LEFT", 2, 0) -- (the text starts 16 in)
-	if box.Instructions then
-		box.Instructions:SetFontObject(T.font.Small)
-		box.Instructions:SetTextColor(T.RGBA("textMuted"))
-	end
-	box:SetFontObject(T.font.SmallText)
-	parts[box] = {fill = fill, rim = rim, glyph = glyph}
-	PaintSearch(box)
+	Kit.SearchBox(box, ROW_H)
 end
 
-local function OnSearchBox(box)
-	if parts[box] then F.Call(PaintSearch, box) end
-end
 
 local function DressSettings(button, search)
 	if not IsFrame(button) or parts[button] then return end
@@ -645,10 +613,6 @@ local function Setup()
 
 	F.Call(DressSearch, book.SearchBox)
 	F.Call(DressSettings, book.SettingsDropdown, book.SearchBox)
-	for _, name in ipairs({"SearchBoxTemplate_OnEditFocusGained", "SearchBoxTemplate_OnEditFocusLost",
-		"SearchBoxTemplate_OnTextChanged"}) do
-		if type(_G[name]) == "function" then hooksecurefunc(name, OnSearchBox) end
-	end
 
 	local paged = book.PagedSpellsFrame
 	if IsFrame(paged) then F.Call(DressPaging, paged.PagingControls) end
