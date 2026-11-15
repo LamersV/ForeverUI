@@ -941,12 +941,32 @@ end
 
 --[[ Construction ]]--
 
--- A square toolbar button holding a game icon (the theme's raised box, gold rim on hover).
+-- The addon's painted icons (tools\import_icon_sheets.py, tools\make_tool_icons.py) for the
+-- toolbar buttons: their art keeps its own thin margin, so they are not cropped.
+local TOOL_ICONS = {
+	bags = F.media .. "Hub\\Media\\icon", -- backpack
+	sort = F.media .. "Hub\\Media\\sort", -- broom
+	deposit = F.media .. "Map\\Media\\Tracking\\reagents", -- flask
+	options = F.media .. "Map\\Media\\Minimap\\addons", -- gears
+	junk = F.media .. "Map\\Media\\Tracking\\auctioneer", -- coins
+}
+
+-- Painted art keeps its own colours (the theme's icon buttons tint a white glyph instead);
+-- greyed out while disabled.
+local function PaintedOnState(self, state)
+	local disabled = state == "disabled"
+	local value = disabled and 0.6 or 1
+	self.fuiIcon:SetDesaturated(disabled)
+	self.fuiIcon:SetVertexColor(value, value, value)
+end
+
+-- A square toolbar button holding a painted icon (the theme's raised box, gold rim on hover).
 local function ToolButton(parent, icon, tooltip, onClick, size)
 	size = size or TOOL_SIZE
-	local button = UI.IconButton(parent, {icon = icon, size = size, iconSize = size - 6, style = "button",
-		color = "text", tooltip = tooltip, tooltipAnchor = "ANCHOR_TOP", onClick = onClick})
-	button.fuiIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	local button = UI.IconButton(parent, {icon = TOOL_ICONS[icon], size = size, iconSize = size - 4, style = "button",
+		tooltip = tooltip, tooltipAnchor = "ANCHOR_TOP", onClick = onClick})
+	button.fuiOnState = PaintedOnState
+	UI.Refresh(button)
 	return button
 end
 
@@ -995,22 +1015,22 @@ local function CreateContainer(kind)
 
 	-- toolbar, from the right: bag bar, sort, (deposit), options; the search box takes the rest
 	local top = W.CONTENT_TOP
-	local bagToggle = ToolButton(frame, "Interface\\Icons\\INV_Misc_Bag_08", L.BAGS_TOGGLE, function()
+	local bagToggle = ToolButton(frame, "bags", L.BAGS_TOGGLE, function()
 		settings.showBagBar[kind] = not settings.showBagBar[kind]
 		frame:Layout()
 	end)
 	bagToggle:SetPoint("TOPRIGHT", -PADDING, top)
 
-	frame.Sort = ToolButton(frame, "Interface\\Icons\\INV_Pet_Broom", L.SORT, function() Bags:Sort(kind) end)
+	frame.Sort = ToolButton(frame, "sort", L.SORT, function() Bags:Sort(kind) end)
 	frame.Sort:SetPoint("RIGHT", bagToggle, "LEFT", -T.space.xs, 0)
 
 	if kind == "bank" then
-		frame.Deposit = ToolButton(frame, "Interface\\Icons\\INV_Misc_Herb_01", {L.DEPOSIT_REAGENTS, L.DEPOSIT_TIP},
+		frame.Deposit = ToolButton(frame, "deposit", {L.DEPOSIT_REAGENTS, L.DEPOSIT_TIP},
 			function() Bags:DepositReagents() end)
 		frame.Deposit:SetPoint("RIGHT", frame.Sort, "LEFT", -T.space.xs, 0)
 	end
 
-	local options = ToolButton(frame, "Interface\\Icons\\INV_Misc_Gear_01", L.OPEN_OPTIONS, function() ns:OpenOptions("bags") end)
+	local options = ToolButton(frame, "options", L.OPEN_OPTIONS, function() ns:OpenOptions("bags") end)
 	options:SetPoint("RIGHT", frame.Deposit or frame.Sort, "LEFT", -T.space.xs, 0)
 
 	-- search: typing filters both windows; Escape clears it (and leaves the box)
@@ -1045,7 +1065,7 @@ local function CreateContainer(kind)
 
 	if kind == "inventory" then
 		-- sell junk: only shown at a merchant when there is something to sell
-		local junk = ToolButton(footer, "Interface\\Icons\\INV_Misc_Coin_02", nil, function() ns.Merchant:SellJunk() end, 22)
+		local junk = ToolButton(footer, "junk", nil, function() ns.Merchant:SellJunk() end, 22)
 		junk:SetPoint("LEFT", frame.Free, "RIGHT", T.space.sm, 0)
 		-- (hooked: the button's own hover look runs on these too)
 		junk:HookScript("OnEnter", JunkOnEnter)

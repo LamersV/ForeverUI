@@ -32,6 +32,10 @@ local BUTTON = 26 -- the rail's buttons (room for the art icons; easy to hit ove
 local ICON = 20 -- art inside them
 local GLYPH = 14 -- the theme's + and -
 local GAP = T.space.xs -- between the rail's buttons
+local MARGIN = T.space.sm -- from the map view's top right corner
+
+-- (read by Blizzard/WorldMap.lua: the game's filter and the quest log toggle sit on this column)
+MapZoom.BUTTON, MapZoom.MARGIN = BUTTON, MARGIN
 
 local map, sc
 local openMap = false
@@ -167,7 +171,7 @@ end
 local function CreateButtons()
 	local holder = CreateFrame("Frame", nil, map)
 	holder:SetSize(BUTTON, BUTTON)
-	holder:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -T.space.sm, -T.space.sm)
+	holder:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -MARGIN, -MARGIN)
 	holder:SetFrameLevel(math.min(sc:GetFrameLevel() + 9000, 9900)) -- over the map's icons
 	buttons = holder
 

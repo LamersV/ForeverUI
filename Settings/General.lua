@@ -59,10 +59,16 @@ S:AddPage({key = "general", title = L.PAGE_GENERAL, icon = F.media .. "Hub\\Medi
 	function(P)
 		P:Section(L.SEC_LAUNCHER)
 		P:Check{"launcher.hide", L.OPT_LAUNCHER, invert = true, tip = L.OPT_LAUNCHER_TIP,
-			apply = function(value) F.Launcher:SetShown(value) end}
-		P:Check{"unreadCounter", F.Groups.L.SET_UNREAD, domain = "groups",
+			apply = function(value) F.Launcher:SetShown("options", value) end}
+		local groups = P:Check{"minimap.hide", L.OPT_GROUPS_BUTTON, invert = true, tip = L.OPT_GROUPS_BUTTON_TIP,
+			domain = "groups", db = function() return F.Groups.db end, defaults = F.Groups.defaults.account,
+			apply = function(value) F.Launcher:SetShown("groups", value) end}
+		P:Check{"unreadCounter", F.Groups.L.SET_UNREAD, domain = "groups", parent = groups,
 			db = function() return F.Groups.db end, defaults = F.Groups.defaults.account,
 			apply = function() F.Launcher:Refresh() end}
+		P:Check{"minimap.hide", L.OPT_ERRORS_BUTTON, invert = true, tip = L.OPT_ERRORS_BUTTON_TIP,
+			domain = "hub", db = function() return F.Hub.db end, defaults = F.Hub.defaults,
+			apply = function(value) F.Launcher:SetShown("errors", value) end}
 		P:Note(L.LAUNCHER_HELP)
 
 		-- the HUD moves in the game's Edit Mode (Layout/EditMode.lua); the button is /foui hud

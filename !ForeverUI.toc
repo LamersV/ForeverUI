@@ -55,6 +55,16 @@ Blizzard\Tooltips.lua
 Blizzard\WorldMap.lua
 Blizzard\Menus.lua
 Blizzard\ActionBars.lua
+Blizzard\StatusBars.lua
+Blizzard\HudBars.lua
+# Unit frames: player, pet, target, target of target, focus, focus target
+UnitFrames\Core.lua
+UnitFrames\Layout.lua
+UnitFrames\Elements.lua
+UnitFrames\Auras.lua
+UnitFrames\CastBar.lua
+UnitFrames\Extras.lua
+UnitFrames\Settings.lua
 
 # Hub (was ForeverHub): bags, chat, errors, mover, glow and comforts
 Hub\Core.lua

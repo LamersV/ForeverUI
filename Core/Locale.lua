@@ -21,16 +21,19 @@ local L = {
 	CMD_UI = "Gallery of the interface widgets (design check)",
 
 	-- launcher (Launcher/Launcher.lua)
-	COMPARTMENT_HINT = "Click: group finder  ·  Right-click: menu  ·  Shift+click: options",
-	LAUNCHER_HINT = "Click: group finder\nRight-click: menu (every window and the options)\nShift+click: options\nDrag: move",
-	LAUNCHER_HIDDEN = "minimap button hidden. /foui minimap shows it again (or Options > General).",
+	COMPARTMENT_HINT = "Click: options  ·  Right-click: menu with every window",
+	LAUNCHER_HINT = "Click: options\nRight-click: menu with every window\nDrag: move",
+	GROUPS_BUTTON_HINT = "Click: open or close\nRight-click: options\nDrag: move",
+	ERRORS_BUTTON_HINT = "Click: error window\nRight-click: options\nDrag: move",
+	ERRORS_OFF = "The error catcher is off (Options > Windows).",
+	LAUNCHER_HIDDEN = "options button hidden. /foui minimap shows it again (or Options > General).",
 	MENU_GROUPS = "Group finder",
 	MENU_ERRORS = "Errors",
 	MENU_SETTINGS = "Options",
 	MENU_GLOW = "Object glow",
 	MENU_RESTOCK = "Restock list",
 	MENU_HIDE = "Hide this button",
-	CMD_MINIMAP = "Show or hide the minimap button",
+	CMD_MINIMAP = "Show or hide the minimap buttons",
 	BINDING_OPTIONS = "Open or close the options",
 
 	-- the game's look (Blizzard/)
@@ -89,10 +92,14 @@ local L = {
 	-- General page (Settings/General.lua)
 	PAGE_GENERAL = "General",
 	GENERAL_DESC = "Options take effect at once, unless they say otherwise. The box above searches every page.",
-	SEC_LAUNCHER = "Minimap button",
-	OPT_LAUNCHER = "Show the minimap button",
-	OPT_LAUNCHER_TIP = "One button for the whole addon, with the count of errors (red) and unread whispers (gold). The game's addon menu has the same entry.",
-	LAUNCHER_HELP = "Click: group finder  ·  right-click: a menu with every window and the options  ·  Shift+click: these options  ·  drag: move it around the minimap.",
+	SEC_LAUNCHER = "Minimap buttons",
+	OPT_LAUNCHER = "Options",
+	OPT_LAUNCHER_TIP = "Click: these options. Right-click: a menu with every window. The game's addon menu has the same entry.",
+	OPT_GROUPS_BUTTON = "Group finder",
+	OPT_GROUPS_BUTTON_TIP = "Click: the group finder window. Right-click: its options. The unread whispers show on it in gold.",
+	OPT_ERRORS_BUTTON = "Errors",
+	OPT_ERRORS_BUTTON_TIP = "Click: the error window. Right-click: its options. The errors of this session show on it in red.",
+	LAUNCHER_HELP = "Drag a button to move it around a round minimap. The Map part's square minimap keeps them in its corners: options at the top right with errors under it, group finder at the bottom left.",
 	SEC_PARTS = "Parts",
 	PARTS_NOTE = "Each part is turned on or off on its own page.",
 	SEC_COMMANDS = "Commands and keys",
@@ -199,16 +206,19 @@ if GetLocale() == "ptBR" then
 		CMD_MIGRATE = "O que foi trazido do ForeverHub, ForeverMap e ForeverGroups",
 		CMD_UI = "Galeria dos widgets da interface (conferir o visual)",
 
-		COMPARTMENT_HINT = "Clique: procurar grupo  ·  Clique direito: menu  ·  Shift+clique: opções",
-		LAUNCHER_HINT = "Clique: procurar grupo\nClique direito: menu (todas as janelas e as opções)\nShift+clique: opções\nArrastar: mover",
-		LAUNCHER_HIDDEN = "botão do minimapa escondido. /foui minimap mostra de novo (ou Opções > Geral).",
+		COMPARTMENT_HINT = "Clique: opções  ·  Clique direito: menu com todas as janelas",
+		LAUNCHER_HINT = "Clique: opções\nClique direito: menu com todas as janelas\nArrastar: mover",
+		GROUPS_BUTTON_HINT = "Clique: abre ou fecha\nClique direito: opções\nArrastar: mover",
+		ERRORS_BUTTON_HINT = "Clique: janela de erros\nClique direito: opções\nArrastar: mover",
+		ERRORS_OFF = "O registro de erros está desligado (Opções > Janelas).",
+		LAUNCHER_HIDDEN = "botão das opções escondido. /foui minimap mostra de novo (ou Opções > Geral).",
 		MENU_GROUPS = "Procurar grupo",
 		MENU_ERRORS = "Erros",
 		MENU_SETTINGS = "Opções",
 		MENU_GLOW = "Brilho dos objetos",
 		MENU_RESTOCK = "Lista de reabastecer",
 		MENU_HIDE = "Esconder este botão",
-		CMD_MINIMAP = "Mostra ou esconde o botão do minimapa",
+		CMD_MINIMAP = "Mostra ou esconde os botões do minimapa",
 		BINDING_OPTIONS = "Abrir ou fechar as opções",
 
 		PAGE_SKINS = "Visual do jogo",
@@ -262,10 +272,14 @@ if GetLocale() == "ptBR" then
 
 		PAGE_GENERAL = "Geral",
 		GENERAL_DESC = "As opções valem na hora, a não ser que digam o contrário. A caixa acima procura em todas as páginas.",
-		SEC_LAUNCHER = "Botão do minimapa",
-		OPT_LAUNCHER = "Mostrar o botão no minimapa",
-		OPT_LAUNCHER_TIP = "Um botão para o addon inteiro, com a contagem de erros (vermelho) e de sussurros não lidos (dourado). O menu de addons do jogo tem a mesma entrada.",
-		LAUNCHER_HELP = "Clique: procurar grupo  ·  clique direito: menu com todas as janelas e as opções  ·  Shift+clique: estas opções  ·  arrastar: move em volta do minimapa.",
+		SEC_LAUNCHER = "Botões do minimapa",
+		OPT_LAUNCHER = "Opções",
+		OPT_LAUNCHER_TIP = "Clique: estas opções. Clique direito: menu com todas as janelas. O menu de addons do jogo tem a mesma entrada.",
+		OPT_GROUPS_BUTTON = "Procurar grupo",
+		OPT_GROUPS_BUTTON_TIP = "Clique: a janela de procurar grupo. Clique direito: as opções dela. Os sussurros não lidos aparecem nele em dourado.",
+		OPT_ERRORS_BUTTON = "Erros",
+		OPT_ERRORS_BUTTON_TIP = "Clique: a janela de erros. Clique direito: as opções dela. Os erros desta sessão aparecem nele em vermelho.",
+		LAUNCHER_HELP = "Arraste um botão para movê-lo em volta do minimapa redondo. O minimapa quadrado da parte Mapa deixa os botões nos cantos: opções em cima à direita, com erros logo abaixo, e procurar grupo embaixo à esquerda.",
 		SEC_PARTS = "Partes",
 		PARTS_NOTE = "Cada parte liga ou desliga na própria página.",
 		SEC_COMMANDS = "Comandos e teclas",
@@ -359,3 +373,13 @@ if GetLocale() == "ptBR" then
 end
 
 F.L = L
+
+-- Strings a file keeps with itself (a module that has a page of its own): English, then the
+-- Portuguese that replaces it on a ptBR client. A key already in F.L is an error of ours.
+function F.AddStrings(english, portuguese)
+	local translated = GetLocale() == "ptBR" and portuguese or nil
+	for key, value in pairs(english) do
+		if L[key] ~= nil then geterrorhandler()("ForeverUI: string " .. key .. " defined twice") end
+		L[key] = translated and translated[key] or value
+	end
+end

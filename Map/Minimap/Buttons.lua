@@ -28,7 +28,8 @@ local BLIZZARD_NAMES = {
 	ExpansionLandingPageMinimapButton = true, GarrisonLandingPageMinimapButton = true,
 	AddonCompartmentFrame = true, MinimapBackdrop = true, MinimapCluster = true, HybridMinimap = true,
 	MinimapToggleButton = true, LFGMinimapFrame = true,
-	ForeverUIMinimapButton = true, -- ForeverUI's own launcher stays in sight (top right corner)
+	-- ForeverUI's own buttons stay in sight, in the corners (S.PlaceCorners)
+	ForeverUIMinimapButton = true, ForeverHubMinimapButton = true, ForeverGroupsMinimapButton = true,
 }
 
 local holder, handle -- holder: never shown; the addons' own minimap buttons wait there
@@ -246,9 +247,11 @@ local function CornerOffset(sx, sy)
 	return sx * distance, sy * distance
 end
 
--- Anchors frame's center at a corner, whatever its scale.
-local function ToCorner(frame, sx, sy)
+-- Anchors frame's center at a corner, whatever its scale; below: that many slots further
+-- in from the corner, down a top corner or up a bottom one.
+local function ToCorner(frame, sx, sy, below)
 	local x, y = CornerOffset(sx, sy)
+	y = y - sy * (below or 0) * (slotSize + 2)
 	local ratio = Minimap:GetEffectiveScale() / frame:GetEffectiveScale()
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", Minimap, "CENTER", x * ratio, y * ratio)
@@ -256,7 +259,7 @@ end
 
 local slots = {}
 
-local function Slot(key, sx, sy)
+local function Slot(key, sx, sy, below)
 	local slot = slots[key]
 	if not slot then
 		slot = CreateFrame("Frame", nil, Minimap)
@@ -268,7 +271,7 @@ local function Slot(key, sx, sy)
 		if ns.db.miniClutter then S.AddHover(slot) end
 	end
 	slot:SetSize(slotSize, slotSize)
-	ToCorner(slot, sx, sy)
+	ToCorner(slot, sx, sy, below)
 	return slot
 end
 
@@ -385,13 +388,27 @@ function S.PlaceCorners()
 		indicator:SetPoint("TOPLEFT", Minimap, "TOPLEFT", EDGE * ratio, -(EDGE + below) * ratio)
 		indicator:SetFrameLevel(Minimap:GetFrameLevel() + 7)
 	end
-	-- ForeverUI's launcher (Launcher/Launcher.lua) in the top right corner
+	-- ForeverUI's buttons (Launcher/Launcher.lua): the options in the top right corner with
+	-- the errors under them (or in the corner, the options button hidden), the group finder in
+	-- the bottom left corner. paintedIcon: the addon's own painted art (thin margin of its
+	-- own), not a game icon to crop.
 	local launcher = _G.ForeverUIMinimapButton
 	if launcher then
 		local slot = Slot("launcher", 1, 1)
 		S.Adopt(launcher, slot, 1, true)
-		-- paintedIcon: the addon's own painted art (thin margin of its own), not a game icon to crop
 		SquareButton(launcher, slot, not launcher.paintedIcon)
+	end
+	local errors = _G.ForeverHubMinimapButton
+	if errors then
+		local slot = Slot("errors", 1, 1, (launcher and launcher:IsShown()) and 1 or 0)
+		S.Adopt(errors, slot, 1, true)
+		SquareButton(errors, slot, not errors.paintedIcon)
+	end
+	local groups = _G.ForeverGroupsMinimapButton
+	if groups then
+		local slot = Slot("groups", -1, -1)
+		S.Adopt(groups, slot, 1, true)
+		SquareButton(groups, slot, not groups.paintedIcon)
 	end
 	if handle then
 		handle:SetSize(slotSize, slotSize)

@@ -9,6 +9,7 @@
 		F.Skins:On(key)         true when that skin is turned on
 		F.Skins:Register(key, module)   module.Apply(db) runs at login when the skin is on;
 		                        module.Refresh(db), if any, after a "live" option changes
+		                        (only once Apply has run: a skin turned off is not refreshed)
 
 	Rules every skin follows (the game's frames are used in combat and by its own code):
 		- only looks: textures, colours, fonts; never SetScript, never fields or tables of
@@ -21,7 +22,17 @@ local _, F = ...
 local S = F.Settings
 local L = F.L
 
-local Skins = {modules = {}}
+F.AddStrings({
+	SEC_SKIN_HUD = "Action bars and HUD",
+	OPT_SKIN_BUTTON_ALPHA = "Opacity of the buttons' background",
+	OPT_SKIN_BUTTON_ALPHA_TIP = "The dark box behind the action buttons, the bags and the menu buttons. Lower lets the game show through empty slots.",
+}, {
+	SEC_SKIN_HUD = "Barras de ação e HUD",
+	OPT_SKIN_BUTTON_ALPHA = "Opacidade do fundo dos botões",
+	OPT_SKIN_BUTTON_ALPHA_TIP = "A caixa escura atrás dos botões de ação, das bolsas e dos botões de menu. Mais baixo deixa o jogo aparecer nos espaços vazios.",
+})
+
+local Skins = {modules = {}, applied = {}}
 F.Skins = Skins
 
 Skins.defaults = {
@@ -31,6 +42,11 @@ Skins.defaults = {
 	worldmap = true, -- the world map's frame in our window look
 	menus = true, -- the game's menus (dropdowns, right-click menus) in our look
 	actionbars = true, -- the action buttons' frame, icon crop and texts in our look
+	buttonAlpha = 0.4, -- opacity of the dark box behind the action, bag and menu buttons (live)
+	statusbars = true, -- the experience / reputation bars in our look (Blizzard/StatusBars.lua)
+	statusbarTicks = true, -- faint segment marks on those bars (live)
+	bagbar = true, -- the bag buttons next to the micro menu in our look (Blizzard/HudBars.lua)
+	micromenu = true, -- the micro menu buttons in our look (Blizzard/HudBars.lua)
 }
 
 function Skins:DB()
@@ -48,7 +64,7 @@ end
 
 function Skins:Refresh(key)
 	local module = self.modules[key]
-	if module and module.Refresh then F.Call(module.Refresh, module, self:DB()) end
+	if module and module.Refresh and self.applied[key] then F.Call(module.Refresh, module, self:DB()) end
 end
 
 -- At login, after every part (the Blizzard/ files load before Hub, Map and Groups, but the
@@ -56,12 +72,25 @@ end
 F:RegisterEventOnce("PLAYER_LOGIN", function()
 	local db = Skins:DB()
 	for key, module in pairs(Skins.modules) do
-		if db[key] and module.Apply then F.Call(module.Apply, module, db) end
+		if db[key] and module.Apply then
+			Skins.applied[key] = true
+			F.Call(module.Apply, module, db)
+		end
 	end
 end)
 
 
 --[[ Options: Interface > The game's look ]]--
+
+-- The buttons' opacity acts only on a skin dressed since login and still on.
+local BUTTON_SKINS = {"actionbars", "bagbar", "micromenu"}
+local function ButtonAlphaOff()
+	local db = Skins:DB()
+	for _, key in ipairs(BUTTON_SKINS) do
+		if Skins.applied[key] and db[key] then return false end
+	end
+	return true
+end
 
 S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Misc_Gem_Variety_02", group = "interface",
 	order = 65, domain = "core", desc = L.SKINS_DESC,
@@ -77,7 +106,28 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		P:Section(L.SEC_SKIN_WINDOWS)
 		P:Check{"worldmap", L.OPT_SKIN_WORLDMAP, tip = L.OPT_SKIN_WORLDMAP_TIP, reload = true}
 		P:Check{"menus", L.OPT_SKIN_MENUS, tip = L.OPT_SKIN_MENUS_TIP, reload = true}
+
+		P:Section(L.SEC_SKIN_HUD)
 		P:Check{"actionbars", L.OPT_SKIN_ACTIONBARS, tip = L.OPT_SKIN_ACTIONBARS_TIP, reload = true}
+		-- (each file brings its own strings: a row only when its file is loaded)
+		if Skins.modules.statusbars then
+			local statusbars = P:Check{"statusbars", L.OPT_SKIN_STATUSBARS, tip = L.OPT_SKIN_STATUSBARS_TIP, reload = true}
+			P:Check{"statusbarTicks", L.OPT_SKIN_STATUSBAR_TICKS, parent = statusbars,
+				disabled = function() return not Skins.applied.statusbars end, -- (live once dressed)
+				apply = function() Skins:Refresh("statusbars") end}
+		end
+		if Skins.modules.bagbar then
+			P:Check{"bagbar", L.OPT_SKIN_BAGBAR, tip = L.OPT_SKIN_BAGBAR_TIP, reload = true}
+		end
+		if Skins.modules.micromenu then
+			P:Check{"micromenu", L.OPT_SKIN_MICROMENU, tip = L.OPT_SKIN_MICROMENU_TIP, reload = true}
+		end
+		P:Slider{"buttonAlpha", L.OPT_SKIN_BUTTON_ALPHA, 0.1, 1, 0.05, percent = true, live = true,
+			tip = L.OPT_SKIN_BUTTON_ALPHA_TIP, disabled = ButtonAlphaOff, apply = function()
+				Skins:Refresh("actionbars")
+				Skins:Refresh("bagbar")
+				Skins:Refresh("micromenu")
+			end}
 
 		P:Section(L.SEC_SKIN_ELSEWHERE)
 		P:Note(L.SKINS_ELSEWHERE)

@@ -1,10 +1,12 @@
 --[[
 	Chat bar: a button for each place to talk (say, yell, party, instance, raid, guild,
 	whispers and each joined channel, like General or Trade), on the line of the chat tabs,
-	at its right end: one strip in the design system's look (the rounded dark box with the
-	thin golden rim, the same as the chat's tab strip: ChatSkin.Style), the places as ghost
-	buttons (a soft fill under the mouse and while pressed), all of the same width, each with
-	the channel's short name in its color. A click opens a chat tab with only that channel
+	at its right end: one strip of the chat's family of boxes (ChatSkin.Style: the same fill,
+	rim, stroke and corner radius as the tab strip, the chat window and the input box; the
+	soft gold rim at rest, the window gold while the mouse is over the chat), 20 px tall like
+	the tab strip, centered on the tabs' text, its right end on the chat window box's right
+	edge. The places are ghost buttons (a soft fill under the mouse and while pressed), all of
+	the same width, each with the channel's short name in its color. A click opens a chat tab with only that channel
 	(ChatTabs.lua). It does not open the chat box in that channel: see the note above Color.
 	Buttons only show where they can be used (party when in a group...).
 --]]
@@ -215,9 +217,10 @@ function ChatBar:Create()
 	if not dock then return end
 	bar = CreateFrame("Frame", "ForeverHubChatBar", dock)
 	bar:SetSize(10, HEIGHT)
-	-- the chat's strip look (ChatSkin.lua loads after this file, before login)
+	-- the chat's family look, lit with the dock (ChatSkin.lua loads after this file, before
+	-- login)
 	if ns.ChatSkin and ns.ChatSkin.Style then
-		ns.ChatSkin.Style(bar)
+		ns.ChatSkin.Style(bar, nil, ChatFrame1)
 	else
 		Skin.Box(bar, "card")
 	end

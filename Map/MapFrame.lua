@@ -87,15 +87,39 @@ local function ApplyPlacement()
 	end
 end
 
+-- The drag strip's left end: the window's edge on our window skin (Blizzard/WorldMap.lua, once
+-- it really dressed the frame: no portrait), else after the game's portrait; and after the
+-- game's help button ("?") while it shows (its click area must stay its own).
+local function HandleLeft()
+	local skin = F.Skins and F.Skins.modules and F.Skins.modules.worldmap
+	local left = (skin and skin.dressed) and 4 or 60
+	local border = WorldMapFrame.BorderFrame
+	local tutorial = border and border.Tutorial
+	if tutorial and tutorial:IsShown() then
+		local right, mapLeft = F.Readable(tutorial:GetRight()), F.Readable(WorldMapFrame:GetLeft())
+		if type(right) == "number" and type(mapLeft) == "number" then
+			left = math.max(left, math.ceil(right - mapLeft) + 2)
+		end
+	end
+	return left
+end
+
+local function PlaceHandle()
+	if handle then
+		handle:SetPoint("TOPLEFT", WorldMapFrame, "TOPLEFT", HandleLeft(), 0)
+	end
+end
+
 local function SetupMove()
 	WorldMapFrame:SetMovable(true)
 	WorldMapFrame:SetClampedToScreen(true)
 
-	-- a strip over the title (buttons on the right left uncovered)
+	-- a strip over the title bar (its 25 px; the close and maximize buttons, the right 57 px,
+	-- left uncovered; its left end: HandleLeft, again on each opening and size mode change)
 	handle = CreateFrame("Frame", nil, WorldMapFrame.BorderFrame or WorldMapFrame)
-	handle:SetPoint("TOPLEFT", WorldMapFrame, "TOPLEFT", 60, 0)
-	handle:SetPoint("TOPRIGHT", WorldMapFrame, "TOPRIGHT", -90, 0)
-	handle:SetHeight(22)
+	handle:SetPoint("TOPLEFT", WorldMapFrame, "TOPLEFT", HandleLeft(), 0)
+	handle:SetPoint("TOPRIGHT", WorldMapFrame, "TOPRIGHT", -60, 0)
+	handle:SetHeight(24)
 	handle:SetFrameLevel((WorldMapFrame.BorderFrame or WorldMapFrame):GetFrameLevel() + 10)
 	handle:EnableMouse(true)
 	handle:RegisterForDrag("LeftButton")
@@ -126,6 +150,16 @@ local function SetupMove()
 	WorldMapFrame:HookScript("OnShow", ApplyPlacement)
 	if WorldMapFrame.SynchronizeDisplayState then
 		hooksecurefunc(WorldMapFrame, "SynchronizeDisplayState", ApplyPlacement)
+	end
+	-- the strip's left end follows the skin and the help button
+	WorldMapFrame:HookScript("OnShow", PlaceHandle)
+	if WorldMapFrame.SynchronizeDisplayState then
+		hooksecurefunc(WorldMapFrame, "SynchronizeDisplayState", PlaceHandle)
+	end
+	local tutorial = WorldMapFrame.BorderFrame and WorldMapFrame.BorderFrame.Tutorial
+	if tutorial and tutorial.HookScript then
+		tutorial:HookScript("OnShow", PlaceHandle)
+		tutorial:HookScript("OnHide", PlaceHandle)
 	end
 end
 

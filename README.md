@@ -27,7 +27,8 @@ O código antigo dos três está no histórico do git deste repositório e na pa
 | `Widgets/` | A biblioteca de controles (janela, botões, caixas, controle deslizante, campos, menus, cor, abas, listas, diálogo) e a galeria `/foui ui` |
 | `Settings/` | A janela de opções: o registro declarativo das opções, a janela, a página Geral, os perfis e a página em Opções > AddOns |
 | `Launcher/` | O botão do minimapa, a entrada no menu de addons e a tecla das opções |
-| `Blizzard/` | A interface do próprio jogo no visual do ForeverUI: dicas, moldura do mapa-múndi, menus, botões de ação |
+| `Blizzard/` | A interface do próprio jogo no visual do ForeverUI: dicas, moldura do mapa-múndi, menus, botões de ação, barras de XP e reputação, bolsas e micromenu |
+| `UnitFrames/` | Quadros de unidade próprios: personagem, ajudante, alvo, alvo do alvo, foco e alvo do foco |
 | `Layout/` | A HUD no Modo de Edição do jogo (`/foui hud`) |
 | `Hub/` | O que era o ForeverHub: bolsas, chat, erros, mover, brilho, dicas, profissões, comodidades |
 | `Map/` | O que era o ForeverMap: mapa-múndi, minimapa, pinos, destinos, raros |

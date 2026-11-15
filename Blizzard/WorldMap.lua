@@ -1,47 +1,145 @@
 --[[
-	ForeverUI - WorldMap: the world map's frame in our window look (see Blizzard/Core.lua for the rules)
+	ForeverUI - WorldMap: the world map window in our window look (see Blizzard/Core.lua for the rules)
 
-	  * the game's border art (BorderFrame and its NineSlice, the portrait, the rock
-	    background BorderFrame.Bg that the game moves onto the map frame, the classic
-	    MiniBorderFrame when there is one) goes to alpha 0: its textures stay where they are,
-	    shown, anchored and laid out by the game, only invisible
-	  * our window body on two frames of our own: behind the map (WorldMapFrame's level) the
-	    shadow and the dark gradient; over its edges (the level of the game's border, whose art
-	    the map was made to sit under) the thin gold rim and the soft line under the title bar
-	  * the title: the existing FontString in our title font and colour (its text, place and
-	    justification stay the game's)
-	  * close and maximize/minimize buttons: only their textures' colour (grey, then gold)
+	One window: dark body, thin gold rim, soft gold lines, the theme's fonts and boxes, and one
+	row of controls under the title (breadcrumb, the game's filter, the quest log's search,
+	count and settings) on a single baseline, in the sizes of Widgets/ and Map/MapZoom.lua.
 
-	Our frames are anchored to the map's (SetAllPoints) and take no mouse, so they follow every
-	move, resize, scale and full screen of the game, of Map/MapFrame.lua and Map/MapZoom.lua and
-	of the Hub's mover, and every click goes through them. The game re-lays its border when the
-	size mode changes (SetBorder / NineSliceUtil can set the pieces again): the alpha and the
-	colours are put back after SynchronizeDisplayState, SetBorder and OnShow. Nothing of the
-	game's is hidden, moved, scripted or written: only SetAlpha / SetVertexColor / SetDesaturated
-	on its textures and SetFont / SetTextColor / SetShadow* on its title. The quest log beside the
-	map (QuestMapFrame) and the breadcrumb bar keep the game's art.
+	What this client's code does (Blizzard_WorldMap, Blizzard_FrameXML/Mainline/NavigationBar,
+	Blizzard_UIPanels_Game/Mainline/QuestMapFrame + Camelot overrides, build 1.60.1.70938),
+	in pixels from the window's top left:
+	  * title bar 0..25: the close button (28 x 28 at TOPRIGHT 0, +3, Camelot) and the
+	    maximize/minimize frame (28 x 28 left of it) end at 25; QuestMapFrame starts at 25
+	    (AttachQuestLog: TOPRIGHT -3, -25); the title text is the game's TitleContainer
+	  * the map's view (ScrollContainer) starts at 67 (TITLE_CANVAS_SPACER_FRAME_HEIGHT), its
+	    left edge at 2 (TitleCanvasSpacerFrame TOPLEFT 2, 0), its right edge 3 (or 3 + 333 with
+	    the quest log) from the window's right
+	  * the breadcrumb (map.NavBar, NavBarTemplate): TOPLEFT at the spacer +64,-25 windowed and
+	    +8,-25 maximized (WorldMapMixin:Minimize / :Maximize, the only places that move it; both
+	    call SynchronizeDisplayState right after), BOTTOMRIGHT at the spacer's -50, +9 (so its
+	    bottom is at 58). Buttons (NavButtonTemplate, 30 high, centred on the bar) laid out by
+	    NavBar_CheckLength (global, after every add, reset and click); the home button's width
+	    is fixed by its OnLoad from the text "HOME" and never redone, so a longer WORLD
+	    ("Mundo") was cut ("Mun...")
+	  * the game's filter dropdown (Camelot WorldMapTrackingOptionsButtonTemplate, 32 x 32,
+	    its red reset badge on its top right): LEFT at the breadcrumb's RIGHT +10, -2
+	    (Camelot AdjustOverlayFrames)
+	  * quest log (QuestMapFrame, 330 wide): the list (QuestScrollFrame) starts at 54; its
+	    search box (20 high, width set to 200 on every update by QuestLogQuests_ShowQuestCount)
+	    BOTTOMLEFT at the list's TOPLEFT +6,+7 (XML only; the gamepad setup alone moves it),
+	    the count (QuestLogCount, 100 x 20) right of it, the settings cog (15 x 16) TOPRIGHT at
+	    the list's TOPRIGHT +19,+25 (XML only): the row sat at 27..47, 2 px under the title
+	  * quest headers: QuestLogHeaderTemplate (ListHeaderVisualTemplate) from
+	    QuestScrollFrame.headerFramePool, set up in QuestLogQuests_Update; the title colour is
+	    set by ListHeaderMixin on enter/leave; the +/- is CollapseButton.Icon (atlas per state)
+	  * quest log toggle (map.SidePanelToggle, 32 x 32 at the view's BOTTOMRIGHT -2, +1)
+
+	What is drawn (textures and frames of ours; every game texture named here goes to alpha 0,
+	or vertex alpha 0 where the game animates its alpha, and keeps its place):
+	  * body: shadow, dark gradient behind the map, the gold rim over its edges, a soft line
+	    under the title bar (at 25) and one between the map and the quest log
+	  * title: the game's FontString in our title font and colour
+	  * close, maximize, minimize: Widgets/Window.lua's close button (ghost box 22, icon 14,
+	    5 from the right edge; maximize/restore glyphs drawn with 1-pixel lines), on the
+	    game's buttons (their click areas stay the game's 28 x 28)
+	  * breadcrumb: each crumb a theme box (22 high), gold text, chevrons between crumbs, the
+	    zone menu arrow as our chevron behind a soft divider; the current map in the
+	    "selected" look (cyan tint, white text); hover and press states; the home crumb wide
+	    enough for its text
+	  * the game's filter: a rail-wide box (Map/MapZoom.lua's size) on the rail's column and
+	    on the row's baseline, our chevron; its reset badge a small cyan dot with an x
+	  * quest log: search box in our control box (focus in the accent), our magnifier and
+	    fonts; the count as plain text in our small font; the cog as a ghost icon button; the
+	    list's painted background and frame go; headers as calm cards (gold title in our
+	    heading font, our + and -), brighter under the mouse
+	  * quest log toggle: a rail button (same size and margin as the rail), chevron
+	    pointing where the log goes, a tooltip
+
+	Moved (all non-protected children of WorldMapFrame / QuestMapFrame, nothing in them is
+	protected or anchored by protected frames; checked again before each move in combat):
+	  * the breadcrumb's TOPLEFT to the map's left edge (x 0 of the spacer, y -22 so that its
+	    centre, with the game's own bottom at 58, is the row's centre 40). Done after every
+	    SynchronizeDisplayState (the game re-sets that point in Minimize / Maximize just before
+	    calling it), on every opening and at setup. Only that point: its BOTTOMRIGHT, size
+	    rules and buttons stay the game's (NavBar_CheckLength reads the new width at its next
+	    layout). In gamepad mode x is 24: the game's previous-area icon (22 px) sits right of
+	    the first crumb's left edge (UpdateNavBarGamepadIconAnchors) and must stay inside
+	  * the home crumb's width, once, when its text does not fit (the game never sets it
+	    again; NavBar_CheckLength reads widths, it does not set this one)
+	  * the search box and the cog 3 px down (same points, same parents, other offsets), once
+	    at setup, only while they still have the XML's single point (not in gamepad mode)
+	  * the help button (BorderFrame.Tutorial, "?", TOPLEFT 43, +19): shown in the windowed
+	    mode unless a game rule turns it off, and by UninitializeGamepad without that check.
+	    While shown its top goes up so its bottom stays in the title bar (it would sit over
+	    the moved home crumb and take its clicks); same point, other y. On its OnShow and
+	    after SynchronizeDisplayState
+	Our boxes stay inside the game's click areas: the filter's on the rail's column while its
+	right edge meets the button's (centred on the button in gamepad mode, where the game moves
+	it 9 right), the toggle's clamped into its 32 px.
+	Hooks: hooksecurefunc on the map's SynchronizeDisplayState and the border's SetBorder
+	(the documented secure way: it replaces those methods on the game's frames with secure
+	wrappers, the game's code running first and untainted), on the globals
+	NavBar_CheckLength and QuestLogQuests_Update; HookScript (OnShow, OnEnter/OnLeave, mouse
+	down/up, edit focus) on the map, the help button and the dressed buttons. Beyond those
+	wrappers nothing is written on the game's frames: our state lives in our own weak table
+	(parts); no SetScript. Fonts: SetFont/SetFontObject on the game's font strings,
+	Set*FontObject on the quest headers (looks only).
+	Setup: the hooks go in first; each part is its own step, safe to run again; only a setup
+	that ran whole sets WorldMap.dressed (read by Map/MapFrame.lua), else the next opening
+	tries again (three times at most).
 --]]
 
 local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
+local L = F.L
+
+F.AddStrings({
+	WM_QUESTLOG_SHOW = "Show the quest log",
+	WM_QUESTLOG_HIDE = "Hide the quest log",
+}, {
+	WM_QUESTLOG_SHOW = "Mostrar o registro de missões",
+	WM_QUESTLOG_HIDE = "Esconder o registro de missões",
+})
 
 local WorldMap = {}
 
--- the buttons' red art turned grey before the gold tint (a texture look, like the colour);
--- false: the gold tint alone over the red art
-local DESATURATE = true
-local LINE_MIN, LINE_MAX = 12, 80 -- a title bar height outside this is a wrong reading
+-- The window's geometry on this client (see the header), from its top.
+local TITLE_H = 25 -- the title bar: where the game's content starts
+local CANVAS_TOP = 67 -- the map's view
+local NAV_BOTTOM = CANVAS_TOP - 9 -- the breadcrumb's bottom (the game's)
+local LIST_TOP = TITLE_H + 29 -- the quest list
+local ROW_Y = -40 -- centre of the row under the title: midway between the title line and the list
+local ROW_H = 22 -- its boxes
+local NAV_TOP = 2 * ROW_Y + NAV_BOTTOM -- the breadcrumb's top, its centre on the row (-22)
+local SEARCH_Y = ROW_Y - 10 + LIST_TOP -- the search box's bottom offset (20 high, centred: 4)
+local COG_X = 17 -- the cog's right offset: its centre under the close button's icon
+local COG_Y = ROW_Y + 8 + LIST_TOP -- its top offset (16 high, centred: 22)
+-- the game's filter button: centre 24 left of the view's right edge (-50 + 10 + 32 / 2) and 2
+-- under the breadcrumb's centre
+local FILTER_X, FILTER_DROP = 24, 2
+-- the quest log toggle: centre 18 left of and 17 above the view's bottom right corner, 32 px
+local TOGGLE_X, TOGGLE_Y, TOGGLE_SIZE = 18, 17, 32
+-- the breadcrumb's left offset in gamepad mode (room for the game's 22 px previous-area icon)
+local NAV_GAMEPAD_X = 24
+-- the help button's top offset (XML: TOPLEFT 43, 19 of the border)
+local TUTORIAL_Y = 19
+-- the title buttons: Widgets/Window.lua's close button
+local TITLE_BUTTON, TITLE_ICON, TITLE_RIGHT = 22, 14, 5
+
+-- The window glyphs, 1-pixel segments {x, y, width, height} from the bottom left of 12 x 12.
+local MAXIMIZE = {{0, 0, 12, 1}, {0, 11, 12, 1}, {0, 10, 12, 1}, {0, 0, 1, 12}, {11, 0, 1, 12}}
+local RESTORE = {
+	{0, 0, 9, 1}, {0, 8, 9, 1}, {0, 0, 1, 9}, {8, 0, 1, 9}, -- the front window
+	{3, 11, 9, 1}, {11, 3, 1, 9}, {3, 9, 1, 2}, {9, 3, 2, 1}, -- the one behind it
+}
+
+-- The quest headers: calm cards, brighter under the mouse.
+local HEADER = {normal = {"surface", "edge"}, hover = {"raised", "rimSoft"}}
 
 local map, border -- the game's
-local back, front, line -- ours
-local lineOffset
-
--- A number that can be read (not secret), else nil.
-local function Number(value)
-	value = F.Readable(value)
-	if type(value) == "number" then return value end
-end
+local back, front -- ours
+local parts = setmetatable({}, {__mode = "k"}) -- a game frame -> what we drew on it, its mouse state
 
 local function IsFrame(value)
 	return type(value) == "table" and type(value.GetObjectType) == "function"
@@ -58,9 +156,131 @@ local function FadeArt(frame, keep)
 	end
 end
 
-local function FadeTexture(texture)
-	if IsFrame(texture) and texture:IsObjectType("Texture") then texture:SetAlpha(0) end
+-- vertex: also its vertex alpha (for a texture whose alpha the game sets on hover)
+local function Fade(texture, vertex)
+	if IsFrame(texture) and texture:IsObjectType("Texture") then
+		texture:SetAlpha(0)
+		if vertex then texture:SetVertexColor(1, 1, 1, 0) end
+	end
 end
+
+-- A game frame we may move now: not protected while in combat.
+local function CanMove(frame)
+	return IsFrame(frame) and not (InCombatLockdown() and frame:IsProtected())
+end
+
+local function Gamepad()
+	local input = _G.InputUtil
+	return input and input.IsGamepadUIEnabled and input.IsGamepadUIEnabled() and true or false
+end
+
+-- The rail's button size and margin (Map/MapZoom.lua), so what sits on its column lines up.
+local function Rail()
+	local zoom = F.Map and F.Map.MapZoom
+	return (zoom and zoom.BUTTON) or 26, (zoom and zoom.MARGIN) or T.space.sm
+end
+
+
+--[[ Drawing on the game's frames (textures only, nothing written on the frame) ]]--
+
+local function Sliced(frame, file, layer, sublevel)
+	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
+	texture:SetTexture(T.Texture(file))
+	local margin = T.slice.box
+	if texture.SetTextureSliceMargins then
+		texture:SetTextureSliceMargins(margin, margin, margin, margin)
+		if Enum.UITextureSliceMode then
+			texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+		end
+	elseif file == "fill" then
+		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
+	end
+	return texture
+end
+
+-- Our box (rounded fill and rim, Theme/Skin.lua's art) on frame; the caller places box.fill.
+local function Box(frame)
+	local box = {fill = Sliced(frame, "fill", "BACKGROUND", 6), rim = Sliced(frame, "rim", "BORDER", 6)}
+	box.rim:SetAllPoints(box.fill)
+	return box
+end
+
+-- A box painted with a state of a style (Skin.styles or a table of the same shape).
+local function Paint(box, style, state)
+	local colors = style[state] or style.normal
+	box.fill:SetVertexColor(T.RGBA(colors[1]))
+	box.rim:SetVertexColor(T.RGBA(colors[2]))
+end
+
+local function Glyph(frame, file, size, layer)
+	local icon = frame:CreateTexture(nil, layer or "OVERLAY")
+	icon:SetTexture(T.Texture(file))
+	icon:SetSize(size, size)
+	return icon
+end
+
+-- the chevron art points down: turned to point left or right (texture corners UL, LL, UR, LR)
+local function PointChevron(icon, direction)
+	if direction == "right" then
+		icon:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+	elseif direction == "left" then
+		icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+	end
+end
+
+-- Mouse state of a dressed frame, kept in parts; each part has its own paint(frame, part).
+local function OnEnter(self)
+	local part = parts[self]
+	if not part then return end
+	part.hover = true
+	F.Call(part.paint, self, part)
+	if part.tip then
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:SetText(part.tip, 1, 1, 1)
+		GameTooltip:Show()
+	end
+end
+
+local function OnLeave(self)
+	local part = parts[self]
+	if not part then return end
+	part.hover, part.pressed = false, false
+	F.Call(part.paint, self, part)
+	if part.tip then GameTooltip:Hide() end
+end
+
+local function OnMouseDown(self, button)
+	local part = parts[self]
+	if part and button == "LeftButton" then
+		part.pressed = true
+		F.Call(part.paint, self, part)
+	end
+end
+
+local function OnMouseUp(self)
+	local part = parts[self]
+	if part then
+		part.pressed = false
+		F.Call(part.paint, self, part)
+	end
+end
+
+-- press: also the pressed state (only on buttons that already have mouse down/up scripts)
+local function Track(frame, press)
+	frame:HookScript("OnEnter", OnEnter)
+	frame:HookScript("OnLeave", OnLeave)
+	if press then
+		frame:HookScript("OnMouseDown", OnMouseDown)
+		frame:HookScript("OnMouseUp", OnMouseUp)
+	end
+end
+
+local function ButtonState(part)
+	return (part.pressed and "pressed") or (part.hover and "hover") or "normal"
+end
+
+
+--[[ Body and title ]]--
 
 local function FadeBorder()
 	-- the border's own art (InsetBorderTop, TopTileStreaks), not its Underlay: a dimming layer
@@ -70,34 +290,8 @@ local function FadeBorder()
 	FadeArt(border.PortraitContainer) -- (our windows have no portrait; its ring is the NineSlice's)
 	-- the rock background: WorldMapMixin:SetupTitle moves it to the map frame itself
 	-- (BorderFrame.Bg:SetParent(self)), where it would cover our gradient at the map's level
-	FadeTexture(border.Bg)
+	Fade(border.Bg)
 	FadeArt(map.MiniBorderFrame) -- (the classic map's windowed border, when the client has one)
-end
-
--- A button's art in our colours (the highlight stays the game's light).
-local function TintButton(button)
-	if not (IsFrame(button) and button.GetNormalTexture) then return end
-	local textures = {
-		{button:GetNormalTexture(), "rim"},
-		{button.GetPushedTexture and button:GetPushedTexture(), "gold"},
-		{button.GetDisabledTexture and button:GetDisabledTexture(), "textDisabled"},
-	}
-	for _, entry in ipairs(textures) do
-		local texture, color = entry[1], entry[2]
-		if texture then
-			if DESATURATE and texture.SetDesaturated then texture:SetDesaturated(true) end
-			texture:SetVertexColor(T.RGBA(color, 1))
-		end
-	end
-end
-
-local function TintButtons()
-	TintButton(border.CloseButton or _G.WorldMapFrameCloseButton)
-	local sizer = border.MaximizeMinimizeFrame
-	if type(sizer) == "table" then
-		TintButton(sizer.MaximizeButton)
-		TintButton(sizer.MinimizeButton)
-	end
 end
 
 local function FindTitle()
@@ -116,97 +310,529 @@ local function StyleTitle()
 	text:SetShadowOffset(1, -1)
 end
 
--- The title bar's height: from the window's top to the top of the highest content under it
--- (the breadcrumb bar or the map's view), read, never set. nil when it cannot be read.
-local function TitleHeight()
-	local top = Number(map:GetTop())
-	if not top then return end
-	local highest
-	for _, key in ipairs({"NavBar", "ScrollContainer"}) do
-		local child = map[key]
-		if IsFrame(child) and child.GetTop and child:IsShown() then
-			local childTop = Number(child:GetTop())
-			if childTop and (not highest or childTop > highest) then highest = childTop end
+local function CreateSkin()
+	if front then return end -- (kept only once whole: a half-made skin is made again)
+	-- behind everything of the map: shadow and the dark gradient (the rim goes to the front)
+	local behind = CreateFrame("Frame", nil, map)
+	behind:SetAllPoints(map)
+	behind:SetFrameLevel(map:GetFrameLevel())
+	Skin.Window(behind)
+
+	-- over the map's edges, where the game's border art was (strata and level of its border)
+	local over = CreateFrame("Frame", nil, border)
+	over:SetAllPoints(map)
+	local level = border:GetFrameLevel() + 1
+	if IsFrame(border.NineSlice) then level = math.max(level, border.NineSlice:GetFrameLevel()) end
+	over:SetFrameLevel(level)
+	behind.fuiRim:SetParent(over) -- (our own texture; its anchors still cover the map)
+
+	-- the title bar's bottom, where the content starts (the same in both size modes)
+	local line = Skin.Line(over, "rimSoft", false, "BORDER")
+	line:SetPoint("TOPLEFT", over, "TOPLEFT", T.space.sm, -TITLE_H)
+	line:SetPoint("TOPRIGHT", over, "TOPRIGHT", -T.space.sm, -TITLE_H)
+	back, front = behind, over
+end
+
+-- Close, maximize and minimize: Widgets/Window.lua's close button on the game's buttons.
+local function PaintTitleButton(button, part)
+	local disabled = not button:IsEnabled()
+	Paint(part.box, Skin.styles.ghost, disabled and "disabled" or (part.hover and "hover" or "normal"))
+	local color = disabled and "textDisabled" or (part.hover and "text" or "textMuted")
+	for _, icon in ipairs(part.icons) do
+		icon:SetVertexColor(T.RGBA(color))
+	end
+end
+
+-- right: from the button's right edge to our box's; glyph: "close" or a list of segments
+local function DressTitleButton(button, right, glyph)
+	if not IsFrame(button) or parts[button] then return end
+	FadeArt(button) -- normal, pushed, disabled and highlight art
+	local part = {paint = PaintTitleButton, box = Box(button), icons = {}}
+	part.box.fill:SetSize(TITLE_BUTTON, TITLE_BUTTON)
+	-- (the button reaches 3 above the window: its centre is 11 down, the title's about 13)
+	part.box.fill:SetPoint("RIGHT", button, "RIGHT", -right, -1)
+	if glyph == "close" then
+		local icon = Glyph(button, "close", TITLE_ICON)
+		icon:SetPoint("CENTER", part.box.fill)
+		part.icons[1] = icon
+	else
+		for _, segment in ipairs(glyph) do
+			local line = button:CreateTexture(nil, "OVERLAY")
+			line:SetColorTexture(1, 1, 1, 1)
+			line:SetSize(segment[3], segment[4])
+			line:SetPoint("BOTTOMLEFT", part.box.fill, "CENTER", segment[1] - 6, segment[2] - 6)
+			part.icons[#part.icons + 1] = line
 		end
 	end
-	if not highest then return end
-	local height = top - highest
-	if height >= LINE_MIN and height <= LINE_MAX then return height end
+	parts[button] = part
+	Track(button)
+	PaintTitleButton(button, part)
 end
 
--- The soft gold line under the title bar, where the content starts (hidden until it is known).
-local function PlaceLine()
-	local height = TitleHeight()
-	if not height then return end
-	height = math.floor(height + 0.5)
-	if height ~= lineOffset then
-		lineOffset = height
-		line:ClearAllPoints()
-		line:SetPoint("TOPLEFT", front, "TOPLEFT", T.space.sm, -height)
-		line:SetPoint("TOPRIGHT", front, "TOPRIGHT", -T.space.sm, -height)
+local function DressTitleButtons()
+	DressTitleButton(border.CloseButton or _G.WorldMapFrameCloseButton, TITLE_RIGHT, "close")
+	local sizer = border.MaximizeMinimizeFrame
+	if type(sizer) == "table" then
+		-- (the frame sits 1 left of the close button: our boxes 2 apart)
+		DressTitleButton(sizer.MaximizeButton, 0, MAXIMIZE)
+		DressTitleButton(sizer.MinimizeButton, 0, RESTORE)
 	end
-	line:Show()
 end
 
-local function PlaceLineSafe()
-	F.Call(PlaceLine)
+
+--[[ Breadcrumb ]]--
+
+-- Each crumb's box inside its button: the next crumb starts where the art's arrow was
+-- (home: 15 before its right edge, the overflow: 18, a crumb: its right edge), and a crumb's
+-- text starts 20 in (home: 10). The gap between two boxes holds our chevron.
+local CRUMB = {
+	home = {left = 0, right = 17},
+	nav = {left = 12, right = 2},
+	overflow = {left = 0, right = 20},
+}
+
+local function PaintCrumb(button, part)
+	local current = not button:IsEnabled() -- (the game disables the last crumb: the map shown)
+	if current then
+		Paint(part.box, Skin.styles.selected, "normal")
+	else
+		Paint(part.box, Skin.styles.button, ButtonState(part))
+	end
+	if part.text then
+		part.text:SetTextColor(T.RGBA(current and "text" or (part.hover and "gold" or "title")))
+	end
 end
 
-local function PlaceLineLater()
-	C_Timer.After(0, PlaceLineSafe) -- (after the game's layout of this frame)
+local function PaintArrow(_, part)
+	part.glyph:SetVertexColor(T.RGBA(part.hover and "text" or "textMuted"))
 end
 
--- Our look again over what the game may have just set (border layout, button art).
+-- The zone menu's arrow on a crumb: our chevron behind a soft divider (it hides with the arrow).
+local function DressArrow(arrow)
+	if not IsFrame(arrow) or parts[arrow] then return end
+	Fade(arrow.Art)
+	Fade(arrow.NormalTexture, true) -- (its scripts set these to alpha 1 on hover)
+	Fade(arrow.PushedTexture, true)
+	Fade(arrow:GetHighlightTexture())
+	local part = {paint = PaintArrow}
+	part.glyph = Glyph(arrow, "chevron", 10)
+	part.glyph:SetPoint("CENTER", arrow, "CENTER", 0, 0)
+	local divider = Skin.Line(arrow, "rimSoft", true, "OVERLAY")
+	divider:SetPoint("LEFT", arrow, "LEFT", 1, 0)
+	divider:SetHeight(ROW_H - 10)
+	parts[arrow] = part
+	Track(arrow)
+	PaintArrow(arrow, part)
+end
+
+local function DressCrumb(button, kind)
+	FadeArt(button) -- the art, its arrows, the selected glow, home's shadow
+	local geometry = CRUMB[kind]
+	local part = {paint = PaintCrumb, box = Box(button)}
+	part.box.fill:SetPoint("LEFT", button, "LEFT", geometry.left, 0)
+	part.box.fill:SetPoint("RIGHT", button, "RIGHT", -geometry.right, 0)
+	part.box.fill:SetHeight(ROW_H)
+	if kind == "overflow" then
+		part.text = button:CreateFontString(nil, "OVERLAY")
+		part.text:SetFontObject(T.font.Body)
+		part.text:SetText("...")
+		part.text:SetPoint("CENTER", part.box.fill, "CENTER", 0, 2)
+	else
+		part.text = button.text
+	end
+	if kind == "nav" then
+		local chevron = Glyph(button, "chevron", 10)
+		PointChevron(chevron, "right")
+		chevron:SetPoint("CENTER", button, "LEFT", 5, 0)
+		chevron:SetVertexColor(T.RGBA("textMuted"))
+		DressArrow(button.MenuArrowButton)
+	end
+	parts[button] = part
+	Track(button, true)
+end
+
+-- The home crumb wide enough for its text (its width came from the word HOME: see the header).
+local homeFitted = false
+local function FitHome(navBar)
+	if homeFitted then return end
+	local home = navBar.homeButton
+	local text = IsFrame(home) and home.text
+	if not (text and text.GetUnboundedStringWidth) then return end
+	homeFitted = true
+	-- (its text runs from 10 to 30 before the right edge)
+	local need = math.ceil(text:GetUnboundedStringWidth()) + 10 + 30 + 2
+	if need > home:GetWidth() and not (InCombatLockdown() and home:IsProtected()) then
+		home:SetWidth(need)
+	end
+end
+
+local function DressNav(navBar)
+	FadeArt(navBar) -- the bar's background and inset border
+	FadeArt(navBar.overlay) -- its top shine (a frame of its own, level 50)
+	FitHome(navBar)
+	local function Dress(button)
+		if not IsFrame(button) then return end
+		if not parts[button] then
+			local kind = (button == navBar.homeButton and "home")
+				or (button == navBar.overflowButton and "overflow") or "nav"
+			DressCrumb(button, kind)
+		end
+		PaintCrumb(button, parts[button])
+	end
+	if type(navBar.navList) == "table" then
+		for _, button in ipairs(navBar.navList) do Dress(button) end
+	end
+	Dress(navBar.overflowButton)
+end
+
+-- After the game laid the crumbs out (every add, reset and click; any nav bar of the game's).
+local function OnNavLayout(navBar)
+	if map and navBar == map.NavBar then F.Call(DressNav, navBar) end
+end
+
+--[[ The game's filter and the quest log toggle: on the rail's column ]]--
+
+local function PaintRailButton(button, part)
+	Paint(part.box, Skin.styles.button, ButtonState(part))
+	part.glyph:SetVertexColor(T.RGBA(part.hover and "text" or "textMuted"))
+end
+
+local filterButton -- the game's filter, once dressed
+
+-- Our box on the rail's column (the view's right edge - margin - half the rail) and on the
+-- row; it stays inside the button's 32 px (its right edges meet). In gamepad mode the game
+-- moves the button 9 right (InitializeGamepad): the box is then centred on it.
+local function PlaceFilter()
+	local part = filterButton and parts[filterButton]
+	if not part then return end
+	local size, margin = Rail()
+	local x = Gamepad() and 0 or math.max(0, FILTER_X - margin - size / 2)
+	part.box.fill:ClearAllPoints()
+	part.box.fill:SetPoint("CENTER", filterButton, "CENTER", x, FILTER_DROP)
+end
+
+local function DressFilter(button)
+	if not IsFrame(button) or parts[button] then return true end
+	FadeArt(button) -- its arrow and highlight
+	local size = Rail()
+	local part = {paint = PaintRailButton, box = Box(button)}
+	part.box.fill:SetSize(size, ROW_H)
+	part.glyph = Glyph(button, "chevron", 12)
+	part.glyph:SetPoint("CENTER", part.box.fill, "CENTER", 0, -1)
+	-- the reset badge (shown by the game while a filter is off its default): a small cyan dot
+	-- on our box's top right corner, inside the badge's own click area, clear of the chevron
+	local reset = button.ResetButton
+	if IsFrame(reset) then
+		FadeArt(reset)
+		local dot = Glyph(reset, "dot", 10, "ARTWORK")
+		dot:SetPoint("CENTER", part.box.fill, "TOPRIGHT", -1, -1)
+		dot:SetVertexColor(T.RGBA("accent"))
+		local cross = Glyph(reset, "close", 7, "OVERLAY")
+		cross:SetPoint("CENTER", dot)
+		cross:SetVertexColor(T.RGBA("textOnAccent"))
+	end
+	parts[button] = part
+	filterButton = button
+	PlaceFilter()
+	Track(button, true)
+	PaintRailButton(button, part)
+	return true
+end
+
+-- The game's help button ("?", TOPLEFT 43, +19 of the border, shown in the windowed mode
+-- unless a game rule turns it off; UninitializeGamepad shows it without that check): when it
+-- shows, its bottom is kept in the title bar, clear of the row and of the home crumb.
+local function ClearTutorial()
+	local tutorial = border.Tutorial
+	if not (CanMove(tutorial) and tutorial:IsShown() and tutorial:GetNumPoints() == 1) then return end
+	local point, relative, _, x, y = tutorial:GetPoint(1)
+	local height = F.Readable(tutorial:GetHeight())
+	if point ~= "TOPLEFT" or relative ~= border or type(x) ~= "number" or type(y) ~= "number"
+		or type(height) ~= "number" then return end
+	local top = math.max(TUTORIAL_Y, math.ceil(height) - TITLE_H)
+	if math.abs(y - top) > 0.5 then
+		tutorial:SetPoint("TOPLEFT", border, "TOPLEFT", x, top)
+	end
+end
+
+local function OnTutorialShow()
+	F.Call(ClearTutorial)
+end
+
+-- The breadcrumb's top left on the map's left edge and on the row (see the header); in
+-- gamepad mode room is kept on its left for the game's previous-area icon (22 px, right of
+-- the first crumb's left edge). Then the filter's box and the help button.
+local function Layout()
+	local nav, spacer = map.NavBar, map.TitleCanvasSpacerFrame
+	if CanMove(nav) and IsFrame(spacer) then
+		nav:SetPoint("TOPLEFT", spacer, "TOPLEFT", Gamepad() and NAV_GAMEPAD_X or 0, NAV_TOP)
+	end
+	PlaceFilter()
+	ClearTutorial()
+end
+
+-- direction: where the chevron points; tip: its tooltip
+local function DressToggleButton(button, direction, tip)
+	if not IsFrame(button) or parts[button] then return end
+	FadeArt(button) -- its art and the corner shadow
+	local size, margin = Rail()
+	local part = {paint = PaintRailButton, box = Box(button), tip = tip}
+	part.box.fill:SetSize(size, size)
+	-- on the rail's column, as near its margin from the bottom as the button's 32 px allow
+	-- (the box stays inside the button's click area)
+	local room = (TOGGLE_SIZE - size) / 2
+	local x = math.max(-room, math.min(room, TOGGLE_X - margin - size / 2))
+	local y = math.max(-room, math.min(room, margin + size / 2 - TOGGLE_Y))
+	part.box.fill:SetPoint("CENTER", button, "CENTER", x, y)
+	part.glyph = Glyph(button, "chevron", 12)
+	PointChevron(part.glyph, direction)
+	part.glyph:SetPoint("CENTER", part.box.fill)
+	parts[button] = part
+	Track(button)
+	PaintRailButton(button, part)
+end
+
+local function DressToggle(toggle)
+	if not IsFrame(toggle) then return end
+	-- (the log opens to the right of the map and closes back)
+	DressToggleButton(toggle.OpenButton, "right", L.WM_QUESTLOG_SHOW)
+	DressToggleButton(toggle.CloseButton, "left", L.WM_QUESTLOG_HIDE)
+end
+
+
+--[[ Quest log ]]--
+
+-- (the game disables the box while the log is empty: QuestLogSearchBoxMixin:UpdateState)
+local function PaintSearch(box, part)
+	local focused = box:HasFocus()
+	local state = (not box:IsEnabled() and "disabled") or (focused and "focus") or (part.hover and "hover") or "normal"
+	Paint(part.box, Skin.styles.control, state)
+	local glyph = (state == "disabled" and "textDisabled") or ((focused or box:GetText() ~= "") and "text") or "textMuted"
+	part.glyph:SetVertexColor(T.RGBA(glyph))
+end
+
+local function RepaintSearch(box)
+	local part = parts[box]
+	if part then F.Call(PaintSearch, box, part) end
+end
+
+local function DressSearch(box)
+	if not IsFrame(box) or parts[box] then return end
+	Fade(box.Left)
+	Fade(box.Right)
+	Fade(box.Middle)
+	Fade(box.searchIcon) -- (the game sets its vertex colour, never its alpha)
+	local part = {paint = PaintSearch, box = Box(box)}
+	part.box.fill:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 1)
+	part.box.fill:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, -1)
+	part.glyph = Glyph(box, "search", 10)
+	part.glyph:SetPoint("LEFT", part.box.fill, "LEFT", 3, 0) -- (the text starts 16 in)
+	if box.Instructions then
+		box.Instructions:SetFontObject(T.font.Small)
+		box.Instructions:SetTextColor(T.RGBA("textMuted"))
+	end
+	box:SetFontObject(T.font.SmallText)
+	parts[box] = part
+	Track(box)
+	box:HookScript("OnEditFocusGained", RepaintSearch)
+	box:HookScript("OnEditFocusLost", RepaintSearch)
+	box:HookScript("OnTextChanged", RepaintSearch)
+	PaintSearch(box, part)
+end
+
+local function PaintCog(_, part)
+	Paint(part.box, Skin.styles.ghost, part.hover and "hover" or "normal")
+	if part.icon then part.icon:SetVertexColor(T.RGBA(part.hover and "text" or "textMuted")) end
+end
+
+local function DressCog(button)
+	if not IsFrame(button) or parts[button] then return end
+	local part = {paint = PaintCog, icon = button.Icon}
+	FadeArt(button, part.icon) -- (its highlight copy)
+	if part.icon and part.icon.SetDesaturated then part.icon:SetDesaturated(true) end
+	part.box = Box(button)
+	part.box.fill:SetSize(ROW_H, ROW_H)
+	part.box.fill:SetPoint("CENTER", button)
+	parts[button] = part
+	Track(button)
+	PaintCog(button, part)
+end
+
+-- The search box and the cog onto the row (see the header): same points, other offsets.
+local function MoveRow(list)
+	if Gamepad() then return end
+	local function Move(frame, point, relativePoint, x, y)
+		if not CanMove(frame) or frame:GetNumPoints() ~= 1 then return end
+		local current, relative = frame:GetPoint(1)
+		if current == point and relative == list then
+			frame:SetPoint(point, list, relativePoint, x, y)
+		end
+	end
+	Move(list.SearchBox, "BOTTOMLEFT", "TOPLEFT", 6, SEARCH_Y)
+	Move(list.SettingsDropdown, "TOPRIGHT", "TOPRIGHT", COG_X, COG_Y)
+end
+
+local function PaintHeader(header, part)
+	Paint(part.box, HEADER, part.hover and "hover" or "normal")
+	local title = header.ButtonText
+	if title then title:SetTextColor(T.RGBA(part.hover and "gold" or "title")) end
+	local collapse = header.CollapseButton
+	if part.sign and IsFrame(collapse) then
+		-- (the game sets their atlases again on every update: alpha 0 stays)
+		Fade(collapse.Icon)
+		Fade(collapse:GetHighlightTexture())
+		part.sign:SetTexture(T.Texture(collapse.collapsed and "plus" or "minus"))
+		part.sign:SetVertexColor(T.RGBA(part.hover and "text" or "textMuted"))
+	end
+end
+
+local function DressHeader(header)
+	Fade(header:GetNormalTexture())
+	Fade(header:GetHighlightTexture())
+	local part = {paint = PaintHeader, box = Box(header)}
+	-- (headers sit 9 in: the box starts at 6, with the search box)
+	part.box.fill:SetPoint("TOPLEFT", header, "TOPLEFT", -3, 0)
+	part.box.fill:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+	-- our heading font in both states (the game's 15 px font came back on hover otherwise)
+	header:SetNormalFontObject(T.font.Heading)
+	header:SetHighlightFontObject(T.font.Heading)
+	local collapse = header.CollapseButton
+	if IsFrame(collapse) then
+		part.sign = Glyph(collapse, "plus", 12)
+		part.sign:SetPoint("CENTER", collapse)
+	end
+	parts[header] = part
+	Track(header)
+end
+
+local function DressHeaders()
+	local pool = QuestScrollFrame and QuestScrollFrame.headerFramePool
+	if not (pool and pool.EnumerateActive) then return end
+	for header in pool:EnumerateActive() do
+		if IsFrame(header) then
+			if not parts[header] then DressHeader(header) end
+			PaintHeader(header, parts[header])
+		end
+	end
+end
+
+-- After the game rebuilt the list (it also enables or disables the search box there).
+local function OnQuestsUpdate()
+	F.Call(DressHeaders)
+	if QuestScrollFrame then RepaintSearch(QuestScrollFrame.SearchBox) end
+end
+
+local deco -- ours, on the quest log
+local function DressQuestLog()
+	local list = QuestScrollFrame
+	if not (IsFrame(QuestMapFrame) and IsFrame(list)) then return true end
+
+	-- a soft line between the map and the log (on a frame of ours that shows with the log)
+	if not deco then
+		deco = CreateFrame("Frame", nil, QuestMapFrame)
+		deco:SetAllPoints(QuestMapFrame)
+		local line = Skin.Line(deco, "rimSoft", true, "BORDER")
+		line:SetPoint("TOPRIGHT", deco, "TOPLEFT", -1, 0)
+		line:SetPoint("BOTTOMRIGHT", deco, "BOTTOMLEFT", -1, 0)
+	end
+
+	-- the list on our body: its painted background and frame go (the bottom shadow, which
+	-- shows that more is below, stays)
+	Fade(list.Background)
+	if IsFrame(list.BorderFrame) then
+		Fade(list.BorderFrame.Border)
+		Fade(list.BorderFrame.TopDetail)
+	end
+
+	DressSearch(list.SearchBox)
+	FadeArt(_G.QuestLogCount) -- (its text is anchored to its right piece, which keeps its place)
+	local count = _G.QuestLogQuestCount
+	if IsFrame(count) and count:IsObjectType("FontString") then
+		count:SetFontObject(T.font.Small) -- (the numbers carry the game's own colour codes)
+	end
+	DressCog(list.SettingsDropdown)
+	MoveRow(list)
+	DressHeaders()
+	return true
+end
+
+
+--[[ Setup ]]--
+
+-- Our look again over what the game may have just set (border layout, title font).
 local function Refresh()
 	FadeBorder()
-	TintButtons()
 	StyleTitle()
-	PlaceLineLater()
 end
 
 local function OnRedraw()
 	F.Call(Refresh)
 end
 
-local function CreateSkin()
-	-- behind everything of the map: shadow and the dark gradient (the rim goes to the front)
-	back = CreateFrame("Frame", nil, map)
-	back:SetAllPoints(map)
-	back:SetFrameLevel(map:GetFrameLevel())
-	Skin.Window(back)
-
-	-- over the map's edges, where the game's border art was (strata and level of its border)
-	front = CreateFrame("Frame", nil, border)
-	front:SetAllPoints(map)
-	local level = border:GetFrameLevel() + 1
-	if IsFrame(border.NineSlice) then level = math.max(level, border.NineSlice:GetFrameLevel()) end
-	front:SetFrameLevel(level)
-	back.fuiRim:SetParent(front) -- (our own texture; its anchors still cover the map)
-
-	line = Skin.Line(front, "rimSoft", false, "BORDER")
-	line:Hide()
-
-	-- resizes (the game's, the grip's, full screen): the line follows the content's top
-	back:SetScript("OnSizeChanged", PlaceLineLater)
+local function OnDisplayState()
+	F.Call(Refresh)
+	F.Call(Layout)
 end
 
-local function Setup()
-	if back then return end
-	map = WorldMapFrame
-	border = map and map.BorderFrame
-	-- not the frame we know (no BorderFrame): nothing is touched
-	if not (IsFrame(map) and IsFrame(border)) then return end
+-- One step of the setup: true when it ran to its end (an error is reported, not raised).
+local function Step(func, ...)
+	return F.Call(function(...)
+		func(...)
+		return true
+	end, ...) == true
+end
 
-	CreateSkin()
-	Refresh()
+local hooked = false
+local attempts = 0
+local Setup
 
-	map:HookScript("OnShow", OnRedraw)
+-- The hooks first (once), so a setup that failed half way is tried again on the next opening.
+local function Hook()
+	if hooked then return end
+	hooked = true
+	map:HookScript("OnShow", function()
+		if not WorldMap.dressed then Setup() end
+		F.Call(Refresh)
+		F.Call(Layout)
+	end)
 	if type(map.SynchronizeDisplayState) == "function" then
-		hooksecurefunc(map, "SynchronizeDisplayState", OnRedraw)
+		hooksecurefunc(map, "SynchronizeDisplayState", OnDisplayState)
 	end
 	if type(border.SetBorder) == "function" then
 		hooksecurefunc(border, "SetBorder", OnRedraw)
 	end
+	if IsFrame(border.Tutorial) then
+		border.Tutorial:HookScript("OnShow", OnTutorialShow)
+	end
+	if type(_G.NavBar_CheckLength) == "function" then
+		hooksecurefunc("NavBar_CheckLength", OnNavLayout)
+	end
+	if type(_G.QuestLogQuests_Update) == "function" then
+		hooksecurefunc("QuestLogQuests_Update", OnQuestsUpdate)
+	end
+end
+
+function Setup()
+	if WorldMap.dressed or attempts >= 3 then return end
+	map = WorldMapFrame
+	border = map and map.BorderFrame
+	-- not the frame we know (no BorderFrame): nothing is touched
+	if not (IsFrame(map) and IsFrame(border)) then return end
+	attempts = attempts + 1
+	Hook()
+
+	-- (each part on its own, and each safe to run again: one that fails leaves the others
+	-- dressed, and only a setup that ran whole counts as done)
+	local ok = Step(CreateSkin)
+	ok = Step(Refresh) and ok
+	ok = Step(DressTitleButtons) and ok
+	if IsFrame(map.NavBar) then ok = Step(DressNav, map.NavBar) and ok end
+	ok = Step(DressFilter, map.WorldMapTrackingOptionsButton) and ok
+	ok = Step(DressToggle, map.SidePanelToggle) and ok
+	ok = Step(DressQuestLog) and ok
+	ok = Step(Layout) and ok
+	-- (read by Map/MapFrame.lua: the title drag strip starts at the edge only on our frame)
+	WorldMap.dressed = ok and back ~= nil
 end
 
 local function SafeSetup()

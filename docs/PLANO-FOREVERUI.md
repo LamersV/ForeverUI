@@ -268,3 +268,17 @@ O plano deixava a fase 5 em aberto ("conforme decidir", sem menu radial). Escolh
 **Fora, de propósito:** quadros de unidade e barras de ação próprias. Elas substituem peças protegidas do jogo e pedem decisão do usuário antes.
 
 **Validação:** revisor independente com o código da Blizzard deste cliente; checagem geral do TOC (135 arquivos, todos presentes e listados). luacheck: 0 avisos.
+
+## 13. Ajustes depois do teste das fases 3 a 5 (15/11/2026)
+
+O usuário testou as fases 3 a 5 e mandou capturas com oito pedidos. Todos feitos no código; falta testar no jogo (roteiro em [FUNCIONALIDADES.md](FUNCIONALIDADES.md), seção "Ajustes depois do teste das fases 3 a 5").
+
+- **Botões do minimapa** (`Launcher/Launcher.lua`): voltam os três, cada um com seu trabalho: opções (mochila), erros (besouro) e procurar grupo (portal), com as contagens nos dois últimos. O menu de addons do jogo abre as opções. Isto desfaz a escolha da fase 2 de um lançador só, que abria o procurar grupo.
+- **Ícones da janela de bolsas**: os pintados do addon; a vassoura de "ordenar" foi desenhada no mesmo estilo por `tools/make_tool_icons.py`.
+- **Visual do jogo** (`Blizzard/`): fundo dos botões de ação translúcido com opacidade ajustável; barras de XP e reputação (`StatusBars.lua`); bolsas e micromenu do HUD (`HudBars.lua`); janela do mapa-múndi alinhada (caminho, busca, filtro, fechar e maximizar).
+- **Chat**: caixa de digitar sempre visível (o jogo a deixava a 35% e a nossa caixa herdava) e as quatro caixas na mesma família de filete.
+- **Quadros de unidade** (`UnitFrames/`, página **Quadros de unidade**): personagem, ajudante, alvo, alvo do alvo, foco e alvo do foco próprios, no estilo da referência do usuário (FlareUI): retrato no anel de bronze do jogo, disco do nível, placa do tema com vida e mana, auras e lançamento do alvo e do foco, combo, totens, felicidade do ajudante. Código adaptado do FlareUI (licença MIT, aviso em `UnitFrames/LICENSE-FlareUI.txt`), sem a arte dele. Os quadros do jogo ficam guardados escondidos; desligar o módulo os traz de volta depois de recarregar.
+
+**Decisão tomada com o pedido:** os quadros de unidade (deixados de fora na fase 5) passam a existir, porque o usuário pediu com uma referência. Ficaram de fora: verificação de prontidão, auras do ajudante, previsão de cura, número do grupo em raide, texto de dano no retrato e o piscar de pouca vida.
+
+**Validação:** quatro agentes escreveram (cada um com seus arquivos) e cinco revisores independentes leram o código contra o da Blizzard deste cliente. Os achados procedentes foram corrigidos antes do commit, entre eles: auras de outros jogadores que nunca apareceriam, totens que podiam sumir e espalhar "taint" pelo Modo de Edição, canalização interrompida sem aviso, menu do alvo no modo controle, lembrete do chat por cima de texto não enviado, caixas fora da área de clique no mapa. luacheck: 0 avisos.

@@ -119,4 +119,15 @@ read_globals = {
 	"UnitIsTapDenied", "UnitIsUnit", "UnitLevel", "UnitName", "UnitOnTaxi", "UnitPopup_OpenMenu",
 	"UnitPosition", "UnitRace", "UnitSex", "UNKNOWNOBJECT", "UnitXP", "UnitXPMax", "UpdateAddOnMemoryUsage", "WhoFrameEditBox",
 	"wipe", "WorldFrame", "WorldMapFrame", "WOW_PROJECT_ID",
+	-- unit frames (UnitFrames/): read in this client's Blizzard_UnitFrame / Blizzard_AuraContainer
+	-- code or used by FlareUI on this client
+	"AbbreviateNumbers", "AnchorUtil", "AuraContainerSortMethod", "C_DurationUtil", "C_InputInterfaceStyle",
+	"C_PlayerInfo", "C_PlayerInteractionManager", "C_StringUtil", "CurveConstants", "GameTooltip_SetDefaultAnchor",
+	"GetBossPortraitFrameData", "GetComboPoints", "GetDifficultyColor", "GetRaidTargetIndex", "GetShapeshiftFormID",
+	"GetThreatStatusColor", "IsResting", "IsTargetLoose", "PlayerFrame_AdjustAttachments", "PlayerFrame_AttachCastBar",
+	"SetRaidTargetIconTexture", "UnitCastingDuration", "UnitCastingInfo", "UnitChannelDuration", "UnitEffectiveLevel",
+	"UnitHealth", "UnitHealthMax", "UnitHealthPercent", "UnitInParty", "UnitInRaid", "UnitInRange", "UnitIsConnected",
+	"UnitIsCorpse", "UnitIsEnemy", "UnitIsFeignDeath", "UnitIsFriend", "UnitIsPVP", "UnitIsPVPFreeForAll",
+	"UnitIsQuestBoss", "UnitPlayerControlled", "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitReaction",
+	"UnitThreatSituation",
 }

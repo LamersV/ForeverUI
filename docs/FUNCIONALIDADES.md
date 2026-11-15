@@ -490,7 +490,7 @@ Desde a fase 4, `Map/Minimap.lua` virou a pasta `Map/Minimap/` (Core, Pins, Zoom
 
 ## Lançadores (minimapa, compartimento, atalho)
 
-Na fase 2 estes itens mudaram (janela de opções própria e um lançador só): ver "Mudanças da fase 2".
+Na fase 2 estes itens mudaram (janela de opções própria e um lançador só): ver "Mudanças da fase 2". Depois do teste, os três botões voltaram (opções, erros, procurar grupo): ver "Ajustes depois do teste das fases 3 a 5".
 
 | ID | Funcionalidade | Origem (arquivo:linha) | Como acionar | Como testar no jogo | Status |
 |---|---|---|---|---|---|
@@ -699,6 +699,28 @@ O HUD do ForeverUI (linha de XP, linha de desempenho, lembretes) passa a se move
 | F5-12 | `/foui cpu` | Digitar `/foui cpu` → título e linhas: agora (últimos 60 quadros) e média da sessão em ms por quadro com % do jogo e % de todos os addons, pico em ms, quadros acima de 5/10/50/100 ms e a memória do ForeverUI; depois de uma luta de chefe também a média da luta | ⬜ |
 | F5-13 | `/foui cpu` em combate e sem medidor | Em combate → a CPU aparece, a memória diz "só fora de combate"; se o medidor de addons do jogo estiver desligado ou ausente → uma linha explicando, sem erro | ⬜ |
 | F5-14 | Lista de comandos | `/foui ?` → `hud` e `cpu` com a descrição no idioma do cliente | ⬜ |
+
+## Ajustes depois do teste das fases 3 a 5 (o que testar além das linhas acima)
+
+Pedidos do usuário depois de testar (capturas de 15/11/2026). Reiniciar o jogo: há arquivos novos (`Blizzard/StatusBars.lua`, `Blizzard/HudBars.lua`, `UnitFrames/`). Ligar `/console taintLog 1` antes.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R6-01 | Três botões no minimapa de novo | Mochila (em cima à direita): clique abre as opções, clique direito o menu. Besouro (logo abaixo): clique abre os erros, direito as opções dele, número vermelho de erros. Portal (embaixo à esquerda): clique abre o procurar grupo, direito as opções dele, número dourado de sussurros não lidos | ⬜ |
+| R6-02 | Mostrar/esconder cada botão | Opções > Geral > Botões do minimapa: desmarcar cada um → some (o besouro sobe para o canto quando a mochila some); `/foui minimap` mostra/esconde os três | ⬜ |
+| R6-03 | Menu de addons do jogo | Clique em ForeverUI → abre as opções (não mais o procurar grupo); clique direito → menu; dica com versão, erros e sussurros | ⬜ |
+| R6-04 | Botões da janela de bolsas com os ícones pintados | B → mochila (barra de bolsas), vassoura (ordenar), engrenagens (opções); no banco, frasco (depositar reagentes); no vendedor, moedas (vender lixo). Sem recorte, cores próprias | ⬜ |
+| R6-05 | Fundo dos botões de ação translúcido | Espaços vazios das barras: caixa translúcida e filete mais fraco; Opções > Visual do jogo > Opacidade do fundo muda na hora (ações, bolsas e micromenu) | ⬜ |
+| R6-06 | Barras de XP e reputação | Caixa escura arredondada, sem a moldura do jogo; XP roxa (azul descansado, com a faixa de descanso), reputação na cor do nível; marcas de divisão fracas (opção para desligar); texto na fonte do tema; brilho ao ganhar XP continua | ⬜ |
+| R6-07 | Bolsas e micromenu do HUD | Caixas como as dos botões de ação; filete dourado ao passar o mouse; bolsa aberta com anel ciano; botão do micromenu com filete ciano enquanto a janela dele está aberta; avisos piscando continuam | ⬜ |
+| R6-08 | Mapa-múndi alinhado | Caminho ("Mundo > Kalimdor > ...") começando na borda esquerda do mapa, sem "Mun..." cortado, no visual do tema; busca, contagem e engrenagem na mesma linha; filtro sobre a coluna de botões do mapa; fechar/maximizar como nas nossas janelas; cabeçalhos das missões discretos. Testar em janela, maximizado, com o registro aberto e fechado, e no modo controle | ⬜ |
+| R6-09 | Chat: uma família de caixas | Abas, barra de canais, chat e caixa de digitar com o mesmo filete dourado suave e as pontas alinhadas; com o mouse no chat os quatro acendem juntos; abas não escolhidas legíveis | ⬜ |
+| R6-10 | Chat: caixa de digitar sempre visível | Parada: caixa escura com "Enter para conversar"; ao digitar: o texto some e o filete toma a cor do canal (/g verde, /p azul); digitar algo e clicar fora sem enviar → o texto fica, sem o lembrete por cima | ⬜ |
+| R6-11 | Quadros de unidade novos | Personagem, ajudante, alvo, alvo do alvo, foco e alvo do foco como a referência: retrato redondo no anel de bronze, disco do nível, placa com vida e mana. Clique esquerdo seleciona, direito abre o menu, dica do mouse | ⬜ |
+| R6-12 | Quadros: auras e lançamento | Alvo e foco: buffs e debuffs (os seus maiores; os de outros jogadores também aparecem), borda na cor do tipo, tempo e acúmulos; barra de lançamento com ícone, nome e tempo; cinza quando não dá para interromper; "Interrompido" em vermelho, também numa canalização | ⬜ |
+| R6-13 | Quadros: o resto | Pontos de combo (ladino, druida felino, também ao mudar de forma), felicidade do ajudante (caçador), totens embaixo do personagem (xamã: direito dispensa), mana do druida em forma, zzz descansando, espadas em combate, brilho de ameaça, alcance (alvo longe fica translúcido) | ⬜ |
+| R6-14 | Quadros: Modo de Edição e opções | Modo de Edição: arrastar cada quadro, clique direito volta ao lugar, amostras sem alvo; Opções > Quadros de unidade: tamanho e largura mudam na hora sem deslocar o quadro; desligar tudo + recarregar → quadros do jogo de volta | ⬜ |
+| R6-15 | Quadros em combate | Lutar, trocar de alvo, pôr totens, entrar e sair de forma; depois conferir `Logs\taint.log` e se apareceu "ação bloqueada" | ⬜ |
 
 ## Comandos (antes → depois)
 

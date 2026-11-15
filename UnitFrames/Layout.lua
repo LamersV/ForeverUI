@@ -1,0 +1,421 @@
+--[[
+	ForeverUI - unit frames: the look (ring, portrait, level disc, plate, bars, texts, icon spots)
+
+	One frame, from the ring's side of it:
+		ring      the game's bronze portrait ring (UI-HUD-UnitFrame-Target-PortraitOn: the ring
+		          is on the atlas's right; cropped from there to the atlas's edge and cut to a
+		          circle with the game's round mask, mirrored for a ring on the left). The circle
+		          reaches MASK_NEAR of the ring's size on the bars' side and MASK_OUTER on the
+		          outer side, where the art's rim and shadow run further out (FlareUI's measure)
+		portrait  the unit's portrait in a circle inside it, on a black disc
+		disc      the level in the game's small dark disc (UI-HUD-UnitFrame-SmallCircle) at the
+		          ring's lower outer side, where the game's player frame has it (scaled from the
+		          game's 61.1 px ring)
+		plate     ForeverUI's dark rounded box with the thin gold rim (gold brighter under the
+		          mouse), starting under the ring so its end never shows
+		bars      health on top (name on the ring's side, the health text on the other) and the
+		          thinner power bar (its value on the outer side), from the ring's rim to the
+		          plate's end
+
+	Sizes ("big": player, target, focus; "small": pet, target of target, focus target) are in
+	UF.SIZES; the big frames' bar width is an option. UF.Layout runs out of combat only (the
+	frame is secure); everything per update (values, texts, shown/hidden) is in Elements.lua.
+
+	Icon spots are given as an angle from the outer direction (0 = straight out, 90 = up, 180 =
+	towards the bars) and a distance and size as shares of the ring's size, so they mirror with
+	the ring and scale with it.
+--]]
+
+local _, F = ...
+local T = F.Theme
+local Skin = T.Skin
+local UF = F.UnitFrames
+
+local RING_ATLAS = "UI-HUD-UnitFrame-Target-PortraitOn"
+-- the ring's box in that atlas, to the outer edge of its shadow (fractions: left, right, top, bottom)
+local RING_BOX = {252.78 / 384, 375.0 / 384, 1.67 / 134, 123.89 / 134}
+local CIRCLE_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+local DISC_ATLAS = "UI-HUD-UnitFrame-SmallCircle"
+local SKULL_ATLAS = "UI-HUD-UnitFrame-Target-HighLevelTarget_Icon"
+local MASK_NEAR, MASK_OUTER = 0.49, 0.585
+local PORTRAIT_SHARE, PORTRAIT_BACK_SHARE = 0.86, 0.94
+local TINT_SHARE = 1.04 -- the ring's glow, of its size (the rim's outer edge)
+local PLATE_START = 0.6 -- where the plate starts, of the ring's size from the frame's ring end
+local BAR_TEXTURE = "Interface\\Buttons\\WHITE8X8"
+local BODY_FONT = T.font.Body:GetFont()
+local NUMBER_FONT = T.font.Number:GetFont()
+
+-- The game's frames at 1x (Camelot's target and player frames): the ring's diameter, the target
+-- frame's ring centre and width (the elite art hangs from its top right corner), and the player
+-- frame's ring centre and level disc anchor (BOTTOMLEFT 14.5, -91.5, FlareUI's measure)
+local BLIZZ = {D = 61.1, target = {176.9, -47.9}, frameW = 232, player = {55.1, -47.9}, disc = {14.5, -91.5}}
+
+UF.SIZES = {
+	big = {D = 64, H = 38, inset = 3, gap = 2, power = 10, name = 12, value = 12, powerText = 10},
+	small = {D = 40, H = 24, inset = 2, gap = 1, power = 6, name = 10, value = 10, width = 104},
+}
+
+-- {angle, distance, size}: see the header
+local SPOTS = {
+	pvp = {-125, 0.52, 0.30},
+	raid = {100, 0.52, 0.34},
+	leader = {128, 0.56, 0.26},
+	quest = {128, 0.56, 0.30},
+	rest = {52, 0.62, 0.34},
+}
+
+local PLATE_STYLE = {normal = {"window", "rim"}, hover = {"window", "rimStrong"}}
+
+
+--[[ Pieces ]]--
+
+local function HasAtlas(atlas)
+	return atlas ~= nil and C_Texture.GetAtlasInfo(atlas) ~= nil
+end
+UF.HasAtlas = HasAtlas
+
+local function NewBar(parent, level)
+	local bar = CreateFrame("StatusBar", nil, parent)
+	bar:SetFrameLevel(level)
+	bar:SetStatusBarTexture(BAR_TEXTURE)
+	bar:SetMinMaxValues(0, 1)
+	bar:SetValue(0)
+	bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+	bar.bg:SetAllPoints()
+	bar.bg:SetColorTexture(0, 0, 0, 0.45)
+	-- a soft light on the fill's top, darker at its bottom (follows the fill)
+	local gloss = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+	gloss:SetTexture(BAR_TEXTURE)
+	gloss:SetAllPoints(bar:GetStatusBarTexture())
+	gloss:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.22), CreateColor(1, 1, 1, 0.12))
+	return bar
+end
+UF.NewBar = NewBar
+
+local function Shadowed(text)
+	text:SetShadowColor(0, 0, 0, 1)
+	text:SetShadowOffset(1, -1)
+	text:SetWordWrap(false)
+	return text
+end
+
+local function Masked(parent, texture)
+	local mask = parent:CreateMaskTexture()
+	mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	texture:AddMaskTexture(mask)
+	return mask
+end
+
+-- The ring out of its atlas, mirrored for a ring on the left
+local function CropRing(tex, left)
+	local info = C_Texture.GetAtlasInfo(RING_ATLAS)
+	local file = info and (info.file or info.filename)
+	if not (file and info.leftTexCoord and info.rightTexCoord and info.topTexCoord and info.bottomTexCoord) then
+		return false
+	end
+	local l, r = info.leftTexCoord, info.rightTexCoord
+	local x1, x2 = l + RING_BOX[1] * (r - l), r
+	if left then x1, x2 = x2, x1 end
+	tex:SetTexture(file)
+	tex:SetTexCoord(x1, x2, info.topTexCoord, info.bottomTexCoord)
+	return true
+end
+
+
+--[[ Building (once per frame) ]]--
+
+function UF.Build(f)
+	local level = f:GetFrameLevel()
+
+	-- the plate: ForeverUI's box, with a soft shadow
+	local plate = CreateFrame("Frame", nil, f)
+	plate:SetFrameLevel(level + 1)
+	Skin.Shadow(plate, 0.55)
+	Skin.Box(plate, "card")
+	plate.fuiStyle = PLATE_STYLE
+	Skin.SetState(plate, "normal")
+	f.Plate = plate
+
+	f.Health = NewBar(f, level + 2)
+	f.Power = NewBar(f, level + 2)
+
+	local texts = CreateFrame("Frame", nil, f)
+	texts:SetAllPoints()
+	texts:SetFrameLevel(level + 3)
+	f.Texts = texts
+	f.Name = Shadowed(texts:CreateFontString(nil, "OVERLAY"))
+	f.HealthText = Shadowed(texts:CreateFontString(nil, "OVERLAY"))
+	f.PowerText = Shadowed(texts:CreateFontString(nil, "OVERLAY"))
+	f.Name:SetTextColor(T.RGBA("text"))
+	f.HealthText:SetTextColor(T.RGBA("text"))
+	f.PowerText:SetTextColor(T.RGBA("text"))
+
+	-- the portrait, on a black disc so nothing shows through the ring's opening
+	local portrait = CreateFrame("Frame", nil, f)
+	portrait:SetFrameLevel(level + 4)
+	portrait.Back = portrait:CreateTexture(nil, "BACKGROUND")
+	portrait.Back:SetColorTexture(0, 0, 0, 1)
+	portrait.BackMask = Masked(portrait, portrait.Back)
+	portrait.Tex = portrait:CreateTexture(nil, "ARTWORK")
+	portrait.Mask = Masked(portrait, portrait.Tex)
+	f.Portrait = portrait
+
+	-- the ring, its glow (the art again, grey and tinted, pulsing) and the elite art over it
+	local ring = CreateFrame("Frame", nil, f)
+	ring:SetFrameLevel(level + 5)
+	ring.Art = ring:CreateTexture(nil, "ARTWORK")
+	ring.Mask = Masked(ring, ring.Art)
+	ring.Tint = ring:CreateTexture(nil, "ARTWORK", nil, 7)
+	ring.Tint:SetDesaturated(true)
+	ring.Tint:Hide()
+	ring.TintMask = Masked(ring, ring.Tint)
+	ring.Pulse = ring:CreateAnimationGroup()
+	ring.Pulse:SetLooping("BOUNCE")
+	local fade = ring.Pulse:CreateAnimation("Alpha")
+	fade:SetTarget(ring.Tint)
+	fade:SetFromAlpha(0.15)
+	fade:SetToAlpha(0.6)
+	fade:SetDuration(1.2)
+	ring.Boss = ring:CreateTexture(nil, "OVERLAY")
+	ring.Boss:Hide()
+	f.Ring = ring
+
+	-- the icons around the ring
+	local icons = CreateFrame("Frame", nil, f)
+	icons:SetAllPoints()
+	icons:SetFrameLevel(level + 6)
+	f.Icons = icons
+	f.RaidIcon = icons:CreateTexture(nil, "OVERLAY", nil, 2)
+	f.RaidIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+	f.RaidIcon:Hide()
+	f.LeaderIcon = icons:CreateTexture(nil, "OVERLAY")
+	f.LeaderIcon:Hide()
+	f.PvPIcon = icons:CreateTexture(nil, "OVERLAY")
+	f.PvPIcon:Hide()
+	f.QuestIcon = icons:CreateTexture(nil, "OVERLAY", nil, 1)
+	f.QuestIcon:Hide()
+
+	-- the level disc, its number, the skull of a unit far above and the player's combat swords
+	local disc = CreateFrame("Frame", nil, f)
+	disc:SetFrameLevel(level + 7)
+	disc.Tex = disc:CreateTexture(nil, "ARTWORK")
+	disc.Tex:SetAllPoints()
+	if HasAtlas(DISC_ATLAS) then
+		disc.Tex:SetAtlas(DISC_ATLAS, false)
+	else
+		disc.Tex:SetTexture(CIRCLE_MASK)
+		disc.Tex:SetVertexColor(0, 0, 0, 0.9)
+	end
+	disc.Skull = disc:CreateTexture(nil, "OVERLAY")
+	disc.Skull:SetPoint("CENTER")
+	disc.Skull:Hide()
+	disc.Combat = disc:CreateTexture(nil, "OVERLAY", nil, 1)
+	disc.Combat:SetPoint("CENTER")
+	disc.Combat:Hide()
+	f.Level = Shadowed(disc:CreateFontString(nil, "OVERLAY"))
+	f.Level:SetPoint("CENTER", disc, "CENTER", 0, 0)
+	f.Level:SetJustifyH("CENTER")
+	f.Disc = disc
+end
+
+-- the plate's rim under the mouse
+function UF.SetHover(f, on)
+	Skin.SetState(f.Plate, on and "hover" or "normal")
+end
+
+
+--[[ Layout (out of combat) ]]--
+
+local function Sizes(f)
+	local s = UF.SIZES[f.info.size]
+	local width = s.width or UF:DB().width
+	return s, width
+end
+
+-- dx, dy from the ring's centre and the size of a spot
+local function Spot(f, spot)
+	local D = f.ringSize
+	local angle = math.rad(spot[1])
+	local dx = math.cos(angle) * spot[2] * D * f.outward
+	local dy = math.sin(angle) * spot[2] * D
+	return dx, dy, spot[3] * D
+end
+
+local function PlaceAtSpot(f, region, spot)
+	local dx, dy, size = Spot(f, spot)
+	region:ClearAllPoints()
+	region:SetSize(size, size)
+	region:SetPoint("CENTER", f.Ring, "CENTER", dx, dy)
+end
+
+-- A point on the game's target frame (1x, from its top left) -> from our ring's centre
+function UF.FromBlizzardTarget(f, x, y)
+	local k = f.ringSize / BLIZZ.D
+	local dx, dy = (x - BLIZZ.target[1]) * k, (y - BLIZZ.target[2]) * k
+	if f.info.side == "LEFT" then dx = -dx end
+	return dx, dy, k
+end
+UF.BLIZZARD_FRAME_WIDTH = BLIZZ.frameW
+
+local function LayoutRing(f, D)
+	local left = f.info.side == "LEFT"
+	local ring = f.Ring
+	local edge = left and "LEFT" or "RIGHT"
+	ring:ClearAllPoints()
+	ring:SetSize(D, D)
+	ring:SetPoint("CENTER", f, edge, left and D / 2 or -D / 2, 0)
+
+	-- the art at the atlas's own scale, out to its edge on the outer side
+	local w = D / (RING_BOX[2] - RING_BOX[1])
+	local h = D / (RING_BOX[4] - RING_BOX[3])
+	local past = (1 - RING_BOX[2]) * w
+	local art, tint = ring.Art, ring.Tint
+	art:ClearAllPoints()
+	art:SetPoint("TOPLEFT", ring, "TOPLEFT", left and -past or 0, RING_BOX[3] * h)
+	art:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", left and 0 or past, -(1 - RING_BOX[4]) * h)
+	ring.hasArt = CropRing(art, left)
+	ring:SetShown(ring.hasArt)
+	local size = (MASK_NEAR + MASK_OUTER) * D
+	local shift = (MASK_OUTER - MASK_NEAR) / 2 * D
+	ring.Mask:ClearAllPoints()
+	ring.Mask:SetSize(size, size)
+	ring.Mask:SetPoint("CENTER", ring, "CENTER", left and -shift or shift, 0)
+
+	-- the glow follows the art exactly, cut to the rim's circle
+	tint:SetTexture(art:GetTexture())
+	tint:SetTexCoord(art:GetTexCoord())
+	tint:ClearAllPoints()
+	tint:SetAllPoints(art)
+	ring.TintMask:ClearAllPoints()
+	ring.TintMask:SetSize(D * TINT_SHARE, D * TINT_SHARE)
+	ring.TintMask:SetPoint("CENTER", ring, "CENTER")
+
+	-- the portrait inside it
+	local portrait = f.Portrait
+	portrait:ClearAllPoints()
+	portrait:SetAllPoints(ring)
+	local back, face = D * PORTRAIT_BACK_SHARE, D * PORTRAIT_SHARE
+	portrait.Back:ClearAllPoints()
+	portrait.Back:SetSize(back, back)
+	portrait.Back:SetPoint("CENTER")
+	portrait.BackMask:ClearAllPoints()
+	portrait.BackMask:SetAllPoints(portrait.Back)
+	portrait.Tex:ClearAllPoints()
+	portrait.Tex:SetSize(face, face)
+	portrait.Tex:SetPoint("CENTER")
+	portrait.Mask:ClearAllPoints()
+	portrait.Mask:SetAllPoints(portrait.Tex)
+end
+
+local function LayoutDisc(f, D)
+	local k = D / BLIZZ.D
+	local info = C_Texture.GetAtlasInfo(DISC_ATLAS)
+	local w = info and info.width or 28
+	local h = info and info.height or 28
+	-- the game's player frame: the disc's centre from its ring's centre, mirrored with the ring
+	local cx, cy = BLIZZ.disc[1] + w / 2, BLIZZ.disc[2] + h / 2
+	local dx = (BLIZZ.player[1] - cx) * k * f.outward
+	local dy = (cy - BLIZZ.player[2]) * k
+	local scale = 0.94 * k -- a little under the art's size, as the game draws it
+	local disc = f.Disc
+	disc:ClearAllPoints()
+	disc:SetSize(w * scale, h * scale)
+	disc:SetPoint("CENTER", f.Ring, "CENTER", dx, dy)
+	local skull = C_Texture.GetAtlasInfo(SKULL_ATLAS)
+	if skull then
+		disc.Skull:SetAtlas(SKULL_ATLAS, false)
+		disc.Skull:SetSize((skull.width or 16) * scale, (skull.height or 16) * scale)
+	end
+	disc.Combat:SetSize(w * scale * 0.8, h * scale * 0.8)
+	f.Level:SetFont(BODY_FONT, math.max(8, math.floor(14 * scale + 0.5)), "")
+	f.Level:SetShadowOffset(1, -1)
+end
+
+local function LayoutBars(f, s, width)
+	local left = f.info.side == "LEFT"
+	local D, H, inset = s.D, s.H, s.inset
+	local near = D - 2 -- the bars start just inside the ring's rim
+	local healthHeight = H - 2 * inset - s.gap - s.power
+
+	local plate = f.Plate
+	plate:ClearAllPoints()
+	if left then
+		plate:SetPoint("TOPLEFT", f, "LEFT", D * PLATE_START, H / 2)
+		plate:SetPoint("BOTTOMRIGHT", f, "RIGHT", 0, -H / 2)
+	else
+		plate:SetPoint("TOPRIGHT", f, "RIGHT", -D * PLATE_START, H / 2)
+		plate:SetPoint("BOTTOMLEFT", f, "LEFT", 0, -H / 2)
+	end
+
+	local health, power = f.Health, f.Power
+	health:ClearAllPoints()
+	if left then
+		health:SetPoint("TOPLEFT", f, "LEFT", near, H / 2 - inset)
+		health:SetPoint("TOPRIGHT", f, "RIGHT", -inset, H / 2 - inset)
+	else
+		health:SetPoint("TOPRIGHT", f, "RIGHT", -near, H / 2 - inset)
+		health:SetPoint("TOPLEFT", f, "LEFT", inset, H / 2 - inset)
+	end
+	health:SetHeight(healthHeight)
+	power:ClearAllPoints()
+	power:SetPoint("TOPLEFT", health, "BOTTOMLEFT", 0, -s.gap)
+	power:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -s.gap)
+	power:SetHeight(s.power)
+	f.barWidth = width + D - near - inset
+
+	-- texts: the name on the ring's side, the health text on the other, the power value outside
+	local name, value, powerText = f.Name, f.HealthText, f.PowerText
+	name:SetFont(BODY_FONT, s.name, "")
+	value:SetFont(NUMBER_FONT, s.value, "")
+	name:ClearAllPoints()
+	value:ClearAllPoints()
+	powerText:ClearAllPoints()
+	if left then
+		value:SetPoint("RIGHT", health, "RIGHT", -4, 0)
+		value:SetJustifyH("RIGHT")
+		name:SetPoint("LEFT", health, "LEFT", 4, 0)
+		name:SetPoint("RIGHT", value, "LEFT", -4, 0)
+		name:SetJustifyH("LEFT")
+	else
+		value:SetPoint("LEFT", health, "LEFT", 4, 0)
+		value:SetJustifyH("LEFT")
+		name:SetPoint("RIGHT", health, "RIGHT", -4, 0)
+		name:SetPoint("LEFT", value, "RIGHT", 4, 0)
+		name:SetJustifyH("RIGHT")
+	end
+	if s.powerText then
+		powerText:SetFont(NUMBER_FONT, s.powerText, "")
+		if left then
+			powerText:SetPoint("RIGHT", power, "RIGHT", -4, 0)
+		else
+			powerText:SetPoint("LEFT", power, "LEFT", 4, 0)
+		end
+		powerText:Show()
+	else
+		powerText:Hide()
+	end
+end
+
+function UF.Layout(f)
+	local s, width = Sizes(f)
+	local D = s.D
+	f.ringSize = D
+	f.outward = f.info.side == "LEFT" and -1 or 1
+	f.sizes = s
+	f:SetSize(D + width, D)
+
+	LayoutRing(f, D)
+	LayoutDisc(f, D)
+	LayoutBars(f, s, width)
+
+	PlaceAtSpot(f, f.RaidIcon, SPOTS.raid)
+	PlaceAtSpot(f, f.LeaderIcon, SPOTS.leader)
+	PlaceAtSpot(f, f.QuestIcon, SPOTS.quest)
+	PlaceAtSpot(f, f.PvPIcon, SPOTS.pvp)
+	if f.RestIcon then PlaceAtSpot(f, f.RestIcon, SPOTS.rest) end
+
+	UF.LayoutCast(f)
+	UF.LayoutAuras(f)
+	UF.LayoutCombo(f)
+	UF.LayoutExtras(f)
+end

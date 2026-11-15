@@ -1,0 +1,415 @@
+--[[
+	ForeverUI - unit frames: what each frame shows
+
+	Name, level (in the disc: the difficulty colour on enemies, gold on friends, white for you
+	and your pet, the game's skull for a unit far above you or a corpse), health (class colour
+	for players, reaction colour for creatures, grey when tapped by others or offline; the text
+	reads Dead / Ghost / Offline when so), power (the game's power colours), the portrait (grey
+	when tapped), and the icons: raid mark, group leader or assistant, PvP crest, quest boss,
+	the elite / rare / boss art around the ring, and for the player the resting zzz and the
+	combat swords over the level.
+
+	The ring glows (its own art, grey and tinted, pulsing softly): in the threat colour while
+	the player has threat on the unit (on the player frame: on anything), otherwise red in
+	combat and gold while resting on the player frame.
+
+	Secret values: health, power, level, name and the raid mark index go straight into the
+	widgets (StatusBar:SetValue / SetMinMaxValues, SetText, SetFormattedText, the game's
+	AbbreviateNumbers and UnitHealthPercent take them); every value tested in Lua goes through
+	UF.Yes / UF.Readable first (FlareUI's approach).
+--]]
+
+local _, F = ...
+local T = F.Theme
+local L = F.L
+local UF = F.UnitFrames
+
+local Yes, Readable = UF.Yes, UF.Readable
+local canaccess = canaccessvalue or function() return true end
+
+-- unit colours (the game's meanings): reaction, tapped / offline, mana a little brighter than
+-- the game's deep blue so it reads on the dark plate
+local HOSTILE = {0.87, 0.27, 0.27}
+local NEUTRAL = {0.93, 0.78, 0.25}
+local FRIENDLY = {0.30, 0.78, 0.30}
+local GREY = {0.5, 0.5, 0.5}
+local MANA = {0.18, 0.48, 1.0}
+local GOLD = {1, 0.82, 0}
+local RESTING = {1.0, 0.82, 0.35}
+local COMBAT = {1.0, 0.22, 0.18}
+
+local DEAD_TEXT = _G.DEAD or "Dead"
+local OFFLINE_TEXT = _G.PLAYER_OFFLINE or "Offline"
+local BOTH_FORMAT = "%s  " .. T.Hex("textMuted") .. "%.0f%%|r" -- value, then the percent in the muted grey
+
+
+--[[ Small readers ]]--
+
+-- dead or a ghost, but not a hunter feigning death
+function UF.IsDead(unit)
+	if not Yes(UnitIsDeadOrGhost(unit)) then return false end
+	return not (UnitIsFeignDeath and Yes(UnitIsFeignDeath(unit)))
+end
+
+-- A number for the bars' texts, shortened the game's way (12.3K); secret values go in as they are
+local function Short(value)
+	local ok, text = pcall(AbbreviateNumbers, value)
+	if ok then return text end
+	return canaccess(value) and tostring(value or "") or ""
+end
+UF.Short = Short
+
+-- 0..100 for "%.0f%%" (the game's curve takes a secret health)
+local function HealthPercent(unit)
+	if UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
+		local ok, value = pcall(UnitHealthPercent, unit, true, CurveConstants.ScaleTo100)
+		if ok and not (canaccess(value) and value == nil) then return value end
+	end
+	local current, max = UnitHealth(unit), UnitHealthMax(unit)
+	if canaccess(current) and canaccess(max) and current and max and max > 0 then
+		return current / max * 100
+	end
+	return 0
+end
+
+-- A class colour from a secret class: the game's colour object takes it and returns secret
+-- r, g, b, which the bar takes (pcall: a missing colour)
+local function SecretClassRGB(class)
+	return C_ClassColor.GetClassColor(class):GetRGB()
+end
+
+local function HealthColor(unit)
+	if not Yes(UnitIsConnected(unit)) then return GREY[1], GREY[2], GREY[3] end
+	if Yes(UnitIsPlayer(unit)) then
+		if UF:DB().classColor then
+			local _, class = UnitClass(unit)
+			if not canaccess(class) then
+				local ok, r, g, b = pcall(SecretClassRGB, class)
+				if ok then return r, g, b end
+			elseif class then
+				local color = C_ClassColor.GetClassColor(class)
+				if color then return color:GetRGB() end
+			end
+		end
+		return T.RGBA("success")
+	end
+	if Yes(UnitIsTapDenied(unit)) then return GREY[1], GREY[2], GREY[3] end
+	local reaction = Readable(UnitReaction(unit, "player"))
+	local c = FRIENDLY
+	if reaction then
+		c = reaction <= 3 and HOSTILE or reaction == 4 and NEUTRAL or FRIENDLY
+	end
+	return c[1], c[2], c[3]
+end
+
+local function PowerColor(unit)
+	local powerType, token = UnitPowerType(unit)
+	token = Readable(token)
+	powerType = Readable(powerType)
+	if token == "MANA" or (token == nil and powerType == 0) then return MANA[1], MANA[2], MANA[3] end
+	local colors = _G.PowerBarColor
+	local c = colors and ((token and colors[token]) or (powerType and colors[powerType]))
+	if c and c.r then return c.r, c.g, c.b end
+	return MANA[1], MANA[2], MANA[3]
+end
+
+
+--[[ Updaters ]]--
+
+function UF.UpdateName(f)
+	local name = UnitName(f.fuiUnit)
+	if canaccess(name) and not name then name = "" end
+	f.Name:SetText(name)
+end
+
+function UF.UpdateLevel(f)
+	local unit, disc = f.fuiUnit, f.Disc
+	local level = UnitEffectiveLevel and UnitEffectiveLevel(unit) or UnitLevel(unit)
+	f.Level:SetTextColor(1, 1, 1)
+	if not canaccess(level) then
+		disc.Skull:Hide()
+		f.Level:SetText(level)
+		return
+	end
+	local mine = unit == "player" or unit == "pet"
+	local skull = not mine and (Yes(UnitIsCorpse(unit)) or not level or level <= 0)
+	if skull and disc.Skull:GetAtlas() then
+		disc.Skull:Show()
+		f.Level:SetText("")
+		return
+	end
+	disc.Skull:Hide()
+	if not level or level <= 0 then
+		f.Level:SetText("??")
+		f.Level:SetTextColor(T.RGBA("danger"))
+		return
+	end
+	f.Level:SetText(level)
+	if mine then return end
+	if Yes(UnitCanAttack("player", unit)) then
+		-- the game's difficulty for this creature, the level formula when that can't be read
+		local color
+		local api = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer
+		if api and GetDifficultyColor then
+			local ok, difficulty = pcall(api, unit)
+			if ok and canaccess(difficulty) and difficulty ~= nil then color = GetDifficultyColor(difficulty) end
+		end
+		color = color or (GetQuestDifficultyColor and GetQuestDifficultyColor(level))
+		if color then f.Level:SetTextColor(color.r, color.g, color.b) end
+	else
+		f.Level:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+	end
+end
+
+function UF.UpdateHealth(f)
+	local unit = f.fuiUnit
+	if not UF.Exists(unit) then return end
+	local bar = f.Health
+	bar:SetMinMaxValues(0, UnitHealthMax(unit))
+	bar:SetValue(UnitHealth(unit))
+	bar:SetStatusBarColor(HealthColor(unit))
+
+	local text = f.HealthText
+	local mode = UF:DB().healthText
+	if not Yes(UnitIsConnected(unit)) then
+		text:SetText(OFFLINE_TEXT)
+	elseif UF.IsDead(unit) then
+		text:SetText(Yes(UnitIsGhost(unit)) and L.UF_GHOST or DEAD_TEXT)
+	elseif mode == "none" then
+		text:SetText("")
+	elseif mode == "value" or (mode == "both" and f.info.size == "small") then
+		text:SetText(Short(UnitHealth(unit)))
+	elseif mode == "both" then
+		text:SetFormattedText(BOTH_FORMAT, Short(UnitHealth(unit)), HealthPercent(unit))
+	else
+		text:SetFormattedText("%.0f%%", HealthPercent(unit))
+	end
+end
+
+function UF.UpdatePower(f)
+	local unit = f.fuiUnit
+	if not UF.Exists(unit) then return end
+	local bar = f.Power
+	local powerType = UnitPowerType(unit)
+	local max = UnitPowerMax(unit, powerType)
+	bar:SetMinMaxValues(0, max)
+	bar:SetValue(UnitPower(unit, powerType))
+	bar:SetStatusBarColor(PowerColor(unit))
+	local text = f.PowerText
+	if not f.sizes or not f.sizes.powerText then return end
+	local empty = canaccess(max) and (not max or max == 0)
+	if not UF:DB().powerText or empty or UF.IsDead(unit) or not Yes(UnitIsConnected(unit)) then
+		text:SetText("")
+	else
+		text:SetText(Short(UnitPower(unit, powerType)))
+	end
+end
+
+function UF.UpdatePortrait(f)
+	local unit = UF.Exists(f.fuiUnit) and f.fuiUnit or "player"
+	local tex = f.Portrait.Tex
+	SetPortraitTexture(tex, unit, true)
+	-- tapped by someone else: grey, as on the game's target frame
+	local tapped = unit ~= "player" and not Yes(UnitPlayerControlled(unit)) and Yes(UnitIsTapDenied(unit))
+	tex:SetVertexColor(tapped and 0.5 or 1, tapped and 0.5 or 1, tapped and 0.5 or 1)
+end
+
+-- GetRaidTargetIndex can be secret; a secret is never nil, so it still means a mark is set, and
+-- SetRaidTargetIconTexture takes it as it is
+function UF.UpdateRaidIcon(f)
+	local index = GetRaidTargetIndex(f.fuiUnit)
+	local show
+	if not canaccess(index) then
+		show = true
+	else
+		show = index ~= nil and index > 0
+	end
+	if show and f.sample then show = false end
+	if show then SetRaidTargetIconTexture(f.RaidIcon, index) end
+	f.RaidIcon:SetShown(show)
+end
+
+
+--[[ Icons ]]--
+
+-- the atlas when the client has it, else the classic texture
+local function Art(tex, atlas, file, coords)
+	if UF.HasAtlas(atlas) then
+		tex:SetAtlas(atlas, false)
+	elseif file then
+		tex:SetTexture(file)
+		if coords then tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) else tex:SetTexCoord(0, 1, 0, 1) end
+	else
+		return false
+	end
+	return true
+end
+UF.Art = Art
+
+local function UpdateLeader(f, unit)
+	local icon = f.LeaderIcon
+	if not Yes(UnitIsPlayer(unit)) then icon:Hide() return end
+	if Yes(UnitIsGroupLeader(unit)) then
+		Art(icon, "UI-HUD-UnitFrame-Player-Group-LeaderIcon", "Interface\\GroupFrame\\UI-Group-LeaderIcon")
+		icon:Show()
+	elseif Yes(UnitIsGroupAssistant(unit)) then
+		Art(icon, nil, "Interface\\GroupFrame\\UI-Group-AssistantIcon")
+		icon:Show()
+	else
+		icon:Hide()
+	end
+end
+
+local function PvPRuleOff()
+	local rules, rule = C_GameRules, Enum.GameRule and Enum.GameRule.UnitFramePvPContextualDisabled
+	if not (rules and rules.IsGameRuleActive and rule) then return false end
+	local ok, active = pcall(rules.IsGameRuleActive, rule)
+	return ok and Yes(active)
+end
+
+local function UpdatePvP(f, unit)
+	local icon = f.PvPIcon
+	if PvPRuleOff() then icon:Hide() return end
+	local faction = Readable(UnitFactionGroup(unit))
+	if Yes(UnitIsPVPFreeForAll(unit)) then
+		Art(icon, "UI-HUD-UnitFrame-Player-PVP-FFAIcon", "Interface\\TargetingFrame\\UI-PVP-FFA")
+		icon:Show()
+	elseif Yes(UnitIsPVP(unit)) and faction == "Horde" then
+		Art(icon, "UI-HUD-UnitFrame-SmallCircle-Horde", "Interface\\TargetingFrame\\UI-PVP-Horde")
+		icon:Show()
+	elseif Yes(UnitIsPVP(unit)) and faction == "Alliance" then
+		Art(icon, "UI-HUD-UnitFrame-SmallCircle-Alliance", "Interface\\TargetingFrame\\UI-PVP-Alliance")
+		icon:Show()
+	else
+		icon:Hide()
+	end
+end
+
+-- The elite / rare / boss art around the ring, as the game picks it (GetBossPortraitFrameData,
+-- Camelot TargetFrameUtils.lua: gold, silver winged for rares, gold winged for bosses), hung
+-- from where the game hangs it on its target frame and scaled to our ring. Our target and focus
+-- rings are on the right like the game's, so the art is not mirrored.
+local function UpdateElite(f, unit)
+	local boss = f.Ring.Boss
+	boss:Hide()
+	if not f.info.elite or type(GetBossPortraitFrameData) ~= "function" then return end
+	local classification = Readable(UnitClassification(unit))
+	local ok, atlas, ox, oy = pcall(GetBossPortraitFrameData, unit, classification)
+	if not (ok and type(atlas) == "string") then return end
+	local info = C_Texture.GetAtlasInfo(atlas)
+	if not (info and info.width and info.height) then return end
+	boss:SetAtlas(atlas, false)
+	local w, h = info.width, info.height
+	local dx, dy, k = UF.FromBlizzardTarget(f, UF.BLIZZARD_FRAME_WIDTH + (ox or 0) - w / 2, (oy or 0) - h / 2)
+	boss:ClearAllPoints()
+	boss:SetSize(w * k, h * k)
+	boss:SetPoint("CENTER", f.Ring, "CENTER", dx, dy)
+	boss:Show()
+end
+
+local function UpdateQuest(f, unit)
+	local show = not Yes(UnitIsPlayer(unit)) and Yes(UnitIsQuestBoss(unit))
+	if show then
+		show = Art(f.QuestIcon, "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Quest", "Interface\\GossipFrame\\AvailableQuestIcon")
+	end
+	f.QuestIcon:SetShown(show and true or false)
+end
+
+-- the player: zzz while resting, the combat swords over the level in a fight
+local function UpdatePlayerState(f)
+	local inCombat = Yes(UnitAffectingCombat("player"))
+	local rest = f.RestIcon
+	if rest then
+		local resting = Yes(IsResting()) and not inCombat
+		rest:SetShown(resting)
+		if rest.anim then
+			if resting and not rest.anim:IsPlaying() then rest.anim:Play()
+			elseif not resting and rest.anim:IsPlaying() then rest.anim:Stop() end
+		end
+	end
+	local swords = f.Disc.Combat
+	local shown = inCombat and Art(swords, "UI-HUD-UnitFrame-Player-CombatIcon", "Interface\\CharacterFrame\\UI-StateIcon",
+		{0.5, 1, 0, 0.484375})
+	swords:SetShown(shown and true or false)
+	f.Level:SetAlpha(shown and 0 or 1)
+end
+
+-- The ring's glow: threat first, then (player) combat and resting
+function UF.UpdateTint(f)
+	local ring = f.Ring
+	local unit = f.fuiUnit
+	local color
+	if not f.sample then
+		local status
+		if unit == "player" then
+			status = Readable(UnitThreatSituation("player"))
+		elseif f.info.threat and UF.Exists(unit) then
+			status = Readable(UnitThreatSituation("player", unit))
+		end
+		if status and status > 0 and GetThreatStatusColor then
+			local r, g, b = GetThreatStatusColor(status)
+			f.threatRGB = f.threatRGB or {}
+			f.threatRGB[1], f.threatRGB[2], f.threatRGB[3] = r, g, b
+			color = f.threatRGB
+		elseif unit == "player" then
+			if Yes(UnitAffectingCombat("player")) then
+				color = COMBAT
+			elseif Yes(IsResting()) then
+				color = RESTING
+			end
+		end
+	end
+	if color and ring.hasArt then
+		ring.Tint:SetVertexColor(color[1], color[2], color[3])
+		ring.Tint:Show()
+		if not ring.Pulse:IsPlaying() then ring.Pulse:Play() end
+	else
+		ring.Tint:Hide()
+		ring.Pulse:Stop()
+	end
+end
+
+function UF.UpdateIndicators(f)
+	local unit = f.fuiUnit
+	if f.sample or not UF.Exists(unit) then return end
+	UF.UpdateRaidIcon(f)
+	UpdateLeader(f, unit)
+	UpdatePvP(f, unit)
+	UpdateQuest(f, unit)
+	UpdateElite(f, unit)
+	if unit == "player" then UpdatePlayerState(f) end
+	UF.UpdateTint(f)
+end
+
+-- the quest boss mark alone (QUEST_LOG_UPDATE)
+function UF.UpdateQuest(f)
+	if f.sample or not UF.Exists(f.fuiUnit) then return end
+	UpdateQuest(f, f.fuiUnit)
+end
+
+
+--[[ Edit Mode samples (a frame with no unit while Edit Mode is open) ]]--
+
+function UF.ApplySample(f)
+	f.sample = true
+	f.Name:SetText(L[f.info.label])
+	f.Level:SetText(Readable(UnitLevel("player")) or "")
+	f.Level:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+	f.Level:SetAlpha(1)
+	f.Disc.Skull:Hide()
+	f.Disc.Combat:Hide()
+	f.Health:SetMinMaxValues(0, 1)
+	f.Health:SetValue(0.75)
+	f.Health:SetStatusBarColor(f.info.side == "LEFT" and FRIENDLY[1] or HOSTILE[1],
+		f.info.side == "LEFT" and FRIENDLY[2] or HOSTILE[2], f.info.side == "LEFT" and FRIENDLY[3] or HOSTILE[3])
+	f.HealthText:SetText(UF:DB().healthText == "none" and "" or "75%")
+	f.Power:SetMinMaxValues(0, 1)
+	f.Power:SetValue(0.6)
+	f.Power:SetStatusBarColor(MANA[1], MANA[2], MANA[3])
+	f.PowerText:SetText(UF:DB().powerText and "1234" or "")
+	SetPortraitTexture(f.Portrait.Tex, "player", true)
+	f.Portrait.Tex:SetVertexColor(1, 1, 1)
+	for _, icon in ipairs({f.RaidIcon, f.LeaderIcon, f.PvPIcon, f.QuestIcon, f.Ring.Boss}) do icon:Hide() end
+	if f.RestIcon then f.RestIcon:Hide() end
+	UF.UpdateTint(f)
+end

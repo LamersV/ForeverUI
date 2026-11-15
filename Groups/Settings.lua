@@ -1,7 +1,7 @@
 --[[
 	Options of the group finder, declared for the options window (Settings/Registry.lua
-	explains the rows; Settings/Panel.lua draws them). The minimap button is the addon's
-	launcher now: its options are on the General page.
+	explains the rows; Settings/Panel.lua draws them). The minimap button's options are on the
+	General page, with the addon's other minimap buttons (Launcher/Launcher.lua).
 
 	Every other option of the old page is here, with the same saved key and the same effect.
 --]]
