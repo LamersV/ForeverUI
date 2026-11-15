@@ -263,53 +263,129 @@ end
 
 local SETTLE_ROUNDS = 8
 
-local function Settle(cell, width, height)
-	local merged = true
-	while merged do
-		merged = false
-		for i = 1, groupCount do
-			local a = groups[i]
-			local j = i + 1
-			while j <= groupCount do
-				local b = groups[j]
-				if a.base == b.base and abs((a.x - b.x) * width) < cell and abs((a.y - b.y) * height) < cell then
-					MergeGroups(a, b)
-					-- (the last group takes its place; the merged one stays in the pool for reuse)
-					groups[j], groups[groupCount] = groups[groupCount], b
-					groupCount = groupCount - 1
-					merged = true
-				else
-					j = j + 1
+-- The groups by screen cell (one pin wide), so each one is only compared with those in its cell
+-- and the 8 around it: two closer than a pin are never further apart than that. (Zooming lays
+-- out every frame, and a continent holds a couple of hundred groups: comparing every pair was
+-- tens of thousands of tests per pass.) The lists are reused between layouts.
+local grid, gridLists = {}, {}
+
+local function BuildGrid(cell, onScreen, width, height)
+	wipe(grid)
+	local used = 0
+	for i = 1, groupCount do
+		local group = groups[i]
+		group.index = i
+		local x, y
+		if onScreen then
+			x, y = group.px, group.py
+		else
+			x, y = group.x * width, group.y * height
+		end
+		local key = floor(x / cell) * 1e5 + floor(y / cell)
+		local list = grid[key]
+		if not list then
+			used = used + 1
+			list = gridLists[used]
+			if not list then
+				list = {}
+				gridLists[used] = list
+			end
+			list.n = 0
+			grid[key] = list
+		end
+		list.n = list.n + 1
+		list[list.n] = group
+	end
+end
+
+-- Merges each group with the later ones of its kind closer than a pin; true when any merged.
+-- A merged group is marked and moved past the live ones at the end (it stays in the pool).
+local function MergePass(cell, width, height)
+	BuildGrid(cell, false, width, height)
+	local merged = false
+	for i = 1, groupCount do
+		local a = groups[i]
+		if not a.dead then
+			local cx, cy = floor(a.x * width / cell), floor(a.y * height / cell)
+			for dx = -1, 1 do
+				for dy = -1, 1 do
+					local list = grid[(cx + dx) * 1e5 + (cy + dy)]
+					if list then
+						for k = 1, list.n do
+							local b = list[k]
+							-- (b, later than a, has not moved this pass: its cell is still right)
+							if b.index > i and not b.dead and a.base == b.base
+								and abs((a.x - b.x) * width) < cell and abs((a.y - b.y) * height) < cell then
+								MergeGroups(a, b)
+								b.dead = true
+								merged = true
+							end
+						end
+					end
 				end
 			end
 		end
 	end
+	if merged then
+		local live = 0
+		for i = 1, groupCount do
+			local group = groups[i]
+			if not group.dead then
+				live = live + 1
+				groups[i], groups[live] = groups[live], group
+			end
+		end
+		for i = live + 1, groupCount do groups[i].dead = nil end
+		groupCount = live
+	end
+	return merged
+end
+
+-- One round of pushing apart the groups closer than a pin; true when any moved. (A pair that
+-- comes within reach during the round is met in the next one.)
+local function PushRound(cell)
+	BuildGrid(cell, true)
+	local moved = false
+	for i = 1, groupCount do
+		local a = groups[i]
+		local cx, cy = floor(a.px / cell), floor(a.py / cell)
+		for gx = -1, 1 do
+			for gy = -1, 1 do
+				local list = grid[(cx + gx) * 1e5 + (cy + gy)]
+				if list then
+					for k = 1, list.n do
+						local b = list[k]
+						if b.index > i then
+							local dx, dy = b.px - a.px, b.py - a.py
+							if abs(dx) < cell and abs(dy) < cell then
+								local distance = sqrt(dx * dx + dy * dy)
+								if distance < cell then
+									if distance < cell * 0.01 then -- the same spot: side by side
+										dx, dy, distance = 1, 0, 1
+									end
+									local push = (cell - distance) / 2 / distance
+									a.px, a.py = a.px - dx * push, a.py - dy * push
+									b.px, b.py = b.px + dx * push, b.py + dy * push
+									moved = true
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return moved
+end
+
+local function Settle(cell, width, height)
+	while MergePass(cell, width, height) do end
 	for i = 1, groupCount do
 		local group = groups[i]
 		group.px, group.py = group.x * width, group.y * height
 	end
 	for _ = 1, SETTLE_ROUNDS do
-		local moved = false
-		for i = 1, groupCount - 1 do
-			local a = groups[i]
-			for j = i + 1, groupCount do
-				local b = groups[j]
-				local dx, dy = b.px - a.px, b.py - a.py
-				if abs(dx) < cell and abs(dy) < cell then
-					local distance = sqrt(dx * dx + dy * dy)
-					if distance < cell then
-						if distance < cell * 0.01 then -- the same spot: side by side
-							dx, dy, distance = 1, 0, 1
-						end
-						local push = (cell - distance) / 2 / distance
-						a.px, a.py = a.px - dx * push, a.py - dy * push
-						b.px, b.py = b.px + dx * push, b.py + dy * push
-						moved = true
-					end
-				end
-			end
-		end
-		if not moved then break end
+		if not PushRound(cell) then break end
 	end
 end
 
