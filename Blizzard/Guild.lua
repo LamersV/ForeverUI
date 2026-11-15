@@ -275,6 +275,12 @@ end
 
 local function DressTab(tab)
 	if parts[tab] or type(tab.GetChecked) ~= "function" then return end
+	-- RightSideTabTemplate's art has no key (a BORDER texture, SpellBook-SkillLineTab, 64 x 64 at
+	-- -3, 11: the slanted corner left of the tab): every texture of the tab faded but the
+	-- disabled shade over the icon (IconOverlay)
+	for _, region in ipairs({tab:GetRegions()}) do
+		if region ~= tab.IconOverlay and region.IsObjectType and region:IsObjectType("Texture") then Fade(region) end
+	end
 	Fade(tab.Background)
 	Fade(tab.Icon)
 	Fade(tab:GetNormalTexture())
@@ -363,8 +369,15 @@ local function DressList(list)
 	FadeRegions(list) -- Bg, TopFiligree, BottomFiligree
 	FadeRegions(list.FilligreeOverlay) -- the corners and the gold bars
 	FadeInset(list.InsetFrame)
-	-- (the list takes the window's level: our card one above it, under the rows)
-	CardBehind(list, IsFrame(list.InsetFrame) and list.InsetFrame or list, list:GetFrameLevel() + 1)
+	-- (the list takes the window's level, its ScrollBox one above: our card as the ScrollBox's own
+	-- textures, over the inset's rect, so it lies over our body and under the rows for sure)
+	local scroll, region = list.ScrollBox, IsFrame(list.InsetFrame) and list.InsetFrame or list
+	if IsFrame(scroll) and not parts[region] then
+		local fill = Sliced(scroll, "fill", "BACKGROUND", -8, "surface")
+		fill:SetAllPoints(region)
+		Sliced(scroll, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
+		parts[region] = fill
+	end
 	F.Call(Kit.ScrollBar, list.ScrollBar)
 	Kit.EachElement(list.ScrollBox, DressEntry)
 end
