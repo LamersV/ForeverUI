@@ -25,18 +25,19 @@ ns.QuestLog = QuestLog
 
 local READY = {0.3, 0.85, 0.35} -- the list's band (on its dark background)
 -- the line under the title, on the parchment: dark ink
-local INK = {0.24, 0.16, 0.08}
-local INK_SOFT = {0.36, 0.3, 0.24}
-local INK_XP = {0.4, 0.15, 0.6}
-local INK_READY = {0.1, 0.45, 0.1}
+-- (dark and saturated: the lighter inks were lost on the parchment)
+local INK = {0.18, 0.1, 0.03}
+local INK_SOFT = {0.22, 0.15, 0.07}
+local INK_XP = {0.32, 0.04, 0.5}
+local INK_READY = {0, 0.36, 0}
 -- the quest's level by its difficulty for you, in inks that read on the parchment (the
 -- game's difficulty colors are made for dark backgrounds: its yellow is lost on it)
 local LEVEL_INK = {
-	impossible = {0.7, 0.05, 0.05},
-	difficult = {0.72, 0.3, 0},
-	fair = {0.45, 0.32, 0},
-	easy = {0.08, 0.42, 0.08},
-	trivial = {0.38, 0.36, 0.34},
+	impossible = {0.62, 0, 0},
+	difficult = {0.62, 0.2, 0},
+	fair = {0.36, 0.22, 0},
+	easy = {0, 0.36, 0},
+	trivial = {0.28, 0.26, 0.24},
 }
 local floor = math.floor
 
@@ -98,8 +99,8 @@ end
 -- its own font goes back whenever another window shows a quest. (SetFont, not
 -- SetFontObject: the colors the game set stay.)
 local HEADER_SCALE = 0.85
-local BODY_SCALE = 0.92 -- (the standard font is wider than the quest font at the same size)
-local DESCRIPTION_SCALE = 1 -- the description, the longest text, a little bigger
+local TITLE_SCALE = 1 -- the quest's name, above its headers
+local BODY_SCALE = 1 -- the summary, the objectives and the description: all of one size
 local saved = {} -- font string -> {file, size, flags} the game gave it
 
 local function PlainFont(region, plain, scale)
@@ -123,16 +124,41 @@ local BODY = {"QuestInfoObjectivesText", "QuestInfoDescriptionText", "QuestInfoG
 	"QuestInfoTimerText", "QuestInfoSpellObjectiveLearnLabel", "QuestInfoRequiredMoneyText"}
 
 local function PlainHeaders(plain)
-	PlainFont(QuestInfoTitleHeader, plain)
+	PlainFont(QuestInfoTitleHeader, plain, TITLE_SCALE)
 	PlainFont(QuestInfoDescriptionHeader, plain)
 	PlainFont(QuestInfoObjectivesHeader, plain)
 	for _, name in ipairs(BODY) do
-		PlainFont(_G[name], plain, name == "QuestInfoDescriptionText" and DESCRIPTION_SCALE or BODY_SCALE)
+		PlainFont(_G[name], plain, BODY_SCALE)
 	end
 	-- the objectives' lines (the game makes more as quests need them)
 	local objectives = QuestInfoObjectivesFrame and QuestInfoObjectivesFrame.Objectives
 	for _, line in ipairs(objectives or {}) do
 		PlainFont(line, plain, BODY_SCALE)
+	end
+end
+
+-- The objectives in inks of the parchment: the game greys out the ones done (a color made
+-- for dark backgrounds), here they turn green; the others dark. The game colors them again
+-- on every display, also in the quest giver's window, so nothing needs giving back.
+local function Near(r, g, b, color)
+	return math.abs(r - color[1]) < 0.02 and math.abs(g - color[2]) < 0.02 and math.abs(b - color[3]) < 0.02
+end
+
+local function InkObjectives()
+	local objectives = QuestInfoObjectivesFrame and QuestInfoObjectivesFrame.Objectives
+	local done = {0.5, 0.5, 0.5}
+	local doneColor = QUEST_OBJECTIVE_COMPLETED_FONT_COLOR
+	if doneColor and doneColor.GetRGB then done = {doneColor:GetRGB()} end
+	for _, line in ipairs(objectives or {}) do
+		if line:IsShown() then
+			local r, g, b = line:GetTextColor()
+			-- (already ours from an earlier pass: stays as it is)
+			if Near(r, g, b, done) or Near(r, g, b, INK_READY) then
+				line:SetTextColor(INK_READY[1], INK_READY[2], INK_READY[3])
+			else
+				line:SetTextColor(INK[1], INK[2], INK[3])
+			end
+		end
 	end
 end
 
@@ -232,6 +258,7 @@ local function OnDisplay(template)
 		return
 	end
 	PlainHeaders(true)
+	InkObjectives()
 	local questID = details.questID
 	local text = questID and InfoText(questID)
 	if not text then
@@ -239,7 +266,8 @@ local function OnDisplay(template)
 		return
 	end
 	if not infoLine then
-		infoLine = contents:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		-- (the size of the text below it: the small font was hard to read in color)
+		infoLine = contents:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		infoLine:SetJustifyH("LEFT")
 		infoLine:SetWordWrap(true)
 		infoLine:SetTextColor(INK[1], INK[2], INK[3]) -- (the separators; each part has its own color)

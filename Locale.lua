@@ -29,6 +29,7 @@ local L = {
 	SPIRIT_HEALER = "Spirit Healer",
 	GRAVEYARD = "Graveyard",
 	CORPSE = "Your corpse",
+	GUARD_POI = "Pointed out by a guard",
 
 	-- coordinates
 	PLAYER = "Player",
@@ -269,6 +270,7 @@ if GetLocale() == "ptBR" then
 		SPIRIT_HEALER = "Curandeiro Espiritual",
 		GRAVEYARD = "Cemitério",
 		CORPSE = "Seu corpo",
+		GUARD_POI = "Indicado por um guarda",
 
 		PLAYER = "Jogador",
 		CURSOR = "Cursor",

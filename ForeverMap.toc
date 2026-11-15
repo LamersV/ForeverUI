@@ -27,6 +27,7 @@ Arrow.lua
 GamePins.lua
 Points.lua
 Death.lua
+Directions.lua
 Rares.lua
 Markers.lua
 QuestAreas.lua

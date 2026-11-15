@@ -20,8 +20,9 @@ globals = {
 
 -- read: the WoW API and Blizzard frames/strings the addon uses
 read_globals = {
+	"QUEST_OBJECTIVE_COMPLETED_FONT_COLOR",
 	"AddonCompartmentFrame", "BackdropTemplateMixin", "BreakUpLargeNumbers", "C_AddOns",
-	"C_AreaPoiInfo", "C_CVar", "C_DeathInfo", "C_Map", "C_MapExplorationInfo", "C_Minimap",
+	"C_AreaPoiInfo", "C_CVar", "C_DeathInfo", "C_GossipInfo", "C_Map", "C_MapExplorationInfo", "C_Minimap",
 	"C_QuestLog", "C_Reputation", "C_Spell", "C_SuperTrack", "C_TaxiMap", "C_Texture", "C_Timer",
 	"C_TooltipInfo", "C_UI", "C_VignetteInfo", "ChatTypeInfo", "CombatLogGetCurrentEventInfo",
 	"CreateFrame", "CreateVector2D", "date", "Enum", "EventUtil", "ExpansionLandingPageMinimapButton",
