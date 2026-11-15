@@ -71,7 +71,6 @@ local MUTE = 0.78 -- the fill's colours toned down (quiet under the action bars)
 local GLOSS_ALPHA = 0.1 -- the highlight line along the fill's top
 local TICK_ALPHA = 0.10 -- the segment marks (white hairlines) when shown
 local RESTED_ALPHA = 0.3 -- the rested band past the fill
-local TRACK = {0.045, 0.048, 0.056} -- the track (opaque: it hides the game's art)
 local CHECK_EVERY = 3 -- seconds: the safety net's check (everything is followed by hooks and events)
 local SEGMENTS = 20 -- when the game's count cannot be read (Camelot: STATUS_BAR_NUM_SEGMENTS)
 local TEXT_SIZE = 11
@@ -318,7 +317,7 @@ local function Cover(container)
 	-- the track: opaque, rounded, a thin neutral rim
 	local track = Sliced(cover, "fill", "BACKGROUND", 0)
 	track:SetAllPoints(cover)
-	track:SetVertexColor(TRACK[1], TRACK[2], TRACK[3], 1)
+	track:SetVertexColor(T.RGBA("track")) -- (opaque: it hides the game's art)
 	local rim = Sliced(cover, "rim", "BORDER", 0)
 	rim:SetAllPoints(cover)
 	rim:SetVertexColor(T.RGBA("edgeHover"))

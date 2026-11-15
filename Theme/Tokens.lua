@@ -39,6 +39,7 @@ T.color = {
 	edge = {1, 1, 1, 0.10}, -- neutral rim of cards and controls
 	edgeHover = {1, 1, 1, 0.24},
 	shadow = {0, 0, 0, 1},
+	track = {0.045, 0.048, 0.056, 1}, -- a bar's empty track (opaque: it hides the game's art)
 
 	-- text
 	title = {1, 0.82, 0, 1}, -- the game's yellow (GameFontNormal)

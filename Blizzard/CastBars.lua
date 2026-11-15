@@ -61,8 +61,6 @@ F.AddStrings({
 })
 
 local CAST_OUT_X, CAST_OUT_Y = 4, 3 -- our box past the bar (the fill clears the 6 px corners and the rim)
-local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
-local SPARK_WIDTH = 2
 local FLASH_ALPHA = 0.6 -- the end flash, tinted
 
 -- The cast bar's states (CastingBarType on this client) -> a theme token.
@@ -95,7 +93,7 @@ end
 
 -- Our box (fill and rim) around a bar, on owner.
 local function Box(owner, bar)
-	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "control")
+	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "track")
 	local rim = Kit.Sliced(owner, "rim", "OVERLAY", 7, "rimSoft")
 	for _, texture in ipairs({box, rim}) do
 		texture:SetPoint("TOPLEFT", bar, "TOPLEFT", -CAST_OUT_X, CAST_OUT_Y)
@@ -117,8 +115,9 @@ end
 
 --[[ The cast bar's look: shared with the nameplates' cast bars (Blizzard/Nameplates.lua) ]]--
 
--- What a CastingBarMixin bar gets on both: the fill flat in the state's colour (T.castColor),
--- the end flash tinted the same, our thin spark in place of the game's, the icon cropped. The
+-- What a CastingBarMixin bar gets on both: our rounded fill (Kit.RoundFill: every bar's look)
+-- in the state's colour (T.castColor), the end flash tinted the same, our thin spark in place
+-- of the game's, the icon cropped. The empowered state stays the game's own fill. The
 -- box, the art faded and the fonts are each file's own (the plates keep the interrupt shield,
 -- the only sign of a secret state, and their slug font).
 local Look = {FX = CAST_FX}
@@ -137,25 +136,20 @@ end
 function Look.Spark(statusBar)
 	local fill = statusBar:GetStatusBarTexture()
 	if not fill then return end
-	local spark = statusBar:CreateTexture(nil, "OVERLAY", nil, 6)
-	spark:SetColorTexture(T.RGBA("text", 0.9))
-	spark:SetWidth(SPARK_WIDTH)
-	spark:SetPoint("TOP", fill, "TOPRIGHT", 0, 0)
-	spark:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
-	spark:Hide()
-	return spark
+	return Kit.FillSpark(statusBar, fill)
 end
 
--- after bar:UpdateBarFillTexture(isFull); refs.spark: ours
+-- after bar:UpdateBarFillTexture(isFull); refs.round: our fill (Kit.RoundFill), refs.spark: ours
 function Look.Paint(bar, refs)
 	local token = Look.Token(bar)
 	if not token then
 		if refs.spark then refs.spark:Hide() end
+		Kit.RoundFillOff(refs.round)
 		return
 	end
 	local r, g, b = T.RGBA(token)
-	bar:SetStatusBarTexture(BAR_TEXTURE)
-	bar:SetStatusBarColor(r, g, b, 1)
+	Kit.RoundFillOn(refs.round, bar:GetStatusBarTexture()) -- (the game may have made a new one)
+	Kit.PaintRoundFill(refs.round, r, g, b)
 	if Kit.IsFrame(bar.Flash) and bar.Flash.SetVertexColor then bar.Flash:SetVertexColor(r, g, b, FLASH_ALPHA) end
 end
 
@@ -201,7 +195,7 @@ end
 local function DressCast(bar)
 	if parts[bar] or type(bar) ~= "table" or type(bar.UpdateBarFillTexture) ~= "function" then return end
 	local box, rim = Box(bar, bar)
-	parts[bar] = {box = box, rim = rim, spark = Spark(bar)}
+	parts[bar] = {box = box, rim = rim, spark = Spark(bar), round = Kit.RoundFill(bar, "ARTWORK", 1)}
 	for _, key in ipairs(CAST_ART) do Fade(bar[key]) end
 	for _, key in ipairs(CAST_FX) do Fade(bar[key], true) end
 	Look.CropIcon(bar)
@@ -236,9 +230,10 @@ local function DressSwing(frame, colour)
 
 	-- the box on the StatusBar: the game dims it out of range, ours along
 	local box, rim = Box(statusBar, statusBar)
-	statusBar:SetStatusBarTexture(BAR_TEXTURE)
-	statusBar:SetStatusBarColor(colour[1], colour[2], colour[3], 1)
-	parts[frame] = {box = box, rim = rim, statusBar = statusBar, spark = Spark(statusBar)}
+	local round = Kit.RoundFill(statusBar, "ARTWORK", 1)
+	Kit.RoundFillOn(round, statusBar:GetStatusBarTexture())
+	Kit.PaintRoundFill(round, colour[1], colour[2], colour[3])
+	parts[frame] = {box = box, rim = rim, statusBar = statusBar, spark = Spark(statusBar), round = round}
 	Font(statusBar.TypeLabel, "Body")
 	Font(statusBar.TimeLabel, "Number", SWING_TIME_BONUS) -- (once: the bar is dressed once)
 

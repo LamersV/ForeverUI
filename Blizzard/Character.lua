@@ -57,8 +57,8 @@
 	  * the bars (ColoredProgressBarTemplate, Camelot): an unnamed BACKGROUND track, Fill
 	    (BORDER, masked; SetAtlas by SetFillTextureByColorType, SetVertexColor by UpdateBarColor,
 	    width and texture coordinates by SetFillPercent), FillArea (6 in), Text. Both setters
-	    are followed: the fill becomes our flat texture in the colour type's colour times the
-	    game's vertex colour
+	    are followed: our rounded fill (Kit.RoundFill, over the game's at alpha 0) in the colour
+	    type's colour times the game's vertex colour
 	  * the detail panes (CharacterFrameSidePaneTemplate: ReputationDetailFrame, SkillDetailFrame,
 	    TokenDetailFrame, PVPRankFrame.DetailFrame): Title, Divider, DescriptionScrollBar, rows
 	    from pools (LayoutRows followed: category rows and icon rows dressed), the bars and the
@@ -104,7 +104,6 @@ local TITLE_SIDE = 28 -- the title's text kept clear of the close box, the same 
 -- under our rim)
 local PAGE_BUTTON = 24
 local BAR_H = 19 -- our box around a bar's 15-high fill
-local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
 local STRIPE_ALPHA = 0.04 -- every other stat row
 
 local SLOTS = {"Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist", "Hands", "Waist",
@@ -366,19 +365,19 @@ end
 
 --[[ Bars (ColoredProgressBarTemplate) ]]--
 
+-- our rounded fill (Kit.RoundFill) in the colour type's colour times the game's vertex colour
 local function PaintBar(bar)
 	local state = bars[bar]
-	local fill = bar.Fill
-	if not (state and IsFrame(fill)) then return end
+	if not (state and IsFrame(bar.Fill)) then return end
 	local kind = KIND_COLOURS[state[1]] or KIND_COLOURS[4]
-	fill:SetVertexColor(kind[1] * state[2], kind[2] * state[3], kind[3] * state[4], 1)
+	Kit.PaintRoundFill(state.round, kind[1] * state[2], kind[2] * state[3], kind[3] * state[4])
 end
 
--- after bar:SetFillTextureByColorType(colorType): our flat texture instead of the atlas
+-- after bar:SetFillTextureByColorType(colorType): the colour type (the atlas stays the game's,
+-- under ours)
 local function AfterKind(bar, kind)
 	local state = bars[bar]
 	if not state then return end
-	bar.Fill:SetTexture(BAR_TEXTURE)
 	state[1] = KIND_COLOURS[kind] and kind or 4
 	PaintBar(bar)
 end
@@ -397,15 +396,17 @@ local function DressBar(bar)
 	for _, region in ipairs({bar:GetRegions()}) do
 		if region ~= fill and region:GetObjectType() == "Texture" then region:SetAlpha(0) end -- the track
 	end
-	local box = Sliced(bar, "fill", "BACKGROUND", -8, "control")
+	local box = Sliced(bar, "fill", "BACKGROUND", -8, "track")
 	box:SetPoint("LEFT", area, "LEFT", -Kit.OUTSET, 0)
 	box:SetPoint("RIGHT", area, "RIGHT", Kit.OUTSET, 0)
 	box:SetHeight(BAR_H)
 	Sliced(bar, "rim", "ARTWORK", -8, "rimSoft"):SetAllPoints(box) -- (over the fill, under the text)
 	-- the colour now: the atlas tells the type, the vertex colour the game's last colour
 	local r, g, b = fill:GetVertexColor()
-	bars[bar] = {KIND_BY_ATLAS[fill.GetAtlas and fill:GetAtlas() or ""] or 4, r or 1, g or 1, b or 1}
-	fill:SetTexture(BAR_TEXTURE)
+	local state = {KIND_BY_ATLAS[fill.GetAtlas and fill:GetAtlas() or ""] or 4, r or 1, g or 1, b or 1}
+	state.round = Kit.RoundFill(bar, "BORDER", 1) -- (over the track, under the rim and the text)
+	bars[bar] = state
+	Kit.RoundFillOn(state.round, fill)
 	PaintBar(bar)
 	if type(bar.SetFillTextureByColorType) == "function" then hooksecurefunc(bar, "SetFillTextureByColorType", AfterKind) end
 	if type(bar.UpdateBarColor) == "function" then hooksecurefunc(bar, "UpdateBarColor", AfterColour) end

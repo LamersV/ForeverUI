@@ -25,6 +25,9 @@
 		Kit.LargeSideTab(tab, iconName, paint)   a large side tab (its art faded) as that bookmark
 		Kit.MedallionIcon(icon, name, portrait)  our painted icon on a medallion, or the game's portrait
 		Kit.GradientFill(fill, r, g, b, lift, dim)  a bar fill's soft vertical gradient
+		Kit.RoundFill(owner, layer, sublevel)     our rounded fill (every bar's look); Kit.RoundFillOn(refs,
+		                                gameFill) over the game's (held at alpha 0), Kit.RoundFillOff(refs),
+		                                Kit.PaintRoundFill(refs, r, g, b); Kit.FillSpark(owner, gameFill)
 		Kit.SideTabBox(tab, edge, withIcon)   a side tab as a square bookmark on the window's right
 		                                edge (the tab made as high: the column closes up)
 		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (default
@@ -362,6 +365,118 @@ function Kit.GradientFill(fill, r, g, b, lift, dim)
 	else
 		fill:SetVertexColor(r, g, b, 1)
 	end
+end
+
+--[[ Rounded bars: the one look of every bar (a dark track, a rounded fill with a soft gradient
+	and a faint highlight line along its top) ]]--
+
+Kit.BAR_LIFT, Kit.BAR_DIM, Kit.BAR_GLOSS = 0.12, 0.3, 0.1 -- the fill's gradient and highlight line
+Kit.SPARK_WIDTH, Kit.SPARK_ALPHA = 1, 0.85 -- a spark on the fill's end: thin, in the accent
+
+local fillRefs = setmetatable({}, {__mode = "k"}) -- a game fill region -> our fill over it
+local holdFill = setmetatable({}, {__mode = "k"}) -- ... -> true while ours stands in for it
+local followed = setmetatable({}, {__mode = "k"}) -- ... -> its SetAlpha and Show / Hide followed
+
+local function HoldFill(region, alpha)
+	if holdFill[region] and alpha ~= 0 then region:SetAlpha(0) end
+end
+
+-- ours shown with the game's region (the game hides its fill at 0: a texture at width 0 would
+-- show at its full size)
+local function SyncFillShown(region)
+	local refs = fillRefs[region]
+	if not (refs and refs.region == region) then return end
+	local shown = refs.ours and region:IsShown() and true or false
+	refs.fill:SetShown(shown)
+	refs.gloss:SetShown(shown)
+end
+
+-- ours (true) or the game's (false) fill on show
+local function Stand(refs, ours)
+	refs.ours = ours
+	local region = refs.region
+	if not region then
+		refs.fill:Hide()
+		refs.gloss:Hide()
+		return
+	end
+	holdFill[region] = ours or nil
+	region:SetAlpha(ours and 0 or 1)
+	SyncFillShown(region)
+end
+
+-- Our rounded fill and its highlight line on owner (layer, sublevel: under the bar's texts and
+-- rim); placed over a game fill region with Kit.RoundFillOn, painted with Kit.PaintRoundFill.
+function Kit.RoundFill(owner, layer, sublevel)
+	layer, sublevel = layer or "ARTWORK", sublevel or 1
+	local fill = Sliced(owner, "fill", layer, sublevel)
+	fill:Hide()
+	local gloss = owner:CreateTexture(nil, layer, nil, sublevel + 1)
+	gloss:SetColorTexture(1, 1, 1, Kit.BAR_GLOSS)
+	gloss:SetHeight(1)
+	gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 3, -1)
+	gloss:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -3, -1)
+	gloss:Hide()
+	return {fill = fill, gloss = gloss}
+end
+
+-- Ours over region: the game's fill now (a StatusBar's fill texture, a progress bar's Fill),
+-- held at alpha 0 under it. Ours takes its rect by anchors, so the bar's value is never read
+-- (it may be secret); a reversed fill comes along. Again after the game may have made a new one.
+function Kit.RoundFillOn(refs, region)
+	local old = refs.region
+	if old and old ~= region then
+		holdFill[old] = nil
+		old:SetAlpha(1)
+	end
+	if not IsFrame(region) then
+		refs.region = nil
+		Stand(refs, false)
+		return
+	end
+	refs.region = region
+	fillRefs[region] = refs
+	if not followed[region] then
+		followed[region] = true
+		hooksecurefunc(region, "SetAlpha", HoldFill)
+		for _, method in ipairs({"Show", "Hide", "SetShown"}) do
+			if type(region[method]) == "function" then hooksecurefunc(region, method, SyncFillShown) end
+		end
+	end
+	refs.fill:ClearAllPoints()
+	refs.fill:SetAllPoints(region)
+	Stand(refs, not refs.secret) -- (a secret colour last: the game's stays)
+end
+
+-- the game's fill back and ours hidden (a state the game draws itself: the empowered cast)
+function Kit.RoundFillOff(refs)
+	Stand(refs, false)
+end
+
+-- Our fill in (r, g, b) with the soft gradient, painted again only when the colour changes. A
+-- secret colour is never handled: the game's fill shows (flat, in its colour) until a readable one.
+function Kit.PaintRoundFill(refs, r, g, b)
+	if F.IsSecret(r) or F.IsSecret(g) or F.IsSecret(b) or type(r) ~= "number" then
+		refs.r, refs.secret = nil, true
+		if refs.region then Stand(refs, false) end
+		return
+	end
+	refs.secret = false
+	if refs.region and not refs.ours then Stand(refs, true) end
+	if refs.r == r and refs.g == g and refs.b == b then return end
+	refs.r, refs.g, refs.b = r, g, b
+	Kit.GradientFill(refs.fill, r, g, b, Kit.BAR_LIFT, Kit.BAR_DIM)
+end
+
+-- A thin spark of ours on the right end of a game fill region (shown by the caller).
+function Kit.FillSpark(owner, region, sublevel)
+	local spark = owner:CreateTexture(nil, "OVERLAY", nil, sublevel or 6)
+	spark:SetColorTexture(T.RGBA("accent", Kit.SPARK_ALPHA))
+	spark:SetWidth(Kit.SPARK_WIDTH)
+	spark:SetPoint("TOP", region, "TOPRIGHT", 0, 0)
+	spark:SetPoint("BOTTOM", region, "BOTTOMRIGHT", 0, 0)
+	spark:Hide()
+	return spark
 end
 
 -- A medallion's icon: our painted tab icon name (Media/Tabs/<name>) shown, the game's portrait

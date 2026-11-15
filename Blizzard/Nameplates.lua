@@ -85,7 +85,6 @@ F.AddStrings({
 })
 
 local OUT_X, OUT_Y = 3, 3 -- our box past a bar (the fill clears the rounded corners)
-local BAR_TEXTURE = "Interface\\Buttons\\WHITE8x8"
 local FONT_OBJECT = "SystemFont_NamePlate_Outlined" -- the game's: Friz Quadrata, outlined, slug
 local BODY_FONT = T.font.Body:GetFont() -- only if that font object is missing
 local NAME_BONUS = 1 -- the name this much larger than the health texts
@@ -150,7 +149,7 @@ local Readable = F.Readable -- (value when it can be read, else nil)
 -- our box (fill and rim) over region, outset past its edges; returns the rim
 local function Box(owner, region, outX, outY)
 	local Kit = F.SkinKit
-	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "control")
+	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "track")
 	local rim = Kit.Sliced(owner, "rim", "OVERLAY", 7, "rimSoft")
 	for _, texture in ipairs({box, rim}) do
 		texture:SetPoint("TOPLEFT", region, "TOPLEFT", -outX, outY)
@@ -162,7 +161,7 @@ end
 -- our level box on the level frame, anchored to the bar: as tall as the bar's box, LEVEL_GAP after it
 local function LevelBox(level, healthBar)
 	local Kit = F.SkinKit
-	local box = Kit.Sliced(level, "fill", "BACKGROUND", -8, "control")
+	local box = Kit.Sliced(level, "fill", "BACKGROUND", -8, "track")
 	local rim = Kit.Sliced(level, "rim", "OVERLAY", 7, "rimSoft")
 	local x = OUT_X + LEVEL_GAP
 	for _, texture in ipairs({box, rim}) do
@@ -279,7 +278,7 @@ local function DressCast(bar)
 	if parts[bar] or not (Usable(bar) and type(bar.UpdateBarFillTexture) == "function") then return end
 	local spark = F.CastBarLook.Spark(bar)
 	if not spark then return end
-	parts[bar] = {rim = Box(bar, bar, OUT_X, OUT_Y), spark = spark}
+	parts[bar] = {rim = Box(bar, bar, OUT_X, OUT_Y), spark = spark, round = F.SkinKit.RoundFill(bar, "ARTWORK", 1)}
 	F.CastBarLook.CropIcon(bar)
 
 	StyleCast(bar)
@@ -384,8 +383,9 @@ local function CachedColor(refs, unit)
 	return c
 end
 
--- after CompactUnitFrame_UpdateHealthColor(frame): an NPC's fill in our palette
-local function RecolorHealth(frame)
+-- an NPC's colour in our palette on the game's fill (SetStatusBarColor: the game's threat and
+-- override colours win)
+local function ApplyReaction(frame)
 	local refs = parts[frame]
 	if not refs then return end
 	local unit = FrameUnit(frame)
@@ -399,6 +399,14 @@ local function RecolorHealth(frame)
 	end
 	local c = CachedColor(refs, unit)
 	if c then refs.healthBar:SetStatusBarColor(c[1], c[2], c[3]) end
+end
+
+-- after CompactUnitFrame_UpdateHealthColor(frame): our palette, then our rounded fill in the
+-- bar's colour as it ends up (repainted only when it changes; a secret one: the game's fill)
+local function RecolorHealth(frame)
+	ApplyReaction(frame)
+	local refs = parts[frame]
+	if refs then F.SkinKit.PaintRoundFill(refs.round, refs.healthBar:GetStatusBarColor()) end
 end
 
 -- after CompactUnitFrame_UpdateName(frame): an NPC's name in a light tint of its colour
@@ -477,8 +485,9 @@ local function Paint(frame)
 	local refs = parts[frame]
 	if not refs then return end
 	local healthBar = refs.healthBar
-	local fill = healthBar.barTexture or healthBar:GetStatusBarTexture()
-	if Usable(fill) then fill:SetTexture(BAR_TEXTURE) end
+	-- our rounded fill over the game's (it may have set a new one), in its colour
+	F.SkinKit.RoundFillOn(refs.round, healthBar.barTexture or healthBar:GetStatusBarTexture())
+	F.SkinKit.PaintRoundFill(refs.round, healthBar:GetStatusBarColor())
 	Fade(healthBar.bgTexture)
 	Fade(healthBar.selectedBorder)
 
@@ -523,6 +532,7 @@ local function Dress(frame)
 	if not (Usable(healthBar) and type(frame.UpdateAnchors) == "function") then return end
 
 	local refs = {healthBar = healthBar, rim = Box(healthBar, healthBar, OUT_X, OUT_Y)}
+	refs.round = F.SkinKit.RoundFill(healthBar, "ARTWORK", 1)
 	refs.glow = T.Skin.Glow(container, "text", GLOW_SPREAD)
 	local value = healthBar:CreateFontString(nil, "OVERLAY", nil, 7)
 	value:SetFontObject(T.font.Body) -- a font from the start; Paint gives the plate's

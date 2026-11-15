@@ -58,7 +58,6 @@ local MUTE = 0.82 -- the bar's colour toned down
 local GLOSS_ALPHA = 0.1 -- the highlight line along the fill's top
 local SPARK_ALPHA = 0.85
 local SPARK_WIDTH = 1
-local TRACK = {0.045, 0.048, 0.056} -- the track (opaque)
 local MIRROR_TEXT_SIZE = 11
 local BAR_TEXT_SIZE = 12 -- a buff bar's texts when the game's size cannot be read
 local BODY_FONT = T.font.Body:GetFont()
@@ -112,7 +111,7 @@ local function BarBox(bar, left)
 	local K = Kit
 	local refs = {bar = bar}
 	local track = K.Sliced(bar, "fill", "BACKGROUND", -8)
-	track:SetVertexColor(TRACK[1], TRACK[2], TRACK[3], 1)
+	track:SetVertexColor(T.RGBA("track"))
 	local rim = K.Sliced(bar, "rim", "BORDER", 0, "rimSoft")
 	for _, texture in ipairs({track, rim}) do
 		texture:SetPoint("TOPLEFT", bar, "TOPLEFT", left, OUT)
