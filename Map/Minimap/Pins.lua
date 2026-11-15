@@ -109,8 +109,13 @@ local function PinLeave(pin)
 	GameTooltip_Hide()
 end
 
+-- As on the world map (Pins.lua): the provider's own click first (a marker's menu, a pier's
+-- other end, a quest selected), else the left button sets the waypoint.
 local function PinClick(pin, button)
 	local entry = pin.list[1]
+	if not entry then return end
+	local provider = entry.provider
+	if provider and provider.OnClick and provider:OnClick(pin, button, entry) then return end
 	if button == "LeftButton" and entry.wmap then
 		ns:ToggleWaypoint(entry.wmap, entry.wx, entry.wy)
 	end
@@ -121,7 +126,7 @@ local function GetPin(index)
 	if pin then return pin end
 	pin = CreateFrame("Button", nil, pinLayer)
 	pin:SetSize(PIN_SIZE, PIN_SIZE)
-	pin:RegisterForClicks("LeftButtonUp")
+	pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	pin.Icon = ns.NoSnap(pin:CreateTexture(nil, "ARTWORK"))
 	pin.Icon:SetAllPoints()
 	pin:SetScript("OnEnter", PinEnter)

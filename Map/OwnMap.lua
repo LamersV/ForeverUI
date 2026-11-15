@@ -21,6 +21,7 @@
 
 local _, F = ...
 local ns = F.Map
+local TITLE_R, TITLE_G, TITLE_B = F.Theme.RGBA("title") -- (the game's gold, from the theme)
 local L = ns.L
 
 local OwnMap = {}
@@ -349,7 +350,7 @@ function OwnMap:UpdateUnits()
 	local raid = IsInRaid()
 	local size = raid and GetNumGroupMembers() or GetNumSubgroupMembers()
 	for i = 1, size do
-		local unit = (raid and "raid" or "party") .. i
+		local unit = raid and ns.RAID_UNITS[i] or ns.PARTY_UNITS[i]
 		if not UnitIsUnit(unit, "player") then
 			local x, y = ns.PlayerPosition(mapID, unit)
 			if x then
@@ -600,7 +601,7 @@ function Quests:Tooltip(_, list)
 		title = type(title) == "string" and not issecret(title) and title or ("#" .. entry.questID)
 		title = ns.QuestTitleText(title, ns.LogQuestLevel(entry.questID))
 		if entry.questID == selected then title = SELECTED_MARK .. title end
-		GameTooltip:AddLine(title, 1, 0.82, 0)
+		GameTooltip:AddLine(title, TITLE_R, TITLE_G, TITLE_B)
 		if entry.complete then
 			GameTooltip:AddLine(L.QUEST_READY, 0.2, 1, 0.2)
 		end
@@ -737,7 +738,7 @@ function POIs:Tooltip(_, list)
 			GameTooltip:AddLine(entry.name, 1, 1, 1)
 		end
 		if type(entry.description) == "string" and entry.description ~= "" and not issecret(entry.description) then
-			GameTooltip:AddLine(entry.description, 1, 0.82, 0, true)
+			GameTooltip:AddLine(entry.description, TITLE_R, TITLE_G, TITLE_B, true)
 		end
 	end
 end
@@ -769,7 +770,7 @@ end
 function Waypoint:Tooltip(_, list)
 	local entry = list[1]
 	GameTooltip:AddLine(L.WAYPOINT, 1, 1, 1)
-	GameTooltip:AddLine(("%s %.1f, %.1f"):format(ns.MapName(entry.wmap) or "", entry.wx * 100, entry.wy * 100), 1, 0.82, 0)
+	GameTooltip:AddLine(("%s %.1f, %.1f"):format(ns.MapName(entry.wmap) or "", entry.wx * 100, entry.wy * 100), TITLE_R, TITLE_G, TITLE_B)
 end
 
 ns.Pins:Register(Waypoint)

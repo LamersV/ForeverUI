@@ -37,15 +37,25 @@ local function SetAlpha(value)
 	end
 end
 
+-- The game's own fade (the same idea at a fixed opacity) would fight ours: off while ours is on,
+-- and back on when ours is turned off (only if it was we who turned it off).
+function MapFrame:ApplyGameFade()
+	if not (C_CVar and C_CVar.GetCVar) then return end
+	if ns.db.fade then
+		if C_CVar.GetCVar("mapFade") == "1" then
+			C_CVar.SetCVar("mapFade", "0")
+			ns.db.mapFadeTurnedOff = true
+		end
+	elseif ns.db.mapFadeTurnedOff then
+		ns.db.mapFadeTurnedOff = nil
+		C_CVar.SetCVar("mapFade", "1")
+	end
+end
+
 local function FadeUpdate(_, delta)
 	elapsed = elapsed + delta
 	if elapsed < 0.1 then return end
 	elapsed = 0
-	-- (the game's own fade, same idea at a fixed opacity, would fight ours: off while ours is on,
-	-- also when ours is turned on later)
-	if ns.db.fade and C_CVar.GetCVar("mapFade") == "1" then
-		C_CVar.SetCVar("mapFade", "0")
-	end
 	if ns.db.fade and IsPlayerMoving() and not WorldMapFrame:IsMouseOver() then
 		SetAlpha(ns.db.fadeAlpha)
 	else
@@ -57,10 +67,7 @@ local function SetupFade()
 	fader = CreateFrame("Frame", nil, WorldMapFrame)
 	fader:SetScript("OnUpdate", FadeUpdate)
 	fader:SetScript("OnHide", function() SetAlpha(1) end)
-	-- the game's own fade (same idea, fixed opacity) would fight ours
-	if ns.db.fade and C_CVar.GetCVar("mapFade") == "1" then
-		C_CVar.SetCVar("mapFade", "0")
-	end
+	MapFrame:ApplyGameFade()
 end
 
 
@@ -146,15 +153,15 @@ local function SetupMove()
 	end)
 	handle:SetScript("OnLeave", GameTooltip_Hide)
 
-	-- the game places the map again when it opens and when its size mode changes
-	WorldMapFrame:HookScript("OnShow", ApplyPlacement)
-	if WorldMapFrame.SynchronizeDisplayState then
-		hooksecurefunc(WorldMapFrame, "SynchronizeDisplayState", ApplyPlacement)
+	-- the game places the map again when it opens and when its size mode changes; the strip's
+	-- left end follows the skin and the help button (one hook each, both in order)
+	local function Placed()
+		ApplyPlacement()
+		PlaceHandle()
 	end
-	-- the strip's left end follows the skin and the help button
-	WorldMapFrame:HookScript("OnShow", PlaceHandle)
+	WorldMapFrame:HookScript("OnShow", Placed)
 	if WorldMapFrame.SynchronizeDisplayState then
-		hooksecurefunc(WorldMapFrame, "SynchronizeDisplayState", PlaceHandle)
+		hooksecurefunc(WorldMapFrame, "SynchronizeDisplayState", Placed)
 	end
 	local tutorial = WorldMapFrame.BorderFrame and WorldMapFrame.BorderFrame.Tutorial
 	if tutorial and tutorial.HookScript then

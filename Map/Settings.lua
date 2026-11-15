@@ -84,7 +84,7 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	P:Check{"zoneLevels", L.OPT_ZONE_LEVELS, apply = function() ns.ZoneLevels:Refresh() end}
 
 	P:Section(L.SEC_WINDOW)
-	local fade = P:Check{"fade", L.OPT_FADE, tip = L.OPT_FADE_TIP}
+	local fade = P:Check{"fade", L.OPT_FADE, tip = L.OPT_FADE_TIP, apply = function() ns.MapFrame:ApplyGameFade() end}
 	P:Slider{"fadeAlpha", L.OPT_FADE_ALPHA, 0.1, 0.9, 0.05, percent = true, live = true, parent = fade}
 	-- the window's place and scale: the Hub's frame mover has it when it is on
 	local function HubMoves() return ns.MapFrame:HubMovesMap() end

@@ -200,7 +200,9 @@ function QuestAreas:Draw(frame, mapID)
 		end
 	end
 	if inFocus and inFocus[1] then
-		focus:SetFrameLevel(frame:GetFrameLevel() + 1)
+		-- (at its parent's level: a child draws over its parent anyway, and one more would put it
+		-- at the minimap rim's level, over its inner edge)
+		focus:SetFrameLevel(frame:GetFrameLevel())
 		focus:SetMapID(mapID)
 		for _, questID in ipairs(inFocus) do
 			pcall(focus.DrawBlob, focus, questID, true)

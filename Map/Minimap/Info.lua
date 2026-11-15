@@ -10,6 +10,7 @@
 
 local _, F = ...
 local ns = F.Map
+local TITLE_R, TITLE_G, TITLE_B = F.Theme.RGBA("title") -- (the game's gold, from the theme)
 local L = ns.L
 local MiniMap = ns.Minimap
 local S = ns.MinimapState
@@ -66,8 +67,8 @@ end
 local function ClockTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 	GameTooltip:SetText(TIMEMANAGER_TITLE or L.MINI_CLOCK_TITLE)
-	GameTooltip:AddDoubleLine(L.MINI_TIME_LOCAL, date("%H:%M"), 1, 0.82, 0, 1, 1, 1)
-	GameTooltip:AddDoubleLine(L.MINI_TIME_GAME, GameTimeText(), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L.MINI_TIME_LOCAL, date("%H:%M"), TITLE_R, TITLE_G, TITLE_B, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L.MINI_TIME_GAME, GameTimeText(), TITLE_R, TITLE_G, TITLE_B, 1, 1, 1)
 	GameTooltip:AddLine(L.MINI_CLOCK_HINT, 0.6, 0.6, 0.6)
 	GameTooltip:Show()
 end
@@ -180,7 +181,7 @@ local function PlaceBar()
 			S.FadeTextures(zone)
 			local text = MinimapZoneText or (zone.GetFontString and zone:GetFontString())
 			if text then
-				text:SetFontObject(GameFontNormal)
+				text:SetFontObject(T.font.Body) -- (the game colours it by the zone's PvP state)
 				-- a long name ends in "..." before the clock instead of running under it
 				text:ClearAllPoints()
 				text:SetPoint("LEFT", zone, "LEFT", 0, -1)

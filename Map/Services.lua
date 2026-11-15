@@ -14,6 +14,7 @@
 
 local _, F = ...
 local ns = F.Map
+local TITLE_R, TITLE_G, TITLE_B = F.Theme.RGBA("title") -- (the game's gold, from the theme)
 local L = ns.L
 
 local Services = {miniOnly = true}
@@ -35,7 +36,7 @@ local issecret = ns.issecret
 
 -- The data has English names only. The server tells the client an NPC's name and title
 -- (as on its tooltip) when asked through a creature link; the answer is kept in
--- ForeverMapDB.npcNames (per language), so each NPC is asked once.
+-- ForeverUIDB.map.npcNames (per language), so each NPC is asked once.
 local LINK = "unit:Creature-0-0-0-0-%d-0000000000"
 local scanner
 local pending, asking = {}, false
@@ -206,7 +207,7 @@ function Services:Tooltip(_, list)
 			Want(entry.npc) -- (asked in the background: the name in the game's language at the next hover)
 			local localName, title = LocalName(entry.npc)
 			GameTooltip:AddLine(localName or ns.Name(name), 1, 1, 1)
-			GameTooltip:AddLine(title or LABELS[entry.kind] or entry.kind, 1, 0.82, 0)
+			GameTooltip:AddLine(title or LABELS[entry.kind] or entry.kind, TITLE_R, TITLE_G, TITLE_B)
 		else
 			GameTooltip:AddLine(LABELS[entry.kind] or entry.kind, 1, 1, 1)
 		end

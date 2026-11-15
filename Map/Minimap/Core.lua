@@ -16,7 +16,8 @@
 
 	Pins are the expensive part, so: the list is built only when the zone or the
 	quests change (world positions computed once), and positions are recomputed
-	at most 20 times a second and only when the player moved, turned or zoomed.
+	every frame only while the player moves, turns or zooms (standing still, the first
+	check stops there: Pins.lua's updater).
 
 	The files of Map\Minimap, in load order:
 	  Core.lua     the module, shared helpers and look, shape and border, scale, clutter
@@ -79,23 +80,16 @@ end
 -- Options that need the minimap rebuilt.
 -- Each part on its own: one failing (a frame missing in this client) leaves the others working.
 function S.Run(func)
-	local ok, err = pcall(func)
-	if not ok then
-		geterrorhandler()(err)
-	end
+	F.Call(func) -- (reported where it happened: its stack and locals kept)
 end
 
 
 --[[ Shared helpers ]]--
 
--- Tooltip in the look of ForeverGroups' button: white title, hint lines in the game's gold.
+-- The shared tooltip (gold title, white wrapped body), to the left by default: the minimap
+-- sits at the screen's right edge.
 function S.ShowTip(owner, title, text, anchor)
-	GameTooltip:SetOwner(owner, anchor or "ANCHOR_LEFT")
-	GameTooltip:SetText(title, 1, 1, 1, 1, true)
-	if text then
-		GameTooltip:AddLine(text, nil, nil, nil, true)
-	end
-	GameTooltip:Show()
+	F.UI.ShowTooltip(owner, title, text, anchor or "ANCHOR_LEFT")
 end
 
 -- A button that opens a menu and closes it when clicked again. The game closes a menu

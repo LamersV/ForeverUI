@@ -13,7 +13,7 @@
 	Deaths come from the combat log (UNIT_DIED), the health of a rare whose unit
 	is in sight, and dead vignettes.
 
-	Sightings are saved for the account (ForeverMapDB.rareSeen), so they survive
+	Sightings are saved for the account (ForeverUIDB.map.rareSeen), so they survive
 	/reload and are shared by alts. Everything stops while the option is off.
 --]]
 

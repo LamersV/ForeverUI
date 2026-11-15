@@ -51,9 +51,7 @@ local covering = false
 local tracking = false -- a tracking spell is on
 local last = {}
 local unitsWait = 0
-local RAID_UNITS, PARTY_UNITS = {}, {} -- "raid1"... and "party1"...: no new string each frame
-for i = 1, 40 do RAID_UNITS[i] = "raid" .. i end
-for i = 1, 4 do PARTY_UNITS[i] = "party" .. i end
+local RAID_UNITS, PARTY_UNITS = ns.RAID_UNITS, ns.PARTY_UNITS -- (Core.lua)
 local wayWorld -- {x, y, continent} of the waypoint, worked out when it changes
 local targetWorld, targetIsWaypoint -- what the game tracks (the waypoint or a quest), the same way
 local vector

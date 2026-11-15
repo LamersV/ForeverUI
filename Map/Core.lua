@@ -9,11 +9,15 @@
 local ADDON, F = ...
 local ns = F:NewDomain("Map", {defer = "timer"})
 
-ns.name = "ForeverMap"
-ns.title = "|cff4fc3f7Forever|rMap"
 
 local issecretvalue = issecretvalue or function() return false end
 ns.issecret = issecretvalue
+
+-- "raid1"... and "party1"...: the group's unit tokens, made once (the maps walk the group many
+-- times a second: no new string each time)
+ns.RAID_UNITS, ns.PARTY_UNITS = {}, {}
+for i = 1, 40 do ns.RAID_UNITS[i] = "raid" .. i end
+for i = 1, 4 do ns.PARTY_UNITS[i] = "party" .. i end
 
 -- What we keep about a frame that is not ours (the game's map pins and minimap buttons, other
 -- addons' minimap buttons): in this weak table, never a field written on the frame.
