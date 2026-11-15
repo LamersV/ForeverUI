@@ -287,13 +287,13 @@ end
 
 --[[ Paper doll: slots, sidebar tabs ]]--
 
--- an empty slot's painted icon (Media/Slots) by inventory slot id; the neck, rings, trinkets and
--- ammo have none yet: they keep the game's empty-slot picture
+-- an empty slot's painted icon (Media/Slots) by inventory slot id (0: the ammo)
 local SLOT_ICONS = {
-	[1] = "slot_head", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
+	[1] = "slot_head", [2] = "slot_neck", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
 	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
-	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [16] = "slot_mainhand",
-	[17] = "slot_offhand", [18] = "slot_ranged",
+	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [11] = "slot_finger", [12] = "slot_finger",
+	[13] = "slot_trinket", [14] = "slot_trinket", [16] = "slot_mainhand", [17] = "slot_offhand",
+	[18] = "slot_ranged", [0] = "slot_ammo",
 }
 local EMPTY_INSET = 3 -- our icon inside an empty slot's box
 local EMPTY_ALPHA = 0.5 -- ... greyed and dimmed: a place, not an item
@@ -341,78 +341,18 @@ local function DressSlots()
 end
 
 
---[[ Model: our backdrop, the control buttons ]]--
+--[[ Model: our backdrop, the control buttons (Kit.ModelBackdrop, Kit.ModelControls) ]]--
 
--- our backdrop on the model scene, under the 3D model: a dark vertical gradient (BACKDROP_TOP at
--- the top to BACKDROP_BOTTOM), a soft cyan halo behind the figure (HALO wide, HALO_Y above the
--- centre) and a shadow on the floor (FLOOR_W x FLOOR_H, FLOOR_Y above the bottom)
-local BACKDROP_TOP, BACKDROP_BOTTOM = {0.115, 0.12, 0.135, 1}, {0.03, 0.032, 0.038, 1}
-local HALO, HALO_Y, HALO_ALPHA = 320, 10, 0.16
-local FLOOR_W, FLOOR_H, FLOOR_Y, FLOOR_ALPHA = 230, 46, 34, 0.7
 local MODEL_BACKGROUNDS = {"BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight"}
--- the control buttons (zoom, rotate, reset: 32 x 32, 26 apart): our square box and glyph
-local CONTROL_BOX, CONTROL_GLYPH = 22, 10
-local CONTROL_GLYPHS = {
-	zoomInButton = {"plus"}, zoomOutButton = {"minus"},
-	rotateLeftButton = {"chevron", "left"}, rotateRightButton = {"chevron", "right"},
-	resetButton = {"ring"},
-}
 
--- The race picture (four textures, desaturated by the game) and its overlay (its alpha set by
--- race: held) faded; ours under the model.
-local function DressModelBackdrop(scene)
-	if not IsFrame(scene) or parts[scene] then return end
-	for _, key in ipairs(MODEL_BACKGROUNDS) do Fade(scene[key]) end
-	Kit.Hold(scene.BackgroundOverlay)
-	local base = scene:CreateTexture(nil, "BACKGROUND", nil, -8)
-	base:SetAllPoints(scene)
-	base:SetColorTexture(1, 1, 1, 1)
-	if base.SetGradient and CreateColor then
-		base:SetGradient("VERTICAL", CreateColor(unpack(BACKDROP_BOTTOM)), CreateColor(unpack(BACKDROP_TOP)))
-	else
-		base:SetVertexColor(unpack(BACKDROP_BOTTOM))
-	end
-	local accent = T.color.accent
-	local halo = scene:CreateTexture(nil, "BACKGROUND", nil, -7)
-	halo:SetTexture(T.Texture("glow"))
-	halo:SetBlendMode("ADD")
-	halo:SetSize(HALO, HALO)
-	halo:SetPoint("CENTER", scene, "CENTER", 0, HALO_Y)
-	halo:SetVertexColor(accent[1], accent[2], accent[3], HALO_ALPHA)
-	local floor = scene:CreateTexture(nil, "BACKGROUND", nil, -6)
-	floor:SetTexture(T.Texture("glow"))
-	floor:SetSize(FLOOR_W, FLOOR_H)
-	floor:SetPoint("BOTTOM", scene, "BOTTOM", 0, FLOOR_Y)
-	floor:SetVertexColor(0, 0, 0, FLOOR_ALPHA)
-	parts[scene] = {base = base, halo = halo, floor = floor}
-end
-
--- A control button: the game's square art, highlight and icon faded (its atlas set once, by
--- Init), our square box (gold rim under the mouse) with our glyph. The frame's half alpha at
--- rest stays the game's.
-local function DressControl(button, glyph)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button:GetNormalTexture())
-	Fade(button:GetPushedTexture())
-	Fade(button:GetHighlightTexture())
-	Fade(button.Icon)
-	local fill = Kit.ButtonBox(button, nil, nil, CONTROL_BOX)
-	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
-		local mark = Glyph(button, glyph[1], CONTROL_GLYPH, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
-		mark:SetPoint("CENTER", fill)
-		if glyph[2] then Kit.PointChevron(mark, glyph[2]) end
-	end
-	parts[button] = fill
-end
-
+-- the race picture (desaturated by the game) faded, its overlay (alpha set by race) held
 local function DressModel()
 	local scene = _G.CharacterModelScene
 	if not IsFrame(scene) then return end
-	F.Call(DressModelBackdrop, scene)
-	local control = scene.ControlFrame
-	if IsFrame(control) then
-		for key, glyph in pairs(CONTROL_GLYPHS) do F.Call(DressControl, control[key], glyph) end
-	end
+	local hide = {}
+	for _, key in ipairs(MODEL_BACKGROUNDS) do hide[#hide + 1] = scene[key] end
+	F.Call(Kit.ModelBackdrop, scene, hide, {scene.BackgroundOverlay})
+	F.Call(Kit.ModelControls, scene.ControlFrame)
 end
 
 local function PaintSidebarTabs()

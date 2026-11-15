@@ -29,6 +29,9 @@
 		Kit.FadeInset(inset)            an InsetFrameTemplate's art out of sight
 		Kit.MoneyBox(inset, edge)       a money box (inset + ThinGoldEdgeTemplate) as our dark box
 		Kit.InputBox(box)               an edit box's Left / Middle / Right art as our input box
+		Kit.FollowShown(region, fn)     fn(shown) after each Show / Hide / SetShown of a game texture
+		Kit.ModelBackdrop(scene, fade, hold)   our backdrop under a 3D model (the game's picture faded)
+		Kit.ModelControls(control)      a model's zoom / rotate / reset buttons in our boxes and glyphs
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
 		Kit.RowHover(owner, fill)       a row's hover: a soft gold wash and a gold rim over our row box
 		Kit.CoverRect(button, area, out)   a button's click area grown over a whole row (hit rect insets)
@@ -1144,6 +1147,88 @@ function Kit.InputBox(box)
 	Sliced(box, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
 	parts[box] = fill
 	return fill
+end
+
+
+-- fn(shown) after each change of region's shown state (its Show / Hide / SetShown: the game's
+-- selection and hover textures that our boxes stand in for)
+function Kit.FollowShown(region, fn)
+	if not (IsFrame(region) and region.IsShown) then return end
+	local function After() F.Call(fn, region:IsShown()) end
+	for _, method in ipairs({"Show", "Hide", "SetShown"}) do hooksecurefunc(region, method, After) end
+end
+
+
+--[[ 3D model scenes (character, dressing room): our backdrop, the control buttons ]]--
+
+-- our backdrop under the model: a dark vertical gradient (BACKDROP_TOP at the top to
+-- BACKDROP_BOTTOM), a soft cyan halo behind the figure (HALO across, HALO_Y above the centre) and
+-- a shadow on the floor (FLOOR_W x FLOOR_H, FLOOR_Y above the bottom)
+local BACKDROP_TOP, BACKDROP_BOTTOM = {0.115, 0.12, 0.135, 1}, {0.03, 0.032, 0.038, 1}
+local HALO, HALO_Y, HALO_ALPHA = 320, 10, 0.16
+local FLOOR_W, FLOOR_H, FLOOR_Y, FLOOR_ALPHA = 230, 46, 34, 0.7
+-- the control buttons (ModelSceneControlButtonTemplate, 32 x 32, 26 apart): our square box
+-- (gold rim under the mouse) and glyph
+local CONTROL_BOX, CONTROL_GLYPH = 22, 10
+local CONTROL_GLYPHS = {
+	zoomInButton = {"plus"}, zoomOutButton = {"minus"},
+	rotateLeftButton = {"chevron", "left"}, rotateRightButton = {"chevron", "right"},
+	resetButton = {"ring"},
+}
+
+-- Our backdrop on a model scene, under the model (its BACKGROUND layer, under the game's own
+-- picture's sublevels): fade, the game's picture (textures the game only sets the file, atlas,
+-- shown state or desaturation of) faded; hold, ones whose alpha it sets held at 0.
+-- parts[scene] = {base, halo, floor}.
+function Kit.ModelBackdrop(scene, fade, hold)
+	if not IsFrame(scene) or parts[scene] then return end
+	for _, region in pairs(fade or {}) do Kit.Fade(region) end
+	for _, region in pairs(hold or {}) do Kit.Hold(region) end
+	local base = scene:CreateTexture(nil, "BACKGROUND", nil, -8)
+	base:SetAllPoints(scene)
+	base:SetColorTexture(1, 1, 1, 1)
+	if base.SetGradient and CreateColor then
+		base:SetGradient("VERTICAL", CreateColor(unpack(BACKDROP_BOTTOM)), CreateColor(unpack(BACKDROP_TOP)))
+	else
+		base:SetVertexColor(unpack(BACKDROP_BOTTOM))
+	end
+	local accent = T.color.accent
+	local halo = scene:CreateTexture(nil, "BACKGROUND", nil, -7)
+	halo:SetTexture(T.Texture("glow"))
+	halo:SetBlendMode("ADD")
+	halo:SetSize(HALO, HALO)
+	halo:SetPoint("CENTER", scene, "CENTER", 0, HALO_Y)
+	halo:SetVertexColor(accent[1], accent[2], accent[3], HALO_ALPHA)
+	local floor = scene:CreateTexture(nil, "BACKGROUND", nil, -6)
+	floor:SetTexture(T.Texture("glow"))
+	floor:SetSize(FLOOR_W, FLOOR_H)
+	floor:SetPoint("BOTTOM", scene, "BOTTOM", 0, FLOOR_Y)
+	floor:SetVertexColor(0, 0, 0, FLOOR_ALPHA)
+	parts[scene] = {base = base, halo = halo, floor = floor}
+	return parts[scene]
+end
+
+-- A ModelSceneControlFrameTemplate's buttons (zoom, rotate, reset): the game's square art,
+-- highlight and icon faded (the icon's atlas set once, by Init), our square box and glyph. The
+-- frame's half alpha at rest stays the game's.
+function Kit.ModelControls(control)
+	if not IsFrame(control) then return end
+	for key, glyph in pairs(CONTROL_GLYPHS) do
+		local button = control[key]
+		if IsFrame(button) and not parts[button] then
+			Kit.Fade(button:GetNormalTexture())
+			Kit.Fade(button:GetPushedTexture())
+			Kit.Fade(button:GetHighlightTexture())
+			Kit.Fade(button.Icon)
+			local fill = Kit.ButtonBox(button, nil, nil, CONTROL_BOX)
+			for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
+				local mark = Glyph(button, glyph[1], CONTROL_GLYPH, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
+				mark:SetPoint("CENTER", fill)
+				if glyph[2] then Kit.PointChevron(mark, glyph[2]) end
+			end
+			parts[button] = fill
+		end
+	end
 end
 
 

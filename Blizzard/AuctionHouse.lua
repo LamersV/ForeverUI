@@ -128,11 +128,7 @@ local function Panel(frame, fillColor, rimColor)
 	parts[frame] = Card(frame, IsFrame(slice) and slice or frame, fillColor, rimColor)
 end
 
--- fn(shown) after each change of region's shown state
-local function Follow(region, fn)
-	local function After() F.Call(fn, region:IsShown()) end
-	for _, method in ipairs({"Show", "Hide", "SetShown"}) do hooksecurefunc(region, method, After) end
-end
+local Follow = Kit.FollowShown -- fn(shown) after each change of a texture's shown state
 
 -- A square icon button (refresh, favourites): its state art faded, our square box (its icon,
 -- the game's, stays).
