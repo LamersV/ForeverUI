@@ -78,7 +78,7 @@ SHEETS = [
     ("novos/tiny-map-icons-sheet-b.png", 4, 4, TINY_B),
     ("novos/hud-icons-sheet.png", 4, 4, HUD),
     ("novos/glow-category-icons-sheet.png", 4, 4, GLOW),
-    ("novos/character-tab-icons-sheet.png", 4, 4, CHARACTER),
+    ("novos/character-window-tabs-sheet.png", 4, 4, CHARACTER),
 ]
 
 

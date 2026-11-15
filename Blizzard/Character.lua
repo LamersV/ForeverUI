@@ -282,16 +282,35 @@ local function PaintSidebarTabs()
 	end
 end
 
+-- Our painted icon for a sidebar (Media/Character, temp/prompts/icons/44-character-tab-icons.md),
+-- told by the pane it opens (PAPERDOLL_SIDEBARS[i].frame), else by its place; nil: the game's.
+local SIDEBAR_ICON = {stats = "tab_stats", titles = "tab_titles", equipment = "tab_equipment"}
+local SIDEBAR_ORDER = {"stats", "titles", "equipment"}
+local function SidebarIcon(i)
+	local sidebars = _G.PAPERDOLL_SIDEBARS
+	local info = type(sidebars) == "table" and sidebars[i]
+	local pane = type(info) == "table" and type(info.frame) == "string" and info.frame:lower() or ""
+	local kind = pane:find("stat") and "stats" or pane:find("title") and "titles"
+		or pane:find("equipment") and "equipment" or (pane == "" and SIDEBAR_ORDER[i])
+	return kind and F.media .. "Media\\Character\\" .. SIDEBAR_ICON[kind]
+end
+
 local function DressSidebarTabs()
 	for i = 1, 4 do
 		local tab = _G["PaperDollSidebarTab" .. i]
 		if IsFrame(tab) and not parts[tab] then
+			local file = SidebarIcon(i)
 			for _, region in ipairs({tab:GetRegions()}) do
-				if region ~= tab.Icon and region:IsObjectType("Texture") then region:SetAlpha(0) end -- frame, checked
+				-- frame, checked (and the game's icon when ours replaces it)
+				if (region ~= tab.Icon or file) and region:IsObjectType("Texture") then region:SetAlpha(0) end
 			end
-			-- one row of separate boxes (the game's Icon, its portrait / atlas / coordinates set by
-			-- the game, stays: our box centred on it, our rim over its edge)
-			parts[tab] = Kit.TabBox(tab)
+			-- one row of separate boxes, our painted icon in each (without one, the game's Icon,
+			-- its portrait / atlas / coordinates set by the game, stays: our box centred on it)
+			parts[tab] = Kit.TabBox(tab, nil, nil, nil, nil, file and true)
+			if file and parts[tab].icon then
+				parts[tab].icon:SetTexture(file)
+				parts[tab].icon:SetTexCoord(0, 1, 0, 1)
+			end
 		end
 	end
 	PaintSidebarTabs()
