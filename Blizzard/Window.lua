@@ -396,7 +396,9 @@ function Kit.SyncIcon(texture)
 	if not ours then return end
 	local atlas = texture:GetAtlas()
 	local file, grey
-	if atlas then
+	if F.IsSecret(atlas) then
+		file = nil
+	elseif atlas then
 		file, grey = F.IconForAtlas(atlas)
 	else
 		file = F.ClassIcon(ClassFromCoords(texture))
