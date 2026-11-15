@@ -197,7 +197,7 @@ end
 --[[ Rows ]]--
 
 -- A service's row: its file art (normal, highlight, selected) faded, our row box (Paint: cyan
--- when selected), a gold rim under the mouse, the icon cropped in our box, the texts in our
+-- when selected), our row hover (Kit.RowHover), the icon cropped in our box, the texts in our
 -- fonts (the name light, the rest muted; colour codes in them stay the game's).
 local function DressSkill(button)
 	if parts[button] then return end
@@ -212,7 +212,7 @@ local function DressSkill(button)
 	wash:Hide()
 	local rim = Sliced(button, "rim", "BORDER", -8, "edge")
 	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	Kit.RowHover(button, fill)
 	local icon = button.icon
 	if IsFrame(icon) then
 		-- (one sublevel over the row's box: both are in the same layers)

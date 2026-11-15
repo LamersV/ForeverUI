@@ -6,7 +6,7 @@
 	on the buyback tab, where the game puts its own buyback picture, our painted merchant_buyback
 	icon); the two tabs (Merchant, Buyback) as side bookmarks with our icons (Kit.SideTabs).
 	  * each item (10 on a page, 12 on the buyback tab) in a dark row box, the item in our box
-	    with the rim in its quality colour (Kit.ItemButton), a gold rim with the mouse on it; a
+	    with the rim in its quality colour (Kit.ItemButton), our row hover anywhere on the row; a
 	    red wash on an item the game marks as one the character cannot use or buy (it tints the
 	    icon red), an empty place a dimmer box
 	  * the page arrows in square boxes with our chevrons, the page number muted, a thin line over
@@ -56,7 +56,8 @@
 	MerchantFrame_Update, the tool buttons' Icon:SetDesaturated; Kit's SetItemButtonQuality and
 	PanelTemplates_TabResize). Geometry (plain frames, none protected): the window's size (never
 	set by the game), the portrait's, the tabs', the rows' width and anchors, their names' width,
-	the page arrows' and page text's anchors and the buyback item's (all from the XML only); the
+	the page arrows' and page text's anchors and the buyback item's (all from the XML only), the
+	item buttons' click area (hit rect insets, Kit.CoverRect: the whole row answers); the
 	odd rows' TOPLEFT is set again by the game on every update (-8 or -15 under the row above):
 	ours again after it (Layout.Rows). The first pass waits for the end of combat.
 --]]
@@ -137,9 +138,9 @@ end
 --[[ Items ]]--
 
 -- An item's row (MerchantItemN, MerchantBuyBackItem): the slot and name art faded, our row box
--- BOX_OUT past it (a red wash for an item the game tints red, PaintRow), a gold rim over it with
--- the mouse on the item (its HIGHLIGHT layer), the item in our box, the name in our font (its
--- colour stays the game's: the item's quality).
+-- BOX_OUT past it (a red wash for an item the game tints red, PaintRow), our row hover with the
+-- mouse anywhere on the row (the item button's click area grown over the row box: PaintRow), the
+-- item in our box, the name in our font (its colour stays the game's: the item's quality).
 local function DressRow(row)
 	local button = IsFrame(row) and row.ItemButton
 	if not IsFrame(button) or parts[row] then return end
@@ -155,7 +156,7 @@ local function DressRow(row)
 	wash:Hide()
 	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
 	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 1, "rimStrong"):SetAllPoints(fill)
+	Kit.RowHover(button, fill)
 	Kit.ItemButton(button, 1)
 	Kit.Font(row.Name, "Small", nil, true)
 	parts[row] = {fill = fill, rim = rim, wash = wash, button = button}
@@ -182,6 +183,9 @@ local function PaintRow(row)
 	refs.fill:SetVertexColor(fill[1], fill[2], fill[3], fill[4] * dim)
 	refs.rim:SetVertexColor(edge[1], edge[2], edge[3], edge[4] * dim)
 	refs.wash:SetShown(filled and TintedRed(refs.button))
+	-- (the whole row takes the mouse: hover, tooltip, buy and drag; again on each update, the
+	-- rows move between the tabs and the game scales the buyback item)
+	if filled then Kit.CoverRect(refs.button, row, BOX_OUT) end
 end
 
 local function EachRow(fn)

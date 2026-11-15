@@ -7,8 +7,8 @@
 	our painted icon in the ring in its place: the mailbox's mail_inbox or mail_send by the
 	selected tab, the open letter's mail_inbox);
 	the tabs as side bookmarks with an icon (Kit.SideTabBox: cyan when selected; moved). Inbox: each of the 7 letters in a
-	dark row box (cyan when it is the open one, gold rim with the mouse on its item button,
-	the only part of the row that takes clicks), its item in our box with the rim in the item's
+	dark row box (cyan when it is the open one; our row hover, Kit.RowHover, with the mouse
+	anywhere on the letter: its item button's click area grown over the row, Kit.CoverRect), its item in our box with the rim in the item's
 	quality colour; the page arrows in square boxes with our chevrons, "Open all" in our button
 	box. Send: the To / Subject boxes and the three money boxes in our input boxes, the letter
 	on a dark page with its text light, the attachment slots in our boxes, the send-money / COD
@@ -63,7 +63,8 @@
 	MailFrameTab_OnClick (the bookmarks and the medallion's icon) and SendMailFrame_Update;
 	Kit's SetItemButtonQuality); the portraits' alpha is 0 under our icon, 1 again without
 	it. The only geometry of the game's we touch is the portrait texture's size and place (no
-	code of the game's anchors it again; none of these frames is protected). The first pass
+	code of the game's anchors it again) and the letters' buttons' click area (hit rect insets,
+	Kit.CoverRect); none of these frames is protected. The first pass
 	waits for the end of combat.
 --]]
 
@@ -251,8 +252,8 @@ end
 local PaintPage = Kit.PaintPageButton
 
 -- A letter's row: its art faded, our row box (a cyan wash and rim on the open letter's, set by
--- PaintRows), a gold rim over it with the mouse on the item button (its HIGHLIGHT layer), the
--- item in our box.
+-- PaintRows), our row hover on the item button (whose click area PaintRows grows over the row),
+-- the item in our box.
 local function DressRow(row)
 	local button = row.Button
 	if not IsFrame(button) or parts[row] then return end
@@ -265,7 +266,7 @@ local function DressRow(row)
 	wash:Hide()
 	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
 	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 1, "rimStrong"):SetAllPoints(fill)
+	Kit.RowHover(button, fill)
 	Fade(button:GetCheckedTexture()) -- (the open letter is our cyan row)
 	DressSlot(button, button.Icon, 1)
 	parts[row] = {wash = wash, rim = rim, button = button}
@@ -299,6 +300,8 @@ local function PaintRows()
 		box.wash:SetShown(open)
 		box.rim:SetVertexColor(T.RGBA(open and "accent" or "edge"))
 		PaintSlot(button)
+		-- (the whole letter takes the mouse: its sender and subject open it too)
+		if button:IsShown() then Kit.CoverRect(button, row, 0) end
 	end)
 end
 

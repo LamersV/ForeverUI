@@ -27,6 +27,8 @@
 		Kit.SideTabs(window, prefix, icons)   the window's bottom tabs (prefix .. 1..n) as a column of
 		                                side bookmarks with our icons; returns paint(selectedID)
 		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
+		Kit.RowHover(owner, fill)       a row's hover: a soft gold wash and a gold rim over our row box
+		Kit.CoverRect(button, area, out)   a button's click area grown over a whole row (hit rect insets)
 		Kit.LargeSideTab(tab, iconName, paint)   a large side tab (its art faded) as that bookmark
 		Kit.MedallionIcon(icon, name, portrait)  our painted icon on a medallion, or the game's portrait
 		Kit.GradientFill(fill, r, g, b, lift, dim)  a bar fill's soft vertical gradient
@@ -343,6 +345,38 @@ function Kit.IconBox(owner, region, outset)
 	local rim = Around(Sliced(owner, "rim", "BORDER", -8, "rimSoft"), region, outset)
 	Around(Sliced(owner, "rim", "HIGHLIGHT", 0, "rimStrong"), region, outset)
 	return rim
+end
+
+-- A row's hover (one look for every row of ours): a soft gold wash and a gold rim over fill (our
+-- row box), on owner's HIGHLIGHT layer (owner: the button that takes the mouse; the game shows
+-- that layer while the mouse is over its click area, Kit.CoverRect's included).
+function Kit.RowHover(owner, fill)
+	local wash = Sliced(owner, "fill", "HIGHLIGHT", 0, "goldSoft")
+	wash:SetAllPoints(fill)
+	local rim = Sliced(owner, "rim", "HIGHLIGHT", 1, "rimStrong")
+	rim:SetAllPoints(fill)
+	return wash, rim
+end
+
+-- A button that is only part of its row (an item's icon beside its name and price) made to take
+-- the mouse over the whole row: its click area (SetHitRectInsets: negative insets grow it) over
+-- area's rect, out past it, as laid out now (area in its own scale, the button in its: the item
+-- buttons the game scales). Nothing when either is not laid out yet; false then. Its tooltip,
+-- clicks and drags stay the game's: they just answer on the whole row. Not for a protected button.
+function Kit.CoverRect(button, area, out)
+	if not (IsFrame(button) and IsFrame(area)) or button:IsProtected() then return false end
+	out = out or 0
+	local bl, br, bt, bb = button:GetLeft(), button:GetRight(), button:GetTop(), button:GetBottom()
+	local al, ar, at, ab = area:GetLeft(), area:GetRight(), area:GetTop(), area:GetBottom()
+	if not (bl and br and bt and bb and al and ar and at and ab) then return false end
+	local bs, as = button:GetEffectiveScale(), area:GetEffectiveScale()
+	if not (bs and bs > 0 and as and as > 0) then return false end
+	local k = as / bs -- area's units in the button's
+	local left, right = (al - out) * k, (ar + out) * k
+	local top, bottom = (at + out) * k, (ab - out) * k
+	button:SetHitRectInsets(math.min(0, left - bl), math.min(0, br - right), math.min(0, bt - top),
+		math.min(0, bottom - bb))
+	return true
 end
 
 -- An item quality's colour for our rim: poor and common (grey / white) get the soft gold rim
