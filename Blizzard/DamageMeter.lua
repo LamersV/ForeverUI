@@ -88,7 +88,8 @@ local SOURCE_CLOSE_RIGHT = 12 -- its close box from the close button's right edg
 local TRACK = {0.045, 0.048, 0.056, 0.92} -- a bar's track
 -- the shade over a fill (black): darker at the bottom, lighter at the top; it tones the game's
 -- colour down as StatusBars' MUTE and gradient do, without reading the colour
-local SHADE_BOTTOM, SHADE_TOP = 0.45, 0.12
+local SHADE_BOTTOM, SHADE_TOP = 0.55, 0.25
+local FILL_ALPHA = 0.7 -- the game's class colour on our fill, a little see-through (it drew the eye)
 local GLOSS_ALPHA = 0.1 -- the highlight line along the fill's top
 local TEXT_SIZE = 12
 local BODY_FONT = T.font.Body:GetFont()
@@ -96,18 +97,21 @@ local BODY_FONT = T.font.Body:GetFont()
 
 --[[ Pieces ]]--
 
--- The bodies' opacity (the option damageMeterAlpha, live): the body's gradient, its shadow and
--- its rim at that share of their own alpha (the rim the soft gold: the full one drew the eye).
-local bodies = setmetatable({}, {__mode = "k"})
+-- The bodies' opacity: the game's own background opacity (Edit Mode's setting, followed per
+-- window through SetBackgroundAlpha) times ours (the option damageMeterAlpha, live): the
+-- body's gradient, its shadow and its rim at that share of their own alpha (the rim softer).
+local bodies = setmetatable({}, {__mode = "k"}) -- body -> the game's background alpha for its window
 local bodyAlpha = 0.6
 
 local function PaintBody(body)
+	local game = bodies[body]
+	local alpha = bodyAlpha * ((type(game) == "number" and game >= 0 and game <= 1) and game or 1)
 	local top, bottom = T.color.windowTop, T.color.window
-	body.fuiFill:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], bottom[4] * bodyAlpha),
-		CreateColor(top[1], top[2], top[3], top[4] * bodyAlpha))
+	body.fuiFill:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], bottom[4] * alpha),
+		CreateColor(top[1], top[2], top[3], top[4] * alpha))
 	local r, g, b, a = T.RGBA("rim")
-	body.fuiRim:SetVertexColor(r, g, b, a * (0.3 + 0.4 * bodyAlpha))
-	if body.fuiShadow then body.fuiShadow:SetVertexColor(T.RGBA("shadow", 0.9 * bodyAlpha)) end
+	body.fuiRim:SetVertexColor(r, g, b, a * (0.15 + 0.45 * alpha))
+	if body.fuiShadow then body.fuiShadow:SetVertexColor(T.RGBA("shadow", 0.9 * alpha)) end
 end
 
 -- Our window body on a frame of ours one level under owner (owner's own texts and art stay
@@ -118,7 +122,7 @@ local function Body(owner, titleH)
 	body:SetFrameLevel(level > 0 and level - 1 or 0)
 	body:EnableMouse(false)
 	Skin.Window(body)
-	bodies[body] = true
+	bodies[body] = 1
 	PaintBody(body)
 	local line
 	if titleH then
@@ -183,7 +187,7 @@ end
 
 -- The game's colour on our fill: straight from its call to ours (secret or not, never read).
 local function FollowColour(fill, r, g, b)
-	pcall(fill.SetVertexColor, fill, r, g, b, 1)
+	pcall(fill.SetVertexColor, fill, r, g, b, FILL_ALPHA)
 end
 
 -- One row (pooled: dressed once, what the game sets later follows by itself): the icon in our
@@ -340,6 +344,20 @@ local function DressWindow(window)
 	if not IsFrame(container) then return end
 	local body, line = Body(window, TITLE_H)
 	parts[window] = {body = body, line = line}
+	-- the game's background opacity (Edit Mode) on our body: now and on each change
+	local function FollowBackground(_, alpha)
+		if type(alpha) == "number" and not (F.IsSecret and F.IsSecret(alpha)) then
+			bodies[body] = alpha
+			PaintBody(body)
+		end
+	end
+	local meter = _G.DamageMeter
+	if type(meter) == "table" and type(meter.GetBackgroundAlpha) == "function" then
+		F.Call(FollowBackground, nil, meter:GetBackgroundAlpha())
+	end
+	if type(window.SetBackgroundAlpha) == "function" then
+		hooksecurefunc(window, "SetBackgroundAlpha", FollowBackground)
+	end
 
 	Fade(window.Header)
 	FadeKept(container.Background) -- (its alpha: the Edit Mode background setting)
