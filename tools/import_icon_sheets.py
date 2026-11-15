@@ -99,6 +99,8 @@ CLASSES = folder("../Media/Classes", ["class_warrior", "class_paladin", "class_h
     "class_priest", "class_shaman", "class_mage", "class_warlock", "class_druid", "role_tank",
     "role_healer", "role_damage"]) + [None] * 4
 
+BAGS = folder("../Media/Bags", ["bag_backpack", "bag_keyring", "bag_reagent", "bag_bank"]) + [None] * 12
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -116,6 +118,7 @@ SHEETS = [
     ("novos/profession-spells-sheet.png", 4, 4, PROF_SPELLS),
     ("novos/equipment-slots-sheet.png", 4, 4, SLOTS),
     ("novos/class-icons-sheet.png", 4, 4, CLASSES),
+    ("novos/bag-bar-icons-sheet.png", 4, 4, BAGS),
 ]
 
 
