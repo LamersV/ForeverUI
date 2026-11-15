@@ -67,16 +67,18 @@ end
 local colorOf = {} -- button -> bag type whose color tints the slot
 local emptyOf = {} -- button -> the slot is empty
 
--- An empty slot of a profession/special bag takes the bag type's colour; any other slot
--- the theme's.
+-- An empty slot of a profession/special bag: its background (the theme's dark well) mixed
+-- with the bag type's colour, the rim the theme's; any other slot the theme's.
+local SLOT_TINT = 0.3 -- share of the bag type's colour in the well
 local function PaintSlot(button)
 	if not button.fuiFill then return end
+	Skin.SetState(button, "normal")
 	local bagType = colorOf[button]
-	if bagType and emptyOf[button] then
-		button.fuiFill:SetVertexColor(bagType.r, bagType.g, bagType.b, 0.22)
-		button.fuiRim:SetVertexColor(bagType.r, bagType.g, bagType.b, 0.55)
-	else
-		Skin.SetState(button, "normal")
+	local style = button.fuiStyle
+	if bagType and emptyOf[button] and style and style.normal then
+		local r, g, b, a = T.RGBA(style.normal[1])
+		button.fuiFill:SetVertexColor(r + (bagType.r - r) * SLOT_TINT, g + (bagType.g - g) * SLOT_TINT,
+			b + (bagType.b - b) * SLOT_TINT, math.max(a or 1, 0.85))
 	end
 end
 
