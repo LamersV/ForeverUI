@@ -395,6 +395,8 @@ end
 local commands = {}
 
 -- name: the word after /foui; help: one line for the command list (localized by the caller).
+-- help: the line for /foui, or a function giving it (a string of a part's locale, which loads
+-- after the file that registers the command)
 function F:RegisterCommand(name, func, help)
 	commands[name:lower()] = {func = func, help = help}
 end
@@ -407,7 +409,9 @@ local function ListCommands()
 	end
 	table.sort(names)
 	for _, name in ipairs(names) do
-		print(("  |cffffd200/foui %s|r - %s"):format(name, commands[name].help or ""))
+		local help = commands[name].help
+		if type(help) == "function" then help = help() end
+		print(("  |cffffd200/foui %s|r - %s"):format(name, help or ""))
 	end
 end
 

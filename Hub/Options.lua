@@ -112,7 +112,6 @@ S:AddPage(Page("merchant", L.PAGE_MERCHANT, "INV_Misc_Coin_01", 20), function(P)
 
 	P:Section(L.SEC_MAIL)
 	local function Mail() ns.Mail:Refresh() end
-	P:Check{"qol.mailTakeAll", L.OPT_MAIL_TAKE_ALL, tip = L.OPT_MAIL_TAKE_ALL_TIP, apply = Mail}
 	P:Check{"qol.mailRecipients", L.OPT_MAIL_RECIPIENTS, tip = L.OPT_MAIL_RECIPIENTS_TIP, apply = Mail}
 end)
 

@@ -16,7 +16,7 @@
 	so turning ForeverHub off leaves nothing behind.
 
 	Written for ForeverHub from scratch; the addon Lueur (same idea) was only used as a
-	reference for the game's behaviour. ForeverHub stays off while Lueur is enabled.
+	reference for the game's behaviour.
 --]]
 
 local _, F = ...
@@ -458,6 +458,22 @@ local function MatchQuestName(name)
 	end
 end
 
+-- The saved list of quest objects stays small: past MAX_QUEST_OBJECTS the ones of quests no
+-- longer in the log go, and if that is not enough, all (they are learned again on sight).
+local MAX_QUEST_OBJECTS = 500
+local function KeepQuestObjectsSmall()
+	local count = 0
+	for _ in pairs(db.questObjects) do count = count + 1 end
+	if count < MAX_QUEST_OBJECTS then return end
+	for key, title in pairs(db.questObjects) do
+		if not quests.titles[title] then
+			db.questObjects[key] = nil
+			count = count - 1
+		end
+	end
+	if count >= MAX_QUEST_OBJECTS then wipe(db.questObjects) end
+end
+
 -- The tooltip of a quest object names its quest: when the game shows one, the object's
 -- name is remembered (the only sure link when the name shares nothing with the objective).
 -- The event fires for everything under the mouse: units are skipped before the tooltip is
@@ -482,6 +498,7 @@ local function LearnFromTooltip()
 			if title then
 				local key = Normalize(name)
 				if db.questObjects[key] == title then return false end
+				KeepQuestObjectsSmall()
 				db.questObjects[key] = title
 				return true
 			end
@@ -536,6 +553,7 @@ end
 -- Category of a world object and how it was found; cached per object (GUID) until the
 -- target or the quest log changes. The greyed cursor is read again on every check.
 local cache = {}
+local unnamed = {} -- object name -> its entry, for an object whose GUID cannot be read
 
 local function QuestOf(unit, name, service)
 	if C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest and Ask(C_QuestLog.UnitIsRelatedToActiveQuest, unit) == true then
@@ -552,6 +570,10 @@ local function ClassifyObject(unit, cursorCategory, hasCursor)
 	local entry = guid and cache[guid]
 	if entry then return entry end
 	local name = Ask(UnitName, unit)
+	-- (a GUID that cannot be read: kept by name until the next soft-interact target, so the
+	-- checks every moment do not read its tooltip again)
+	entry = not guid and type(name) == "string" and unnamed[name]
+	if entry then return entry end
 	entry = {id = ObjectID(guid), guid = guid, name = name, ignored = type(name) == "string" and db.ignored[Fold(name)] ~= nil}
 	local category = cursorCategory
 	local service = category == "service"
@@ -572,7 +594,11 @@ local function ClassifyObject(unit, cursorCategory, hasCursor)
 	if not category and (hasCursor or Ask(UnitIsInteractable, unit) == true) then category = "other" end
 	entry.category = category
 	if entry.id and (category == "ore" or category == "herb") then gathered[entry.id] = true end
-	if guid then cache[guid] = entry end
+	if guid then
+		cache[guid] = entry
+	elseif type(name) == "string" then
+		unnamed[name] = entry
+	end
 	return entry
 end
 
@@ -1124,7 +1150,7 @@ local function Decide()
 		local entry = ClassifyObject(unit, cursorCategory, hasCursor)
 		name, guid = entry.name, entry.guid
 		if entry.ignored then
-			Report(L.GLOW_DEBUG_IGNORED:format(tostring(name)))
+			if db.debug then Report(L.GLOW_DEBUG_IGNORED:format(tostring(name))) end
 			Release(true)
 			return Shut(unit, plate)
 		end
@@ -1144,7 +1170,7 @@ local function Decide()
 		return Shut(unit, plate)
 	end
 	if db.hideUntrained and Trained(category) == false then
-		Report(L.GLOW_DEBUG_UNTRAINED:format(tostring(name)))
+		if db.debug then Report(L.GLOW_DEBUG_UNTRAINED:format(tostring(name))) end
 		Release(true)
 		return Shut(unit, plate)
 	end
@@ -1347,6 +1373,7 @@ function Glow:ToggleIgnored(name)
 	if key == "" then return end
 	db.ignored[key] = not db.ignored[key] and name or nil
 	wipe(cache)
+	wipe(unnamed)
 	lastReport = nil
 	Evaluate()
 	Notify()
@@ -1372,6 +1399,7 @@ end
 function Glow:ClearIgnored()
 	wipe(db.ignored)
 	wipe(cache)
+	wipe(unnamed)
 	Evaluate()
 	Notify()
 end
@@ -1595,6 +1623,7 @@ function Glow:OnLogin()
 			if current.anchor and GetPlate(unit) == current.anchor then Release(true) end
 		end,
 		PLAYER_SOFT_INTERACT_CHANGED = function()
+			wipe(unnamed) -- (a new target: kept by name only for the one before)
 			if state.active then
 				Evaluate()
 				driver.wait = POLL_ACTIVE -- (just checked: not again on the next frame)
@@ -1603,12 +1632,14 @@ function Glow:OnLogin()
 		QUEST_LOG_UPDATE = function()
 			quests.dirty = true
 			wipe(cache)
+			wipe(unnamed)
 			-- the target may have just become a quest object (once a frame: the event comes in bursts)
 			if state.active then ns:Defer("glow-quests", Evaluate) end
 		end,
 		WORLD_CURSOR_TOOLTIP_UPDATE = function()
 			if state.active and LearnFromTooltip() then
 				wipe(cache)
+				wipe(unnamed)
 				Evaluate()
 			end
 		end,
@@ -1627,6 +1658,7 @@ function Glow:OnLogin()
 		state.line = out
 		ApplyRange()
 		wipe(cache)
+		wipe(unnamed)
 	end
 	-- the player's channels only (registered for all units they would come for everyone around)
 	local channels = CreateFrame("Frame")

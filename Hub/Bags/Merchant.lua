@@ -10,7 +10,6 @@
 
 	On opening a merchant the steps run in order: sell, repair, restock, so the money
 	from the junk pays the repair. Holding Shift while opening skips all of them.
-	If Leatrix Plus has the same option on, ForeverHub leaves that step to it.
 
 	Restock: per character list of item -> amount to keep in the bags. When a
 	merchant that sells one of them opens, the missing amount is bought.
@@ -47,12 +46,21 @@ local function SellPrice(info)
 	return (price or 0) * (info.stackCount or 1)
 end
 
--- Every junk slot in the bags, with the total vendor value.
-function Merchant:GetJunk()
+-- Every junk slot in the bags, with the total vendor value. fromLive: read from the bag data
+-- the Hub keeps (ns.BagData.live: the bag window's footer, a count only); the sale itself
+-- always asks the game, so what is sold is what is in the slot now.
+function Merchant:GetJunk(fromLive)
 	local slots, value = {}, 0
+	local live = fromLive and ns.BagData and ns.BagData.live
 	for bag = 0, NUM_BAGS do
+		local liveBag = live and live[bag]
 		for slot = 1, GetContainerNumSlots(bag) or 0 do
-			local info = GetContainerItemInfo(bag, slot)
+			local info
+			if live then
+				info = liveBag and liveBag[slot]
+			else
+				info = GetContainerItemInfo(bag, slot)
+			end
 			if self:IsJunk(info) then
 				slots[#slots + 1] = {bag, slot}
 				value = value + SellPrice(info)

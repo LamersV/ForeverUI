@@ -254,7 +254,7 @@ local function ModifierDown(modifier)
 end
 
 function Disenchant:AddTooltip(tooltip, link)
-	if self.disabled or not ns.db.modules.disenchant or not ns.db.tooltip.disenchant then return end
+	if not ns.db.modules.disenchant or not ns.db.tooltip.disenchant then return end
 	if not link or issecretvalue(link) or not ModifierDown(ns.db.tooltip.disenchantModifier) then return end
 
 	local id = tonumber(link:match("item:(%d+)"))

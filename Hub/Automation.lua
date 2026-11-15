@@ -15,8 +15,6 @@
 
 	Errors: the red "Not enough rage" / "Out of range" spam is hidden; the ones that
 	matter (bags full, unique limit, quest log full, not enough money) still show.
-
-	Each one stays off while Leatrix Plus has the same option on.
 --]]
 
 local _, F = ...

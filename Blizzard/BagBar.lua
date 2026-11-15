@@ -152,9 +152,22 @@ local function Free(bag)
 	return Num(free), Num(family)
 end
 
+-- A kind the Hub's bag window knows by the bag's name (ns.BagData:GetBagType) when the client
+-- reports no family: the same count as that window's footer.
+local NAMED_KIND = {quiver = "ammo", ammo = "ammo", soul = "soul"}
+local function NamedKind(bag)
+	local data = F.Hub and F.Hub.BagData
+	if bag <= 0 or not (data and data.GetBagType and C_Container.ContainerIDToInventoryID) then return nil end
+	local ok, inv = pcall(C_Container.ContainerIDToInventoryID, bag)
+	local link = ok and inv and GetInventoryItemLink("player", inv)
+	local bagType = link and data:GetBagType(bag, 0, link)
+	if not bagType then return nil end
+	return NAMED_KIND[bagType.key] or "profession"
+end
+
 local function KindOf(bag, family)
 	if bag == REAGENT_BAG then return "reagent" end
-	if family == 0 then return "normal" end
+	if family == 0 then return NamedKind(bag) or "normal" end
 	if bit.band(family, FAMILY_AMMO) ~= 0 then return "ammo" end
 	if bit.band(family, FAMILY_SOUL) ~= 0 then return "soul" end
 	return "profession"
@@ -493,11 +506,11 @@ local function OpenKeyring(button)
 		end
 		if not frame:IsShown() then Bags:ShowDetached() end
 		frame.focusBag = KEYRING_CONTAINER
-		frame:UpdateAll()
+		frame:UpdateMatches()
 		C_Timer.After(KEYRING_FOCUS, function()
 			if frame.focusBag == KEYRING_CONTAINER then
 				frame.focusBag = nil
-				if frame:IsShown() then frame:UpdateAll() end
+				if frame:IsShown() then frame:UpdateMatches() end
 			end
 		end)
 	elseif _G.ToggleBag and not InCombatLockdown() then

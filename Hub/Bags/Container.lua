@@ -2,7 +2,7 @@
 	Bags - inventory and bank windows
 
 	Update strategy:
-	  * nothing happens while a window is hidden except setting a dirty flag
+	  * nothing happens while a window is hidden: it is brought up to date when shown
 	  * on show, the grid is rebuilt only if the bag "signature" (bags, sizes, owner,
 	    columns) changed; otherwise only item contents are refreshed
 	  * while shown, only the bags/slots reported as changed are touched
@@ -303,7 +303,27 @@ function Container:UpdateAll()
 		self:UpdateBag(bag)
 	end
 	self:UpdateFooter()
-	self.dirty = false
+end
+
+-- Only the match state of every slot (the search text or the bag in focus changed): the items
+-- themselves are not drawn again.
+function Container:UpdateMatches()
+	for bag, slots in pairs(self.byBag) do
+		local live = self.layoutLive and Data.live[bag]
+		local data = not self.layoutLive and self:GetCharacter().bags[bag]
+		for slot, button in pairs(slots) do
+			local link, quality, locked
+			if live then
+				local info = live[slot]
+				link, quality, locked = info and info.hyperlink, info and info.quality, info and info.isLocked
+			elseif data and data[slot] then
+				local _
+				quality, _, link = Data:DecodeSlot(data[slot])
+			end
+			local matches = (not self.focusBag or self.focusBag == bag) and Search:Matches(Bags.searchText, link, quality)
+			Item:SetMatch(button, matches, locked)
+		end
+	end
 end
 
 -- Redraws only the slots holding one of these items (ids: {[itemID] = true}).
@@ -402,7 +422,7 @@ function Container:UpdateFooter()
 	if self.Junk then
 		local slots, value
 		if settings.sellJunkButton and ns.Merchant.atMerchant and self:IsLive() then
-			slots, value = ns.Merchant:GetJunk()
+			slots, value = ns.Merchant:GetJunk(true) -- (a count: from the kept bag data)
 		end
 		if slots and #slots > 0 then
 			self.Junk.count, self.Junk.value = #slots, value
@@ -880,7 +900,7 @@ end
 local function BagOnEnter(self)
 	local frame = self:GetParent():GetParent()
 	frame.focusBag = self.bag
-	frame:UpdateAll()
+	frame:UpdateMatches()
 
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	if frame:IsLive() and self.invSlot and GetInventoryItemTexture("player", self.invSlot) then
@@ -904,7 +924,7 @@ end
 local function BagOnLeave(self)
 	local frame = self:GetParent():GetParent()
 	frame.focusBag = nil
-	frame:UpdateAll()
+	frame:UpdateMatches()
 	GameTooltip:Hide()
 end
 
@@ -1165,7 +1185,7 @@ function Bags:SetSearch(text)
 	ns:Defer("bags-search", function()
 		for _, frame in pairs(Bags.frames) do
 			if frame:IsShown() then
-				frame:UpdateAll()
+				frame:UpdateMatches() -- (only what matches: the items stay as drawn)
 			end
 		end
 	end)
@@ -1248,11 +1268,7 @@ end
 -- Refreshes item contents and footers (junk marks, merchant state) without a relayout.
 function Bags:UpdateItems()
 	for _, frame in pairs(self.frames) do
-		if frame:IsShown() then
-			frame:UpdateAll()
-		else
-			frame.dirty = true
-		end
+		if frame:IsShown() then frame:UpdateAll() end
 	end
 end
 
@@ -1272,11 +1288,7 @@ end
 
 local function ForShown(method, ...)
 	for _, frame in pairs(Bags.frames) do
-		if frame:IsShown() then
-			frame[method](frame, ...)
-		else
-			frame.dirty = true
-		end
+		if frame:IsShown() then frame[method](frame, ...) end
 	end
 end
 
@@ -1295,8 +1307,6 @@ local function FlushItemInfo()
 			if inBags or not frame.layoutLive then
 				frame:UpdateItems(infoArrived)
 			end
-		elseif inBags then
-			frame.dirty = true
 		end
 	end
 	wipe(infoArrived)
@@ -1304,23 +1314,24 @@ end
 
 local function OnData(event, a, b)
 	if event == "BAGS_CHANGED" then
+		-- (a hidden window is brought up to date when shown)
 		for _, frame in pairs(Bags.frames) do
-			if not frame:IsShown() then
-				frame.dirty = true
-			elseif frame:GetSignature() ~= frame.signature then
-				frame:Layout()
-			elseif frame.layoutLive then
-				-- only the slots that changed (a hunter's ammo stack, one loot...)
-				for bag, slots in pairs(a) do
-					if slots == true then
-						frame:UpdateBag(bag)
-					else
-						for slot in pairs(slots) do
-							frame:UpdateSlot(bag, slot)
+			if frame:IsShown() then
+				if frame:GetSignature() ~= frame.signature then
+					frame:Layout()
+				elseif frame.layoutLive then
+					-- only the slots that changed (a hunter's ammo stack, one loot...)
+					for bag, slots in pairs(a) do
+						if slots == true then
+							frame:UpdateBag(bag)
+						else
+							for slot in pairs(slots) do
+								frame:UpdateSlot(bag, slot)
+							end
 						end
 					end
+					frame:UpdateFooter()
 				end
-				frame:UpdateFooter()
 			end
 		end
 	elseif event == "SLOT_CHANGED" then

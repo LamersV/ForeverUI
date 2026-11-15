@@ -125,7 +125,7 @@ ns.defaults = {
 		questLevels = true, -- [16] before quest names (tracker and log)
 		readyXP = true, -- XP of the quests ready to hand in, on the experience line
 		bestReward = true, -- most valuable and best upgrade among the reward choices
-		mailTakeAll = true, mailRecipients = true,
+		mailRecipients = true,
 		openBoxes = true, -- button that opens the next container in the bags
 		ammo = true, ammoWarn = true, ammoLow = 200, -- ammo and soul shards: footer counter, warning
 		slotLevels = true, -- item level on the character and inspect slots
@@ -272,4 +272,4 @@ ns:RegisterCommand("mem", function()
 		F:StartProfile()
 		ns:Print(ns.L.MEM_STARTED)
 	end
-end, ns.L.CMD_MEM)
+end, function() return ns.L.CMD_MEM end)

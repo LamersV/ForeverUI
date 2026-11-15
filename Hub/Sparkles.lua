@@ -4,8 +4,7 @@
 	it is set again after them.
 
 	The light on the object you are about to use (ore, herbs, quest objects, chests...) is
-	the Glow module (Glow\Glow.lua). Both belong to the "sparkles" module switch, which
-	stays off while ForeverLootSparkles or Lueur is enabled.
+	the Glow module (Glow\Glow.lua). Both belong to the "sparkles" module switch.
 --]]
 
 local _, F = ...

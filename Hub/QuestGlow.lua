@@ -131,22 +131,25 @@ local function HasWholeName(text, original, name)
 	end
 end
 
--- Rebuilds the kill objectives and returns a signature of the whole log's progress: the
--- tooltips of creatures only change when it does.
-local signature = {}
+-- Rebuilds the kill objectives and returns two signatures of the log: its structure (the
+-- quests and which objectives are done: which creatures are needed changes only with it) and
+-- its counts (the progress shown beside a mark: loot objectives too, read from the tooltips).
+local signature, counts = {}, {}
 
 local function BuildKills()
 	wipe(kills)
 	wipe(signature)
+	wipe(counts)
 	local log = C_QuestLog
-	if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestObjectives) then return "" end
+	if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestObjectives) then return "", "" end
 	for i = 1, Ask(log.GetNumQuestLogEntries) or 0 do
 		local info = Ask(log.GetInfo, i)
 		if type(info) == "table" and not info.isHeader and info.questID then
 			signature[#signature + 1] = info.questID
 			for _, objective in ipairs(Ask(log.GetQuestObjectives, info.questID) or {}) do
 				local fulfilled = objective.numFulfilled
-				signature[#signature + 1] = objective.finished and "x" or Secret(fulfilled) and "?" or tostring(fulfilled)
+				signature[#signature + 1] = objective.finished and "x" or "o"
+				counts[#counts + 1] = Secret(fulfilled) and "?" or tostring(fulfilled)
 				local text = objective.text
 				if objective.type == "monster" and not objective.finished
 					and not Secret(text) and type(text) == "string" and text ~= "" then
@@ -160,7 +163,7 @@ local function BuildKills()
 			end
 		end
 	end
-	return table.concat(signature, ",")
+	return table.concat(signature, ","), table.concat(counts, ",")
 end
 
 -- Whether a unit (creature or object) is still needed by a quest of this character, and
@@ -575,7 +578,7 @@ end
 
 local pending
 
-local lastSignature, forced
+local lastStructure, lastCounts, forced
 
 -- QUEST_LOG_UPDATE fires often without any progress: the creatures on the screen are read
 -- again only when the log really changed (or the group did, or a setting).
@@ -584,16 +587,27 @@ local function Rescan(force)
 	force, forced = force or forced, nil
 	if not (enabled and settings.questMobs) then
 		-- off: no list to keep; turned on again, the next scan sees a new signature
-		lastSignature = nil
+		lastStructure, lastCounts = nil, nil
 		for unit in pairs(lit) do Unlight(unit) end
 		return
 	end
-	local current = BuildKills()
-	if not force and current == lastSignature then return end
-	lastSignature = current
-	wipe(cache)
-	for unit in pairs(shown) do
-		Update(unit)
+	local structure, progress = BuildKills()
+	if force or structure ~= lastStructure then
+		-- quests or done objectives changed: which creatures are needed may have changed
+		lastStructure, lastCounts = structure, progress
+		wipe(cache)
+		for unit in pairs(shown) do
+			Update(unit)
+		end
+	elseif progress ~= lastCounts then
+		-- only counts: a creature not needed stays so; the marked ones show their new progress
+		lastCounts = progress
+		for id, entry in pairs(cache) do
+			if entry[1] then cache[id] = nil end
+		end
+		for unit in pairs(lit) do
+			Update(unit)
+		end
 	end
 end
 
