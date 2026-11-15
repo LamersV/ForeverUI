@@ -249,32 +249,15 @@ end
 
 --[[ Combat: protected changes wait for the end of the fight ]]--
 
-local combat = InCombatLockdown()
-local queue = {}
-
+-- (the core's combat queue: Core/Core.lua)
 function UF.InCombat()
-	return combat or InCombatLockdown()
+	return F:InCombat()
 end
 
 -- func now, or after the fight (a newer request with the same key replaces the older one)
 function UF.Protected(key, func)
-	if UF.InCombat() then
-		queue[key] = func
-	else
-		F.Call(func)
-	end
+	F:RunOutOfCombat(key, func)
 end
-
-F:RegisterEvent("PLAYER_REGEN_DISABLED", function() combat = true end)
-F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-	combat = false
-	local key, func = next(queue)
-	while key do
-		queue[key] = nil
-		F.Call(func)
-		key, func = next(queue)
-	end
-end)
 
 
 --[[ The game's frames, parked ]]--

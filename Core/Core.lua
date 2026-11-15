@@ -210,18 +210,27 @@ end
 --[[ Combat queue ]]--
 
 -- Protected frame operations requested during combat are replayed afterwards; a newer
--- request with the same key replaces the older one.
+-- request with the same key replaces the older one. "In combat" starts at PLAYER_REGEN_DISABLED:
+-- in the handlers of that event InCombatLockdown() can still be false, while the lockdown is
+-- about to start.
 local combatQueue = {}
+local combat = InCombatLockdown()
+
+function F:InCombat()
+	return combat or InCombatLockdown()
+end
 
 function F:RunOutOfCombat(key, func)
-	if InCombatLockdown() then
+	if combat or InCombatLockdown() then
 		combatQueue[key] = func
 	else
-		func()
+		return Call(func)
 	end
 end
 
+F:RegisterEvent("PLAYER_REGEN_DISABLED", function() combat = true end)
 F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	combat = false
 	local key, func = next(combatQueue)
 	while key do
 		combatQueue[key] = nil

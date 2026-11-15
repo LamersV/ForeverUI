@@ -785,10 +785,7 @@ function Kit.WhenLoaded(addon, fn)
 	end
 end
 
+-- (the core's combat queue, keyed by the function: asked twice in combat, it runs once)
 function Kit.OutOfCombat(fn)
-	if InCombatLockdown() then
-		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(fn) end)
-	else
-		F.Call(fn)
-	end
+	F:RunOutOfCombat(fn, fn)
 end

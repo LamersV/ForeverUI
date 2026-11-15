@@ -82,7 +82,6 @@ local Guild = {}
 local parts = Kit.parts
 local window -- CommunitiesFrame
 local dressed = false
-local glueQueued = false
 
 local TITLE_H = 22 -- the title bar (the game's Bg starts 21 down, the community list 23)
 local PAD = 5 -- the guild info and news cards past their content (top and sides)
@@ -309,14 +308,8 @@ end
 -- Each shown tab after the first 2 under the shown one above it (out of combat; once combat
 -- ends when asked in combat).
 local function GlueTabs()
-	if InCombatLockdown() then
-		if not glueQueued then
-			glueQueued = true
-			F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function()
-				glueQueued = false
-				F.Call(GlueTabs)
-			end)
-		end
+	if F:InCombat() then
+		F:RunOutOfCombat("guild-glue", GlueTabs)
 		return
 	end
 	local above
@@ -589,16 +582,9 @@ end
 -- The full window's breathing room (see LIST_LEFT...): the community list once (only its XML
 -- places it), the chat again after each maximize (OnMaximize sets its points). Minimized, the
 -- game's own. Out of combat (once combat ends when asked in combat).
-local layoutQueued
 local function Layout()
-	if InCombatLockdown() then
-		if not layoutQueued then
-			layoutQueued = true
-			F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function()
-				layoutQueued = false
-				F.Call(Layout)
-			end)
-		end
+	if F:InCombat() then
+		F:RunOutOfCombat("guild-layout", Layout)
 		return
 	end
 	local modes = _G.COMMUNITIES_FRAME_DISPLAY_MODES
