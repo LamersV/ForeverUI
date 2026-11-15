@@ -2,6 +2,7 @@
 
 White shapes on alpha: the addon tints them with SetVertexColor. Run:
     python tools/make_glow_media.py Hub/Glow/Media
+    python tools/make_glow_media.py Hub/Glow/Media disc   (only the named textures)
 """
 import math
 import os
@@ -22,8 +23,13 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
+ONLY = set(sys.argv[2:])
+
+
 def write(name, w, h, pixel):
     """pixel(u, v) -> (r, g, b, a) floats 0..1; u, v in -1..1 (v up)."""
+    if ONLY and name not in ONLY:
+        return
     data = bytearray()
     for j in range(h):
         v = 1 - (j + 0.5) / h * 2
@@ -298,6 +304,14 @@ def gem(u, v):
     return s, s, s, alpha
 
 
+# selection disc lying on the ground: a faint fill that rises towards the ring's radius
+# and stops just inside it (the ring itself is ring.tga, drawn over it)
+def disc(u, v):
+    r = math.hypot(u, v)
+    rise = smooth(0.0, RING, r) ** 1.6
+    return 0.55 * rise * (1 - smooth(RING - 0.06, RING + 0.01, r)) + 0.12 * (1 - smooth(0.0, RING, r))
+
+
 # silhouette mask: hollow middle, solid outside
 def hole(u, v):
     r = math.hypot(u, v)
@@ -334,4 +348,5 @@ write("beam", 64, 256, white(beam))
 write("bolt", 128, 256, white(bolt))
 write("gem", 128, 128, gem)
 write("hole", 128, 128, white(hole))
+write("disc", 256, 256, white(disc))
 write("icon", 64, 64, icon)

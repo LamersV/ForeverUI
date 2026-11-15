@@ -32,6 +32,8 @@ local en = {
 	GLOW_SHARED_TIP = "This kind loses its own look and takes the one set under All.",
 
 	GLOW_EFFECT = "Effect",
+	GLOW_FX_MARKER = "Marker", GLOW_FX_MARKER_TIP = "A quiet ring on the ground under the object, tightening a little when it is in reach.",
+	GLOW_FX_OUTLINE = "Outline", GLOW_FX_OUTLINE_TIP = "A soft light around the object and the same ring on the ground under it.",
 	GLOW_FX_AURA = "Aura", GLOW_FX_AURA_TIP = "A ring of light with comets and motes turning around the object.",
 	GLOW_FX_SUBTLE = "Subtle", GLOW_FX_SUBTLE_TIP = "A soft halo that breathes, nothing more.",
 	GLOW_FX_SIGIL = "Sigil", GLOW_FX_SIGIL_TIP = "A circle of runes and a star turning opposite ways.",
@@ -57,9 +59,9 @@ local en = {
 	GLOW_FADE = "Fade with the nameplate",
 	GLOW_FADE_TIP = "The light fades when the game fades the object's nameplate (object behind scenery...).",
 	GLOW_SHOW_NAME = "Show the name", GLOW_SHOW_NAME_TIP = "The object's name above the light, in its color.",
-	GLOW_SHOW_ICON = "Show the icon", GLOW_SHOW_ICON_TIP = "The action icon (gather, open, loot...) above the name.",
-	GLOW_TEXT_SIZE = "Text size", GLOW_TEXT_SIZE_TIP = "Size of the name, against the game's font.",
-	GLOW_FONT = "Font", GLOW_FONT_GAME = "Game font", GLOW_FONT_TIP = "Font of the name.",
+	GLOW_SHOW_ICON = "Show the icon", GLOW_SHOW_ICON_TIP = "The icon of the kind of object (ore, herb, quest...) beside the name.",
+	GLOW_TEXT_SIZE = "Text size", GLOW_TEXT_SIZE_TIP = "Size of the name, against the interface's font.",
+	GLOW_FONT = "Font", GLOW_FONT_GAME = "Interface font", GLOW_FONT_TIP = "Font of the name.",
 	GLOW_COLOR = "Color", GLOW_COLOR_TIP = "Color of the light for this kind of object.",
 	GLOW_COLOR_SET = "Left-click: choose", GLOW_COLOR_RESET = "Right-click: original color",
 
@@ -154,6 +156,8 @@ local pt = {
 	GLOW_SHARED_TIP = "Este tipo perde a aparência própria e passa a usar a de Todos.",
 
 	GLOW_EFFECT = "Efeito",
+	GLOW_FX_MARKER = "Marcador", GLOW_FX_MARKER_TIP = "Um anel discreto no chão embaixo do objeto, que se fecha um pouco quando está ao alcance.",
+	GLOW_FX_OUTLINE = "Contorno", GLOW_FX_OUTLINE_TIP = "Uma luz suave em volta do objeto e o mesmo anel no chão embaixo dele.",
 	GLOW_FX_AURA = "Aura", GLOW_FX_AURA_TIP = "Um anel de luz com cometas e faíscas girando em volta do objeto.",
 	GLOW_FX_SUBTLE = "Sutil", GLOW_FX_SUBTLE_TIP = "Só um halo suave que respira.",
 	GLOW_FX_SIGIL = "Selo", GLOW_FX_SIGIL_TIP = "Um círculo de runas e uma estrela girando em sentidos opostos.",
@@ -179,9 +183,9 @@ local pt = {
 	GLOW_FADE = "Sumir junto com a placa",
 	GLOW_FADE_TIP = "A luz enfraquece quando o jogo esmaece a placa de nome do objeto (atrás do cenário...).",
 	GLOW_SHOW_NAME = "Mostrar o nome", GLOW_SHOW_NAME_TIP = "O nome do objeto acima da luz, na cor dele.",
-	GLOW_SHOW_ICON = "Mostrar o ícone", GLOW_SHOW_ICON_TIP = "O ícone da ação (colher, abrir, saquear...) acima do nome.",
-	GLOW_TEXT_SIZE = "Tamanho do texto", GLOW_TEXT_SIZE_TIP = "Tamanho do nome, em relação à fonte do jogo.",
-	GLOW_FONT = "Fonte", GLOW_FONT_GAME = "Fonte do jogo", GLOW_FONT_TIP = "Fonte do nome.",
+	GLOW_SHOW_ICON = "Mostrar o ícone", GLOW_SHOW_ICON_TIP = "O ícone do tipo de objeto (minério, erva, missão...) ao lado do nome.",
+	GLOW_TEXT_SIZE = "Tamanho do texto", GLOW_TEXT_SIZE_TIP = "Tamanho do nome, em relação à fonte da interface.",
+	GLOW_FONT = "Fonte", GLOW_FONT_GAME = "Fonte da interface", GLOW_FONT_TIP = "Fonte do nome.",
 	GLOW_COLOR = "Cor", GLOW_COLOR_TIP = "Cor da luz deste tipo de objeto.",
 	GLOW_COLOR_SET = "Clique esquerdo: escolher", GLOW_COLOR_RESET = "Clique direito: cor original",
 

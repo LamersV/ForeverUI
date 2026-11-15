@@ -23,6 +23,7 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 local FX = ns.GlowFX
+local T = F.Theme
 
 local Glow = ns:NewModule("Glow")
 
@@ -38,15 +39,15 @@ local STATE_HOLD, LOCK_HOLD = 0.15, 0.6 -- a state shows once it held this long 
 local SILHOUETTE_RATE = 1 / 30
 
 Glow.CATEGORIES = {"ore", "herb", "quest", "chest", "bobber", "loot", "other"}
+-- The category's icon on the label and in the window. One table to swap: painted icons of our
+-- own (temp/prompts/icons/43-glow-category-icons.md) go here as F.media .. "Hub\Glow\Media\cat_<category>"
+-- once they exist (the game cannot test whether a file exists).
 Glow.ICONS = {
 	ore = "Interface\\Icons\\Trade_Mining", herb = "Interface\\Icons\\Trade_Herbalism",
 	quest = "Interface\\Icons\\INV_Misc_Note_01", chest = "Interface\\Icons\\INV_Box_01",
 	bobber = "Interface\\Icons\\Trade_Fishing", loot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
 	other = "Interface\\Icons\\INV_Misc_Gear_01",
 }
--- cursor the preview and the menu show for each category, having no object to ask
-Glow.SAMPLE_CURSORS = {ore = "Mine", herb = "GatherHerbs", quest = "Quest", chest = "Pickup", bobber = "Interact",
-	loot = "LootAll", other = "Interact"}
 
 Glow.LIMITS = {
 	range = {5, 15}, -- the game loses the interaction target past 15 yards
@@ -65,7 +66,8 @@ local LOOK = {effect = true, size = true, intensity = true, offsetY = true, foll
 	showName = true, showIcon = true, textSize = true, font = true}
 Glow.LOOK = LOOK
 
--- Fonts the name can use: the game's, or one of the other fonts every client has.
+-- Fonts the name can use: the interface's ("game", the theme's Body font), or one of the
+-- other fonts every client has.
 Glow.FONTS = {
 	{"game"},
 	{"arial", "Arial Narrow", "Fonts\\ARIALN.TTF"},
@@ -83,15 +85,15 @@ ns.defaults.glow = {
 	range = 15, arc = 2, -- arc: 0 straight ahead, 1 in front, 2 all around
 	exclusive = true, -- the game marks (nameplate, icon) only the objects that glow
 	glowOnly = false, -- the light alone: no name or icon of ours, the nameplate left to the game
-	effect = "aura", size = 120, intensity = 100, offsetY = -45,
+	effect = "marker", size = 120, intensity = 100, offsetY = -45,
 	followAlpha = false, -- fades with the nameplate (object behind scenery...)
 	silhouette = true, -- the light passes behind the character instead of over it
 	showName = true, showIcon = true, textSize = 100, font = "game",
 	own = {}, -- category -> its own look settings
 	categories = {ore = true, herb = true, quest = true, chest = true, bobber = true, loot = true, other = false},
 	colors = {
-		ore = {1, 0.6, 0.18}, herb = {0.4, 1, 0.42}, quest = {1, 0.84, 0.15}, chest = {0.45, 0.78, 1},
-		bobber = {1, 0.45, 0.4}, loot = {0.85, 0.55, 1}, other = {0.9, 0.9, 0.94},
+		ore = {1, 0.62, 0.25}, herb = {0.45, 0.9, 0.5}, quest = {1, 0.82, 0.3}, chest = {0.31, 0.76, 0.97},
+		bobber = {1, 0.5, 0.45}, loot = {0.75, 0.6, 1}, other = {0.85, 0.87, 0.92},
 	},
 	hideInCombat = false, hideInInstance = false,
 	hideLocked = false, -- no light on an object the game refuses for now
@@ -682,28 +684,62 @@ local function Resolve()
 	return nil, nil, true
 end
 
--- Name and action icon of the object above the light, in the category's color.
+-- Name and category icon of the object above the light: a small dark plate of ours (fill and
+-- soft gold rim) hugging the icon in its box, the name in a light tint of the category's color
+-- and the quest progress.
 local Label = {}
 Label.__index = Label
+
+local PLATE_PAD, PLATE_GAP = 4, 4 -- plate around its content, between icon, name and progress
+local ICON_CROP = 0.08
+
+-- a theme texture on frame, nine-sliced, in a color token
+local function Sliced(frame, file, layer, sublevel, color, alpha)
+	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
+	texture:SetTexture(T.Texture(file))
+	local margin = T.slice.box
+	if texture.SetTextureSliceMargins then
+		texture:SetTextureSliceMargins(margin, margin, margin, margin)
+		if Enum.UITextureSliceMode then texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
+	elseif file == "fill" then
+		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
+	end
+	texture:SetVertexColor(T.RGBA(color, alpha))
+	texture:SetAllPoints()
+	return texture
+end
 
 function Glow.NewLabel()
 	local frame = CreateFrame("Frame")
 	frame:SetSize(1, 1)
 	frame:Hide()
 	local label = setmetatable({frame = frame}, Label)
-	label.icon = frame:CreateTexture(nil, "OVERLAY")
-	label.icon:SetSize(22, 22)
-	label.name = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	label.name:SetPoint("CENTER")
-	label.name:SetShadowOffset(1, -1)
-	label.progress = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	label.progress:SetPoint("LEFT", label.name, "RIGHT", 4, 0)
+	Sliced(frame, "fill", "BACKGROUND", -8, "window", 0.75)
+	Sliced(frame, "rim", "BORDER", 0, "rimSoft")
+	local box = CreateFrame("Frame", nil, frame)
+	box:SetSize(1, 1)
+	Sliced(box, "fill", "BACKGROUND", 0, "control")
+	Sliced(box, "rim", "OVERLAY", 0, "rimSoft")
+	label.box = box
+	label.icon = box:CreateTexture(nil, "ARTWORK")
+	label.icon:SetPoint("TOPLEFT", 2, -2)
+	label.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+	label.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+	label.name = T.Text(frame, "Body", "OVERLAY")
+	label.progress = T.Text(frame, "Number", "OVERLAY")
+	label.progress:SetPoint("LEFT", label.name, "RIGHT", PLATE_GAP, 0)
+	label.progress:SetTextColor(T.RGBA("text"))
+	for _, text in ipairs({label.name, label.progress}) do
+		text:SetShadowColor(0, 0, 0, 0.9)
+		text:SetShadowOffset(1, -1)
+	end
 	label.font, label.height, label.flags = label.name:GetFont()
+	label.numbers = label.progress:GetFont()
 	return label
 end
 
--- unit: the object (its own icon), or nil and the category whose sample icon shows (the
--- preview). category: whose look settings apply (nil: every object's).
+-- unit: the object (nil in the preview). category: whose look settings apply (nil: every
+-- object's); iconCategory: whose icon shows, when not that one.
 function Label:Show(anchor, unit, name, category, progress, followAlpha, iconCategory)
 	local showName, showIcon = Look(category, "showName"), Look(category, "showIcon")
 	if db.glowOnly or not (showName or showIcon) then
@@ -711,29 +747,36 @@ function Label:Show(anchor, unit, name, category, progress, followAlpha, iconCat
 		return
 	end
 	local frame = self.frame
-	local hasIcon = false
-	if showIcon and unit then
-		hasIcon = Ask(SetUnitCursorTexture, self.icon, unit, nil, true) == true
-	elseif showIcon then
-		self.icon:SetTexture(CURSORS .. (Glow.SAMPLE_CURSORS[iconCategory or category] or "Interact"))
-		hasIcon = true
-	end
-	self.icon:SetShown(hasIcon)
+	local height = (self.height or 12) * Look(category, "textSize") / 100
+	local hasIcon = showIcon and self.icon:SetTexture(Glow.ICONS[iconCategory or category or "other"] or Glow.ICONS.other) ~= false
+	self.box:SetShown(hasIcon)
 	self.name:SetText(name or "")
 	self.name:SetShown(showName)
+	local hasProgress = showName and progress ~= nil
 	self.progress:SetText(progress or "")
-	self.progress:SetShown(showName and progress ~= nil)
-	self.icon:ClearAllPoints()
+	self.progress:SetShown(hasProgress)
+	local width, inner = 0, 0
 	if showName then
-		local height = (self.height or 12) * Look(category, "textSize") / 100
 		local file = fontFiles[Look(category, "font")] or self.font
 		if not (file and pcall(self.name.SetFont, self.name, file, height, self.flags)) and self.font then
 			self.name:SetFont(self.font, height, self.flags)
 		end
-		self.icon:SetPoint("BOTTOM", frame, "CENTER", 0, height / 2 + 2)
-	else
-		self.icon:SetPoint("CENTER")
+		width, inner = self.name:GetStringWidth(), height
+		if hasProgress then
+			pcall(self.progress.SetFont, self.progress, self.numbers, height, self.flags)
+			width = width + PLATE_GAP + self.progress:GetStringWidth()
+		end
 	end
+	local side = hasIcon and math.floor(math.max(height * 1.6, 18) + 0.5) or 0
+	if hasIcon then
+		self.box:SetSize(side, side)
+		self.box:ClearAllPoints()
+		self.box:SetPoint("LEFT", frame, "LEFT", PLATE_PAD, 0)
+		if showName then width = width + side + PLATE_GAP else width = side end
+	end
+	self.name:ClearAllPoints()
+	self.name:SetPoint("LEFT", frame, "LEFT", PLATE_PAD + (hasIcon and side + PLATE_GAP or 0), 0)
+	frame:SetSize(math.ceil(width) + 2 * PLATE_PAD, math.ceil(math.max(side, inner + 2)) + 2 * PLATE_PAD)
 	if self.anchor ~= anchor then
 		self.anchor = anchor
 		frame:SetParent(anchor)
@@ -747,9 +790,9 @@ function Label:Show(anchor, unit, name, category, progress, followAlpha, iconCat
 	frame:Show()
 end
 
--- The name takes the light's color, dimmed on a refused object.
+-- The name takes a light tint of the light's color, dimmed on a refused object.
 function Label:SetState(stateName, r, g, b)
-	self.name:SetTextColor(r + (1 - r) * 0.55, g + (1 - g) * 0.55, b + (1 - b) * 0.55)
+	self.name:SetTextColor(r + (1 - r) * 0.6, g + (1 - g) * 0.6, b + (1 - b) * 0.6)
 	self.frame:SetAlpha(stateName == "locked" and (db.hideLocked and 0 or 0.6) or 1)
 end
 
@@ -1260,7 +1303,7 @@ end
 
 -- Back to the original settings. What was learned (quest objects, chests) and the ignored
 -- objects stay.
-local KEPT = {enabled = true, migrated = true, ignored = true, containers = true, questObjects = true, savedCVars = true, cvarsReturned = true,
+local KEPT = {enabled = true, migrated = true, migratedMarker = true, ignored = true, containers = true, questObjects = true, savedCVars = true, cvarsReturned = true,
 	window = true}
 
 function Glow:Reset()
@@ -1408,6 +1451,30 @@ local function Migrate()
 	old.ore, old.herbs, old.corpses, old.questObjects, old.interactIcons = nil, nil, nil, nil, nil
 end
 
+-- Once: the old default look (the "aura" effect, the old colors) becomes the new one. Colors
+-- the player picked stay.
+local OLD_COLORS = {
+	ore = {1, 0.6, 0.18}, herb = {0.4, 1, 0.42}, quest = {1, 0.84, 0.15}, chest = {0.45, 0.78, 1},
+	bobber = {1, 0.45, 0.4}, loot = {0.85, 0.55, 1}, other = {0.9, 0.9, 0.94},
+}
+
+local function MigrateMarker()
+	if db.migratedMarker then return end
+	db.migratedMarker = true
+	if db.effect == "aura" then db.effect = "marker" end
+	for _, own in pairs(db.own) do
+		if type(own) == "table" and own.effect == "aura" then own.effect = "marker" end
+	end
+	for category, old in pairs(OLD_COLORS) do
+		local color = db.colors[category]
+		if type(color) == "table" and math.abs((color[1] or -1) - old[1]) + math.abs((color[2] or -1) - old[2])
+			+ math.abs((color[3] or -1) - old[3]) < 0.003 then
+			local new = DEFAULT_COLORS[category]
+			color[1], color[2], color[3] = new[1], new[2], new[3]
+		end
+	end
+end
+
 -- Removes what makes no sense any more (a category or effect from a newer version...).
 local function Validate()
 	for category, own in pairs(db.own) do
@@ -1425,7 +1492,7 @@ local function Validate()
 			if not next(own) then db.own[category] = nil end
 		end
 	end
-	if not FX.EFFECTS[db.effect] then db.effect = "aura" end
+	if not FX.EFFECTS[db.effect] then db.effect = "marker" end
 	if not fontFiles[db.font] then db.font = "game" end
 	for key, limits in pairs(LIMITS) do
 		if type(db[key]) ~= "number" then db[key] = ns.defaults.glow[key] end
@@ -1436,6 +1503,7 @@ end
 function Glow:OnInitialize()
 	db = ns.db.glow
 	Migrate()
+	MigrateMarker()
 	Validate()
 	probe = UIParent:CreateTexture(nil, "BACKGROUND")
 	probe:Hide()

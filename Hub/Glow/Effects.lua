@@ -19,6 +19,10 @@
 	  ease         "back": overshoots a little when grow/rot change (the brackets locking on)
 	  anims        engine loops, each {kind, ...}: see Builders below
 	  trigger      one-shot played when the object comes in reach ("flash", "lockon")
+
+Effect fields: layers, icon (the menu drawing), ghost (texture of the fading light), wave
+(the ring the automatic rings use: t, flat, y, w, gain), ping = false (no ring pinging
+outwards), flash = false (no star when the object comes in reach), fade (alpha of the ghost).
 --]]
 
 local _, F = ...
@@ -346,8 +350,8 @@ end
 
 local E = {}
 FX.EFFECTS = E
--- menu order: around the object first, then on the ground or rising from it
-FX.ORDER = {"aura", "subtle", "sigil", "brackets", "vortex", "rift", "flame", "storm", "beam", "geyser",
+-- menu order: our quiet markers first, then around the object, then on the ground or rising from it
+FX.ORDER = {"marker", "outline", "aura", "subtle", "sigil", "brackets", "vortex", "rift", "flame", "storm", "beam", "geyser",
 	"beacon", "orbit", "spirit", "ripple", "sparkle"}
 
 -- dark veil under the light, so an additive glow still shows on snow and sand
@@ -367,6 +371,44 @@ local function Core(w, y, a)
 	return {t = "flare", layer = "OVERLAY", sub = 2, w = w, y = y or 0, tone = "white", a = a or {0.3, 0.9},
 		grow = {1, 1.2}, lock = 0, anims = {{"pulse", 0.7, 1, 0.9}}}
 end
+
+-- The ground marker of "marker" and "outline": a ring lying under the object in the
+-- category's color, a faint fill inside it and a dark shade below, so it reads on snow.
+-- At rest it is dim and breathes slowly; in reach it tightens and brightens a little.
+local MARK = 1.05 -- width of the ring, in fractions of the effect size
+local MARK_WAVE = {flat = GROUND, y = FOOT, w = MARK * 0.93, gain = 0.45} -- (the lock-on lands where the ring rests in reach)
+
+local function Marker(layers)
+	local w, h = MARK, MARK * GROUND
+	local breathe = {"breathe", 0.975, 1.025, 3.2}
+	layers[#layers + 1] = Shade(w * 1.15, h * 1.3, FOOT, 0.3)
+	layers[#layers + 1] = {t = "disc", layer = "BACKGROUND", w = w, h = h, y = FOOT, grow = {1, 0.93}, tone = "base",
+		a = {0.22, 0.34}, lock = 0.5, anims = {breathe}}
+	layers[#layers + 1] = {t = "ring", layer = "ARTWORK", w = w, h = h, y = FOOT, grow = {1, 0.93}, tone = "base",
+		a = {0.5, 0.8}, lock = 0.6, anims = {breathe, {"pulse", 0.8, 1, 2.6}}}
+	-- the brighter edge it gains in reach
+	layers[#layers + 1] = {t = "ring", layer = "ARTWORK", sub = 1, w = w, h = h, y = FOOT, grow = {1.05, 0.93}, tone = "light",
+		a = {0, 0.35}, lock = 0, anims = {breathe}}
+	return layers
+end
+
+E.marker = {
+	wave = MARK_WAVE, ping = false, flash = false, fade = 0.5,
+	layers = Marker({}),
+	icon = {{"disc", 1, 0.42, 0, -0.12, 0.6}, {"ring", 1, 0.42, 0, -0.12, 1}, {"ring", 0.94, 0.4, 0, -0.12, 0.35, true}},
+}
+
+E.outline = {
+	wave = MARK_WAVE, ping = false, flash = false, fade = 0.5,
+	layers = Marker({
+		Shade(1.2, 1.3, 0.04, 0.18),
+		-- a soft light around the body of the object
+		{t = "glow", layer = "BACKGROUND", sub = 1, w = 1.15, h = 1.3, y = 0.04, tone = "base", a = {0.2, 0.32}, lock = 0.4,
+			anims = {{"breathe", 0.97, 1.03, 3.2}}},
+	}),
+	icon = {{"glow", 0.8, 0.95, 0, 0.12, 0.55}, {"disc", 1, 0.42, 0, -0.3, 0.5}, {"ring", 1, 0.42, 0, -0.3, 1},
+		{"ring", 0.94, 0.4, 0, -0.3, 0.35, true}},
+}
 
 E.aura = {
 	ghost = "halo",
@@ -697,7 +739,7 @@ do -- sparkle: stars lighting up and going out all around the object
 end
 
 -- Every effect also gets: a ring that pings outwards now and then, a ring that closes in
--- when the object comes in reach and a flash at the same moment.
+-- when the object comes in reach and a flash at the same moment (ping, flash = false: not).
 for _, effect in pairs(E) do
 	local wave = effect.wave or {}
 	wave.t, wave.flat, wave.y, wave.w, wave.gain = wave.t or "ring", wave.flat or 1, wave.y or 0, wave.w or 1, wave.gain or 1
@@ -709,8 +751,10 @@ for _, effect in pairs(E) do
 	end
 	layers[#layers + 1] = {t = wave.t, layer = "ARTWORK", sub = 7, w = wave.w, h = wave.w * wave.flat, y = wave.y,
 		tone = "light", a = wave.gain, lock = 0, trigger = "lockon"}
-	layers[#layers + 1] = {t = "flare", layer = "OVERLAY", sub = 7, w = 0.9, y = wave.y, tone = "white", a = 1, lock = 0,
-		trigger = "flash"}
+	if effect.flash ~= false then
+		layers[#layers + 1] = {t = "flare", layer = "OVERLAY", sub = 7, w = 0.9, y = wave.y, tone = "white", a = 1, lock = 0,
+			trigger = "flash"}
+	end
 end
 
 
@@ -902,7 +946,7 @@ end
 
 -- Switches the drawn effect; true if it changed (the caller paints).
 local function Switch(glow, key)
-	if not E[key] then key = "aura" end
+	if not E[key] then key = "marker" end
 	if glow.key == key then return false end
 	local wasShown = glow.root:IsShown()
 	if glow.current then
@@ -1078,7 +1122,7 @@ function FX.Ghost(glow)
 	ghost.ring:SetTexture(MEDIA .. wave.t .. ".tga")
 	ghost.band:SetSize(size * spread * wave.w, size * spread * wave.w * wave.flat)
 	ghost.ring:SetSize(size * wave.w, size * wave.w * wave.flat)
-	local alpha = glow.intensity * Lerp(1, 0.5, glow.locked)
+	local alpha = glow.intensity * Lerp(1, 0.5, glow.locked) * (effect.fade or 1)
 	local r, g, b = glow.r, glow.g, glow.b
 	ghost.band:SetVertexColor(r, g, b, min(0.7 * alpha, 1))
 	ghost.ring:SetVertexColor(Lerp(r, 1, 0.55), Lerp(g, 1, 0.55), Lerp(b, 1, 0.55), min(alpha, 1))
