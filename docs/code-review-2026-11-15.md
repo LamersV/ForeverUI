@@ -28,6 +28,10 @@
 | M-16 | Corrigido: `questStyle = "icon"` nos padrões; o remendo saiu | `a436895` |
 | M-02 | Corrigido: a migração não copia por cima de dados que o ForeverUI já tem; o login e o `/foui migrate` avisam | `aa0534e` |
 | M-11 | Corrigido: sem gravação da CVar `expandBagBar`; o caminho de alpha antigo do chaveiro saiu; cabeçalho atualizado | `15a46e7` |
+| M-09 | Corrigido: texto de duração próprio, escrito só quando o número ou a cor mudam; o do jogo volta para os exemplos do Modo de Edição e para tempo secreto | `2c0c69b` |
+| M-10 | Corrigido: as barras seguem `Show`/`Hide` de cada barra e da faixa de descanso, mais `UPDATE_EXHAUSTION` e `PLAYER_UPDATE_RESTING`; o gradiente só é repintado quando a cor muda; checagem de segurança a cada 3 s | `7f89b20` |
+| M-05 | Corrigido: fusão e empurrão por grade de células do tamanho de um pin (só as 9 vizinhas); validado por simulação, sem perda de itens nem pares do mesmo tipo a menos de um pin | `c37cdfc` |
+| M-06 | Em parte: a tentativa de apontar os dados de missão para o mesmo mapa vai até 2 vezes em 15 s e depois descansa (`a09606c`). O redesenho a cada frame do zoom fica, por decisão (`fc1e6d0` tirou o limite para as áreas acompanharem o deslize; o desenho é nativo). O hover no registro de missões também fica, porque as chamadas se juntam numa por frame | `a09606c` |
 | M-12 | Corrigido: só `CURSOR_CHANGED` (tipos `Item`, `Merchant` e `GuildBank`, como o jogo), listas de regiões resolvidas uma vez, reencadeamento dos espaços depois de um layout feito com eles escondidos, e a dica usa as contagens do último evento e lê itens novos no máximo 1 vez por segundo | `15a46e7` |
 
 Nenhuma das correções foi testada no jogo.
