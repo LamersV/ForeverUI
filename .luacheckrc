@@ -93,7 +93,7 @@ read_globals = {
 	"MenuUtil", "MerchantFrame", "MinimalSliderWithSteppersMixin", "Minimap", "MinimapBackdrop",
 	"MinimapBorder", "MinimapBorderTop", "MinimapCluster", "MinimapCompassTexture", "MinimapNorthTag",
 	"MinimapToggleButton", "MiniMapTracking", "MiniMapWorldMapButton", "MinimapZoneText", "MinimapZoomIn",
-	"MinimapZoomOut", "MINIMUM", "Mixin", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS",
+	"MinimapZoomOut", "MINIMUM", "Mixin", "NORMAL_FONT_COLOR", "HIGHLIGHT_FONT_COLOR", "BUFF_DURATION_WARNING_TIME", "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS",
 	"NUM_CHAT_WINDOWS", "NUM_CONTAINER_FRAMES", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "NumTaxiNodes",
 	"ObjectiveTrackerBlockMixin", "OKAY", "PaperDollItemSlotButton_Update", "PetFrame", "PickupBagFromSlot",
 	"PixelUtil", "PlaySound", "PROFESSIONS_FISHING", "ProfessionsFrame", "PurchaseSlot", "PutItemInBag",

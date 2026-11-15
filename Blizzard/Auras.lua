@@ -20,7 +20,10 @@
 	  * a button (AuraButtonArtTemplate) has Icon (BACKGROUND, only SetTexture), Duration
 	    (BACKGROUND, under the icon: text and vertex colour every frame from UpdateDuration;
 	    SetFontObject only for Edit Mode's samples, and in OnUpdate when
-	    SMALLER_AURA_DURATION_FONT_MIN_THRESHOLD is set, which only a family file does),
+	    SMALLER_AURA_DURATION_FONT_MIN_THRESHOLD is set, which only a family file does): held at
+	    alpha 0 (the game never sets it) under a text of ours, written only when its number
+	    changes (UpdateDuration, followed, runs every frame; the game's again for Edit Mode's
+	    samples and a secret time),
 	    DebuffBorder and TempEnchantBorder (OVERLAY, shown / hidden by UpdateAuraType, the
 	    border's atlas set by AuraUtil.SetAuraBorderAtlas; no alpha set: alpha 0 holds), Symbol
 	    and Count (OVERLAY, text only)
@@ -68,6 +71,7 @@ local DISPEL_IDS = {[0] = "none", [1] = "Magic", [2] = "Curse", [3] = "Disease",
 
 local Auras = {}
 local dressed = setmetatable({}, {__mode = "k"}) -- button -> {fill, rim}
+local durations = setmetatable({}, {__mode = "k"}) -- button -> our duration text and what it shows
 local arrows = setmetatable({}, {__mode = "k"}) -- arrow button -> {normal, highlight}
 
 
@@ -185,22 +189,77 @@ local function SetFonts(button)
 	if duration and duration.SetFont and BODY_FONT then Crisp(duration, BODY_FONT, DURATION_SIZE) end
 end
 
--- after button:UpdateDuration(timeLeft): the game's "52 min" (wider than the icon: two
--- neighbours ran together) as "52m", "2h", "3d", seconds as the bare number
-local function ShortDuration(button, timeLeft)
-	local duration = button.Duration
-	if button.isExample or type(timeLeft) ~= "number" or IsSecret(timeLeft) or not (duration and duration:IsShown()) then return end
-	local text
-	if timeLeft >= 86400 then
-		text = math.ceil(timeLeft / 86400) .. "d"
-	elseif timeLeft >= 3600 then
-		text = math.ceil(timeLeft / 3600) .. "h"
-	elseif timeLeft >= 60 then
-		text = math.ceil(timeLeft / 60) .. "m"
-	else
-		text = tostring(math.floor(timeLeft + 0.5))
+-- Which duration shows: ours, or the game's (Edit Mode's samples, which the game writes itself;
+-- a secret time, which only the game can format).
+local function UseGame(button, d, game)
+	if d.game == game then return end
+	d.game = game
+	button.Duration:SetAlpha(game and 1 or 0)
+	if game then
+		d.text:Hide()
+		d.shown = false
 	end
-	duration:SetText(text)
+end
+
+-- after button:UpdateDuration(timeLeft), every frame of a timed aura: the game's "52 min" (wider
+-- than the icon: two neighbours ran together) shows as "52m", "2h", "3d", seconds as the bare
+-- number, in our own text (the game's held at alpha 0), written only when it changes; white
+-- under the game's warning time, gold above, as the game's.
+local function ShortDuration(button, timeLeft)
+	local d = durations[button]
+	if not d then return end
+	if button.isExample or IsSecret(timeLeft) then
+		UseGame(button, d, true)
+		return
+	end
+	UseGame(button, d, false)
+	local shown = type(timeLeft) == "number" and button.Duration:IsShown()
+	if shown ~= d.shown then
+		d.shown = shown
+		d.text:SetShown(shown)
+	end
+	if not shown then return end
+	local n, unit
+	if timeLeft >= 86400 then
+		n, unit = math.ceil(timeLeft / 86400), "d"
+	elseif timeLeft >= 3600 then
+		n, unit = math.ceil(timeLeft / 3600), "h"
+	elseif timeLeft >= 60 then
+		n, unit = math.ceil(timeLeft / 60), "m"
+	else
+		n, unit = math.floor(timeLeft + 0.5), ""
+	end
+	if n ~= d.n or unit ~= d.unit then
+		d.n, d.unit = n, unit
+		d.text:SetFormattedText("%d%s", n, unit)
+	end
+	local warn = timeLeft < (BUFF_DURATION_WARNING_TIME or 60)
+	if warn ~= d.warn then
+		d.warn = warn
+		local color = warn and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+		d.text:SetTextColor(color.r, color.g, color.b)
+	end
+end
+
+-- our duration text, where the game's is (it stays the game's for samples and secret times)
+local function DressDuration(button)
+	local duration = button.Duration
+	if not (duration and duration.GetObjectType and BODY_FONT) then return end
+	local text = button:CreateFontString(nil, "OVERLAY")
+	Crisp(text, BODY_FONT, DURATION_SIZE)
+	text:SetPoint("TOP", duration, "TOP")
+	text:Hide()
+	local d = {text = text, shown = false}
+	durations[button] = d
+	UseGame(button, d, button.isExample and true or false)
+	-- (the game hides it when the aura has no time left to show, then stops updating it)
+	hooksecurefunc(duration, "Hide", function()
+		if d.shown then
+			d.shown = false
+			text:Hide()
+		end
+	end)
+	if type(button.UpdateDuration) == "function" then hooksecurefunc(button, "UpdateDuration", ShortDuration) end
 end
 
 local function Dress(button)
@@ -220,7 +279,7 @@ local function Dress(button)
 		Crisp(count, NUMBER_FONT, type(size) == "number" and size > 0 and size or 12)
 	end
 	SetFonts(button)
-	if type(button.UpdateDuration) == "function" then hooksecurefunc(button, "UpdateDuration", ShortDuration) end
+	DressDuration(button)
 	local duration = button.Duration
 	if duration and duration.SetTextColor then duration:SetTextColor(1, 1, 1) end -- (the game's vertex colour decides)
 
@@ -234,7 +293,11 @@ end
 local function AfterEditMode(frame)
 	if type(frame.auraFrames) ~= "table" then return end
 	for _, button in ipairs(frame.auraFrames) do
-		if dressed[button] then SetFonts(button) end
+		if dressed[button] then
+			SetFonts(button)
+			local d = durations[button]
+			if d then UseGame(button, d, button.isExample and true or false) end
+		end
 	end
 end
 
