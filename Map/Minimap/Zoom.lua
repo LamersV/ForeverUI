@@ -290,6 +290,25 @@ function MiniMap:ApplyOwnTracking(servicesOnly)
 	end
 end
 
+-- Leaving the game (a reload too): the game's tracking back as the player wants it, so it is
+-- right with ForeverUI turned off or removed. The wishes are kept: ApplyOwnTracking takes what we
+-- draw off again at the next login.
+function MiniMap:RestoreGameTracking()
+	if not C_Minimap.GetNumTrackingTypes then return end
+	local char = ns.char
+	local wanted = char.miniServices
+	if not (char.miniFlightsTurnedOff or wanted) then return end
+	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
+		local name, texture, active = TrackingInfo(i)
+		local key = name and not issecret(name) and TrackingKey(i, name, texture)
+		if key == "flightmaster" and char.miniFlightsTurnedOff then
+			if active == false then pcall(C_Minimap.SetTracking, i, true) end
+		elseif wanted and IsServiceKind(key) and wanted[key] ~= nil and active ~= wanted[key] then
+			pcall(C_Minimap.SetTracking, i, wanted[key])
+		end
+	end
+end
+
 -- Keys of our tracking icons (Media\Tracking) whose tracking is on now, as a set.
 function MiniMap.ActiveTrackingKeys()
 	local keys = {}
@@ -431,6 +450,7 @@ function S.SetupTracking()
 	local function Own() C_Timer.After(2, function() MiniMap:ApplyOwnTracking() end) end
 	Own()
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", Own)
+	ns:RegisterEvent("PLAYER_LOGOUT", function() MiniMap:RestoreGameTracking() end)
 	-- a town service turned on by other means (the game's own menu): wanted, and ours shown instead
 	ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", function()
 		if OwnServices() then

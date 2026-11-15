@@ -15,7 +15,8 @@ local TRACKING = ns.MEDIA .. "Tracking\\"
 
 local function Pins() ns.Pins:MarkDirty() end
 
--- {label, saved setting, what to redo after a change, the setting it depends on}
+-- {label, saved setting, what to redo after a change (only for a setting with no options row: a
+-- row's own apply runs, Map/Settings.lua), the setting it depends on}
 local ENTRIES = {
 	{L.OPT_DUNGEONS, "dungeons", Pins},
 	{L.OPT_PIERS, "piers", Pins},
@@ -35,12 +36,19 @@ local ENTRIES = {
 	{L.OPT_QUEST_AREAS, "questAreas", function() ns:Fire("QuestAreasChanged") end},
 }
 
+-- A switch of the options (its row in the registry: S:Set runs the option's own apply and tells
+-- an open options window), or of a saved value with no row (after: what to redo).
 local function Checkbox(parent, label, key, after)
 	local box = parent:CreateCheckbox(label,
 		function() return ns.db[key] and true or false end,
 		function()
-			ns.db[key] = not ns.db[key]
-			if after then after() end
+			local row = F.Settings:FindRow("map", key)
+			if row then
+				F.Settings:Set(row, not F.Settings:Get(row))
+			else
+				ns.db[key] = not ns.db[key]
+				if after then after() end
+			end
 			return MenuResponse and MenuResponse.Refresh -- keep the menu open
 		end)
 	return box

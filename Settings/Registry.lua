@@ -285,6 +285,12 @@ end
 
 local warned = {} -- option ids already reported as declared twice
 
+-- The value row saving domain:path (as profiles name it), or nil.
+function S:FindRow(domain, path)
+	local _, known = self:AllValueRows()
+	return known[domain .. ":" .. path]
+end
+
 -- Every value row of every page, each saved value once (a row may show on two pages).
 -- (the second return is a set: id -> the row, truthy)
 function S:AllValueRows()

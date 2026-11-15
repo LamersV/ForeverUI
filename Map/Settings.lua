@@ -26,7 +26,11 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	P:Section(L.SEC_ICONS, {note = L.PINS_DESC})
 	P:Check{"dungeons", L.OPT_DUNGEONS, half = true, apply = Pins}
 	P:Check{"piers", L.OPT_PIERS, half = true, apply = Pins}
-	P:Check{"flights", L.OPT_FLIGHTS, tip = L.OPT_FLIGHTS_DESC, half = true, apply = Pins}
+	-- (the game's flight master tracking is off only while ours are drawn: back at once when not)
+	P:Check{"flights", L.OPT_FLIGHTS, tip = L.OPT_FLIGHTS_DESC, half = true, apply = function()
+		Pins()
+		ns.Minimap:ApplyOwnTracking()
+	end}
 	local quests = P:Check{"quests", L.OPT_QUESTS, tip = L.OPT_QUESTS_DESC, half = true, apply = Pins}
 	local turnins = P:Check{"turnins", L.OPT_TURNINS, tip = L.OPT_TURNINS_DESC, half = true, apply = Pins}
 	P:Check{"graveyards", L.OPT_GRAVEYARDS, tip = L.OPT_GRAVEYARDS_DESC, half = true, apply = Pins}
@@ -139,7 +143,10 @@ S:AddPage(Page("minimap", L.SECTION_MINIMAP, "Ability_Hunter_Pathfinding", 20), 
 	end}
 
 	P:Section(L.SEC_MINI_EXTRAS)
-	P:Check{"miniPins", L.OPT_MINI_PINS, tip = L.OPT_MINI_PINS_TIP, apply = function() Mini:RefreshPins() end}
+	P:Check{"miniPins", L.OPT_MINI_PINS, tip = L.OPT_MINI_PINS_TIP, apply = function()
+		Mini:RefreshPins()
+		Mini:ApplyOwnTracking() -- (our flight masters go with the pins: the game's back, or off)
+	end}
 	P:Check{"miniTracking", L.OPT_MINI_TRACKING}
 	P:Check{"miniOwnFlights", L.OPT_MINI_OWN_FLIGHTS, tip = L.OPT_MINI_OWN_FLIGHTS_TIP,
 		apply = function() Mini:ApplyOwnTracking() end}
