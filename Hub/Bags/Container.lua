@@ -99,7 +99,8 @@ end
 -- Describes everything that affects the grid; a change means a relayout.
 function Container:GetSignature()
 	local parts = {tostring(self.owner), tostring(self:IsLive()), self:GetColumns(), tostring(settings.reverseBags), settings.spacing,
-		tostring(self:IsBagBarShown()), tostring(settings.splitBags), tostring(settings.colorBags), tostring(self.showKeyring)}
+		tostring(self:IsBagBarShown()), tostring(settings.splitBags), tostring(settings.colorBags), tostring(self.showKeyring),
+		tostring(self.keyringOpen)}
 	for _, bag in ipairs(self:GetBags()) do
 		local bagType = self:GetBagType(bag)
 		parts[#parts + 1] = bag .. ":" .. self:GetBagSize(bag) .. (settings.hiddenBags[bag] and "h" or "") .. (bagType and bagType.key or "")
@@ -161,7 +162,8 @@ function Container:GetGroups(bags)
 		-- (the key ring shown by the HUD's key ring button even when hidden in the bag bar)
 		local shown = not settings.hiddenBags[bag] or (bag == KEYRING_CONTAINER and self.showKeyring)
 		if shown and self:GetBagSize(bag) > 0 then
-			local bagType = settings.splitBags and self:GetBagType(bag)
+			-- (the key ring always apart, under its own title: it folds)
+			local bagType = (settings.splitBags or bag == KEYRING_CONTAINER) and self:GetBagType(bag)
 			local group = normal
 			if bagType then
 				group = byKey[bagType.key]
@@ -187,6 +189,48 @@ function Container:GetLabel(index)
 	return label
 end
 
+-- The key ring's title: a button that folds and unfolds its slots, with the number of keys.
+-- Folded every time the window opens; the HUD's key ring button unfolds it (Bags:ShowKeyring).
+function Container:GetKeyringHeader()
+	local header = self.KeyringHeader
+	if not header then
+		header = CreateFrame("Button", nil, self.Content)
+		header:SetHeight(GROUP_LABEL)
+		header.Chevron = Skin.Icon(header, "chevron", 10, "textMuted", "ARTWORK")
+		header.Chevron:SetPoint("LEFT", 1, 0)
+		header.Text = T.Text(header, "Small", "ARTWORK")
+		header.Text:SetPoint("LEFT", header.Chevron, "RIGHT", 4, 0)
+		header.Text:SetJustifyH("LEFT")
+		header.Count = T.Text(header, "Small", "ARTWORK")
+		header.Count:SetPoint("LEFT", header.Text, "RIGHT", 4, 0)
+		header.Count:SetTextColor(T.RGBA("textMuted"))
+		header:SetScript("OnEnter", function(button) button.Text:SetAlpha(0.75) end)
+		header:SetScript("OnLeave", function(button) button.Text:SetAlpha(1) end)
+		header:SetScript("OnClick", function()
+			self.keyringOpen = not self.keyringOpen or nil
+			if self.focusBag == KEYRING_CONTAINER then self.focusBag = nil end
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			self:Layout()
+		end)
+		self.KeyringHeader = header
+	end
+	return header
+end
+
+-- The keys on the ring (its folded title shows how many).
+function Container:UpdateKeyringHeader()
+	local header = self.KeyringHeader
+	if not (header and header:IsShown()) then return end
+	local keys = 0
+	local live = self.layoutLive and Data.live[KEYRING_CONTAINER]
+	local char = not self.layoutLive and self:GetCharacter()
+	local data = char and char.bags[KEYRING_CONTAINER]
+	for slot = 1, self:GetBagSize(KEYRING_CONTAINER) do
+		if live and live[slot] or data and data[slot] then keys = keys + 1 end
+	end
+	header.Count:SetText("(" .. keys .. ")")
+end
+
 function Container:Layout()
 	Item:DetachFromButtons()
 	self:ReleaseAll()
@@ -197,13 +241,32 @@ function Container:Layout()
 	local step = Item.size + settings.spacing
 	local y, labels = 0, 0
 	local failed = false
+	local keyringShown = false
 
 	for _, group in ipairs(self:GetGroups(bags)) do
 		if #group > 0 then
 			if y > 0 then
 				y = y + GROUP_GAP
 			end
-			if group.type then
+			local keyring = group[1] == KEYRING_CONTAINER
+			if keyring then
+				keyringShown = true
+				local header = self:GetKeyringHeader()
+				local info = group.type
+				header:ClearAllPoints()
+				header:SetPoint("TOPLEFT", self.Content, "TOPLEFT", 0, -y)
+				header:SetPoint("RIGHT", self.Content, "LEFT", columns * step - settings.spacing, 0)
+				header.Text:SetText(L["BAGTYPE_" .. info.key] or info.key)
+				header.Text:SetTextColor(info.r, info.g, info.b)
+				-- (the chevron points down when open, right when folded)
+				if self.keyringOpen then
+					header.Chevron:SetTexCoord(0, 1, 0, 1)
+				else
+					header.Chevron:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+				end
+				header:Show()
+				y = y + GROUP_LABEL
+			elseif group.type then
 				labels = labels + 1
 				local label = self:GetLabel(labels)
 				local info = group.type
@@ -216,7 +279,7 @@ function Container:Layout()
 			end
 
 			local count = 0
-			for _, bag in ipairs(group) do
+			for _, bag in ipairs((keyring and not self.keyringOpen) and {} or group) do
 				local holder = self:GetHolder(bag)
 				local slots = self.byBag[bag] or {}
 				self.byBag[bag] = slots
@@ -239,6 +302,7 @@ function Container:Layout()
 	for i = labels + 1, #self.labels do
 		self.labels[i]:Hide()
 	end
+	if self.KeyringHeader and not keyringShown then self.KeyringHeader:Hide() end
 
 	self.layoutLive = live
 	self.signature = self:GetSignature()
@@ -304,6 +368,7 @@ function Container:UpdateAll()
 	for bag in pairs(self.byBag) do
 		self:UpdateBag(bag)
 	end
+	self:UpdateKeyringHeader()
 	self:UpdateFooter()
 end
 
@@ -1134,7 +1199,8 @@ local function CreateContainer(kind)
 		self:StopMovingOrSizing()
 		PlaySound(SOUNDKIT.IG_BACKPACK_CLOSE)
 		self.Search:ClearFocus()
-		self.showKeyring = nil -- (the key ring button's: only while the window stays open)
+		self.showKeyring, self.keyringOpen = nil, nil -- (the key ring button's, and the key ring folds
+		-- again: only while the window stays open)
 		local hadOwner = self.owner
 		self.owner = nil
 		if hadOwner then
@@ -1172,14 +1238,15 @@ function Bags:Toggle(kind)
 	frame:SetShown(not frame:IsShown())
 end
 
--- The inventory window with the key ring in it (shown even when hidden in its bag bar, while the
--- window stays open) and in focus for seconds: the HUD's key ring button (Blizzard/BagBar.lua).
+-- The inventory window with the key ring in it, unfolded (shown even when hidden in its bag bar,
+-- while the window stays open) and in focus for seconds: the HUD's key ring button
+-- (Blizzard/BagBar.lua).
 -- False when this character has no key ring to show.
 function Bags:ShowKeyring(seconds)
 	if not Data:AddKeyring() then return false end
 	local frame = self:GetFrame("inventory", true)
 	if not frame:IsShown() then self:ShowDetached() end
-	frame.showKeyring = true
+	frame.showKeyring, frame.keyringOpen = true, true
 	frame.focusBag = KEYRING_CONTAINER
 	if frame:GetSignature() ~= frame.signature then
 		frame:Layout() -- (the key ring's slots laid out: they may not have been)
@@ -1356,6 +1423,7 @@ local function OnData(event, a, b)
 							end
 						end
 					end
+					if a[KEYRING_CONTAINER] then frame:UpdateKeyringHeader() end
 					frame:UpdateFooter()
 				end
 			end
