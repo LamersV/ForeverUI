@@ -5,15 +5,17 @@
 	painted icon, with what the bags hold at a glance and a key ring button of ours beside it.
 	Blizzard/HudBars.lua still gives the buttons their box; this file adds on top of it.
 
-	  * one bag: the game's console variable expandBagBar is set ("0" on, "1" off, out of
-	    combat), but Camelot's bar has no expand toggle (BagsBar hideExpandToggle) and its
-	    slots stayed, and the reagent bag never folds anyway. So the slots (CharacterBag0..3Slot,
-	    CharacterReagentBag0Slot) are hidden while folded, as the game's own fold does
+	  * one bag: Camelot's bar has no expand toggle (BagsBar hideExpandToggle: the console
+	    variable expandBagBar folds nothing there) and the reagent bag never folds anyway. So the
+	    slots (CharacterBag0..3Slot, CharacterReagentBag0Slot) and the game's key ring
+	    (KeyRingButton) are hidden while folded, as the game's own fold does
 	    (BaseBagSlotButtonMixin:SetBarExpanded is SetShown; alpha 0 did not hold on them);
-	    shown again by the game (its expand state) they are hidden again at once. With an item
-	    on the cursor (CURSOR_CHANGED) we show the ones we hid, so a bag can be dropped on its
-	    slot, our key ring steps aside and the game's shows again. The arrow
-	    (BagBarExpandToggle) is held at alpha 0 while on
+	    shown again by the game they are hidden again at once. With an item on the cursor (the
+	    cursor types the game's MainMenuBarBagManager expands for: Item, Merchant, GuildBank;
+	    CURSOR_CHANGED) we show the ones we hid, so a bag can be dropped on its slot, and our key
+	    ring steps aside. BagsBar.Layout only places the slots shown: one that ran while they
+	    were hidden (Edit Mode) leaves them on the old chain, so they are chained again as the
+	    game does when they come back. The arrow (BagBarExpandToggle) is held at alpha 0 while on
 	  * our icon (Media/Bags/bag_backpack) on a frame of ours over MainMenuBarBackpackButton;
 	    the game's icon is held at alpha 0
 	  * a thin gauge along the icon's bottom: used / total slots of the normal bags (the
@@ -21,7 +23,7 @@
 	    bags apart, in the tooltip). Cyan, gold past 80%, red when full. Over it the free
 	    slots in the icon text with its dark tag, in place of the game's "(22)" (FreeSlots,
 	    held at alpha 0); shown when the game's "show free bag slots" is on
-	  * a key ring button of ours (never the game's KeyRingButton, which is held at alpha 0)
+	  * a key ring button of ours (never the game's KeyRingButton, folded with the slots)
 	    next to the backpack, on the side the bags open to, over the arrow's place (its frame
 	    level above the arrow: the hidden arrow takes no click there). Full colour with keys
 	    in the ring, grey and faint without. Click: our inventory window (Hub/Bags) with the
@@ -33,7 +35,8 @@
 	    normal bags become full, a red glow pulses three times (the gauge stays red)
 	  * tooltip: after the game's (its OnEnterInternal, followed: the tooltip's update calls
 	    it again every moment through UpdateTooltip, a HookScript on OnEnter would lose our
-	    lines), free / total per kind of bag, the gold, how many items are new
+	    lines), free / total per kind of bag (the counts of the last bag update), the gold, how
+	    many items are new (read at most once a second)
 	  * right-click sorts (as our bag window's sort button: Hub/Bags Bags:Sort). The game's
 	    backpack takes every button and toggles the bags on right-click as on left-click, so
 	    the window stays open after a right-click (opened again when that click closed it).
@@ -44,7 +47,8 @@
 	written on the game's frames); hooks are hooksecurefunc / HookScript only (BagsBar.Layout,
 	the backpack's OnEnterInternal, OnMouseDown and OnClick, the SetAlpha of the regions held
 	hidden); the game's art only gets alpha (the folded bag slots, plain ItemButtons, never protected, are
-	hidden as the game's own fold does); nothing else of the game's is shown, hidden, moved or sized. The console variable is set out of combat.
+	hidden as the game's own fold does, and chained again as its Layout does after an Edit Mode
+	change while hidden); nothing else of the game's is shown, hidden, moved or sized.
 --]]
 
 local _, F = ...
@@ -100,6 +104,7 @@ local KEYRING_FOCUS = 3 -- seconds the key ring's slots stay in focus in our win
 local BOUNCE_SCALE, BOUNCE_TIME = 1.18, 0.12
 local PULSES = 3
 local GLOW_SPREAD = 8
+local NEW_EVERY = 1 -- seconds between two reads of the new items for the tooltip
 
 local KEYRING_CONTAINER = KEYRING_CONTAINER or -2
 local NORMAL_LAST = NUM_BAG_SLOTS or 4
@@ -124,6 +129,9 @@ local KINDS = {"normal", "reagent", "ammo", "soul", "profession"}
 for _, kind in ipairs(KINDS) do counts[kind] = {free = 0, total = 0} end
 local lastItems, lastSlots, wasFull, scanned = 0, 0, false, false
 local ratio, full = 0, false
+local cursorExpands = false -- an item (or a merchant's, a guild bank's) on the cursor
+local relaidFolded = false -- BagsBar.Layout ran while the slots were hidden
+local newCount, newAt = 0, -math.huge
 
 
 --[[ Reading the bags ]]--
@@ -221,10 +229,6 @@ local function HoldWhileOn(region, alpha)
 	if held and alpha ~= 0 then region:SetAlpha(0) end
 end
 
-local function HoldWhileFolded(region, alpha)
-	if collapsedHeld and alpha ~= 0 then region:SetAlpha(0) end
-end
-
 local function Follow(region, hold)
 	if not Kit.IsFrame(region) or hooked[region] then return end
 	hooked[region] = true
@@ -235,9 +239,7 @@ local function GameIcon()
 	return backpack.icon or _G[(backpack:GetName() or "") .. "IconTexture"]
 end
 
--- the regions held while on (the backpack's icon, its free slots, the arrow) and while folded
--- (the game's key ring, the bag slots)
--- (the game's key ring too: its alpha did not hold either; ours stands in for it)
+-- hidden while folded: the bag slots and the game's key ring (ours stands in for it)
 local SLOT_NAMES = {"CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
 	"CharacterReagentBag0Slot", "KeyRingButton"}
 
@@ -259,20 +261,49 @@ local function FoldedSlots()
 	return slots
 end
 
+-- held at alpha 0 while on: the backpack's icon, its free slots, the arrow
 local function HeldRegions()
 	local always = {}
 	for _, region in pairs({GameIcon(), backpack.FreeSlots, _G.BagBarExpandToggle}) do
 		always[#always + 1] = region -- (pairs: one missing leaves no hole)
 	end
-	return always, _G.KeyRingButton
+	return always
+end
+
+local heldRegions, foldedSlots -- (resolved once, when built)
+
+-- The slots chained again as BagsBar.Layout chains the shown ones (it skipped them while hidden).
+local function Rechain()
+	local bar, manager = _G.BagsBar, _G.MainMenuBarBagManager
+	if not (Kit.IsFrame(bar) and type(bar.GetBagButtonAnchorPoints) == "function"
+		and type(manager) == "table" and type(manager.EnumerateBagButtons) == "function") then return end
+	local point, relativePoint, x, y = bar:GetBagButtonAnchorPoints()
+	local anchor = (bar.ShouldShowExpandToggle and bar:ShouldShowExpandToggle()) and _G.BagBarExpandToggle or backpack
+	for _, button in manager:EnumerateBagButtons() do
+		if button ~= backpack and button:IsShown() then
+			if not button:IsProtected() then
+				button:ClearAllPoints()
+				button:SetPoint(point, anchor, relativePoint, x, y)
+			end
+			anchor = button
+		end
+	end
 end
 
 
 --[[ Our pieces ]]--
 
 -- the slots come back while an item is on the cursor (to take a bag)
+local EXPANDING_CURSORS = {}
+if Enum and Enum.UICursorType then
+	for _, name in ipairs({"Item", "Merchant", "GuildBank"}) do
+		local value = Enum.UICursorType[name]
+		if value ~= nil then EXPANDING_CURSORS[value] = true end
+	end
+end
+
 local function BarExpanded()
-	return CursorHasItem() and true or false
+	return cursorExpands
 end
 
 local function PaintGauge()
@@ -337,12 +368,11 @@ local function ApplyState()
 	if not built then return end
 	local expanded = on and BarExpanded()
 	held, collapsedHeld = on, on and not expanded
-	local always, folded = HeldRegions()
-	for _, region in ipairs(always) do
+	for _, region in ipairs(heldRegions) do
 		if Kit.IsFrame(region) then region:SetAlpha(held and 0 or 1) end
 	end
-	if Kit.IsFrame(folded) then folded:SetAlpha(collapsedHeld and 0 or 1) end
-	for _, slot in ipairs(FoldedSlots()) do
+	local shownAgain = false
+	for _, slot in ipairs(foldedSlots) do
 		if not slot:IsProtected() then
 			if collapsedHeld then
 				if slot:IsShown() then hiddenSlots[slot] = true end
@@ -350,8 +380,13 @@ local function ApplyState()
 			elseif hiddenSlots[slot] then
 				hiddenSlots[slot] = nil
 				slot:Show()
+				shownAgain = true
 			end
 		end
+	end
+	if shownAgain and relaidFolded then
+		relaidFolded = false
+		Rechain()
 	end
 	fx:SetShown(on)
 	keyring:SetShown(on and not expanded)
@@ -516,7 +551,7 @@ end
 -- after the game's tooltip (OnEnterInternal: on enter and on each tooltip update)
 local function AfterTooltip(button)
 	if not on or not GameTooltip:IsOwned(button) then return end
-	Scan()
+	if not scanned then Update() end
 	GameTooltip:AddLine(" ")
 	AddCountLine(L.COMPACTBAG_NORMAL, counts.normal)
 	AddCountLine(L.COMPACTBAG_REAGENT, counts.reagent)
@@ -527,7 +562,11 @@ local function AfterTooltip(button)
 	if type(money) == "number" and _G.GetCoinTextureString then
 		GameTooltip:AddDoubleLine(L.COMPACTBAG_MONEY, _G.GetCoinTextureString(money), 0.8, 0.8, 0.8, 1, 1, 1)
 	end
-	local new = NewItems()
+	local now = GetTime()
+	if now - newAt >= NEW_EVERY then
+		newCount, newAt = NewItems(), now
+	end
+	local new = newCount
 	if new > 0 then
 		GameTooltip:AddDoubleLine(L.COMPACTBAG_NEW, new, 0.8, 0.8, 0.8, T.RGBA("accent"))
 	end
@@ -597,23 +636,30 @@ local function Build()
 	BuildKeyring()
 
 	-- the game's art: followed so it stays hidden while on
-	local always, folded = HeldRegions()
-	for _, region in ipairs(always) do Follow(region, HoldWhileOn) end
-	Follow(folded, HoldWhileFolded)
-	for _, slot in ipairs(FoldedSlots()) do
+	heldRegions, foldedSlots = HeldRegions(), FoldedSlots()
+	for _, region in ipairs(heldRegions) do Follow(region, HoldWhileOn) end
+	for _, slot in ipairs(foldedSlots) do
 		hooksecurefunc(slot, "Show", KeepFolded)
 		hooksecurefunc(slot, "SetShown", KeepFolded)
 	end
-	F:RegisterEvent("CURSOR_CHANGED", function() if on then ApplyState() end end)
+	-- the slots out for an item on the cursor (the game's rule, its MainMenuBarBagManager)
+	F:RegisterEvent("CURSOR_CHANGED", function(_, _, newType)
+		local expands = EXPANDING_CURSORS[F.Readable(newType)] and true or false
+		if expands == cursorExpands then return end
+		cursorExpands = expands
+		if on then ApplyState() end
+	end)
 
-	-- the bar opening or folding (the setting, an item on the cursor), Edit Mode
+	-- Edit Mode
 	if EventRegistry and EventRegistry.RegisterCallback then
-		EventRegistry:RegisterCallback("MainMenuBarManager.OnExpandChanged", ApplyState, BagBar)
 		EventRegistry:RegisterCallback("EditMode.Exit", PlaceKeyring, BagBar)
 	end
 	local bar = _G.BagsBar
 	if Kit.IsFrame(bar) and type(bar.Layout) == "function" then
-		hooksecurefunc(bar, "Layout", function() if on then PlaceKeyring() end end)
+		hooksecurefunc(bar, "Layout", function()
+			if collapsedHeld then relaidFolded = true end
+			if on then PlaceKeyring() end
+		end)
 	end
 
 	-- tooltip
@@ -639,14 +685,6 @@ local function Build()
 	return true
 end
 
-local function SetExpandVariable()
-	Kit.OutOfCombat(function()
-		if not (C_CVar and C_CVar.GetCVar and C_CVar.SetCVar) then return end
-		local want = on and "0" or "1"
-		if C_CVar.GetCVar("expandBagBar") ~= want then C_CVar.SetCVar("expandBagBar", want) end
-	end)
-end
-
 local function SetOn(value)
 	value = value and true or false
 	if value and not built then
@@ -656,7 +694,7 @@ local function SetOn(value)
 	if not built or value == on then return end
 	on = value
 	scanned = false -- (a fresh count: no bounce for what was there)
-	SetExpandVariable()
+	cursorExpands = CursorHasItem() and true or false
 	ApplyState()
 	if on then
 		Update()
