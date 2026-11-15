@@ -42,7 +42,9 @@
 	    CompactUnitFrame_UpdateName: followed the same way
 	  * threat: the game reads UnitThreatSituation("player", unit) for enemy plates; we read the
 	    same on UNIT_THREAT_LIST_UPDATE / UNIT_TARGET of a plate unit and on the player's
-	    UNIT_THREAT_SITUATION_UPDATE / leaving combat (our own event frame)
+	    UNIT_THREAT_SITUATION_UPDATE / leaving combat (our own event frame). The reaction colour
+	    is kept per frame and read again only on a new unit, UNIT_FACTION / UNIT_FLAGS (tapped,
+	    reaction) and those threat events: the colour hooks run on every health change
 	  * the target / focus border (healthBar.selectedBorder, PlayerLevelDiffFrame.selectedBorder)
 	    is only shown / hidden / tinted: alpha 0 holds. UpdateIsTarget / UpdateIsFocus are
 	    followed to tint our rims (isTarget / isFocus read, never written)
@@ -408,6 +410,21 @@ local function PaintState(frame)
 	refs.glow:SetShown(isTarget)
 end
 
+-- The reaction colour of a frame's unit, read in full (5-6 unit calls) only when it can have
+-- changed: a new unit, its UNIT_FACTION / UNIT_FLAGS (tapped, reaction), threat (a neutral one
+-- fighting you). CompactUnitFrame_UpdateHealth runs both hooks below on every health change,
+-- so per change only death is asked again.
+local KEEP = {} -- (cached: keep the game's colour)
+local function CachedColor(refs, unit)
+	local c = refs.color
+	if not c or refs.colorUnit ~= unit then
+		c = ReactionColor(unit) or KEEP
+		refs.color, refs.colorUnit = c, unit
+	end
+	if c == KEEP or Bool(UnitIsDead(unit)) then return end
+	return c
+end
+
 -- after CompactUnitFrame_UpdateHealthColor(frame): an NPC's fill in our palette
 local function RecolorHealth(frame)
 	local refs = parts[frame]
@@ -421,21 +438,31 @@ local function RecolorHealth(frame)
 		local status = Readable(UnitThreatSituation("player", unit))
 		if type(status) == "number" and status > 0 then return end
 	end
-	local c = ReactionColor(unit)
+	local c = CachedColor(refs, unit)
 	if c then refs.healthBar:SetStatusBarColor(c[1], c[2], c[3]) end
 end
 
 -- after CompactUnitFrame_UpdateName(frame): an NPC's name in a light tint of its colour
 local function RecolorName(frame)
-	if not parts[frame] or not Usable(frame.name) then return end
+	local refs = parts[frame]
+	if not refs or not Usable(frame.name) then return end
 	local unit = FrameUnit(frame)
 	if not unit then return end
 	local options = frame.optionTable
 	if type(options) == "table" and options.nameMouseoverColor and Bool(UnitIsUnit(unit, "mouseover")) then return end
-	local c = ReactionColor(unit)
+	local c = CachedColor(refs, unit)
 	if not c or c == GREY then return end
 	frame.name:SetVertexColor(c[1] + (1 - c[1]) * NAME_LIGHT, c[2] + (1 - c[2]) * NAME_LIGHT,
 		c[3] + (1 - c[3]) * NAME_LIGHT)
+end
+
+-- the reaction read again (it may have changed) and the fill and name painted with it
+local function Recolor(frame)
+	local refs = parts[frame]
+	if not refs then return end
+	refs.color = nil
+	RecolorHealth(frame)
+	RecolorName(frame)
 end
 
 -- after CompactUnitFrame_UpdatePlayerLevelDiff(frame): the level in our box
@@ -588,8 +615,7 @@ local function DressPlate(plate)
 	if not Usable(frame) then return end
 	if parts[frame] then
 		PaintState(frame)
-		RecolorHealth(frame)
-		RecolorName(frame)
+		Recolor(frame) -- (a recycled frame: maybe another unit under the same token)
 	else
 		Dress(frame)
 	end
@@ -604,20 +630,25 @@ end
 
 --[[ Threat events ]]--
 
-local function PaintPlate(plate)
-	if Usable(plate) and Usable(plate.UnitFrame) then PaintState(plate.UnitFrame) end
+-- the rims; with recolor, the reaction colour read again too
+local function PaintPlate(plate, recolor)
+	if not (Usable(plate) and Usable(plate.UnitFrame)) then return end
+	PaintState(plate.UnitFrame)
+	if recolor then Recolor(plate.UnitFrame) end
 end
 
-local function PaintAll()
-	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do PaintPlate(plate) end
+local function PaintAll(recolor)
+	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do PaintPlate(plate, recolor) end
 end
 
-local function OnThreatEvent(_, event, unit)
+-- (UNIT_TARGET changes only the rims; the others may also change the reaction colour)
+local function OnUnitEvent(_, event, unit)
 	unit = Readable(unit)
+	local recolor = event ~= "UNIT_TARGET"
 	if event == "PLAYER_REGEN_ENABLED" or unit == "player" then
-		PaintAll()
+		PaintAll(recolor)
 	elseif type(unit) == "string" and unit:sub(1, 9) == "nameplate" then
-		PaintPlate(C_NamePlate.GetNamePlateForUnit(unit))
+		PaintPlate(C_NamePlate.GetNamePlateForUnit(unit), recolor)
 	end
 end
 
@@ -637,10 +668,10 @@ local function Hook()
 	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({"UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_TARGET",
-		"PLAYER_REGEN_ENABLED"}) do
+		"UNIT_FACTION", "UNIT_FLAGS", "PLAYER_REGEN_ENABLED"}) do
 		events:RegisterEvent(event)
 	end
-	events:SetScript("OnEvent", OnThreatEvent)
+	events:SetScript("OnEvent", OnUnitEvent)
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do F.Call(DressPlate, plate) end
 end
 
