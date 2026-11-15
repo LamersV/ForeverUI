@@ -58,6 +58,10 @@ Skins.defaults = {
 	talents = true, -- the talents window in our look (Blizzard/Talents.lua)
 	professions = true, -- the professions window in our look (Blizzard/Professions.lua)
 	groupfinder = true, -- the game's group finder window in our look (Blizzard/GroupFinder.lua)
+	guild = true, -- the guild & communities window in our look (Blizzard/Guild.lua)
+	collections = true, -- the collections window in our look (Blizzard/Collections.lua)
+	legacy = true, -- the legacy window (progress track, tree, challenges) in our look (Blizzard/Legacy.lua)
+	mail = true, -- the mailbox window (inbox, send, open mail) in our look (Blizzard/Mail.lua)
 	cursor = true, -- the world's mouse cursors (vendor, repair, herbs...) in our icons (Blizzard/Cursor.lua)
 }
 
@@ -135,6 +139,18 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.groupfinder then
 			P:Check{"groupfinder", L.OPT_SKIN_GROUPFINDER, tip = L.OPT_SKIN_GROUPFINDER_TIP, reload = true}
+		end
+		if Skins.modules.guild then
+			P:Check{"guild", L.OPT_SKIN_GUILD, tip = L.OPT_SKIN_GUILD_TIP, reload = true}
+		end
+		if Skins.modules.collections then
+			P:Check{"collections", L.OPT_SKIN_COLLECTIONS, tip = L.OPT_SKIN_COLLECTIONS_TIP, reload = true}
+		end
+		if Skins.modules.legacy then
+			P:Check{"legacy", L.OPT_SKIN_LEGACY, tip = L.OPT_SKIN_LEGACY_TIP, reload = true}
+		end
+		if Skins.modules.mail then
+			P:Check{"mail", L.OPT_SKIN_MAIL, tip = L.OPT_SKIN_MAIL_TIP, reload = true}
 		end
 
 		P:Section(L.SEC_SKIN_HUD)
