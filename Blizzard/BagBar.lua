@@ -8,8 +8,10 @@
 	  * one bag: the game's console variable expandBagBar is set ("0" on, "1" off, out of
 	    combat), but Camelot's bar has no expand toggle (BagsBar hideExpandToggle) and its
 	    slots stayed, and the reagent bag never folds anyway. So the slots (CharacterBag0..3Slot,
-	    CharacterReagentBag0Slot) are held at alpha 0 with the mouse off while folded; with an
-	    item on the cursor (CURSOR_CHANGED) they come back, so a bag can be dropped on its
+	    CharacterReagentBag0Slot) are hidden while folded, as the game's own fold does
+	    (BaseBagSlotButtonMixin:SetBarExpanded is SetShown; alpha 0 did not hold on them);
+	    shown again by the game (its expand state) they are hidden again at once. With an item
+	    on the cursor (CURSOR_CHANGED) we show the ones we hid, so a bag can be dropped on its
 	    slot, our key ring steps aside and the game's shows again. The arrow
 	    (BagBarExpandToggle) is held at alpha 0 while on
 	  * our icon (Media/Bags/bag_backpack) on a frame of ours over MainMenuBarBackpackButton;
@@ -41,8 +43,8 @@
 	Taint: our textures and frames are made on the backpack but kept in locals (no field is
 	written on the game's frames); hooks are hooksecurefunc / HookScript only (BagsBar.Layout,
 	the backpack's OnEnterInternal, OnMouseDown and OnClick, the SetAlpha of the regions held
-	hidden); the game's art only gets alpha (and the folded bag slots, plain ItemButtons, never protected,
-	the mouse off); nothing of the game's is shown, hidden, moved or sized. The console variable is set out of combat.
+	hidden); the game's art only gets alpha (the folded bag slots, plain ItemButtons, never protected, are
+	hidden as the game's own fold does); nothing else of the game's is shown, hidden, moved or sized. The console variable is set out of combat.
 --]]
 
 local _, F = ...
@@ -238,6 +240,16 @@ end
 local SLOT_NAMES = {"CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
 	"CharacterReagentBag0Slot"}
 
+local hiddenSlots = setmetatable({}, {__mode = "k"}) -- the slots we hid (shown again by us only)
+
+-- a slot the game shows while folded: hidden again
+local function KeepFolded(slot, shown)
+	if collapsedHeld and shown ~= false and slot:IsShown() and not slot:IsProtected() then
+		hiddenSlots[slot] = true
+		slot:Hide()
+	end
+end
+
 local function FoldedSlots()
 	local slots = {}
 	for _, name in ipairs(SLOT_NAMES) do
@@ -330,8 +342,15 @@ local function ApplyState()
 	end
 	if Kit.IsFrame(folded) then folded:SetAlpha(collapsedHeld and 0 or 1) end
 	for _, slot in ipairs(FoldedSlots()) do
-		slot:SetAlpha(collapsedHeld and 0 or 1)
-		if not slot:IsProtected() then slot:EnableMouse(not collapsedHeld) end
+		if not slot:IsProtected() then
+			if collapsedHeld then
+				if slot:IsShown() then hiddenSlots[slot] = true end
+				slot:Hide()
+			elseif hiddenSlots[slot] then
+				hiddenSlots[slot] = nil
+				slot:Show()
+			end
+		end
 	end
 	fx:SetShown(on)
 	keyring:SetShown(on and not expanded)
@@ -580,7 +599,10 @@ local function Build()
 	local always, folded = HeldRegions()
 	for _, region in ipairs(always) do Follow(region, HoldWhileOn) end
 	Follow(folded, HoldWhileFolded)
-	for _, slot in ipairs(FoldedSlots()) do Follow(slot, HoldWhileFolded) end
+	for _, slot in ipairs(FoldedSlots()) do
+		hooksecurefunc(slot, "Show", KeepFolded)
+		hooksecurefunc(slot, "SetShown", KeepFolded)
+	end
 	F:RegisterEvent("CURSOR_CHANGED", function() if on then ApplyState() end end)
 
 	-- the bar opening or folding (the setting, an item on the cursor), Edit Mode
