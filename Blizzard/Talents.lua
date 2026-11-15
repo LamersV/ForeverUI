@@ -4,10 +4,14 @@
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our close button; the stone frame around the trees goes, the class art stays (a little darker,
 	in our soft gold rim, our lines between the three trees); the "Primary / Secondary" tabs as one
-	row of separate boxes (the selected one in cyan), the unspent points in our box, the apply
-	button (and the spec's activate button) as our buttons, the search box like our inputs, the
-	trees' names and spent points in our fonts. The talent buttons, their arrows and what
-	everything does stay the game's.
+	row of separate boxes (the selected one in cyan) on the art's left edge, the search box like
+	our inputs on the same band, its options button's right edge on the art's; the unspent points
+	in our box inside the art's top right corner; the apply button (and the spec's activate
+	button) as our buttons; the trees' names and spent points in our fonts; the talent nodes'
+	icons in our boxes, the rim in the node's state (locked neutral, available soft gold, ranks
+	bought gold, maxed green), the rank in our number font in a small dark box. The arrows
+	between nodes (gold or grey atlases already), the other addon's plan badges (Talents
+	Forever's) and what everything does stay the game's.
 
 	What this client's code is (Blizzard_PlayerSpells, load on demand, with its Camelot files,
 	build 1.60.1.70938; not the classic PlayerTalentFrame / TalentFrame):
@@ -34,9 +38,12 @@
 	    re-anchors and rotates them (never an alpha). Text: GameFontNormal / GameFontHighlight
 	    (SetNormalFontObject in SetTabSelected), 4 below the tab's centre (GetTextYOffset),
 	    with a check mark or lock markup (GetTabText). A selected tab is disabled. Hidden
-	    while inspecting (UpdateInspecting)
+	    while inspecting (UpdateInspecting). TabSystem's only anchor is the XML one: no code
+	    (TabSystemTemplates, the frame's, PlayerSpellsFrame's, gamepad setup included) sets it
+	    again; its Layout (HorizontalLayoutFrame) anchors the tabs inside it and sizes it
 	  * ClassCurrencyDisplay (ClassTalentCurrencyDisplayTemplate, a ResizeLayoutFrame at
-	    BackgroundBorder's TOPRIGHT -20, -6): Border (Talents-Square-Box-c60, at its RIGHT),
+	    BackgroundBorder's TOPRIGHT -20, -6, no code anchors it again; its Layout only sizes it):
+	    Border (Talents-Square-Box-c60, at its RIGHT),
 	    UnspentLabel (UNSPENT_POINTS, SystemFont_Shadow_Med1, its right 60 past Border's left),
 	    CurrentAmountContainer.CurrencyAmount (Game32Font_Shadow2; SetAmount sets its text and
 	    its colour, green or grey, then MarkDirty: the frame sizes itself to its regions)
@@ -47,24 +54,50 @@
 	    same template. UndoButton / ResetButton (IconButtonTemplate, atlas icons) stay the game's
 	  * SearchBox (SpellSearchBoxTemplate, as the spellbook's: Left / Middle / Right, searchIcon,
 	    Instructions; its mixin calls the globals SearchBoxTemplate_OnEditFocusGained / _Lost /
-	    _OnTextChanged, followed), anchored in code at BackgroundBorder's TOPRIGHT -32, 4 (or the
-	    frame's BOTTOMLEFT while inspecting). SearchOptionsDropdown right of it stays the game's
+	    _OnTextChanged, followed), anchored in code: SetSearchBoxDefaultPosition (OnLoad and
+	    every UpdateInspecting; followed) at BackgroundBorder's TOPRIGHT -32, 4, the frame's
+	    BOTTOMLEFT 53, 27 while inspecting, next to the gamepad icons by PlayerSpellsFrame's
+	    InitializeGamepad. SearchOptionsDropdown (its look the game's) at the box's RIGHT 3, -2
 	  * tree headers (ClassTalentTreeHeaderTemplate, frame level 1010) from treeHeaderPool, made
 	    again by every RefreshTreeHeaders (from UpdateTreeCurrencyInfo: followed) and listed in
 	    the frame's treeHeaders: Icon (round mask), MainRing, Name (GameFontWhiteLarge, outline;
 	    SetText only), TextBackground and Text (the points spent, GameFontNormal; SetText only),
 	    Divider
-	  * the talent buttons (Blizzard_SharedTalentUI: pooled in ButtonsParent, frame level 1000,
-	    their state art and colours set again on every update): left alone. Their border art is
-	    how the game shows a talent's state (available, maxed, locked); redrawing it would mean
-	    copying that logic, and they are the window's clicks
+	  * the talent nodes (Blizzard_SharedTalentUI; Camelot's are ClassTalentButtonSquareTemplate,
+	    artSet TalentButtonArtMixin.ArtSet.Square, no icon mask): pooled per template in
+	    ButtonsParent (AcquireTalentButton, frame level 1000; not secure templates: plain Buttons
+	    whose clicks call C_Traits through the frame), each acquired one given its node by
+	    SetNodeID -> UpdateNodeInfo (its full update) -> the frame's OnButtonNodeIDSet (followed;
+	    the ones shown at our first pass from EnumerateAllTalentButtons). Regions: Shadow, Icon
+	    (BORDER, 36 x 36; SetTexture / SetAtlas by UpdateIconTexture, followed: our crop again),
+	    DisabledOverlay (BORDER 1, black, alpha 0.25 / 0.7 when dimmed), StateBorder and
+	    StateBorderHover (ARTWORK; SetBorderAtlas sets their atlas and the hover one's alpha),
+	    BorderSheen (alpha set by UpdateStateBorder, translated by its animation),
+	    SelectableGlow (alpha animated), Glow, Ghost, SpendText (OVERLAY 2, BOTTOM 11, 4;
+	    SystemFont16_Shadow_ThickOutline set once in OnLoad, its colour by ApplyVisualState) and
+	    four black copies of it (spendTextShadows: the outline), SearchIcon. The state:
+	    CalculateVisualState -> SetVisualState (self.visualState, then ApplyVisualState ->
+	    UpdateStateBorder, followed: Camelot's override picks the border by the state;
+	    TalentButtonUtil.BaseVisualState: Normal = ranks bought, Selectable, Maxed, Gated / Locked /
+	    Disabled, RefundInvalid / DisplayError); SetVisualState returns early when the state
+	    holds, so the rank's changes are followed by UpdateSpendText (every FullUpdate).
+	    Other nodes (circles, choices, the choice flyout) stay the game's
+	  * the arrows between nodes (ClassTalentEdgeArrowTemplate, pooled, their atlases set by
+	    their UpdateState): already gold when active and grey when not, left alone. The small dark
+	    boxes with a gold number at a node's top left are TalentsForeverBook's plan badges (its
+	    overlay frame): not ours, left alone
 
 	Taint: as every skin, only looks: our textures are made on the game's frames but kept in
 	Blizzard/Window.lua's weak table; hooks are hooksecurefunc only (each tab's SetTabSelected,
-	the tab system's AddTab, the frame's UpdateConfigButtonsState and RefreshTreeHeaders, the
-	search box globals); nothing of the game's is shown, hidden, moved, sized or scripted (the
-	unspent points frame sizes itself to its regions: our box there makes it LABEL_PAD wider to
-	the left, where nothing is anchored to it). The first pass waits for the end of combat.
+	the tab system's AddTab, the frame's UpdateConfigButtonsState, RefreshTreeHeaders,
+	SetSearchBoxDefaultPosition and OnButtonNodeIDSet, each node's UpdateStateBorder /
+	UpdateSpendText / UpdateIconTexture, the search box globals); nothing of the game's is shown,
+	hidden, sized or scripted (the unspent points frame sizes itself to its regions: our box
+	there makes it LABEL_PAD wider to the left, where nothing is anchored to it). Moved, out of
+	combat only: TabSystem and ClassCurrencyDisplay once (nothing anchors them again), the search
+	box after each time the game gives it its default anchor (only that one). A point is not a
+	Lua value: the game's code reading it back stays untainted, and none of these frames is
+	protected. The first pass waits for the end of combat.
 --]]
 
 local _, F = ...
@@ -75,10 +108,10 @@ local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.Fad
 
 F.AddStrings({
 	OPT_SKIN_TALENTS = "Talents window in ForeverUI's look",
-	OPT_SKIN_TALENTS_TIP = "The talents window like ForeverUI's windows: dark body, our tabs, buttons and search box, the trees' names in our fonts. The class art and the talent buttons stay the game's.",
+	OPT_SKIN_TALENTS_TIP = "The talents window like ForeverUI's windows: dark body, our tabs, buttons and search box, the talents in our boxes with the rim in their state's colour, the trees' names in our fonts. The class art stays the game's.",
 }, {
 	OPT_SKIN_TALENTS = "Janela de talentos no visual do ForeverUI",
-	OPT_SKIN_TALENTS_TIP = "A janela de talentos como as janelas do ForeverUI: fundo escuro, nossas abas, botões e caixa de busca, os nomes das árvores nas nossas fontes. A arte da classe e os botões de talento continuam do jogo.",
+	OPT_SKIN_TALENTS_TIP = "A janela de talentos como as janelas do ForeverUI: fundo escuro, nossas abas, botões e caixa de busca, os talentos nas nossas caixas com o filete na cor do seu estado, os nomes das árvores nas nossas fontes. A arte da classe continua do jogo.",
 })
 
 local Talents = {}
@@ -93,6 +126,18 @@ local TAB_INSET, TAB_H, TAB_Y = 2, 22, -4
 local SHADE_ALPHA = 0.3 -- our shade over the class art
 local LABEL_PAD = 10 -- the unspent points' box past its label's left
 local ROW_H = 22 -- the search box
+-- The band above the class art (talents: the window 708 high, TalentsFrame 681 at its BOTTOM 0, 4,
+-- Background 701 high from its bottom, ClassBackground 70 below Background's top: the art's top
+-- 73 below the window's, our title line 25 below it): the tabs' and the search box's middle
+-- BAND_Y above the art's top (half way)
+local BAND_Y = 24
+local SEARCH_GAP = 3 -- the game's search options button: LEFT 3 right of the search box's RIGHT
+local CURRENCY_MARGIN = 8 -- the unspent points inside the art's top right corner
+-- talent nodes: our box NODE_OUTSET past the icon; the rank in our number font, in a small box
+local NODE_OUTSET = 1
+local SPEND_SIZE = 13
+local SPEND_PAD_X, SPEND_PAD_Y = 3, 2
+local CROP = Kit.CROP
 
 
 --[[ The frame's art: the stone frame goes, the class art stays (darker, in our rim) ]]--
@@ -155,6 +200,15 @@ local function DressTabs(system)
 	end
 end
 
+-- The row on the art's left edge (our first box's left on it), in the middle of the band above
+-- the art. The tab system's only anchor is its XML one (nothing in its code, the frame's or
+-- PlayerSpellsFrame's sets it again; its Layout places the tabs inside it and sizes it), so it
+-- moves once, out of combat, the tabs and their click areas with it.
+local function PlaceTabs(system)
+	system:ClearAllPoints()
+	system:SetPoint("LEFT", talents.ClassBackground, "TOPLEFT", -TAB_INSET, BAND_Y - TAB_Y)
+end
+
 
 --[[ Unspent points ]]--
 
@@ -177,6 +231,14 @@ local function DressCurrency(display)
 	local amount = type(container) == "table" and container.CurrencyAmount
 	if Kit.Font(amount, "Title", nil, true) then Kit.Shadowed(amount) end
 	parts[display] = fill
+end
+
+-- Inside the art's top right corner, CURRENCY_MARGIN in (the game's: 2 below the art's top, over
+-- its rim). Its only anchor is its XML one (no code sets it again; its Layout sizes it from its
+-- regions, from its TOPRIGHT): moved once, out of combat.
+local function PlaceCurrency(display)
+	display:ClearAllPoints()
+	display:SetPoint("TOPRIGHT", talents.ClassBackground, "TOPRIGHT", -CURRENCY_MARGIN, -CURRENCY_MARGIN)
 end
 
 
@@ -247,6 +309,127 @@ local function OnSearchBox(box)
 	if parts[box] then F.Call(PaintSearch, box) end
 end
 
+-- The search box on the band's middle, its options button's right edge on the art's right edge
+-- (the button hangs SEARCH_GAP right of the box: SetSearchBoxDefaultPosition). The game anchors
+-- the box again in code (SetSearchBoxDefaultPosition from UpdateInspecting; BOTTOMLEFT while
+-- inspecting; next to the gamepad icons under the gamepad UI): ours replaces only its default
+-- anchor (BOTTOMRIGHT on BackgroundBorder), after each time the game sets it, out of combat.
+local function PlaceSearch()
+	local box, options, border = talents.SearchBox, talents.SearchOptionsDropdown, talents.BackgroundBorder
+	if not (IsFrame(box) and IsFrame(options)) then return end
+	local point, relativeTo = box:GetPoint(1)
+	if point ~= "BOTTOMRIGHT" or relativeTo ~= border then return end
+	local width = options:GetWidth()
+	if type(width) ~= "number" or width <= 0 then return end
+	box:ClearAllPoints()
+	box:SetPoint("RIGHT", talents.ClassBackground, "TOPRIGHT", -(width + SEARCH_GAP), BAND_Y)
+end
+
+local function QueuePlaceSearch()
+	F:RunOutOfCombat("ForeverUI.Talents.Search", function() F.Call(PlaceSearch) end)
+end
+
+
+--[[ Talent nodes (the square ones: Camelot's SpendSquare) ]]--
+
+-- The rim's colour from the state the game computed (button.visualState, set before
+-- ApplyVisualState -> UpdateStateBorder) and the ranks bought (nodeInfo.ranksPurchased): locked,
+-- gated or out of reach neutral; available and untouched soft gold; ranks bought gold; maxed
+-- green; an invalid refund or a display error red.
+local function NodeColour(button)
+	local util = _G.TalentButtonUtil
+	local states = type(util) == "table" and util.BaseVisualState
+	local state = button.visualState
+	if type(states) ~= "table" or state == nil then return "rimSoft" end
+	if state == states.Maxed then return "success" end
+	if state == states.RefundInvalid or state == states.DisplayError then return "danger" end
+	if state == states.Gated or state == states.Locked or state == states.Disabled then return "edge" end
+	local info = button.nodeInfo
+	local bought = type(info) == "table" and tonumber(info.ranksPurchased) or 0
+	if state == states.Normal or bought > 0 then return "gold" end
+	return "rimSoft"
+end
+
+local function PaintNode(button)
+	local part = parts[button]
+	if type(part) ~= "table" or not part.node then return end
+	part.rim:SetVertexColor(T.RGBA(NodeColour(button)))
+	-- (SetBorderAtlas sets the hover border's alpha, UpdateStateBorder the sheen's, again)
+	Fade(button.StateBorderHover, true)
+	Fade(button.BorderSheen, true)
+	local text = button.SpendText
+	if part.box then
+		local shown = IsFrame(text) and (text:GetText() or "") ~= ""
+		part.box:SetShown(shown)
+		part.boxRim:SetShown(shown)
+	end
+end
+
+local function CropNode(button)
+	local icon = button.Icon
+	if parts[button] and IsFrame(icon) then icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) end
+end
+
+local function IsSquareNode(button)
+	local mixin = _G.TalentButtonArtMixin
+	local sets = type(mixin) == "table" and mixin.ArtSet
+	local art = button.artSet
+	return type(sets) == "table" and art ~= nil and (art == sets.Square or art == sets.LegacySquare)
+end
+
+-- The node's frame, state border, its hover copy, shadow, sheen and green pulse fade; the icon,
+-- cropped, in our box (rim hugging it, in the state's colour; gold under the mouse); the rank in
+-- our number font in a small dark box (shown while the game gives it a text). The game's
+-- dimming (desaturated icon, DisabledOverlay), glow, ghost and search mark stay.
+local function DressNode(button)
+	if parts[button] or not IsFrame(button) or not IsSquareNode(button) then return end
+	if InCombatLockdown() and button:IsProtected() then return end
+	local icon = button.Icon
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
+	Fade(button.Shadow)
+	Fade(button.StateBorder)
+	Fade(button.StateBorderHover, true)
+	Fade(button.BorderSheen, true) -- (its alpha set by UpdateStateBorder, moved by its animation)
+	Fade(button.SelectableGlow, true) -- (its alpha animated)
+	Kit.Around(Sliced(button, "fill", "BACKGROUND", -8, "control"), icon, NODE_OUTSET)
+	-- (over the icon, BORDER, and the game's dimming, BORDER 1)
+	local rim = Kit.Around(Sliced(button, "rim", "ARTWORK", 3, "rimSoft"), icon, NODE_OUTSET)
+	Kit.Around(Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"), icon, NODE_OUTSET)
+	local part = {node = true, rim = rim}
+	local text = button.SpendText
+	if IsFrame(text) and text:IsObjectType("FontString") then
+		local path = T.font.Number:GetFont()
+		if path then text:SetFont(path, SPEND_SIZE, "") end
+		Kit.Shadowed(text)
+		-- (its four black copies make the game's outline)
+		if type(button.spendTextShadows) == "table" then
+			for _, shadow in ipairs(button.spendTextShadows) do Fade(shadow) end
+		end
+		-- (under the text, OVERLAY 2)
+		local box = Sliced(button, "fill", "OVERLAY", 0)
+		box:SetVertexColor(T.RGBA("window", 0.9))
+		box:SetPoint("TOPLEFT", text, "TOPLEFT", -SPEND_PAD_X, SPEND_PAD_Y)
+		box:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", SPEND_PAD_X, -SPEND_PAD_Y)
+		local boxRim = Sliced(button, "rim", "OVERLAY", 1, "rimSoft")
+		boxRim:SetAllPoints(box)
+		part.box, part.boxRim = box, boxRim
+	end
+	parts[button] = part
+	CropNode(button)
+	for _, method in ipairs({"UpdateStateBorder", "UpdateSpendText"}) do
+		if type(button[method]) == "function" then hooksecurefunc(button, method, PaintNode) end
+	end
+	if type(button.UpdateIconTexture) == "function" then hooksecurefunc(button, "UpdateIconTexture", CropNode) end
+	PaintNode(button)
+end
+
+local function DressNodes()
+	if type(talents.EnumerateAllTalentButtons) ~= "function" then return end
+	for button in talents:EnumerateAllTalentButtons() do
+		if not parts[button] then F.Call(DressNode, button) end
+	end
+end
+
 
 --[[ Tree headers ]]--
 
@@ -295,10 +478,13 @@ local function Setup()
 	local tabs = talents.TabSystem
 	if IsFrame(tabs) then
 		F.Call(DressTabs, tabs)
+		F.Call(PlaceTabs, tabs)
 		if type(tabs.AddTab) == "function" then hooksecurefunc(tabs, "AddTab", DressTabs) end
 	end
 
-	F.Call(DressCurrency, talents.ClassCurrencyDisplay)
+	local currency = talents.ClassCurrencyDisplay
+	F.Call(DressCurrency, currency)
+	if IsFrame(currency) then F.Call(PlaceCurrency, currency) end
 	F.Call(DressButton, talents.ApplyButton)
 	local active = talents.ActiveSpec
 	if IsFrame(active) then F.Call(DressButton, active.ActivateButton) end
@@ -313,10 +499,23 @@ local function Setup()
 		"SearchBoxTemplate_OnTextChanged"}) do
 		if type(_G[name]) == "function" then hooksecurefunc(name, OnSearchBox) end
 	end
+	F.Call(PlaceSearch)
+	if type(talents.SetSearchBoxDefaultPosition) == "function" then
+		hooksecurefunc(talents, "SetSearchBoxDefaultPosition", QueuePlaceSearch)
+	end
 
 	F.Call(DressHeaders)
 	if type(talents.RefreshTreeHeaders) == "function" then
 		hooksecurefunc(talents, "RefreshTreeHeaders", function() F.Call(DressHeaders) end)
+	end
+
+	-- the nodes: pooled (AcquireTalentButton); each one acquired gets its node by SetNodeID, which
+	-- ends in the frame's OnButtonNodeIDSet (its state already applied)
+	F.Call(DressNodes)
+	if type(talents.OnButtonNodeIDSet) == "function" then
+		hooksecurefunc(talents, "OnButtonNodeIDSet", function(_, button)
+			if IsFrame(button) and not parts[button] then F.Call(DressNode, button) end
+		end)
 	end
 end
 
