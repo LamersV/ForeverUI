@@ -6,7 +6,8 @@
 	neutral rim, a rounded fill with a soft vertical gradient and a faint highlight line along
 	its top (experience purple, blue while rested, reputation in its standing's colour as the
 	game picks it), the rested band as a soft blue glass past the fill, faint hairline segment
-	marks (the skins page's statusbarTicks) and the text in the theme's font. Which bar shows,
+	marks (the skins page's statusbarTicks) and the text in the theme's font, always shown
+	(the current value and what the next level needs). Which bar shows,
 	where, how wide, the fades and the tooltips stay the game's: ours only reads them.
 
 	Why a cover and not the game's bar repainted: the game's art (the container's frame, the
@@ -35,7 +36,7 @@
 	    its bar's left, shown / sized by the tick); ExhaustionTick (a Button, strata MEDIUM)
 	    shows the rested tooltip
 	  * our cover takes no mouse: the bars' and the tick's tooltips work through it. The game's
-	    text is under it: ours mirrors it (its text and whether it shows: hooksecurefunc on the
+	    text is under it: ours shows its text all the time (hooksecurefunc on the
 	    font string's SetText / Show / Hide, and a light check twice a second while shown)
 
 	Taint: our frames and textures are our own (kept in weak tables, no field written on the
@@ -61,8 +62,9 @@ F.AddStrings({
 local SLICE = T.slice.box
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local INSET = 2 -- the fill, the band and the marks inside the track (clear of its rim)
-local TOP_LIFT, BOTTOM_DIM = 0.28, 0.3 -- the fill's gradient: toward white at the top, darker at the bottom
-local GLOSS_ALPHA = 0.22 -- the highlight line along the fill's top
+local TOP_LIFT, BOTTOM_DIM = 0.12, 0.3 -- the fill's gradient: toward white at the top, darker at the bottom
+local MUTE = 0.78 -- the fill's colours toned down (quiet under the action bars)
+local GLOSS_ALPHA = 0.1 -- the highlight line along the fill's top
 local TICK_ALPHA = 0.10 -- the segment marks (white hairlines) when shown
 local RESTED_ALPHA = 0.3 -- the rested band past the fill
 local TRACK = {0.045, 0.048, 0.056} -- the track (opaque: it hides the game's art)
@@ -144,7 +146,7 @@ local function BarColour(bar)
 end
 
 local function PaintFill(fill, colour)
-	local r, g, b = colour[1], colour[2], colour[3]
+	local r, g, b = colour[1] * MUTE, colour[2] * MUTE, colour[3] * MUTE
 	local function Lift(c) return math.min(c + (1 - c) * TOP_LIFT, 1) end
 	local dim = 1 - BOTTOM_DIM
 	if fill.SetGradient and CreateColor then
@@ -231,12 +233,27 @@ local function SyncBand(cover)
 	end
 end
 
--- Our text: the game's text and whether it shows.
+-- "value / needed" of the shown bar (from its StatusBar), or nil
+local function ValueText(bar)
+	local low, high = bar.StatusBar:GetMinMaxValues()
+	local value = bar.StatusBar:GetValue()
+	low, high, value = Number(low), Number(high), Number(value)
+	if not (low and high and value and high > low) then return end
+	local function Whole(n) return BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(n + 0.5)) or tostring(math.floor(n + 0.5)) end
+	return Whole(value - low) .. " / " .. Whole(high - low)
+end
+
+-- Our text, always shown: the game's own text (it keeps it up to date even while hidden: the
+-- name and value of a reputation, the experience), else the bar's "value / needed".
 local function SyncText(cover)
 	local bar = cover.bar
 	local source = bar and bar.OverlayFrame and bar.OverlayFrame.Text
-	if type(source) == "table" and source.IsShown and source:IsShown() then
-		cover.text:SetText(source:GetText()) -- (SetText takes whatever the game's holds)
+	local text = type(source) == "table" and source.GetText and source:GetText()
+	if not (type(text) == "string" and (F.IsSecret and F.IsSecret(text) or text ~= "")) then
+		text = bar and ValueText(bar)
+	end
+	if text then
+		cover.text:SetText(text) -- (SetText takes whatever the game's holds)
 		cover.text:Show()
 	else
 		cover.text:Hide()
@@ -326,7 +343,7 @@ local function Cover(container)
 	-- the text, over everything of ours
 	local text = cover:CreateFontString(nil, "OVERLAY")
 	text:SetFont(BODY_FONT, TEXT_SIZE, "OUTLINE")
-	text:SetTextColor(T.RGBA("text"))
+	text:SetTextColor(0.86, 0.86, 0.86, 0.95)
 	text:SetShadowColor(0, 0, 0, 0.8)
 	text:SetShadowOffset(1, -1)
 	text:SetPoint("CENTER", cover, "CENTER", 0, 0)
