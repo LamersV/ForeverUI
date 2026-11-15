@@ -8,6 +8,13 @@
 
 	The bank frame is parented to an invisible, tiny frame instead of a hidden one so
 	its OnShow/OnHide (which talk to the server) keep running normally.
+
+	Our window can also open on its own (Bags:ShowDetached: the bag bar's right-click and key
+	ring, /foui bags) while the game's bags stay closed. Then the next ToggleAllBags /
+	ToggleBackpack (B, the backpack button) would open the game's under ours and leave both
+	open, so the toggle closes them both instead; a CloseAllBags() for no frame in particular
+	closes ours too (one for a frame that did not open the bags closes nothing, as the game's).
+	The game's bags opened any other way (a merchant, the mailbox) put the two in step again.
 --]]
 
 local _, F = ...
@@ -25,6 +32,7 @@ invisibleParent:SetScale(0.001)
 
 local blizzardBags = {}
 local syncing = false
+local detached = false -- ours open while the game's bags are closed (Bags:ShowDetached)
 local useBlizzardBank = false
 
 local KEYRING_CONTAINER = KEYRING_CONTAINER or -2
@@ -48,8 +56,15 @@ local function AnyBlizzardBagOpen()
 	return false
 end
 
+local function Attach()
+	if detached and AnyBlizzardBagOpen() then detached = false end
+end
+
 local function Sync()
 	local open = AnyBlizzardBagOpen()
+	-- the game's opened under our detached window: in step again from the next frame on,
+	-- unless this was a toggle, whose hook (right after, this frame) closes both
+	if detached and open then F:NextFrame("bags-attach", Attach) end
 	if open ~= (Bags:IsShown("inventory") and true or false) then
 		syncing = true
 		if open then
@@ -67,6 +82,29 @@ local function TakeOver(frame)
 	hooksecurefunc(frame, "Hide", Sync)
 	hooksecurefunc(frame, "SetShown", Sync)
 	blizzardBags[#blizzardBags + 1] = frame
+end
+
+
+-- Our inventory window without the game's bags (when none of them is open).
+function Bags:ShowDetached()
+	if self:IsShown("inventory") then return end
+	detached = not AnyBlizzardBagOpen()
+	self:Show("inventory")
+end
+
+-- after ToggleAllBags / ToggleBackpack: the toggle meant to close our detached window
+local function AfterToggle()
+	if not (detached and AnyBlizzardBagOpen()) then return end
+	detached = false
+	Bags:Hide("inventory") -- (OnFrameHidden hides the game's it just opened)
+end
+
+-- after CloseAllBags(frame): with no frame given, everything closes, ours too
+local function AfterCloseAll(frame)
+	if detached and frame == nil then
+		detached = false
+		Bags:Hide("inventory")
+	end
 end
 
 
@@ -134,6 +172,7 @@ end
 --[[ Our windows closing ]]--
 
 function Bags:OnFrameHidden(kind)
+	if kind == "inventory" then detached = false end
 	if syncing then return end
 	if kind == "inventory" then
 		-- the game's frames are hidden directly: CloseAllBags() would write its global
@@ -166,6 +205,11 @@ function Hooks:OnLogin()
 			TakeOver(frame)
 		end
 	end
+	-- (called by name: the bag key binding, the backpack button, the windows that close the bags)
+	for _, name in ipairs({"ToggleAllBags", "ToggleBackpack"}) do
+		if type(_G[name]) == "function" then hooksecurefunc(name, AfterToggle) end
+	end
+	if type(_G.CloseAllBags) == "function" then hooksecurefunc("CloseAllBags", AfterCloseAll) end
 
 	if BankFrame then
 		BankFrame:SetParent(invisibleParent)

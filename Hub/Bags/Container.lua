@@ -1385,7 +1385,9 @@ function Bags:OnLogin()
 		end)
 	end)
 
-	ns:RegisterCommand("bags", function() Bags:Toggle("inventory") end, L.CMD_BAGS)
+	ns:RegisterCommand("bags", function()
+		if Bags:IsShown("inventory") then Bags:Hide("inventory") else Bags:ShowDetached() end
+	end, L.CMD_BAGS)
 	ns:RegisterCommand("bank", function() Bags:Toggle("bank") end, L.CMD_BANK)
 	ns:RegisterCommand("deposit", function() Bags:DepositReagents() end, L.CMD_DEPOSIT)
 	ns:RegisterCommand("bagtypes", function()

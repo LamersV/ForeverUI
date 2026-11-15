@@ -456,7 +456,7 @@ local function OpenKeyring(button)
 			Bags:Hide("inventory")
 			return
 		end
-		if not frame:IsShown() then Bags:Show("inventory") end
+		if not frame:IsShown() then Bags:ShowDetached() end
 		frame.focusBag = KEYRING_CONTAINER
 		frame:UpdateAll()
 		C_Timer.After(KEYRING_FOCUS, function()
@@ -551,7 +551,7 @@ local function BackpackClicked(_, button)
 	if Bags and Bags.Sort then
 		Bags:Sort("inventory")
 		-- (the game's click toggled the bags: right-click leaves them open)
-		if Bags.active and not Bags:IsShown("inventory") then Bags:Show("inventory") end
+		if Bags.active and not Bags:IsShown("inventory") then Bags:ShowDetached() end
 	elseif C_Container.SortBags then
 		C_Container.SortBags()
 	end
