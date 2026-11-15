@@ -210,6 +210,13 @@ function MiniMap:UpdatePins(force)
 			if force or pin.list[1] ~= entry then
 				pin.list[1] = entry
 				ns.PinArt(pin, entry)
+				-- quest pins (givers, turn-ins) and the important ones (rares, corpse, waypoint)
+				-- one level over the rest (town services), so they are drawn on top
+				local front = (entry.giver or entry.questID or (entry.level or 0) >= 2) and 1 or 0
+				if pin.front ~= front then
+					pin.front = front
+					pin:SetFrameLevel(pinLayer:GetFrameLevel() + 1 + front)
+				end
 				local desaturated = entry.desaturate and true or false
 				if pin.desaturated ~= desaturated then
 					pin.desaturated = desaturated
