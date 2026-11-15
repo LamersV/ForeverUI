@@ -115,7 +115,7 @@ local function ButtonAlphaOff()
 end
 
 S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Misc_Gem_Variety_02", group = "interface",
-	order = 65, domain = "core", desc = L.SKINS_DESC,
+	order = 65, domain = "skins", desc = L.SKINS_DESC,
 	db = function() return Skins:DB() end, defaults = Skins.defaults},
 	function(P)
 		P:Section(L.SEC_SKIN_TOOLTIPS)

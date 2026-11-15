@@ -283,7 +283,10 @@ function S:Reset(rows)
 	return changed
 end
 
+local warned = {} -- option ids already reported as declared twice
+
 -- Every value row of every page, each saved value once (a row may show on two pages).
+-- (the second return is a set: id -> the row, truthy)
 function S:AllValueRows()
 	self:Declare()
 	local rows, seen = {}, {}
@@ -291,9 +294,14 @@ function S:AllValueRows()
 		for _, row in ipairs(page.rows) do
 			if self:IsValue(row) and row.path then
 				local id = self:Domain(row) .. ":" .. row.path
-				if not seen[id] then
-					seen[id] = true
+				local first = seen[id]
+				if not first then
+					seen[id] = row
 					rows[#rows + 1] = row
+				elseif RowDB(first) ~= RowDB(row) and not warned[id] then
+					-- two settings under one id: profiles would keep only one of them
+					warned[id] = true
+					geterrorhandler()("ForeverUI: the option id " .. id .. " is declared for two settings")
 				end
 			end
 		end
@@ -452,6 +460,26 @@ local function Valid(row, value)
 	end
 end
 
+-- Pages that saved under "core" in profiles made before 2026-11-15 (both had an "auras"
+-- option, which then shared one id: such a value goes to both).
+local OLD_CORE = {"skins", "unitframes"}
+
+-- The option ids a profile's domain:path stands for (nil: none of this version).
+local function IdsFor(known, domain, path)
+	local id = domain .. ":" .. path
+	if known[id] then return {id} end
+	if domain ~= "core" then return end
+	local ids
+	for _, moved in ipairs(OLD_CORE) do
+		local movedID = moved .. ":" .. path
+		if known[movedID] then
+			ids = ids or {}
+			ids[#ids + 1] = movedID
+		end
+	end
+	return ids
+end
+
 --[[
 	Makes the options exactly what values say: every value row goes back to its default
 	unless values has it. Only rows of this version are written, each checked against its
@@ -468,8 +496,9 @@ function S:ApplyValues(values)
 	for domain, list in pairs(type(values) == "table" and values or {}) do
 		if type(list) == "table" then
 			for path, value in pairs(list) do
-				if type(domain) == "string" and type(path) == "string" and known[domain .. ":" .. path] then
-					wanted[domain .. ":" .. path] = value
+				local ids = type(domain) == "string" and type(path) == "string" and IdsFor(known, domain, path)
+				if ids then
+					for _, id in ipairs(ids) do wanted[id] = value end
 				else
 					skipped = skipped + 1
 				end

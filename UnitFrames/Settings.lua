@@ -30,7 +30,7 @@ local function Auras()
 end
 
 S:AddPage({key = "unitframes", title = L.UF_PAGE, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
-	group = "interface", order = 62, domain = "core", desc = L.UF_DESC,
+	group = "interface", order = 62, domain = "unitframes", desc = L.UF_DESC,
 	db = function() return UF:DB() end, defaults = UF.defaults},
 	function(P)
 		local module = P:Check{"enabled", L.UF_ENABLE, tip = L.UF_ENABLE_TIP, reload = true}
