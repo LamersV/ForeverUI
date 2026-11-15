@@ -49,7 +49,7 @@ ns.defaults = {
 	npcNames = {}, -- npcID -> "name\ntitle" in the game's language, asked from the server (Services.lua)
 	rareSeen = {}, -- npcID -> sighting (Rares.lua), shared by the account's characters
 	pinScale = 1,
-	coordsMap = false, -- the game writes the player's and the cursor's in the map's corner
+	coordsMap = true, -- the player's and the cursor's at the bottom of the world map (this client shows none)
 	zoneLevels = true, -- level range of the zone under the cursor on the world map
 	coordsMinimap = false, -- the game writes them under the minimap
 	fade = true, -- world map fades while moving
@@ -77,6 +77,7 @@ ns.defaults = {
 	miniZoomReset = 15, -- seconds before the zoom goes back; 0: never
 	miniTracking = true, -- right-click: tracking menu
 	miniOwnFlights = true, -- the game's flight master tracking off: ours are drawn (no old icon under them)
+	miniOwnServices = true, -- town services in our icons (Services.lua), the game's tracking of them off
 	miniPins = true, -- the world map's pins nearby
 	miniPing = true, -- who pinged
 	-- town services on the world map (Services.lua), by kind
@@ -85,13 +86,14 @@ ns.defaults = {
 	svc_classtrainer = true, svc_professiontrainer = true, svc_stablemaster = true, svc_battlemaster = true,
 	svc_repair = false, svc_food = false, svc_reagents = false,
 	ownMinimap = true, -- our own minimap drawn over the game's (OwnMinimap.lua)
-	ownMinimapServices = true, -- ...with the town services the game drew (Services.lua)
 	ownMinimapTracking = true, -- ...the game's back while a tracking spell (herbs, minerals...) is on
 }
 
 ns.charDefaults = {
 	flights = {}, -- taxi nodeID -> true: known by this character
 	flightMaps = {}, -- continent mapID -> true: known nodes were read there
+	-- (also, not defaulted: miniFlightsTurnedOff; miniServices = {kind -> wanted on/off}, while
+	-- the game's town services tracking is off for ours, Minimap\Zoom.lua)
 }
 
 -- Settings no longer used (features removed or changed) and the marks of one-time changes
@@ -103,7 +105,15 @@ local OBSOLETE = {
 }
 
 -- One-time changes to saved settings, in order: db.version is the last one applied.
-local MIGRATIONS = {}
+local MIGRATIONS = {
+	-- 1: the map's coordinates on (they were off on the belief that the game showed them; it does not)
+	function(db) db.coordsMap = true end,
+	-- 2: the town services' option is the whole minimap's now (also the game's, indoors)
+	function(db)
+		if db.ownMinimapServices ~= nil then db.miniOwnServices = db.ownMinimapServices end
+		db.ownMinimapServices = nil
+	end,
+}
 
 local function Migrate(db)
 	for _, key in ipairs(OBSOLETE) do

@@ -185,6 +185,13 @@ local function TrackingIcon(index, name, texture)
 	return MatchTrackingIcon(id and filterNames[id]) or MatchTrackingIcon(name) or texture
 end
 
+-- The key of our icon (Media\Tracking) for a tracking type, or nil.
+local function TrackingKey(index, name, texture)
+	local icon = TrackingIcon(index, name, texture)
+	local key = type(icon) == "string" and icon:match("Tracking\\(%w+)$")
+	return key and key:lower() or nil -- (the game's own art has the same names)
+end
+
 -- Flight masters: ForeverMap draws every one on the minimap (Points.lua). The game's
 -- tracking drew its old icon under ours, so it is turned off while ours are shown, and
 -- left out of the menu.
@@ -194,27 +201,93 @@ local function OwnFlights()
 	return ns.db.miniOwnFlights and ns.db.flights and ns.db.miniPins
 end
 
--- On: the game's flight master tracking off (remembered). Off again: it comes back.
-function MiniMap:ApplyOwnFlights()
+-- Town services (Services.lua): drawn by ForeverMap on the minimap, indoors too, where the
+-- game drew its own art. The game's tracking of these kinds is off while ours are drawn;
+-- what the player wants on or off is kept per character in ns.char.miniServices (kind ->
+-- true/false), read and written by our tracking menu and read by Services.lua.
+local serviceKinds
+local function IsServiceKind(key)
+	if not key then return false end
+	if not serviceKinds then
+		local kinds = ns.ServicePins and ns.ServicePins.KINDS
+		if not kinds then return false end
+		serviceKinds = {}
+		for _, kind in ipairs(kinds) do serviceKinds[kind] = true end
+	end
+	return serviceKinds[key] == true
+end
+
+local function OwnServices()
+	return ns.db.miniOwnServices
+end
+
+-- The player's wanted on/off of the town services while ours are drawn, or nil.
+local function WantedServices()
+	return OwnServices() and ns.char.miniServices or nil
+end
+
+-- The game's tracking of what we draw ourselves off (remembered), and back when the option
+-- is off. servicesOnly: the town services alone (the game's tracking changed).
+-- (per character: tracking is each character's own)
+function MiniMap:ApplyOwnTracking(servicesOnly)
 	if not C_Minimap.GetNumTrackingTypes then return end
-	-- (per character: tracking is each character's own)
-	local own = OwnFlights()
-	if not own and not ns.char.miniFlightsTurnedOff then return end
+	local char = ns.char
+	local flights = not servicesOnly and OwnFlights()
+	local doFlights = not servicesOnly and (flights or char.miniFlightsTurnedOff)
+	local services = OwnServices()
+	if not doFlights and not services and not char.miniServices then return end
 	local restored = false
+	local byKind = {} -- service kind -> {indexes..., active = {index -> on}, on = any on}
 	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
 		local name, texture, active = TrackingInfo(i)
-		if name and not issecret(name) and TrackingIcon(i, name, texture) == FLIGHT_ICON then
-			if own and active == true then
+		local key = name and not issecret(name) and TrackingKey(i, name, texture)
+		if key == "flightmaster" and doFlights then
+			if flights and active == true then
 				pcall(C_Minimap.SetTracking, i, false)
-				ns.char.miniFlightsTurnedOff = true
-			elseif not own then
+				char.miniFlightsTurnedOff = true
+			elseif not flights then
 				if active == false then pcall(C_Minimap.SetTracking, i, true) end
 				restored = true
 			end
+		elseif IsServiceKind(key) then
+			local kind = byKind[key]
+			if not kind then
+				kind = {active = {}, on = false}
+				byKind[key] = kind
+			end
+			kind[#kind + 1] = i
+			kind.active[i] = active == true
+			kind.on = kind.on or active == true
 		end
 	end
 	-- (kept until the entry was found: the tracking list may not be ready yet)
-	if not own and restored then ns.char.miniFlightsTurnedOff = nil end
+	if doFlights and not flights and restored then char.miniFlightsTurnedOff = nil end
+
+	if services then
+		local wanted = char.miniServices or {}
+		char.miniServices = wanted
+		for key, kind in pairs(byKind) do
+			-- the first time as the game had it; on again by other means (the game's own menu): wanted
+			if wanted[key] == nil or kind.on then
+				wanted[key] = kind.on
+			end
+			for _, i in ipairs(kind) do
+				if kind.active[i] then pcall(C_Minimap.SetTracking, i, false) end
+			end
+		end
+		MiniMap:RefreshPins()
+	elseif char.miniServices and next(byKind) then
+		-- the game's tracking back as the player wanted it
+		for key, kind in pairs(byKind) do
+			local want = char.miniServices[key]
+			if want ~= nil then
+				for _, i in ipairs(kind) do
+					if kind.active[i] ~= want then pcall(C_Minimap.SetTracking, i, want) end
+				end
+			end
+		end
+		char.miniServices = nil
+	end
 end
 
 -- Keys of our tracking icons (Media\Tracking) whose tracking is on now, as a set.
@@ -224,9 +297,21 @@ function MiniMap.ActiveTrackingKeys()
 	for i = 1, C_Minimap.GetNumTrackingTypes() or 0 do
 		local name, texture, active = TrackingInfo(i)
 		if active == true and name and not issecret(name) then
-			local icon = TrackingIcon(i, name, texture)
-			local key = type(icon) == "string" and icon:match("Tracking\\(%w+)$")
-			if key then keys[key:lower()] = true end -- (the game's own art has the same names)
+			local key = TrackingKey(i, name, texture)
+			if key then keys[key] = true end
+		end
+	end
+	return keys
+end
+
+-- The town services to show on the minimap, as a set of kinds: what the player wants while
+-- ours stand in for the game's (its tracking is off then), else what the game tracks.
+function MiniMap.TrackedServiceKeys()
+	local keys = MiniMap.ActiveTrackingKeys()
+	local wanted = WantedServices()
+	if wanted then
+		for key, on in pairs(wanted) do
+			keys[key] = on or nil
 		end
 	end
 	return keys
@@ -245,7 +330,8 @@ local function TrackingList()
 			if entry then
 				entry.indexes[#entry.indexes + 1] = i
 			else
-				entry = {name = name, texture = TrackingIcon(i, name, texture), indexes = {i}}
+				entry = {name = name, texture = TrackingIcon(i, name, texture), indexes = {i},
+					key = TrackingKey(i, name, texture)}
 				byName[name] = entry
 				list[#list + 1] = entry
 			end
@@ -254,11 +340,39 @@ local function TrackingList()
 	return list
 end
 
+-- The town services' wanted state while ours stand in for the game's, or nil.
+local function EntryWanted(entry)
+	return IsServiceKind(entry.key) and WantedServices() or nil
+end
+
 local function IsTracking(entry)
+	local wanted = EntryWanted(entry)
+	if wanted and wanted[entry.key] ~= nil then
+		return wanted[entry.key]
+	end
 	for _, i in ipairs(entry.indexes) do
 		if select(3, TrackingInfo(i)) then return true end
 	end
 	return false
+end
+
+local function SetTracking(entry, on)
+	local wanted = EntryWanted(entry)
+	if wanted then
+		-- ours on or off; the game's stays off
+		wanted[entry.key] = on
+		for _, i in ipairs(entry.indexes) do
+			if select(3, TrackingInfo(i)) == true then pcall(C_Minimap.SetTracking, i, false) end
+		end
+		MiniMap:RefreshPins()
+		return
+	end
+	for _, i in ipairs(entry.indexes) do
+		if not pcall(C_Minimap.SetTracking, i, on) then
+			ns:Print(L.MINI_TRACKING_FAIL)
+			break
+		end
+	end
 end
 
 -- Whether the tracking menu is open: told by the menu itself when the client can,
@@ -298,15 +412,7 @@ local function ShowTrackingMenu()
 			local label = entry.texture and ("|T%s:16:16:0:0|t %s"):format(entry.texture, entry.name) or entry.name
 			root:CreateCheckbox(label,
 				function() return IsTracking(entry) end,
-				function()
-					local on = not IsTracking(entry)
-					for _, i in ipairs(entry.indexes) do
-						if not pcall(C_Minimap.SetTracking, i, on) then
-							ns:Print(L.MINI_TRACKING_FAIL)
-							break
-						end
-					end
-				end)
+				function() SetTracking(entry, not IsTracking(entry)) end)
 		end
 	end)
 	if type(trackingMenu) ~= "table" then
@@ -322,9 +428,15 @@ function S.SetupTracking()
 		end
 	end)
 	-- the game reads its tracking a moment after the login
-	local function Own() C_Timer.After(2, function() MiniMap:ApplyOwnFlights() end) end
+	local function Own() C_Timer.After(2, function() MiniMap:ApplyOwnTracking() end) end
 	Own()
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", Own)
+	-- a town service turned on by other means (the game's own menu): wanted, and ours shown instead
+	ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", function()
+		if OwnServices() then
+			ns:Defer("miniOwnTracking", function() MiniMap:ApplyOwnTracking(true) end, 0.1)
+		end
+	end)
 end
 
 

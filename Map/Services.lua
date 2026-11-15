@@ -1,9 +1,10 @@
 --[[
-	ForeverMap: town services on our own minimap (innkeepers, bankers, mailboxes...).
+	ForeverMap: town services on the minimap (innkeepers, bankers, mailboxes...).
 
-	The game draws them only on its own minimap, from the server, and tells addons
-	nothing; while our minimap (OwnMinimap.lua) covers the game's, these pins stand in
-	for them, in our painted look (Media\Tracking). The places come from QuestieDB's
+	The game draws them only on its own minimap, from the server, in its own art, and
+	tells addons nothing; these pins stand in for them, in our painted look
+	(Media\Tracking), on our minimap (OwnMinimap.lua) and on the game's (indoors), with the
+	game's tracking of them off (Minimap\Zoom.lua). The places come from QuestieDB's
 	Forever database (Data\Services.lua, made by tools\convert_questie.py).
 
 	Shown as the game would: only the kinds whose tracking is on in the tracking menu,
@@ -182,14 +183,18 @@ local function CollectFor(mapID, add, shown, extra)
 	end
 end
 
+-- On our own minimap and on the game's (indoors, in dungeons, as a ghost): one pin layer
+-- for both (Minimap\Pins.lua), drawn once. The game's tracking of these kinds is off then
+-- (Minimap\Zoom.lua), so its own art is not drawn under ours.
 function Services:IsEnabled()
-	return ns.OwnMinimap and ns.OwnMinimap:IsCovering() and ns.db.ownMinimapServices
+	return ns.db.miniOwnServices
 end
 
--- On the minimap: what the tracking menu has on, as the game's minimap does.
-local MINI_EXTRA = {miniScale = 0.95}
+-- On the minimap: what the tracking menu has on, as the game's minimap does (the player's
+-- choice kept by Zoom.lua while the game's tracking of them is off). Sized as the flight masters.
+local MINI_EXTRA = {}
 function Services:Collect(mapID, _, add)
-	local tracked = ns.Minimap.ActiveTrackingKeys()
+	local tracked = ns.Minimap.TrackedServiceKeys()
 	CollectFor(mapID, add, function(kind) return tracked[kind] end, MINI_EXTRA)
 end
 

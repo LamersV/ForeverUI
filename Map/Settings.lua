@@ -130,8 +130,6 @@ S:AddPage(Page("minimap", L.SECTION_MINIMAP, "Ability_Hunter_Pathfinding", 20), 
 
 	P:Section(L.OWN_MINIMAP, {note = L.OWN_MINIMAP_DESC})
 	local own = P:Check{"ownMinimap", L.OPT_OWN_MINIMAP, apply = function() ns.OwnMinimap:Apply() end}
-	P:Check{"ownMinimapServices", L.OPT_OWN_MINIMAP_SERVICES, parent = own, tip = L.OPT_OWN_MINIMAP_SERVICES_TIP,
-		apply = function() Mini:RefreshPins() end}
 	P:Check{"ownMinimapTracking", L.OPT_OWN_MINIMAP_TRACKING, parent = own, tip = L.OPT_OWN_MINIMAP_TRACKING_TIP}
 
 	P:Section(L.SEC_ZOOM)
@@ -144,7 +142,12 @@ S:AddPage(Page("minimap", L.SECTION_MINIMAP, "Ability_Hunter_Pathfinding", 20), 
 	P:Check{"miniPins", L.OPT_MINI_PINS, tip = L.OPT_MINI_PINS_TIP, apply = function() Mini:RefreshPins() end}
 	P:Check{"miniTracking", L.OPT_MINI_TRACKING}
 	P:Check{"miniOwnFlights", L.OPT_MINI_OWN_FLIGHTS, tip = L.OPT_MINI_OWN_FLIGHTS_TIP,
-		apply = function() Mini:ApplyOwnFlights() end}
+		apply = function() Mini:ApplyOwnTracking() end}
+	P:Check{"miniOwnServices", L.OPT_MINI_OWN_SERVICES, tip = L.OPT_MINI_OWN_SERVICES_TIP,
+		apply = function()
+			Mini:ApplyOwnTracking(true)
+			Mini:RefreshPins()
+		end}
 	P:Check{"miniPing", L.OPT_MINI_PING}
 	P:Check{"coordsMinimap", L.OPT_COORDS_MINIMAP, tip = L.OPT_COORDS_MINIMAP_TIP,
 		apply = function() ns.Coords:Refresh() end}

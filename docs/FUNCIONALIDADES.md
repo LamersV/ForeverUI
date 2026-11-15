@@ -731,10 +731,10 @@ Pedidos de 15/11/2026 (capturas do banco, do minimapa em casa e do botão de sai
 | R7-01 | Posição das dicas | Opções > Dicas > "Onde as dicas aparecem": Fixas → no canto, como o jogo (também links do chat e áreas de missão do mapa). Junto ao mouse → no mundo, nos quadros de unidade, nos painéis, nos links do chat e no mapa a dica segue o cursor; dicas de botões continuam ao lado do botão | ⬜ |
 | R7-02 | Banco com ícones | No banco: "Banco" (abrir a janela do jogo) e "Comprar espaço" viraram botões de ícone no rodapé, com dica; comprar fica cinza sem ouro | ⬜ |
 | R7-03 | Botão de sair do voo | Num voo (mantícora) ou veículo: o botão de sair na caixa do tema com a seta pintada, filete dourado com o mouse, mais escuro ao apertar; clicar ainda faz descer. Opções > Visual do jogo tem a opção | ⬜ |
-| R7-04 | Minimapa dentro de casas | Entrar numa casa ou caverna: os ícones de rastreamento do minimapa do jogo (mestre de voo, banqueiro, correio, ervas, minérios...) aparecem com os nossos ícones pintados | ⬜ |
+| R7-04 | Minimapa dentro de casas | Entrar numa estalagem, banco ou caverna: os serviços (estalajadeiro, banqueiro, leiloeiro, correio, ferreiro, instrutores...) aparecem com os nossos ícones, do tamanho dos mestres de voo, sem os do jogo. No menu de rastreamento, ligar/desligar um serviço mostra/esconde o nosso; desligar a opção (Minimapa) devolve os do jogo como estavam marcados. Ervas, minérios e peixes continuam com o ícone do jogo | ⬜ |
 | R7-05 | Coordenadas no mapa | Abrir o mapa: caixa do tema embaixo, no meio, com "Jogador x, y"; com o mouse sobre o mapa também "Cursor x, y" em ciano. A linha de níveis da zona fica logo acima. Opção em Mapa-múndi | ⬜ |
 
-Ícones provisórios: banco (saco de moedas), comprar espaço (moedas), sair (seta dourada virada) e a vassoura feita em Python. Os definitivos saem do prompt `temp/prompts/icons/04-hud-icons.md`; depois de gerar, `python -I tools/import_icon_sheets.py temp novos/hud-icons-sheet.png` troca os quatro.
+Ícones: vassoura (ordenar), bolsa com "+" (comprar espaço), baú (banco) e seta sobre a pedra (sair do voo), gerados pelo prompt `temp/prompts/icons/04-hud-icons.md` e importados com `python -I tools/import_icon_sheets.py temp novos/hud-icons-sheet.png`.
 
 ## Comandos (antes → depois)
 
