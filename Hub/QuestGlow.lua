@@ -368,6 +368,12 @@ end
 -- right of the plate's level box (or bar), at the health bar's height
 local function PlaceBadge(badge, plate)
 	badge:ClearAllPoints()
+	-- after our level box (Blizzard/Nameplates.lua), when the nameplate skin dressed the plate
+	local rightEnd = F.NameplateRightEnd and F.NameplateRightEnd(plate)
+	if rightEnd then
+		badge:SetPoint("LEFT", rightEnd, "RIGHT", BADGE_GAP, 0)
+		return
+	end
 	local options = _G.NamePlateSetupOptions
 	if type(options) == "table" then
 		local inset, cast, icon = Number(options, "insetWidth"), Number(options, "castBarHeight"), Number(options, "castIconHeight")

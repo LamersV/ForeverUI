@@ -112,6 +112,17 @@ local Nameplates = {}
 local parts = setmetatable({}, {__mode = "k"}) -- a unit frame (or its health / cast bar) -> what we drew on it
 local auras = setmetatable({}, {__mode = "k"}) -- a plate aura item -> its rim
 
+-- What a plate's right end is now, for Hub/QuestGlow.lua's quest icon: our level box while the
+-- game's level frame shows, else the bar's box; nil when the plate is not dressed.
+function F.NameplateRightEnd(plate)
+	local frame = type(plate) == "table" and plate.UnitFrame
+	local refs = frame and parts[frame]
+	if not refs then return end
+	local level = frame.PlayerLevelDiffFrame
+	if refs.levelRim and level and level.IsShown and level:IsShown() then return refs.levelRim end
+	return refs.rim
+end
+
 
 --[[ Pieces ]]--
 
