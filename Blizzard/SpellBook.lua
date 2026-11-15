@@ -47,10 +47,25 @@
 	The window pieces (body, title, title buttons, boxes) come from Blizzard/Window.lua.
 
 	Taint: nothing written on the game's frames (our state lives in a weak table), no
-	SetScript / HookScript, nothing shown, hidden, moved or sized of the game's; hooks are
-	hooksecurefunc only (each tab's SetTabSelected, the tab system's AddTab, each spell's
-	UpdateVisuals, the paging controls' UpdateControls, the search box globals) and one
-	EventRegistry callback. The first pass waits for the end of combat.
+	SetScript / HookScript, nothing shown, hidden or sized of the game's; hooks are
+	hooksecurefunc only (SpellBookItemMixin.OnLoad, each tab's SetTabSelected, the tab system's
+	AddTab, each spell's UpdateVisuals, the book's SetMinimized, the paging controls'
+	UpdateControls, the search box globals) and one EventRegistry callback. The first pass
+	waits for the end of combat. Moved: only two pieces no game code places again or reads the
+	position of: a header's Text (title on the content's left edge, just above our line) and the
+	PagingControls frame (its right edge on the content's).
+
+	Spells per page (not ours to change): PagedCondensedVerticalGridContentFrameMixin splits the
+	spells into views once per data change, from what the game itself reads: each view's height
+	(520: viewFrame:GetHeight), the templates' heights (C_XMLUtil.GetTemplateInfo: spell 60, header
+	60), self.yPadding (10), self.spacerSize (20) and self.columnsPerRow (2, set again by
+	ApplyInputModeSizing on every show). One page (minimized) = 1 view: a header row + 6 rows of 2
+	= 12 spells. Writing any of those fields (or sizing the views) from here would taint the
+	split and ApplyLayout, and so the initFunc (SpellBookItemMixin:Init writes slotIndex /
+	spellBank) that runs in the same pass: the spell's OnClick / OnDragStart would then call
+	C_SpellBook.CastSpellBookItem / PickupSpellBookItem tainted (blocked, in and out of combat).
+	The spells are plain frames (no secure template), so their safety is only that path staying
+	the game's. Likewise the tab system is not moved: ResizeSearchBox reads its GetRight().
 --]]
 
 local _, F = ...
@@ -77,6 +92,13 @@ local CROP = Kit.CROP
 local PAGE_BUTTON = 24
 local ROW_H = 22 -- the search box and the settings box
 local SETTINGS_W = 20
+-- The pages (the rows stay the game's: 60 high, 10 apart; the icon box spans the item's left 40)
+local TITLE_SIZE = 18 -- a header's title (the game's SystemFont_Huge2 is much larger)
+local NAME_SIZE, SUBTEXT_SIZE = 13, 11 -- a spell's name; its rank and required level
+local HEADER_LINE_Y = 6 -- our line under a title, above the header's bottom (the spells start 10 below it)
+local TITLE_GAP = 8 -- from the title's bottom to that line
+local PAGING_Y = 40 -- the paging controls above the pages' bottom (the game's)
+local PAGE_INSET = 4 -- our page box inside the game's 32-wide arrow button
 
 -- The window glyphs, 1-pixel segments {x, y, width, height} from the bottom left of 12 x 12.
 local MAXIMIZE = {{0, 0, 12, 1}, {0, 11, 12, 1}, {0, 10, 12, 1}, {0, 0, 1, 12}, {11, 0, 1, 12}}
@@ -224,19 +246,21 @@ local function DressHeader(header)
 	local text = header.Text
 	if not (IsFrame(text) and text:IsObjectType("FontString")) then return end
 	Fade(header.Backplate)
-	local border = header.Border
-	Fade(border)
+	Fade(header.Border)
 	local path = T.font.Heading:GetFont()
-	local _, size, flags = text:GetFont()
-	if path and type(size) == "number" and size > 0 then text:SetFont(path, size, flags or "") end
+	if path then text:SetFont(path, TITLE_SIZE, "") end
 	text:SetTextColor(T.RGBA("title"))
 	Shadowed(text)
-	if IsFrame(border) then
-		-- our line where the divider was, from the title's left edge (the divider starts 24 before it)
-		local line = Skin.Line(header, "rimSoft", false, "ARTWORK")
-		line:SetPoint("TOPLEFT", border, "LEFT", 24, 0)
-		line:SetPoint("TOPRIGHT", border, "RIGHT", 0, 0)
-	end
+	-- The header is as wide as the view (autoExpandHeaders), from the content's left edge (the
+	-- spells' boxes start there) to its right: our line spans it, the title (the game's 8
+	-- before it and 14 above the middle) sits on that edge just above the line.
+	local y = HEADER_LINE_Y + TITLE_GAP
+	text:ClearAllPoints()
+	text:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, y)
+	text:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, y)
+	local line = Skin.Line(header, "rimSoft", false, "ARTWORK")
+	line:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, HEADER_LINE_Y)
+	line:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, HEADER_LINE_Y)
 	parts[header] = true
 end
 
@@ -265,11 +289,16 @@ local function DressItem(item)
 	local mask = button.IconMask
 	if IsFrame(mask) and icon.RemoveMaskTexture then icon:RemoveMaskTexture(mask) end
 	local rim = Kit.IconBox(button, icon)
-	-- texts: on a dark page now (the game only sets their alpha)
+	-- texts: on a dark page now, in our font and smaller (the game only sets their alpha and
+	-- text; it sizes them to their text in UpdateTextContainer, so this comes before its Init
+	-- where we can: see Setup)
+	local path = T.font.Body:GetFont()
 	for _, key in ipairs({"Name", "SubName", "RequiredLevel"}) do
 		local text = item[key]
 		if IsFrame(text) and text:IsObjectType("FontString") then
-			text:SetTextColor(T.RGBA(key == "Name" and "text" or "textMuted"))
+			local isName = key == "Name"
+			if path then text:SetFont(path, isName and NAME_SIZE or SUBTEXT_SIZE, "") end
+			text:SetTextColor(T.RGBA(isName and "text" or "textMuted"))
 			Shadowed(text)
 		end
 	end
@@ -323,8 +352,36 @@ local function DressPageButton(button, direction)
 	parts[button] = {fill = fill, rim = rim, glyph = glyph}
 end
 
+-- Our frame from the pages' left to the right of the last view shown (View2, or View1 while
+-- minimized), PAGING_Y above the pages' bottom: the paging controls' right edge goes on it.
+local function PlacePaging()
+	local paged = book.PagedSpellsFrame
+	local anchor = IsFrame(paged) and parts[paged]
+	if not anchor then return end
+	local view = paged.View2
+	if not (IsFrame(view) and view:IsShown()) then view = paged.View1 end
+	if not IsFrame(view) then return end
+	anchor:ClearAllPoints()
+	anchor:SetPoint("BOTTOMLEFT", paged, "BOTTOMLEFT", 0, PAGING_Y)
+	anchor:SetPoint("TOPRIGHT", view, "BOTTOMRIGHT", 0, 0)
+end
+
+-- The page text and arrows on the content's right edge (the game puts them 25 to 34 in from
+-- it): our arrow box (centred in the button) ends where the spells' column ends.
+local function AlignPaging(controls)
+	local paged = book.PagedSpellsFrame
+	if not (IsFrame(paged) and IsFrame(paged.View1)) or parts[paged] then return end
+	local anchor = CreateFrame("Frame", nil, paged)
+	parts[paged] = anchor
+	PlacePaging()
+	controls:ClearAllPoints()
+	controls:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", PAGE_INSET, 0)
+	if type(book.SetMinimized) == "function" then hooksecurefunc(book, "SetMinimized", PlacePaging) end
+end
+
 local function DressPaging(controls)
 	if not IsFrame(controls) or parts[controls] then return end
+	F.Call(AlignPaging, controls)
 	DressPageButton(controls.PrevPageButton, "left")
 	DressPageButton(controls.NextPageButton, "right")
 	local text = controls.PageText
@@ -374,6 +431,12 @@ local function Setup()
 
 	local paged = book.PagedSpellsFrame
 	if IsFrame(paged) then F.Call(DressPaging, paged.PagingControls) end
+	-- a spell frame the pool makes from now on: dressed when made, before the game's Init sizes
+	-- its texts (the mixin is copied onto each new frame; the outfit items' copy is older)
+	local mixin = _G.SpellBookItemMixin
+	if type(mixin) == "table" and type(mixin.OnLoad) == "function" then
+		hooksecurefunc(mixin, "OnLoad", function(item) F.Call(DressElement, item) end)
+	end
 	F.Call(DressDisplayed)
 	if EventRegistry and EventRegistry.RegisterCallback then
 		EventRegistry:RegisterCallback("PlayerSpellsFrame.SpellBookFrame.DisplayedSpellsChanged", function()
