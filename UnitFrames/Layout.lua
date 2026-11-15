@@ -134,6 +134,9 @@ local function NewOverlay(bar, after, color)
 end
 
 local function Shadowed(text)
+	-- a font from the start: a text the layout leaves hidden (the small frames' power text)
+	-- still gets SetText from the updaters and Edit Mode's samples ("Font not set" otherwise)
+	text:SetFontObject("GameFontHighlightSmall")
 	text:SetShadowColor(0, 0, 0, 1)
 	text:SetShadowOffset(1, -1)
 	text:SetWordWrap(false)
