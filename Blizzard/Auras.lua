@@ -58,7 +58,8 @@ local SLICE = T.slice.box
 local OUTSET = 2 -- our box past the icon (corner radius 6: the icon's corners stay inside)
 local CROP = 0.08
 local NUMBER_FONT = T.font.Number:GetFont()
-local SMALL_FONT, SMALL_SIZE = T.font.Small:GetFont()
+local BODY_FONT = T.font.Body:GetFont()
+local DURATION_SIZE = 10 -- the duration under the icon: short ("52m"), so it fits the icon's width
 local IsSecret = F.IsSecret or function() return false end
 local DEBUFF_ALPHA = 0.9
 local ENCHANT = {0.68, 0.46, 0.94, 0.8} -- a weapon enchant's rim: soft purple
@@ -171,11 +172,35 @@ local function PaintRim(button)
 	end
 end
 
+-- Sharp small text: no outline (blurry at this size), a full shadow, on the pixel grid.
+local function Crisp(text, font, size)
+	text:SetFont(font, size, "")
+	text:SetShadowColor(0, 0, 0, 1)
+	text:SetShadowOffset(1, -1)
+	if text.SetSnapToPixelGrid then text:SetSnapToPixelGrid(true) end
+end
+
 local function SetFonts(button)
 	local duration = button.Duration
-	if duration and duration.SetFont and SMALL_FONT then
-		duration:SetFont(SMALL_FONT, SMALL_SIZE or 11, "OUTLINE")
+	if duration and duration.SetFont and BODY_FONT then Crisp(duration, BODY_FONT, DURATION_SIZE) end
+end
+
+-- after button:UpdateDuration(timeLeft): the game's "52 min" (wider than the icon: two
+-- neighbours ran together) as "52m", "2h", "3d", seconds as the bare number
+local function ShortDuration(button, timeLeft)
+	local duration = button.Duration
+	if button.isExample or type(timeLeft) ~= "number" or IsSecret(timeLeft) or not (duration and duration:IsShown()) then return end
+	local text
+	if timeLeft >= 86400 then
+		text = math.ceil(timeLeft / 86400) .. "d"
+	elseif timeLeft >= 3600 then
+		text = math.ceil(timeLeft / 3600) .. "h"
+	elseif timeLeft >= 60 then
+		text = math.ceil(timeLeft / 60) .. "m"
+	else
+		text = tostring(math.floor(timeLeft + 0.5))
 	end
+	duration:SetText(text)
 end
 
 local function Dress(button)
@@ -192,9 +217,10 @@ local function Dress(button)
 	local count = button.Count
 	if count and count.GetFont then
 		local _, size = count:GetFont()
-		count:SetFont(NUMBER_FONT, type(size) == "number" and size > 0 and size or 12, "OUTLINE")
+		Crisp(count, NUMBER_FONT, type(size) == "number" and size > 0 and size or 12)
 	end
 	SetFonts(button)
+	if type(button.UpdateDuration) == "function" then hooksecurefunc(button, "UpdateDuration", ShortDuration) end
 	local duration = button.Duration
 	if duration and duration.SetTextColor then duration:SetTextColor(1, 1, 1) end -- (the game's vertex colour decides)
 
