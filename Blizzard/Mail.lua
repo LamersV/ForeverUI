@@ -71,11 +71,20 @@ local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegion
 F.AddStrings({
 	OPT_SKIN_MAIL = "Mailbox in ForeverUI's look",
 	OPT_SKIN_MAIL_TIP = "The mailbox window (inbox, send mail and the open letter) like ForeverUI's windows: dark body, the letters, items, boxes and buttons in our look, the letter's text light on a dark page.",
+	MAIL_COUNT_NONE = "No mail",
+	MAIL_COUNT_ONE = "1 letter",
+	MAIL_COUNT_MANY = "%d letters",
+	MAIL_COUNT_MORE = "%d of %d letters shown (the rest arrive as you take these)",
 }, {
 	OPT_SKIN_MAIL = "Caixa de correio no visual do ForeverUI",
 	OPT_SKIN_MAIL_TIP = "A janela da caixa de correio (caixa de entrada, enviar carta e a carta aberta) como as janelas do ForeverUI: fundo escuro, as cartas, os itens, as caixas e os botões no nosso visual, o texto da carta claro numa página escura.",
+	MAIL_COUNT_NONE = "Nenhuma carta",
+	MAIL_COUNT_ONE = "1 carta",
+	MAIL_COUNT_MANY = "%d cartas",
+	MAIL_COUNT_MORE = "%d de %d cartas (as outras chegam ao pegar estas)",
 })
 
+local L = F.L
 local Mail = {}
 local parts = Kit.parts
 local window -- MailFrame
@@ -91,6 +100,9 @@ local RADIO = 14 -- our round box under a radio (16 x 16)
 -- top right corner, each TAB_GAP under the one above, our icon in each (TAB_ICONS: the game's
 -- letter icons until our painted ones), the name in a tooltip
 local TAB_TOP, TAB_GAP = -36, 2
+-- the inbox's header (the band between the title line and the first letter, 70 down): how
+-- many letters, right of the medallion, centred in the band
+local COUNT_X, COUNT_Y = 60, -46
 local TAB_ICONS = {"Interface\\Icons\\INV_Letter_15", "Interface\\Icons\\INV_Scroll_03"}
 -- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
 -- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
@@ -284,7 +296,7 @@ local function PlaceTabs()
 end
 
 local function TabTooltip(tab)
-	local text = tab.Text and tab.Text:GetText()
+	local text = tab.GetText and tab:GetText()
 	if type(text) ~= "string" or text == "" then return end
 	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
 	GameTooltip:SetText(text)
@@ -296,7 +308,14 @@ end
 local function DressTab(tab)
 	if parts[tab] then return end
 	FadeRegions(tab) -- the tab art, its active art and its highlight
-	Fade(tab.Text)
+	-- the name: the button's own font string (the template's Text) out of sight; its colour's
+	-- alpha too (the selected tab takes another font object)
+	for _, text in ipairs({tab.Text, tab:GetFontString()}) do
+		if IsFrame(text) then
+			Fade(text)
+			hooksecurefunc(text, "SetAlpha", function(self, alpha) if alpha ~= 0 then self:SetAlpha(0) end end)
+		end
+	end
 	local box = Kit.SideTabBox(tab, 0, true)
 	local file = TAB_ICONS[tab:GetID()]
 	if file and box.icon then
@@ -404,8 +423,26 @@ local function PaintRows()
 	end)
 end
 
+-- the inbox's header: how many letters (all of them when the server holds more than it sent)
+local countText
+local function PaintCount()
+	if not countText or type(GetInboxNumItems) ~= "function" then return end
+	local shown, total = GetInboxNumItems()
+	shown, total = tonumber(shown) or 0, tonumber(total) or 0
+	if total > shown then
+		countText:SetFormattedText(L.MAIL_COUNT_MORE, shown, total)
+	elseif shown == 0 then
+		countText:SetText(L.MAIL_COUNT_NONE)
+	elseif shown == 1 then
+		countText:SetText(L.MAIL_COUNT_ONE)
+	else
+		countText:SetFormattedText(L.MAIL_COUNT_MANY, shown)
+	end
+end
+
 local function AfterInbox()
 	local inbox = _G.InboxFrame
+	F.Call(PaintCount)
 	F.Call(PaintRows)
 	F.Call(PaintPage, inbox.PrevPageButton)
 	F.Call(PaintPage, inbox.NextPageButton)
@@ -415,6 +452,12 @@ end
 local function DressInbox()
 	local inbox = _G.InboxFrame
 	FadeRegions(inbox) -- the parchment
+	countText = inbox:CreateFontString(nil, "OVERLAY")
+	countText:SetFontObject(T.font.BodyMuted)
+	countText:SetPoint("LEFT", window, "TOPLEFT", COUNT_X, COUNT_Y)
+	countText:SetPoint("RIGHT", window, "TOPRIGHT", -16, COUNT_Y)
+	countText:SetJustifyH("LEFT")
+	countText:SetWordWrap(false)
 	EachRow(function(row) F.Call(DressRow, row) end)
 	F.Call(DressPage, inbox.PrevPageButton, "left")
 	F.Call(DressPage, inbox.NextPageButton, "right")
