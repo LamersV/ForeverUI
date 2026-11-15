@@ -27,6 +27,8 @@
 | M-14 | Corrigido: `Core/Errors.lua` captura desde logo após o Core; o `Grabber` assume e guarda esses erros com pilha e variáveis locais | `7eadadc` |
 | M-16 | Corrigido: `questStyle = "icon"` nos padrões; o remendo saiu | `a436895` |
 | M-02 | Corrigido: a migração não copia por cima de dados que o ForeverUI já tem; o login e o `/foui migrate` avisam | `aa0534e` |
+| M-11 | Corrigido: sem gravação da CVar `expandBagBar`; o caminho de alpha antigo do chaveiro saiu; cabeçalho atualizado | `15a46e7` |
+| M-12 | Corrigido: só `CURSOR_CHANGED` (tipos `Item`, `Merchant` e `GuildBank`, como o jogo), listas de regiões resolvidas uma vez, reencadeamento dos espaços depois de um layout feito com eles escondidos, e a dica usa as contagens do último evento e lê itens novos no máximo 1 vez por segundo | `15a46e7` |
 
 Nenhuma das correções foi testada no jogo.
 
