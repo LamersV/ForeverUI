@@ -285,6 +285,8 @@ end
 -- never again, but a SetAtlas on it is answered anyway. A disabled button is desaturated.
 local ROLE_FILES = {TANK = "role_tank", HEALER = "role_healer", DAMAGER = "role_dps"}
 local NEW_PLAYERS_FILE = "new_players"
+-- its button is 84 px, the roles' 64: drawn at their size, centered
+local NEW_PLAYERS_INSET = 10
 
 local function PaintNormal(button)
 	local file = parts[button] and parts[button].file
@@ -296,14 +298,15 @@ local function PaintNormal(button)
 end
 
 -- Our file on a button's NormalTexture, kept; a group is ours to restyle once.
-local function SkinNormal(button, file)
+local function SkinNormal(button, file, inset)
 	if not file or not IsFrame(button) or parts[button] then return false end
 	local normal = button:GetNormalTexture()
 	if not IsFrame(normal) then return false end
 	parts[button] = {file = file}
-	-- the whole button (the atlas was sized by the game; our art fills the button)
+	-- the whole button, less `inset` (the atlas was sized by the game; our art fills the button)
 	normal:ClearAllPoints()
-	normal:SetAllPoints(button)
+	normal:SetPoint("TOPLEFT", inset or 0, -(inset or 0))
+	normal:SetPoint("BOTTOMRIGHT", -(inset or 0), inset or 0)
 	PaintNormal(button)
 	hooksecurefunc(normal, "SetAtlas", function() PaintNormal(button) end)
 	for _, method in ipairs({"SetNormalAtlas", "SetNormalTexture", "Enable", "Disable", "SetEnabled"}) do
@@ -331,7 +334,7 @@ local function DressNewPlayers(button)
 			Kit.Hold(region)
 		end
 	end
-	SkinNormal(button, NEW_PLAYERS_FILE)
+	SkinNormal(button, NEW_PLAYERS_FILE, NEW_PLAYERS_INSET)
 end
 
 local function DressListing(listing)
