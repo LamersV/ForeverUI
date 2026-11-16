@@ -11,6 +11,9 @@ catálogo é só referência: o jogo não lê nada de `assets/`.
   `python -I tools/import_art.py temp novos/<arquivo>.png` e depois
   `python -I tools/make_catalog.py`.
 
+Versão limpa para outros apps (PNG sem texto, no tamanho do jogo): [talents/](talents/README.md)
+e [groupfinder/](groupfinder/README.md), geradas por `python -I tools/export_assets.py temp`.
+
 ## Talentos
 
 Um fundo por classe, com as 3 especializações lado a lado (esquerda, meio, direita), atrás das

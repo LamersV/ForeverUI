@@ -14,6 +14,9 @@ cada célula (`#n`) é o da tabela abaixo. Este catálogo é só referência: o 
 
 Total: 237 ícones.
 
+Versão limpa para outros apps (uma folha por escopo, 1024 x 1024, células de 128 px, sem
+texto): [sheets/](sheets/README.md), gerada por `python -I tools/export_assets.py temp`.
+
 ## Rastreamento, minimapa e addons
 
 Menu de rastreamento do minimapa, botões do minimapa, ícones dos addons e a seta do jogador. Prompt: `42-ui-icons`.

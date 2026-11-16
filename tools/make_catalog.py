@@ -206,6 +206,9 @@ def build_icons():
         "",
         "Total: %d ícones." % number,
         "",
+        "Versão limpa para outros apps (uma folha por escopo, 1024 x 1024, células de 128 px, sem",
+        "texto): [sheets/](sheets/README.md), gerada por `python -I tools/export_assets.py temp`.",
+        "",
     ]
     for title, usage, prompt, icons in sections:
         lines += ["## " + title, "", usage + " Prompt: `" + prompt + "`.", "", "| # | Arquivo |", "|---|---|"]
@@ -265,6 +268,9 @@ def build_backgrounds():
         "- Para trocar um fundo: salve o PNG novo em `temp/novos/` com o mesmo nome, rode",
         "  `python -I tools/import_art.py temp novos/<arquivo>.png` e depois",
         "  `python -I tools/make_catalog.py`.",
+        "",
+        "Versão limpa para outros apps (PNG sem texto, no tamanho do jogo): [talents/](talents/README.md)",
+        "e [groupfinder/](groupfinder/README.md), geradas por `python -I tools/export_assets.py temp`.",
         "",
         "## Talentos",
         "",
