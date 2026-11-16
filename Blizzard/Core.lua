@@ -69,6 +69,12 @@ Skins.defaults = {
 	auction = true, -- the auction house window in our look (Blizzard/AuctionHouse.lua)
 	dressup = true, -- the dressing room in our look (Blizzard/DressUp.lua)
 	calendar = true, -- the calendar window in our look (Blizzard/Calendar.lua)
+	dialogue = true, -- our window in place of the game's quest and gossip windows (Blizzard/Dialogue/)
+	dialogueInstance = true, -- the game's own windows inside dungeons and raids (live)
+	dialogueMotion = true, -- a short fade when a page opens (live)
+	dialogueCompactCoins = true, -- currency rewards as icon + amount, no name (live)
+	dialogueForeverIcon = true, -- the "new to Forever" tag on quests (live)
+	dialogueBook = true, -- our window for books, letters and plaques (Blizzard/Dialogue/Book.lua)
 	damagemeter = true, -- the game's damage meter in our look (Blizzard/DamageMeter.lua)
 	damageMeterAlpha = 0.6, -- its background's and rim's opacity (live)
 	groupframes = true, -- the party and raid frames in our look (Blizzard/GroupFrames.lua)
@@ -180,6 +186,15 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.calendar then
 			P:Check{"calendar", L.OPT_SKIN_CALENDAR, tip = L.OPT_SKIN_CALENDAR_TIP, reload = true}
+		end
+		if Skins.modules.dialogue then
+			local dialogue = P:Check{"dialogue", L.OPT_SKIN_DIALOGUE, tip = L.OPT_SKIN_DIALOGUE_TIP, reload = true}
+			P:Check{"dialogueInstance", L.OPT_DIALOGUE_INSTANCE, parent = dialogue,
+				apply = function() Skins:Refresh("dialogue") end}
+			P:Check{"dialogueMotion", L.OPT_DIALOGUE_MOTION, parent = dialogue}
+			P:Check{"dialogueCompactCoins", L.OPT_DIALOGUE_COINS, tip = L.OPT_DIALOGUE_COINS_TIP, parent = dialogue}
+			P:Check{"dialogueForeverIcon", L.OPT_DIALOGUE_FOREVER, parent = dialogue}
+			P:Check{"dialogueBook", L.OPT_DIALOGUE_BOOK, parent = dialogue, reload = true}
 		end
 
 		P:Section(L.SEC_SKIN_HUD)

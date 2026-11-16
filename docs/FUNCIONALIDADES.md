@@ -822,6 +822,21 @@ Pedido de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Merchant.l
 | TRN-04 | Treinar tudo | Botão à esquerda de Treinar com o custo total (vermelho se faltar dinheiro; aí aprende dos mais baratos até acabar); clicar aprende tudo o que está disponível; profissão nova ou patente de profissão ficam de fora (Treinar, com a pergunta do jogo); some no treinador de ajudante (desativado); habilidade que depende da anterior pede um segundo clique; dica com quantidade e total | ⬜ |
 | TRN-05 | Grimório: aba "O que treinar" (arquivos novos: reiniciar o jogo) | Aba nova depois das abas do grimório; abre uma página com as magias da sua classe por grupo: disponível agora, falta um grau anterior, próximos níveis (até 2), precisa de talento, mais adiante e já aprendidas (fechado); cada linha com ícone, nome e grau, nível na cor de dificuldade, o que falta (vermelho) e o preço (vermelho se faltar dinheiro; "Missão" para as que vêm de missão); cabeçalho com +/-, quantidade e total; totais de agora e dos próximos níveis no topo; desconto de 10% quando Honrado com uma capital da sua classe; dica da magia; Shift+clique põe o link no chat; clicar numa aba do grimório ou buscar volta para as magias. Dados copiados do What's Training (`tools/convert_whatstraining.py`) | ⬜ |
 
+## Janela de conversa e missões (o que testar além das linhas acima)
+
+Arquivos novos (`Blizzard/Dialogue/`, `Media/Dialogue/`): reiniciar o jogo. Desligar o DialogueUI antes (com ele ativo a nossa janela fica desligada e o chat avisa).
+
+| ID | O quê | Como conferir | ✓ |
+|----|-------|---------------|---|
+| DLG-01 | Conversa com NPC | Falar com um NPC com opções: nossa janela (retrato e nome no título), texto de saudação, linhas numeradas com nossos ícones (treinador, vendedor, voo, estalagem...), missões no topo (prontas primeiro, nível colorido pela dificuldade); 1-9 escolhe; opção já escolhida fica apagada com um visto; Adeus fecha; NPC com uma única opção automática continua indo direto | ⬜ |
+| DLG-02 | Aceitar missão | Título grande com etiquetas visíveis: Nova (missão nova do Forever), nível, Masmorra/Raide, Elite, Grupo (N), PvP, Diária/Semanal; texto, Objetivos, Recompensas; Espaço aceita (em texto longo rola antes); Recusar; vinda da lista do NPC, Esc recusa e volta à lista | ⬜ |
+| DLG-03 | Progresso | Itens e moedas exigidos, custo em ouro (vermelho se faltar); objetivos do registro quando ainda não dá para entregar; Continuar travado alguns segundos quando a missão cobra muito ouro | ⬜ |
+| DLG-04 | Concluir | Recompensas em grade com a cor da qualidade; escolher por clique, 1-9 ou Tab (destaque ciano); moeda dourada no item de maior preço de venda e "+N%" na melhor melhoria; Concluir só depois de escolher; moedas compactas (ícone e quantidade) com a opção ligada | ⬜ |
+| DLG-05 | Confirmação e código | Opção que cobra (ex.: resetar talentos) ou pede código: a pergunta aparece dentro da nossa janela, não na caixa do jogo | ⬜ |
+| DLG-06 | Masmorras | Dentro de masmorra/raide aparece a janela do jogo (opção ligada); ao sair, a nossa volta | ⬜ |
+| DLG-07 | Livros, cartas e placas | Ler um livro, uma carta do correio e uma placa: nossa janela com ícone do tipo, título, texto, páginas (setas, Espaço/→ e ←), Esc fecha | ⬜ |
+| DLG-08 | Spoken | Com o Spoken: a voz toca sozinha como antes; botões de tocar/pular no título da janela | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

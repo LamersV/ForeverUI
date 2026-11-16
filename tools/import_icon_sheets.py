@@ -122,6 +122,11 @@ AUCTION = folder("../Media/Tabs", ["auction_buy", "auction_sell", "auction_aucti
 # the spellbook's training tab (temp/prompts/icons/56-training-icon.md)
 TRAINING = folder("../Media/Tabs", ["spell_training"]) + [None] * 15
 
+# the dialogue window: quest tags, gossip and book icons (temp/prompts/icons/57-dialogue-icons.md)
+DIALOGUE = folder("../Media/Dialogue", [
+    "tag_new", "tag_elite", "tag_group", "tag_pvp", "tag_daily", "tag_weekly", "tag_legendary",
+    "gossip_talk", "gossip_tabard", "book", "letter", "plaque"]) + [None] * 4
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -144,6 +149,7 @@ SHEETS = [
     ("novos/auction-icons-sheet.png", 4, 4, AUCTION),
     ("novos/equipment-slots-sheet-b.png", 4, 4, SLOTS_B),
     ("novos/training-icon-sheet.png", 4, 4, TRAINING),
+    ("novos/dialogue-icons-sheet.png", 4, 4, DIALOGUE),
     ("novos/quest-icons-sheet.png", 4, 4, QUESTS),
     ("novos/death-pins-sheet.png", 4, 4, DEATH),
 ]
