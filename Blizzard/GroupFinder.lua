@@ -5,7 +5,7 @@
 	and one over each tab's list, our close button; the side tabs as one column of bookmarks on
 	our body's right edge, glued together (Kit.LargeSideTab; the selected one cyan; our
 	painted icons), ForeverGroups' tab too; the role check boxes in
-	our boxes (the role art stays the game's), the category buttons with their art in our rounded
+	our boxes (our painted role and new-players icons on the game's buttons), the category buttons with their art in our rounded
 	rim and a gold hover, the bottom buttons in our button boxes, the lists' rows in our boxes
 	(cyan when selected, gold rim under the mouse), our scroll bars. The LFG eye (the portrait
 	button) becomes a medallion in the top left corner (our disc and gold ring), the dropdowns, the comment box and what everything does stay the game's.
@@ -264,10 +264,39 @@ local function DressActivity(row)
 	if IsFrame(row.CheckButton) then Kit.Check(row.CheckButton) end
 end
 
--- A role button (LFGListingRoleButtonTemplate: NormalTexture the role atlas at its own size,
--- Background the role's glow at alpha 0.6 behind it): the glow held out of sight, our painted
--- role icon over the atlas, ROLE_INSET of its size in from each edge (the atlas has a margin).
-local ROLE_INSET = 0.1
+-- A role button (LFGListingRoleButtonTemplate: NormalTexture the role atlas, Background the role's
+-- glow at alpha 0.6 behind it, `cover` the dimming of a role the class does not recommend: kept):
+-- the glow held out of sight, our painted icon (Media\GroupFinder, its own outline and margin)
+-- set on the NormalTexture whole, over the button. The game sets the atlas once (the XML) and
+-- never again, but a SetAtlas on it is answered anyway. A disabled button is desaturated.
+local ROLE_FILES = {TANK = "role_tank", HEALER = "role_healer", DAMAGER = "role_dps"}
+local NEW_PLAYERS_FILE = "new_players"
+
+local function PaintNormal(button)
+	local file = parts[button] and parts[button].file
+	local normal = button.GetNormalTexture and button:GetNormalTexture()
+	if not (file and IsFrame(normal)) then return end
+	normal:SetTexture(F.media .. "Media\\GroupFinder\\" .. file)
+	normal:SetTexCoord(0, 1, 0, 1)
+	normal:SetDesaturated(not button:IsEnabled())
+end
+
+-- Our file on a button's NormalTexture, kept; a group is ours to restyle once.
+local function SkinNormal(button, file)
+	if not file or not IsFrame(button) or parts[button] then return false end
+	local normal = button:GetNormalTexture()
+	if not IsFrame(normal) then return false end
+	parts[button] = {file = file}
+	-- the whole button (the atlas was sized by the game; our art fills the button)
+	normal:ClearAllPoints()
+	normal:SetAllPoints(button)
+	PaintNormal(button)
+	hooksecurefunc(normal, "SetAtlas", function() PaintNormal(button) end)
+	for _, method in ipairs({"SetNormalAtlas", "SetNormalTexture", "Enable", "Disable", "SetEnabled"}) do
+		if type(button[method]) == "function" then hooksecurefunc(button, method, PaintNormal) end
+	end
+	return true
+end
 
 local function DressRoleIcon(role)
 	local background = role.Background
@@ -275,15 +304,20 @@ local function DressRoleIcon(role)
 		parts[background] = true
 		Kit.Hold(background)
 	end
-	local normal = role:GetNormalTexture()
-	local ours = Kit.SwapIcon(normal)
-	if not ours then return end
-	local w, h = normal:GetSize()
-	if (w or 0) > 0 and (h or 0) > 0 then
-		ours:ClearAllPoints()
-		ours:SetPoint("TOPLEFT", normal, "TOPLEFT", w * ROLE_INSET, -h * ROLE_INSET)
-		ours:SetPoint("BOTTOMRIGHT", normal, "BOTTOMRIGHT", -w * ROLE_INSET, h * ROLE_INSET)
+	SkinNormal(role, ROLE_FILES[role.roleID])
+end
+
+-- The "new players" button: our flag on its NormalTexture, the small flag overlay (the one
+-- region of it showing the newcomer atlas, no parentKey) held out of sight.
+local function DressNewPlayers(button)
+	if not IsFrame(button) or parts[button] then return end
+	for _, region in ipairs({button:GetRegions()}) do
+		if region.GetAtlas and region:GetAtlas() == "newplayerchat-chaticon-newcomer" and not parts[region] then
+			parts[region] = true
+			Kit.Hold(region)
+		end
 	end
+	SkinNormal(button, NEW_PLAYERS_FILE)
 end
 
 local function DressListing(listing)
@@ -304,7 +338,10 @@ local function DressListing(listing)
 		end
 	end
 	local friendly = listing.NewPlayerFriendlyButton
-	if IsFrame(friendly) then F.Call(Kit.Check, friendly.CheckButton) end
+	if IsFrame(friendly) then
+		F.Call(Kit.Check, friendly.CheckButton)
+		F.Call(DressNewPlayers, friendly)
+	end
 	local group = listing.GroupRoleButtons
 	if IsFrame(group) then F.Call(DressPanelButton, group.RolePollButton) end
 	F.Call(DressPanelButton, listing.BackButton)

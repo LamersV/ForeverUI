@@ -417,11 +417,88 @@ local function DressHeader(header)
 	if Kit.Font(header.Text, "Heading", nil, true) then Kit.Shadowed(header.Text) end
 end
 
+-- Our painted spec icon (Media\Specs\<class>_<spec>, with its own badge and outline) on the
+-- header's Icon, whole. Chosen by the player's class and the header's icon file ID (the
+-- TalentTab icons: 132292 is warrior Arms and rogue Assassination, so the class is part of the
+-- key); an unknown ID falls back to the header's place among the headers (left to right = the
+-- trees' order 0, 1, 2); nothing known: the game's icon stays.
+local SPECS = {
+	WARRIOR = {"arms", "fury", "protection"},
+	PALADIN = {"holy", "protection", "retribution"},
+	HUNTER = {"beastmastery", "marksmanship", "survival"},
+	ROGUE = {"assassination", "combat", "subtlety"},
+	PRIEST = {"discipline", "holy", "shadow"},
+	SHAMAN = {"elemental", "enhancement", "restoration"},
+	MAGE = {"arcane", "fire", "frost"},
+	WARLOCK = {"affliction", "demonology", "destruction"},
+	DRUID = {"balance", "feral", "restoration"},
+}
+local SPEC_ICONS = { -- [class][icon file ID] = spec
+	WARRIOR = {[132292] = "arms", [132347] = "fury", [134952] = "protection"},
+	PALADIN = {[135920] = "holy", [135893] = "protection", [135873] = "retribution"},
+	HUNTER = {[132164] = "beastmastery", [132222] = "marksmanship", [132215] = "survival"},
+	ROGUE = {[132292] = "assassination", [132090] = "combat", [132320] = "subtlety"},
+	PRIEST = {[135987] = "discipline", [237542] = "holy", [136207] = "shadow"},
+	SHAMAN = {[136048] = "elemental", [136051] = "enhancement", [136052] = "restoration"},
+	MAGE = {[135932] = "arcane", [135810] = "fire", [135846] = "frost"},
+	WARLOCK = {[136145] = "affliction", [136172] = "demonology", [136186] = "destruction"},
+	DRUID = {[136096] = "balance", [132276] = "feral", [136041] = "restoration"},
+}
+
+local function HeaderPlace(header)
+	local list, left = talents and talents.treeHeaders, header:GetLeft()
+	if type(list) ~= "table" or type(left) ~= "number" or F.IsSecret(left) then return end
+	local place, count = 1, 0
+	for _, other in ipairs(list) do
+		if IsFrame(other) and other:IsShown() then
+			local x = other:GetLeft()
+			if type(x) == "number" and not F.IsSecret(x) then
+				count = count + 1
+				if x < left - 1 then place = place + 1 end
+			end
+		end
+	end
+	if count == 3 then return place end
+end
+
+local function SpecOf(header)
+	local _, class = UnitClass("player")
+	local specs = SPECS[class]
+	if not specs then return end
+	local info = header.displayInfo
+	local icon = type(info) == "table" and info.icon
+	local byIcon = type(icon) == "number" and not F.IsSecret(icon) and SPEC_ICONS[class][icon]
+	if byIcon then return byIcon end
+	local place = HeaderPlace(header)
+	return place and specs[place]
+end
+
+local function PaintHeaderIcon(header)
+	if not IsFrame(header) then return end
+	local icon = header.Icon
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
+	local spec = SpecOf(header)
+	local _, class = UnitClass("player")
+	if not (spec and class) then return end
+	icon:SetTexture(F.media .. "Media\\Specs\\" .. class:lower() .. "_" .. spec)
+	icon:SetTexCoord(0, 1, 0, 1)
+end
+
+local hooked = setmetatable({}, {__mode = "k"})
+
 local function DressHeaders()
 	local headers = talents.treeHeaders
 	if type(headers) ~= "table" then return end
 	for _, header in ipairs(headers) do
-		if IsFrame(header) and not parts[header] then F.Call(DressHeader, header) end
+		if IsFrame(header) then
+			if not parts[header] then F.Call(DressHeader, header) end
+			-- (Setup sets the game's icon again, on every refresh: ours after it)
+			if type(header.Setup) == "function" and not hooked[header] then
+				hooked[header] = true
+				hooksecurefunc(header, "Setup", function(self) F.Call(PaintHeaderIcon, self) end)
+			end
+			F.Call(PaintHeaderIcon, header)
+		end
 	end
 end
 

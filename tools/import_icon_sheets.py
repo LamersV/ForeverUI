@@ -127,6 +127,20 @@ DIALOGUE = folder("../Media/Dialogue", [
     "tag_new", "tag_elite", "tag_group", "tag_pvp", "tag_daily", "tag_weekly", "tag_legendary",
     "gossip_talk", "gossip_tabard", "book", "letter", "plaque"]) + [None] * 4
 
+# the group finder's roles and its "new players" button (temp/prompts/icons/60-groupfinder-icons.md)
+GROUPFINDER = folder("../Media/GroupFinder", ["role_tank", "role_healer", "role_dps", "new_players"])
+
+# the talent trees' spec icons, one class per row (temp/prompts/icons/59-spec-icons.md)
+SPECS_A = folder("../Media/Specs", ["warrior_arms", "warrior_fury", "warrior_protection",
+    "paladin_holy", "paladin_protection", "paladin_retribution",
+    "hunter_beastmastery", "hunter_marksmanship", "hunter_survival"])
+SPECS_B = folder("../Media/Specs", ["rogue_assassination", "rogue_combat", "rogue_subtlety",
+    "priest_discipline", "priest_holy", "priest_shadow",
+    "shaman_elemental", "shaman_enhancement", "shaman_restoration"])
+SPECS_C = folder("../Media/Specs", ["mage_arcane", "mage_fire", "mage_frost",
+    "warlock_affliction", "warlock_demonology", "warlock_destruction",
+    "druid_balance", "druid_feral", "druid_restoration"])
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
@@ -152,6 +166,10 @@ SHEETS = [
     ("novos/dialogue-icons-sheet.png", 4, 4, DIALOGUE),
     ("novos/quest-icons-sheet.png", 4, 4, QUESTS),
     ("novos/death-pins-sheet.png", 4, 4, DEATH),
+    ("novos/groupfinder-icons-sheet.png", 2, 2, GROUPFINDER),
+    ("novos/spec-icons-sheet-a.png", 3, 3, SPECS_A),
+    ("novos/spec-icons-sheet-b.png", 3, 3, SPECS_B),
+    ("novos/spec-icons-sheet-c.png", 3, 3, SPECS_C),
 ]
 
 
@@ -335,6 +353,9 @@ def main():
         cell_w, cell_h = width / cols, height / rows
         groups = {}
         for piece in pieces(width, height, rgba):
+            x0, y0, x1, y1 = piece[1]
+            if min(x1 - x0, y1 - y0) < 12 and len(piece[0]) < 600:
+                continue  # a thin sliver: a painted cast shadow or a stray edge, not art
             cx, cy = piece[2]
             cell = int(cy // cell_h) * cols + int(cx // cell_w)
             groups.setdefault(cell, []).append(piece)
