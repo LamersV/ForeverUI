@@ -14,20 +14,41 @@
 	What the buttons do is always the game's API (C_GossipInfo, AcceptQuest, CompleteQuest,
 	GetQuestReward...): no game frame is shown, moved or written to.
 
+	The look, top to bottom: a thin coloured stripe (the quest's kind), the title bar, the header
+	(the quest or the NPC), the page (the NPC's speech, sections, rows), the footer (a note at the
+	left, the buttons at the right with their key on them).
+
 	API for the page files (F.Dialogue, "D"):
 		D.On(event, fn)                fn(...) for one of the events below while the window is on
 		D.Open(kind, unit)             a new page ("gossip", "greeting", "detail", "progress",
-		                               "complete"): content cleared, keys cleared, the window shown
-		                               with unit's portrait and name ("npc" / "questnpc")
-		D.SetHeader(opts)              the page's header: opts.title (quest title), opts.icon (texture
-		                               / file, optional, else the NPC's portrait), opts.tags = list of
-		                               {icon = file or atlas, atlas = bool, text, color = token, tip}
-		D.Paragraph(text, font, color) a wrapped paragraph (font: "Dialogue" default, any T.font key)
-		D.Heading(text)                a section title (gold) with a line
+		                               "complete"): content, keys, stripe and note cleared, the window
+		                               shown with unit's face and name in the title bar
+		D.color, D.RGB(name, alpha)    the dialogue's colours (new, legendary, raid, dungeon, pvp,
+		                               elite, ready, available, progress, trivial, easy, normal, hard,
+		                               veryhard, speech); D.RGB reads them first, then T.color tokens
+		D.SetStripe(name)              the 3 px stripe at the top in D.RGB(name), fading right; nil hides
+		D.SetHeader(opts)              the page's header; nil hides it. Two forms:
+		                               quest: {title, icon, iconColor, iconAtlas, tags} - the icon in a
+		                                 square box tinted D.RGB(iconColor or "edge"), the title, the tags
+		                                 (chips) under it; the title bar shows the NPC's face and name
+		                               npc: {npc = true, title, subtitle, rep = {name, standing, value,
+		                                 min, max, color}} - the NPC's round portrait, name, <title> and
+		                                 a reputation bar; the title bar shows only L.DLG_TALK
+		D.NewChip(parent), D.PaintChip(chip, tag) -> width
+		                               a tag chip: tag = {text, color, icon, atlas, tip}
+		D.Paragraph(text, font, color, x)   a wrapped paragraph (font: "Dialogue" default, any T.font key)
+		D.Quote(text)                  the NPC's speech: indented, a gold bar at its left
+		D.Section(text)                a section title (small, upper case, gold) and a line to the right
+		D.Heading(text)                = D.Section
+		D.Bullet(text, color)          an objective line with a small gold diamond
 		D.Gap(px), D.Place(frame, height, x), D.Y(), D.Width()
 		D.Pool(key, create)            D.Get(key): a pooled frame (create(parent) once), shown, parented
 		                               to the content, points cleared; all released by D.Open
-		D.SetButtons(primary, secondary)   {text, onClick, enabled, lock = seconds, tip}; nil hides
+		D.SetButtons(primary, secondary)   {text, onClick, enabled, lock = seconds, tip, reason}; nil
+		                               hides. A disabled primary with a reason shows it as the note
+		                               (over the page's own, which comes back after) and as its tooltip
+		D.SetNote(text, color, icon, key)  the footer's note at the left: an optional key cap (key), an
+		                               optional icon, the text in D.RGB(color or "textMuted"); nil clears
 		D.SetChoices(list)             list[n] = fn: keys 1-9 run it
 		D.SetCycle(fn), D.SetBack(fn)  Tab runs fn; Escape runs back instead of closing
 		D.Finish()                     after the page is built: sizes the window, fades the content in
@@ -61,6 +82,12 @@ F.AddStrings({
 	DLG_KEY_TAB = "Tab",
 	DLG_KEY_CHOICE = "1-9",
 	DLG_KEY_CHOOSE = "choose",
+	DLG_TALK = "Talk",
+	DLG_SEC_QUESTS = "Quests",
+	DLG_SEC_TALK = "Talk",
+	DLG_STATE_READY = "Ready",
+	DLG_STATE_AVAILABLE = "Available",
+	DLG_STATE_PROGRESS = "In progress",
 }, {
 	OPT_SKIN_DIALOGUE = "Janela de conversa e missões",
 	OPT_SKIN_DIALOGUE_TIP = "Nossa janela no lugar das janelas de missão e de conversa do jogo: opções numeradas, etiquetas da missão (nova, masmorra, raide, elite, grupo...), recompensas com a melhor escolha marcada e o teclado (Espaço, 1-9, Tab, Esc). Fica desligada enquanto o DialogueUI estiver ativo.",
@@ -76,48 +103,112 @@ F.AddStrings({
 	DLG_KEY_TAB = "Tab",
 	DLG_KEY_CHOICE = "1-9",
 	DLG_KEY_CHOOSE = "escolher",
+	DLG_TALK = "Conversa",
+	DLG_SEC_QUESTS = "Missões",
+	DLG_SEC_TALK = "Conversa",
+	DLG_STATE_READY = "Pronta",
+	DLG_STATE_AVAILABLE = "Disponível",
+	DLG_STATE_PROGRESS = "Em andamento",
 })
 
 local D = {handlers = {}, pools = {}, activeHooks = {}}
 F.Dialogue = D
 D.media = F.media .. "Media\\Dialogue\\"
 
-local WIDTH = 460
+local WIDTH = 480
 local PAD = T.space.md
 local BAR = 16 -- room for the scroll bar on the right of the text
-local HEADER_ICON = 40
+local ICON_BOX = 46 -- the quest header's icon box
+local PORTRAIT = 60 -- the NPC header's portrait (its ring reaches 4 px further)
 local FOOTER_H = T.size.control
 local MIN_BODY, MAX_BODY = 90, 430
 local GAP = T.space.sm
+local INDENT = 14 -- the speech and the objectives, right of their bar / diamond
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local LOCK_ICON = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK"
+local QUEST_ICON = F.media .. "Map\\Media\\Pins\\quest_available"
 
--- reading fonts: a little larger than the window's body text
+-- reading fonts: a little larger than the window's body text; the section titles; the key caps
 do
 	local base = (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
-	for key, spec in pairs({Dialogue = {13, "text"}, DialogueTitle = {16, "title"}}) do
+	local numbers = "Fonts\\ARIALN.TTF"
+	local specs = {
+		Dialogue = {base, 13, "text", 3},
+		DialogueTitle = {base, 16, "title", 3},
+		DialogueSection = {base, 11, "rim", 0},
+		DialogueKey = {numbers, 10, "textMuted", 0},
+	}
+	for key, spec in pairs(specs) do
 		local font = CreateFont("ForeverUIFont" .. key)
-		font:SetFont(base, spec[1], "")
-		font:SetTextColor(T.RGBA(spec[2]))
+		font:SetFont(spec[1], spec[2], "")
+		font:SetTextColor(T.RGBA(spec[3], 1))
 		font:SetShadowColor(0, 0, 0, 0.9)
 		font:SetShadowOffset(1, -1)
 		font:SetJustifyH("LEFT")
-		font:SetSpacing(3)
+		font:SetSpacing(spec[4])
 		T.font[key] = font
 	end
 end
+
+-- the rows of the pages: a card that lights up under the mouse (muted: an option already chosen)
+Skin.styles.dialogueCard = {
+	normal = {"surface", "edge"}, hover = {"hover", "edgeHover"}, pressed = {"pressed", "edgeHover"},
+}
+Skin.styles.dialogueCardMuted = {
+	normal = {"control", "line"}, hover = {"hover", "edgeHover"}, pressed = {"pressed", "edgeHover"},
+}
 
 function D.db()
 	return F.Skins:DB()
 end
 
 
+--[[ Colours ]]--
+
+D.color = {
+	new = T.color.accent,
+	legendary = {1, 0.5, 0, 1},
+	raid = {0.663, 0.482, 1, 1},
+	dungeon = {0.298, 0.553, 1, 1},
+	pvp = T.color.danger,
+	elite = T.color.gold,
+	ready = T.color.success,
+	available = T.color.gold,
+	progress = T.color.textMuted,
+	-- the quest's difficulty (its level against the player's)
+	trivial = {0.60, 0.61, 0.64, 1},
+	easy = {0.30, 0.78, 0.39, 1},
+	normal = {1, 0.882, 0.302, 1},
+	hard = {1, 0.502, 0.251, 1},
+	veryhard = {1, 0.42, 0.42, 1},
+	speech = {0.902, 0.871, 0.804, 1}, -- the NPC's words: warm parchment
+}
+
+-- r, g, b, a of a dialogue colour or of a theme token (alpha replaced when given)
+function D.RGB(name, alpha)
+	local c = (type(name) == "table" and name) or D.color[name] or T.color[name] or T.color.text
+	return c[1], c[2], c[3], alpha or c[4] or 1
+end
+
+-- "Missões" -> "MISSÕES": string.upper leaves the accented letters (UTF-8, two bytes) alone
+local function Upper(text)
+	return (text:upper():gsub("\195([\160-\190])", function(low)
+		local b = low:byte()
+		if b == 183 then return nil end -- (the division sign has no capital)
+		return "\195" .. string.char(b - 32)
+	end))
+end
+
+
 --[[ Window ]]--
 
-local window, header, body, area, content, footer
-local primaryButton, secondaryButton, hint
+local window, header, body, area, content, footer, stripe
+local primaryButton, secondaryButton, noteCap, noteIcon, noteText
 local y = 0
-local texts = {} -- pooled font strings: {free = {}, used = {}}
-local keys = {}  -- choices, cycle, back, primary, secondary
+local texts = {}   -- pooled font strings: {free = {}, used = {}}
+local regions = {} -- pooled textures and lines of the page: [kind] = {free = {}, used = {}}
+local keys = {}    -- choices, cycle, back, primary, secondary
+local pageNote     -- {text, color, icon, key} set by the page (wins over a button's reason)
 local serial = 0
 local quietHide -- a hide asked by the game (its interaction is already over)
 
@@ -129,7 +220,62 @@ local function Portrait(texture, unit)
 	end
 end
 
-local function Chip(parent)
+-- a small dark box with a key's name ("Space", "Esc", "Tab")
+local CAP_LOOK = {
+	normal = {"control", 1, "text", 0.18, "textMuted"},
+	primary = {"primaryPressed", 1, "gold", 0.35, "gold"},
+	disabled = {"control", 0.6, "text", 0.08, "textDisabled"},
+}
+
+local function KeyCap(parent)
+	local cap = CreateFrame("Frame", nil, parent)
+	cap:SetHeight(16)
+	Skin.Box(cap, "card")
+	cap.text = cap:CreateFontString(nil, "OVERLAY")
+	cap.text:SetFontObject(T.font.DialogueKey)
+	cap.text:SetPoint("CENTER", 0, 0)
+	return cap
+end
+
+local function PaintCap(cap, text, look)
+	if text then
+		cap.text:SetText(text)
+		cap:SetWidth(math.max(16, math.ceil(cap.text:GetUnboundedStringWidth()) + 10))
+	end
+	local spec = CAP_LOOK[look] or CAP_LOOK.normal
+	cap.fuiFill:SetVertexColor(T.RGBA(spec[1], spec[2]))
+	cap.fuiRim:SetVertexColor(T.RGBA(spec[3], spec[4]))
+	cap.text:SetTextColor(T.RGBA(spec[5]))
+end
+
+-- a footer button with its key cap at the left of the label
+local function KeyButtonOnState(self, state)
+	local disabled = state == "disabled"
+	self.fuiLabel:SetTextColor(T.RGBA(disabled and "textDisabled" or (self.fuiLabelColor or "text")))
+	self.fuiLabel:ClearAllPoints()
+	self.fuiLabel:SetPoint("LEFT", self.cap, "RIGHT", 6, state == "pressed" and -1 or 0) -- (pressed: sinks)
+	PaintCap(self.cap, nil, disabled and "disabled" or (self.fuiPrimary and "primary" or "normal"))
+end
+
+local function KeyButtonSetText(self, text)
+	self.fuiLabel:SetText(text or "")
+	local label = math.ceil(self.fuiLabel:GetUnboundedStringWidth())
+	self:SetWidth(math.max(80, 10 + self.cap:GetWidth() + 6 + label + 14))
+end
+
+local function KeyButton(parent, style, key, onClick)
+	local button = UI.Button(parent, {style = style, onClick = onClick})
+	button.cap = KeyCap(button)
+	button.cap:SetPoint("LEFT", 10, 0)
+	PaintCap(button.cap, key, style == "primary" and "primary" or "normal")
+	button.fuiOnState = KeyButtonOnState
+	button.SetText = KeyButtonSetText
+	button.SetLabel = KeyButtonSetText
+	UI.Refresh(button)
+	return button
+end
+
+local function NewChip(parent)
 	local chip = CreateFrame("Frame", nil, parent)
 	chip:SetHeight(18)
 	Skin.Box(chip, "card")
@@ -145,53 +291,123 @@ local function Chip(parent)
 	chip:SetScript("OnLeave", UI.HideTooltip)
 	return chip
 end
+D.NewChip = NewChip
+
+-- paints a chip for tag {text, color, icon, atlas, tip}; returns its width (set on it)
+function D.PaintChip(chip, tag)
+	local icon = tag.icon
+	if icon then
+		if tag.atlas then chip.icon:SetAtlas(icon) else chip.icon:SetTexture(icon) end
+	end
+	chip.icon:SetShown(icon ~= nil)
+	chip.text:ClearAllPoints()
+	if icon then
+		chip.text:SetPoint("LEFT", chip.icon, "RIGHT", 3, 0)
+	else
+		chip.text:SetPoint("LEFT", chip, "LEFT", 8, 0)
+	end
+	chip.text:SetText(tag.text or "")
+	chip.text:SetTextColor(D.RGB(tag.color or "text"))
+	local r, g, b = D.RGB(tag.color or "edge")
+	if tag.color then
+		chip.fuiFill:SetVertexColor(r, g, b, 0.12)
+		chip.fuiRim:SetVertexColor(r, g, b, 0.45)
+	else
+		chip.fuiFill:SetVertexColor(r, g, b, 0.05)
+		chip.fuiRim:SetVertexColor(r, g, b, 0.16)
+	end
+	chip.tip = tag.tip
+	local w = math.ceil(chip.text:GetUnboundedStringWidth()) + (icon and 27 or 16)
+	chip:SetWidth(w)
+	return w
+end
 
 local function BuildHeader(parent)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetPoint("TOPLEFT")
 	frame:SetPoint("TOPRIGHT")
-	frame:SetHeight(HEADER_ICON)
+	frame:SetHeight(ICON_BOX)
 
-	local icon = frame:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(HEADER_ICON - 6, HEADER_ICON - 6)
-	icon:SetPoint("TOPLEFT", 3, -3)
+	-- quest: the icon in a square box
+	local box = CreateFrame("Frame", nil, frame)
+	box:SetSize(ICON_BOX, ICON_BOX)
+	box:SetPoint("TOPLEFT")
+	Skin.Box(box, "card")
+	box.icon = box:CreateTexture(nil, "ARTWORK")
+	box.icon:SetPoint("CENTER")
+	frame.box = box
+
+	-- npc: the round portrait in a gold ring
+	local portrait = frame:CreateTexture(nil, "ARTWORK")
+	portrait:SetSize(PORTRAIT, PORTRAIT)
+	portrait:SetPoint("TOPLEFT", 4, -4)
 	local mask = frame:CreateMaskTexture()
 	mask:SetTexture(PORTRAIT_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	mask:SetAllPoints(icon)
-	icon:AddMaskTexture(mask)
+	mask:SetAllPoints(portrait)
+	portrait:AddMaskTexture(mask)
 	local ring = frame:CreateTexture(nil, "OVERLAY")
 	ring:SetTexture(T.Texture("ring"))
-	ring:SetPoint("TOPLEFT", icon, "TOPLEFT", -4, 4)
-	ring:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 4, -4)
-	ring:SetVertexColor(T.RGBA("rim"))
-	frame.icon, frame.mask, frame.ring = icon, mask, ring
+	ring:SetPoint("TOPLEFT", portrait, "TOPLEFT", -4, 4)
+	ring:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 4, -4)
+	ring:SetVertexColor(T.RGBA("rim", 1))
+	frame.portrait, frame.ring = portrait, ring
 
 	local title = T.Text(frame, "DialogueTitle")
 	title:SetWordWrap(true)
 	title:SetMaxLines(2)
-	title:SetPoint("TOPLEFT", icon, "TOPRIGHT", T.space.md, 1)
-	title:SetWidth(WIDTH - PAD * 2 - HEADER_ICON - T.space.md - 4) -- (set: its height is read at once)
 	frame.title = title
+	frame.subtitle = T.Text(frame, "Small")
+
+	-- npc: the reputation with the NPC's faction
+	local rep = CreateFrame("Frame", nil, frame)
+	rep:SetHeight(14)
+	rep.name = T.Text(rep, "Small")
+	rep.name:SetPoint("LEFT")
+	local bar = CreateFrame("Frame", nil, rep)
+	bar:SetSize(120, 7)
+	bar:SetPoint("LEFT", rep.name, "RIGHT", 8, 0)
+	local edge = bar:CreateTexture(nil, "BACKGROUND")
+	edge:SetAllPoints()
+	edge:SetColorTexture(T.RGBA("edge"))
+	local track = bar:CreateTexture(nil, "BORDER")
+	track:SetPoint("TOPLEFT", 1, -1)
+	track:SetPoint("BOTTOMRIGHT", -1, 1)
+	track:SetColorTexture(T.RGBA("track"))
+	bar.fill = bar:CreateTexture(nil, "ARTWORK")
+	bar.fill:SetPoint("TOPLEFT", 1, -1)
+	bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
+	rep.bar = bar
+	rep.standing = T.Text(rep, "Number")
+	rep.standing:SetPoint("LEFT", bar, "RIGHT", 8, 0)
+	rep.value = T.Text(rep, "Number")
+	rep.value:SetPoint("LEFT", rep.standing, "RIGHT", 8, 0)
+	rep.value:SetTextColor(T.RGBA("textMuted"))
+	frame.rep = rep
 
 	frame.chips = {}
-	local line = Skin.Line(frame, "rimSoft")
+	local line = Skin.Line(frame, "line")
 	line:SetPoint("BOTTOMLEFT", 0, -GAP / 2)
 	line:SetPoint("BOTTOMRIGHT", 0, -GAP / 2)
 	frame:Hide()
 	return frame
 end
 
-local function LayoutKeysHint()
-	local parts = {}
-	local function add(key, what)
-		parts[#parts + 1] = T.Paint("text", key) .. " " .. what
+-- the title bar: the NPC's face and name (a quest page) or only "Talk" (the NPC is in the header)
+local function TitleMode(npc)
+	local title = window.fuiTitle
+	title:ClearAllPoints()
+	if npc then
+		window.face:Hide()
+		title:SetPoint("LEFT", T.space.md, 0)
+		title:SetTextColor(T.RGBA("textMuted"))
+		title:SetText(L.DLG_TALK)
+	else
+		window.face:Show()
+		title:SetPoint("LEFT", window.face, "RIGHT", T.space.sm, 0)
+		title:SetTextColor(T.RGBA("title"))
+		title:SetText(D.npcName or "")
 	end
-	if keys.primary and keys.primary.text then add(L.DLG_KEY_SPACE, keys.primary.text) end
-	if keys.choices and #keys.choices > 0 then add(L.DLG_KEY_CHOICE, L.DLG_KEY_CHOOSE) end
-	if keys.back or keys.secondary then
-		add(L.DLG_KEY_ESC, (keys.secondary and keys.secondary.text) or CLOSE)
-	end
-	hint:SetText(table.concat(parts, "   "))
+	title:SetPoint("RIGHT", -40, 0)
 end
 
 local function Build()
@@ -201,6 +417,14 @@ local function Build()
 		onClose = function() D.OnHidden() end})
 	D.window = window
 
+	-- the quest's kind: a thin stripe along the top, inside the rim
+	stripe = window:CreateTexture(nil, "BORDER", nil, 0)
+	stripe:SetColorTexture(1, 1, 1, 1)
+	stripe:SetPoint("TOPLEFT", 2, -1)
+	stripe:SetPoint("TOPRIGHT", -2, -1)
+	stripe:SetHeight(3)
+	stripe:Hide()
+
 	-- the NPC's portrait before its name in the title bar
 	local face = window.titleBar:CreateTexture(nil, "ARTWORK")
 	face:SetSize(20, 20)
@@ -209,8 +433,8 @@ local function Build()
 	mask:SetTexture(PORTRAIT_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	mask:SetAllPoints(face)
 	face:AddMaskTexture(mask)
-	window.fuiTitle:SetPoint("LEFT", face, "RIGHT", T.space.sm, 0)
 	window.face = face
+	TitleMode(false)
 
 	local root = window.content
 	header = BuildHeader(root)
@@ -219,13 +443,17 @@ local function Build()
 	footer:SetPoint("BOTTOMLEFT")
 	footer:SetPoint("BOTTOMRIGHT")
 	footer:SetHeight(FOOTER_H)
-	primaryButton = UI.Button(footer, {style = "primary", width = 120, onClick = function() D.Primary() end})
+	primaryButton = KeyButton(footer, "primary", L.DLG_KEY_SPACE, function() D.Primary() end)
 	primaryButton:SetPoint("RIGHT")
-	secondaryButton = UI.Button(footer, {width = 100, onClick = function() D.Secondary() end})
+	secondaryButton = KeyButton(footer, "button", L.DLG_KEY_ESC, function() D.Secondary() end)
 	secondaryButton:SetPoint("RIGHT", primaryButton, "LEFT", -T.space.sm, 0)
-	hint = T.Text(footer, "Small")
-	hint:SetPoint("LEFT", 2, 0)
-	hint:SetPoint("RIGHT", secondaryButton, "LEFT", -T.space.sm, 0)
+	noteCap = KeyCap(footer)
+	noteIcon = footer:CreateTexture(nil, "ARTWORK")
+	noteIcon:SetSize(13, 13)
+	noteText = T.Text(footer, "Small")
+	noteText:SetJustifyH("LEFT")
+	noteCap:Hide()
+	noteIcon:Hide()
 	local line = Skin.Line(footer, "line")
 	line:SetPoint("TOPLEFT", 0, GAP)
 	line:SetPoint("TOPRIGHT", 0, GAP)
@@ -279,13 +507,27 @@ local function Text()
 	return fs
 end
 
+-- a pooled texture / line of the page (make() once), shown, points cleared; released by D.Open
+local function Region(kind, make)
+	local pool = regions[kind]
+	if not pool then
+		pool = {free = {}, used = {}}
+		regions[kind] = pool
+	end
+	local region = tremove(pool.free) or make()
+	pool.used[#pool.used + 1] = region
+	region:ClearAllPoints()
+	region:Show()
+	return region
+end
+
 function D.Paragraph(text, font, color, x)
 	if not text or text == "" then return end
 	local fs = Text()
 	local object = T.font[font or "Dialogue"]
 	fs:SetFontObject(object)
 	-- (a pooled string keeps the colour its last use set: always set one)
-	if color then fs:SetTextColor(T.RGBA(color)) else fs:SetTextColor(object:GetTextColor()) end
+	if color then fs:SetTextColor(D.RGB(color)) else fs:SetTextColor(object:GetTextColor()) end
 	fs:SetWidth(D.Width() - (x or 0))
 	fs:SetText(text)
 	fs:SetPoint("TOPLEFT", content, "TOPLEFT", x or 0, -y)
@@ -293,9 +535,86 @@ function D.Paragraph(text, font, color, x)
 	return fs
 end
 
-function D.Heading(text)
-	D.Gap(T.space.xs)
-	local fs = D.Paragraph(text, "Heading")
+local function QuoteBar()
+	local bar = content:CreateTexture(nil, "ARTWORK")
+	bar:SetWidth(2)
+	bar:SetColorTexture(D.RGB("rim", 0.6))
+	return bar
+end
+
+-- the NPC's words: warm text, indented, a gold bar along its left
+function D.Quote(text)
+	if not text or text == "" then return end
+	local top = y
+	local fs = D.Paragraph(text, "Dialogue", "speech", INDENT)
+	local bar = Region("quoteBar", QuoteBar)
+	bar:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
+	bar:SetHeight(math.max(1, math.ceil(fs:GetStringHeight())))
+	return fs
+end
+
+local function SectionLine()
+	return Skin.Line(content, "rimSoft")
+end
+
+-- a section: small gold upper-case title, a thin line to the right edge
+function D.Section(text)
+	if not text or text == "" then return end
+	if y > 0 then D.Gap(GAP) end
+	local fs = Text()
+	fs:SetFontObject(T.font.DialogueSection)
+	fs:SetTextColor(T.RGBA("rim", 1))
+	fs:SetWidth(D.Width())
+	fs:SetText(Upper(text))
+	local w = math.min(D.Width() - 20, math.ceil(fs:GetUnboundedStringWidth()) + 2)
+	fs:SetWidth(w)
+	fs:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+	local line = Region("sectionLine", SectionLine)
+	line:SetPoint("LEFT", fs, "RIGHT", 8, 0)
+	line:SetWidth(math.max(1, D.Width() - w - 8))
+	y = y + math.ceil(fs:GetStringHeight()) + 6
+	return fs
+end
+D.Heading = D.Section
+
+-- a 45-degree square: a Line as long as it is thick (a texture cannot turn its own quad)
+local DIAMOND = 6
+local function Diamond()
+	local mark
+	if content.CreateLine then
+		mark = content:CreateLine(nil, "OVERLAY")
+		mark:SetThickness(DIAMOND)
+	else
+		mark = content:CreateTexture(nil, "OVERLAY")
+		mark:SetSize(5, 5)
+	end
+	mark:SetColorTexture(T.RGBA("rim", 1))
+	mark.isLine = content.CreateLine ~= nil
+	return mark
+end
+
+-- an objective: a small gold diamond, the text indented after it
+function D.Bullet(text, color)
+	if not text or text == "" then return end
+	local fs = Text()
+	local object = T.font.Dialogue
+	fs:SetFontObject(object)
+	if color then fs:SetTextColor(D.RGB(color)) else fs:SetTextColor(object:GetTextColor()) end
+	fs:SetWidth(D.Width() - INDENT)
+	fs:SetText(text)
+	fs:SetPoint("TOPLEFT", content, "TOPLEFT", INDENT, -y)
+
+	local _, size = object:GetFont()
+	local cx, cy = 4, y + math.floor((size or 13) / 2 + 1) -- (the middle of the first line)
+	local mark = Region("diamond", Diamond)
+	if mark.isLine then
+		local a = DIAMOND / (2 * math.sqrt(2))
+		mark:SetStartPoint("TOPLEFT", content, cx - a, -cy - a)
+		mark:SetEndPoint("TOPLEFT", content, cx + a, -cy + a)
+	else
+		mark:SetPoint("CENTER", content, "TOPLEFT", cx, -cy)
+	end
+	y = y + math.ceil(fs:GetStringHeight()) + T.space.xs + 2
 	return fs
 end
 
@@ -330,6 +649,14 @@ local function Release()
 			pool.used[i] = nil
 		end
 	end
+	for _, pool in pairs(regions) do
+		for i = #pool.used, 1, -1 do
+			local region = pool.used[i]
+			region:Hide()
+			pool.free[#pool.free + 1] = region
+			pool.used[i] = nil
+		end
+	end
 	for i = #(texts.used or {}), 1, -1 do
 		local fs = texts.used[i]
 		fs:Hide()
@@ -341,9 +668,151 @@ local function Release()
 end
 
 
---[[ Header ]]--
+--[[ Stripe and header ]]--
+
+function D.SetStripe(name)
+	if not stripe then return end
+	if not name then
+		stripe:Hide()
+		return
+	end
+	local r, g, b = D.RGB(name)
+	stripe:SetGradient("HORIZONTAL", CreateColor(r, g, b, 1), CreateColor(r, g, b, 0.25))
+	stripe:Show()
+end
+
+-- a game icon (a file id or Interface\Icons\...) loses its built-in border; our painted ones do not
+local function IsGameIcon(icon)
+	return type(icon) == "number" or (type(icon) == "string" and icon:lower():find("^interface[\\/]icons[\\/]") ~= nil)
+end
+
+local function QuestHeader(opts)
+	local room = D.Width() + BAR
+	local box, icon = header.box, header.box.icon
+	box:Show()
+	header.portrait:Hide()
+	header.ring:Hide()
+	header.subtitle:Hide()
+	header.rep:Hide()
+
+	local source = opts.icon or QUEST_ICON
+	if opts.iconAtlas then icon:SetAtlas(source) else icon:SetTexture(source) end
+	if IsGameIcon(source) then
+		icon:SetSize(ICON_BOX - 8, ICON_BOX - 8)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	else
+		icon:SetSize(30, 30)
+		icon:SetTexCoord(0, 1, 0, 1)
+	end
+	if opts.iconColor then
+		local r, g, b = D.RGB(opts.iconColor)
+		box.fuiFill:SetVertexColor(r, g, b, 0.14)
+		box.fuiRim:SetVertexColor(r, g, b, 0.7)
+	else
+		box.fuiFill:SetVertexColor(T.RGBA("surface"))
+		box.fuiRim:SetVertexColor(T.RGBA("edge"))
+	end
+
+	local left = ICON_BOX + T.space.md
+	local title = header.title
+	title:SetWidth(room - left)
+	title:SetTextColor(T.RGBA("title"))
+	title:SetText(opts.title or "")
+	local titleH = math.ceil(title:GetStringHeight())
+
+	-- tags under the title, left to right, wrapped to a second row when needed
+	for _, chip in ipairs(header.chips) do chip:Hide() end
+	local x, row = 0, 0
+	local spots = {}
+	for i, tag in ipairs(opts.tags or {}) do
+		local chip = header.chips[i] or NewChip(header)
+		header.chips[i] = chip
+		local w = D.PaintChip(chip, tag)
+		if x > 0 and x + w > room - left then x, row = 0, row + 1 end
+		spots[i] = {x, row}
+		x = x + w + 4
+	end
+	local tagsH = #spots > 0 and (6 + (row + 1) * 22) or 0
+	local stackH = titleH + tagsH
+	local top = math.max(0, math.floor((ICON_BOX - stackH) / 2)) -- (short: centred on the icon)
+	title:ClearAllPoints()
+	title:SetPoint("TOPLEFT", header, "TOPLEFT", left, -top)
+	for i, spot in ipairs(spots) do
+		local chip = header.chips[i]
+		chip:ClearAllPoints()
+		chip:SetPoint("TOPLEFT", header, "TOPLEFT", left + spot[1], -(top + titleH + 6 + spot[2] * 22))
+		chip:Show()
+	end
+	header:SetHeight(math.max(ICON_BOX, stackH + 2))
+end
+
+local function NpcHeader(opts)
+	local room = D.Width() + BAR
+	local size = PORTRAIT + 8
+	header.box:Hide()
+	for _, chip in ipairs(header.chips) do chip:Hide() end
+	Portrait(header.portrait, D.unit)
+	header.portrait:Show()
+	header.ring:Show()
+
+	local left = size + T.space.md
+	local title = header.title
+	title:SetWidth(room - left)
+	title:SetTextColor(T.RGBA("title"))
+	title:SetText(opts.title or D.npcName or "")
+	local stackH = math.ceil(title:GetStringHeight())
+
+	local subtitle = header.subtitle
+	subtitle:SetShown(opts.subtitle ~= nil)
+	local subTop
+	if opts.subtitle then
+		subtitle:SetWidth(room - left)
+		subtitle:SetText(opts.subtitle)
+		subTop = stackH + 3
+		stackH = subTop + math.ceil(subtitle:GetStringHeight())
+	end
+
+	local rep, info = header.rep, opts.rep
+	rep:SetShown(info ~= nil)
+	local repTop
+	if info then
+		rep.name:SetText(info.name or "")
+		local min, max, value = info.min or 0, info.max or 0, info.value or 0
+		local span = max - min
+		local share = span > 0 and math.min(1, math.max(0, (value - min) / span)) or 1
+		local bar = rep.bar
+		local inner = bar:GetWidth() - 2
+		bar.fill:SetWidth(math.max(1, inner * share))
+		bar.fill:SetShown(share > 0)
+		bar.fill:SetColorTexture(D.RGB(info.color or "success"))
+		rep.standing:SetText(info.standing or "")
+		rep.standing:SetTextColor(D.RGB(info.color or "success"))
+		if span > 0 then
+			rep.value:SetText(BreakUpLargeNumbers(value - min) .. " / " .. BreakUpLargeNumbers(span))
+		else
+			rep.value:SetText("")
+		end
+		rep:SetWidth(room - left)
+		repTop = stackH + 6
+		stackH = repTop + 14
+	end
+
+	local top = math.max(0, math.floor((size - stackH) / 2))
+	title:ClearAllPoints()
+	title:SetPoint("TOPLEFT", header, "TOPLEFT", left, -top)
+	if subTop then
+		subtitle:ClearAllPoints()
+		subtitle:SetPoint("TOPLEFT", header, "TOPLEFT", left, -(top + subTop))
+	end
+	if repTop then
+		rep:ClearAllPoints()
+		rep:SetPoint("TOPLEFT", header, "TOPLEFT", left, -(top + repTop))
+	end
+	header:SetHeight(math.max(size, stackH + 2))
+end
 
 function D.SetHeader(opts)
+	TitleMode(opts ~= nil and opts.npc)
 	if not opts then
 		header:Hide()
 		body:SetPoint("TOPLEFT", window.content, "TOPLEFT")
@@ -351,53 +820,61 @@ function D.SetHeader(opts)
 		return
 	end
 	header:Show()
-	local icon = header.icon
-	if opts.icon then
-		if icon:GetNumMaskTextures() > 0 then icon:RemoveMaskTexture(header.mask) end
-		icon:SetTexture(opts.icon)
-		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	else
-		icon:SetTexCoord(0, 1, 0, 1)
-		if icon:GetNumMaskTextures() == 0 then icon:AddMaskTexture(header.mask) end -- (not twice)
-		Portrait(icon, D.unit)
-	end
-	header.title:SetText(opts.title or "")
-
-	-- tags under the title, left to right, wrapped to a second row when needed
-	for _, chip in ipairs(header.chips) do chip:Hide() end
-	local x, row = 0, 0
-	local left = HEADER_ICON + T.space.md
-	local room = D.Width() + BAR - left
-	local titleH = math.ceil(header.title:GetStringHeight())
-	for i, tag in ipairs(opts.tags or {}) do
-		local chip = header.chips[i] or Chip(header)
-		header.chips[i] = chip
-		if tag.atlas then chip.icon:SetAtlas(tag.icon) else chip.icon:SetTexture(tag.icon) end
-		chip.icon:SetShown(tag.icon ~= nil)
-		chip.text:ClearAllPoints()
-		chip.text:SetPoint("LEFT", tag.icon and chip.icon or chip, tag.icon and "RIGHT" or "LEFT", tag.icon and 3 or 6, 0)
-		chip.text:SetText(tag.text or "")
-		chip.text:SetTextColor(T.RGBA(tag.color or "text"))
-		local c = T.color[tag.color or "edge"]
-		chip.fuiFill:SetVertexColor(c[1], c[2], c[3], 0.14)
-		chip.fuiRim:SetVertexColor(c[1], c[2], c[3], 0.55)
-		chip.tip = tag.tip
-		local w = math.ceil(chip.text:GetUnboundedStringWidth()) + (tag.icon and 27 or 12)
-		chip:SetWidth(w)
-		if x > 0 and x + w > room then x, row = 0, row + 1 end
-		chip:ClearAllPoints()
-		chip:SetPoint("TOPLEFT", header, "TOPLEFT", left + x, -(titleH + 6 + row * 22))
-		chip:Show()
-		x = x + w + 4
-	end
-	local tagsH = (opts.tags and #opts.tags > 0) and (6 + (row + 1) * 22) or 0
-	header:SetHeight(math.max(HEADER_ICON, titleH + tagsH + 2))
+	if opts.npc then NpcHeader(opts) else QuestHeader(opts) end
 	body:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -GAP * 1.5)
 	body:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -GAP * 1.5)
 end
 
 
---[[ Buttons and keys ]]--
+--[[ Footer: note, buttons and keys ]]--
+
+local shownNote -- the note on screen: a key of its parts (nothing redone when unchanged)
+
+local function ShowNote(note, rightOf)
+	local mark = note and table.concat({tostring(note[1]), tostring(note[2]), tostring(note[3]),
+		tostring(note[4]), tostring(rightOf)}, "\1")
+	if mark == shownNote then return end
+	shownNote = mark
+	noteText:ClearAllPoints()
+	noteCap:ClearAllPoints()
+	noteIcon:ClearAllPoints()
+	if not note then
+		noteCap:Hide()
+		noteIcon:Hide()
+		noteText:SetText("")
+		return
+	end
+	local text, color, icon, key, lock = note[1], note[2], note[3], note[4], note[5]
+	local anchor, point, x = footer, "LEFT", 2
+	noteCap:SetShown(key ~= nil)
+	if key then
+		PaintCap(noteCap, key, "normal")
+		noteCap:SetPoint("LEFT", footer, "LEFT", 2, 0)
+		anchor, point, x = noteCap, "RIGHT", 6
+	end
+	noteIcon:SetShown(icon ~= nil)
+	if icon then
+		noteIcon:SetTexture(icon)
+		noteIcon:SetDesaturated(lock and true or false)
+		if lock then noteIcon:SetVertexColor(D.RGB(color or "textMuted")) else noteIcon:SetVertexColor(1, 1, 1, 1) end
+		noteIcon:SetPoint("LEFT", anchor, point, x, 0)
+		anchor, point, x = noteIcon, "RIGHT", 5
+	end
+	noteText:SetPoint("LEFT", anchor, point, x, 0)
+	noteText:SetPoint("RIGHT", rightOf or footer, rightOf and "LEFT" or "RIGHT", -T.space.sm, 0)
+	noteText:SetTextColor(D.RGB(color or "textMuted"))
+	noteText:SetText(text)
+end
+
+-- the reason the primary button is off, else the page's note (kept: back when the reason goes)
+local function RefreshNote(rightOf)
+	local note = pageNote
+	local spec = keys.primary
+	if spec and spec.enabled == false and spec.reason then
+		note = {spec.reason, "warning", LOCK_ICON, nil, true}
+	end
+	ShowNote(note, rightOf)
+end
 
 local function Paint(button, spec)
 	if not spec then button:Hide(); return end
@@ -411,13 +888,23 @@ local function Paint(button, spec)
 		button:SetEnabled(spec.enabled ~= false)
 	end
 	button.fuiTooltip = nil -- (AttachTooltip(nil) keeps the last page's tip)
-	UI.AttachTooltip(button, spec.tip)
+	local tip = spec.tip
+	if not tip and spec.enabled == false then tip = spec.reason end
+	UI.AttachTooltip(button, tip)
 end
 
 local ticker
 local function Repaint()
 	Paint(primaryButton, keys.primary)
 	Paint(secondaryButton, keys.secondary)
+	-- right-aligned: the secondary takes the primary's place when there is none
+	secondaryButton:ClearAllPoints()
+	if keys.primary then
+		secondaryButton:SetPoint("RIGHT", primaryButton, "LEFT", -T.space.sm, 0)
+	else
+		secondaryButton:SetPoint("RIGHT")
+	end
+	RefreshNote((keys.secondary and secondaryButton) or (keys.primary and primaryButton) or nil)
 	local locked = keys.primary and keys.primary.lockUntil and keys.primary.lockUntil > GetTime()
 	if locked and not ticker then
 		ticker = C_Timer.NewTicker(0.25, function()
@@ -433,13 +920,16 @@ function D.SetButtons(primary, secondary)
 	if primary and primary.lock and primary.lock > 0 then primary.lockUntil = GetTime() + primary.lock end
 	keys.primary, keys.secondary = primary, secondary
 	Repaint()
-	LayoutKeysHint()
 end
 
--- repaint after a page changed a button's spec (enabled, text)
+-- repaint after a page changed a button's spec (enabled, text, reason)
 function D.RefreshButtons()
 	Repaint()
-	LayoutKeysHint()
+end
+
+function D.SetNote(text, color, icon, key)
+	pageNote = text and {text, color, icon, key} or nil
+	if window then Repaint() end
 end
 
 local function Usable(spec)
@@ -456,9 +946,9 @@ function D.Secondary()
 	if Usable(spec) and spec.onClick then F.Call(spec.onClick) end
 end
 
-function D.SetChoices(list) keys.choices = list; LayoutKeysHint() end
+function D.SetChoices(list) keys.choices = list end
 function D.SetCycle(fn) keys.cycle = fn end
-function D.SetBack(fn) keys.back = fn; LayoutKeysHint() end
+function D.SetBack(fn) keys.back = fn end
 
 -- Space on a long page: down a page first, the action once the end is seen
 local function ScrollFirst()
@@ -506,14 +996,16 @@ function D.Open(kind, unit)
 		if kind == "detail" or kind == "progress" or kind == "complete" then D.fromGossip = true end
 	end
 	D.kind, D.unit = kind, unit
+	D.npcName = unit and UnitName(unit) or nil
 	Release()
 	wipe(keys)
 	if ticker then ticker:Cancel(); ticker = nil end
+	pageNote = nil
+	ShowNote(nil)
+	D.SetStripe(nil)
 	D.SetHeader(nil)
 	area:SetVerticalScroll(0)
 
-	local name = unit and UnitName(unit)
-	window:SetTitle(name or "")
 	Portrait(window.face, unit)
 	window:Show()
 	return serial
@@ -525,7 +1017,6 @@ function D.Finish()
 	local headerH = header:IsShown() and (header:GetHeight() + GAP * 1.5) or 0
 	window:SetHeight(T.size.titleBar + PAD * 2 + headerH + bodyH + GAP * 2 + FOOTER_H)
 	content:SetWidth(D.Width())
-	LayoutKeysHint()
 	if D.db().dialogueMotion then
 		content.fade:Stop()
 		content.fade:Play()

@@ -2,10 +2,12 @@
 	ForeverUI - Dialogue: the NPC's options and quest list
 
 	GOSSIP_SHOW (C_GossipInfo) and QUEST_GREETING (the older quest API) fill the same page: the
-	greeting text, then numbered rows (keys 1-9): quests to turn in, quests to accept, quests in
-	progress, and the gossip options. The confirmation and the code entry the game asks for in a
-	popup (GOSSIP_CONFIRM, GOSSIP_ENTER_CODE) are shown inside this window instead, and the game's
-	popup is closed the way DialogueUI does it (Show then Hide, a frame later, from our own code).
+	NPC's card (portrait, name, <title>, the reputation with its faction), the greeting as the NPC's
+	speech, then numbered cards (keys 1-9) in two sections: the quests (to turn in, to accept, in
+	progress, each with its state at the right) and the gossip options. The confirmation and the
+	code entry the game asks for in a popup (GOSSIP_CONFIRM, GOSSIP_ENTER_CODE) are shown inside
+	this window instead, and the game's popup is closed the way DialogueUI does it (Show then
+	Hide, a frame later, from our own code).
 --]]
 
 local _, F = ...
@@ -43,11 +45,13 @@ local PINS = F.media .. "Map\\Media\\Pins\\"
 local TRACKING = F.media .. "Map\\Media\\Tracking\\"
 local TALK = D.media .. "gossip_talk"
 
-local ROW_MIN = 26
-local BADGE = 18
-local ICON = 16
+local ROW_MIN = 34
+local BADGE = 20
+local ICON = 18
 local TAG = 14
-local TEXT_X = 4 + BADGE + 6 + ICON + 6 -- badge, icon, then the text
+local CHECK = 14
+local TEXT_X = 8 + BADGE + 10 + ICON + 10 -- badge, icon, then the text
+local ROW_GAP = 5
 local FOREVER_FIRST_QUEST = 9665 -- quests above this id are ours (the "new to Forever" tag)
 local MAX_KEYS = 9
 
@@ -67,9 +71,101 @@ local OPTION_ICONS = {
 	[132060] = TRACKING .. "reagents",
 }
 
+local STATE_TEXT = {ready = "DLG_STATE_READY", available = "DLG_STATE_AVAILABLE", progress = "DLG_STATE_PROGRESS"}
+
 local chosen = {}   -- [npc guid .. ":" .. option] = true: the options picked this session
 local page = {}     -- what the window shows now: mode "list" / "confirm" / "code", kind, sig
 local pending       -- a refresh of the list is already scheduled
+
+
+--[[ The NPC's card: <title> and reputation ]]--
+
+local function Secret(value)
+	return F.IsSecret ~= nil and F.IsSecret(value)
+end
+
+-- the player's factions by name -> their index in the reputation list (built when first asked,
+-- dropped at UPDATE_FACTION). Only the factions of open headers are listed by the game.
+local factionIndex
+
+local function FactionAt(index)
+	local rep = C_Reputation
+	if rep and rep.GetFactionDataByIndex then
+		local data = rep.GetFactionDataByIndex(index)
+		if not data then return end
+		return data.name, data.reaction, data.currentReactionThreshold, data.nextReactionThreshold,
+			data.currentStanding, data.isHeader and not data.isHeaderWithRep
+	end
+	local GetFactionInfo = _G.GetFactionInfo
+	if GetFactionInfo then
+		local name, _, standing, low, high, value, _, _, isHeader, _, hasRep = GetFactionInfo(index)
+		return name, standing, low, high, value, isHeader and not hasRep
+	end
+end
+
+local function NumFactions()
+	local rep = C_Reputation
+	if rep and rep.GetNumFactions then return rep.GetNumFactions() or 0 end
+	local count = _G.GetNumFactions
+	return count and count() or 0
+end
+
+local function Factions()
+	if factionIndex then return factionIndex end
+	factionIndex = {}
+	for i = 1, NumFactions() do
+		local name, _, _, _, _, headerOnly = FactionAt(i)
+		if type(name) == "string" and not headerOnly then factionIndex[name] = i end
+	end
+	return factionIndex
+end
+
+F:RegisterEvent("UPDATE_FACTION", function() factionIndex = nil end)
+
+local function StandingLabel(reaction)
+	local key = "FACTION_STANDING_LABEL" .. tostring(reaction)
+	local GetText = _G.GetText
+	local text = GetText and GetText(key, UnitSex("player"))
+	return text or _G[key] or ""
+end
+
+local function Reputation(name)
+	local index = Factions()[name]
+	if not index then return end
+	local found, reaction, low, high, value = FactionAt(index)
+	if found ~= name then -- (the list changed under us: once more from scratch)
+		factionIndex = nil
+		index = Factions()[name]
+		if not index then return end
+		found, reaction, low, high, value = FactionAt(index)
+		if found ~= name then return end
+	end
+	if type(reaction) ~= "number" or type(value) ~= "number" then return end
+	local color = reaction <= 3 and "danger" or (reaction == 4 and "gold" or "success")
+	return {name = name, standing = StandingLabel(reaction), value = value,
+		min = low or value, max = high or value, color = color}
+end
+
+-- the NPC's <title> line and its faction (a tooltip line that names one of the player's factions)
+local function NpcCard(unit)
+	local card = {npc = true, title = unit and UnitName(unit) or nil}
+	local GetUnit = C_TooltipInfo and C_TooltipInfo.GetUnit
+	if not (unit and GetUnit) then return card end
+	local ok, data = pcall(GetUnit, unit)
+	local lines = ok and not Secret(data) and type(data) == "table" and data.lines
+	if type(lines) ~= "table" then return card end
+	for i = 2, #lines do
+		local text = lines[i] and lines[i].leftText
+		if not Secret(text) and type(text) == "string" and text ~= "" then
+			if not card.subtitle and i <= 3 and text:match("^<.+>$") then
+				card.subtitle = text
+			elseif not card.rep then
+				card.rep = Reputation(text)
+			end
+		end
+	end
+	return card
+end
 
 
 --[[ Rows ]]--
@@ -82,7 +178,7 @@ local function Frequency(frequency, repeatable)
 	if repeatable then return "repeatable" end
 end
 
--- the small tags at the right of a quest: new to Forever, daily/weekly, dungeon/raid
+-- the small type icons left of the state: new to Forever, daily/weekly, dungeon/raid
 local function QuestTags(questID, frequency, repeatable)
 	local tags = {}
 	if questID and questID > FOREVER_FIRST_QUEST and D.db().dialogueForeverIcon then
@@ -107,19 +203,34 @@ local function QuestTags(questID, frequency, repeatable)
 	return tags
 end
 
--- "[N] title" with the level in the game's difficulty colour (dimmed when trivial)
-local function QuestLabel(title, questID, fallbackLevel, dim)
+-- the game's difficulty colours (QuestDifficultyColors) -> ours (D.color)
+local DIFFICULTY = {
+	impossible = "veryhard", verydifficult = "hard", difficult = "normal", standard = "easy",
+	trivial = "trivial", header = "normal",
+}
+
+local function Difficulty(level, trivial)
+	if trivial then return "trivial" end
+	local color = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+	if color and QuestDifficultyColors then
+		for key, c in pairs(QuestDifficultyColors) do
+			if c == color and DIFFICULTY[key] then return DIFFICULTY[key] end
+		end
+	end
+	local diff = level - (UnitLevel("player") or level)
+	if diff >= 5 then return "veryhard" end
+	if diff >= 3 then return "hard" end
+	if diff >= -2 then return "normal" end
+	local green = GetQuestGreenRange and GetQuestGreenRange() or 8
+	return -diff <= green and "easy" or "trivial"
+end
+
+-- the quest's level and its difficulty key, or nil
+local function QuestLevel(questID, fallbackLevel, trivial)
 	local level = questID and questID > 0 and C_QuestLog.GetQuestDifficultyLevel and C_QuestLog.GetQuestDifficultyLevel(questID)
 	if not level or level <= 0 then level = fallbackLevel end
-	if not level or level <= 0 then return title end
-	local prefix
-	local color = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
-	if color and not dim then
-		prefix = ("|cff%02x%02x%02x[%d]|r"):format(math.floor(color.r * 255), math.floor(color.g * 255), math.floor(color.b * 255), level)
-	else
-		prefix = T.Paint("textMuted", "[" .. level .. "]")
-	end
-	return prefix .. " " .. title
+	if not level or level <= 0 then return end
+	return level, Difficulty(level, trivial)
 end
 
 local function QuestIcon(complete, frequency, repeatable)
@@ -148,7 +259,7 @@ local function OptionIcon(info)
 	return OPTION_ICONS[info.overrideIconID or info.icon or 0] or TALK
 end
 
--- hover on the tags shows their meaning; the rest of the row shows the spell, if any
+-- hover on the type icons shows their meaning; the rest of the row shows the spell, if any
 local function RowTooltip(row)
 	if row.tipTag then GameTooltip:Hide(); row.tipTag = nil end
 	if row.spellID then
@@ -159,11 +270,12 @@ local function RowTooltip(row)
 	end
 end
 
+-- (runs only while the mouse is over the row: OnEnter sets it, OnLeave clears it)
 local function RowUpdate(row)
 	local over
 	for i = 1, #row.tags do
 		local tex = row.tagTex[i]
-		if tex:IsShown() and MouseIsOver(tex) then over = i; break end
+		if tex and tex:IsShown() and MouseIsOver(tex) then over = i; break end
 	end
 	if over == row.tipTag then return end
 	if over then
@@ -177,11 +289,11 @@ end
 
 local function CreateRow(parent)
 	local row = CreateFrame("Button", nil, parent)
-	Skin.Box(row, "row")
+	Skin.Box(row, "dialogueCard")
 
 	row.badge = CreateFrame("Frame", nil, row)
 	row.badge:SetSize(BADGE, BADGE)
-	row.badge:SetPoint("TOPLEFT", 4, -4)
+	row.badge:SetPoint("LEFT", 8, 0)
 	Skin.Box(row.badge, "control")
 	row.number = T.Text(row.badge, "Number")
 	row.number:SetPoint("CENTER", 0, 0)
@@ -189,16 +301,21 @@ local function CreateRow(parent)
 
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ICON, ICON)
-	row.icon:SetPoint("TOPLEFT", 4 + BADGE + 6, -5)
+	row.icon:SetPoint("LEFT", 8 + BADGE + 10, 0)
 
-	row.label = T.Text(row, "Body")
+	row.label = T.Text(row, "Dialogue")
 	row.label:SetWordWrap(true)
 	row.label:SetJustifyH("LEFT")
-	row.label:SetJustifyV("TOP")
-	row.label:SetPoint("TOPLEFT", TEXT_X, -5)
+	row.label:SetJustifyV("MIDDLE")
+	row.label:SetSpacing(1)
+	row.label:SetPoint("LEFT", TEXT_X, 0)
 
-	row.check = Skin.Icon(row, "check", 12, "success")
-	row.check:SetPoint("TOPRIGHT", -6, -7)
+	row.level = T.Text(row, "Number")
+
+	row.chip = D.NewChip(row)
+	row.chip:EnableMouse(false) -- (the row takes the clicks)
+
+	row.check = Skin.Icon(row, "check", CHECK, "success")
 
 	row.tagTex = {}
 	for i = 1, 3 do
@@ -226,7 +343,8 @@ end
 
 D.Pool("gossipRow", CreateRow)
 
--- one row from a spec: {icon, text, muted, tags, chosen, spellID, onClick}; number: 1-9 or nil
+-- one row from a spec: {icon, text, muted, tags, chosen, state, level, difficulty, spellID,
+-- onClick}; number: 1-9 or nil
 local function PlaceRow(spec, number)
 	local row = D.Get("gossipRow")
 	local width = D.Width()
@@ -235,40 +353,62 @@ local function PlaceRow(spec, number)
 	row.tags = spec.tags or {}
 	row.tipTag, row.tipSpell = nil, nil
 	row:SetScript("OnUpdate", nil)
-	row.fuiHover = false
+	row.fuiHover, row.fuiPressed = false, false
+	Skin.SetStyle(row, spec.chosen and "dialogueCardMuted" or "dialogueCard")
 	UI.Refresh(row)
 
 	row.badge:SetShown(number ~= nil)
 	if number then row.number:SetText(number) end
+	row.number:SetAlpha(spec.chosen and 0.55 or 1)
 	row.icon:SetTexture(spec.icon or TALK)
 	row.icon:SetDesaturated(spec.muted and true or false)
 	row.icon:SetAlpha(spec.muted and 0.6 or 1)
 
-	-- right side: the check, then the tags towards the left
-	local right = 6
+	-- right side, from the edge inwards: the check or the state chip, the type icons, the level
+	local right = 10
+	row.check:ClearAllPoints()
 	row.check:SetShown(spec.chosen and true or false)
-	if spec.chosen then right = right + 12 + 4 end
+	if spec.chosen then
+		row.check:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+		right = right + CHECK + 6
+	end
+	row.chip:ClearAllPoints()
+	row.chip:SetShown(spec.state ~= nil)
+	if spec.state then
+		local w = D.PaintChip(row.chip, {text = L[STATE_TEXT[spec.state]], color = spec.state})
+		row.chip:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+		right = right + w + 6
+	end
 	for i, tex in ipairs(row.tagTex) do
 		local tag = row.tags[i]
+		tex:ClearAllPoints()
 		if tag then
-			tex:ClearAllPoints()
-			tex:SetPoint("TOPRIGHT", row, "TOPRIGHT", -right, -6)
+			tex:SetPoint("RIGHT", row, "RIGHT", -right, 0)
 			tex:SetTexture(tag.icon)
 			tex:SetAlpha(spec.muted and 0.6 or 1)
 			tex:Show()
-			right = right + TAG + 3
+			right = right + TAG + 4
 		else
 			tex:Hide()
 		end
 	end
+	if row.tags[1] then right = right + 2 end
+	row.level:ClearAllPoints()
+	row.level:SetShown(spec.level ~= nil)
+	if spec.level then
+		row.level:SetText(spec.level)
+		row.level:SetTextColor(D.RGB(spec.difficulty or "normal"))
+		row.level:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+		right = right + math.ceil(row.level:GetUnboundedStringWidth()) + 8
+	end
 
-	row.label:SetWidth(width - TEXT_X - right - 2)
-	row.label:SetText(spec.text)
+	row.label:SetWidth(width - TEXT_X - right)
+	row.label:SetText(spec.text or "")
 	row.label:SetTextColor(T.RGBA(spec.muted and "textMuted" or "text"))
-	local height = math.max(ROW_MIN, math.ceil(row.label:GetStringHeight()) + 10)
+	local height = math.max(ROW_MIN, math.ceil(row.label:GetStringHeight()) + 14)
 	row:SetSize(width, height)
 	D.Place(row, height)
-	D.Gap(2 - T.space.sm) -- (Place leaves a paragraph's gap: rows sit closer)
+	D.Gap(ROW_GAP - T.space.sm) -- (Place leaves a paragraph's gap: rows sit closer)
 	return row
 end
 
@@ -286,6 +426,23 @@ local function Remember(key, fn)
 	end
 end
 
+-- a quest row's spec; complete: true (to turn in), false (in progress) or nil (to accept)
+local function QuestSpec(sig, title, id, level, trivial, complete, frequency, repeatable, onClick)
+	local number, difficulty = QuestLevel(id, level, trivial)
+	return {
+		quest = true,
+		sig = sig,
+		icon = QuestIcon(complete, frequency, repeatable),
+		text = title,
+		level = number,
+		difficulty = difficulty,
+		state = complete == nil and "available" or (complete and "ready" or "progress"),
+		muted = trivial,
+		tags = QuestTags(id, frequency, repeatable),
+		onClick = onClick,
+	}
+end
+
 -- the rows of a gossip page, in order: to turn in, to accept, in progress, options
 local function GossipRows()
 	local rows = {}
@@ -294,16 +451,10 @@ local function GossipRows()
 
 	local function Quest(info, complete)
 		local id = info.questID
-		local trivial = info.isTrivial or info.isIgnored
 		local pick = complete == nil and C_GossipInfo.SelectAvailableQuest or C_GossipInfo.SelectActiveQuest
-		rows[#rows + 1] = {
-			sig = (complete == nil and "a" or "c") .. id .. (complete and "+" or "-"),
-			icon = QuestIcon(complete, info.frequency, info.repeatable),
-			text = QuestLabel(info.title, id, info.questLevel, trivial),
-			muted = trivial,
-			tags = QuestTags(id, info.frequency, info.repeatable),
-			onClick = function() pick(id) end,
-		}
+		local sig = (complete == nil and "a" or "c") .. id .. (complete and "+" or "-")
+		rows[#rows + 1] = QuestSpec(sig, info.title, id, info.questLevel, info.isTrivial or info.isIgnored,
+			complete, info.frequency, info.repeatable, function() pick(id) end)
 	end
 
 	for _, info in ipairs(active) do
@@ -339,17 +490,10 @@ local function GreetingRows()
 	local numAvailable = GetNumAvailableQuests()
 
 	local function Active(i, complete)
-		local title = GetActiveTitle(i)
 		local id = GetActiveQuestID(i)
-		local trivial = IsActiveQuestTrivial(i)
-		rows[#rows + 1] = {
-			sig = "c" .. tostring(id) .. i .. (complete and "+" or "-"),
-			icon = QuestIcon(complete),
-			text = QuestLabel(title, id, nil, trivial),
-			muted = trivial,
-			tags = QuestTags(id),
-			onClick = function() SelectActiveQuest(i) end,
-		}
+		local sig = "c" .. tostring(id) .. i .. (complete and "+" or "-")
+		rows[#rows + 1] = QuestSpec(sig, GetActiveTitle(i), id, nil, IsActiveQuestTrivial(i), complete,
+			nil, nil, function() SelectActiveQuest(i) end)
 	end
 
 	local completed = {}
@@ -360,14 +504,8 @@ local function GreetingRows()
 	end
 	for i = 1, numAvailable do
 		local trivial, frequency, repeatable, _, id = GetAvailableQuestInfo(i)
-		rows[#rows + 1] = {
-			sig = "a" .. tostring(id) .. i,
-			icon = QuestIcon(nil, frequency, repeatable),
-			text = QuestLabel(GetAvailableTitle(i), id, nil, trivial),
-			muted = trivial,
-			tags = QuestTags(id, frequency, repeatable),
-			onClick = function() SelectAvailableQuest(i) end,
-		}
+		rows[#rows + 1] = QuestSpec("a" .. tostring(id) .. i, GetAvailableTitle(i), id, nil, trivial, nil,
+			frequency, repeatable, function() SelectAvailableQuest(i) end)
 	end
 	for i = 1, numActive do
 		if not completed[i] then Active(i, false) end
@@ -385,15 +523,24 @@ end
 local function Render(kind, greeting, rows, keepScroll)
 	local area = D.content and D.content:GetParent()
 	local scroll = keepScroll and area and area:GetVerticalScroll() or 0
+	local unit = kind == "gossip" and "npc" or "questnpc"
 
-	D.Open(kind, kind == "gossip" and "npc" or "questnpc")
-	D.SetHeader(nil)
+	D.Open(kind, unit)
+	D.SetHeader(NpcCard(unit))
 	page = {mode = "list", kind = kind, sig = Signature(rows)}
-	D.Paragraph(greeting, "Dialogue", "text")
+	D.Quote(greeting)
 
+	-- the quests come first in rows, then the options: one section each, numbered on through both
 	local choices = {}
-	for i, spec in ipairs(rows) do
-		local number = i <= MAX_KEYS and i or nil
+	local count, section = 0, nil
+	for _, spec in ipairs(rows) do
+		local want = spec.quest and "quests" or "talk"
+		if want ~= section then
+			section = want
+			D.Section(want == "quests" and L.DLG_SEC_QUESTS or L.DLG_SEC_TALK)
+		end
+		count = count + 1
+		local number = count <= MAX_KEYS and count or nil
 		PlaceRow(spec, number)
 		if number then choices[number] = spec.onClick end
 	end
@@ -405,7 +552,7 @@ local function Render(kind, greeting, rows, keepScroll)
 	if keepScroll then
 		D.content.fade:Stop()
 		D.content:SetAlpha(1)
-		if area and scroll > 0 then area:SetVerticalScroll(scroll) end
+		if area and scroll > 0 then area:SetVerticalScroll(math.min(scroll, area:GetVerticalScrollRange() or scroll)) end
 	end
 end
 
@@ -456,6 +603,7 @@ local function Confirm(gossipID, text, cost)
 		text = ACCEPT,
 		lock = careful and 4 or 1,
 		enabled = cost <= GetMoney(),
+		reason = cost > GetMoney() and ERR_NOT_ENOUGH_MONEY or nil,
 		onClick = function() C_GossipInfo.SelectOption(gossipID, "", true) end,
 	}, {text = CANCEL, onClick = function() ShowGossip() end})
 	D.SetBack(function() ShowGossip() end)

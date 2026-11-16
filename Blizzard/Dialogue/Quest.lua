@@ -1,30 +1,43 @@
 --[[
 	ForeverUI - Dialogue: the quest pages (accept, progress, complete)
 
-	QUEST_DETAIL      the quest offered: its text, objectives and rewards; Accept / Decline
-	QUEST_PROGRESS    turning in: what the quest asks for (money, items, currencies) and, while
-	                  it isn't done, its objectives from the log; Continue / Cancel
+	QUEST_DETAIL      the quest offered: the NPC's words, objectives and rewards; Accept / Decline
+	QUEST_PROGRESS    turning in: one "Turn-in" section with a card per item / currency asked for
+	                  (have / need and a bar), the money asked and what else the log still lacks;
+	                  Continue, locked with what is missing while it isn't done / Cancel
 	QUEST_COMPLETE    the rewards, a choice among them (click, 1-9, Tab) with the best sell price
 	                  and the best upgrade marked; Complete / Cancel
 	QUEST_ITEM_UPDATE the item data arrived: the page is built again, the chosen reward kept
 
+	The header: the quest's state icon (or its dungeon / raid / PvP icon) in a box, the window's
+	stripe and the box in the colour of its kind, one only, by priority: new to Forever >
+	legendary > raid > dungeon > PvP > elite / group (an ordinary quest has none).
+
 	The rewards are read the way the game's QuestInfo_ShowRewards (Blizzard_UIPanels_Game,
 	Mainline/QuestInfo.lua) reads them on this client: GetQuestItemInfo / GetQuestItemInfoLootType
-	for items, C_QuestInfoSystem for currencies and spells, GetReward* for the rest.
+	for items, C_QuestInfoSystem for currencies and spells, GetReward* for the rest. Reputation:
+	the quest offer only tells the major factions' (C_QuestOffer, renown); the log's
+	GetQuestLogRewardFactionInfo is for a quest already taken, not for this window.
 --]]
 
 local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 local Kit = F.SkinKit
+local UI = F.UI
 local L = F.L
 local D = F.Dialogue
 
 F.AddStrings({
 	DLG_QUEST_TAG_NEW = "New",
 	DLG_QUEST_TAG_NEW_TIP = "A quest new to WoW Forever: it isn't in the original game.",
-	DLG_QUEST_LEVEL = "Level %d",
-	DLG_QUEST_LEVEL_TIP = "The quest's level. Red: far above yours; orange: harder; yellow: right for you; green: easy; grey: trivial (little experience).",
+	DLG_QUEST_LEVEL = "Level %d · %s",
+	DLG_QUEST_LEVEL_TIP = "The quest's level and how hard it is for yours. Very hard: far above you; hard; normal: right for you; easy; trivial: little experience.",
+	DLG_QUEST_DIFF_TRIVIAL = "Trivial",
+	DLG_QUEST_DIFF_EASY = "Easy",
+	DLG_QUEST_DIFF_NORMAL = "Normal",
+	DLG_QUEST_DIFF_HARD = "Hard",
+	DLG_QUEST_DIFF_VERYHARD = "Very hard",
 	DLG_QUEST_TAG_DUNGEON = "Dungeon",
 	DLG_QUEST_TAG_RAID = "Raid",
 	DLG_QUEST_TAG_HEROIC = "Heroic",
@@ -38,22 +51,34 @@ F.AddStrings({
 	DLG_QUEST_TAG_DAILY = "Daily",
 	DLG_QUEST_TAG_WEEKLY = "Weekly",
 	DLG_QUEST_TAG_ACCEPTED = "Already accepted",
+	DLG_QUEST_TAG_PROGRESS = "In progress",
 	DLG_QUEST_OK = "OK",
 	DLG_QUEST_REWARDS = "Rewards",
-	DLG_QUEST_XP = "%s experience",
+	DLG_QUEST_CHOOSE_ONE = "Choose one:",
+	DLG_QUEST_RECEIVE = "You will receive:",
+	DLG_QUEST_ALSO = "You will also receive:",
+	DLG_QUEST_XP = "%s XP",
 	DLG_QUEST_HONOR = "%s honor",
 	DLG_QUEST_TITLE = "Title: %s",
 	DLG_QUEST_SPELLS = "You will learn:",
-	DLG_QUEST_REQUIRED = "Required",
+	DLG_QUEST_NOT_DONE = "The objectives aren't done yet",
 	DLG_QUEST_CHOOSE_TIP = "Choose a reward first: click it or press its number (Tab goes to the next one).",
 	DLG_QUEST_LOCK_TIP = "This costs %s: the button waits a moment so a key press doesn't pay by accident.",
 	DLG_QUEST_BEST_VALUE = "Highest sell price among the choices",
 	DLG_QUEST_BEST_UPGRADE = "Best upgrade among the choices",
+	DLG_SEC_TURNIN = "Turn-in",
+	DLG_MISSING = "Missing %s",
+	DLG_SWAP_REWARD = "switch reward",
 }, {
 	DLG_QUEST_TAG_NEW = "Nova",
 	DLG_QUEST_TAG_NEW_TIP = "Uma missão nova do WoW Forever: não existe no jogo original.",
-	DLG_QUEST_LEVEL = "Nível %d",
-	DLG_QUEST_LEVEL_TIP = "O nível da missão. Vermelho: bem acima do seu; laranja: mais difícil; amarelo: adequada; verde: fácil; cinza: trivial (pouca experiência).",
+	DLG_QUEST_LEVEL = "Nível %d · %s",
+	DLG_QUEST_LEVEL_TIP = "O nível da missão e quão difícil ela é para o seu. Muito difícil: bem acima do seu; difícil; normal: adequada; fácil; trivial: pouca experiência.",
+	DLG_QUEST_DIFF_TRIVIAL = "Trivial",
+	DLG_QUEST_DIFF_EASY = "Fácil",
+	DLG_QUEST_DIFF_NORMAL = "Normal",
+	DLG_QUEST_DIFF_HARD = "Difícil",
+	DLG_QUEST_DIFF_VERYHARD = "Muito difícil",
 	DLG_QUEST_TAG_DUNGEON = "Masmorra",
 	DLG_QUEST_TAG_RAID = "Raide",
 	DLG_QUEST_TAG_HEROIC = "Heroica",
@@ -67,27 +92,42 @@ F.AddStrings({
 	DLG_QUEST_TAG_DAILY = "Diária",
 	DLG_QUEST_TAG_WEEKLY = "Semanal",
 	DLG_QUEST_TAG_ACCEPTED = "Já aceita",
+	DLG_QUEST_TAG_PROGRESS = "Em andamento",
 	DLG_QUEST_OK = "OK",
 	DLG_QUEST_REWARDS = "Recompensas",
-	DLG_QUEST_XP = "%s de experiência",
+	DLG_QUEST_CHOOSE_ONE = "Escolha uma:",
+	DLG_QUEST_RECEIVE = "Você receberá:",
+	DLG_QUEST_ALSO = "Você também receberá:",
+	DLG_QUEST_XP = "%s XP",
 	DLG_QUEST_HONOR = "%s de honra",
 	DLG_QUEST_TITLE = "Título: %s",
 	DLG_QUEST_SPELLS = "Você aprenderá:",
-	DLG_QUEST_REQUIRED = "Necessário",
+	DLG_QUEST_NOT_DONE = "Os objetivos ainda não foram cumpridos",
 	DLG_QUEST_CHOOSE_TIP = "Escolha uma recompensa antes: clique nela ou aperte o número dela (Tab passa para a próxima).",
 	DLG_QUEST_LOCK_TIP = "Isto custa %s: o botão espera um instante para uma tecla não pagar sem querer.",
 	DLG_QUEST_BEST_VALUE = "Maior preço de venda entre as escolhas",
 	DLG_QUEST_BEST_UPGRADE = "Melhor melhoria entre as escolhas",
+	DLG_SEC_TURNIN = "Entrega",
+	DLG_MISSING = "Faltam %s",
+	DLG_SWAP_REWARD = "trocar recompensa",
 })
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+local GetItemInfoInstant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
 
 local FOREVER_FIRST_QUEST = 9665 -- quest IDs above this one are Forever's own (DialogueUI's test)
-local CELL_H = 40
+local CELL_H = 48   -- a reward card: 6 + icon + 6
+local CELL_ICON = 36
 local CELL_GAP = 6
+local NEED_H = 56   -- a turn-in card: 8 + icon + 8
+local NEED_ICON = 40
 local COIN_H = 18
+local XP_HEX = "|cffc9a0ff" -- experience: a soft purple
 local PINS = F.media .. "Map\\Media\\Pins\\"
 local QUEST_TAG = (Enum and Enum.QuestTag) or {}
+local ITEM_CLASS = (Enum and Enum.ItemClass) or {}
+local WEAPON, ARMOR = ITEM_CLASS.Weapon or 2, ITEM_CLASS.Armor or 4
 
 -- the page shown: {kind, questID, startItem, choice, choices = {buttons}, lockUntil}
 local page
@@ -105,28 +145,30 @@ end
 
 --[[ Header ]]--
 
+-- the quest's level against the player's, the game's bands (QuestDifficultyColors)
+local function Difficulty(questID, level)
+	local diff = level - (UnitLevel("player") or level)
+	if diff >= 5 then return "veryhard" end
+	if diff >= 3 then return "hard" end
+	if diff >= -2 then return "normal" end
+	if C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(questID) then return "trivial" end
+	return "easy"
+end
+
 local function LevelTag(questID)
 	local level = C_QuestLog.GetQuestDifficultyLevel and Num(C_QuestLog.GetQuestDifficultyLevel(questID))
 	if not level or level <= 0 then return end
-	local diff = level - (UnitLevel("player") or level)
-	local color
-	if diff >= 5 then
-		color = "danger"
-	elseif diff >= 3 then
-		color = "warning"
-	elseif diff >= -2 then
-		color = "title"
-	elseif C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(questID) then
-		color = "textMuted"
-	else
-		color = "success"
-	end
-	return {text = L.DLG_QUEST_LEVEL:format(level), color = color, tip = L.DLG_QUEST_LEVEL_TIP}
+	local band = Difficulty(questID, level)
+	local word = L["DLG_QUEST_DIFF_" .. band:upper()]
+	return {text = L.DLG_QUEST_LEVEL:format(level, word), color = band, tip = L.DLG_QUEST_LEVEL_TIP}
 end
 
-local function Tags(questID, kind)
-	local tags, seen = {}, {}
-	local function add(key, text, color, icon, tip)
+-- the chips under the title and the quest's kind (the stripe's colour, nil for an ordinary quest)
+local KIND_ORDER = {"new", "legendary", "raid", "dungeon", "pvp", "elite"}
+
+local function Tags(questID, kind, completable)
+	local tags, seen, kinds = {}, {}, {}
+	local function add(key, text, color, tip, icon)
 		if seen[key] or not text then return end
 		seen[key] = true
 		tags[#tags + 1] = {text = text, color = color, icon = icon, tip = tip}
@@ -134,7 +176,8 @@ local function Tags(questID, kind)
 	local valid = questID and questID > 0
 
 	if valid and questID > FOREVER_FIRST_QUEST and D.db().dialogueForeverIcon then
-		add("new", L.DLG_QUEST_TAG_NEW, "accent", D.media .. "tag_new", L.DLG_QUEST_TAG_NEW_TIP)
+		kinds.new = true
+		add("new", L.DLG_QUEST_TAG_NEW, "new", L.DLG_QUEST_TAG_NEW_TIP, D.media .. "tag_new")
 	end
 	if valid then
 		local level = LevelTag(questID)
@@ -150,50 +193,86 @@ local function Tags(questID, kind)
 	if info then
 		local id, tip = info.tagID, info.tagName
 		if id == QUEST_TAG.Dungeon then
-			add("dungeon", L.DLG_QUEST_TAG_DUNGEON, "warning", PINS .. "dungeon", tip)
+			kinds.dungeon = true
+			add("dungeon", L.DLG_QUEST_TAG_DUNGEON, "dungeon", tip)
 		elseif id == QUEST_TAG.Raid or id == QUEST_TAG.Raid10 or id == QUEST_TAG.Raid25 then
-			add("raid", L.DLG_QUEST_TAG_RAID, "danger", PINS .. "raid", tip)
+			kinds.raid = true
+			add("raid", L.DLG_QUEST_TAG_RAID, "raid", tip)
 		elseif id == QUEST_TAG.Heroic then
-			add("heroic", L.DLG_QUEST_TAG_HEROIC, "danger", PINS .. "dungeon", tip)
+			kinds.dungeon = true
+			add("heroic", L.DLG_QUEST_TAG_HEROIC, "dungeon", tip)
 		elseif id == QUEST_TAG.PvP then
-			add("pvp", L.DLG_QUEST_TAG_PVP, "danger", D.media .. "tag_pvp", L.DLG_QUEST_TAG_PVP_TIP)
+			kinds.pvp = true
+			add("pvp", L.DLG_QUEST_TAG_PVP, "pvp", L.DLG_QUEST_TAG_PVP_TIP)
 		elseif id == QUEST_TAG.Legendary then
-			add("legendary", L.DLG_QUEST_TAG_LEGENDARY, "gold", D.media .. "tag_legendary", tip)
+			kinds.legendary = true
+			add("legendary", L.DLG_QUEST_TAG_LEGENDARY, "legendary", tip)
 		elseif id == QUEST_TAG.Group then
 			groupTag = true
 		end
 		if info.isElite then
-			add("elite", L.DLG_QUEST_TAG_ELITE, "gold", D.media .. "tag_elite", L.DLG_QUEST_TAG_ELITE_TIP)
+			kinds.elite = true
+			add("elite", L.DLG_QUEST_TAG_ELITE, "elite", L.DLG_QUEST_TAG_ELITE_TIP)
 		end
 	end
 
 	local size = Num(GetSuggestedGroupSize())
 	if size > 0 then
-		add("group", L.DLG_QUEST_TAG_GROUP:format(size), "warning", D.media .. "tag_group",
+		kinds.elite = true
+		add("group", L.DLG_QUEST_TAG_GROUP:format(size), "text",
 			QUEST_SUGGESTED_GROUP_NUM and QUEST_SUGGESTED_GROUP_NUM:format(size))
 	elseif groupTag then
-		add("group", L.DLG_QUEST_TAG_GROUP_ANY, "warning", D.media .. "tag_group", info.tagName)
+		kinds.elite = true
+		add("group", L.DLG_QUEST_TAG_GROUP_ANY, "text", info.tagName)
 	end
 	if QuestFlagsPVP() then
-		add("pvp", L.DLG_QUEST_TAG_PVP, "danger", D.media .. "tag_pvp", L.DLG_QUEST_TAG_PVP_TIP)
+		kinds.pvp = true
+		add("pvp", L.DLG_QUEST_TAG_PVP, "pvp", L.DLG_QUEST_TAG_PVP_TIP)
 	end
-	if Optional("QuestIsDaily") then
-		add("daily", L.DLG_QUEST_TAG_DAILY, "accent", D.media .. "tag_daily")
+	local daily = Optional("QuestIsDaily")
+	if daily then
+		add("daily", L.DLG_QUEST_TAG_DAILY, "accent")
 	elseif Optional("QuestIsWeekly") then
-		add("weekly", L.DLG_QUEST_TAG_WEEKLY, "accent", D.media .. "tag_weekly")
+		add("weekly", L.DLG_QUEST_TAG_WEEKLY, "accent")
 	end
 	if kind == "detail" and (QuestGetAutoAccept() or (valid and C_QuestLog.IsOnQuest(questID))) then
-		add("accepted", L.DLG_QUEST_TAG_ACCEPTED, "success", T.Texture("check"))
+		add("accepted", L.DLG_QUEST_TAG_ACCEPTED, "textMuted")
+	elseif kind == "progress" and not completable then
+		add("progress", L.DLG_QUEST_TAG_PROGRESS, "progress")
 	end
-	return tags
+
+	for _, key in ipairs(KIND_ORDER) do
+		if kinds[key] then return tags, key, daily end
+	end
+	return tags, nil, daily
 end
 
-local function Header(kind, icon)
-	D.SetHeader({title = GetTitleText() or "", icon = icon, tags = Tags(page.questID, kind)})
+-- the header's icon: the kind's own (dungeon, raid, PvP) or the quest's state (! ? and a grey ?)
+local KIND_ICON = {raid = PINS .. "raid", dungeon = PINS .. "dungeon", pvp = D.media .. "tag_pvp"}
+
+local function StateIcon(kind, daily)
+	if kind == "detail" then
+		return PINS .. (daily and "quest_daily_available" or "quest_available")
+	elseif kind == "progress" then
+		return PINS .. "quest_turnin_incomplete"
+	end
+	return PINS .. (daily and "quest_daily_turnin" or "quest_turnin")
+end
+
+-- icon: a texture in place of the kind's / state's (the item that started the quest)
+local function Header(kind, icon, completable)
+	local tags, questKind, daily = Tags(page.questID, kind, completable)
+	D.SetStripe(questKind)
+	D.SetHeader({
+		title = GetTitleText() or "",
+		icon = icon or KIND_ICON[questKind] or StateIcon(kind, daily),
+		iconColor = questKind,
+		tags = tags,
+	})
 end
 
 
---[[ Item buttons ]]--
+--[[ Reward cards ]]--
 
 local function QualityRGB(quality)
 	if type(quality) == "number" and quality >= 0 then
@@ -207,10 +286,47 @@ local function QualityRGB(quality)
 	return T.RGBA("text")
 end
 
--- the button's own box: chosen (accent), under the mouse (gold rim) or at rest
+-- an item's slot and type ("Shoulder · Mail", "Back", "One-Hand · Sword"), from the instant
+-- data (no cache needed); nil for what isn't worn
+local function ItemKind(item)
+	if not (item and GetItemInfoInstant) then return end
+	local _, _, subType, equipLoc, _, classID, subClassID = GetItemInfoInstant(item)
+	local slot = equipLoc and equipLoc ~= "" and _G[equipLoc]
+	if type(slot) ~= "string" or slot == "" then return end
+	local armor = classID == ARMOR and subClassID and subClassID >= 1 and subClassID ~= 5
+		and equipLoc ~= "INVTYPE_CLOAK"
+	if (classID == WEAPON or armor) and type(subType) == "string" and subType ~= "" and subType ~= slot then
+		return slot .. " · " .. subType
+	end
+	return slot
+end
+
+-- the marks over the card's top right edge, right to left: chosen, best upgrade, best price
+local function LayoutBadges(button)
+	local right = -6
+	local function put(region, width)
+		region:ClearAllPoints()
+		region:SetPoint("TOPRIGHT", button, "TOPRIGHT", right, 7)
+		region:Show()
+		right = right - width - 4
+	end
+	button.check:Hide()
+	button.upgrade:Hide()
+	button.coin:Hide()
+	if button.selected then put(button.check, 15) end
+	if button.upText then
+		button.upgrade.text:SetText(button.upText)
+		local width = math.ceil(button.upgrade.text:GetUnboundedStringWidth()) + 10
+		button.upgrade:SetWidth(width)
+		put(button.upgrade, width)
+	end
+	if button.best then put(button.coin, 14) end
+end
+
+-- the card's own box: chosen (accent), under the mouse (gold rim) or at rest
 local function PaintItem(button)
 	if button.selected then
-		button.fuiFill:SetVertexColor(T.RGBA("accent", button.hover and 0.26 or 0.18))
+		button.fuiFill:SetVertexColor(T.RGBA("accentSoft", button.hover and 0.26 or nil))
 		button.fuiRim:SetVertexColor(T.RGBA("accent"))
 	elseif button.hover then
 		button.fuiFill:SetVertexColor(T.RGBA("hover"))
@@ -219,6 +335,7 @@ local function PaintItem(button)
 		button.fuiFill:SetVertexColor(T.RGBA("surface"))
 		button.fuiRim:SetVertexColor(T.RGBA("edge"))
 	end
+	LayoutBadges(button)
 end
 
 local function ItemTooltip(button)
@@ -229,10 +346,26 @@ local function ItemTooltip(button)
 	elseif button.objectType == "currency" then
 		GameTooltip:SetQuestCurrency(button.questType, button.questIndex)
 	end
-	if button.coin:IsShown() then GameTooltip:AddLine(L.DLG_QUEST_BEST_VALUE, T.RGBA("gold")) end
-	if (button.upgrade:GetText() or "") ~= "" then GameTooltip:AddLine(L.DLG_QUEST_BEST_UPGRADE, T.RGBA("success")) end
+	if button.best then GameTooltip:AddLine(L.DLG_QUEST_BEST_VALUE, T.RGBA("gold")) end
+	if button.upText then GameTooltip:AddLine(L.DLG_QUEST_BEST_UPGRADE, T.RGBA("success")) end
 	GameTooltip:Show()
 	if CursorUpdate then CursorUpdate(button) end
+end
+
+local function IconBox(parent, size, inset)
+	local box = CreateFrame("Frame", nil, parent)
+	box:SetSize(size, size)
+	Skin.Box(box, "card")
+	local icon = box:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("TOPLEFT", inset, -inset)
+	icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+	icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	box.icon = icon
+	local count = box:CreateFontString(nil, "OVERLAY")
+	T.IconText(count, 12)
+	count:SetPoint("BOTTOMRIGHT", -2, 2)
+	box.count = count
+	return box
 end
 
 local function CreateItem(parent)
@@ -240,51 +373,60 @@ local function CreateItem(parent)
 	button:SetHeight(CELL_H)
 	Skin.Box(button, "card")
 
-	local box = CreateFrame("Frame", nil, button)
-	box:SetSize(CELL_H, CELL_H)
-	box:SetPoint("LEFT")
-	Skin.Box(box, "card")
-	button.box = box
-
-	local icon = box:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("TOPLEFT", 2, -2)
-	icon:SetPoint("BOTTOMRIGHT", -2, 2)
-	icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
-	button.icon = icon
-
-	local count = box:CreateFontString(nil, "OVERLAY")
-	T.IconText(count, 12)
-	count:SetPoint("BOTTOMRIGHT", -2, 2)
-	button.count = count
-
-	-- the best sell price (gold coin, top left) and the best upgrade (green, bottom left)
-	local coin = box:CreateTexture(nil, "OVERLAY", nil, 7)
-	coin:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
-	coin:SetSize(14, 14)
-	coin:SetPoint("TOPLEFT", 1, -1)
-	coin:Hide()
-	button.coin = coin
-	local upgrade = box:CreateFontString(nil, "OVERLAY")
-	T.IconText(upgrade, 11)
-	upgrade:SetTextColor(T.RGBA("success"))
-	upgrade:SetPoint("BOTTOMLEFT", 2, 2)
-	button.upgrade = upgrade
+	local box = IconBox(button, CELL_ICON, 1)
+	box:SetPoint("LEFT", 6, 0)
+	button.box, button.icon, button.count = box, box.icon, box.count
 
 	local name = T.Text(button, "Body")
 	name:SetWordWrap(true)
 	name:SetMaxLines(2)
 	name:SetJustifyH("LEFT")
-	name:SetJustifyV("MIDDLE")
 	button.name = name
+	local sub = T.Text(button, "Small")
+	sub:SetJustifyH("LEFT")
+	sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
+	button.sub = sub
 
 	-- the number of a choice (its key)
-	local badge = CreateFrame("Frame", nil, button)
-	badge:SetSize(16, 16)
-	badge:SetPoint("TOPRIGHT", -3, -3)
-	Skin.Box(badge, "card")
-	badge.text = T.Text(badge, "Small")
-	badge.text:SetPoint("CENTER", 0, 0)
-	button.badge = badge
+	local key = T.Text(button, "Small")
+	key:SetPoint("BOTTOMRIGHT", -6, 5)
+	key:SetTextColor(T.RGBA("textDisabled"))
+	button.key = key
+
+	-- the marks, above the cards around (they stand over the card's top edge)
+	local marks = CreateFrame("Frame", nil, button)
+	marks:SetAllPoints()
+	marks:SetFrameLevel(button:GetFrameLevel() + 4)
+	-- chosen: a 15 px round cyan badge with a dark tick (the disc art fills 26 of its 32 px)
+	local check = CreateFrame("Frame", nil, marks)
+	check:SetSize(15, 15)
+	local disc = check:CreateTexture(nil, "ARTWORK")
+	disc:SetSize(15 * 32 / 26, 15 * 32 / 26)
+	disc:SetPoint("CENTER")
+	disc:SetTexture(T.Texture("dot"))
+	disc:SetVertexColor(T.RGBA("accent"))
+	local tick = check:CreateTexture(nil, "OVERLAY")
+	tick:SetSize(10, 10)
+	tick:SetPoint("CENTER")
+	tick:SetTexture(T.Texture("check"))
+	tick:SetVertexColor(T.RGBA("textOnAccent"))
+	button.check = check
+
+	local upgrade = CreateFrame("Frame", nil, marks)
+	upgrade:SetHeight(14)
+	local fill = upgrade:CreateTexture(nil, "ARTWORK")
+	fill:SetAllPoints()
+	fill:SetColorTexture(T.RGBA("success"))
+	upgrade.text = T.Text(upgrade, "Number")
+	upgrade.text:SetPoint("CENTER", 0, 0)
+	upgrade.text:SetTextColor(T.RGBA("textOnAccent"))
+	upgrade.text:SetShadowOffset(0, 0)
+	button.upgrade = upgrade
+
+	local coin = marks:CreateTexture(nil, "OVERLAY")
+	coin:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+	coin:SetSize(14, 14)
+	button.coin = coin
 
 	button:SetScript("OnEnter", function(self)
 		self.hover = true
@@ -308,12 +450,17 @@ local function CreateItem(parent)
 end
 D.Pool("questItem", CreateItem)
 
--- a pooled item button: opts = {questType, index, objectType, name, texture, count, quality,
--- usable, number (the choice's key), onSelect}
+local function CardWidth()
+	return math.floor((D.Width() - CELL_GAP) / 2)
+end
+
+-- a pooled reward card: opts = {questType, index, objectType, name, texture, count, quality,
+-- usable, sub (slot · type), number (the choice's key), onSelect}
 local function ItemButton(opts)
 	local button = D.Get("questItem")
 	button.questType, button.questIndex, button.objectType = opts.questType, opts.index, opts.objectType
 	button.onSelect, button.selected, button.hover = opts.onSelect, nil, nil
+	button.best, button.upText = nil, nil
 	button.icon:SetTexture(opts.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
 	if opts.usable == false then
 		button.icon:SetVertexColor(0.9, 0, 0)
@@ -322,33 +469,32 @@ local function ItemButton(opts)
 	end
 	local r, g, b = QualityRGB(opts.quality)
 	button.box.fuiRim:SetVertexColor(r, g, b, 0.9)
-	button.name:SetText(opts.name or "")
-	button.name:SetTextColor(r, g, b)
 	local count = Num(opts.count)
 	button.count:SetText(count > 1 and BreakUpLargeNumbers(count) or "")
-	button.coin:Hide()
-	button.upgrade:SetText("")
+	button.key:SetText(opts.number or "")
 
+	-- name and slot, as one block in the middle of the icon's height
+	local width = CardWidth()
+	button:SetWidth(width)
+	local textW = width - 6 - CELL_ICON - 9 - (opts.number and 16 or 6)
+	button.name:SetWidth(textW)
+	button.sub:SetWidth(textW)
+	button.name:SetText(opts.name or "")
+	button.name:SetTextColor(r, g, b)
+	button.sub:SetText(opts.sub or "")
+	button.sub:SetShown(opts.sub ~= nil)
+	local height = math.ceil(button.name:GetStringHeight()) + (opts.sub and 14 or 0)
 	button.name:ClearAllPoints()
-	button.name:SetPoint("TOPLEFT", button.box, "TOPRIGHT", 8, -1)
-	if opts.number then
-		button.badge.text:SetText(opts.number)
-		button.badge:Show()
-		button.name:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -22, 1)
-	else
-		button.badge:Hide()
-		button.name:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -6, 1)
-	end
+	button.name:SetPoint("TOPLEFT", button.box, "TOPRIGHT", 9, -math.floor((CELL_ICON - height) / 2))
 	PaintItem(button)
 	return button
 end
 
--- buttons two by two, the page's y moving one row at a time
+-- cards two by two, the page's y moving one row at a time
 local function Grid(buttons)
-	local width = math.floor((D.Width() - CELL_GAP) / 2)
+	local width = CardWidth()
 	local rowY = D.Y()
 	for k, button in ipairs(buttons) do
-		button:SetWidth(width)
 		if k % 2 == 1 then
 			rowY = D.Y()
 			D.Place(button, CELL_H)
@@ -360,9 +506,10 @@ local function Grid(buttons)
 end
 
 local function QuestItem(questType, index, extra)
-	local name, texture, count, quality, usable = GetQuestItemInfo(questType, index)
+	local name, texture, count, quality, usable, itemID = GetQuestItemInfo(questType, index)
 	local opts = {questType = questType, index = index, objectType = "item", name = name,
-		texture = texture, count = count, quality = quality, usable = usable}
+		texture = texture, count = count, quality = quality, usable = usable,
+		sub = ItemKind(itemID or GetQuestItemLink(questType, index))}
 	for k, v in pairs(extra or {}) do opts[k] = v end
 	return ItemButton(opts)
 end
@@ -395,7 +542,7 @@ D.Pool("questCoin", function(parent)
 	frame.icon:SetSize(16, 16)
 	frame.icon:SetPoint("LEFT")
 	frame.icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
-	frame.text = T.Text(frame, "Body")
+	frame.text = T.Text(frame, "Number")
 	frame.text:SetPoint("LEFT", frame.icon, "RIGHT", 4, 0)
 	frame:EnableMouse(true)
 	frame:SetScript("OnEnter", function(self)
@@ -470,6 +617,87 @@ local function RewardSpells(questID)
 end
 
 
+--[[ Reputation rewards (major factions only: what the quest offer tells) ]]--
+
+D.Pool("questRep", function(parent)
+	local frame = CreateFrame("Frame", nil, parent)
+	frame:SetHeight(16)
+	frame.name = T.Text(frame, "BodyMuted")
+	frame.name:SetPoint("LEFT")
+	frame.name:SetWidth(104)
+	frame.gain = T.Text(frame, "Number")
+	frame.gain:SetPoint("RIGHT")
+	frame.gain:SetTextColor(T.RGBA("success"))
+	local track = frame:CreateTexture(nil, "BACKGROUND")
+	track:SetColorTexture(T.RGBA("track"))
+	track:SetHeight(8)
+	track:SetPoint("LEFT", frame.name, "RIGHT", 8, 0)
+	track:SetPoint("RIGHT", frame.gain, "LEFT", -8, 0)
+	frame.track = track
+	frame.fill = frame:CreateTexture(nil, "ARTWORK")
+	frame.fill:SetColorTexture(T.RGBA("success"))
+	frame.preview = frame:CreateTexture(nil, "ARTWORK")
+	frame.preview:SetColorTexture(T.RGBA("success", 0.45))
+	return frame
+end)
+
+-- name, value within the current level, the level's size
+local function FactionStanding(factionID)
+	local majors = C_MajorFactions
+	local major = majors and majors.GetMajorFactionData and majors.GetMajorFactionData(factionID)
+	if major and major.name then
+		return major.name, Num(major.renownReputationEarned), Num(major.renownLevelThreshold)
+	end
+	local rep = C_Reputation
+	local data = rep and rep.GetFactionDataByID and rep.GetFactionDataByID(factionID)
+	if data and data.name then
+		local floor = Num(data.currentReactionThreshold)
+		return data.name, Num(data.currentStanding) - floor, Num(data.nextReactionThreshold) - floor
+	end
+end
+
+-- heading: the Rewards heading isn't there yet (the quest gives nothing else)
+local function Reputation(heading)
+	local offer = C_QuestOffer and C_QuestOffer.GetQuestOfferMajorFactionReputationRewards
+	if not offer then return end
+	local ok, list = pcall(offer)
+	if not (ok and type(list) == "table") then return end
+	local rows = {}
+	for _, reward in ipairs(list) do
+		local amount = Num(reward.rewardAmount)
+		local name, value, size
+		if reward.factionID then name, value, size = FactionStanding(reward.factionID) end
+		if name and amount > 0 then
+			rows[#rows + 1] = {name = name, value = value, size = size, amount = amount}
+		end
+	end
+	if #rows > 0 and heading then D.Section(L.DLG_QUEST_REWARDS) end
+	for _, row in ipairs(rows) do
+		local name, value, size, amount = row.name, row.value, row.size, row.amount
+		local frame = D.Get("questRep")
+		frame:SetWidth(D.Width())
+		frame.name:SetText(name)
+		frame.gain:SetText("+" .. BreakUpLargeNumbers(amount))
+		D.Place(frame, 16)
+		-- (the track's width is known once placed: from the texts' widths)
+		local room = D.Width() - 104 - 16 - math.ceil(frame.gain:GetUnboundedStringWidth())
+		local now = size > 0 and math.min(1, math.max(0, value / size)) or 0
+		local after = size > 0 and math.min(1, (value + amount) / size) or 1
+		local fillW = math.floor(room * now)
+		frame.fill:ClearAllPoints()
+		frame.fill:SetPoint("TOPLEFT", frame.track, "TOPLEFT")
+		frame.fill:SetPoint("BOTTOMLEFT", frame.track, "BOTTOMLEFT")
+		frame.fill:SetWidth(math.max(1, fillW))
+		frame.fill:SetShown(fillW > 0)
+		local previewW = math.max(1, math.floor(room * after) - fillW)
+		frame.preview:ClearAllPoints()
+		frame.preview:SetPoint("TOPLEFT", frame.track, "TOPLEFT", fillW, 0)
+		frame.preview:SetPoint("BOTTOMLEFT", frame.track, "BOTTOMLEFT", fillW, 0)
+		frame.preview:SetWidth(previewW)
+	end
+end
+
+
 --[[ Best reward marks (as the Hub's quest module marks the game's buttons) ]]--
 
 local markRound = 0 -- a new page stops the pending retries of the last one
@@ -496,8 +724,8 @@ local function MarkChoices(buttons, tries, round)
 	end
 	if round ~= markRound then return end
 	for _, button in ipairs(buttons) do
-		button.coin:Hide()
-		button.upgrade:SetText("")
+		button.best, button.upText = nil, nil
+		LayoutBadges(button)
 	end
 	if #buttons < 2 then return end
 
@@ -532,8 +760,14 @@ local function MarkChoices(buttons, tries, round)
 		end)
 		return
 	end
-	if valueButton then valueButton.coin:Show() end
-	if upButton then upButton.upgrade:SetText(UpgradeText(upResult) or "") end
+	if valueButton then
+		valueButton.best = true
+		LayoutBadges(valueButton)
+	end
+	if upButton then
+		upButton.upText = UpgradeText(upResult)
+		LayoutBadges(upButton)
+	end
 end
 
 
@@ -555,21 +789,14 @@ local function Rewards(complete)
 	page.choices = {}
 	if numChoices + numRewards + #currencies + #spells == 0 and money == 0 and xp == 0 and honor == 0
 		and not title and not skillPoints then
+		Reputation(true)
 		return
 	end
-	D.Heading(L.DLG_QUEST_REWARDS)
+	D.Section(L.DLG_QUEST_REWARDS)
 
 	-- the choices
 	if numChoices > 0 then
-		local line
-		if numChoices == 1 then
-			line = REWARD_ITEMS_ONLY
-		elseif complete then
-			line = REWARD_CHOOSE
-		else
-			line = REWARD_CHOICES
-		end
-		D.Paragraph(line, "Body")
+		D.Paragraph(numChoices == 1 and L.DLG_QUEST_RECEIVE or L.DLG_QUEST_CHOOSE_ONE, "BodyMuted")
 		local buttons = {}
 		for i = 1, numChoices do
 			local extra = {number = numChoices > 1 and i or nil}
@@ -596,7 +823,7 @@ local function Rewards(complete)
 
 	-- spells
 	if #spells > 0 then
-		D.Paragraph(L.DLG_QUEST_SPELLS, "Body")
+		D.Paragraph(L.DLG_QUEST_SPELLS, "BodyMuted")
 		for _, spell in ipairs(spells) do
 			local frame = D.Get("questSpell")
 			frame.spellID = spell.spellID
@@ -614,17 +841,17 @@ local function Rewards(complete)
 	-- what comes with it: money, experience, honor, skill points, items, currencies
 	if numRewards + #currencies > 0 or money > 0 or xp > 0 or honor > 0 or skillPoints then
 		local also = numChoices > 0 or #spells > 0 or title
-		D.Paragraph(also and REWARD_ITEMS or REWARD_ITEMS_ONLY, "Body")
+		D.Paragraph(also and L.DLG_QUEST_ALSO or L.DLG_QUEST_RECEIVE, "BodyMuted")
 
 		local parts = {}
 		if money > 0 then parts[#parts + 1] = Kit.Coins(money) end
-		if xp > 0 then parts[#parts + 1] = L.DLG_QUEST_XP:format(T.Paint("text", BreakUpLargeNumbers(xp))) end
-		if honor > 0 then parts[#parts + 1] = L.DLG_QUEST_HONOR:format(T.Paint("text", BreakUpLargeNumbers(honor))) end
+		if xp > 0 then parts[#parts + 1] = XP_HEX .. L.DLG_QUEST_XP:format(BreakUpLargeNumbers(xp)) .. "|r" end
+		if honor > 0 then parts[#parts + 1] = L.DLG_QUEST_HONOR:format(BreakUpLargeNumbers(honor)) end
 		if skillPoints then
 			local icon = skillIcon and ("|T%s:14:14|t "):format(skillIcon) or ""
-			parts[#parts + 1] = icon .. T.Paint("text", "+" .. skillPoints) .. " " .. (skillName or "")
+			parts[#parts + 1] = icon .. "+" .. skillPoints .. " " .. T.Paint("textMuted", skillName or "")
 		end
-		if #parts > 0 then D.Paragraph(table.concat(parts, "     "), "BodyMuted") end
+		if #parts > 0 then D.Paragraph(table.concat(parts, "     "), "Number", "text") end
 
 		local buttons = {}
 		for i = 1, numRewards do
@@ -643,6 +870,147 @@ local function Rewards(complete)
 		Grid(buttons)
 		if #compact > 0 then CompactCurrencies(compact) end
 	end
+	Reputation()
+end
+
+
+--[[ Turn-in cards (progress): what is asked, what you have ]]--
+
+D.Pool("questNeed", function(parent)
+	local frame = CreateFrame("Frame", nil, parent)
+	frame:SetHeight(NEED_H)
+	Skin.Box(frame, "card")
+	local box = IconBox(frame, NEED_ICON, 1)
+	box:SetPoint("LEFT", 8, 0)
+	frame.box = box
+
+	frame.need = T.Text(frame, "Number")
+	frame.need:SetPoint("TOPRIGHT", -10, -12)
+	frame.have = T.Text(frame, "Number")
+	frame.have:SetPoint("RIGHT", frame.need, "LEFT", 0, 0)
+	frame.check = frame:CreateTexture(nil, "OVERLAY")
+	frame.check:SetSize(14, 14)
+	frame.check:SetTexture(T.Texture("check"))
+	frame.check:SetVertexColor(T.RGBA("success"))
+	frame.check:SetPoint("RIGHT", frame.have, "LEFT", -6, 0)
+	frame.name = T.Text(frame, "Body")
+	frame.name:SetJustifyH("LEFT")
+	frame.name:SetPoint("TOPLEFT", box, "TOPRIGHT", 12, -3)
+
+	frame.bar = UI.ProgressBar(frame, {height = 8, color = "success"})
+	frame.bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 12, 3)
+	frame.bar:SetPoint("RIGHT", -10, 0)
+
+	frame:EnableMouse(true)
+	frame:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if self.objectType == "currency" then
+			GameTooltip:SetQuestCurrency("required", self.questIndex)
+		else
+			GameTooltip:SetQuestItem("required", self.questIndex)
+		end
+		GameTooltip:Show()
+	end)
+	frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return frame
+end)
+
+-- opts = {index, objectType, name, texture, quality, need, have}; true when there is enough
+local function NeedCard(opts)
+	local frame = D.Get("questNeed")
+	frame.questIndex, frame.objectType = opts.index, opts.objectType
+	local width = D.Width()
+	frame:SetWidth(width)
+	local need, have = opts.need, opts.have
+	local done = have >= need
+
+	frame.box.icon:SetTexture(opts.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+	local r, g, b = QualityRGB(opts.quality)
+	frame.box.fuiRim:SetVertexColor(r, g, b, 0.6)
+	frame.box.count:SetText(need > 1 and BreakUpLargeNumbers(need) or "")
+	frame.fuiRim:SetVertexColor(T.RGBA(done and "success" or "edge", done and 0.3 or nil))
+
+	frame.have:SetText(BreakUpLargeNumbers(have))
+	frame.have:SetTextColor(T.RGBA(done and "success" or "danger"))
+	frame.need:SetText(" / " .. BreakUpLargeNumbers(need))
+	frame.need:SetTextColor(T.RGBA(done and "success" or "textMuted"))
+	frame.check:SetShown(done)
+	frame.bar:SetValue(need > 0 and math.min(1, have / need) or 1)
+
+	local numbersW = math.ceil(frame.have:GetUnboundedStringWidth() + frame.need:GetUnboundedStringWidth())
+	frame.name:SetWidth(math.max(40, width - 8 - NEED_ICON - 12 - 10 - numbersW - (done and 20 or 0) - 8))
+	frame.name:SetText(opts.name or "")
+	frame.name:SetTextColor(r, g, b)
+	D.Place(frame, NEED_H)
+	return done
+end
+
+-- builds the Turn-in section; returns what is still missing (texts) for the locked button
+local COVERED_BY = {item = "items", currency = "currencies", money = "money"}
+
+local function TurnIn(completable)
+	local cost = Num(GetQuestMoneyToGet())
+	local numItems = Num(GetNumQuestItems())
+	local numCurrencies = Num(GetNumQuestCurrencies())
+	local hideItems = C_QuestOffer and C_QuestOffer.GetHideRequiredItems and C_QuestOffer.GetHideRequiredItems()
+
+	local items, currencies = {}, {}
+	if not hideItems then
+		for i = 1, numItems do
+			if IsQuestItemHidden(i) == 0 then
+				local name, texture, count, quality, _, itemID = GetQuestItemInfo("required", i)
+				local item = itemID or GetQuestItemLink("required", i)
+				local have = (item and GetItemCount) and Num(GetItemCount(item)) or 0
+				items[#items + 1] = {index = i, objectType = "item", name = name, texture = texture,
+					quality = quality, need = Num(count), have = have}
+			end
+		end
+	end
+	for i = 1, numCurrencies do
+		local info = C_QuestOffer and C_QuestOffer.GetQuestRequiredCurrencyInfo and C_QuestOffer.GetQuestRequiredCurrencyInfo(i)
+		if info then
+			local owned = info.currencyID and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo
+				and C_CurrencyInfo.GetCurrencyInfo(info.currencyID)
+			currencies[#currencies + 1] = {index = i, objectType = "currency", name = info.name,
+				texture = info.texture, quality = info.quality, need = Num(info.requiredAmount),
+				have = owned and Num(owned.quantity) or 0}
+		end
+	end
+
+	-- what the log still lacks that the cards don't show (a kill, an event, an item not handed in)
+	local covered = {items = #items > 0, currencies = #currencies > 0, money = cost > 0}
+	local others = {}
+	if not completable and page.questID and page.questID > 0 then
+		for _, objective in ipairs(C_QuestLog.GetQuestObjectives(page.questID) or {}) do
+			local by = COVERED_BY[objective.type]
+			if objective.text and objective.text ~= "" and not (by and covered[by]) then
+				others[#others + 1] = objective
+			end
+		end
+	end
+
+	local missing = {}
+	if #items + #currencies + #others == 0 and cost <= 0 then return missing end
+	D.Section(L.DLG_SEC_TURNIN)
+	for _, list in ipairs({items, currencies}) do
+		for _, entry in ipairs(list) do
+			-- (done: the game knows better than a count of the bags)
+			if completable then entry.have = math.max(entry.have, entry.need) end
+			if not NeedCard(entry) then
+				missing[#missing + 1] = BreakUpLargeNumbers(entry.need - entry.have) .. " " .. (entry.name or "")
+			end
+		end
+	end
+	if cost > 0 then
+		local money = Num(GetMoney())
+		local enough = completable or money >= cost
+		D.Paragraph(REQUIRED_MONEY .. " " .. T.Paint(enough and "success" or "danger", Kit.Coins(cost)), "Body")
+		if not enough then missing[#missing + 1] = Kit.Coins(cost - money) end
+	end
+	for _, objective in ipairs(others) do
+		D.Bullet(objective.text, objective.finished and "success" or nil)
+	end
+	return missing
 end
 
 
@@ -675,6 +1043,10 @@ local function Decline()
 	end
 end
 
+local function Quote(text)
+	if text and text ~= "" then D.Quote(text) end
+end
+
 
 --[[ Pages ]]--
 
@@ -685,15 +1057,17 @@ local function Detail(keep)
 	if start ~= 0 and C_Item and C_Item.GetItemIconByID then icon = C_Item.GetItemIconByID(start) end
 	Header("detail", icon)
 
-	D.Paragraph(GetQuestText())
+	Quote(GetQuestText())
 	local objectives = GetObjectiveText()
-	if objectives and objectives ~= "" then
-		D.Heading(QUEST_OBJECTIVES)
-		D.Paragraph(objectives)
-	end
 	local cost = Num(GetQuestMoneyToGet())
-	if cost > 0 then
-		D.Paragraph(REQUIRED_MONEY .. " " .. T.Paint(cost > Num(GetMoney()) and "danger" or "text", Kit.Coins(cost)), "Body")
+	if (objectives and objectives:find("%S")) or cost > 0 then
+		D.Section(QUEST_OBJECTIVES)
+		for line in (objectives or ""):gmatch("[^\r\n]+") do
+			if line:find("%S") then D.Bullet(line) end
+		end
+		if cost > 0 then
+			D.Paragraph(REQUIRED_MONEY .. " " .. T.Paint(cost > Num(GetMoney()) and "danger" or "text", Kit.Coins(cost)), "Body")
+		end
 	end
 	Rewards(false)
 	D.Finish()
@@ -726,54 +1100,19 @@ end
 
 local function Progress(keep)
 	D.Open("progress", "questnpc")
-	Header("progress")
-	D.Paragraph(GetProgressText())
-
-	-- what the quest asks for
-	local cost = Num(GetQuestMoneyToGet())
-	local numItems = Num(GetNumQuestItems())
-	local numCurrencies = Num(GetNumQuestCurrencies())
-	local hideItems = C_QuestOffer and C_QuestOffer.GetHideRequiredItems and C_QuestOffer.GetHideRequiredItems()
-	local buttons = {}
-	if not hideItems then
-		for i = 1, numItems do
-			if IsQuestItemHidden(i) == 0 then buttons[#buttons + 1] = QuestItem("required", i) end
-		end
-	end
-	for i = 1, numCurrencies do
-		local info = C_QuestOffer and C_QuestOffer.GetQuestRequiredCurrencyInfo and C_QuestOffer.GetQuestRequiredCurrencyInfo(i)
-		if info then
-			buttons[#buttons + 1] = ItemButton({questType = "required", index = i, objectType = "currency",
-				name = info.name, texture = info.texture, count = info.requiredAmount, quality = info.quality})
-		end
-	end
-	if cost > 0 or #buttons > 0 then
-		D.Heading(L.DLG_QUEST_REQUIRED)
-		if cost > 0 then
-			D.Paragraph(REQUIRED_MONEY .. " " .. T.Paint(cost > Num(GetMoney()) and "danger" or "text", Kit.Coins(cost)), "Body")
-		end
-		Grid(buttons)
-	end
-
-	-- not done yet: where the objectives stand
-	local completable = IsQuestCompletable()
-	if not completable and page.questID and page.questID > 0 then
-		local objectives = C_QuestLog.GetQuestObjectives(page.questID) or {}
-		if #objectives > 0 then
-			D.Heading(QUEST_OBJECTIVES)
-			for _, objective in ipairs(objectives) do
-				if objective.text and objective.text ~= "" then
-					-- (painted in the text: a pooled font string keeps a colour set on it)
-					D.Paragraph(T.Paint(objective.finished and "success" or "textMuted", "- " .. objective.text), "Body")
-				end
-			end
-		end
-	end
+	local completable = IsQuestCompletable() and true or false
+	Header("progress", nil, completable)
+	Quote(GetProgressText())
+	local missing = TurnIn(completable)
 	D.Finish()
 
+	local reason
+	if not completable then
+		reason = #missing > 0 and L.DLG_MISSING:format(table.concat(missing, ", ")) or L.DLG_QUEST_NOT_DONE
+	end
 	local lock, moneyCost = MoneyLock()
 	D.SetButtons({
-		text = CONTINUE, onClick = CompleteQuest, enabled = completable and true or false,
+		text = CONTINUE, onClick = CompleteQuest, enabled = completable, reason = reason,
 		lock = KeepLock(keep, math.max(1, lock)),
 		tip = moneyCost > 0 and L.DLG_QUEST_LOCK_TIP:format(Kit.Coins(moneyCost)) or nil,
 	}, {text = CANCEL, onClick = D.Close})
@@ -782,7 +1121,7 @@ end
 local function Complete(keep)
 	D.Open("complete", "questnpc")
 	Header("complete")
-	D.Paragraph(GetRewardText())
+	Quote(GetRewardText())
 	Rewards(true)
 	D.Finish()
 
@@ -809,7 +1148,7 @@ local function Complete(keep)
 		end
 	end
 
-	-- choosing: the chosen button lit, the Complete button on
+	-- choosing: the chosen card lit, the Complete button on
 	function page.select(index)
 		page.choice = index
 		for _, button in ipairs(page.choices) do
@@ -835,6 +1174,7 @@ local function Complete(keep)
 		D.SetCycle(function()
 			page.select((page.choice or 0) % numChoices + 1)
 		end)
+		D.SetNote(L.DLG_SWAP_REWARD, nil, nil, L.DLG_KEY_TAB)
 		MarkChoices(page.choices)
 	end
 end
