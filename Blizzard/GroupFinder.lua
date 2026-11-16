@@ -65,10 +65,10 @@ local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegion
 
 F.AddStrings({
 	OPT_SKIN_GROUPFINDER = "Group finder window in ForeverUI's look",
-	OPT_SKIN_GROUPFINDER_TIP = "The game's group finder window (list yourself, browse groups, who list) like ForeverUI's windows: dark body, side tabs as bookmarks, the category buttons, check boxes, buttons and lists in our boxes. The role and category art stays the game's.",
+	OPT_SKIN_GROUPFINDER_TIP = "The game's group finder window (list yourself, browse groups, who list) like ForeverUI's windows: dark body, side tabs as bookmarks, the category buttons, check boxes, buttons and lists in our boxes, with our painted role icons and category art.",
 }, {
 	OPT_SKIN_GROUPFINDER = "Procurar grupo no visual do ForeverUI",
-	OPT_SKIN_GROUPFINDER_TIP = "A janela de procurar grupo do jogo (listar-se, procurar grupos, lista de quem) como as janelas do ForeverUI: fundo escuro, abas laterais como marcadores, os botões de categoria, as caixas de seleção, os botões e as listas nas nossas caixas. A arte das funções e das categorias continua do jogo.",
+	OPT_SKIN_GROUPFINDER_TIP = "A janela de procurar grupo do jogo (listar-se, procurar grupos, lista de quem) como as janelas do ForeverUI: fundo escuro, abas laterais como marcadores, os botões de categoria, as caixas de seleção, os botões e as listas nas nossas caixas, com nossos ícones pintados das funções e a nossa arte das categorias.",
 })
 
 local GroupFinder = {}
@@ -240,9 +240,23 @@ end
 
 --[[ Listing: roles, categories, activities ]]--
 
+-- Our painted strip per category (Media\GroupFinder\cat_*, by LFGLISTING_CATEGORY_TEXTURES' keys);
+-- the game sets its atlas each time the buttons are rebuilt, categoryID just before: ours after it.
+-- A category we have no art for (raids) keeps the game's.
+local CATEGORY_FILES = {[2] = "cat_dungeons", [116] = "cat_quests", [118] = "cat_battlegrounds", [120] = "cat_custom"}
+
+local function PaintCategory(button)
+	local file = CATEGORY_FILES[button.categoryID]
+	if not file then return end
+	button.Icon:SetTexture(F.media .. "Media\\GroupFinder\\" .. file)
+	button.Icon:SetTexCoord(0, 1, 0, 1)
+end
+
 local function DressCategory(button)
 	local icon = button.Icon
 	if not IsFrame(icon) or parts[button] then return end
+	PaintCategory(button)
+	hooksecurefunc(icon, "SetAtlas", function() F.Call(PaintCategory, button) end)
 	Fade(button.Cover)
 	Fade(button:GetPushedTexture())
 	Fade(button:GetHighlightTexture())
