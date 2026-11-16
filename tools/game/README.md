@@ -9,6 +9,10 @@ Uso pessoal (como os dados do MapUtils).
 - `minimap_tiles.py`: lê nos arquivos WDT dos dois continentes (bloco MAID) a imagem de minimapa de cada
   quadrado e grava `Data\MinimapTiles.lua`, usado pelo minimapa próprio. Rodar de novo depois de uma
   atualização do jogo: `python -I minimap_tiles.py`.
+- `db2.py`: leitor mínimo de tabelas DB2 (WDC5), usado para as tabelas de atlas.
+- `extract_ui_art.py <pasta>`: extrai a arte da janela de talentos (fundos e ícones de especialização) e
+  do Procurando grupo (papéis, bandeira, faixas das categorias) para `talents/` e `groupfinder/`, com
+  `atlas.json`. Referência para redesenhar; uso pessoal.
 - `extract.py <pasta>`: extrai os mapas clássicos (`interface/worldmap/*_c60`, com o mapa base montado em
   um PNG de 1002 x 668) e a arte do minimapa.
 
