@@ -384,15 +384,3 @@ Cabeçalho de cada árvore na janela de talentos.
 | 25 | 4, 1 | druid_balance | `Media/Specs/druid_balance.tga` |
 | 26 | 4, 2 | druid_feral | `Media/Specs/druid_feral.tga` |
 | 27 | 4, 3 | druid_restoration | `Media/Specs/druid_restoration.tga` |
-
-## Sem folha-fonte
-
-Estes vieram do arquivo do jogo (64 x 64) ampliado, porque a folha-fonte se perdeu; ficam
-menos nítidos que os outros:
-
-- `Media/Tabs/merchant_buy.tga`
-- `Media/Tabs/merchant_buyback.tga`
-- `Media/Tabs/merchant_repair.tga`
-- `Media/Tabs/merchant_repair_one.tga`
-- `Media/Tabs/merchant_repair_guild.tga`
-- `Media/Tabs/merchant_junk.tga`
