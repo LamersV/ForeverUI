@@ -68,6 +68,7 @@ Skins.defaults = {
 	taxi = true, -- the flight master's map with our wings (Blizzard/Taxi.lua)
 	auction = true, -- the auction house window in our look (Blizzard/AuctionHouse.lua)
 	dressup = true, -- the dressing room in our look (Blizzard/DressUp.lua)
+	transmog = true, -- the transmogrifier's window in our look (Blizzard/Transmog.lua)
 	calendar = true, -- the calendar window in our look (Blizzard/Calendar.lua)
 	dialogue = true, -- our window in place of the game's quest and gossip windows (Blizzard/Dialogue/)
 	dialogueInstance = true, -- the game's own windows inside dungeons and raids (live)
@@ -183,6 +184,9 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.dressup then
 			P:Check{"dressup", L.OPT_SKIN_DRESSUP, tip = L.OPT_SKIN_DRESSUP_TIP, reload = true}
+		end
+		if Skins.modules.transmog then
+			P:Check{"transmog", L.OPT_SKIN_TRANSMOG, tip = L.OPT_SKIN_TRANSMOG_TIP, reload = true}
 		end
 		if Skins.modules.calendar then
 			P:Check{"calendar", L.OPT_SKIN_CALENDAR, tip = L.OPT_SKIN_CALENDAR_TIP, reload = true}

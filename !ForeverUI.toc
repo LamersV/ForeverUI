@@ -94,6 +94,7 @@ Blizzard\Trainer.lua
 Blizzard\Taxi.lua
 Blizzard\AuctionHouse.lua
 Blizzard\DressUp.lua
+Blizzard\Transmog.lua
 Blizzard\Dialogue\Core.lua
 Blizzard\Dialogue\Gossip.lua
 Blizzard\Dialogue\Quest.lua
