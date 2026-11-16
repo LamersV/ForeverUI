@@ -671,7 +671,9 @@ ns.Pins:Register(Quests)
 -- The same quests on our own minimap (OwnMinimap.lua), which covers the game's minimap and
 -- its "?" where a complete quest is turned in (Quests.lua leaves those to the game). Only the
 -- complete ones: the game's minimap marks a quest in progress by its area, drawn by ours.
-local MiniQuests = {miniOnly = true, hint = L.GAME_QUEST_HINT, Tooltip = Quests.Tooltip}
+-- A click selects the quest as on the map, and the selected one shows its light badge.
+local MiniQuests = {miniOnly = true, hint = L.GAME_QUEST_HINT, miniHint = L.MINI_QUEST_HINT,
+	Tooltip = Quests.Tooltip, OnClick = Quests.OnClick, IsTracked = Quests.IsTracked}
 
 function MiniQuests:IsEnabled()
 	return ns.OwnMinimap and ns.OwnMinimap:IsCovering()

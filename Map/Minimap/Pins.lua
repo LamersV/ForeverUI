@@ -137,7 +137,7 @@ local function PinEnter(pin)
 	GameTooltip:SetOwner(pin, "ANCHOR_LEFT")
 	entry.provider:Tooltip(pin, pin.list)
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(L.MINI_PIN_HINT, 0.6, 0.6, 0.6)
+	GameTooltip:AddLine(entry.provider.miniHint or L.MINI_PIN_HINT, 0.6, 0.6, 0.6)
 	GameTooltip:Show()
 end
 
@@ -153,7 +153,10 @@ local function PinClick(pin, button)
 	local entry = pin.list[1]
 	if not entry then return end
 	local provider = entry.provider
-	if provider and provider.OnClick and provider:OnClick(pin, button, entry) then return end
+	if provider and provider.OnClick and provider:OnClick(pin, button, entry) then
+		if GameTooltip:IsOwned(pin) then PinEnter(pin) end -- (what the click changed, as the selected quest)
+		return
+	end
 	if button == "LeftButton" and entry.wmap then
 		ns:ToggleWaypoint(entry.wmap, entry.wx, entry.wy)
 	end
@@ -243,9 +246,13 @@ function MiniMap:UpdatePins(force)
 			count = count + 1
 			local pin = GetPin(count)
 			local entry = candidate.entry
-			-- its look only when the pin now shows another entry: walking, it only moves
-			if force or pin.list[1] ~= entry then
+			-- selected like on the map (the selected quest: its light badge), for providers that say
+			local provider = entry.provider
+			local tracked = provider and provider.IsTracked and provider:IsTracked(entry) and true or false
+			-- its look only when the pin now shows another entry or selection: walking, it only moves
+			if force or pin.list[1] ~= entry or pin.tracked ~= tracked then
 				pin.list[1] = entry
+				pin.tracked = tracked
 				ns.PinArt(pin, entry)
 				-- quest pins (givers, turn-ins) and the important ones (rares, corpse, waypoint)
 				-- one level over the rest (town services), so they are drawn on top
@@ -395,5 +402,7 @@ function S.SetupPins()
 		ns:RegisterEvent(event, function() MiniMap:RefreshPins(false) end)
 	end
 	ns:On("PinsDirty", function() MiniMap:RefreshPins() end)
+	-- another quest selected: its pin's look (and the one it left) at once
+	ns:RegisterEvent("SUPER_TRACKING_CHANGED", function() MiniMap:UpdatePins(true) end)
 	MiniMap:RefreshPins()
 end
