@@ -107,10 +107,10 @@ local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegion
 
 F.AddStrings({
 	OPT_SKIN_TALENTS = "Talents window in ForeverUI's look",
-	OPT_SKIN_TALENTS_TIP = "The talents window like ForeverUI's windows: dark body, our tabs, buttons and search box, the talents in our boxes with the rim in their state's colour, the trees' names in our fonts. The class art stays the game's.",
+	OPT_SKIN_TALENTS_TIP = "The talents window like ForeverUI's windows: dark body, our tabs, buttons and search box, the talents in our boxes with the rim in their state's colour, the trees' names in our fonts, our painted class art and spec icons.",
 }, {
 	OPT_SKIN_TALENTS = "Janela de talentos no visual do ForeverUI",
-	OPT_SKIN_TALENTS_TIP = "A janela de talentos como as janelas do ForeverUI: fundo escuro, nossas abas, botões e caixa de busca, os talentos nas nossas caixas com o filete na cor do seu estado, os nomes das árvores nas nossas fontes. A arte da classe continua do jogo.",
+	OPT_SKIN_TALENTS_TIP = "A janela de talentos como as janelas do ForeverUI: fundo escuro, nossas abas, botões e caixa de busca, os talentos nas nossas caixas com o filete na cor do seu estado, os nomes das árvores nas nossas fontes, a nossa arte pintada da classe e os nossos ícones de especialização.",
 })
 
 local Talents = {}
@@ -167,6 +167,25 @@ local function DressArt()
 		end
 	end
 	parts[talents] = shade
+end
+
+-- Our painted class art (Media\Talents\bg_<class>: the three trees side by side, like the game's
+-- one atlas per class) on the art and its activation copies; the game sets its atlas again on
+-- every UpdateSpecBackground: ours after it. A class we have no art for keeps the game's.
+local CLASS_ART = {WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true,
+	SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true}
+
+local function PaintClassArt()
+	local _, class = UnitClass("player")
+	if not CLASS_ART[class] then return end
+	local file = F.media .. "Media\\Talents\\bg_" .. class:lower()
+	for _, key in ipairs({"ClassBackground", "OverlayBackgroundRight", "OverlayBackgroundMid", "BackgroundFlash"}) do
+		local texture = talents[key]
+		if IsFrame(texture) and texture:IsObjectType("Texture") then
+			texture:SetTexture(file)
+			texture:SetTexCoord(0, 1, 0, 1)
+		end
+	end
 end
 
 
@@ -520,6 +539,10 @@ local function Setup()
 	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
 	F.Call(Kit.TitleButton, window.CloseButton or _G.PlayerSpellsFrameCloseButton, Kit.TITLE_RIGHT, "close")
 	F.Call(DressArt)
+	F.Call(PaintClassArt)
+	if type(talents.UpdateSpecBackground) == "function" then
+		hooksecurefunc(talents, "UpdateSpecBackground", function() F.Call(PaintClassArt) end)
+	end
 
 	local tabs = talents.TabSystem
 	if IsFrame(tabs) then
