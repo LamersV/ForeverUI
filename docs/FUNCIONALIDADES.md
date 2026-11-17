@@ -863,6 +863,13 @@ Arquivos de mídia novos (`Media/Window/medal_*.tga`): reiniciar o jogo.
 | R8-18 | Roda do mouse sobre janelas | Com uma janela aberta (personagem, grimório...), rodar o mouse sobre ela: a câmera dá zoom normalmente. Com Ctrl apertado: a janela muda de escala | ⬜ |
 | R8-19 | Minimapa sempre quadrado | Ligar e desligar "Girar minimapa" nas opções do jogo; entrar num lugar fechado: o minimapa do jogo continua quadrado | ⬜ |
 | R8-12 | Janelas paradas | Abrir o Legado: arrasta pela barra do título. Com o Legado (ou o grimório) aberto, abrir e fechar o mapa, o personagem, a bolsa: ele não muda de lugar nem de tamanho. Fechar e abrir de novo: o jogo escolhe o lugar outra vez (salvo se você o arrastou). Opções > Janelas > "Janelas abertas ficam onde estão" desligado: volta o comportamento do jogo | ⬜ |
+| R8-20 | `/foui cpu rec` | `/foui cpu rec` → "gravando". Jogar alguns minutos (uma luta, abrir o mapa, a bolsa). `/foui cpu rec` de novo → até 15 linhas "evento @arquivo:linha" com ms, ms/s, chamadas, média e pico, a mais pesada primeiro. `/foui mem` durante a gravação a para e mostra a memória | ⬜ |
+| R8-21 | `/foui cpu` com os dados de missões | `/foui cpu` fora de combate: a última linha diz quanto os dados de missões do mapa ocuparam (~MB) ou "não montados" com quem dá missão desligado | ⬜ |
+| R8-22 | `/foui taint` | `/foui taint` → "vigiando 8 tabelas". Abrir e fechar janelas, o mapa, entrar e sair de combate. `/foui taint` de novo → "parado: N campos". `/foui taint report` lista o que foi anotado, com data, "[combat]" e o addon culpado (o ForeverUI em vermelho); `/foui taint clear` apaga. **Mande o relatório**: cada campo culpando o ForeverUI é uma pista de "ação bloqueada" | ⬜ |
+| R8-23 | Alcance só com alvo | Com alvo ou foco: o quadro fica apagado fora de alcance como antes. Sem alvo nem foco: `/foui cpu rec` por um minuto não lista nada de alcance | ⬜ |
+| R8-24 | Aba "O que treinar" | Grimório > O que treinar: a lista da sua classe, as magias de missão da sua raça e os descontos de reputação como antes (os dados das outras classes deixaram de ser montados) | ⬜ |
+| R8-25 | Brilho de missão: criatura marcada por outro | Com o brilho nas criaturas de missão, outro jogador acerta uma delas primeiro: o brilho esmaece. Sem nenhuma criatura acesa, nada é escutado | ⬜ |
+| R8-26 | Login e /reload | Login e `/reload`: opções, bolsas, mapa e grupos com as configurações de sempre (os tratadores de carga agora se desligam depois de rodar) | ⬜ |
 
 ## Comandos (antes → depois)
 

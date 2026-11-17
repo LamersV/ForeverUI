@@ -59,15 +59,17 @@ A correção certa depende de dois resultados no jogo: `/foui map areas test` e 
 
 ## 4. Desempenho e diagnóstico
 
-| # | Proposta | Onde |
-|---|---|---|
-| 4.1 | `/foui taint`: ler com `issecurevariable` os campos de `EditModeManagerFrame`, `UIPanelWindows`, `PlayerSpellsFrame` e registrar `ADDON_ACTION_BLOCKED` (modelo: `TaintWatch.lua`) | novo |
-| 4.2 | `/foui cpu start\|stop` com tempo por função (`debugprofilestop`), nos moldes de `Perf.lua`/`PerfTrace.lua` | `Core/Profiler.lua`, `Core/Core.lua` |
-| 4.3 | `F:RegisterUnitEvent`. Hoje são globais: `UNIT_FLAGS` (`Hub/QuestGlow.lua:698`, dispara para cada placa e membro de raide), `UNIT_QUEST_LOG_CHANGED` (`Hub/Bags/Data.lua:675`) e `UNIT_LEVEL` (`Hub/ChatNames.lua:211`) | `Core/Core.lua` |
-| 4.4 | O temporizador de alcance de 0,2 s roda a sessão inteira, mesmo sem alvo nem foco | `UnitFrames/Extras.lua:597` |
-| 4.5 | Dados de treino montam tabelas das outras classes, que viram lixo no login (~75 KB) | `Blizzard/Training/Core.lua:35`, `Data/*.lua`, `tools/convert_whatstraining.py` |
-| 4.6 | Os tratadores de `ADDON_LOADED` do próprio addon ficam registrados a sessão toda | `Core/Data.lua:106`, `Core/Character.lua:201`, `Hub/Core.lua:156`, `Map/Core.lua:146`, `Groups/Core.lua:59` |
-| 4.7 | Medir primeiro: os 558 KB de `Map/Data/QuestGivers.lua` podem ocupar memória mesmo sem uso (**suposição**) | `Map/Data/` |
+**Feito em 17/11** (precisa de teste no jogo: linhas R8-20 a R8-26 de FUNCIONALIDADES.md). O que mudou em cada item está na coluna "Feito".
+
+| # | Proposta | Onde | Feito |
+|---|---|---|---|
+| 4.1 | `/foui taint`: ler com `issecurevariable` os campos de `EditModeManagerFrame`, `UIPanelWindows`, `PlayerSpellsFrame` e registrar `ADDON_ACTION_BLOCKED` (modelo: `TaintWatch.lua`) | novo | `Core/Taint.lua`: `/foui taint` (iniciar/parar), `report`, `clear`; 8 tabelas que nós ganchamos ou movemos; anotações nos dados salvos (últimas 100). As ações bloqueadas já iam para a janela de erros |
+| 4.2 | `/foui cpu rec` (iniciar/parar) com tempo por função (`debugprofilestop`), nos moldes de `Perf.lua`/`PerfTrace.lua` | `Core/Profiler.lua`, `Core/Core.lua` | `/foui cpu rec`: o perfil do núcleo (o mesmo do `/foui mem`) agora mede também ms, pico e chamadas por tratador, incluindo os temporizadores `F:After` (antes não entravam) |
+| 4.3 | `F:RegisterUnitEvent`. Hoje são globais: `UNIT_FLAGS` (`Hub/QuestGlow.lua:698`, dispara para cada placa e membro de raide), `UNIT_QUEST_LOG_CHANGED` (`Hub/Bags/Data.lua:675`) e `UNIT_LEVEL` (`Hub/ChatNames.lua:211`) | `Core/Core.lua` | `F:RegisterUnitEvent` no núcleo; `UNIT_QUEST_LOG_CHANGED` só do jogador; `UNIT_FLAGS` só escutado enquanto alguma criatura está acesa. `UNIT_LEVEL` fica global de propósito: serve às placas de nome (unidades sem lista fixa) e é raro |
+| 4.4 | O temporizador de alcance de 0,2 s roda a sessão inteira, mesmo sem alvo nem foco | `UnitFrames/Extras.lua:597` | o temporizador liga com alvo ou foco e desliga sem nenhum dos dois |
+| 4.5 | Dados de treino montam tabelas das outras classes, que viram lixo no login (~75 KB) | `Blizzard/Training/Core.lua:35`, `Data/*.lua`, `tools/convert_whatstraining.py` | `ForClass` dá `nil` às outras classes e o arquivo para na 1ª linha; `SetQuestSpells` guarda só a classe do jogador; o conversor gera assim |
+| 4.6 | Os tratadores de `ADDON_LOADED` do próprio addon ficam registrados a sessão toda | `Core/Data.lua:106`, `Core/Character.lua:201`, `Hub/Core.lua:156`, `Map/Core.lua:146`, `Groups/Core.lua:59` | `F:OnLoad`: o tratador roda uma vez e se desliga (5 lugares) |
+| 4.7 | Medir primeiro: os 558 KB de `Map/Data/QuestGivers.lua` podem ocupar memória mesmo sem uso (**suposição**) | `Map/Data/` | medido, não mudado: os dados já são montados só quando usados (`Map/Data/QuestGivers.lua` é uma função); `/foui cpu` mostra quanto ocuparam. Decidir depois do número |
 
 Correção ao relatório de interfaces: ele sugeria um registro salvo de erros. **Já existe.** O módulo de erros grava `errorLog` nos SavedVariables, foi de lá que saíram os erros lidos hoje.
 
