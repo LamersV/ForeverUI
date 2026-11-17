@@ -34,7 +34,8 @@
 	    and the Display frame, set by SetStyle / UpdateButtonStyle)
 	  * a line (ObjectiveTrackerLineTemplate / ObjectiveTrackerAnimLineTemplate): Dash, Text
 	    (its colour set by SetStringText only when its colorStyle changes, and by the block's
-	    UpdateHighlight), Icon (the check of a finished objective)
+	    UpdateHighlight), Icon (the check of a finished objective: 16 px hung 10 px left of the
+	    line, under the quest buttons' column; ours sits in the dash's place)
 	  * the right edge buttons (module.usedRightEdgeFrames): QuestObjectiveItemButtonTemplate
 	    (icon, NormalTexture frame, Glow under an alpha animation, Count, Cooldown; the item is
 	    used by its click, so it is never scripted, moved or shown from here) and the find
@@ -66,7 +67,12 @@ local POI_SIZE = 20 -- our badge on a quest button (the button is 20 x 20)
 local HOVER_LEFT, HOVER_PAD = 30, 3 -- the hover band past a block: left over its quest button
 local GLYPH, TOGGLE_BOX = 10, 16 -- the headers' + / -
 local RULE_LIFT_TRACKER, RULE_LIFT_MODULE = 5, 2 -- the headers' rule over their bottom (32 / 26 high)
+-- The rules and the card past the quests' right edge (whose buttons, item and play, end at it):
+-- the room the titles have on the left, from the rule's start (the game's blockOffsetX). Looks
+-- only: the game's widths stay (a width of ours would reach the item button's layout).
+local RIGHT_PAD = 20
 local FIND_BOX = 20 -- the find group button's box
+local CHECK = 12 -- a finished objective's check, in its dash's place (the game's: 16)
 -- an objective not done yet: light grey, between the theme's text and its muted text (the muted
 -- one sank into bright ground); under the mouse the theme's text
 local OBJECTIVE = {0.82, 0.82, 0.84}
@@ -105,6 +111,15 @@ local function Hide(region)
 	if IsFrame(region) and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 0) end
 end
 
+-- a header's art (its background band, the add animation's shine and glow): also hidden, as the
+-- band still showed under "Missões" with its vertex alpha at 0 (nothing of the game shows them
+-- again; the add animation only plays their alpha). Not for a button's state textures, which
+-- the button shows itself.
+local function HideArt(region)
+	Hide(region)
+	if IsFrame(region) and region:IsObjectType("Texture") then region:Hide() end
+end
+
 
 --[[ Headers: the tracker's ("Todos os objetivos") and each module's ("Missões") ]]--
 
@@ -131,9 +146,9 @@ local function DressHeader(header, lift)
 	if not IsFrame(header) or parts[header] then return end
 	local refs = {}
 	parts[header] = refs
-	Hide(header.Background)
-	Hide(header.Shine)
-	Hide(header.Glow)
+	HideArt(header.Background)
+	HideArt(header.Shine)
+	HideArt(header.Glow)
 	Font(header.Text, "Heading")
 	if IsFrame(header.Text) then header.Text:SetTextColor(T.RGBA("title")) end
 
@@ -141,7 +156,7 @@ local function DressHeader(header, lift)
 	-- edge (the first block always starts fromHeaderOffsetY under that edge)
 	local rule = T.Skin.Line(header, "rim", false, "BORDER")
 	rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, lift)
-	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, lift)
+	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", RIGHT_PAD, lift)
 
 	local button = header.MinimizeButton
 	if IsFrame(button) then
@@ -168,7 +183,10 @@ local function DressBackground(tracker)
 	if not IsFrame(nine) or parts[nine] then return end
 	F.SkinKit.FadeRegions(nine)
 	local fill = F.SkinKit.Sliced(nine, "fill", "BACKGROUND", -8)
-	fill:SetAllPoints(nine)
+	-- (the game's reaches 5 past the quests on the right, 30 on the left for the quest buttons:
+	-- ours as far past the rules' end, RIGHT_PAD)
+	fill:SetPoint("TOPLEFT", nine, "TOPLEFT")
+	fill:SetPoint("BOTTOMRIGHT", nine, "BOTTOMRIGHT", RIGHT_PAD, 0)
 	local top, bottom = T.color.windowTop, T.color.window
 	if fill.SetGradient and CreateColor then
 		fill:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], bottom[4]),
@@ -311,9 +329,18 @@ local function PaintLine(line, highlighted)
 		parts[line] = true
 		Font(line.Text, "Body")
 		Font(line.Dash, "Body")
-		if IsFrame(line.Icon) and line.Icon:IsObjectType("Texture") then
-			line.Icon:SetDesaturated(true)
-			line.Icon:SetVertexColor(T.RGBA("success"))
+		local icon = line.Icon
+		if IsFrame(icon) and icon:IsObjectType("Texture") then
+			icon:SetDesaturated(true)
+			icon:SetVertexColor(T.RGBA("success"))
+			-- the check in the dash's place (the game hangs it 10 px left of the line, under the
+			-- quest buttons' column): just left of the text, on its first line. The dash keeps its
+			-- width while hidden (the text stays in the objectives' column), so it anchors.
+			if IsFrame(line.Dash) then
+				icon:SetSize(CHECK, CHECK)
+				icon:ClearAllPoints()
+				icon:SetPoint("RIGHT", line.Dash, "RIGHT", -1, 0)
+			end
 		end
 	end
 	local text = line.Text
