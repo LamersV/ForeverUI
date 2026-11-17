@@ -97,8 +97,28 @@ F.AddStrings({
 	UF_OPT_AURAS = "Buffs and debuffs",
 	UF_OPT_AURAS_TIP = "Yours are larger. Debuffs have a border in their type's colour; the mouse shows the tooltip.",
 	UF_OPT_AURAS_BELOW = "Buffs and debuffs below the frame",
-	UF_OPT_AURAS_BELOW_TIP = "Off, they go above it, out of the way of the target of target; the cast bar takes the other side.",
+	UF_OPT_AURAS_BELOW_TIP = "Off, they go above it, out of the way of the target of target. The cast bar, in its automatic place, takes the other side.",
 	UF_OPT_CAST = "Cast bar",
+	UF_OPT_AURA_SIZE_MINE = "Size of yours",
+	UF_OPT_AURA_SIZE_OTHER = "Size of the others'",
+	UF_OPT_AURA_PER_LINE = "Icons per line",
+	UF_OPT_AURA_PER_LINE_TIP = "Counted with your icons (the larger ones): the others', smaller, fit a few more. At the start, as many as the bars' width holds.",
+	UF_AURA_PER_LINE_AUTO = "bars' width",
+	UF_OPT_AURA_MAX_DEBUFFS = "Most debuffs",
+	UF_OPT_AURA_MAX_BUFFS = "Most buffs",
+	UF_OPT_AURA_MAX_TIP = "In each group: yours and the others' are counted apart (who cast an aura can be hidden in dungeons, so no total across both).",
+	UF_OPT_AURA_OTHERS_DEBUFFS = "Debuffs from others",
+	UF_OPT_AURA_OTHERS_DEBUFFS_TIP = "Off, only yours and your pet's. On a hostile creature the other players' debuffs are already left out, as on the game's target frame.",
+	UF_OPT_AURA_OTHERS_BUFFS = "Buffs from others",
+	UF_OPT_AURA_OTHERS_BUFFS_TIP = "Off, only the ones you or your pet cast.",
+	UF_OPT_CAST_HEIGHT = "Cast bar height",
+	UF_OPT_CAST_SIDE = "Cast bar place",
+	UF_CAST_AUTO = "Opposite the buffs and debuffs",
+	UF_CAST_ABOVE = "Above the frame",
+	UF_CAST_BELOW = "Below the frame",
+	UF_OPT_FOCUS_OWN = "Focus with its own settings",
+	UF_OPT_FOCUS_OWN_TIP = "Off, the focus uses the buffs, debuffs and cast bar settings above. On, the ones of the Focus section below.",
+	UF_SEC_FOCUS = "Focus: buffs, debuffs and cast bar",
 	UF_OPT_COMBO = "Combo points around the target's portrait",
 	UF_OPT_RANGE = "Fade target and focus when out of range",
 	UF_SEC_MOVE = "Place",
@@ -143,8 +163,28 @@ F.AddStrings({
 	UF_OPT_AURAS = "Bônus e penalidades",
 	UF_OPT_AURAS_TIP = "Os seus aparecem maiores. As penalidades têm a borda na cor do tipo; o mouse mostra a dica.",
 	UF_OPT_AURAS_BELOW = "Bônus e penalidades abaixo do quadro",
-	UF_OPT_AURAS_BELOW_TIP = "Desligado, ficam acima dele, longe do alvo do alvo; a barra de lançamento fica do outro lado.",
+	UF_OPT_AURAS_BELOW_TIP = "Desligado, ficam acima dele, longe do alvo do alvo. A barra de lançamento, no lugar automático, fica do outro lado.",
 	UF_OPT_CAST = "Barra de lançamento",
+	UF_OPT_AURA_SIZE_MINE = "Tamanho dos seus",
+	UF_OPT_AURA_SIZE_OTHER = "Tamanho dos de outros",
+	UF_OPT_AURA_PER_LINE = "Ícones por linha",
+	UF_OPT_AURA_PER_LINE_TIP = "Contados pelos seus ícones (os maiores): os de outros, menores, cabem alguns a mais. No começo da escala, quantos couberem na largura das barras.",
+	UF_AURA_PER_LINE_AUTO = "largura das barras",
+	UF_OPT_AURA_MAX_DEBUFFS = "Máximo de penalidades",
+	UF_OPT_AURA_MAX_BUFFS = "Máximo de bônus",
+	UF_OPT_AURA_MAX_TIP = "Em cada grupo: os seus e os de outros contam separados (quem lançou uma aura pode ficar escondido nas masmorras, então não há um total dos dois).",
+	UF_OPT_AURA_OTHERS_DEBUFFS = "Penalidades de outros",
+	UF_OPT_AURA_OTHERS_DEBUFFS_TIP = "Desligado, só as suas e as do seu ajudante. Numa criatura hostil as penalidades de outros jogadores já ficam de fora, como no quadro do jogo.",
+	UF_OPT_AURA_OTHERS_BUFFS = "Bônus de outros",
+	UF_OPT_AURA_OTHERS_BUFFS_TIP = "Desligado, só os que você ou o seu ajudante lançaram.",
+	UF_OPT_CAST_HEIGHT = "Altura da barra de lançamento",
+	UF_OPT_CAST_SIDE = "Lugar da barra de lançamento",
+	UF_CAST_AUTO = "Do lado oposto aos bônus e penalidades",
+	UF_CAST_ABOVE = "Acima do quadro",
+	UF_CAST_BELOW = "Abaixo do quadro",
+	UF_OPT_FOCUS_OWN = "Foco com ajustes próprios",
+	UF_OPT_FOCUS_OWN_TIP = "Desligado, o foco usa os ajustes de bônus, penalidades e barra de lançamento acima. Ligado, os da seção Foco abaixo.",
+	UF_SEC_FOCUS = "Foco: bônus, penalidades e lançamento",
 	UF_OPT_COMBO = "Pontos de combo em volta do retrato do alvo",
 	UF_OPT_RANGE = "Apagar alvo e foco fora de alcance",
 	UF_SEC_MOVE = "Lugar",
@@ -192,16 +232,55 @@ UF.defaults = {
 	healthText = "percent", -- percent | value | both | none
 	powerText = true,
 	rangeFade = true,
-	auras = true,
-	aurasBelow = false,
-	castbar = true,
 	combo = true,
 	healPrediction = true,
 	powerCost = true,
 	threatPercent = true,
 	units = {pet = true, targettarget = true, focus = true, focustarget = true},
 	positions = {}, -- unit -> {point, relPoint, x, y} on UIParent
+	focusOwn = false, -- the focus frame reads UF.TARGET_DEFAULTS' keys from focus = {...} (UF.Opt)
 }
+
+-- The target's auras and cast bar: on the saved table itself (the target, and the focus unless
+-- focusOwn) and again under focus (the focus' own). Read through UF.Opt.
+UF.TARGET_DEFAULTS = {
+	auras = true,
+	aurasBelow = false,
+	auraSizeMine = 21, -- the game's target frame's sizes
+	auraSizeOther = 17,
+	auraPerLine = 0, -- 0: as many as the bars' width holds
+	auraMaxDebuffs = 12, -- in each group: yours, the others'
+	auraMaxBuffs = 16,
+	auraOthersDebuffs = true,
+	auraOthersBuffs = true,
+	castbar = true,
+	castHeight = 12,
+	castSide = "auto", -- auto (the side the auras don't take) | above | below
+}
+UF.defaults.focus = {}
+for key, value in pairs(UF.TARGET_DEFAULTS) do
+	UF.defaults[key] = value
+	UF.defaults.focus[key] = value
+end
+
+-- One of UF.TARGET_DEFAULTS' options for a frame (or a unit: "focus"): the focus' own when it
+-- has them.
+function UF.Opt(f, key)
+	local db = UF:DB()
+	local unit = type(f) == "table" and f.fuiUnit or f
+	if unit == "focus" and db.focusOwn and type(db.focus) == "table" and db.focus[key] ~= nil then
+		return db.focus[key]
+	end
+	return db[key]
+end
+
+-- The cast bar's side ("above" / "below"): the option, or the side the auras don't take.
+function UF.CastAbove(f)
+	local side = UF.Opt(f, "castSide")
+	if side == "above" then return true end
+	if side == "below" then return false end
+	return UF.Opt(f, "aurasBelow") and true or false
+end
 
 -- Merged with the defaults once; again when the saved table is replaced or after a reset
 -- (UF.InvalidateDB, Settings.lua)

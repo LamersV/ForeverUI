@@ -90,7 +90,7 @@
 		background: rgba(0,0,0,.75); box-shadow: inset 0 0 0 1.5px var(--rim); }
 	.pip.on { background: radial-gradient(circle at 40% 35%, #fff4c8, var(--gold) 55%, #b4862a); }
 
-	/* barra de lançamento do alvo / foco (CastBar.lua): HEIGHT 12, GAP 6, ícone na ponta de fora */
+	/* barra de lançamento do alvo / foco (CastBar.lua): castHeight 12 (opção 8-24), GAP 6, ícone na ponta de fora */
 	.ucast { position: absolute; left: 1px; top: 55px; width: 199px; height: 16px; }
 	.ucast.up { top: -11px; }
 	.ucast::before { content: ""; position: absolute; inset: 0; background: var(--window); border: 1.5px solid var(--rimSoft); border-radius: 6px; }
@@ -104,7 +104,7 @@
 	.threat { position: absolute; left: -45px; top: 22.5px; width: 42px; height: 19px; border-radius: 6px; background: var(--window);
 		border: 1.5px solid var(--tc); color: var(--tc); display: grid; place-items: center; font-size: 11px; text-shadow: 1px -1px 0 #000; box-shadow: 0 0 8px rgba(0,0,0,.5); }
 
-	/* bônus e penalidades (Auras.lua): 21 os seus, 17 os outros, 3 de espaço, 4 da placa */
+	/* bônus e penalidades (Auras.lua): 21 os seus, 17 os outros (opções), 3 de espaço, 4 da placa */
 	.auras { position: absolute; left: 3px; bottom: 55px; display: flex; flex-direction: column-reverse; gap: 3px; }
 	.auras.below { bottom: auto; top: 55px; flex-direction: column; }
 	.aline { display: flex; gap: 3px; }
@@ -243,12 +243,12 @@
 		<li><span class="n">5</span><div><b>Barra de poder</b> — 10 px, cores de poder do jogo (mana um pouco mais clara); o valor no lado de fora, só nos quadros grandes.<span class="src">Elements.lua:153, 267 · SIZES.powerText</span></div></li>
 		<li><span class="n">6</span><div><b>Ícones em volta do aro</b> — líder ou assistente, marca de raide (no alto), JxJ (embaixo), missão; posição por ângulo e distância, espelhada com o aro.<span class="src">Layout.lua:66 SPOTS · Elements.lua:344-413</span></div></li>
 		<li><span class="n">7</span><div><b>Brilho do aro</b> — pulsa vermelho em combate e dourado descansando (só o personagem); fica fixo na cor de ameaça quando você tem ameaça.<span class="src">Elements.lua:436 UpdateTint</span></div></li>
-		<li><span class="n">8</span><div><b>Bônus e penalidades</b> — acima da placa, da ponta de fora para o aro, cada grupo na sua linha: suas penalidades (21 px), as dos outros (17), seus bônus (21), os dos outros (17). Borda na cor do tipo nas penalidades.<span class="src">Auras.lua:120 GROUPS, 187</span></div></li>
-		<li><span class="n">9</span><div><b>Barra de lançamento</b> — 12 px no lado que as auras não usam, ícone na ponta de fora, tempo restante à direita.<span class="src">CastBar.lua:73, 135</span></div></li>
+		<li><span class="n">8</span><div><b>Bônus e penalidades</b> — acima da placa, da ponta de fora para o aro, cada grupo na sua linha: suas penalidades (21 px), as dos outros (17), seus bônus (21), os dos outros (17). Borda na cor do tipo nas penalidades. Opções: tamanho dos seus e dos de outros, ícones por linha (no começo, a largura das barras), máximo de penalidades e de bônus em cada grupo, esconder os de outros.<span class="src">Auras.lua GROUPS, ApplyGroups, LayoutAuras</span></div></li>
+		<li><span class="n">9</span><div><b>Barra de lançamento</b> — 12 px (opção, de 8 a 24: o ícone e os textos acompanham) no lado que as auras não usam, ou acima / abaixo pela opção (no lado das auras, elas passam para depois dela); ícone na ponta de fora, tempo restante à direita.<span class="src">CastBar.lua UF.LayoutCast, UF.CastSpan · Core.lua UF.CastAbove</span></div></li>
 		<li><span class="n">10</span><div><b>Sua porcentagem de ameaça</b> — só em grupo ou com ajudante; branco abaixo do tanque, amarelo, laranja e vermelho conforme sobe.<span class="src">Extras.lua:266-301, 313</span></div></li>
 		<li><span class="n">11</span><div><b>Felicidade do ajudante</b> — o indicador do jogo na ponta da placa (só caçador).<span class="src">Extras.lua:163, 307</span></div></li>
 		<li><span class="n">12</span><div><b>Quadros pequenos</b> — alvo do alvo, ajudante e alvo do foco: aro de 40, barras de 13 e 6, sem valor de poder. Lidos 5 vezes por segundo (o jogo não manda eventos deles).<span class="src">Layout.lua:62 · Core.lua:581 Poll</span></div></li>
-		<li><span class="n">13</span><div><b>Foco</b> — igual ao alvo (bônus, lançamento, alcance, ameaça); fica à esquerda, alto, com o alvo do foco embaixo.<span class="src">Core.lua:237 UNITS.focus</span></div></li>
+		<li><span class="n">13</span><div><b>Foco</b> — igual ao alvo (bônus, lançamento, alcance, ameaça); fica à esquerda, alto, com o alvo do foco embaixo. Com “Foco com ajustes próprios”, bônus, penalidades e lançamento seguem a seção Foco das opções.<span class="src">Core.lua UNITS.focus, UF.Opt</span></div></li>
 	</ol>
 </section>
 

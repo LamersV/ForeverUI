@@ -1,9 +1,11 @@
 --[[
 	ForeverUI - unit frames: target and focus cast bars
 
-	A thin bar with the spell's icon on its own small plate (ForeverUI's box, soft gold rim), on
-	the side of the frame the auras don't take: below the plate when the auras are above (the
-	default), above it when they are below. It spans the bars' width, icon at the outer end.
+	A thin bar with the spell's icon on its own small plate (ForeverUI's box, soft gold rim),
+	above or below the plate (the option "castSide"; automatic: the side the auras don't take,
+	below when they are above, the default). On the auras' side, the auras go past it. It spans
+	the bars' width, icon at the outer end; its height is an option (castHeight, the icon and
+	the texts follow it). Options read through UF.Opt: the focus may have its own.
 
 	The game drives it (FlareUI's way): the cast's duration object goes to
 	StatusBar:SetTimerDuration and to a duration text binding for the time left, so both run
@@ -131,27 +133,42 @@ function UF.CreateCastBar(f)
 	f.Cast = cast
 end
 
--- on the side the auras don't take, across the bars (out of combat, with the frame's layout)
+-- How far the cast bar reaches out from the plate (its plate's 2 past the bar included): the
+-- auras go past it when they take the same side (Auras.lua).
+function UF.CastSpan(f)
+	return GAP + (UF.Opt(f, "castHeight") or HEIGHT) + 2
+end
+
+-- above or below the plate (UF.CastAbove: the option, else the side the auras don't take),
+-- across the bars (out of combat, with the frame's layout)
 function UF.LayoutCast(f)
 	local cast = f.Cast
 	if not cast then return end
+	-- shown only once laid out with it on (turned on in a fight, the auras on its side would
+	-- still sit where it goes: it waits for the layout after the fight)
+	f.castLaid = UF.Opt(f, "castbar") and true or false
 	local s = f.sizes
-	local below = not UF:DB().aurasBelow
+	local height = UF.Opt(f, "castHeight") or HEIGHT
+	local above = UF.CastAbove(f)
 	local H, inset, near = s.H, s.inset, s.D - 2
-	local y = below and (-H / 2 - GAP) or (H / 2 + GAP + HEIGHT)
+	local y = above and (H / 2 + GAP + height) or (-H / 2 - GAP)
+	-- the texts follow the height (10 at the default 12)
+	local text = math.max(8, math.min(14, height - 2))
+	cast.Text:SetFont(BODY_FONT, text, "")
+	cast.Time:SetFont(NUMBER_FONT, text, "")
 	local icon = cast.Icon
 	icon:ClearAllPoints()
-	icon:SetSize(HEIGHT, HEIGHT)
+	icon:SetSize(height, height)
 	cast:ClearAllPoints()
-	cast:SetHeight(HEIGHT)
+	cast:SetHeight(height)
 	if f.info.side == "RIGHT" then
 		-- the outer end is the left
 		icon:SetPoint("TOPLEFT", f, "LEFT", inset, y)
-		cast:SetPoint("TOPLEFT", f, "LEFT", inset + HEIGHT + 3, y)
+		cast:SetPoint("TOPLEFT", f, "LEFT", inset + height + 3, y)
 		cast:SetPoint("TOPRIGHT", f, "RIGHT", -near, y)
 	else
 		icon:SetPoint("TOPRIGHT", f, "RIGHT", -inset, y)
-		cast:SetPoint("TOPRIGHT", f, "RIGHT", -(inset + HEIGHT + 3), y)
+		cast:SetPoint("TOPRIGHT", f, "RIGHT", -(inset + height + 3), y)
 		cast:SetPoint("TOPLEFT", f, "LEFT", near, y)
 	end
 	local back = cast.back
@@ -244,7 +261,7 @@ function UF.UpdateCast(f, event, by, barID)
 	local cast = f.Cast
 	if not cast then return end
 	local unit = f.fuiUnit
-	if not UF:DB().castbar then Hide(cast) return end
+	if not (UF.Opt(f, "castbar") and f.castLaid) then Hide(cast) return end
 	if not UF.Exists(unit) then
 		if UF.previewing then Sample(cast) else Hide(cast) end
 		return

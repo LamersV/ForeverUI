@@ -14,17 +14,21 @@
 
 	Groups, in order, each starting its own line (forceNewLine: a group that has auras starts a
 	new line when anything was placed before it, so the two sizes never share a line):
-		your debuffs (LARGE), the others' debuffs (SMALL), your buffs (LARGE), the others' buffs
+		your debuffs, the others' debuffs, your buffs, the others' buffs
 	"Yours" is the PLAYER filter (cast by you, your pet or your vehicle); the others are
-	"!PLAYER" (the negation is accepted by this client's AuraUtil.IsValidFilterString). Sizes 21
-	and 17 as the game's target frame. Like the game's target frame (TargetFrameAuraContainer
+	"!PLAYER" (the negation is accepted by this client's AuraUtil.IsValidFilterString).
+	Options (UF.Opt: the focus may have its own): the sizes of yours and of the others' (21 and
+	17 at first, as the game's target frame), icons per line, the most in each group (debuffs,
+	buffs) and the others' groups on or off. They change the container made at login through its
+	own setters (SetAuraGroupLayout / MaxFrameCount / Enabled); the buttons made so far are
+	resized, those made later take the size of the moment. Like the game's target frame (TargetFrameAuraContainer
 	ShouldShowAuraAsDebuff), on a hostile creature the other players' debuffs are left out: the
 	others' debuffs group then takes the isFromPlayerOrPlayerPet = false candidate filter, set
 	again when the unit changes or turns hostile or friendly (UF.UpdateAuraSide).
 
 	Place: above the plate (default) or below it (option), starting at the bars' outer end and
-	running towards the ring, at most the bars' width per line. The cast bar takes the other
-	side (CastBar.lua). Nothing is anchored to the container: once it has groups the game
+	running towards the ring, at most the bars' width per line (or the option's icons). The cast
+	bar takes the other side, unless placed on theirs (CastBar.lua): then they go past it. Nothing is anchored to the container: once it has groups the game
 	forbids untrusted layout scripts on frames anchored to it. Turning them on or off waits for
 	the end of a fight (FlareUI only lays them out out of combat); rebuilding them for a new
 	unit and the hostile rule run any time (not protected). No field is written on the
@@ -34,8 +38,8 @@
 local _, F = ...
 local UF = F.UnitFrames
 
-local SMALL, LARGE, SPACING = 17, 21, 3
-local GAP = 4 -- from the plate
+local SPACING = 3
+local GAP = 4 -- from the plate (or from the cast bar, when it takes the same side)
 local TEMPLATE = "CustomAuraContainerTemplate"
 local NO_FILTER = {}
 local NOT_PLAYERS = {isFromPlayerOrPlayerPet = false}
@@ -74,7 +78,14 @@ end
 -- dark box (1 px past the button: the icon's corners stay inside the rounded rim), a thin rim
 -- above it (soft gold on buffs, the debuff type's colour on debuffs), the count in the number
 -- font. Without F.AuraLook: FlareUI's plain aura style (a dark square).
-local function InitButton(button, size, isDebuff)
+-- Each button is kept (unit -> group key -> {button = count}) to be resized by the options.
+local buttons = {}
+
+local function CountSize(size)
+	return math.max(8, math.floor(size * 0.55))
+end
+
+local function InitButton(button, size, isDebuff, list)
 	button:SetSize(size, size)
 	local look = F.AuraLook
 
@@ -97,7 +108,8 @@ local function InitButton(button, size, isDebuff)
 	count:SetDrawLayer("OVERLAY", 3)
 	count:SetPoint("BOTTOMRIGHT", 1, 0)
 	count:SetJustifyH("RIGHT")
-	count:SetFont(look.NUMBER_FONT, math.max(8, math.floor(size * 0.55)), "OUTLINE")
+	count:SetFont(look.NUMBER_FONT, CountSize(size), "OUTLINE")
+	list[button] = count
 
 	pcall(button.SetIcon, button, icon)
 	pcall(button.SetDurationCooldown, button, cooldown)
@@ -116,13 +128,22 @@ local function InitButton(button, size, isDebuff)
 	end
 end
 
--- key, filter, size, max, debuff
+-- key, filter, debuff, size option, most option, option that shows it (nil: always)
 local GROUPS = {
-	{"debuffsMine", "HARMFUL|PLAYER", LARGE, 8, true},
-	{"debuffs", "HARMFUL|!PLAYER", SMALL, 12, true},
-	{"buffsMine", "HELPFUL|PLAYER", LARGE, 8, false},
-	{"buffs", "HELPFUL|!PLAYER", SMALL, 16, false},
+	{"debuffsMine", "HARMFUL|PLAYER", true, "auraSizeMine", "auraMaxDebuffs"},
+	{"debuffs", "HARMFUL|!PLAYER", true, "auraSizeOther", "auraMaxDebuffs", "auraOthersDebuffs"},
+	{"buffsMine", "HELPFUL|PLAYER", false, "auraSizeMine", "auraMaxBuffs"},
+	{"buffs", "HELPFUL|!PLAYER", false, "auraSizeOther", "auraMaxBuffs", "auraOthersBuffs"},
 }
+
+local function GroupLayout(index, size)
+	return {
+		elementWidth = size, elementHeight = size,
+		elementSpacing = SPACING, lineSpacing = SPACING,
+		groupSpacing = SPACING, groupLineSpacing = SPACING,
+		layoutIndex = index, forceNewLine = true,
+	}
+end
 
 local containers, holders = {}, {} -- unit -> container (false: none on this client) / its holder
 
@@ -133,20 +154,20 @@ local function NewContainer(unit)
 	if not (ok and container and type(container.AddAuraGroup) == "function") then return false end
 	pcall(container.SetUnit, container, unit)
 	local sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Default
+	buttons[unit] = {}
 	for index, group in ipairs(GROUPS) do
-		local size, isDebuff = group[3], group[5]
-		local added, err = pcall(container.AddAuraGroup, container, group[1], group[2], {
-			maxFrameCount = group[4],
+		local key, isDebuff, sizeKey = group[1], group[3], group[4]
+		local list = {}
+		buttons[unit][key] = list
+		local size = UF.Opt(unit, sizeKey)
+		local added, err = pcall(container.AddAuraGroup, container, key, group[2], {
+			maxFrameCount = UF.Opt(unit, group[5]),
 			sortMethod = sortMethod,
-			initializeFrame = function(button) InitButton(button, size, isDebuff) end,
-			layout = {
-				elementWidth = size, elementHeight = size,
-				elementSpacing = SPACING, lineSpacing = SPACING,
-				groupSpacing = SPACING, groupLineSpacing = SPACING,
-				layoutIndex = index, forceNewLine = true,
-			},
+			-- (buttons made later, by a batch, take the size of the moment)
+			initializeFrame = function(button) InitButton(button, UF.Opt(unit, sizeKey), isDebuff, list) end,
+			layout = GroupLayout(index, size),
 		})
-		if not added then geterrorhandler()("ForeverUI unit frames: aura group " .. group[1] .. ": " .. tostring(err)) end
+		if not added then geterrorhandler()("ForeverUI unit frames: aura group " .. key .. ": " .. tostring(err)) end
 	end
 	pcall(container.SetFlowLayoutAxis, container, AnchorUtil.FlowLayoutAxis.Horizontal)
 	pcall(container.SetFlowLayoutPadding, container, 0, 0, 0, 0)
@@ -187,31 +208,88 @@ end
 function UF.LayoutAuras(f)
 	local container = f.Auras
 	if not container then return end
-	local above = not UF:DB().aurasBelow
+	local above = not UF.Opt(f, "aurasBelow")
 	-- the bars' outer end: the left for a ring on the right
 	local outerLeft = f.info.side == "RIGHT"
 	local h = outerLeft and "LEFT" or "RIGHT"
 	local v, rv = above and "BOTTOM" or "TOP", above and "TOP" or "BOTTOM"
 	local inset = f.sizes.inset
+	-- past the cast bar when it takes the same side (UF.CastAbove)
+	local gap = GAP
+	if f.Cast and UF.Opt(f, "castbar") and UF.CastAbove(f) == above then gap = UF.CastSpan(f) + GAP end
 	container:ClearAllPoints()
-	container:SetPoint(v .. h, f.Plate, rv .. h, outerLeft and inset or -inset, above and GAP or -GAP)
+	container:SetPoint(v .. h, f.Plate, rv .. h, outerLeft and inset or -inset, above and gap or -gap)
 	pcall(container.SetFlowLayoutAnchorPoint, container, v .. h)
 	pcall(container.SetFlowLayoutGrowthDirection, container,
 		outerLeft and AnchorUtil.FlowDirection.Right or AnchorUtil.FlowDirection.Left,
 		above and AnchorUtil.FlowDirection.Up or AnchorUtil.FlowDirection.Down)
-	pcall(container.SetFlowLayoutMaximumLineSize, container, math.max(LARGE, f.barWidth or 150))
+	-- a line: the option's number of icons of the larger size (1 px of slack), else the bars'
+	-- width; never wider than the frame (it would run over the ring and past it)
+	local size = math.max(UF.Opt(f, "auraSizeMine"), UF.Opt(f, "auraSizeOther"))
+	local perLine = UF.Opt(f, "auraPerLine")
+	local line = perLine and perLine > 0 and perLine * size + (perLine - 1) * SPACING + 1 or f.barWidth or 150
+	local widest = f:GetWidth()
+	if widest and widest > 0 then line = math.min(line, widest) end
+	pcall(container.SetFlowLayoutMaximumLineSize, container, math.max(size, line))
 	UF.ShowAuras(f)
 end
 
--- on or off (the option), out of combat
+-- The buttons made so far at the options' sizes. A button can't be touched while its auras are
+-- secret (DenyTaintedAccessWhenAurasAreSecret): the unit is then marked and tried again when
+-- the unit changes, a fight ends or a loading screen does (the layout already places the icons
+-- at the new size: until then an old button may overlap its neighbour).
+local resizeDue = {} -- unit -> true
+
+local function ResizeButtons(f)
+	local unit = f.fuiUnit
+	local font = F.AuraLook and F.AuraLook.NUMBER_FONT
+	local failed = false
+	for _, group in ipairs(GROUPS) do
+		local size = UF.Opt(f, group[4])
+		for button, count in pairs(buttons[unit] and buttons[unit][group[1]] or {}) do
+			if not pcall(button.SetSize, button, size, size) then failed = true end
+			if font and not pcall(count.SetFont, count, font, CountSize(size), "OUTLINE") then failed = true end
+		end
+	end
+	resizeDue[unit] = failed or nil
+end
+
+F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	for unit in pairs(resizeDue) do
+		local f = UF.frames[unit]
+		if f then F.Call(ResizeButtons, f) else resizeDue[unit] = nil end
+	end
+end)
+F:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+	for unit in pairs(resizeDue) do
+		local f = UF.frames[unit]
+		if f then F.Call(ResizeButtons, f) else resizeDue[unit] = nil end
+	end
+end)
+
+-- The groups as the options say: sizes (the layout and the buttons), most icons, the others'
+-- groups on or off. Not protected; run with the rest of ShowAuras.
+local function ApplyGroups(f, container)
+	for index, group in ipairs(GROUPS) do
+		local key, size = group[1], UF.Opt(f, group[4])
+		pcall(container.SetAuraGroupLayout, container, key, GroupLayout(index, size))
+		pcall(container.SetAuraGroupMaxFrameCount, container, key, UF.Opt(f, group[5]))
+		local shown = group[6] == nil or UF.Opt(f, group[6]) and true or false
+		pcall(container.SetAuraGroupEnabled, container, key, shown)
+	end
+	ResizeButtons(f)
+end
+
+-- on or off and the groups (the options), out of combat
 function UF.ShowAuras(f)
 	local container = f.Auras
 	if not container then return end
 	UF.Protected("uf:auras:" .. f.fuiUnit, function()
-		local on = UF:DB().auras and true or false
+		local on = UF.Opt(f, "auras") and true or false
 		pcall(container.SetEnabled, container, on)
 		container:SetShown(on)
 		if on then
+			ApplyGroups(f, container)
 			f.auraHostile = nil
 			UF.UpdateAuraSide(f)
 			pcall(container.UpdateAllAuras, container)
@@ -237,6 +315,7 @@ end
 function UF.RefreshAuras(f)
 	local container = f.Auras
 	if container and container:IsShown() then pcall(container.UpdateAllAuras, container) end
+	if resizeDue[f.fuiUnit] then ResizeButtons(f) end
 end
 
 -- Edit Mode: the container shows the game's sample auras
