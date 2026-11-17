@@ -3,6 +3,12 @@
 	  - a button beside the recipient box with this realm's characters of the same
 	    faction and the latest recipients; the last one is filled in when the send
 	    tab opens (selected, so typing replaces it).
+
+	Surnames: on the Forever server a character is "Name Surname", and the mail needs both (the
+	server answers "enter the character's full name" to the first name alone, and the game leaves
+	its Send button off). The game gives only the first name of our own characters
+	(Core/Character.lua), so their full names are learned from the letters that reach them:
+	store.full[first name lowercased] = the full name sent to.
 --]]
 
 local _, F = ...
@@ -30,6 +36,24 @@ local function Remember(name)
 	table.insert(recent, 1, name)
 	for i = #recent, 11, -1 do recent[i] = nil end
 	store.last = name
+	local first = name:match("^(%S+)%s+%S")
+	if first then
+		store.full = store.full or {}
+		store.full[first:lower()] = name
+	end
+end
+
+-- The name a letter to this character needs: the full name learned from a letter that reached it
+-- (also from the recent list, kept before the full names were), else the first name.
+local function FullName(name)
+	local first = name:lower()
+	local full = store.full and store.full[first]
+	if full then return full end
+	for _, recent in ipairs(Recent()) do
+		local head = recent:match("^(%S+)%s+%S")
+		if head and head:lower() == first then return recent end
+	end
+	return name
 end
 
 -- Other characters on this realm with the same faction, from the bags' saved data. The
@@ -43,7 +67,7 @@ local function Alts()
 		if type(char) == "table" and key ~= ns.playerKey and name ~= ns.playerName and not seen[name]
 			and (not char.faction or char.faction == faction) then
 			seen[name] = true
-			list[#list + 1] = name
+			list[#list + 1] = FullName(name)
 		end
 	end
 	table.sort(list)
