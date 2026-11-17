@@ -838,6 +838,21 @@ Arquivos novos (`Blizzard/Dialogue/`, `Media/Dialogue/`): reiniciar o jogo. Desl
 | DLG-07 | Livros, cartas e placas | Ler um livro, uma carta do correio e uma placa: nossa janela com ícone do tipo, título, texto, páginas (setas, Espaço/→ e ←), Esc fecha | ⬜ |
 | DLG-08 | Spoken | Com o Spoken: a voz toca sozinha como antes; botões de tocar/pular no título da janela | ⬜ |
 
+## Ajustes de 16/11/2026 (o que testar além das linhas acima)
+
+Arquivos de mídia novos (`Media/Window/medal_*.tga`): reiniciar o jogo.
+
+| ID | O quê | Como conferir | ✓ |
+|----|-------|---------------|---|
+| R8-01 | Transmog: janela da roupa | Nova roupa e editar roupa: janela no nosso visual (campo do nome, lista "Todos os ícones", barra de rolagem, Ok/Cancelar nossos); cada ícone da grade na nossa caixa (dourada com o mouse, ciano no escolhido) ao rolar; abas centralizadas sobre o cartão; borda e filete do título inteiros; setas de página dentro do cartão | ⬜ |
+| R8-02 | Medalhão das janelas | Quadrado de cantos arredondados com aro dourado nítido e ícone maior (vendedor, treinador, correio, transmog, leilão, provador); retrato do jogo recortado no mesmo formato; sem encostar no título. Procurando grupo, Legado, Coleções e Guilda ainda redondos | ⬜ |
+| R8-03 | Quadros de grupo/raide | Células planas: ícone de classe, nome numa linha (cortado com "…") e ícone de função à direita; ajudantes sem ícone de classe; tanque principal/veículo com o ícone do jogo; bordas de alvo, ameaça e mouse; trocar o grupo em combate (arruma ao sair) | ⬜ |
+| R8-04 | Guilda sem guilda | Painel "Guilda" no nosso cartão, com ícone pintado, título e texto centralizados, sem a imagem de fundo do jogo; "Entrar ou Criar Comunidade" com o nosso "+" | ⬜ |
+| R8-05 | Cor de reação | NPC neutro (ex.: Marceneiro) amarelo na placa e nos quadros de alvo/foco; hostil vermelho; amistoso verde; o neutro fica vermelho na placa só em combate com você | ⬜ |
+| R8-06 | Retrato do foco | O retrato do foco não troca sozinho com o tempo; só muda ao trocar de foco | ⬜ |
+| R8-07 | Esmaecer fora de alcance | Alvo/foco só esmaecem além do alcance das magias; ao reaparecer voltam opacos; quem não dá para atacar nem ajudar nunca esmaece | ⬜ |
+| R8-08 | Minimapa: missão selecionada | Clicar no "?" de uma missão no minimapa a seleciona (Shift+clique acompanha); a selecionada mostra o emblema claro; a dica diz "Clique: selecionar a missão" | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |
