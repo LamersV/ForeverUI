@@ -65,6 +65,7 @@ Blizzard\CastBars.lua
 Blizzard\Auras.lua
 Blizzard\Nameplates.lua
 Blizzard\ObjectiveTracker.lua
+Blizzard\Durability.lua
 Blizzard\VehicleLeave.lua
 Blizzard\BagBar.lua
 Blizzard\Training\Core.lua
