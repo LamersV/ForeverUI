@@ -4,7 +4,9 @@
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our close button; the portrait as our medallion with our painted appearances icon
 	(Media/Tabs/coll_appearances); a thin gold line between the outfits and the character (our
-	body kept under the three columns, which the XML makes at frame level 1).
+	body kept under the three columns, which the XML makes at frame level 1). Our panels (the
+	model's backdrop, the wardrobe's card) end inside the window's edges and under its title line,
+	so its rim and that line draw whole all around (the columns reach 2 px from the edges).
 	  * left (outfits): the "show equipped gear" spell and each outfit's icon in our icon box (the
 	    rim cyan while that outfit is the one worn), each outfit's card as our row box (gold under
 	    the mouse, the viewed one cyan), our scroll bar, the buy-a-slot button in our box with our
@@ -15,18 +17,23 @@
 	    slot's state (soft gold: free, gold: an appearance assigned, grey: hidden, faint: cannot
 	    be transmogrified, cyan: selected); the item's icon cropped; an empty slot shows our painted
 	    slot_* icon (Media/Slots) in place of the game's art; the undo-all button in our box
-	  * right (wardrobe): the tabs as our boxes (the chosen one cyan), the content on our card; the
+	  * right (wardrobe): the tabs as one row of our boxes (the chosen one cyan) in the band above
+	    the content's card (the row moved there), the content on our card; the
 	    search box, filter and dropdowns in our boxes; the slot title in our title font with our
 	    line; the "free" / "show equipped" options as our boxes (the chosen one cyan) with our ring
 	    around their round icon (our slot icon in the free one); the appearance and set cards with
 	    our rim (cyan on the applied one, faint on an incomplete set, gold under the mouse; the
 	    models kept); page arrows ours; the situations' box as our card, their dropdowns, check
 	    box and buttons ours
+	  * the outfit icon picker (OutfitPopup, new / edit an outfit): our window body with a line
+	    under the name and selected icon, the name in our input box (cyan with the focus), the
+	    icon type dropdown, our scroll bar, each icon of the grid and the selected one in our
+	    square box (gold under the mouse, cyan on the selected icon), Okay as our main button
+	    (grey while disabled), Cancel ours, the texts in our fonts
 	What everything does, the models, the item icons, the eye / tick / warning / lock overlays,
 	the slots' pull-out arrow, the pending and saved animations stay the game's (the floor glow
-	played when an outfit is saved is drawn under the model's scene: our backdrop covers it); the outfit icon
-	picker (OutfitPopup), the help plate button and the undo button of the situations are not
-	dressed.
+	played when an outfit is saved is drawn under the model's scene: our backdrop covers it); the
+	help plate button and the undo button of the situations are not dressed.
 
 	What this client's code is (Blizzard_Transmog, load on demand by the player interaction
 	manager; its Blizzard_Transmog.xml / Blizzard_TransmogTemplates.xml / .lua):
@@ -66,7 +73,19 @@
 	    Border / Highlight atlases by UpdateSet, IncompleteOverlay, TransmogStateTexture),
 	    SituationsFrame (DescriptionText, DefaultsButton, Situations (Background atlas; a pool of
 	    TransmogSituationTemplate: Title, Dropdown; filled by Init on each show), EnabledToggle,
-	    ApplyButton, UndoButton))
+	    ApplyButton, UndoButton)); TabHeaders at TOPLEFT 32, -12 (the tabs 32 high: their
+	    bottom 9 into TabContent, at TOPLEFT 0, -35 and frame level 100, over them)
+	  * OutfitPopup (TransmogOutfitPopupMixin < IconSelectorPopupFrameTemplate, strata HIGH, at
+	    the outfits' TOPRIGHT; shown by the outfit list's new / edit actions; OnShow runs Update):
+	    BG (black 80%), BorderBox (SelectionFrameTemplate: a nine-slice panel, frame level 50;
+	    EditBoxHeaderText, IconSelectionText, SelectedIconArea (SelectedIconButton,
+	    SelectedIconText: SelectedIconHeader / SelectedIconDescription), IconDragArea,
+	    IconSelectorEditBox (IconSelectorPopupNameLeft / Middle / Right art; its OnTextChanged
+	    enables Okay), IconTypeDropdown (WowStyle1Dropdown), OkayButton / CancelButton
+	    (UIPanelButtonNoTooltipTemplate)), IconSelector (ScrollBoxSelectorTemplate: ScrollBar
+	    (MinimalScrollBar), ScrollBox: a grid view made on its first show, cells of
+	    SelectorButtonTemplate (empty slot art, Icon (normal texture), SelectedTexture SetShown by
+	    UpdateSelectedTexture, Highlight) reused while scrolling)
 
 	Taint: as every skin, only looks: our textures are made on the game's frames but kept in
 	Kit.parts; art is faded with alpha 0 (the game only sets its atlas, texture or shown state;
@@ -74,9 +93,11 @@
 	hooks are hooksecurefunc only (CharacterPreview's SetupSlots, each slot's Update, the
 	items frame's RefreshDisplayTypeButtons, each paged content's DisplayViewsForCurrentPage,
 	each paging control's UpdateControls, the situations' Init, each tab's SetTabSelected, the
-	outfit list's scroll box Update) and Show / Hide / SetShown of the game's state textures
-	(Kit.FollowShown). Nothing is moved or sized; the secure spell button only gets textures.
-	The first pass waits for the end of combat.
+	outfit list's and the icon grid's scroll box Update, the popup's Update, Okay / Cancel's
+	Enable / Disable / SetEnabled), Show / Hide / SetShown of the game's state textures
+	(Kit.FollowShown) and HookScript (the popup's OnShow, the name box's focus). One thing is
+	moved: TabHeaders, once (nothing anchors it again); nothing is sized; the secure spell
+	button only gets textures. The first pass waits for the end of combat.
 --]]
 
 local _, F = ...
@@ -106,9 +127,24 @@ local SEARCH_H = 22 -- the search boxes (19 high)
 local PAGE_BUTTON = 24 -- the page arrows' box (32 x 32)
 local SQUARE = 26 -- the undo-all button's box (36 x 36)
 local PLUS = 14 -- our plus on the buy-a-slot button (the game's is about 20)
--- the wardrobe's tabs (32 high, the text 0-3 over the centre): our box TAB_H high, TAB_INSET in
--- from each side, centred TAB_Y from the tab's centre (ends about where the content's card begins)
-local TAB_INSET, TAB_H, TAB_Y = 2, 20, 2
+-- the window's edges: the three columns end COLUMN_BOTTOM above the window's bottom (21 + 860 of
+-- 883 high) and the wardrobe 2 in from its right; our panels (the model's backdrop, the
+-- wardrobe's card) end EDGE inside the window's edges, clear of its rim (they covered its inner
+-- half on the bottom and right), the card CARD_GAP right of the backdrop; the backdrop starts
+-- 1 under the title line (it covered that line across the model)
+local EDGE, COLUMN_BOTTOM, CARD_GAP = T.space.sm, 2, T.space.sm
+-- the wardrobe's tabs (TabSystemTopButtonTemplate: TAB_TALL high, the text 0-3 over the centre):
+-- our box TAB_H high, TAB_INSET in from each side, centred TAB_Y over the tab's centre. The row
+-- is moved once (as Blizzard/Talents.lua's) so the boxes end TAB_GAP above the card's top (about
+-- the middle of the 35 px band between the title line and the card: the game's tabs reached
+-- 9 px into the content, its card covered their bottom) and the first box starts ROW_MARGIN in
+-- from the card's left
+local TAB_TALL, TAB_INSET, TAB_H, TAB_Y = 32, 2, 22, 2
+local TAB_GAP, ROW_MARGIN = 6, 12
+-- the outfit icon picker (IconSelectorPopupFrameTemplate, 525 x 495): our line POPUP_HEADER under
+-- its top (between the name and selected icon and the icon list); the name box INPUT_H high,
+-- INPUT_PAD past the edit box's sides
+local POPUP_HEADER, INPUT_H, INPUT_PAD = 62, T.size.control, 6
 -- the slots: our square box of SLOT_BOX on the 59 px buttons (the icon is 45), SMALL_BOX on the
 -- 42 px illusion buttons; our painted slot icon SLOT_ICON across
 local SLOT_BOX, SMALL_BOX, SLOT_ICON = 47, 30, 36
@@ -459,6 +495,14 @@ local function DressPreview(preview)
 	local scene = preview.ModelScene
 	if IsFrame(scene) then
 		F.Call(Kit.ModelBackdrop, scene, fade)
+		-- (our backdrop, not the scene, made shorter: under the title line, EDGE above the
+		-- window's bottom; the halo and floor shadow stay where they were)
+		local backdrop = parts[scene]
+		if type(backdrop) == "table" and backdrop.base then
+			backdrop.base:ClearAllPoints()
+			backdrop.base:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, -1)
+			backdrop.base:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", 0, EDGE - COLUMN_BOTTOM)
+		end
 		F.Call(Kit.ModelControls, scene.ControlFrame)
 	else
 		for _, region in ipairs(fade) do Fade(region) end
@@ -502,6 +546,16 @@ local function DressTab(tab)
 	parts[tab] = box
 	if type(tab.SetTabSelected) == "function" then hooksecurefunc(tab, "SetTabSelected", PaintTab) end
 	PaintTab(tab)
+end
+
+-- The tab row above the card (see TAB_GAP). TabHeaders' only anchor is its XML one (no code, the
+-- tab system's, the wardrobe's or the frame's, sets it again; its Layout places the tabs in it
+-- and sizes it), so it moves once, out of combat, the tabs and their click areas with it.
+local function PlaceTabs(headers, content)
+	if not (IsFrame(headers) and IsFrame(content)) then return end
+	headers:ClearAllPoints()
+	headers:SetPoint("TOPLEFT", content, "TOPLEFT", CARD_GAP + ROW_MARGIN - TAB_INSET,
+		TAB_GAP + TAB_H / 2 - TAB_Y + TAB_TALL / 2)
 end
 
 -- our file for a display type button's icon while it shows an "unassigned" atlas: the selected
@@ -650,13 +704,176 @@ local function DressWardrobe(wardrobe)
 	end
 	local content = wardrobe.TabContent
 	if not IsFrame(content) then return end
+	F.Call(PlaceTabs, headers, content)
 	Fade(content.Background)
 	Fade(content.Border)
-	if not parts[content] then parts[content] = Card(content) end
+	if not parts[content] then
+		-- (CARD_GAP right of the model's backdrop, EDGE inside the window's right and bottom)
+		local fill = Card(content)
+		fill:ClearAllPoints()
+		fill:SetPoint("TOPLEFT", content, "TOPLEFT", CARD_GAP, 0)
+		fill:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -EDGE, EDGE)
+		parts[content] = fill
+	end
 	F.Call(DressItems, content.ItemsFrame)
 	F.Call(DressSets, content.SetsFrame, false)
 	F.Call(DressSets, content.CustomSetsFrame, true)
 	F.Call(DressSituations, content.SituationsFrame)
+end
+
+
+--[[ The outfit icon picker (OutfitPopup) ]]--
+
+-- an icon cell's rim: cyan on the selected icon (the game's SelectedTexture, faded, followed)
+local function PaintIconCell(button)
+	local rim = parts[button]
+	if not IsFrame(rim) then return end
+	local selected = IsFrame(button.SelectedTexture) and button.SelectedTexture:IsShown()
+	rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
+end
+
+-- An icon cell (SelectorButtonTemplate, 36 x 36: the empty slot art in BACKGROUND, Icon the
+-- normal texture, SelectedTexture shown by UpdateSelectedTexture, Highlight) and the selected
+-- icon's button (the same pieces, no SelectedTexture): the game's art faded, the icon cropped in
+-- our square box (gold rim under the mouse, cyan on the selected one). Called for every cell the
+-- grid shows after each of its updates (cells are reused while scrolling): dressed once, the
+-- icon cropped again.
+local function DressIconCell(button)
+	local icon = IsFrame(button) and button.Icon
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
+	Crop(icon)
+	if parts[button] then
+		PaintIconCell(button)
+		return
+	end
+	for _, region in ipairs({button:GetRegions()}) do
+		if region ~= icon and region:IsObjectType("Texture") and region:GetDrawLayer() == "BACKGROUND" then
+			region:SetAlpha(0)
+		end
+	end
+	Fade(button.SelectedTexture)
+	Fade(button.Highlight)
+	Fade(button:GetHighlightTexture())
+	parts[button] = Kit.IconBox(button, icon, ICON_OUTSET)
+	Kit.FollowShown(button.SelectedTexture, function() PaintIconCell(button) end)
+	PaintIconCell(button)
+end
+
+-- the name box: our input box, its rim cyan while it has the focus
+local function PaintNameBox(box)
+	local refs = parts[box]
+	if type(refs) ~= "table" or not refs.rim then return end
+	local style = Skin.styles.control[box:HasFocus() and "focus" or "normal"]
+	refs.fill:SetVertexColor(T.RGBA(style[1]))
+	refs.rim:SetVertexColor(T.RGBA(style[2]))
+end
+
+-- The name's edit box (its IconSelectorPopupName Left / Middle / Right art, 29 high from its
+-- top): that art faded, our input box INPUT_H high, centred on the edit box.
+local function DressNameBox(box)
+	if not IsFrame(box) or parts[box] then return end
+	Fade(box.IconSelectorPopupNameLeft)
+	Fade(box.IconSelectorPopupNameMiddle)
+	Fade(box.IconSelectorPopupNameRight)
+	local fill = Sliced(box, "fill", "BACKGROUND", -8)
+	fill:SetPoint("LEFT", box, "LEFT", -INPUT_PAD, 0)
+	fill:SetPoint("RIGHT", box, "RIGHT", INPUT_PAD, 0)
+	fill:SetHeight(INPUT_H)
+	local rim = Sliced(box, "rim", "BORDER", -8)
+	rim:SetAllPoints(fill)
+	parts[box] = {fill = fill, rim = rim}
+	local function Repaint(self) F.Call(PaintNameBox, self) end
+	box:HookScript("OnEditFocusGained", Repaint)
+	box:HookScript("OnEditFocusLost", Repaint)
+	PaintNameBox(box)
+end
+
+-- a panel button's box in its style's colours, the disabled ones while the game disables it
+-- (Okay, while the name is empty)
+local function PaintPanelButton(button)
+	local refs = parts[button]
+	if type(refs) ~= "table" or not refs.rim then return end
+	local colors = Skin.styles[refs.style][button:IsEnabled() and "normal" or "disabled"]
+	refs.fill:SetVertexColor(T.RGBA(colors[1]))
+	refs.rim:SetVertexColor(T.RGBA(colors[2]))
+end
+
+-- UIPanelButtonNoTooltipTemplate (Left / Middle / Right, swapped by state: the alpha holds) in
+-- our box (style: "primary" for Okay, the popup's main button, else "button"; gold rim on hover)
+local function DressPanelButton(button, style)
+	if not IsFrame(button) or parts[button] then return end
+	Fade(button.Left)
+	Fade(button.Middle)
+	Fade(button.Right)
+	Fade(button:GetHighlightTexture())
+	local fill = Sliced(button, "fill", "BACKGROUND", -8)
+	fill:SetAllPoints(button)
+	local rim = Sliced(button, "rim", "BORDER", -8)
+	rim:SetAllPoints(fill)
+	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	parts[button] = {fill = fill, rim = rim, style = style or "button"}
+	local function Repaint(self) F.Call(PaintPanelButton, self) end
+	for _, method in ipairs({"Enable", "Disable", "SetEnabled"}) do hooksecurefunc(button, method, Repaint) end
+	PaintPanelButton(button)
+end
+
+-- our body goes under frames made at a fixed frame level (XML), or its dark body would cover
+-- them (raising the window moves both alike)
+local function BodyUnder(body, frames)
+	local lowest
+	for _, frame in ipairs(frames) do
+		if IsFrame(frame) then
+			local level = frame:GetFrameLevel()
+			if not lowest or level < lowest then lowest = level end
+		end
+	end
+	if lowest and body:GetFrameLevel() >= lowest then body:SetFrameLevel(math.max(0, lowest - 1)) end
+end
+
+-- on each show and Update: the selection frame's art faded again (a nine-slice layout applied
+-- again would bring it back), the selected icon cropped again
+local function RefreshPopup(popup)
+	local border = popup.BorderBox
+	if not IsFrame(border) then return end
+	FadeRegions(border)
+	local area = border.SelectedIconArea
+	if IsFrame(area) then DressIconCell(area.SelectedIconButton) end
+end
+
+-- The popup (TransmogOutfitPopupMixin < IconSelectorPopupFrameTemplate, strata HIGH, shown by
+-- the outfit list's new / edit actions): BG (black, 80%) faded, our window body (shadow, gold
+-- rim) with a line under the name and selected icon; BorderBox (SelectionFrameTemplate, a
+-- nine-slice panel at frame level 50: its art faded, the Okay / Cancel buttons ours, Okay the
+-- main one), the edit box, the dropdown, the texts in our fonts; the icon list
+-- (ScrollBoxSelectorTemplate: a grid ScrollBox made on its first show, MinimalScrollBar) our
+-- scroll bar and every cell in our box (Kit.EachElement: after each of the grid's updates).
+local function DressPopup(popup)
+	if not IsFrame(popup) or parts[popup] then return end
+	local border, selector = popup.BorderBox, popup.IconSelector
+	if not IsFrame(border) then return end
+	Fade(popup.BG)
+	local body = Kit.Body(popup, POPUP_HEADER)
+	BodyUnder(body, {border, selector})
+	F.Call(DressPanelButton, border.OkayButton, "primary")
+	F.Call(DressPanelButton, border.CancelButton)
+	F.Call(DressNameBox, border.IconSelectorEditBox)
+	F.Call(Kit.Dropdown, border.IconTypeDropdown)
+	Kit.Font(border.EditBoxHeaderText, "Body", "text")
+	Kit.Font(border.IconSelectionText, "Body", "text")
+	local area = border.SelectedIconArea
+	if IsFrame(area) then
+		local texts = area.SelectedIconText
+		if IsFrame(texts) then Kit.Font(texts.SelectedIconHeader, "Body", "title") end
+	end
+	if IsFrame(selector) then
+		F.Call(Kit.ScrollBar, selector.ScrollBar)
+		Kit.EachElement(selector.ScrollBox, DressIconCell)
+	end
+	RefreshPopup(popup)
+	popup:HookScript("OnShow", function(self) F.Call(RefreshPopup, self) end)
+	if type(popup.Update) == "function" then
+		hooksecurefunc(popup, "Update", function(self) F.Call(RefreshPopup, self) end)
+	end
 end
 
 
@@ -670,23 +887,16 @@ local function DressFrame()
 	F.Call(Kit.PaintMedallion, window, MEDAL_ICON)
 	Kit.Title(window)
 	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
-	-- the columns are made at frame level 1 (XML): our body (at the window's level) goes under
-	-- them, or its dark body would cover them (raising the window moves both alike)
-	local lowest
-	for _, column in ipairs({window.OutfitCollection, window.CharacterPreview, window.WardrobeCollection}) do
-		if IsFrame(column) then
-			local level = column:GetFrameLevel()
-			if not lowest or level < lowest then lowest = level end
-		end
-	end
-	if lowest and body:GetFrameLevel() >= lowest then body:SetFrameLevel(math.max(0, lowest - 1)) end
-	-- a thin gold line where the game's divider bar was, just inside the outfits' right edge (the
-	-- model's backdrop starts on that edge; the wardrobe's card has its own rim)
+	-- (the columns are made at frame level 1)
+	BodyUnder(body, {window.OutfitCollection, window.CharacterPreview, window.WardrobeCollection})
+	-- a thin gold line where the game's divider bar was, just inside the outfits' right edge, as
+	-- long as the model's backdrop beside it (which starts on that edge; the wardrobe's card has
+	-- its own rim)
 	local outfits = window.OutfitCollection
 	if IsFrame(outfits) then
 		local line = Skin.Line(body, "rimSoft", true, "BORDER")
-		line:SetPoint("TOP", outfits, "TOPRIGHT", -1, -T.space.sm)
-		line:SetPoint("BOTTOM", outfits, "BOTTOMRIGHT", -1, T.space.sm)
+		line:SetPoint("TOP", outfits, "TOPRIGHT", -1, -1)
+		line:SetPoint("BOTTOM", outfits, "BOTTOMRIGHT", -1, EDGE - COLUMN_BOTTOM)
 	end
 end
 
@@ -713,6 +923,7 @@ local function Setup()
 	F.Call(DressOutfits, window.OutfitCollection)
 	F.Call(DressPreview, window.CharacterPreview)
 	F.Call(DressWardrobe, window.WardrobeCollection)
+	F.Call(DressPopup, window.OutfitPopup)
 end
 
 function Transmog.Apply()
