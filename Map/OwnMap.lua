@@ -768,33 +768,70 @@ end)
 
 ns.Pins:Register(Quests)
 
--- The same quests on our own minimap (OwnMinimap.lua), which covers the game's minimap and
--- its "?" where a complete quest is turned in (Quests.lua leaves those to the game). Only the
--- complete ones: the game's minimap marks a quest in progress by its area, drawn by ours.
--- A click selects the quest as on the map, and the selected one shows its light badge.
+-- The same quests on the minimap. Our own (OwnMinimap.lua) covers the game's minimap and its
+-- "?" where a complete quest is turned in (Quests.lua leaves those to the game): the complete
+-- ones there (the game's minimap marks a quest in progress by its area, drawn by ours). And on
+-- both, the game's or ours, the selected quest (super-tracked) with its light badge: the game's
+-- minimap marks it with its own gold mark (an engine icon, no addon can repaint it), which our
+-- badge, on the pins' layer over the game's minimap, covers. A click selects the quest as on
+-- the map.
 local MiniQuests = {miniOnly = true, hint = L.GAME_QUEST_HINT, miniHint = L.MINI_QUEST_HINT,
 	Tooltip = Quests.Tooltip, OnClick = Quests.OnClick, IsTracked = Quests.IsTracked}
 
 function MiniQuests:IsEnabled()
-	return ns.OwnMinimap and ns.OwnMinimap:IsCovering()
+	return true
 end
 
 function MiniQuests:Collect(id, _, add)
 	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, id)
 	if not ok or type(list) ~= "table" then return end
+	local covering = ns.OwnMinimap and ns.OwnMinimap:IsCovering()
+	local selected = ns.SuperTrackedQuest()
 	for _, quest in ipairs(list) do
 		local questID, x, y = quest.questID, quest.x, quest.y
 		if type(questID) == "number" and type(x) == "number" and type(y) == "number"
-			and not issecret(questID) and not issecret(x) and not issecret(y)
-			and C_QuestLog.IsComplete(questID) then
-			add({x = x, y = y, questID = questID, complete = true, level = 4, miniScale = 0.9,
-				icon = ns.PIN_MEDIA .. "quest_poi_complete",
-				iconSelected = ns.PIN_MEDIA .. "quest_poi_complete_selected"})
+			and not issecret(questID) and not issecret(x) and not issecret(y) then
+			local complete = C_QuestLog.IsComplete(questID)
+			if (covering and complete) or questID == selected then
+				local icon = complete and "quest_poi_complete" or "quest_poi_progress"
+				-- (the selected one a little larger: it covers the game's mark, ~19 px)
+				add({x = x, y = y, questID = questID, complete = complete, level = 4,
+					miniScale = questID == selected and 1 or 0.9,
+					icon = ns.PIN_MEDIA .. icon, iconSelected = ns.PIN_MEDIA .. icon .. "_selected"})
+			end
 		end
 	end
 end
 
 ns.Pins:Register(MiniQuests)
+
+-- Another quest selected, or the selected one's spot moved (its next objective): the minimap's
+-- pins collected again (only then: the quest log updates at every kill).
+local selectedKey
+local function SelectedSpot()
+	local questID = ns.SuperTrackedQuest()
+	local zone = ns.Minimap and ns.Minimap.ZoneMap and ns.Minimap.ZoneMap()
+	if not (questID and zone) then return tostring(questID) end
+	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, zone.mapID)
+	if ok and type(list) == "table" then
+		for _, quest in ipairs(list) do
+			if quest.questID == questID and not issecret(quest.x) and not issecret(quest.y) then
+				return questID .. ":" .. tostring(quest.x) .. ":" .. tostring(quest.y)
+			end
+		end
+	end
+	return tostring(questID)
+end
+
+local function SelectedMoved()
+	local key = SelectedSpot()
+	if key == selectedKey then return end
+	selectedKey = key
+	if ns.Minimap and ns.Minimap.RefreshPins then ns.Minimap:RefreshPins() end
+end
+
+ns:RegisterEvent("SUPER_TRACKING_CHANGED", SelectedMoved)
+ns:RegisterEvent("QUEST_LOG_UPDATE", SelectedMoved)
 
 -- Points of interest (capitals and the like); the towns' and cities' art becomes our house.
 local POIs = {worldOnly = true}
