@@ -114,8 +114,9 @@ local TAB_ICONS = {
 	GuildInfoTab = "guild_info",
 	GuildPreferredPlaySettingsTab = "guild_playstyle",
 }
--- the guild's emblem in the medallion (the game's is 56 x 64): EMBLEM_H high, centred
-local EMBLEM_H = 40
+-- our painted guild icon in the medallion, in place of the guild's emblem and the community's
+-- avatar (both held at alpha 0: the game only shows / hides them and sets their files)
+local MEDAL_ICON = "Media/Micro/micro_guild"
 local EDIT_H, EDIT_OUT = 24, -2 -- the chat input's box (32 high in the game: 8 in from the chat's card)
 -- Breathing room in the full window (the game's numbers in brackets): the community list
 -- LIST_LEFT in from our body's left (-1) and LIST_TOP under the title line (-23), as wide (171);
@@ -223,26 +224,19 @@ local function FadeTabardRing()
 	if IsFrame(overlay) then Fade(overlay.TabardBorder) end
 end
 
--- The portrait as the windows' medallion (Kit.MedallionArt: our gold-rimmed rounded square in
--- the corner), as textures of PortraitOverlay (they go with it: hidden while minimized): the
--- community's avatar and the tabard's background in it with our rounded-square mask (the
--- avatar's round CircleMask taken off), the emblem centred. The game never anchors them again
--- (UpdatePortrait only shows them and sets their files).
+-- The portrait as the windows' medallion (Kit.MedallionArt: the rounded square in the corner),
+-- as textures of PortraitOverlay (they go with it: hidden while minimized), with our painted
+-- guild icon; the game's avatar and tabard pieces faded under it.
 local function DressPortrait()
 	local overlay = window.PortraitOverlay
 	if not IsFrame(overlay) or parts[overlay] then return end
-	local plate, rim = Kit.MedallionArt(overlay, overlay, window)
+	local plate, rim, icon = Kit.MedallionArt(overlay, overlay, window)
 	plate:SetDrawLayer("BACKGROUND", -8)
 	rim:SetDrawLayer("OVERLAY", 7)
+	icon:SetDrawLayer("OVERLAY", 6)
 	parts[overlay] = rim
-	Kit.MedallionPicture(overlay, overlay.Portrait, plate, overlay.CircleMask)
-	Kit.MedallionPicture(overlay, overlay.TabardBackground, plate)
-	local emblem = overlay.TabardEmblem
-	if IsFrame(emblem) and emblem:IsObjectType("Texture") then
-		emblem:ClearAllPoints()
-		emblem:SetSize(EMBLEM_H * 56 / 64, EMBLEM_H)
-		emblem:SetPoint("CENTER", plate, "CENTER")
-	end
+	for _, key in ipairs({"Portrait", "TabardBackground", "TabardEmblem"}) do Fade(overlay[key]) end
+	Kit.MedallionIcon(icon, MEDAL_ICON)
 	FadeTabardRing()
 	if type(window.UpdatePortrait) == "function" then
 		hooksecurefunc(window, "UpdatePortrait", function() F.Call(FadeTabardRing) end)

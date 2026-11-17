@@ -651,11 +651,13 @@ function Kit.FillSpark(owner, region, sublevel)
 	return spark
 end
 
--- A medallion's icon: our painted tab icon name (Media/Tabs/<name>) shown, the game's portrait
--- (when given) held at alpha 0 under it; without a name ours hidden and the portrait back.
+-- A medallion's icon: our painted icon shown, the game's portrait (when given) held at alpha 0
+-- under it; without a name ours hidden and the portrait back. name: a tab icon of Media/Tabs,
+-- or a path from the addon's folder holding a slash ("Media/Micro/micro_guild", "Hub/Media/icon").
 function Kit.MedallionIcon(icon, name, portrait)
 	if name then
-		icon:SetTexture(F.media .. "Media\\Tabs\\" .. name, nil, nil, "TRILINEAR")
+		local path = name:find("[/\\]") and name:gsub("/", "\\") or ("Media\\Tabs\\" .. name)
+		icon:SetTexture(F.media .. path, nil, nil, "TRILINEAR")
 		icon:Show()
 	else
 		icon:Hide()
