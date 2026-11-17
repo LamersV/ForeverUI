@@ -208,21 +208,21 @@ end
 --[[ Window ]]--
 
 --[[
-	Layout (design-system window, no portrait):
+	Layout (design-system window, no portrait; our medallion with the reagent bag):
 	  the drop slot and its hint
 	  the column labels, then the list (a card that scrolls)
 	  a line, the automatic restock check box and "Buy now" (the window's main action)
 --]]
 local function Build()
-	frame = W.CreateWindow("ForeverHubRestock", UIParent, ns.db.positions, true)
-	frame:SetSize(WIDTH, HEIGHT)
+	frame = W.CreateWindow("ForeverHubRestock", UIParent, ns.db.positions, true, "Media/Bags/bag_reagent")
+	frame:SetSize(WIDTH, HEIGHT + W.MEDAL_EXTRA)
 	frame:RestorePosition("CENTER", 260, 40)
 	W.SetTitle(frame, ("%s%s|r %s"):format(ns.color, ns.name, L.RESTOCK_TITLE))
 
 	-- the drop slot: a well with a plus; an item dropped (or clicked while held) is added
 	local drop = UI.IconButton(frame, {icon = "plus", size = DROP_SIZE, iconSize = 18, style = "control", sound = false,
 		tooltip = {L.RESTOCK_DROP, L.RESTOCK_DROP_TIP}, tooltipAnchor = "ANCHOR_TOP", onClick = AddFromCursor})
-	drop:SetPoint("TOPLEFT", PAD, W.CONTENT_TOP)
+	drop:SetPoint("TOPLEFT", PAD, frame.contentTop)
 	drop:RegisterForClicks("LeftButtonUp")
 	drop:SetScript("OnReceiveDrag", AddFromCursor)
 
@@ -235,7 +235,7 @@ local function Build()
 	-- the list: a card with the rows, scrolling when they do not fit
 	local footerTop = PAD + 22 + T.space.sm + 20 + T.space.md -- Buy, gap, check, gap
 	local list = CreateFrame("Frame", nil, frame)
-	list:SetPoint("TOPLEFT", PAD, W.CONTENT_TOP - DROP_SIZE - T.space.lg - 16)
+	list:SetPoint("TOPLEFT", PAD, frame.contentTop - DROP_SIZE - T.space.lg - 16)
 	list:SetPoint("BOTTOMRIGHT", -PAD, footerTop)
 	Skin.Box(list, "card")
 

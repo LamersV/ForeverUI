@@ -36,7 +36,7 @@ local WIDTH, HEIGHT = 440, 500
 local PAD = 12 -- UI.Window's default padding
 local BAR = 16 -- room for the scroll bar
 local GAP = T.space.sm
-local ICON = 32
+local HEADER_H = 32 -- the item's name (two lines at most); its book / letter / plaque in the medallion
 local FOOTER_H = T.size.control
 local TEXT_W = WIDTH - PAD * 2 - BAR - 4
 
@@ -82,7 +82,7 @@ end
 
 local function Build()
 	window = UI.Window({name = "ForeverUIBook", title = "", width = WIDTH, height = HEIGHT,
-		store = D.db(), key = "bookPosition", strata = "HIGH",
+		store = D.db(), key = "bookPosition", strata = "HIGH", medallion = "Media/Dialogue/book",
 		onClose = function()
 			if not quiet then CloseItemText() end
 		end})
@@ -91,14 +91,11 @@ local function Build()
 	header = CreateFrame("Frame", nil, root)
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
-	header:SetHeight(ICON)
-	header.icon = header:CreateTexture(nil, "ARTWORK")
-	header.icon:SetSize(ICON, ICON)
-	header.icon:SetPoint("LEFT")
+	header:SetHeight(HEADER_H)
 	header.title = T.Text(header, "DialogueTitle")
 	header.title:SetWordWrap(true)
 	header.title:SetMaxLines(2)
-	header.title:SetPoint("LEFT", header.icon, "RIGHT", T.space.md, 0)
+	header.title:SetPoint("LEFT")
 	header.title:SetPoint("RIGHT")
 	local line = Skin.Line(header, "rimSoft")
 	line:SetPoint("BOTTOMLEFT", 0, -GAP)
@@ -191,7 +188,7 @@ local function Begin()
 	elseif material and PLAQUE[material] then
 		file = "plaque"
 	end
-	header.icon:SetTexture(D.media .. file)
+	window:SetMedallion("Media/Dialogue/" .. file)
 	header.title:SetText(ItemTextGetItem() or "")
 	-- (the page hides until ITEM_TEXT_READY brings its text)
 	area:Hide()

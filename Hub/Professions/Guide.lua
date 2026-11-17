@@ -23,9 +23,12 @@ local Guide = ns:NewModule("ProfessionGuide")
 
 local ROWS, ROW_HEIGHT, WIDTH = 6, 34, 260
 local PAD, ROW_PAD = T.space.md, T.space.sm
-local TOP = 54 -- y of the first row: title, status and the line above them
+-- our medallion (UI.Medallion: the professions icon) in the top left corner, the title and the
+-- status (two lines at most) right of it
+local MEDAL = UI.MedallionSize()
+local TOP = MEDAL + T.space.md -- y of the first row: under the medallion, the status and the line
 local HINT = 42 -- room for the hint under the rows (two lines when the language needs them)
-local COLLAPSED = 48 -- height with only the title and the status
+local COLLAPSED = TOP -- height with only the title and the status (and the medallion)
 -- expected skill points of one craft, by difficulty
 local CHANCE = {[Prof.ORANGE] = 1, [Prof.YELLOW] = 0.6, [Prof.GREEN] = 0.2}
 
@@ -177,15 +180,17 @@ local function CreatePanel()
 	-- the anchor is set at each refresh (see PlacePanel)
 	Skin.Window(panel)
 	panel:EnableMouse(true)
+	UI.Medallion(panel, "Media/Micro/micro_professions")
 
 	panel.Title = T.Text(panel, "Heading")
-	panel.Title:SetPoint("TOPLEFT", PAD, -PAD)
+	panel.Title:SetPoint("TOPLEFT", MEDAL + T.space.sm, -PAD)
 	panel.Title:SetPoint("RIGHT", -(PAD + 24), 0)
 	panel.Title:SetJustifyH("LEFT")
 	panel.Status = T.Text(panel, "SmallText")
 	panel.Status:SetPoint("TOPLEFT", panel.Title, "BOTTOMLEFT", 0, -T.space.xs)
 	panel.Status:SetPoint("RIGHT", -PAD, 0)
 	panel.Status:SetJustifyH("LEFT")
+	panel.Status:SetMaxLines(2)
 
 	local collapse = UI.IconButton(panel, {icon = "minus", size = 20, iconSize = 12, onClick = function()
 		settings.guideCollapsed = not settings.guideCollapsed

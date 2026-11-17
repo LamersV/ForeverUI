@@ -268,7 +268,7 @@ end
 local function Build()
 	F.saved.ui = type(F.saved.ui) == "table" and F.saved.ui or {}
 	window = UI.Window({name = "ForeverUIGallery", title = G.title, width = 820, height = 690,
-		store = F.saved.ui, key = "gallery", icon = F.media .. "Hub\\Media\\icon"})
+		store = F.saved.ui, key = "gallery", medallion = "Media/Micro/micro_collections"})
 
 	local pages = {}
 	local function Show(key)

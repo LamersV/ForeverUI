@@ -22,7 +22,8 @@ Bags.searchText = ""
 
 --[[
 	Window geometry (the design system's: title bar, then the content W.PAD from the sides):
-	  title bar     portrait (the character selector) and title
+	  title bar     our medallion (the backpack / the bank bag), portrait (the character
+	                selector) and title
 	  toolbar       search box, then the icon buttons (options, deposit, sort, bag bar)
 	  bag bar       optional, one square per bag
 	  grid          the slots
@@ -30,7 +31,7 @@ Bags.searchText = ""
 --]]
 local PADDING = W.PAD
 local TOOLBAR = T.size.control
-local HEADER = -W.CONTENT_TOP + TOOLBAR + T.space.sm -- from the top to the bag bar / grid
+local HEADER = -W.MEDAL_TOP + TOOLBAR + T.space.sm -- from the top to the bag bar / grid (a medallion window)
 local BAG_SIZE = 28
 local BAGBAR = BAG_SIZE + T.space.sm
 local FOOTER_ROW = 30 -- the footer's row, under its line
@@ -1066,7 +1067,7 @@ end
 local function CreateSelector(frame)
 	local selector = CreateFrame("Button", nil, frame.titleBar)
 	selector:SetSize(26, 26)
-	selector:SetPoint("LEFT", frame.titleBar, "LEFT", T.space.md - 3, 0)
+	selector:SetPoint("LEFT", frame.titleBar, "LEFT", frame.titleLeft - 3, 0)
 	Skin.Box(selector, "ghost")
 	local portrait = frame.portrait
 	if portrait then
@@ -1084,7 +1085,8 @@ end
 
 local function CreateContainer(kind)
 	local name = kind == "bank" and "ForeverHubBank" or "ForeverHubInventory"
-	local frame = W.CreateWindow(name, UIParent, settings.positions)
+	local frame = W.CreateWindow(name, UIParent, settings.positions, false,
+		kind == "bank" and "Media/Bags/bag_bank" or "Media/Bags/bag_backpack")
 	Mixin(frame, Container)
 
 	frame.kind = kind
@@ -1105,7 +1107,7 @@ local function CreateContainer(kind)
 	frame.TitleText:SetPoint("RIGHT", frame.CloseButton, "LEFT", -T.space.sm, 0)
 
 	-- toolbar, from the right: bag bar, sort, (deposit), options; the search box takes the rest
-	local top = W.CONTENT_TOP
+	local top = frame.contentTop
 	local bagToggle = ToolButton(frame, "bags", L.BAGS_TOGGLE, function()
 		settings.showBagBar[kind] = not settings.showBagBar[kind]
 		frame:Layout()

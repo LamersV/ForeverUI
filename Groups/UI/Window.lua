@@ -57,7 +57,8 @@ end
 
 local function Place(frame)
 	local saved = ns.db.window
-	frame:SetSize(math.max(saved.width or WIDTH, WIDTH), math.max(saved.height or HEIGHT, HEIGHT))
+	local height = HEIGHT + (frame.fuiExtra or 0) -- (the medallion's taller title bar)
+	frame:SetSize(math.max(saved.width or WIDTH, WIDTH), math.max(saved.height or height, height))
 	FrameUtil.UpdateScaleForFit(frame, 20, 20)
 	frame:ClearAllPoints()
 	if saved.x and saved.y then
@@ -126,7 +127,7 @@ end
 local function Build()
 	L = ns.L
 	local frame
-	frame = UI.Window({name = "ForeverGroupsFrame", title = F.L.PAGE_GROUPS, icon = ns.icon,
+	frame = UI.Window({name = "ForeverGroupsFrame", title = F.L.PAGE_GROUPS, medallion = "Groups/Media/icon",
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = WIDTH, minHeight = HEIGHT,
 		strata = "MEDIUM",
 		onMove = function() SaveGeometry(frame) end,

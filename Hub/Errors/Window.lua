@@ -134,8 +134,8 @@ local function AddonMenu(root)
 end
 
 local function Build()
-	frame = W.CreateWindow("ForeverHubErrorFrame", UIParent, ns.db.positions, true)
-	frame:SetSize(620, 440)
+	frame = W.CreateWindow("ForeverHubErrorFrame", UIParent, ns.db.positions, true, "Hub/Media/bug")
+	frame:SetSize(620, 440 + W.MEDAL_EXTRA)
 	frame:RestorePosition("CENTER", 0, 60)
 	local pad, gap = W.PAD, T.space.sm
 
@@ -148,8 +148,8 @@ local function Build()
 			Reload(true)
 		end,
 	})
-	frame.Tabs:SetPoint("TOPLEFT", pad, W.CONTENT_TOP)
-	frame.Tabs:SetPoint("TOPRIGHT", -pad, W.CONTENT_TOP)
+	frame.Tabs:SetPoint("TOPLEFT", pad, frame.contentTop)
+	frame.Tabs:SetPoint("TOPRIGHT", -pad, frame.contentTop)
 
 	local locals = W.CreateCheck(frame, L.LOCALS,
 		function() return ns.db.errors.showLocals end,

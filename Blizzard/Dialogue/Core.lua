@@ -14,7 +14,8 @@
 	What the buttons do is always the game's API (C_GossipInfo, AcceptQuest, CompleteQuest,
 	GetQuestReward...): no game frame is shown, moved or written to.
 
-	The look, top to bottom: a thin coloured stripe (the quest's kind), the title bar, the header
+	The look, top to bottom: a thin coloured stripe (the quest's kind), the title bar (our medallion
+	in the corner: talk, or the quest's state, per page; MEDALLION), the header
 	(the quest or the NPC), the page (the NPC's speech, sections, rows), the footer (a note at the
 	left, the buttons at the right with their key on them).
 
@@ -127,6 +128,12 @@ local INDENT = 14 -- the speech and the objectives, right of their bar / diamond
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local LOCK_ICON = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK"
 local QUEST_ICON = F.media .. "Map\\Media\\Pins\\quest_available"
+-- the medallion's painted icon per page (UI.Window's opts.medallion): talk, or the quest's state
+local MEDALLION = {
+	gossip = "Media/Dialogue/gossip_talk", greeting = "Media/Dialogue/gossip_talk",
+	detail = "Map/Media/Pins/quest_available", progress = "Map/Media/Pins/quest_turnin_incomplete",
+	complete = "Map/Media/Pins/quest_turnin",
+}
 
 -- reading fonts: a little larger than the window's body text; the section titles; the key caps
 do
@@ -398,7 +405,7 @@ local function TitleMode(npc)
 	title:ClearAllPoints()
 	if npc then
 		window.face:Hide()
-		title:SetPoint("LEFT", T.space.md, 0)
+		title:SetPoint("LEFT", window.fuiTitleX, 0)
 		title:SetTextColor(T.RGBA("textMuted"))
 		title:SetText(L.DLG_TALK)
 	else
@@ -413,14 +420,14 @@ end
 local function Build()
 	local db = D.db()
 	window = UI.Window({name = "ForeverUIDialogue", title = "", width = WIDTH, height = 360,
-		store = db, key = "dialoguePosition", strata = "HIGH",
+		store = db, key = "dialoguePosition", strata = "HIGH", medallion = MEDALLION.gossip,
 		onClose = function() D.OnHidden() end})
 	D.window = window
 
-	-- the quest's kind: a thin stripe along the top, inside the rim
+	-- the quest's kind: a thin stripe along the top, inside the rim (from the medallion's edge)
 	stripe = window:CreateTexture(nil, "BORDER", nil, 0)
 	stripe:SetColorTexture(1, 1, 1, 1)
-	stripe:SetPoint("TOPLEFT", 2, -1)
+	stripe:SetPoint("TOPLEFT", UI.MedallionSize(), -1)
 	stripe:SetPoint("TOPRIGHT", -2, -1)
 	stripe:SetHeight(3)
 	stripe:Hide()
@@ -428,7 +435,7 @@ local function Build()
 	-- the NPC's portrait before its name in the title bar
 	local face = window.titleBar:CreateTexture(nil, "ARTWORK")
 	face:SetSize(20, 20)
-	face:SetPoint("LEFT", T.space.md, 0)
+	face:SetPoint("LEFT", window.fuiTitleX, 0)
 	local mask = window.titleBar:CreateMaskTexture()
 	mask:SetTexture(PORTRAIT_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	mask:SetAllPoints(face)
@@ -1007,6 +1014,7 @@ function D.Open(kind, unit)
 	area:SetVerticalScroll(0)
 
 	Portrait(window.face, unit)
+	window:SetMedallion(MEDALLION[kind] or MEDALLION.gossip)
 	window:Show()
 	return serial
 end
@@ -1015,7 +1023,7 @@ function D.Finish()
 	content:SetHeight(math.max(1, y))
 	local bodyH = math.min(MAX_BODY, math.max(MIN_BODY, y))
 	local headerH = header:IsShown() and (header:GetHeight() + GAP * 1.5) or 0
-	window:SetHeight(T.size.titleBar + PAD * 2 + headerH + bodyH + GAP * 2 + FOOTER_H)
+	window:SetHeight(window.fuiBarHeight + PAD * 2 + headerH + bodyH + GAP * 2 + FOOTER_H)
 	content:SetWidth(D.Width())
 	if D.db().dialogueMotion then
 		content.fade:Stop()

@@ -25,10 +25,10 @@ local UI = F.UI
 local Window = {}
 ns.GlowWindow = Window
 
-local WIDTH, HEIGHT = 860, 662
+local WIDTH, HEIGHT = 860, 662 + W.MEDAL_EXTRA -- (the medallion's taller title bar)
 local PAD = W.PAD -- side margin of the window
 local GAP = T.space.sm -- between cards
-local TABS_TOP = W.CONTENT_TOP
+local TABS_TOP = W.MEDAL_TOP
 local PAGE_TOP = TABS_TOP - T.size.tab - T.space.sm
 local FOOT = PAD + T.size.control + T.space.sm -- room for the footer
 local STRIP = 72 -- height of the band of object kinds
@@ -491,10 +491,9 @@ function Open(name, newScope)
 end
 
 local function Build()
-	frame = W.CreateWindow("ForeverHubGlowWindow", UIParent, ns.db.positions)
+	frame = W.CreateWindow("ForeverHubGlowWindow", UIParent, ns.db.positions, true, "Hub/Glow/Media/icon")
 	frame:SetSize(WIDTH, HEIGHT)
 	W.SetTitle(frame, L.GLOW_TITLE)
-	if frame.portrait then frame.portrait:SetTexture(FX.MEDIA .. "icon.tga") end
 	frame:RestorePosition("LEFT", 30, 20)
 
 	-- the two pages, picked by tabs

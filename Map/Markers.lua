@@ -156,27 +156,32 @@ end
 
 local nameBox
 
-local NAME_W = 300
-local TITLE_H = 18 -- (the title holds an 18 px icon)
+local NAME_W = 340 -- (the medallion at the left of the form)
+local TITLE_H = 18 -- the title's line
 local HINT_H = 12 -- the small font's line
 
 local function CreateNameBox()
 	local pad, gap = T.space.md, T.space.sm
+	-- our medallion with the marker's icon (Markers:Rename) in the corner, the form right of it
+	local medal = UI.MedallionSize()
+	local left = medal + T.space.lg
 	local box = CreateFrame("Frame", nil, WorldMapFrame)
-	box:SetSize(NAME_W, pad + TITLE_H + gap + T.size.control + T.space.xs + HINT_H + pad)
+	box:SetSize(NAME_W, math.max(medal + pad, pad + TITLE_H + gap + T.size.control + T.space.xs + HINT_H + pad))
 	box:SetPoint("CENTER", WorldMapFrame.ScrollContainer, "CENTER")
 	box:SetFrameLevel(math.min(WorldMapFrame.ScrollContainer:GetFrameLevel() + 9600, 9995))
 	Skin.Window(box)
 	box:EnableMouse(true)
 	box.Title = UI.Label(box, nil, "Heading")
-	box.Title:SetPoint("TOP", 0, -pad)
+	box.Title:SetPoint("TOPLEFT", left, -pad)
+	box.Title:SetPoint("RIGHT", -pad, 0)
+	box.Title:SetJustifyH("LEFT")
 	box.Title:SetHeight(TITLE_H)
 	-- the theme's input; Enter and Escape are this box's own (set below): clicking away keeps
 	-- the box open and saves nothing, as before
-	box.Edit = UI.Input(box, {width = NAME_W - 2 * T.space.lg, maxLetters = 60})
-	box.Edit:SetPoint("TOP", box.Title, "BOTTOM", 0, -gap)
+	box.Edit = UI.Input(box, {width = NAME_W - left - T.space.lg, maxLetters = 60})
+	box.Edit:SetPoint("TOPLEFT", box.Title, "BOTTOMLEFT", 0, -gap)
 	box.Hint = UI.Label(box, L.MARKER_NAME_HINT, "Small")
-	box.Hint:SetPoint("TOP", box.Edit, "BOTTOM", 0, -T.space.xs)
+	box.Hint:SetPoint("TOPLEFT", box.Edit, "BOTTOMLEFT", 0, -T.space.xs)
 	local function Close()
 		box.Edit:ClearFocus()
 		box:Hide()
@@ -200,7 +205,9 @@ function Markers:Rename(marker)
 	if not marker then return end
 	nameBox = nameBox or CreateNameBox()
 	nameBox.marker = marker
-	nameBox.Title:SetText(Inline(marker.i, 18) .. " " .. L.MARKER_NAME)
+	nameBox.Title:SetText(L.MARKER_NAME)
+	-- (the icon's path from the addon's folder, as the medallion takes it)
+	UI.Medallion(nameBox, IconFile(marker.i):sub(#F.media + 1))
 	nameBox.Edit:SetValue(marker.n or "", true)
 	nameBox:Show()
 	nameBox.Edit:SetFocus()

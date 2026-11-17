@@ -28,14 +28,14 @@ local buttons = {}
 --[[ Copy window ]]--
 
 local function CreateCopy()
-	copy = W.CreateWindow("ForeverHubCopyFrame", UIParent, ns.db.positions, true)
-	copy:SetSize(600, 420)
+	copy = W.CreateWindow("ForeverHubCopyFrame", UIParent, ns.db.positions, true, "Media/Tabs/guild_chat")
+	copy:SetSize(600, 420 + W.MEDAL_EXTRA)
 	copy:RestorePosition("CENTER", 0, 40)
 	local pad, gap = W.PAD, T.space.sm
 
 	-- the text on a card under the title bar
 	local card = CreateFrame("Frame", nil, copy)
-	card:SetPoint("TOPLEFT", pad, W.CONTENT_TOP)
+	card:SetPoint("TOPLEFT", pad, copy.contentTop)
 	card:SetPoint("BOTTOMRIGHT", -pad, pad)
 	Skin.Box(card, "card")
 

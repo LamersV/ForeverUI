@@ -4,6 +4,11 @@
 	UI.Window(opts)
 		opts.name        global name (needed for Escape to close it; also its saved position)
 		opts.title, opts.icon (file or atlas, optional), opts.width (480), opts.height (360)
+		opts.medallion   our medallion in the top left corner (UI.Medallion) with this painted
+		                 icon (a Media/Tabs name or a path from the addon's folder: "Hub/Media/icon"),
+		                 in place of opts.icon; the title bar then as high as the medallion, the
+		                 title right of it, the window window.fuiExtra px higher than opts.height
+		                 (the content keeps its size; minHeight / maxHeight too)
 		opts.store       table where the position (and size) is kept, e.g. a part's db.positions;
 		                 opts.key: its key there (default opts.name)
 		opts.resizable, opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight
@@ -13,6 +18,13 @@
 	window.content     the area under the title bar, inside the padding
 	window.titleBar    the strip that drags the window (add buttons to it at its right)
 	window:SetTitle(text), window:Toggle(), window:ResetPosition()
+	window:SetMedallion(name)   another icon in the medallion (a window made with opts.medallion)
+	window.fuiTitleX   the title's left in the title bar; window.fuiBarHeight the bar's height
+
+	UI.Medallion(frame, name)   our medallion (Blizzard/Window.lua: Kit.MedallionArt) on any frame of
+	                            ours, in its top left corner, painted icon name in it (nil: none);
+	                            again on the same frame: only the icon changes. UI.MedallionSize()
+	                            its side (the frame leaves that corner free)
 
 	It opens where it was left, stays inside the screen and closes with Escape.
 --]]
@@ -23,6 +35,37 @@ local Skin = T.Skin
 local UI = F.UI
 
 local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
+local MEDALLION = 50 -- Blizzard/Window.lua's Kit.MEDALLION (that file loads after this one)
+
+
+--[[ Medallion ]]--
+
+function UI.MedallionSize()
+	local Kit = F.SkinKit
+	return Kit and Kit.MEDALLION or MEDALLION
+end
+
+-- The game windows' medallion (Blizzard/Window.lua) on a frame of ours: a holder over the frame
+-- (two levels up: over its title bar; no mouse, so the bar under it still drags) with the Kit's
+-- plate, rim and our painted icon. The Kit is made after this file: a call before it exists
+-- does nothing (our windows are built when first opened, long after).
+function UI.Medallion(frame, name)
+	local Kit = F.SkinKit
+	if not Kit then return end
+	local refs = frame.fuiMedallion
+	if not refs then
+		local holder = CreateFrame("Frame", nil, frame)
+		holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+		holder:SetPoint("TOPLEFT", frame, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
+		holder:SetFrameLevel(frame:GetFrameLevel() + 2)
+		holder:EnableMouse(false)
+		local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+		refs = {holder = holder, icon = icon}
+		frame.fuiMedallion = refs
+	end
+	Kit.MedallionIcon(refs.icon, name)
+	return refs
+end
 
 
 local function SavePosition(window)
@@ -77,7 +120,12 @@ end
 function UI.Window(opts)
 	opts = opts or {}
 	local window = CreateFrame("Frame", opts.name, opts.parent or UIParent)
-	window:SetSize(opts.width or 480, opts.height or 360)
+	-- the medallion: the title bar as high as it, the window higher by as much
+	local medal = opts.medallion and UI.MedallionSize() or 0
+	local barHeight = math.max(T.size.titleBar, medal)
+	local extra = barHeight - T.size.titleBar
+	window.fuiExtra, window.fuiBarHeight = extra, barHeight
+	window:SetSize(opts.width or 480, (opts.height or 360) + extra)
 	window:SetFrameStrata(opts.strata or "HIGH")
 	window:SetToplevel(true)
 	window:SetClampedToScreen(true)
@@ -95,7 +143,7 @@ function UI.Window(opts)
 	local bar = CreateFrame("Frame", nil, window)
 	bar:SetPoint("TOPLEFT")
 	bar:SetPoint("TOPRIGHT")
-	bar:SetHeight(T.size.titleBar)
+	bar:SetHeight(barHeight)
 	bar:EnableMouse(true)
 	bar:RegisterForDrag("LeftButton")
 	bar:SetScript("OnDragStart", function() window:StartMoving() end)
@@ -107,7 +155,10 @@ function UI.Window(opts)
 	window.titleBar = bar
 
 	local x = T.space.md
-	if opts.icon then
+	if opts.medallion then
+		x = medal + T.space.sm
+		window.fuiMedalName = opts.medallion
+	elseif opts.icon then
 		local icon = bar:CreateTexture(nil, "ARTWORK")
 		icon:SetSize(18, 18)
 		icon:SetPoint("LEFT", x, 0)
@@ -123,6 +174,7 @@ function UI.Window(opts)
 	title:SetPoint("LEFT", x, 0)
 	title:SetPoint("RIGHT", -40, 0)
 	window.fuiTitle = title
+	window.fuiTitleX = x
 
 	local close = UI.IconButton(bar, {icon = "close", size = 22, iconSize = 14, tooltip = CLOSE,
 		onClick = function() window:Hide() end})
@@ -130,7 +182,7 @@ function UI.Window(opts)
 	window.fuiClose = close
 
 	local line = Skin.Line(window, "rimSoft")
-	line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", T.space.sm, 0)
+	line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", medal + T.space.sm, 0)
 	line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -T.space.sm, 0)
 
 	local pad = opts.padding or T.space.md
@@ -139,7 +191,13 @@ function UI.Window(opts)
 	content:SetPoint("BOTTOMRIGHT", -pad, pad)
 	window.content = content
 
-	if opts.resizable then AddGrip(window, opts) end
+	if opts.resizable then
+		AddGrip(window, opts)
+		if extra > 0 and window.SetResizeBounds then
+			window:SetResizeBounds(opts.minWidth or 320, (opts.minHeight or 200) + extra,
+				opts.maxWidth or 2000, (opts.maxHeight or 1400) + extra)
+		end
+	end
 	if opts.name then tinsert(UISpecialFrames, opts.name) end -- Escape closes it
 
 	window:SetScript("OnShow", function() T.Play("open") end)
@@ -150,11 +208,25 @@ function UI.Window(opts)
 	end)
 
 	function window:SetTitle(text) self.fuiTitle:SetText(text or "") end
+	function window:SetMedallion(name)
+		self.fuiMedalName = name
+		UI.Medallion(self, name)
+	end
 	function window:Toggle() self:SetShown(not self:IsShown()) end
 	function window:ResetPosition()
 		if self.fuiStore then self.fuiStore[self.fuiKey] = nil end
-		self:SetSize(opts.width or 480, opts.height or 360)
+		self:SetSize(opts.width or 480, (opts.height or 360) + extra)
 		RestorePosition(self)
+	end
+
+	if opts.medallion then
+		if F.SkinKit then
+			UI.Medallion(window, opts.medallion)
+		else -- (made before Blizzard/Window.lua ran: drawn when first shown)
+			window:HookScript("OnShow", function(self)
+				if not self.fuiMedallion then UI.Medallion(self, self.fuiMedalName) end
+			end)
+		end
 	end
 
 	RestorePosition(window)

@@ -491,7 +491,7 @@ local function Build()
 	F.saved.ui = type(F.saved.ui) == "table" and F.saved.ui or {}
 	window = UI.Window({name = "ForeverUIOptions", width = WIDTH, height = HEIGHT,
 		title = F.title .. "  " .. T.Paint("textMuted", F.version),
-		icon = F.media .. "Hub\\Media\\icon", store = F.saved.ui, key = "options",
+		medallion = "Hub/Media/icon", store = F.saved.ui, key = "options",
 		onClose = function() F:PlaceReload(nil) end})
 	local content = window.content
 

@@ -8,6 +8,9 @@
 
 	Window geometry: title bar of T.size.titleBar (30) px; Widgets.CONTENT_TOP is the y where
 	a window's content starts (below the bar and its line), Widgets.PAD the side margin.
+	A window with our medallion (CreateWindow's medallion) has a title bar as high as it:
+	its content starts at Widgets.MEDAL_TOP, Widgets.MEDAL_EXTRA px lower (make the window as
+	much higher); frame.contentTop is the one of that window.
 --]]
 
 local _, F = ...
@@ -21,6 +24,9 @@ ns.Widgets = Widgets
 
 Widgets.PAD = T.space.md
 Widgets.CONTENT_TOP = -(T.size.titleBar + T.space.sm)
+local MEDAL_BAR = math.max(T.size.titleBar, UI.MedallionSize()) -- a medallion window's title bar
+Widgets.MEDAL_TOP = -(MEDAL_BAR + T.space.sm)
+Widgets.MEDAL_EXTRA = Widgets.CONTENT_TOP - Widgets.MEDAL_TOP
 
 -- Creates a frame with the first template that exists in this client.
 function Widgets.CreateWithTemplates(frameType, name, parent, ...)
@@ -50,8 +56,11 @@ end
 	Fields kept from the old template: frame.TitleText, frame.CloseButton, frame.portrait
 	(a small icon at the left of the title; nil with noPortrait), frame:SetTitle(text),
 	frame:RestorePosition(point, x, y). New: frame.titleBar.
+	medallion (optional): our medallion in the top left corner (UI.Medallion) with this painted
+	icon ("Hub/Media/bug"); the title bar then as high (see MEDAL_TOP above), the portrait and
+	the title right of it. frame.titleLeft: where the portrait (else the title) starts.
 --]]
-function Widgets.CreateWindow(name, parent, positions, noPortrait)
+function Widgets.CreateWindow(name, parent, positions, noPortrait, medallion)
 	local frame = CreateFrame("Frame", name, parent or UIParent)
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
@@ -72,10 +81,13 @@ function Widgets.CreateWindow(name, parent, positions, noPortrait)
 	local bar = CreateFrame("Frame", nil, frame)
 	bar:SetPoint("TOPLEFT")
 	bar:SetPoint("TOPRIGHT")
-	bar:SetHeight(T.size.titleBar)
+	bar:SetHeight(medallion and MEDAL_BAR or T.size.titleBar)
 	frame.titleBar = bar
+	frame.contentTop = medallion and Widgets.MEDAL_TOP or Widgets.CONTENT_TOP
 
-	local x = T.space.md
+	local medal = medallion and UI.MedallionSize() or 0
+	local x = medallion and medal + T.space.sm or T.space.md
+	frame.titleLeft = x
 	if not noPortrait then
 		local portrait = bar:CreateTexture(nil, "ARTWORK")
 		portrait:SetSize(20, 20)
@@ -96,8 +108,9 @@ function Widgets.CreateWindow(name, parent, positions, noPortrait)
 	frame.CloseButton = close
 
 	local line = Skin.Line(frame, "rimSoft")
-	line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", T.space.sm, 0)
+	line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", medal + T.space.sm, 0)
 	line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -T.space.sm, 0)
+	if medallion then UI.Medallion(frame, medallion) end
 
 	function frame:RestorePosition(defaultPoint, px, py)
 		self:ClearAllPoints()
