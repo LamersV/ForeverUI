@@ -121,8 +121,10 @@ end
 -- game ties to a button (ANCHOR_RIGHT and the like) stay beside that button.
 local CURSOR_X, CURSOR_Y = 12, 4
 
+-- (a forbidden tooltip raises an error on any call but IsForbidden: left where the game put it)
 local function AfterDefaultAnchor(tooltip, parent)
 	if not settings or settings.anchor ~= "cursor" or type(tooltip) ~= "table" or not tooltip.SetOwner then return end
+	if tooltip.IsForbidden and tooltip:IsForbidden() then return end
 	tooltip:SetOwner(parent or UIParent, "ANCHOR_CURSOR_RIGHT", CURSOR_X, CURSOR_Y)
 end
 

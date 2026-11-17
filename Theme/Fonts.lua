@@ -3,7 +3,8 @@
 
 	Font objects of our own, made from the game's font for the client's language (Friz
 	Quadrata on Latin clients), so the look stays WoW's and no Blizzard font object is
-	changed. Each has a size, a colour token and a soft shadow:
+	changed. Each is a font family (Blizzard's faces draw the Cyrillic, Korean and Chinese
+	letters our file lacks) with a size, a colour token and a soft shadow:
 
 		ForeverUIFontTitle      14  title    window titles (one size everywhere)
 		ForeverUIFontHeading    13  title    section headings
@@ -34,10 +35,47 @@ local SPECS = {
 
 T.font = {}
 
+-- Font families: the game draws a whole string with one member of a family, picked by its
+-- letters. A font made with SetFont(file) has only that file, so a Russian, Korean or Chinese
+-- name (a group member, a chat line, a meter row) would show as boxes on a Latin client. Each
+-- font is a family instead: our file for Latin text (and for the client's own alphabet, which
+-- that file has), Blizzard's own face for the others. The alphabets and files are the ones the
+-- game's font families use (as FlareUI's Core.lua lists them).
+local ALPHABETS = {"roman", "russian", "korean", "simplifiedchinese", "traditionalchinese"}
+local STOCK = {
+	russian = "Fonts\\FRIZQT___CYR.TTF", korean = "Fonts\\2002.TTF",
+	simplifiedchinese = "Fonts\\ARKai_T.ttf", traditionalchinese = "Fonts\\blei00d.TTF",
+}
+local CLIENT_ALPHABET = ({koKR = "korean", zhCN = "simplifiedchinese", zhTW = "traditionalchinese", ruRU = "russian"})[GetLocale()]
+local CYRILLIC = {["fonts\\frizqt___cyr.ttf"] = true, ["fonts\\arialn.ttf"] = true} -- files with the Russian alphabet (lower case)
+
+-- The file an alphabet's member draws with: ours where it has those letters, else Blizzard's.
+local function MemberFile(alphabet, path)
+	if alphabet == "roman" or alphabet == CLIENT_ALPHABET then return path end
+	if alphabet == "russian" and CYRILLIC[path:lower():gsub("/", "\\")] then return path end
+	return STOCK[alphabet]
+end
+
+-- A font object named name: a family where the client has them, else a plain font. Returns
+-- the object and whether it is a family.
+local function NewFont(name, path, size, flags)
+	flags = flags or ""
+	if CreateFontFamily then
+		local members = {}
+		for _, alphabet in ipairs(ALPHABETS) do
+			members[#members + 1] = {alphabet = alphabet, file = MemberFile(alphabet, path), height = size, flags = flags}
+		end
+		local ok, family = pcall(CreateFontFamily, name, members)
+		if ok and family then return family, true end
+	end
+	local font = CreateFont(name)
+	font:SetFont(path, size, flags)
+	return font, false
+end
+
 for _, spec in ipairs(SPECS) do
 	local key, path, size, color = spec[1], spec[2], spec[3], spec[4]
-	local font = CreateFont("ForeverUIFont" .. key)
-	font:SetFont(path, size, "")
+	local font = NewFont("ForeverUIFont" .. key, path, size)
 	font:SetTextColor(T.RGBA(color))
 	font:SetShadowColor(0, 0, 0, 0.9)
 	font:SetShadowOffset(1, -1)
@@ -64,12 +102,39 @@ function T.IconText(text, size, flags)
 	return text
 end
 
+-- One family per file and size for T.SharpText, shared by every text of that look (false: the
+-- client could not make it; plain SetFont then).
+local sharpFonts, sharpCount = {}, 0
+local function SharpFont(path, size)
+	local key = path .. "|" .. size
+	local font = sharpFonts[key]
+	if font == nil then
+		sharpCount = sharpCount + 1
+		local made, isFamily = NewFont("ForeverUIFontSharp" .. sharpCount, path, size)
+		font = isFamily and made or false
+		sharpFonts[key] = font
+	end
+	return font
+end
+
 -- Small text kept sharp: a font file at size with no outline (at small sizes an outline smears
 -- into blurry glyphs), a full shadow, on whole screen pixels. The look of the bars', the
--- auras' and the meters' small texts.
+-- auras' and the meters' small texts. As a family where the client has them: these texts carry
+-- other players' names (group frames, meters). A font object brings its own colour and
+-- justification, so the text's are kept across the change.
 function T.SharpText(text, path, size)
 	if not (text and text.SetFont and path) then return end
-	text:SetFont(path, size, "")
+	local family = CreateFontFamily and text.SetFontObject and type(size) == "number" and SharpFont(path, size)
+	if family then
+		local r, g, b, a = text:GetTextColor()
+		local justifyH, justifyV = text:GetJustifyH(), text:GetJustifyV()
+		text:SetFontObject(family)
+		text:SetTextColor(r, g, b, a)
+		text:SetJustifyH(justifyH)
+		text:SetJustifyV(justifyV)
+	else
+		text:SetFont(path, size, "")
+	end
 	text:SetShadowColor(0, 0, 0, 1)
 	text:SetShadowOffset(1, -1)
 	if text.SetSnapToPixelGrid then

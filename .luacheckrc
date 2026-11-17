@@ -44,7 +44,7 @@ read_globals = {
 	"ChatFrame1Tab", "ChatFrame2", "ChatFrame_AddMessageEventFilter", "ChatFrameUtil", "ChatTypeInfo",
 	"CLASS_ICON_TCOORDS", "CLASS_SORT_ORDER", "ClearCursor", "CLOSE", "CloseBankFrame", "ColorPickerFrame",
 	"CombatLogGetCurrentEventInfo", "Constants", "ContainerFrameCombinedBags", "CooldownFrame_Set",
-	"COPY_CHARACTER_NAME", "CopyTable", "CreateColor", "CreateDataProvider", "CreateFont", "CreateFrame",
+	"COPY_CHARACTER_NAME", "CopyTable", "CreateColor", "CreateDataProvider", "CreateFont", "CreateFontFamily", "CreateFrame",
 	"CreateScrollBoxListLinearView", "CreateScrollBoxListTreeListView", "CreateTreeDataProvider",
 	"CreateVector2D", "CTRL_KEY_TEXT", "CursorHasItem", "CursorUpdate", "date", "debuglocals", "debugstack",
 	"DEFAULT_CHAT_FRAME", "DELETE", "EditModeManagerFrame", "ENCHANTED_TOOLTIP_LINE", "Enum", "ERR_NOT_ENOUGH_MONEY", "EventRegistry",

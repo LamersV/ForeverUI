@@ -46,6 +46,13 @@ local db -- F.saved.skins
 local boxes = setmetatable({}, {__mode = "k"}) -- tooltip -> {fill = texture, rim = texture, item = bool, quality = number}
 local IsSecret = F.IsSecret
 
+-- Whether a tooltip may be touched at all: a forbidden one (secure UI's, the store's) raises
+-- an error on any call but IsForbidden, so every entry point asks this first.
+local function Touchable(tooltip)
+	if type(tooltip) ~= "table" or not tooltip.IsForbidden then return false end
+	return not tooltip:IsForbidden()
+end
+
 
 --[[ Colours ]]--
 
@@ -96,6 +103,7 @@ local function ItemQuality(tooltip, data)
 end
 
 local function OnItem(tooltip, data)
+	if not Touchable(tooltip) then return end
 	local box = boxes[tooltip]
 	if not box then return end
 	box.item = true
@@ -143,7 +151,7 @@ local function PaintName(tooltip, data)
 end
 
 local function OnUnit(tooltip, data)
-	if not db.tooltipClass or not boxes[tooltip] then return end
+	if not db.tooltipClass or not Touchable(tooltip) or not boxes[tooltip] then return end
 	F.Call(PaintName, tooltip, data) -- (every value it uses is checked for secrets first)
 end
 
@@ -159,8 +167,10 @@ local function SlicedTexture(tooltip, file, sublevel)
 end
 
 -- After every backdrop change: the game's NineSlice stays invisible, our box follows its
--- shown state.
+-- shown state. (A tooltip whose size is secret is still followed: only alpha and shown states
+-- are set, nothing is read from its size; skipping it could leave our box hidden under it.)
 local function FollowStyle(tooltip)
+	if not Touchable(tooltip) then return end
 	local box = boxes[tooltip]
 	if not box then return end
 	local nineSlice = tooltip.NineSlice
@@ -172,9 +182,12 @@ end
 
 local useProcessor = TooltipDataProcessor and Enum.TooltipDataType and true or false
 
+-- Not while its width is secret (it shows a player's secret text): the textures are anchored
+-- to it then; the check runs again on the next ADDON_LOADED.
 local function Dress(tooltip)
-	if boxes[tooltip] or type(tooltip) ~= "table" or not tooltip.IsObjectType then return end
+	if boxes[tooltip] or not Touchable(tooltip) or not tooltip.IsObjectType then return end
 	if not tooltip:IsObjectType("GameTooltip") or not tooltip.NineSlice or tooltip.IsEmbedded then return end
+	if IsSecret(tooltip:GetWidth()) then return end
 
 	local fill = SlicedTexture(tooltip, "fill", -8)
 	fill:SetVertexColor(T.RGBA("window"))

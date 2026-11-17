@@ -123,17 +123,45 @@ function Skin.Window(frame)
 end
 
 -- A 1-pixel line. vertical: a column instead of a row.
-function Skin.Line(parent, color, vertical, layer)
-	local line = parent:CreateTexture(nil, layer or "ARTWORK")
-	line:SetColorTexture(T.RGBA(color or "line"))
+-- The thickness is one physical pixel, never less (PixelUtil's minimum: at a small UI scale a
+-- rounded size can reach 0 and the line vanishes). A pixel's size in UI units changes with the
+-- UI scale and the screen, so every line made is kept (weakly: a line that goes away is
+-- forgotten) and sized again after either changes.
+local lines = setmetatable({}, {__mode = "k"}) -- line -> vertical
+
+local function Thickness(line, vertical)
 	if PixelUtil then
-		if vertical then PixelUtil.SetWidth(line, 1) else PixelUtil.SetHeight(line, 1) end
+		if vertical then PixelUtil.SetWidth(line, 1, 1) else PixelUtil.SetHeight(line, 1, 1) end
 	elseif vertical then
 		line:SetWidth(1)
 	else
 		line:SetHeight(1)
 	end
+end
+
+function Skin.Line(parent, color, vertical, layer)
+	local line = parent:CreateTexture(nil, layer or "ARTWORK")
+	line:SetColorTexture(T.RGBA(color or "line"))
+	vertical = vertical and true or false
+	Thickness(line, vertical)
+	lines[line] = vertical
 	return line
+end
+
+if PixelUtil then
+	local queued
+	local function Resize()
+		queued = false
+		for line, vertical in pairs(lines) do Thickness(line, vertical) end
+	end
+	-- (after the layout settles: the new scale is read from the line's effective scale)
+	local function QueueResize()
+		if queued or not C_Timer then return end
+		queued = true
+		C_Timer.After(0.2, Resize)
+	end
+	F:RegisterEvent("UI_SCALE_CHANGED", QueueResize)
+	F:RegisterEvent("DISPLAY_SIZE_CHANGED", QueueResize)
 end
 
 -- A theme icon (Theme/Media) tinted with a colour token.
