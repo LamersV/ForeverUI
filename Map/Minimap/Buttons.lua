@@ -2,7 +2,8 @@
 	ForeverMap: the minimap's buttons (see Core.lua).
 
 	The addon buttons' drawer (other addons' minimap buttons hidden, reached from the
-	game's addon menu through our corner button), the corner slots and the buttons of
+	game's addon menu through our corner button; one with no entry there gets one of ours),
+	the corner slots and the buttons of
 	the game or of other addons adopted into them (ForeverUI's launcher in the top right
 	corner), and the square buttons of the bar and corners in the design system's look.
 --]]
@@ -66,6 +67,96 @@ local function Collect()
 				hooksecurefunc(frame, "SetParent", KeepSelf)
 				Keep(frame)
 			end
+		end
+	end
+end
+
+-- A collected button whose addon is not in the game's addon menu (no AddonCompartmentFunc in its
+-- TOC, no LibDBIcon entry: GearQuestForever's own button) would be out of reach: an entry of ours
+-- in that menu (AddonCompartmentFrame:RegisterAddon, the menu's public way in, as LibDBIcon's)
+-- clicks it. Its name comes from the button's ("GearQuestMinimapButton": GearQuest), its icon
+-- from the button's own; an addon already in the menu under that name gets none.
+local entries = {} -- collected button -> our menu entry
+
+local function Plain(text)
+	if type(text) ~= "string" then return "" end
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[^%w]", ""):lower())
+end
+
+local function EntryName(button)
+	local name = button:GetName() or ""
+	name = name:gsub("^LibDBIcon10_", "")
+	for _, word in ipairs({"MinimapButton", "MiniMapButton", "Minimap", "MiniMap", "Button"}) do
+		local cut = name:gsub(word, "")
+		if cut ~= "" then name = cut end
+	end
+	name = name:gsub("_", " ")
+	return name ~= "" and name or nil
+end
+
+-- The button's picture: its .icon / .Icon, else the smallest texture of its art layers (the
+-- round border and the background of a minimap button are larger).
+local function EntryIcon(button)
+	local icon = button.icon or button.Icon
+	if not (icon and icon.GetTexture) then
+		local best, area
+		for _, region in ipairs({button:GetRegions()}) do
+			if region:GetObjectType() == "Texture" and region:GetTexture() then
+				local layer = region:GetDrawLayer()
+				if layer == "ARTWORK" or layer == "BACKGROUND" or layer == "BORDER" then
+					local w, h = region:GetSize()
+					if w and h and w * h > 0 and (not area or w * h < area) then best, area = region, w * h end
+				end
+			end
+		end
+		icon = best
+	end
+	return icon and icon:GetTexture()
+end
+
+local function InMenu(compartment, name)
+	local plain = Plain(name)
+	for _, data in ipairs(compartment.registeredAddons or {}) do
+		local text = Plain(data.text)
+		if text ~= "" and (text:find(plain, 1, true) or plain:find(text, 1, true)) then return true end
+	end
+	return false
+end
+
+local function AddEntries()
+	local compartment = AddonCompartmentFrame
+	if not (compartment and compartment.RegisterAddon and type(compartment.registeredAddons) == "table") then return end
+	for button in pairs(collected) do
+		local name = not entries[button] and EntryName(button)
+		if name and not InMenu(compartment, name) then
+			local data = {text = name, icon = EntryIcon(button)}
+			-- the click the menu got (left / right), as the button would have
+			data.func = function(_, input)
+				local mouse = type(input) == "table" and input.buttonName or "LeftButton"
+				if button:GetScript("OnClick") then
+					pcall(button.Click, button, mouse)
+				else
+					local up = button:GetScript("OnMouseUp")
+					if up then pcall(up, button, mouse) end
+				end
+			end
+			-- its tooltip, beside the menu's row (the button itself waits out of sight)
+			data.funcOnEnter = function(row)
+				local enter = button:GetScript("OnEnter")
+				if not enter then return end
+				pcall(enter, button)
+				if GameTooltip:IsOwned(button) then
+					GameTooltip:ClearAllPoints()
+					GameTooltip:SetPoint("TOPLEFT", row, "TOPRIGHT", 8, 0)
+				end
+			end
+			data.funcOnLeave = function()
+				local leave = button:GetScript("OnLeave")
+				if leave then pcall(leave, button) end
+				if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+			end
+			entries[button] = data
+			compartment:RegisterAddon(data)
 		end
 	end
 end
@@ -162,6 +253,7 @@ function S.SetupDrawer()
 	-- buttons and menu entries appear as their addons load
 	local function Later()
 		Collect()
+		AddEntries()
 		UpdateCount()
 	end
 	C_Timer.After(1, Later)
