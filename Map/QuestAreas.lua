@@ -16,6 +16,30 @@
 	game's quest area textures. Tried and dropped: recolored copies of them (TGA or BLP,
 	an addon's texture comes out as the missing-texture green) and other textures of the
 	game (archaeology, bonus objective, button fills: dark shapes with no soft edge).
+
+	The game's data. The game keeps the areas' data for one map at a time and points it at its
+	own map at each quest event: the world map's while it is open, else the map you are in
+	(QuestLogMixin:SyncQuestSystemWithCurrentMap, on every QUEST_LOG_UPDATE and QUEST_POI_UPDATE,
+	map open or not). A QuestPOIFrame draws LIVE from that data (/foui map areas test, 17/11: the
+	data pointed at another map, the minimap's areas went at once; the selected quest's stays, the
+	game keeps its data apart). So:
+	  * while the world map is closed the data is kept on our minimap's zone (QuestAreas:SetHome):
+	    pointed there at once, and again right after each of the game's own pointings (a post-hook
+	    on its sync: the game's rebuild that follows is then for our zone too). Never a tug of war:
+	    when the game takes it back at once again and again, it is left to the game for a while;
+	  * while the world map is open the data is the game's (its map shows that map): the minimap's
+	    areas are out of sight meanwhile and come back when it closes;
+	  * a frame is given its quests (DrawBlob) only from data held for its map, and not given them
+	    again while the data misses a quest it had (the game rebuilding after a kill or a loot):
+	    what it was given shows again by itself when the data is whole.
+	(Before, 16/11: the data was pointed at our map, drawn, and pointed back in the same call:
+	with a live frame the areas went as soon as it was pointed back.)
+
+	Drawn again: when the quests or their done objectives change (QUEST_LOG_UPDATE comes with
+	every loot: only a real change draws again), when the quests in focus change, when the
+	frame's map or size changes (its owner asks), after each of the game's pointings, and once more
+	LATE seconds after a new map or a new quest (the game may get a quest's data from the server a
+	moment later). A call that would draw what is drawn does nothing.
 --]]
 
 local _, F = ...
@@ -28,9 +52,27 @@ local FILL = "Interface\\WorldMap\\UI-QuestBlob-Inside"
 local BORDER = "Interface\\WorldMap\\UI-QuestBlob-Outside"
 local issecret = ns.issecret
 
+local LATE = 2 -- a second look after a new map or quest
+local HOLDS, HOLD_EVERY = 3, 1 -- an empty answer over areas: kept, looked at again
+local ECHO = 0.5 -- a QUEST_POI_UPDATE this soon after our pointing is its echo
+local POI_REDRAWS, POI_WINDOW = 3, 30 -- drawings for other QUEST_POI_UPDATEs, at most, per window
+
+local EMPTY = {}
 local frames = {}
 local focusOf = {} -- frame -> its focus frame
 local isFocus = {} -- focus frame -> true
+local frameNumber = {} -- frame -> its number in /foui map areas
+
+-- What happened lately (the game's pointing of its data, our drawings, the minimap's own changes),
+-- for /foui map areas log: a ring of LOG_SIZE lines, written only on events (never per frame).
+local LOG_SIZE = 80
+local log, logNext = {}, 1
+function QuestAreas.Log(text)
+	log[logNext] = ("%.1f  %s"):format(GetTime(), text)
+	logNext = logNext % LOG_SIZE + 1
+end
+local Log = QuestAreas.Log
+local frozen = false -- (/foui map areas test: no drawing while it runs)
 
 local function Style(frame)
 	local strength = ns.db.questAreaAlpha or 0.45
@@ -54,6 +96,7 @@ local function NewFrame(parent, focus)
 	Style(frame)
 	frame:EnableMouse(false) -- clicks and the wheel go to the map under it
 	frames[#frames + 1] = frame
+	frameNumber[frame] = #frames
 	return frame
 end
 
@@ -70,12 +113,14 @@ function QuestAreas:Create(parent)
 	return frame
 end
 
+local function Redraw() ns:Fire("QuestAreasChanged") end
+
 -- The strength option changed: every frame takes it, and draws again.
 function QuestAreas:Restyle()
 	for _, frame in ipairs(frames) do
 		Style(frame)
 	end
-	ns:Fire("QuestAreasChanged")
+	Redraw()
 end
 
 -- The quests in focus: the selected one, the one pointed at in the quest log (reused list).
@@ -107,126 +152,124 @@ local function QuestsToDraw()
 	return list
 end
 
--- The game keeps the quest areas of one map at a time: the map it shows, else the one you
--- are in (often a smaller map than the zone, which our minimap draws). Drawing another map
--- without asking first draws nothing: the minimap's areas went missing until the map was
--- opened and closed. So the game is pointed at the map drawn, unless its own map is open on
--- another one (it keeps its own; ours draw again when it closes, below). It answers with
--- QUEST_POI_UPDATE, which draws again.
--- The game points it back at its own map at its own updates (its quest log syncs to the map
--- it shows, or to where you are): when it took it back right after we pointed it, it is not
--- taken again for 2 seconds, so the two never pull it back and forth every frame.
--- When it keeps taking it back (its own updates while our map shows another one), we point it
--- again at most REPOINTS times within REPOINT_WINDOW seconds of the last time, then rest until
--- that window is over: no tug of war every 2 seconds for as long as the map is open.
-local pointedMap, pointedAt = nil, 0
-local GUARD = 2
-local REPOINTS, REPOINT_WINDOW = 2, 15
-local repoints = 0
-local function Redraw() ns:Fire("QuestAreasChanged") end
 
--- True when the game's data is for mapID (now, or pointed at it just now), so it can be drawn.
-local function PointQuestDataAt(mapID)
-	if not C_QuestLog.SetMapForQuestPOIs then return true end
-	-- (a client that does not tell the map held: taken as held once pointed at)
-	local Current = C_QuestLog.GetMapForQuestPOIs or function() return pointedMap end
-	if Current() == mapID then return true end
-	if WorldMapFrame and WorldMapFrame:IsShown() and mapID ~= ns.ShownMapID() then
-		return false -- (drawn again when it closes, below)
+--[[ The game's data, kept on our minimap's zone (see above) ]]--
+
+-- The map the game points its data at by itself (QuestLogMixin:GetCurrentMapID).
+local function GameMap()
+	if WorldMapFrame and WorldMapFrame:IsShown() then
+		return WorldMapFrame:GetMapID()
 	end
-	local wait = pointedMap == mapID and GUARD - (GetTime() - pointedAt)
-	if wait and wait > 0 then
-		-- taken back right after we pointed it: pointed again (and drawn) once the 2 s are over;
-		-- without this the areas stayed missing until the next change of the quest log
-		ns:Defer("questAreas", Redraw, wait + 0.05)
-		return false
-	end
-	local now = GetTime()
-	if pointedMap == mapID and now - pointedAt < REPOINT_WINDOW then
-		if repoints >= REPOINTS then
-			ns:Defer("questAreas", Redraw, REPOINT_WINDOW - (now - pointedAt) + 0.05)
-			return false
-		end
-		repoints = repoints + 1
-	else
-		repoints = 0
-	end
-	pointedMap, pointedAt = mapID, now
-	C_QuestLog.SetMapForQuestPOIs(mapID)
-	-- (its data may come a moment later: drawn once more then, also if no QUEST_POI_UPDATE says so)
-	ns:Defer("questAreas", Redraw, 0.3)
-	return Current() == mapID
+	return C_Map.GetBestMapForUnit("player")
 end
 
--- What a frame's drawing is for (the map, and its size on screen: drawn for one size).
-local drawnMap, drawnSize = {}, {}
+-- The map the data is held for, or nil when this client does not tell.
+local function HeldMap()
+	if not C_QuestLog.GetMapForQuestPOIs then return end
+	local ok, mapID = pcall(C_QuestLog.GetMapForQuestPOIs)
+	if ok and type(mapID) == "number" and not issecret(mapID) then return mapID end
+end
+
+local function Rebuild()
+	if type(QuestMapUpdateAllQuests) == "function" then QuestMapUpdateAllQuests() end
+end
+
+local function WorldMapOpen()
+	return WorldMapFrame ~= nil and WorldMapFrame:IsShown()
+end
+
+local stamp, rebuilt = 0, -1 -- quest events seen; the one the data was last rebuilt after
+local home -- the map our minimap draws (QuestAreas:SetHome): the data is kept on it, map closed
+local pointedAt = -math.huge -- our last pointing (a QUEST_POI_UPDATE right after it is its echo)
+local burstAt, burst, restUntil = 0, 0, 0
+local pointings, rests = 0, 0 -- (for /foui map areas)
+
+-- Points the game's data at home while the world map is closed. If the game takes it back at once,
+-- again and again (more than BURST times in a second: each pointing answered by its own), it is
+-- left to the game for REST seconds: never a tug of war every frame. True when held on home now.
+local BURST, REST = 4, 15
+local function KeepHome()
+	if not (home and C_QuestLog.SetMapForQuestPOIs) or WorldMapOpen() then return false end
+	if HeldMap() == home then return true end
+	local now = GetTime()
+	if now < restUntil then return false end
+	if now - burstAt > 1 then burstAt, burst = now, 0 end
+	burst = burst + 1
+	if burst > BURST then
+		restUntil, rests = now + REST, rests + 1
+		Log(("the game takes its data back at once: left to it for %d s"):format(REST))
+		return false
+	end
+	pointedAt, pointings = now, pointings + 1
+	C_QuestLog.SetMapForQuestPOIs(home)
+	Rebuild()
+	rebuilt = stamp
+	Log("data pointed at our zone " .. home)
+	return not C_QuestLog.GetMapForQuestPOIs or HeldMap() == home
+end
+
+-- The map our minimap draws (nil: none, the game's minimap shows): the data is kept on it.
+function QuestAreas:SetHome(mapID)
+	if mapID == home then return end
+	home = mapID
+	Log("our zone: " .. tostring(mapID))
+	if mapID then KeepHome() end
+end
+
+-- True when the data held is for mapID (pointed at it first when it is home), rebuilt when a quest
+-- event came since (what the game's map does when it opens).
+local function DataFor(mapID)
+	if not C_QuestLog.SetMapForQuestPOIs then return true end
+	local held = HeldMap()
+	if held == nil and not C_QuestLog.GetMapForQuestPOIs then held = GameMap() end
+	if held ~= mapID then
+		return mapID == home and KeepHome()
+	end
+	if rebuilt ~= stamp then
+		rebuilt = stamp
+		Rebuild()
+	end
+	return true
+end
+
+
+--[[ Drawing ]]--
+
+-- What each frame shows: the map it was drawn for, a key of what it drew (map, size on screen,
+-- quests: the same key, nothing to do), the quests it was given that the data had on
+-- the map, and how many passing answers in a row were held over.
+local drawnMap, drawnKey, good, holds = {}, {}, {}, {}
+local lastDraw = setmetatable({}, {__mode = "k"}) -- the last drawing of each frame, for /foui map areas
+
 local function SizeOnScreen(frame)
 	return (frame:GetWidth() or 0) * frame:GetEffectiveScale()
 end
 
--- The game rebuilds its quest data after a quest event (a kill, a pick-up, a turn-in): for a
--- moment the map holds none of its quests' spots, and an area drawn then draws nothing. An
--- area frame that already shows this map at this size is not wiped while the data has none of
--- the quests it would draw: it is kept and drawn again a moment later, RETRIES times at most
--- (then the data is taken as it is: those quests have no area here any more). Each retry asks
--- the game to rebuild the data for the map it holds (QuestMapUpdateAllQuests, what its own map
--- does when it opens: with its map closed nothing else rebuilds it). Before this the minimap's
--- areas vanished after each kill until the map was opened and closed.
-local RETRIES, RETRY_EVERY = 4, 1
-local retries = 0
-local onMapIDs = {}
+local function Clear(frame, mapID)
+	frame:DrawNone()
+	local focus = focusOf[frame]
+	if focus then focus:DrawNone() end
+	drawnMap[frame], drawnKey[frame], good[frame] = mapID, nil, nil
+end
 
--- true when the game's data for mapID holds at least one of the quests to draw
-local function DataReady(mapID, quests, inFocus)
-	if not C_QuestLog.GetQuestsOnMap then return true end
-	local ok, onMap = pcall(C_QuestLog.GetQuestsOnMap, mapID)
-	if not ok or type(onMap) ~= "table" then return true end
+-- The quests the data now held has on mapID (a reused set), or nil when the client does not tell.
+local onMapIDs = {}
+local function OnMap(mapID)
+	if not C_QuestLog.GetQuestsOnMap then return end
+	local ok, found = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+	if not ok or type(found) ~= "table" then return end
 	wipe(onMapIDs)
-	for _, quest in ipairs(onMap) do
+	for _, quest in ipairs(found) do
 		local id = quest.questID
 		if type(id) == "number" and not issecret(id) then onMapIDs[id] = true end
 	end
-	for _, questID in ipairs(quests) do
-		if onMapIDs[questID] then return true end
-	end
-	if inFocus then
-		for _, questID in ipairs(inFocus) do
-			if onMapIDs[questID] then return true end
-		end
-	end
-	return false
+	return onMapIDs
 end
-
-local function Wipe(frame, focus, mapID)
-	frame:DrawNone()
-	if focus then focus:DrawNone() end
-	drawnMap[frame], drawnSize[frame] = mapID, SizeOnScreen(frame)
-end
-
--- Draws on a frame the areas the quests have on a map.
--- The game's data is for one map at a time: while it holds another one (the game took it back
--- for its own map, or its map is open on another), drawing would draw nothing and the areas
--- went missing for a while. Then what the frame drew for this map at this size is kept, and
--- it is drawn again once the data is back (QUEST_POI_UPDATE, the map closed, the guard over).
--- A drawing comes out empty now and then even with the data held for the right map (seen with
--- /foui map areas: the right map, the right quests; only the selected quest's area drawn): a
--- second look SETTLE seconds after each real drawing draws it again, once.
-local SETTLE = 1.5
-local settling = false
-local function Settle()
-	settling = true
-	Redraw()
-	settling = false
-end
-
--- the last drawing of each frame, for /foui map areas: when, how many areas drawn, how many the
--- game refused (and the first refusal's message)
-local lastDraw = setmetatable({}, {__mode = "k"})
 
 local function DrawQuests(target, mapID, quests, skip, stats)
 	target:SetMapID(mapID)
 	for _, questID in ipairs(quests) do
-		if not (skip and (questID == skip[1] or questID == skip[2])) then
+		if questID ~= skip[1] and questID ~= skip[2] then
 			local ok, err = pcall(target.DrawBlob, target, questID, true)
 			if ok then
 				stats.drawn = stats.drawn + 1
@@ -238,51 +281,101 @@ local function DrawQuests(target, mapID, quests, skip, stats)
 	end
 end
 
+local keyParts = {}
+
+-- Draws on a frame the areas the quests have on a map. Its owner calls it when the map or the size
+-- changed and at each QuestAreasChanged; the game's own pointing of its data asks for it too (after
+-- each of its quest events, QuestMapFrame's sync below). A call that would draw what is drawn does
+-- nothing. The frame draws live from the data held (/foui map areas test, 17/11): while the data is
+-- for another map its areas are out of sight, and back by themselves when it returns; what it was
+-- given (DrawBlob) is kept meanwhile, never given again from data that does not hold it.
 function QuestAreas:Draw(frame, mapID)
-	if not frame then return end
+	if not frame or frozen then return end
+	local size = SizeOnScreen(frame)
+	-- out of sight or with no size yet: nothing to see, and what it would draw is for no size
+	-- (its owner draws it again when it shows)
+	if not frame:IsVisible() or size < 1 then
+		if drawnMap[frame] then Clear(frame, nil) end
+		return
+	end
 	local focus = focusOf[frame]
-	-- a frame out of sight or with no size yet (our world map closed) is not drawn: nothing to
-	-- see, and what it would draw is for no size; its owner draws it again when it shows
-	if not frame:IsVisible() or SizeOnScreen(frame) < 1 then
-		frame:DrawNone()
-		if focus then focus:DrawNone() end
-		drawnMap[frame], drawnSize[frame] = nil, nil
-		return
-	end
-	local inFocus = focus and FocusQuests()
-	if not (mapID and (ns.db.questAreas or (inFocus and inFocus[1]))) then
-		Wipe(frame, focus, mapID)
-		return
-	end
-	if not PointQuestDataAt(mapID) then
-		if drawnMap[frame] ~= mapID or drawnSize[frame] ~= SizeOnScreen(frame) then
-			Wipe(frame, focus, mapID) -- (another zone's, or another size's: out of place)
+	local inFocus = focus and FocusQuests() or EMPTY
+	local quests = ns.db.questAreas and QuestsToDraw() or EMPTY
+	if not mapID or (#quests == 0 and #inFocus == 0) then
+		if drawnKey[frame] ~= false then
+			Clear(frame, mapID)
+			drawnKey[frame] = false
 		end
 		return
 	end
-	local shown = drawnMap[frame] == mapID and drawnSize[frame] == SizeOnScreen(frame)
-	if shown and retries < RETRIES and not DataReady(mapID, QuestsToDraw(), inFocus) then
-		retries = retries + 1
-		if type(QuestMapUpdateAllQuests) == "function" then QuestMapUpdateAllQuests() end
-		ns:Defer("questAreasRetry", Redraw, RETRY_EVERY)
-		return -- (what it drew is kept meanwhile)
+	local stats = {at = GetTime(), map = mapID, drawn = 0, failed = 0}
+	if not DataFor(mapID) then
+		-- the data is for another map (the world map open on it, or the game keeping it): what the
+		-- frame was given stays, and shows again when the data comes back (drawn again then)
+		stats.away = true
+		lastDraw[frame] = stats
+		return
 	end
-	retries = 0
-	Wipe(frame, focus, mapID)
-	local stats = {at = GetTime(), drawn = 0, failed = 0}
-	if ns.db.questAreas then
-		-- (the ones in focus only on the focus frame: drawn twice, they would darken twice)
-		DrawQuests(frame, mapID, QuestsToDraw(), inFocus, stats)
+	local onMap = OnMap(mapID)
+	wipe(keyParts)
+	keyParts[1], keyParts[2] = mapID, math.floor(size + 0.5)
+	for _, source in ipairs({quests, inFocus}) do
+		for _, questID in ipairs(source) do
+			if not onMap or onMap[questID] then keyParts[#keyParts + 1] = questID end
+		end
+		keyParts[#keyParts + 1] = "|"
 	end
-	if inFocus and inFocus[1] then
-		-- (at its parent's level: a child draws over its parent anyway, and one more would put it
-		-- at the minimap rim's level, over its inner edge)
+	local key = table.concat(keyParts, ",")
+	if key == drawnKey[frame] then return end -- (drawn as it is)
+
+	-- a quest given on this map before, still to draw, that the data no longer holds: most likely
+	-- the game rebuilding its data (after a kill, a loot); kept, looked at again (HOLDS times, then
+	-- taken: its area left this map)
+	local newMap = drawnMap[frame] ~= mapID
+	local before = good[frame]
+	if onMap and before and not newMap and (holds[frame] or 0) < HOLDS then
+		for _, questID in ipairs(quests) do
+			if before[questID] and not onMap[questID] then
+				stats.held = true
+				break
+			end
+		end
+	end
+	if stats.held then
+		holds[frame] = (holds[frame] or 0) + 1
+		lastDraw[frame] = stats
+		Log(("draw f%d map %s: a quest drawn before is not in the data now, kept (%d)"):format(
+			frameNumber[frame] or 0, tostring(mapID), holds[frame]))
+		ns:Defer("questAreasHold", Redraw, HOLD_EVERY)
+		return
+	end
+	holds[frame] = 0
+	Clear(frame, mapID)
+	-- (the ones in focus only on the focus frame: drawn twice, they would darken twice)
+	DrawQuests(frame, mapID, quests, inFocus, stats)
+	if inFocus[1] then
+		-- (at its parent's level: a child draws over its parent anyway, and one more would put it at
+		-- the minimap rim's level, over its inner edge)
 		focus:SetFrameLevel(frame:GetFrameLevel())
-		DrawQuests(focus, mapID, inFocus, nil, stats)
+		DrawQuests(focus, mapID, inFocus, EMPTY, stats)
 	end
+	local given, count = {}, 0
+	for _, questID in ipairs(quests) do
+		if not onMap or onMap[questID] then
+			given[questID] = true
+			count = count + 1
+		end
+	end
+	good[frame], drawnKey[frame] = given, key
+	stats.onMap = onMap and count or nil
 	lastDraw[frame] = stats
-	if not settling then ns:Defer("questAreasSettle", Settle, SETTLE) end
+	Log(("draw f%d map %s %dpx: %d given, %s of them in the data"):format(frameNumber[frame] or 0,
+		tostring(mapID), size, stats.drawn, tostring(stats.onMap)))
+	if newMap then ns:Defer("questAreasLate", Redraw, LATE) end
 end
+
+
+--[[ Tooltip ]]--
 
 -- The quest of the log whose area is drawn under (x, y) by a frame, or nil.
 local function QuestUnder(frame, x, y)
@@ -329,11 +422,11 @@ function QuestAreas:Tooltip(frame, owner, x, y)
 	return true
 end
 
+
+--[[ When to draw again ]]--
+
 -- What the areas depend on: the quests to draw and, for each, how many of its objectives are
--- done (an area changes when an objective is done, not with each count). QUEST_LOG_UPDATE comes
--- with every loot, interaction and count: a redraw then wiped areas that were right and, at those
--- moments, drew them back empty (only the selected quest's stayed, until the world map was
--- opened and closed). Now the areas are drawn again only when this changes.
+-- done (an area changes when an objective is done, not with each count).
 local signature
 local function Signature()
 	local parts = {}
@@ -350,81 +443,159 @@ local function Signature()
 	return table.concat(parts, ",")
 end
 
--- after a burst of quest events: drawn again only when the quests or their done objectives changed
-local function AfterLogBurst()
+-- After a burst of quest events: drawn again only when the quests or their done objectives
+-- changed, and once more a moment later (a new quest's data may come from the server then).
+local function AfterQuestEvents()
 	local now = Signature()
 	if now == signature then return end
 	signature = now
-	ns:Fire("QuestAreasChanged")
+	Redraw()
+	ns:Defer("questAreasLate", Redraw, LATE)
 end
 
--- The quests may have changed: looked at once for a burst of events.
-local function Changed()
+local function QuestEvent()
+	stamp = stamp + 1
 	shownQuest = nil -- (its objectives may have changed)
 	listDirty = true
-	ns:Defer("questAreas", AfterLogBurst, 0.3)
+	ns:Defer("questAreasQuests", AfterQuestEvents, 0.3)
 end
-for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED"}) do
-	ns:RegisterEvent(event, Changed)
+for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_ENTERING_WORLD"}) do
+	ns:RegisterEvent(event, QuestEvent)
 end
--- The areas' data arrived: drawn again when we had pointed it at our map just before (its answer
--- to SetMapForQuestPOIs), else only if the quests changed (it also comes with the quest events).
+
+-- The game's data changed by itself (the game pointed it at another map, or data came from the
+-- server): drawn again, POI_REDRAWS times at most per POI_WINDOW seconds. The echo of our own
+-- pointing says nothing new and is let go.
+local poiRedraws, poiWindowAt = 0, -math.huge
 ns:RegisterEvent("QUEST_POI_UPDATE", function()
-	if pointedMap and GetTime() - pointedAt < 5 then
-		ns:Defer("questAreas", Redraw, 0.3)
-	else
-		Changed()
+	local now = GetTime()
+	if now - pointedAt < ECHO then return end
+	Log("QUEST_POI_UPDATE (the game's), data at " .. tostring(HeldMap()))
+	QuestEvent()
+	if now - poiWindowAt > POI_WINDOW then
+		poiWindowAt, poiRedraws = now, 0
+	end
+	if poiRedraws < POI_REDRAWS then
+		poiRedraws = poiRedraws + 1
+		ns:Defer("questAreasPoi", Redraw, 0.3)
 	end
 end)
--- the quests in focus changed: drawn again at once (the same key: a pending draw is this one)
+
+-- The quests in focus changed: drawn again at once.
 local function FocusChanged()
 	shownQuest = nil
-	ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0)
+	ns:Defer("questAreasFocus", Redraw, 0)
 end
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", FocusChanged)
 ns:On("QuestPointedChanged", FocusChanged)
--- the game's map closed: the minimap's areas are drawn again for your zone (see above)
+
+-- The game pointing its data at its own map (QuestLogMixin:SyncQuestSystemWithCurrentMap, on its
+-- quest events and when its map opens or closes). Right after it (a post-hook: the game's call is
+-- left as it is), with the world map closed, the data goes back to our zone, before the game's
+-- rebuild that follows (QuestMapUpdateAllQuests: then for our zone). The frames are looked at a
+-- moment later, once rebuilt (a frame whose data did not change does nothing).
+local loggedHeld
 ns:On("Login", function()
+	local questMap = _G.QuestMapFrame
+	if not (questMap and type(questMap.SyncQuestSystemWithCurrentMap) == "function") then return end
+	hooksecurefunc(questMap, "SyncQuestSystemWithCurrentMap", function()
+		if frozen then return end
+		local held = HeldMap()
+		if held ~= loggedHeld then
+			loggedHeld = held
+			Log("the game points its data at " .. tostring(held))
+		end
+		if home and held ~= home then KeepHome() end
+		ns:Defer("questAreasSync", Redraw, 0.2)
+	end)
+	-- the world map closed: its own sync may run while it still counts as open, so the data goes
+	-- back to our zone once it is hidden (a moment later: after the game's own closing work)
 	if WorldMapFrame then
 		WorldMapFrame:HookScript("OnHide", function()
-			pointedMap = nil -- (the minimap's zone is pointed at again at once, not after 2 s)
-			ns:Defer("questAreas", function() ns:Fire("QuestAreasChanged") end, 0.3)
+			ns:Defer("questAreasMapClosed", function()
+				if home and KeepHome() then Redraw() end
+			end, 0.1)
 		end)
 	end
 end)
 
--- /foui map areas: the state of the quest areas, to see why they are missing (english, a
--- diagnostic: kept short). With "refresh": what the world map does when it opens (the data
--- pointed at the drawn map, the quest data rebuilt), then drawn.
+
+--[[ /foui map areas ]]--
+
+-- The state of the quest areas, to see why they are missing (english, a diagnostic: kept
+-- short). With "refresh": every frame drawn again from scratch.
 local function MapLabel(id)
 	if type(id) ~= "number" then return tostring(id) end
 	local info = C_Map.GetMapInfo(id)
 	return ("%d %s (type %s)"):format(id, info and info.name or "?", info and tostring(info.mapType) or "?")
 end
 
-function QuestAreas:Report(rest)
-	if rest == "refresh" then
-		pointedMap, repoints, retries, signature = nil, 0, 0, nil
-		local mapID
-		for _, frame in ipairs(frames) do
-			if not isFocus[frame] and type(drawnMap[frame]) == "number" then mapID = drawnMap[frame] end
-		end
-		if mapID and C_QuestLog.SetMapForQuestPOIs then C_QuestLog.SetMapForQuestPOIs(mapID) end
-		if type(QuestMapUpdateAllQuests) == "function" then QuestMapUpdateAllQuests() end
-		if type(QuestPOIUpdateIcons) == "function" then QuestPOIUpdateIcons() end
-		listDirty = true
-		Redraw()
-		ns:Print("quest areas: data pointed at " .. MapLabel(mapID) .. ", rebuilt and drawn")
+-- The test that tells how the game's frame draws: the minimap's areas are drawn, then the game's
+-- data is pointed at another map (the zone's parent) for TEST_SECONDS without drawing again. If
+-- the areas stay, a frame keeps what it drew; if they go, it draws live from the data held.
+local TEST_SECONDS = 4
+local function Test()
+	local mapID
+	for _, frame in ipairs(frames) do
+		if not isFocus[frame] and frame:IsVisible() and type(drawnMap[frame]) == "number" then mapID = drawnMap[frame] end
+	end
+	local info = mapID and C_Map.GetMapInfo(mapID)
+	local other = info and info.parentMapID
+	if not (other and other > 0 and C_QuestLog.SetMapForQuestPOIs) then
+		ns:Print("quest areas test: no area frame shown with a map (open the minimap with areas first)")
 		return
 	end
-	local held = C_QuestLog.GetMapForQuestPOIs and C_QuestLog.GetMapForQuestPOIs()
+	frozen = true
+	pointedAt = GetTime() + TEST_SECONDS -- (its QUEST_POI_UPDATEs are ours)
+	C_QuestLog.SetMapForQuestPOIs(other)
+	Rebuild()
+	Log(("TEST: data pointed at %d for %d s, nothing drawn meanwhile"):format(other, TEST_SECONDS))
+	ns:Print(("quest areas test: the game's data now points at %s for %d s. Stand still and watch the "
+		.. "minimap: do its quest areas STAY or GO?"):format(MapLabel(other), TEST_SECONDS))
+	C_Timer.After(TEST_SECONDS, function()
+		frozen = false
+		local back = GameMap()
+		if back then
+			C_QuestLog.SetMapForQuestPOIs(back)
+			Rebuild()
+		end
+		Log("TEST over, data back at " .. tostring(back))
+		Redraw()
+		ns:Print("quest areas test over: data back at " .. MapLabel(back) .. ", drawn again. Tell whether the areas stayed or went.")
+	end)
+end
+
+function QuestAreas:Report(rest)
+	if rest == "test" then
+		Test()
+		return
+	elseif rest == "log" then
+		ns:Print(("quest areas: the last %d events (seconds since the game started)"):format(LOG_SIZE))
+		for i = 0, LOG_SIZE - 1 do
+			local line = log[(logNext + i - 1) % LOG_SIZE + 1]
+			if line then ns:Print("  " .. line) end
+		end
+		return
+	end
+	if rest == "refresh" then
+		signature, listDirty, stamp = nil, true, stamp + 1
+		restUntil, burst = 0, 0
+		for _, frame in ipairs(frames) do
+			drawnMap[frame], drawnKey[frame], holds[frame] = nil, nil, 0
+		end
+		KeepHome()
+		Redraw()
+		ns:Print("quest areas: drawn again from scratch")
+		return
+	end
 	ns:Print(("quest areas: option %s, world map %s"):format(tostring(ns.db.questAreas),
 		WorldMapFrame and WorldMapFrame:IsShown() and "open" or "closed"))
 	ns:Print("  where you are: " .. MapLabel(C_Map.GetBestMapForUnit("player")))
-	ns:Print("  data held for: " .. (C_QuestLog.GetMapForQuestPOIs and MapLabel(held) or "(no GetMapForQuestPOIs)")
-		.. "  ·  we pointed: " .. MapLabel(pointedMap)
-		.. (pointedMap and (" %.0fs ago, repoints %d"):format(GetTime() - pointedAt, repoints) or "")
-		.. ", retries " .. retries)
+	ns:Print("  data held for: " .. (C_QuestLog.GetMapForQuestPOIs and MapLabel(HeldMap()) or "(not told)")
+		.. "  ·  game's map: " .. MapLabel(GameMap()))
+	ns:Print(("  our zone %s; data pointed there %d times (last %s); left to the game %d times%s"):format(
+		MapLabel(home), pointings, pointedAt > 0 and ("%.0fs ago"):format(GetTime() - pointedAt) or "never",
+		rests, GetTime() < restUntil and " (now)" or ""))
 	ns:Print("  selected quest: " .. tostring((ns.SuperTrackedQuest())))
 	listDirty = true
 	local quests = QuestsToDraw()
@@ -433,22 +604,26 @@ function QuestAreas:Report(rest)
 			local mapID = drawnMap[frame]
 			local onMap = {}
 			if type(mapID) == "number" and C_QuestLog.GetQuestsOnMap then
-				local ok, list = pcall(C_QuestLog.GetQuestsOnMap, mapID)
-				if ok and type(list) == "table" then
-					for _, quest in ipairs(list) do onMap[quest.questID] = true end
+				-- (what the data held now has on it: nothing when held for another map)
+				local ok, found = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+				if ok and type(found) == "table" then
+					for _, quest in ipairs(found) do onMap[quest.questID] = true end
 				end
 			end
 			local ids = {}
 			for _, questID in ipairs(quests) do
 				ids[#ids + 1] = questID .. (onMap[questID] and "+" or "-")
 			end
-			local stats = lastDraw[frame]
 			ns:Print(("  frame %d: %s, drawn for %s, %d px; quests to draw (+ on that map): %s"):format(i,
 				frame:IsVisible() and "shown" or "hidden", MapLabel(mapID), SizeOnScreen(frame),
 				#ids > 0 and table.concat(ids, " ") or "none"))
+			local stats = lastDraw[frame]
 			if stats then
-				ns:Print(("    last drawing %.0fs ago: %d drawn, %d refused%s"):format(GetTime() - stats.at,
-					stats.drawn, stats.failed, stats.error and (" (" .. stats.error .. ")") or ""))
+				ns:Print(("    last look %.0fs ago: %d given, %d refused, %s in the data%s%s%s"):format(
+					GetTime() - stats.at, stats.drawn, stats.failed, tostring(stats.onMap),
+					stats.held and ", a quest missing from the data: kept" or "",
+					stats.away and ", the data was for another map" or "",
+					stats.error and (" (" .. stats.error .. ")") or ""))
 			end
 		end
 	end

@@ -82,9 +82,10 @@ local function KeepAbove()
 	end
 end
 
-local function Cover(on)
+local function Cover(on, why)
 	if on == covering then return end
 	covering = on
+	ns.QuestAreas.Log(on and "minimap: ours shown" or ("minimap: the game's shown (" .. tostring(why) .. ")"))
 	content:SetShown(on)
 	marks:SetShown(on)
 	last.x = nil
@@ -94,6 +95,9 @@ local function Cover(on)
 		areaSize = nil
 		OwnMinimap.LoadAreas()
 	end
+	-- the game's quest data kept on our zone while ours shows (QuestAreas.lua: its frames draw live
+	-- from it); left to the game while the game's minimap shows
+	ns.QuestAreas:SetHome(on and areaMap or nil)
 	ns.Arrow.ApplyMinimap()
 	-- the pins only for ours (the town services, the game's quest turn-ins) come or go
 	ns.Minimap:RefreshPins()
@@ -348,13 +352,16 @@ local function RedrawAreas()
 end
 
 -- The zone you are in: its areas (only when it changed; a subzone keeps them). True when
--- they are to be drawn again.
+-- they are to be drawn again. Also looked at every ZONE_EVERY seconds (OnUpdate): right after
+-- a loading screen the game may not know the zone yet, and no zone event comes after it.
 local function LoadAreas()
 	if not areas then return false end
 	local id = ZoneMapID()
-	if id == areaMap and areaRect then return false end
+	if id == areaMap then return false end -- (a map's corners are kept by Core: none now, none later)
 	areaMap = id
 	areaRect = id and WorldRect(id)
+	ns.QuestAreas.Log(("minimap: zone %s%s"):format(tostring(id), id and not areaRect and " (no corners known)" or ""))
+	if covering then ns.QuestAreas:SetHome(id) end
 	areaSize = nil -- (drawn again once placed for the new zone)
 	last.x = nil
 	return true
@@ -367,12 +374,15 @@ local function PlaceAreas(px, py, instance, perYard, facing)
 	if not areas then return end
 	local rect = areaRect
 	-- (not on a turning or a round minimap: the frame neither turns nor takes a mask)
-	if not (rect and ns.db.questAreas and facing == 0 and ns.db.miniSquare and rect[5] == instance) then
-		areas:Hide()
-		return
+	local hide = (not rect and "no zone") or (not ns.db.questAreas and "option off") or (facing ~= 0 and "turning")
+		or (not ns.db.miniSquare and "round") or (rect[5] ~= instance and "another continent")
+	local width, height
+	if not hide then
+		width, height = (rect[2] - rect[4]) * perYard, (rect[1] - rect[3]) * perYard
+		if width <= 0 or height <= 0 then hide = "no size" end
 	end
-	local width, height = (rect[2] - rect[4]) * perYard, (rect[1] - rect[3]) * perYard
-	if width <= 0 or height <= 0 then
+	if hide then
+		if areas:IsShown() then ns.QuestAreas.Log("minimap: areas hidden (" .. hide .. ")") end
 		areas:Hide()
 		return
 	end
@@ -394,6 +404,8 @@ end
 -- its own tooltips only while it holds it. At the game's own zooms the game's tooltip is the one.
 local AREA_TIP_EVERY = 0.05
 local areaTipWait, areaTip = 0, false -- (ours is up)
+local ZONE_EVERY = 1
+local zoneWait = 0
 
 local function MouseFocus()
 	if GetMouseFoci then
@@ -490,7 +502,9 @@ end
 -- our squares would show the surface above; the game's minimap shows the city's own map.
 
 local function OnUpdate(_, elapsed)
-	if areasDirty then
+	-- (a placing due first: last.x is cleared until it is done, and the areas drawn at the frame
+	-- after it, once they have taken their new size)
+	if areasDirty and last.x then
 		areasDirty = false
 		RedrawAreas()
 	end
@@ -501,11 +515,21 @@ local function OnUpdate(_, elapsed)
 	if not set or issecret(px) or issecret(py) or type(playerFacing) ~= "number" or issecret(playerFacing)
 		or (IsIndoors and IsIndoors()) or ns.Minimap:IsUnderground() or UnitIsGhost("player")
 		or (tracking and ns.db.ownMinimapTracking) then
-		Cover(false)
+		if covering then -- (why, for /foui map areas log: worked out only when it changes)
+			local why = (not set and "no tiles for this map") or ((IsIndoors and IsIndoors()) and "indoors")
+				or (ns.Minimap:IsUnderground() and "underground") or (UnitIsGhost("player") and "ghost")
+				or (tracking and "tracking spell") or "position unknown"
+			Cover(false, why)
+		end
 		HideAreaTooltip()
 		return
 	end
 	Cover(true)
+	zoneWait = zoneWait - elapsed
+	if zoneWait <= 0 then
+		zoneWait = ZONE_EVERY
+		LoadAreas()
+	end
 	UpdateAreaTooltip(elapsed)
 	local facing = ns.Minimap:IsRotating() and playerFacing or 0
 	local width = Minimap:GetWidth()
@@ -601,7 +625,7 @@ local function Create()
 	view:SetScript("OnUpdate", OnUpdate)
 	view:SetScript("OnSizeChanged", function() last.x = nil end)
 	view:SetScript("OnHide", function()
-		Cover(false)
+		Cover(false, "minimap hidden")
 		HideAreaTooltip()
 	end)
 end
@@ -616,7 +640,7 @@ function OwnMinimap:Apply()
 		view:Show()
 	elseif view then
 		view:Hide()
-		Cover(false)
+		Cover(false, "option off")
 	end
 end
 
@@ -629,8 +653,10 @@ end
 ns:On("QuestAreasChanged", function() -- (the quests or their spots changed)
 	if view then UpdateTarget() end
 	if covering then
-		RedrawAreas()
-		last.x = nil -- (placed again: the option may have hidden or shown them)
+		-- drawn at the next frame, once placed again (the option may have hidden or shown them,
+		-- the zone may have changed): drawing now would draw for where they were
+		areasDirty = true
+		last.x = nil
 	end
 end)
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
