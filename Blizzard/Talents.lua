@@ -2,9 +2,11 @@
 	ForeverUI - Talents: the game's talents window ("Talentos") in our look (see Blizzard/Core.lua for the rules)
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
-	our close button; the stone frame around the trees goes, the class art stays (a little darker,
+	our close button; our medallion in the top left corner (Kit.MedallionArt) with our painted
+	talents icon (the spellbook's while the book shows), the game's portrait faded; the stone
+	frame around the trees goes, the class art stays (a little darker,
 	in our soft gold rim, our lines between the three trees); the "Primary / Secondary" tabs as one
-	row of separate boxes (the selected one in cyan) on the art's left edge, the search box like
+	row of separate boxes (the selected one in cyan) right of the medallion, the search box like
 	our inputs on the same band, its options button's right edge on the art's; the unspent points
 	in our box inside the art's top right corner; the apply button (and the spec's activate
 	button) as our buttons; the trees' names and spent points in our fonts; the talent nodes'
@@ -131,6 +133,11 @@ local ROW_H = 22 -- the search box
 -- BAND_Y above the art's top (half way)
 local BAND_Y = 24
 local ROW_MARGIN = 12 -- the tabs (left) and the search row (right) in from the art's edges
+-- the tabs' row also clear of the medallion (Kit.MEDALLION in the window's corner, 0..50 down:
+-- across the band): MEDAL_ROOM further right
+local MEDAL_ROOM = Kit.MEDALLION
+-- the medallion's painted icon: the talents', or the book's while it shows (as Blizzard/SpellBook.lua)
+local BOOK_ICON, TALENTS_ICON = "Media/Micro/micro_spellbook", "Media/Micro/micro_talents"
 local SEARCH_GAP = 3 -- the game's search options button: LEFT 3 right of the search box's RIGHT
 local CURRENCY_MARGIN = ROW_MARGIN -- the unspent points inside the art's top right corner
 -- talent nodes: our box NODE_OUTSET past the icon; the rank in our number font, in a small box
@@ -219,13 +226,40 @@ local function DressTabs(system)
 	end
 end
 
--- The row on the art's left edge (our first box's left on it), in the middle of the band above
+-- The row MEDAL_ROOM in from the art's left edge (clear of the medallion), in the middle of the band above
 -- the art. The tab system's only anchor is its XML one (nothing in its code, the frame's or
 -- PlayerSpellsFrame's sets it again; its Layout places the tabs inside it and sizes it), so it
 -- moves once, out of combat, the tabs and their click areas with it.
 local function PlaceTabs(system)
 	system:ClearAllPoints()
-	system:SetPoint("LEFT", talents.ClassBackground, "TOPLEFT", ROW_MARGIN - TAB_INSET, BAND_Y - TAB_Y)
+	system:SetPoint("LEFT", talents.ClassBackground, "TOPLEFT", MEDAL_ROOM + ROW_MARGIN - TAB_INSET, BAND_Y - TAB_Y)
+end
+
+
+--[[ Medallion ]]--
+
+-- The window's medallion (Kit.MedallionArt: our rounded square in the corner) on a frame of
+-- ours over the talents and the book (they cover the window), taking no mouse; its icon the
+-- talents' or the book's (PaintMedallion). The game's portrait goes with the portrait frame
+-- (Kit.FadePortraitFrame). Blizzard/SpellBook.lua dresses the same one: parts[PortraitContainer]
+-- holds our icon (as Kit.Medallion's), whichever skin made it.
+local function DressMedallion()
+	local container = window.PortraitContainer
+	if not IsFrame(container) or parts[container] then return end
+	local top = window:GetFrameLevel()
+	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
+	local holder = CreateFrame("Frame", nil, window)
+	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
+	holder:SetFrameLevel(top + 1)
+	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	parts[holder] = icon
+	parts[container] = {icon = icon}
+end
+
+local function PaintMedallion()
+	local book = window.SpellBookFrame
+	Kit.PaintMedallion(window, (IsFrame(book) and book:IsShown()) and BOOK_ICON or TALENTS_ICON)
 end
 
 
@@ -536,6 +570,11 @@ local function Setup()
 	-- dressed once, whichever of this skin and the spellbook's comes first)
 	F.Call(Kit.Body, window, TITLE_H)
 	F.Call(Kit.FadePortraitFrame, window)
+	F.Call(DressMedallion)
+	F.Call(PaintMedallion)
+	if type(window.SetTab) == "function" then
+		hooksecurefunc(window, "SetTab", function() F.Call(PaintMedallion) end)
+	end
 	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
 	F.Call(Kit.TitleButton, window.CloseButton or _G.PlayerSpellsFrameCloseButton, Kit.TITLE_RIGHT, "close")
 	F.Call(DressArt)

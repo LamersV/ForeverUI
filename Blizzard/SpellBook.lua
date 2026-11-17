@@ -2,7 +2,9 @@
 	ForeverUI - SpellBook: the game's spellbook window ("Grimório") in our look (see Blizzard/Core.lua for the rules)
 
 	One window like ours: dark body, thin gold rim, a soft line under the title bar, our close
-	and maximize/minimize buttons; the parchment and the book's art go, the page title in our
+	and maximize/minimize buttons; our medallion in the top left corner (Kit.MedallionArt) with
+	our painted spellbook icon (the talents' while they show), the game's portrait faded; the
+	parchment and the book's art go, the page title in our
 	heading font and gold, spell names in the theme's text colour and subtexts muted, the
 	spell icons in our boxes (as the action buttons) with one soft gold band across the spell on
 	hover, the skill-line tabs as one row of separate boxes (Kit.TabBox, a small gap between two)
@@ -71,13 +73,14 @@
 	window and the window SHIFT narrower while it shows the book (after every UpdateSize, from
 	the width the game just set; back to it on the talents' tab, after SetTab; a resize the
 	game does in combat is followed once combat ends, until then the window is the game's width
-	with the book still SHIFT left); the views a little higher (just under our tab boxes: less
+	with the book still SHIFT left); the skill-line tabs (CategoryTabSystem, its one point
+	from the XML) right of the medallion; the views a little higher (just under our tab boxes: less
 	gap between the tabs and the page title) and 60 taller (one more row per page). A size or
 	point is not a Lua value: the game's code reading it back (GetWidth, GetHeight, GetRight,
 	the panel manager placing the window) stays untainted, these frames keep no secure state,
 	and all of it happens out of combat (a protected child, as the assisted-combat spell button
-	may be, would only refuse it in combat). The book's frames keep their sizes, so the search box
-	(ResizeSearchBox: tab system's GetRight to the box's) is unchanged.
+	may be, would only refuse it in combat). The book's frames keep their sizes; the search box
+	(ResizeSearchBox: tab system's GetRight to the box's) is as much narrower as the tabs moved.
 
 	Taint: nothing written on the game's frames or tables (our state lives in a weak table), no
 	SetScript / HookScript on the game's frames (scripts only on our own text frames), nothing
@@ -88,7 +91,7 @@
 	UpdateControls, the search box globals) and one EventRegistry callback. Sized by us: a
 	spell's Button.Icon (a texture the game only gives a file, colour and desaturation: as
 	large as its 40 button, the click area), the views' height, the window's width (above).
-	Moved: the book and the views (above), a header's Text (title on the content's left edge,
+	Moved: the book, the views and the skill-line tabs (above), a header's Text (title on the content's left edge,
 	just above our line) and the PagingControls frame (its right edge on the content's).
 
 	Spells per page: PagedCondensedVerticalGridContentFrameMixin splits the spells into views
@@ -143,6 +146,13 @@ local SHIFT, BOOK_Y = PANEL_LEFT - PANEL_RIGHT - 3, 4
 -- VIEW_H high, so a page holds 7 rows of 2 under a header (the game's: 6): a row is the
 -- template's 60 + yPadding 10, a header row as much (C_XMLUtil.GetTemplateInfo, the game's)
 local VIEW1_X, VIEW2_X, VIEW_Y, VIEW_H = 85, -50, 12, 580
+-- The skill-line tabs (the game's: TOPLEFT 70, -26 of the book; our boxes 22..62 from its top,
+-- 14 below the window's: across the medallion's bottom) moved right of the medallion (Kit.MEDALLION
+-- in the window's corner), the first tab TABS_GAP clear of it; TABS_Y the game's
+local TABS_GAP, TABS_Y = 6, 26
+local TABS_X = SHIFT + Kit.MEDALLION + TABS_GAP
+-- the medallion's painted icon: the book's, or the talents' while they show
+local BOOK_ICON, TALENTS_ICON = "Media/Micro/micro_spellbook", "Media/Micro/micro_talents"
 local CROP = Kit.CROP
 local PAGE_BUTTON = 24
 local ROW_H = 22 -- the search box and the settings box
@@ -172,6 +182,29 @@ local dressed = false
 
 
 --[[ Window: body, title, title buttons (Blizzard/Window.lua) ]]--
+
+-- The window's medallion (Kit.MedallionArt: our rounded square in the corner) on a frame of
+-- ours over the book and the talents (they cover the window), taking no mouse; its icon the
+-- book's or the talents' (PaintMedallion). The game's portrait goes with the portrait frame
+-- (Kit.FadePortraitFrame). Blizzard/Talents.lua dresses the same one when this skin is off:
+-- parts[PortraitContainer] holds our icon (as Kit.Medallion's), whichever made it.
+local function DressMedallion()
+	local container = window.PortraitContainer
+	if not IsFrame(container) or parts[container] then return end
+	local top = window:GetFrameLevel()
+	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
+	local holder = CreateFrame("Frame", nil, window)
+	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
+	holder:SetFrameLevel(top + 1)
+	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	parts[holder] = icon
+	parts[container] = {icon = icon}
+end
+
+local function PaintMedallion()
+	Kit.PaintMedallion(window, book:IsShown() and BOOK_ICON or TALENTS_ICON)
+end
 
 local function DressTitleButtons()
 	Kit.TitleButton(window.CloseButton or _G.PlayerSpellsFrameCloseButton, Kit.TITLE_RIGHT, "close")
@@ -241,11 +274,23 @@ end
 local function AfterUpdateSize(frame)
 	gameWidth = frame:GetWidth()
 	QueueNarrow()
+	F.Call(PaintMedallion)
+end
+
+-- after the game's SetTab (the book or the talents): the width, the medallion's icon
+local function AfterSetTab()
+	QueueNarrow()
+	F.Call(PaintMedallion)
 end
 
 local function PlaceBook()
 	book:ClearAllPoints()
 	book:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", -SHIFT, BOOK_Y)
+	local tabs = book.CategoryTabSystem
+	if IsFrame(tabs) then
+		tabs:ClearAllPoints()
+		tabs:SetPoint("TOPLEFT", book, "TOPLEFT", TABS_X, -TABS_Y)
+	end
 	local paged = book.PagedSpellsFrame
 	if not IsFrame(paged) then return end
 	for index, view in ipairs({paged.View1, paged.View2}) do
@@ -265,7 +310,7 @@ local function Reshape()
 	PlaceBook()
 	if type(window.UpdateSize) == "function" then hooksecurefunc(window, "UpdateSize", AfterUpdateSize) end
 	-- the talents' tab (the book hidden): the game's width back
-	if type(window.SetTab) == "function" then hooksecurefunc(window, "SetTab", QueueNarrow) end
+	if type(window.SetTab) == "function" then hooksecurefunc(window, "SetTab", AfterSetTab) end
 	if book:IsShown() then
 		gameWidth = window:GetWidth()
 		Narrow()
@@ -608,6 +653,8 @@ local function Setup()
 	-- (each part on its own: one that fails leaves the others dressed)
 	F.Call(Kit.Body, window, TITLE_H)
 	F.Call(Kit.FadePortraitFrame, window)
+	F.Call(DressMedallion)
+	F.Call(PaintMedallion)
 	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
 	F.Call(DressTitleButtons)
 	F.Call(DressBook)

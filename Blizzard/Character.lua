@@ -4,7 +4,9 @@
 	One window like ours (Blizzard/Window.lua): dark body (EDGE past the window's left, right and
 	bottom, so the model's square background sits inside our rim; anchored to the window, it
 	follows UpdateSize in both states), thin gold rim, the title centred over the whole window, a
-	line under it and one between the two panes, our close button; the side tabs as one column
+	line under it and one between the two panes, our close button; our medallion in the top
+	left corner (Kit.MedallionArt) with the side tab's painted icon (the character tab's: the
+	player's class), the game's portrait faded; the side tabs as one column
 	of bookmarks on our body's right edge (Kit.SideTabBox: rounded outside, our body's rim their
 	inner side; the selected one in cyan, brighter and 2 further out; our painted icons, the
 	character tab's the player's portrait), the paper doll's sidebar tabs as
@@ -101,6 +103,7 @@ F.AddStrings({
 local Character = {}
 local parts = Kit.parts
 local window -- CharacterFrame
+local medallion -- our medallion's icon
 local dressed = false
 
 local TITLE_H = 25 -- the title bar
@@ -108,7 +111,9 @@ local PANE_TOP = 20 -- the panes start 20 down (LeftPaneHost at TOPLEFT 0, -20)
 -- our body past the window's left, right and bottom edges: the model's square background
 -- (CharacterModelScene, to LeftPaneHost's left, right and bottom) then sits inside our rim
 local EDGE = T.space.xs
-local TITLE_SIDE = 28 -- the title's text kept clear of the close box, the same on both sides
+-- the title's text kept clear of the medallion (Kit.MEDALLION, EDGE left of the window's
+-- edge) and the close box, the same on both sides
+local TITLE_SIDE = Kit.MEDALLION
 -- the side tabs (chained 2 apart by UpdateTabLayout) as square bookmarks on our body's right edge
 -- (Kit.SideTabBox); the paper doll's sidebar tabs (42 x 42, edge to edge) in boxes of
 -- Kit.TAB_SIZE centred on each (their icons: 36 x 33, or 42 x 42 with the art's own margin,
@@ -171,6 +176,25 @@ local function DressTitle(body)
 	Mirror()
 end
 
+-- The window's medallion (Kit.MedallionArt: our rounded square in our body's corner, EDGE
+-- left of the window's), on a frame of ours over the window's children (it takes no mouse);
+-- its icon follows the side tab (PaintMedallion). The game's portrait goes with the portrait
+-- frame (Kit.FadePortraitFrame); parts[PortraitContainer] holds our icon as Kit.Medallion's.
+local function DressMedallion()
+	local container = window.PortraitContainer
+	if IsFrame(container) and parts[container] then return end
+	local top = window:GetFrameLevel()
+	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
+	local holder = CreateFrame("Frame", nil, window)
+	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X - EDGE, Kit.MEDAL_Y)
+	holder:SetFrameLevel(top + 1)
+	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	medallion = icon
+	parts[holder] = icon
+	if IsFrame(container) then parts[container] = {icon = icon} end
+end
+
 local function DressWindow()
 	-- (anchored to the window: it follows UpdateSize's 631 / 398 wide, expanded / collapsed)
 	local body = Kit.Body(window, TITLE_H)
@@ -178,6 +202,7 @@ local function DressWindow()
 	body:SetPoint("TOPLEFT", window, "TOPLEFT", -EDGE, 0)
 	body:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", EDGE, -EDGE)
 	Kit.FadePortraitFrame(window)
+	F.Call(DressMedallion)
 	F.Call(DressTitle, body)
 	-- (our close box as far from our rim as on the other windows)
 	Kit.TitleButton(window.CloseButton or _G.CharacterFrameCloseButton, Kit.TITLE_RIGHT - EDGE, "close")
@@ -252,11 +277,35 @@ local function SyncModeTabIcon(tab)
 	end
 end
 
+-- The medallion follows the selected side tab: its painted icon (TAB_ICONS); the character
+-- tab (and a tab not listed) the player's class (Media/Classes), else our equipment icon.
+local CLASS_ICONS = {WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true,
+	SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true}
+
+local function PaintMedallion()
+	if not medallion then return end
+	local tabs = window.ModeTabs
+	local selected
+	for _, tab in ipairs({tabs:GetChildren()}) do
+		if IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown() then selected = tab break end
+	end
+	local name
+	for key, icon in pairs(TAB_ICONS) do
+		if selected and tabs[key] == selected then name = icon end
+	end
+	if not name then
+		local _, class = UnitClass("player")
+		name = CLASS_ICONS[class] and ("Media/Classes/class_" .. class:lower()) or "Media/Character/tab_equipment"
+	end
+	Kit.MedallionIcon(medallion, name)
+end
+
 local function PaintModeTab(tab)
 	local box = parts[tab]
 	if not box then return end
 	SyncModeTabIcon(tab)
 	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
+	F.Call(PaintMedallion)
 end
 
 local function DressModeTab(tab)

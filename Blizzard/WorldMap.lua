@@ -43,6 +43,8 @@
 	  * body: shadow, dark gradient behind the map, the gold rim over its edges, a soft line
 	    under the title bar (at 25) and one between the map and the quest log
 	  * title: the game's FontString in our title font and colour
+	  * medallion: our rounded square in the top left corner (Kit.MedallionArt) with our painted
+	    map, on a frame of ours over the border (the game's portrait faded with the border's art)
 	  * close, maximize, minimize: Widgets/Window.lua's close button (ghost box 22, icon 14,
 	    5 from the right edge; maximize/restore glyphs drawn with 1-pixel lines), on the
 	    game's buttons (their click areas stay the game's 28 x 28)
@@ -66,12 +68,12 @@
 
 	Moved (all non-protected children of WorldMapFrame / QuestMapFrame, nothing in them is
 	protected or anchored by protected frames; checked again before each move in combat):
-	  * the breadcrumb's TOPLEFT to the map's left edge (x 0 of the spacer, y -22 so that its
+	  * the breadcrumb's TOPLEFT right of the medallion (NAV_X of the spacer, y -22 so that its
 	    centre, with the game's own bottom at 58, is the row's centre 40). Done after every
 	    SynchronizeDisplayState (the game re-sets that point in Minimize / Maximize just before
 	    calling it), on every opening and at setup. Only that point: its BOTTOMRIGHT, size
 	    rules and buttons stay the game's (NavBar_CheckLength reads the new width at its next
-	    layout). In gamepad mode x is 24: the game's previous-area icon (22 px) sits right of
+	    layout). In gamepad mode x is 14 more: the game's previous-area icon (22 px) sits right of
 	    the first crumb's left edge (UpdateNavBarGamepadIconAnchors) and must stay inside
 	  * the home crumb's width, once, when its text does not fit (the game never sets it
 	    again; NavBar_CheckLength reads widths, it does not set this one)
@@ -80,8 +82,8 @@
 	  * the help button (BorderFrame.Tutorial, "?", TOPLEFT 43, +19): shown in the windowed
 	    mode unless a game rule turns it off, and by UninitializeGamepad without that check.
 	    While shown its top goes up so its bottom stays in the title bar (it would sit over
-	    the moved home crumb and take its clicks); same point, other y. On its OnShow and
-	    after SynchronizeDisplayState
+	    the moved home crumb and take its clicks), and its left right of the medallion; same
+	    point, other offsets. On its OnShow and after SynchronizeDisplayState
 	Our boxes stay inside the game's click areas: the filter's on the rail's column while its
 	right edge meets the button's (centred on the button in gamepad mode, where the game moves
 	it 9 right), the toggle's clamped into its 32 px.
@@ -132,9 +134,15 @@ local FILTER_X, FILTER_DROP = 24, 2
 local TOGGLE_X, TOGGLE_Y, TOGGLE_SIZE = 18, 17, 32
 -- the breadcrumb's left offset in gamepad mode (room for the game's 22 px previous-area icon)
 local NAV_GAMEPAD_X = 24
-local NAV_X = 10 -- the breadcrumb's room from the window's left edge (the user found it glued to it at 0)
--- the help button's top offset (XML: TOPLEFT 43, 19 of the border)
+-- the breadcrumb's room from the window's left edge (the user found it glued to it at 0): clear
+-- of the medallion in the corner (Kit.MEDALLION, 0..50 down: across the row)
+local NAV_ROOM = 10
+local NAV_X = Kit.MEDALLION + NAV_ROOM
+local MEDAL_ICON = "Map/Media/Markers/map" -- our painted map in the medallion
+-- the help button's top offset (XML: TOPLEFT 43, 19 of the border) and its least left offset:
+-- right of the medallion
 local TUTORIAL_Y = 19
+local TUTORIAL_X = Kit.MEDALLION + 2
 -- the title buttons: Widgets/Window.lua's close button
 local TITLE_BUTTON, TITLE_ICON, TITLE_RIGHT = 22, 14, 5
 
@@ -276,7 +284,7 @@ local function FadeBorder()
 	-- the game shows on purpose, not frame art
 	FadeArt(border, border.Underlay)
 	FadeArt(border.NineSlice)
-	FadeArt(border.PortraitContainer) -- (our windows have no portrait; its ring is the NineSlice's)
+	FadeArt(border.PortraitContainer) -- (our medallion instead: CreateSkin; its ring is the NineSlice's)
 	-- the rock background: WorldMapMixin:SetupTitle moves it to the map frame itself
 	-- (BorderFrame.Bg:SetParent(self)), where it would cover our gradient at the map's level
 	Fade(border.Bg)
@@ -319,6 +327,14 @@ local function CreateSkin()
 	local line = Skin.Line(over, "rimSoft", false, "BORDER")
 	line:SetPoint("TOPLEFT", over, "TOPLEFT", T.space.sm, -TITLE_H)
 	line:SetPoint("TOPRIGHT", over, "TOPRIGHT", -T.space.sm, -TITLE_H)
+	-- the window's medallion (Kit.MedallionArt: our rounded square in the corner) with our
+	-- painted map, on a frame of ours over the border's (its portrait faded: FadeBorder), no mouse
+	local holder = CreateFrame("Frame", nil, over)
+	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+	holder:SetPoint("TOPLEFT", map, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
+	holder:SetFrameLevel(level + 2)
+	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	Kit.MedallionIcon(icon, MEDAL_ICON)
 	back, front = behind, over
 end
 
@@ -530,7 +546,8 @@ end
 
 -- The game's help button ("?", TOPLEFT 43, +19 of the border, shown in the windowed mode
 -- unless a game rule turns it off; UninitializeGamepad shows it without that check): when it
--- shows, its bottom is kept in the title bar, clear of the row and of the home crumb.
+-- shows, its bottom is kept in the title bar, clear of the row and of the home crumb, and its
+-- left right of the medallion.
 local function ClearTutorial()
 	local tutorial = border.Tutorial
 	if not (CanMove(tutorial) and tutorial:IsShown() and tutorial:GetNumPoints() == 1) then return end
@@ -539,8 +556,9 @@ local function ClearTutorial()
 	if point ~= "TOPLEFT" or relative ~= border or type(x) ~= "number" or type(y) ~= "number"
 		or type(height) ~= "number" then return end
 	local top = math.max(TUTORIAL_Y, math.ceil(height) - TITLE_H)
-	if math.abs(y - top) > 0.5 then
-		tutorial:SetPoint("TOPLEFT", border, "TOPLEFT", x, top)
+	local left = math.max(x, TUTORIAL_X)
+	if math.abs(y - top) > 0.5 or math.abs(x - left) > 0.5 then
+		tutorial:SetPoint("TOPLEFT", border, "TOPLEFT", left, top)
 	end
 end
 
@@ -548,13 +566,13 @@ local function OnTutorialShow()
 	F.Call(ClearTutorial)
 end
 
--- The breadcrumb's top left on the map's left edge and on the row (see the header); in
+-- The breadcrumb's top left right of the medallion and on the row (see the header); in
 -- gamepad mode room is kept on its left for the game's previous-area icon (22 px, right of
 -- the first crumb's left edge). Then the filter's box and the help button.
 local function Layout()
 	local nav, spacer = map.NavBar, map.TitleCanvasSpacerFrame
 	if CanMove(nav) and IsFrame(spacer) then
-		nav:SetPoint("TOPLEFT", spacer, "TOPLEFT", Gamepad() and math.max(NAV_GAMEPAD_X, NAV_X) or NAV_X, NAV_TOP)
+		nav:SetPoint("TOPLEFT", spacer, "TOPLEFT", Gamepad() and (NAV_X - NAV_ROOM + NAV_GAMEPAD_X) or NAV_X, NAV_TOP)
 	end
 	PlaceFilter()
 	ClearTutorial()

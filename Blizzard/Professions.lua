@@ -2,7 +2,9 @@
 	ForeverUI - Professions: the professions window in our look (see Blizzard/Core.lua for the rules)
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, the title centred over
-	the whole window in our title font and gold, a line under it, our close button; the side
+	the whole window in our title font and gold, a line under it, our close button; our
+	medallion in the top left corner (Kit.MedallionArt) with the selected tab's painted icon,
+	the game's portrait faded; the side
 	tabs as one column of bookmarks on our body's right edge (Kit.LargeSideTab; the selected
 	one cyan, our painted icons, by profession).
 	  * the overview ("Professions") page: the two primary rows and three secondary cards
@@ -105,13 +107,16 @@ F.AddStrings({
 local Professions = {}
 local parts = Kit.parts
 local window -- ProfessionsFrame
+local medallion -- our medallion's icon
 local dressed = false
 local marks = setmetatable({}, {__mode = "k"}) -- card -> our watermark
 local reagents = setmetatable({}, {__mode = "k"}) -- reagent button -> our rim
 local spellIcons = setmetatable({}, {__mode = "k"}) -- spell button -> our painted icon
 
 local TITLE_H = 25 -- the title bar (the primary row starts 41 down, the recipe list 72)
-local TITLE_SIDE = 28 -- the title's text kept clear of the close box, the same on both sides
+-- the title's text kept clear of the medallion (Kit.MEDALLION) and the close box, the same on
+-- both sides
+local TITLE_SIDE = Kit.MEDALLION + 4
 -- our cards CARD_INSET in from each card's frame: the game's cards overlap 4-6 px (their art
 -- has clear margins), so ours keep a small gap between neighbours
 local CARD_INSET = 4
@@ -176,9 +181,30 @@ local function DressTitle()
 	parts[holder] = title
 end
 
+-- The window's medallion (Kit.MedallionArt: our rounded square in the corner) on a frame of
+-- ours over the pages (they cover the window at frame level 100), taking no mouse; its icon
+-- follows the side tab (PaintMedallion). The game's portrait goes with the portrait frame
+-- (Kit.FadePortraitFrame); parts[PortraitContainer] holds our icon as Kit.Medallion's.
+local function DressMedallion()
+	local container = window.PortraitContainer
+	if medallion or (IsFrame(container) and parts[container]) then return end
+	local top = window:GetFrameLevel()
+	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
+	local holder = CreateFrame("Frame", nil, window)
+	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
+	holder:SetFrameLevel(top + 1)
+	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	medallion = icon
+	parts[holder] = icon
+	if IsFrame(container) then parts[container] = {icon = icon} end
+	Kit.MedallionIcon(icon, "Media/Micro/micro_professions")
+end
+
 local function DressWindow()
 	Kit.Body(window, TITLE_H)
 	Kit.FadePortraitFrame(window)
+	F.Call(DressMedallion)
 	F.Call(DressTitle)
 	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
 end
@@ -230,11 +256,26 @@ local function SyncTabIcon(tab)
 	end
 end
 
+-- The medallion follows the selected side tab: the overview's or the profession's painted
+-- icon (as the tab's), else our professions icon.
+local function PaintMedallion()
+	if not medallion then return end
+	local name
+	for _, tab in ipairs(Tabs()) do
+		if IsFrame(tab) and IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown() then
+			name = tab == window.ProfessionsOverviewTab and "prof_overview" or PROFESSION_ICONS[tab.skillLine]
+			break
+		end
+	end
+	Kit.MedallionIcon(medallion, name or "Media/Micro/micro_professions")
+end
+
 local function PaintTab(tab)
 	local box = parts[tab]
 	if not box then return end
 	SyncTabIcon(tab)
 	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
+	F.Call(PaintMedallion)
 end
 
 -- (its icon: ours by profession, SyncTabIcon in PaintTab)
@@ -248,6 +289,7 @@ local function DressTabs()
 	if type(window.RefreshRightTab) == "function" then
 		hooksecurefunc(window, "RefreshRightTab", function(_, tab)
 			if parts[tab] then F.Call(SyncTabIcon, tab) end
+			F.Call(PaintMedallion)
 		end)
 	end
 end

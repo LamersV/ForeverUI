@@ -1,7 +1,8 @@
 --[[
 	ForeverUI - Calendar: the game's calendar window in our look (see Blizzard/Core.lua for the rules)
 
-	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, our close button; the
+	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, our close button, our
+	medallion in the top left corner (Kit.MedallionArt) with our painted calendar; the
 	month plate as our title area (the month in our title font, the year under it in our small
 	font, the page arrows as our square boxes with chevrons, dimmed while disabled), the filter
 	button in our button box. The weekday header as our dark strip with a thin gold line under it,
@@ -74,6 +75,7 @@ F.AddStrings({
 local Calendar = {}
 local parts = Kit.parts
 local window -- CalendarFrame
+local medallion -- our medallion's icon
 local dressed = false
 
 local DAYS = 42 -- CALENDAR_MAX_DAYS_PER_MONTH: 6 weeks
@@ -85,6 +87,7 @@ local DARK_ALPHA = 0.5 -- another month's day: our card's alpha times this
 local VEIL_ALPHA = 0.4 -- and a dark veil over its art and number (the game's darkening)
 local DATE_X, DATE_Y, DATE_SIZE = 6, -5, 13 -- the day number, from the button's top left
 local NUMBER_FONT = T.font.Number:GetFont()
+local MEDAL_ICON = "Map/Media/Minimap/calendar" -- our painted calendar (the minimap's button)
 
 
 --[[ Pieces ]]--
@@ -171,6 +174,23 @@ local function DressWeekdays(body)
 	end
 end
 
+-- The window's medallion (Kit.MedallionArt: our rounded square in the corner, left of the
+-- month plate) with our painted calendar, on a frame of ours over the window's children, taking
+-- no mouse (the window has no portrait of its own).
+local function DressMedallion()
+	if medallion then return end
+	local top = window:GetFrameLevel()
+	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
+	local holder = CreateFrame("Frame", nil, window)
+	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
+	holder:SetFrameLevel(top + 1)
+	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	Kit.MedallionIcon(icon, MEDAL_ICON)
+	medallion = icon
+	parts[holder] = icon
+end
+
 local function DressWindow()
 	local body = Body(window, TITLE_H)
 	-- the frame's art (the weekday glow is tinted, not faded)
@@ -185,6 +205,7 @@ local function DressWindow()
 	F.Call(DressFilter, window.FilterButton)
 	Kit.TitleButton(_G.CalendarCloseButton, Kit.TITLE_RIGHT, "close")
 	F.Call(DressWeekdays, body)
+	F.Call(DressMedallion)
 end
 
 
