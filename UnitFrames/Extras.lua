@@ -35,9 +35,12 @@
 	parked, that container is moved, once and out of combat, onto UIParent under our player
 	plate (FlareUI's AttachExtras, plus the re-parent); the game re-anchors it to PlayerFrame in
 	PlayerFrame_ToPlayerArt / _UpdateArt / _ToVehicleArt, so those are followed and it is
-	anchored again (out of combat). TotemFrame itself is never touched: the game shows, lays out
-	and runs it inside the container (right-click to dismiss, timers, tooltips). The pet frame
-	is managed by the same container but stays parked (Core.lua).
+	anchored again (out of combat). TotemFrame is created on PlayerFrame and enters the container
+	only through its OnShow (ManagedFrameMixin -> AddManagedFrame); OnShow fires when a frame
+	becomes visible, never under the parked (hidden) PlayerFrame, where it stayed shown but
+	invisible. So it is handed once to the container (it is not protected); from then on the
+	game shows, lays out and runs it there (right-click to dismiss, timers, tooltips). The pet
+	frame is managed by the same container but stays parked (Core.lua).
 
 	The player cast bar stays the game's, except when Edit Mode locks it to the player frame:
 	the game then parents it to PlayerFrame (parked), so it is put on UIParent under the bottom
@@ -345,12 +348,23 @@ function UF.LayoutBottomContainer()
 	end)
 end
 
+-- TotemFrame off PlayerFrame onto its container (see the header): while hidden, so that the
+-- game's own Show (PLAYER_TOTEM_UPDATE) fires its OnShow there, in the game's call
+local function AdoptTotems()
+	local totems = _G.TotemFrame
+	if type(totems) ~= "table" or not container then return end
+	local parent = totems:GetParent()
+	if parent == container or (parent and parent:GetParent() == container) then return end
+	pcall(totems.SetParent, totems, container)
+end
+
 -- Core.lua, at login, out of combat, after the pet frame and before the player frame is parked
 function UF.AdoptBottomContainer()
 	local frame = _G.PlayerBottomManagedFrameContainer
 	if type(frame) ~= "table" or container then return end
 	container = frame
 	pcall(frame.SetParent, frame, UIParent)
+	AdoptTotems()
 	UF.LayoutBottomContainer()
 	for _, name in ipairs({"PlayerFrame_ToPlayerArt", "PlayerFrame_UpdateArt", "PlayerFrame_ToVehicleArt"}) do
 		if type(_G[name]) == "function" then hooksecurefunc(name, UF.LayoutBottomContainer) end
