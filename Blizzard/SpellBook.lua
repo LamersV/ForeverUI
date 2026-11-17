@@ -323,11 +323,31 @@ end
 -- One row of separate boxes (Kit.TabBox, Kit.TAB_SIZE: an icon tab is 44 wide, 32 high, the tab
 -- system lays them 1 apart, so two boxes keep a small gap), centred on the tab; our copy of the
 -- icon in it (the game's is masked, set again on a pooled tab's Init, which then calls
--- SetTabSelected: our copy follows there).
+-- SetTabSelected: our copy follows there). A spec's skill line (its icon the talent tree's)
+-- shows our painted spec icon instead, whole, as the talents window (Kit.SpecIcon); the General
+-- tab, whose icon the game takes from the class skill line (C_SpellBook.GetClassSkillLineInfo,
+-- Camelot's SpellBookSingleSkillLineCategoryMixin), our painted class icon (F.ClassIcon).
+local function ClassTabIcon(texture)
+	if type(texture) ~= "number" or F.IsSecret(texture) then return end
+	local book = C_SpellBook
+	local ok, info = pcall(book and book.GetClassSkillLineInfo)
+	if not (ok and type(info) == "table" and info.iconID == texture) then return end
+	local _, class = UnitClass("player")
+	return F.ClassIcon(class)
+end
+
 local function PaintTab(tab)
 	local box = parts[tab]
 	if not box then return end
-	Kit.CopyIcon(box.icon, tab.Icon)
+	local texture = tab.Icon:GetTexture()
+	local spec = box.icon and (Kit.SpecIcon(texture) or ClassTabIcon(texture))
+	if spec then
+		box.icon:SetTexture(spec)
+		box.icon:SetTexCoord(0, 1, 0, 1)
+		box.icon:SetDesaturated(false)
+	else
+		Kit.CopyIcon(box.icon, tab.Icon)
+	end
 	-- (unselected while our training page shows over the book: Blizzard/Training/Tab.lua)
 	local training = F.Training and F.Training.IsOpen and F.Training.IsOpen()
 	Kit.PaintTabBox(box, not training and type(tab.IsSelected) == "function" and tab:IsSelected())

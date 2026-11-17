@@ -809,6 +809,27 @@ function Kit.SetTabIcon(box, name)
 	return true
 end
 
+-- Our painted spec icon (Media\Specs\<class>_<spec>, temp/prompts/icons/59-spec-icons.md) for
+-- the game's icon of a talent tree or a spell book skill line (the same file IDs), of the
+-- player's class (132292 is warrior Arms and rogue Assassination): its file and the spec, or nil.
+local SPEC_ICONS = { -- [class][icon file ID] = spec
+	WARRIOR = {[132292] = "arms", [132347] = "fury", [134952] = "protection"},
+	PALADIN = {[135920] = "holy", [135893] = "protection", [135873] = "retribution"},
+	HUNTER = {[132164] = "beastmastery", [132222] = "marksmanship", [132215] = "survival"},
+	ROGUE = {[132292] = "assassination", [132090] = "combat", [132320] = "subtlety"},
+	PRIEST = {[135987] = "discipline", [237542] = "holy", [136207] = "shadow"},
+	SHAMAN = {[136048] = "elemental", [136051] = "enhancement", [136052] = "restoration"},
+	MAGE = {[135932] = "arcane", [135810] = "fire", [135846] = "frost"},
+	WARLOCK = {[136145] = "affliction", [136172] = "demonology", [136186] = "destruction"},
+	DRUID = {[136096] = "balance", [132276] = "feral", [136041] = "restoration"},
+}
+function Kit.SpecIcon(fileID)
+	if type(fileID) ~= "number" or F.IsSecret(fileID) then return end
+	local _, class = UnitClass("player")
+	local spec = class and SPEC_ICONS[class] and SPEC_ICONS[class][fileID]
+	if spec then return F.media .. "Media\\Specs\\" .. class:lower() .. "_" .. spec, spec end
+end
+
 -- The mark dropped (a reused tab whose new content has no painted icon): Kit.CopyIcon copies
 -- the game's icon on it again.
 function Kit.ClearTabIcon(box)

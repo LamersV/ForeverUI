@@ -486,17 +486,6 @@ local SPECS = {
 	WARLOCK = {"affliction", "demonology", "destruction"},
 	DRUID = {"balance", "feral", "restoration"},
 }
-local SPEC_ICONS = { -- [class][icon file ID] = spec
-	WARRIOR = {[132292] = "arms", [132347] = "fury", [134952] = "protection"},
-	PALADIN = {[135920] = "holy", [135893] = "protection", [135873] = "retribution"},
-	HUNTER = {[132164] = "beastmastery", [132222] = "marksmanship", [132215] = "survival"},
-	ROGUE = {[132292] = "assassination", [132090] = "combat", [132320] = "subtlety"},
-	PRIEST = {[135987] = "discipline", [237542] = "holy", [136207] = "shadow"},
-	SHAMAN = {[136048] = "elemental", [136051] = "enhancement", [136052] = "restoration"},
-	MAGE = {[135932] = "arcane", [135810] = "fire", [135846] = "frost"},
-	WARLOCK = {[136145] = "affliction", [136172] = "demonology", [136186] = "destruction"},
-	DRUID = {[136096] = "balance", [132276] = "feral", [136041] = "restoration"},
-}
 
 local function HeaderPlace(header)
 	local list, left = talents and talents.treeHeaders, header:GetLeft()
@@ -520,7 +509,7 @@ local function SpecOf(header)
 	if not specs then return end
 	local info = header.displayInfo
 	local icon = type(info) == "table" and info.icon
-	local byIcon = type(icon) == "number" and not F.IsSecret(icon) and SPEC_ICONS[class][icon]
+	local _, byIcon = Kit.SpecIcon(icon) -- (Blizzard/Window.lua)
 	if byIcon then return byIcon end
 	local place = HeaderPlace(header)
 	return place and specs[place]
