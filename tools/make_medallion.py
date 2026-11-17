@@ -1,7 +1,13 @@
-"""Writes Media/Window/medal_mask.tga: the mask of the game's portrait in the windows' medallion
-(Blizzard/Window.lua, Kit.Medallion), a white rounded square on alpha of 128 x 128 (the game
-shows it at Kit.MEDALLION, 44 px), its edge 2 px in, under the rim. The medallion's plate and rim
-are the windows' own sliced fill and rim (the same width and corners as the window's border);
+"""Writes the windows' medallion art in Media/Window (Blizzard/Window.lua, Kit.Medallion):
+
+    medal_rim, medal_fill   the windows' own sliced rim and fill (Theme/Media/rim.tga, fill.tga,
+                            32 x 32, sliced 8 px) with the top right and bottom left corners made
+                            square: the medallion sits in the window's corner and those two
+                            corners lie on the window's border, so its rim runs on into the
+                            window's (same width: built from the texture's own edges)
+    medal_mask              the mask of the game's portrait: a white rounded square on alpha of
+                            128 x 128, its edge 2 px in at Kit.MEDALLION px, under the rim
+
 rim_color / plate_color are kept for a baked medallion, not written any more.
 
 Shapes are drawn from signed distances with 4 x 4 supersampling; the colour of a see-through
@@ -117,9 +123,45 @@ def write_tga(path, bgra):
     print("wrote", path)
 
 
+def read_tga32(path):
+    data = open(path, "rb").read()
+    w, h = struct.unpack("<HH", data[12:16])
+    body = data[18 + data[0]:18 + data[0] + w * h * 4]
+    if not data[17] & 0x20:  # bottom-left origin: flip to top-left
+        body = b"".join(body[(h - 1 - y) * w * 4:(h - y) * w * 4] for y in range(h))
+    return w, h, bytearray(body)
+
+
+def square_corners(src, dst, combine):
+    """src's sliced texture with its top right and bottom left corners square: in those corner
+    quadrants each pixel takes the straight edges' profiles (the row's from the middle column,
+    the column's from the middle row), joined by combine (max: a rim's line; min: a fill)."""
+    w, h, px = read_tga32(src)
+    mx, my = w // 2, h // 2
+    out = bytearray(px)
+    for y in range(h):
+        for x in range(w):
+            top_right = x >= mx and y < my
+            bottom_left = x < mx and y >= my
+            if not (top_right or bottom_left):
+                continue
+            row = px[(y * w + mx) * 4:(y * w + mx) * 4 + 4]    # the top / bottom edge at this row
+            col = px[(my * w + x) * 4:(my * w + x) * 4 + 4]    # the left / right edge at this column
+            pick = row if combine(row[3], col[3]) == row[3] else col
+            p = (y * w + x) * 4
+            out[p:p + 3] = pick[0:3]
+            out[p + 3] = combine(row[3], col[3])
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 0x28)
+    with open(dst, "wb") as f:
+        f.write(header + bytes(out))
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = os.path.join(root, "Media", "Window")
+    theme = os.path.join(root, "Theme", "Media")
+    square_corners(os.path.join(theme, "rim.tga"), os.path.join(out, "medal_rim.tga"), max)
+    square_corners(os.path.join(theme, "fill.tga"), os.path.join(out, "medal_fill.tga"), min)
 
     def mask(x, y):
         return sd_round_rect(x, y, MASK_INSET, RADIUS - MASK_INSET) <= 0

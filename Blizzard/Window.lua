@@ -92,14 +92,16 @@ local THUMB_WIDTH = 4
 local CHEVRON = 10 -- a dropdown's chevron
 -- the portrait as a medallion: a rounded square of MEDALLION px in the window's top left corner
 -- (MEDAL_X / MEDAL_Y: its edges on the window's, so the two rims are one), drawn like a window:
--- our sliced fill and the window's own rim (same width, corners and colour). The game's
+-- the window's sliced fill and rim (same width and colour; Media/Window/medal_fill, medal_rim,
+-- tools/make_medallion.py) with the top right and bottom left corners square, where it meets
+-- the window's border and runs on into it (the top left follows the window's own). The game's
 -- portrait gets our mask (Media/Window/medal_mask.tga, tools/make_medallion.py: 2 px in, its
 -- corners inside the rim's). Our painted icon MEDAL_ICON px in the middle. The game's
 -- portrait PORTRAIT px at PORTRAIT_X / PORTRAIT_Y from the medallion's top left: 1 px past
 -- the mask's sides and its top on the mask's, 2 px past its bottom (the game's own mask also
 -- left more of the picture's bottom out). Even sizes and whole offsets: on the pixel grid.
-local MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON = 0, 0, 44, 36
-local PORTRAIT, PORTRAIT_X, PORTRAIT_Y = 42, 1, -2
+local MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON = 0, 0, 50, 40
+local PORTRAIT, PORTRAIT_X, PORTRAIT_Y = 48, 1, -2
 local MEDAL_MEDIA = F.media .. "Media\\Window\\"
 Kit.MEDAL_X, Kit.MEDAL_Y, Kit.MEDALLION, Kit.MEDAL_ICON = MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON
 -- the side tabs' column: the first SIDE_TAB_TOP under the window's top right corner, each
@@ -312,10 +314,16 @@ end
 -- under the rim (ARTWORK, hidden: Kit.MedallionIcon shows it). Returns plate, rim, icon. For a
 -- window that dresses its own medallion (the group finder's eye, the legacy window's shield).
 function Kit.MedallionArt(under, over, anchor, x, y)
-	local plate = Sliced(under, "fill", "BACKGROUND", 0, "control")
+	local plate = under:CreateTexture(nil, "BACKGROUND")
+	plate:SetTexture(MEDAL_MEDIA .. "medal_fill")
+	Kit.Slice(plate)
+	plate:SetVertexColor(T.RGBA("control"))
 	plate:SetSize(MEDALLION, MEDALLION)
 	plate:SetPoint("TOPLEFT", anchor, "TOPLEFT", x or MEDAL_X, y or MEDAL_Y)
-	local rim = Sliced(over, "rim", "OVERLAY", 0, "rim")
+	local rim = over:CreateTexture(nil, "OVERLAY")
+	rim:SetTexture(MEDAL_MEDIA .. "medal_rim")
+	Kit.Slice(rim)
+	rim:SetVertexColor(T.RGBA("rim"))
 	rim:SetAllPoints(plate)
 	local inset = (MEDALLION - MEDAL_ICON) / 2
 	local icon = over:CreateTexture(nil, "ARTWORK")
