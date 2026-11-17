@@ -39,9 +39,11 @@ local IsFrame, Fade, Sliced = Kit.IsFrame, Kit.Fade, Kit.Sliced
 F.AddStrings({
 	OPT_SKIN_TAXI = "Flight map in ForeverUI's look",
 	OPT_SKIN_TAXI_TIP = "The flight master's map like ForeverUI's windows: dark body and gold rim, the flight points as ForeverUI's wings (your faction's where you can fly, a ring where you are), the routes in cyan.",
+	TAXI_NO_ROUTE = "No route from this flight master",
 }, {
 	OPT_SKIN_TAXI = "Mapa de voo no visual do ForeverUI",
 	OPT_SKIN_TAXI_TIP = "O mapa do mestre de voo como as janelas do ForeverUI: fundo escuro e borda dourada, os pontos de voo com as asas do ForeverUI (a da sua facção onde dá para voar, um anel onde você está), as rotas em ciano.",
+	TAXI_NO_ROUTE = "Sem rota a partir deste mestre de voo",
 })
 
 local Taxi = {}
@@ -166,12 +168,21 @@ local function PaintRoutes()
 end
 
 local function PaintAll()
+	if not (IsFrame(window) and window:IsShown()) then return end
 	local count = NumTaxiNodes() or 0
 	for i = 1, count do
 		local button = _G["TaxiButton" .. i]
-		if IsFrame(button) then F.Call(PaintButton, button, false) end
+		if IsFrame(button) then F.Call(PaintButton, button, button:IsMouseOver()) end
 	end
 	PaintRoutes()
+end
+
+-- Every point painted when the map opens, and again a frame later: the game sets its buttons'
+-- files in its OnShow, and an opening that ran before ours (or a file set after it) left the
+-- game's white icon on a point until the mouse passed over it.
+local function PaintOpened()
+	F.Call(PaintAll)
+	C_Timer.After(0, function() F.Call(PaintAll) end)
 end
 
 
@@ -193,9 +204,17 @@ local function Setup()
 
 	F.Call(DressFrame)
 	-- (after the game's own OnShow: the buttons are made, placed and given their files there)
-	window:HookScript("OnShow", function() F.Call(PaintAll) end)
+	window:HookScript("OnShow", PaintOpened)
+	F:RegisterEvent("TAXIMAP_OPENED", PaintOpened)
 	hooksecurefunc("TaxiNodeOnButtonEnter", function(button)
-		if IsFrame(button) then F.Call(PaintButton, button, true) end
+		if IsFrame(button) then
+			F.Call(PaintButton, button, true)
+			-- a grey point: say why (the game's tooltip only names it)
+			if TaxiNodeGetType(button:GetID()) == "UNREACHABLE" and GameTooltip:IsOwned(button) then
+				GameTooltip:AddLine(F.L.TAXI_NO_ROUTE, T.RGBA("textMuted"))
+				GameTooltip:Show()
+			end
+		end
 		F.Call(PaintRoutes)
 	end)
 	if type(_G.TaxiNodeOnButtonLeave) == "function" then
@@ -206,7 +225,7 @@ local function Setup()
 	if type(_G.DrawOneHopLines) == "function" then
 		hooksecurefunc("DrawOneHopLines", function() F.Call(PaintRoutes) end)
 	end
-	if window:IsShown() then F.Call(PaintAll) end
+	if window:IsShown() then PaintOpened() end
 end
 
 function Taxi.Apply()
