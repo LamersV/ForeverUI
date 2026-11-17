@@ -275,7 +275,7 @@ local function RowUpdate(row)
 	local over
 	for i = 1, #row.tags do
 		local tex = row.tagTex[i]
-		if tex and tex:IsShown() and MouseIsOver(tex) then over = i; break end
+		if tex and tex:IsShown() and tex:IsMouseOver() then over = i; break end
 	end
 	if over == row.tipTag then return end
 	if over then
