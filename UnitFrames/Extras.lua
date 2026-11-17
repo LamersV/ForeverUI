@@ -474,38 +474,74 @@ local function RangeSpells(unit)
 	if Yes(UnitCanAssist("player", unit)) then return Known("help") end
 end
 
+-- The ring, the portrait and the level disc cover the bars' start: faded with the frame, the
+-- bars would show through the portrait's black disc. They keep their alpha (ignore the
+-- frame's), and a dark shade over the picture (its round mask) tells the unit is out of range.
+local SHADE_ALPHA = 0.5
+
+local function Shade(f)
+	local portrait = f.Portrait
+	if portrait.Shade then return portrait.Shade end
+	for _, part in ipairs({f.Portrait, f.Ring, f.Disc}) do
+		if part and part.SetIgnoreParentAlpha then part:SetIgnoreParentAlpha(true) end
+	end
+	local shade = portrait:CreateTexture(nil, "ARTWORK", nil, 7)
+	shade:SetColorTexture(0, 0, 0, 1)
+	shade:SetAllPoints(portrait.Tex)
+	if portrait.Mask and shade.AddMaskTexture then shade:AddMaskTexture(portrait.Mask) end
+	shade:SetAlpha(0)
+	portrait.Shade = shade
+	return shade
+end
+
+-- in range (true / false) or a secret answer of the game's (the frame and the shade follow it)
+local function Fade(f, inRange, secret)
+	local shade = Shade(f)
+	if secret ~= nil then
+		if f.SetAlphaFromBoolean and pcall(f.SetAlphaFromBoolean, f, secret, 1, RANGE_ALPHA) then
+			if not (shade.SetAlphaFromBoolean and pcall(shade.SetAlphaFromBoolean, shade, secret, 0, SHADE_ALPHA)) then
+				shade:SetAlpha(0)
+			end
+			return true
+		end
+		return false
+	end
+	f:SetAlpha(inRange and 1 or RANGE_ALPHA)
+	shade:SetAlpha(inRange and 0 or SHADE_ALPHA)
+	return true
+end
+
 function UF.UpdateRange(f)
 	if not f.info.range then return end
 	local unit = f.fuiUnit
 	if UF.previewing or not UF:DB().rangeFade or not UF.Exists(unit) or Yes(UnitIsUnit(unit, "player")) then
-		f:SetAlpha(1)
+		Fade(f, true)
 		return
 	end
 	if Yes(UnitInParty(unit)) or Yes(UnitInRaid(unit)) then
 		local inRange, checked = UnitInRange(unit)
-		if not (canaccess(checked) and checked == false) and f.SetAlphaFromBoolean
-			and pcall(f.SetAlphaFromBoolean, f, inRange, 1, RANGE_ALPHA) then
+		if not (canaccess(checked) and checked == false) and Fade(f, nil, inRange) then
 			return
 		end
-		f:SetAlpha(1)
+		Fade(f, true)
 		return
 	end
 	local list = RangeSpells(unit)
-	if not list then f:SetAlpha(1) return end
+	if not list then Fade(f, true) return end
 	local out, secret, hasSecret = false, nil, false
 	for _, id in ipairs(list) do
 		local answer = C_Spell.IsSpellInRange(id, unit)
 		if not canaccess(answer) then
 			if not hasSecret then hasSecret, secret = true, answer end
 		elseif answer == true then
-			f:SetAlpha(1)
+			Fade(f, true)
 			return
 		elseif answer == false then
 			out = true
 		end
 	end
-	if hasSecret and f.SetAlphaFromBoolean and pcall(f.SetAlphaFromBoolean, f, secret, 1, RANGE_ALPHA) then return end
-	f:SetAlpha(out and RANGE_ALPHA or 1)
+	if hasSecret and Fade(f, nil, secret) then return end
+	Fade(f, not out)
 end
 
 

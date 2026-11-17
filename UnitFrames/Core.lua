@@ -637,7 +637,7 @@ local function CreateUnitFrame(unit)
 		UF.UpdateAuraSide(self)
 		UF.RefreshAuras(self)
 	end)
-	f:HookScript("OnHide", function(self) self:SetAlpha(1) end)
+	f:HookScript("OnHide", function(self) self:SetAlpha(1); if self.Portrait.Shade then self.Portrait.Shade:SetAlpha(0) end end)
 
 	UF.Build(f) -- Layout.lua: ring, portrait, plate, bars, texts, icons
 	if info.cast then UF.CreateCastBar(f) end
@@ -676,7 +676,10 @@ local function SetPreview(on)
 	for _, f in pairs(UF.frames) do
 		UF.SetAuraPreview(f, UF.previewing)
 		UF.UpdateAll(f)
-		if f.fuiUnit == "target" or f.fuiUnit == "focus" then f:SetAlpha(1) end
+		if f.fuiUnit == "target" or f.fuiUnit == "focus" then
+			f:SetAlpha(1)
+			if f.Portrait.Shade then f.Portrait.Shade:SetAlpha(0) end
+		end
 	end
 end
 
