@@ -2,14 +2,20 @@
 	ForeverUI - GroupFrames: the game's party and raid frames in ForeverUI's look (see Blizzard/Core.lua for the rules)
 
 	Each member of the raid-style frames (party, raid groups, the flat raid list and their pets)
-	sits in our dark rounded box with the thin soft gold rim (a brighter gold rim under the mouse);
+	is a flat, compact raid cell: our dark rounded box with the thin soft gold rim (a brighter gold
+	rim under the mouse); one row of our own along the top (along the middle when the buffs take the
+	top, or in a short pet cell): the member's class icon (ours, Media/Classes; none on a pet), the
+	name (ours: the game's text and colour mirrored after CompactUnitFrame_UpdateName, the game's
+	held at alpha 0; one line, cut with an ellipsis) and our role icon at the right end in place of
+	the game's (Kit.SwapIcon: the game's stays where ours has no art: vehicle, main tank / assist;
+	shown at the top left, it takes the class icon's place, which then hides);
 	the health and power bars get our rounded fill (Kit.RoundFill: every bar's look, over the
 	game's fill held at alpha 0; placed out of combat, the game's fill is set in XML only) in the
 	game's class / reaction / power colour as CompactUnitFrame_UpdateHealthColor /
 	_UpdatePowerColor leave it (followed; a secret colour shows the game's fill); the game's light
 	background is faded, our box (the bars' dark track) is behind both bars. The name
-	and the status text (dead, offline, health) are in our font: no outline, full shadow, on the
-	pixel grid. The rim tells the state: cyan on your target (the game's selection highlight is
+	and the status text (dead, offline, health; muted, where the game puts it) are in our font: no
+	outline, full shadow, on the pixel grid. The rim tells the state: cyan on your target (the game's selection highlight is
 	faded, its shown state read), the game's aggro colour while the member has aggro (the game's
 	own aggro highlight stays too), else soft gold. The raid container's border and the groups'
 	backgrounds are faded; the raid manager's background is our box.
@@ -34,16 +40,26 @@
 	    atlas, CompactRaidFrameContainer a borderFrame of RaidBorder-* files: shown / hidden by
 	    the game, their textures faded (alpha 0 holds). CompactRaidFrameManager's Background is
 	    an atlas the game swaps (SetAtlas keeps its alpha)
+	  * every CompactUnitFrame_UpdateAll runs the setup function again (updateAllSetupFunc): the
+	    name and role icon are anchored again by the layout of the Edit Mode's aura organization
+	    (Legacy: role top left, name after it; BuffsTopDebuffsBottom: name centred; BuffsRight-
+	    DebuffsLeft: role top right). So ours are our own regions, never the game's moved
+	  * CompactUnitFrame_UpdateName runs from every UpdateHealth: the mirror sets the text only
+	    when it changed (a secret one is passed on as it is, never compared). The role icon
+	    (UnitFrameUtil.UpdateUnitFrameRoleIcon, a secure delegate: its shown state and width may
+	    be secret) is updated in every UpdateAll: the class icon is set there, again only when
+	    the class changes
 	  * the old-style party frames (PartyMemberFrame, raid-style party frames off) are left as
 	    the game draws them: masked bars, portrait art swapped by UpdateArt per vehicle / style;
 	    not a simple restyle
 
 	Taint: looks only. Our textures are made on the game's frames but kept in our own weak table;
 	hooks are hooksecurefunc only; nothing of the game's is shown, hidden, moved, sized or
-	scripted, no field is written. Making our textures waits for the end of combat (a member set
-	up in a fight is dressed then); in combat only setters run (textures, colours, fonts, alpha 0
-	on the game's art). Values the game may keep secret (the unit, font sizes, the aggro colour)
-	are checked with canaccessvalue before any test; health and names are never read.
+	scripted, no field is written. Making and anchoring our regions waits for the end of combat (a
+	member set up in a fight is dressed then; a row whose layout changes in a fight is placed
+	again then); in combat only setters run (textures, colours, fonts, text, alpha 0 on the game's
+	art). Values the game may keep secret (the unit, its class, font sizes, the aggro colour, the
+	name) are checked with canaccessvalue before any test; health is never read.
 --]]
 
 local _, F = ...
@@ -52,10 +68,10 @@ local Kit = F.SkinKit
 
 F.AddStrings({
 	OPT_SKIN_GROUPFRAMES = "Party and raid frames in ForeverUI's look",
-	OPT_SKIN_GROUPFRAMES_TIP = "The raid-style party and raid frames: each member in a dark rounded box with a thin gold rim (cyan on your target, the aggro colour when it has aggro), a clean health bar in the class colours, a thin power bar and sharp names. The raid border and manager are toned down. The old-style party frames stay the game's.",
+	OPT_SKIN_GROUPFRAMES_TIP = "The raid-style party and raid frames as flat, compact cells: a dark rounded box with a thin gold rim (cyan on your target, the aggro colour when it has aggro), the member's class icon and name in one clean row with the role icon at its end, a health bar in the class colours and a thin power bar. The raid border and manager are toned down. The old-style party frames stay the game's.",
 }, {
 	OPT_SKIN_GROUPFRAMES = "Quadros de grupo e raide no visual do ForeverUI",
-	OPT_SKIN_GROUPFRAMES_TIP = "Os quadros de grupo no estilo de raide e os de raide: cada membro numa caixa escura arredondada com filete dourado fino (ciano no seu alvo, a cor de ameaça quando tem a ameaça), barra de vida limpa nas cores de classe, barra de poder fina e nomes nítidos. A borda e o gerenciador de raide ficam mais discretos. Os quadros de grupo antigos continuam como no jogo.",
+	OPT_SKIN_GROUPFRAMES_TIP = "Os quadros de grupo no estilo de raide e os de raide como células planas e compactas: caixa escura arredondada com filete dourado fino (ciano no seu alvo, a cor de ameaça quando tem a ameaça), o ícone de classe e o nome do membro numa linha limpa com o ícone de função no fim, barra de vida nas cores de classe e barra de poder fina. A borda e o gerenciador de raide ficam mais discretos. Os quadros de grupo antigos continuam como no jogo.",
 })
 
 local GroupFrames = {}
@@ -65,6 +81,10 @@ local pending = setmetatable({}, {__mode = "k"}) -- members set up in combat, dr
 local OUT = 1 -- our box past the frame (the health bar is 1 px inside it: its corners clear the rim's)
 local BODY_FONT = T.font.Body:GetFont()
 local NAME_SIZE = 10 -- when the game's size cannot be read (GameFontHighlightSmall)
+local INSET = 3 -- our row's icons from the cell's edges
+local GAP = 3 -- between the class icon and the name
+local CELL_HEIGHT = 36 -- the game's native cell height (when the frame's cannot be read)
+local SHORT_CELL = 24 -- a cell shorter than this (a pet's) keeps our row in the middle
 
 -- the game's names of the raid-style members (CompactPartyFrameMember1, CompactPartyFramePet1,
 -- CompactRaidGroup1Member1, CompactRaidFrame1)
@@ -146,10 +166,121 @@ local function Paint(frame)
 	end
 	Fade(frame.background)
 	Fade(frame.selectionHighlight)
-	Sharp(frame.name)
+	Fade(frame.name) -- (ours mirrors it)
 	Sharp(frame.statusText)
 	if Usable(frame.statusText) then frame.statusText:SetTextColor(T.RGBA("textMuted")) end
 	PaintRim(frame)
+end
+
+-- the game's name text and colour on ours (setters only). The text is set again only when it
+-- changed; a secret one is passed on as it is (shown, never compared).
+local function MirrorName(frame, refs)
+	local game, ours = frame.name, refs.name
+	if not (ours and Usable(game)) then return end
+	if Readable(game:IsShown()) == false then
+		ours:Hide()
+		return
+	end
+	local text = game:GetText()
+	if F.IsSecret(text) then
+		refs.text = nil
+		ours:SetText(text)
+	elseif text ~= refs.text then
+		refs.text = text
+		ours:SetText(text)
+	end
+	ours:Show()
+	if not game.GetVertexColor then return end
+	local r, g, b = game:GetVertexColor()
+	r, g, b = Readable(r), Readable(g), Readable(b)
+	if type(r) == "number" and type(g) == "number" and type(b) == "number"
+		and (r ~= refs.nameR or g ~= refs.nameG or b ~= refs.nameB) then
+		refs.nameR, refs.nameG, refs.nameB = r, g, b
+		ours:SetVertexColor(r, g, b)
+	end
+end
+
+-- our row's layout for the frame now: "top" or "middle", the icon size, a class icon or not.
+-- (Also notes whether the game's role icon sits at the left, where our class icon is.)
+local function LayoutOf(frame, refs)
+	local height = Readable(frame:GetHeight())
+	if type(height) ~= "number" or height <= 0 then height = CELL_HEIGHT end
+	local size = math.max(10, math.min(16, math.floor(height * 0.36 + 0.5)))
+	local types = Enum.RaidAuraOrganizationType
+	local organization = frame.GetAuraOrganizationType and Readable(frame:GetAuraOrganizationType())
+	if not types or type(organization) ~= "number" then organization = nil end
+	refs.roleLeft = not (organization and organization == types.BuffsRightDebuffsLeft)
+	local row = "top"
+	if height < SHORT_CELL or (organization and organization == types.BuffsTopDebuffsBottom) then
+		row = "middle"
+	end
+	return row, size, refs.class ~= nil
+end
+
+-- our class icon, name and role icon anchored in the row (our own regions; out of combat)
+local function Place(frame, refs, row, size, withIcon)
+	refs.row, refs.size, refs.withIcon = row, size, withIcon
+	local top = row == "top"
+	local icon, name, role = refs.icon, refs.name, refs.role
+	local left, right = top and "TOPLEFT" or "LEFT", top and "TOPRIGHT" or "RIGHT"
+	local y = top and -INSET or 0
+	icon:ClearAllPoints()
+	icon:SetSize(size, size)
+	icon:SetPoint(left, frame, left, INSET, y)
+	name:ClearAllPoints()
+	name:SetHeight(size)
+	if withIcon then
+		name:SetPoint(left, icon, right, GAP, 0)
+	else
+		name:SetPoint(left, frame, left, INSET + 1, y)
+	end
+	-- (room kept for the role icon at the right end; a pet has none)
+	name:SetPoint(right, frame, right, withIcon and -(INSET + size + 2) or -INSET, y)
+	if role then
+		role:ClearAllPoints()
+		role:SetSize(size, size)
+		role:SetPoint(right, frame, right, -INSET, y)
+	end
+end
+
+local Queue -- (below: members dressed, or placed again, once combat ends)
+
+-- our row placed again when its layout changed: now, or after combat
+local function Relayout(frame)
+	local refs = parts[frame]
+	if type(refs) ~= "table" then return end
+	local row, size, withIcon = LayoutOf(frame, refs)
+	if row == refs.row and size == refs.size and withIcon == refs.withIcon then return end
+	if InCombatLockdown() then
+		Queue(frame)
+	else
+		Place(frame, refs, row, size, withIcon)
+	end
+end
+
+-- the member's class icon (setters only; the texture set again only when the class changes).
+-- None on a pet, nor for an unknown or secret class. Hidden while the game shows a role icon
+-- of its own (no art of ours: vehicle, main tank / assist) at the left, where ours sits.
+local function UpdateClass(frame, refs)
+	local unit = Readable(frame.unit)
+	local file
+	if type(unit) == "string" and not unit:find("pet", 1, true) then
+		local _, class = UnitClass(unit)
+		file = F.ClassIcon(class)
+	end
+	if file ~= refs.class then
+		refs.class = file
+		if file then refs.icon:SetTexture(file) end
+	end
+	Relayout(frame)
+	local show = file ~= nil
+	if show and refs.roleLeft then
+		local game = frame.roleIcon
+		if Usable(game) and Readable(game:IsShown()) == true and not (refs.role and refs.role:IsShown()) then
+			show = false
+		end
+	end
+	refs.icon:SetShown(show)
 end
 
 -- a group's (or the container's) border art faded, once
@@ -159,7 +290,8 @@ local function DressGroup(group)
 	Kit.FadeRegions(group.borderFrame)
 end
 
--- our box (fill, rim, a gold rim under the mouse) and the bar's soft light; out of combat
+-- our box (fill, rim, a gold rim under the mouse), the bars' soft light and our row (class
+-- icon, name, role icon); out of combat
 local function Dress(frame)
 	if parts[frame] then return end
 	local healthBar = frame.healthBar
@@ -180,10 +312,27 @@ local function Dress(frame)
 		refs.power = Kit.RoundFill(power, "BORDER", 1)
 		Kit.RoundFillOn(refs.power, power:GetStatusBarTexture())
 	end
+	-- our row over the bars (OVERLAY, under the rim): the class icon, the name in one line
+	refs.icon = frame:CreateTexture(nil, "OVERLAY", nil, 1)
+	refs.icon:Hide()
+	local name = frame:CreateFontString(nil, "OVERLAY")
+	name:SetDrawLayer("OVERLAY", 2)
+	local size = Usable(frame.name) and Readable((select(2, frame.name:GetFont())))
+	if type(size) ~= "number" or size <= 0 then size = NAME_SIZE end
+	T.SharpText(name, BODY_FONT, size)
+	name:SetTextColor(T.RGBA("text"))
+	name:SetJustifyH("LEFT")
+	name:SetJustifyV("MIDDLE")
+	name:SetWordWrap(false)
+	if name.SetMaxLines then name:SetMaxLines(1) end
+	refs.name = name
 	-- the role icon: ours while the game shows a tank / healer / damage atlas (synced after
-	-- CompactUnitFrame_UpdateRoleIcon: the game sets it through the metatable, no hook on it)
+	-- CompactUnitFrame_UpdateRoleIcon: the game sets it through the metatable, no hook on it),
+	-- placed at the row's right end
 	if Usable(frame.roleIcon) then refs.role = Kit.SwapIcon(frame.roleIcon, true) end
 	parts[frame] = refs
+	UpdateClass(frame, refs)
+	MirrorName(frame, refs)
 	F.Call(DressGroup, frame:GetParent())
 	Paint(frame)
 end
@@ -191,12 +340,16 @@ end
 local function DressPending()
 	for frame in pairs(pending) do
 		pending[frame] = nil
-		if not parts[frame] then F.Call(Dress, frame) end
+		if parts[frame] then
+			F.Call(Relayout, frame)
+		else
+			F.Call(Dress, frame)
+		end
 	end
 end
 
 local queued = false
-local function Queue(frame)
+function Queue(frame)
 	pending[frame] = true
 	if queued then return end
 	queued = true
@@ -210,6 +363,7 @@ local function Take(frame)
 	if not IsMember(frame) then return end
 	if parts[frame] then
 		Paint(frame)
+		Relayout(frame)
 	elseif InCombatLockdown() then
 		Queue(frame)
 	else
@@ -222,10 +376,18 @@ local function AfterSetUp(frame)
 	F.Call(Take, frame)
 end
 
--- after CompactUnitFrame_UpdateRoleIcon(frame)
+-- after CompactUnitFrame_UpdateRoleIcon(frame) (every UpdateAll: a new unit, roles, vehicles)
 local function AfterRoleIcon(frame)
 	local refs = parts[frame]
-	if type(refs) == "table" and refs.role then F.Call(Kit.SyncIcon, frame.roleIcon) end
+	if type(refs) ~= "table" then return end
+	if refs.role then F.Call(Kit.SyncIcon, frame.roleIcon) end
+	F.Call(UpdateClass, frame, refs)
+end
+
+-- after CompactUnitFrame_UpdateName(frame) (also from every UpdateHealth)
+local function AfterName(frame)
+	local refs = parts[frame]
+	if type(refs) == "table" then F.Call(MirrorName, frame, refs) end
 end
 
 -- after CompactUnitFrame_UpdateHealthColor / _UpdatePowerColor(frame): our fills in the colour
@@ -300,6 +462,9 @@ local function Hook()
 	end
 	if type(_G.CompactUnitFrame_UpdateRoleIcon) == "function" then
 		hooksecurefunc("CompactUnitFrame_UpdateRoleIcon", AfterRoleIcon)
+	end
+	if type(_G.CompactUnitFrame_UpdateName) == "function" then
+		hooksecurefunc("CompactUnitFrame_UpdateName", AfterName)
 	end
 	if type(_G.CompactUnitFrame_UpdateHealthColor) == "function" then
 		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", AfterHealthColor)
