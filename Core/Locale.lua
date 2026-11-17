@@ -121,7 +121,7 @@ local L = {
 	CMD_HUD = "Move the HUD (XP, performance, reminders) without Edit Mode; again to finish",
 
 	-- /foui cpu (Core/Profiler.lua)
-	CMD_CPU = "ForeverUI's CPU and memory (the game's addon profiler)",
+	CMD_CPU = "ForeverUI's CPU and memory (the game's addon profiler); /foui cpu rec: time of each handler",
 	CPU_HEADER = "CPU and memory of ForeverUI:",
 	CPU_MISSING = "this client has no addon profiler (C_AddOnProfiler): the CPU cannot be measured here.",
 	CPU_DISABLED = "the game's addon profiler is turned off: the CPU cannot be measured now.",
@@ -136,6 +136,12 @@ local L = {
 	CPU_OVER_ITEM = "%d ms: %d",
 	CPU_MEMORY = "Memory: %s (Lua of every addon together: %s)",
 	CPU_MEMORY_COMBAT = "Memory: read out of combat (reading it walks every addon).",
+	CPU_REC_STARTED = "recording the time of each handler of ForeverUI. Play normally (a fight, a city, the map...), then type /foui cpu rec again.",
+	CPU_REC_REPORT = "time taken in %.1f min (sum of the handlers: a tracked function inside a handler counts in both). The heaviest:",
+	CPU_REC_ROW = "%.0f ms (%.2f ms/s) · %d calls · %.2f ms each · peak %.1f ms",
+	CPU_REC_NOTHING = "nothing ran.",
+	CPU_QUEST_DATA = "Map quest data: ~%s when it was built",
+	CPU_QUEST_DATA_OFF = "Map quest data: not built (quest givers off, or not needed yet)",
 
 	-- profiles (Settings/Profiles.lua)
 	PAGE_PROFILES = "Profiles",
@@ -301,7 +307,7 @@ if GetLocale() == "ptBR" then
 		HUD_COMBAT_CLOSED = "caixas do HUD fechadas: o combate começou.",
 		CMD_HUD = "Mover o HUD (XP, desempenho, lembretes) sem o Modo de Edição; de novo para terminar",
 
-		CMD_CPU = "CPU e memória do ForeverUI (o medidor de addons do jogo)",
+		CMD_CPU = "CPU e memória do ForeverUI (o medidor de addons do jogo); /foui cpu rec: tempo de cada tratador",
 		CPU_HEADER = "CPU e memória do ForeverUI:",
 		CPU_MISSING = "este cliente não tem o medidor de addons (C_AddOnProfiler): a CPU não pode ser medida aqui.",
 		CPU_DISABLED = "o medidor de addons do jogo está desligado: a CPU não pode ser medida agora.",
@@ -316,6 +322,12 @@ if GetLocale() == "ptBR" then
 		CPU_OVER_ITEM = "%d ms: %d",
 		CPU_MEMORY = "Memória: %s (Lua de todos os addons juntos: %s)",
 		CPU_MEMORY_COMBAT = "Memória: só fora de combate (ler percorre todos os addons).",
+		CPU_REC_STARTED = "gravando o tempo de cada tratador do ForeverUI. Jogue normalmente (uma luta, uma cidade, o mapa...) e digite /foui cpu rec de novo.",
+		CPU_REC_REPORT = "tempo gasto em %.1f min (soma dos tratadores: uma função medida dentro de um tratador conta nos dois). Os mais pesados:",
+		CPU_REC_ROW = "%.0f ms (%.2f ms/s) · %d chamadas · %.2f ms cada · pico %.1f ms",
+		CPU_REC_NOTHING = "nada rodou.",
+		CPU_QUEST_DATA = "Dados de missões do mapa: ~%s ao serem montados",
+		CPU_QUEST_DATA_OFF = "Dados de missões do mapa: não montados (quem dá missão desligado, ou ainda não foi preciso)",
 
 		PAGE_PROFILES = "Perfis",
 		PROFILES_DESC = "Cópias com nome das opções, para alternar entre configurações ou levar para outro computador. Só as opções entram no perfil: nunca bolsas, ouro, posições ou marcadores.",

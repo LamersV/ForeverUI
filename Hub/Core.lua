@@ -261,15 +261,12 @@ local function ProfileReport(profile)
 	if #keys == 0 then print("  " .. L.MEM_NOTHING) end
 end
 
-local profiling = false
-
+-- (the profile is the core's, shared with /foui cpu rec: either command stops what the other started)
 ns:RegisterCommand("mem", function()
-	if profiling then
-		profiling = false
+	if F:IsProfiling() then
 		local profile = F:StopProfile()
 		if profile then ProfileReport(profile) end
 	else
-		profiling = true
 		F:StartProfile()
 		ns:Print(ns.L.MEM_STARTED)
 	end

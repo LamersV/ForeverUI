@@ -83,7 +83,11 @@ local function Load()
 	if GIVERS then return true end
 	if not CanLoadNow() then return false end
 	if ns.LoadQuestData then
+		-- what the tables take, for /foui cpu (approximate: a collection step during the build
+		-- hides part of it)
+		local before = collectgarbage("count")
 		ns.LoadQuestData()
+		F.questDataKB = math.max(collectgarbage("count") - before, 0)
 	end
 	GIVERS, INFO = ns.questGivers, ns.questInfo
 	return GIVERS ~= nil

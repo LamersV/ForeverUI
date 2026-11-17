@@ -22,6 +22,7 @@ Core\Data.lua
 Core\Character.lua
 Core\Reload.lua
 Core\Profiler.lua
+Core\Taint.lua
 
 # Theme and widgets: the look (tokens, fonts, art) and the controls every part builds with
 Theme\Tokens.lua

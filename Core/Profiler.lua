@@ -7,7 +7,12 @@
 	and how many frames ForeverUI took more than 5/10/50/100 ms. Metric names from
 	Blizzard_APIDocumentationGenerated/AddOnProfilerConstantsDocumentation.lua
 	(Enum.AddOnProfilerMetric). Memory from GetAddOnMemoryUsage, read out of combat only
-	(updating it walks every addon).
+	(updating it walks every addon), and what the map's quest data took when it was built
+	(F.questDataKB, Map/Quests.lua).
+
+	/foui cpu rec: starts or stops the core's profile (Core/Core.lua, the same one /foui mem
+	uses) and lists the handlers that took the most time: which event, timer or hook of which
+	file, how many calls, the average and the worst one.
 --]]
 
 local _, F = ...
@@ -99,9 +104,41 @@ local function ReportMemory()
 	if kb then
 		print("  " .. L.CPU_MEMORY:format(Memory(kb), Memory(collectgarbage("count"))))
 	end
+	if F.questDataKB then
+		print("  " .. L.CPU_QUEST_DATA:format(Memory(F.questDataKB)))
+	else
+		print("  " .. L.CPU_QUEST_DATA_OFF)
+	end
 end
 
-F:RegisterCommand("cpu", function()
+local REC_ROWS = 15
+
+local function ReportRecording(profile)
+	local seconds = math.max(GetTime() - profile.at, 1)
+	local keys = {}
+	for key in pairs(profile.ms) do keys[#keys + 1] = key end
+	table.sort(keys, function(a, b) return profile.ms[a] > profile.ms[b] end)
+	F:Print(L.CPU_REC_REPORT:format(seconds / 60))
+	for i = 1, math.min(#keys, REC_ROWS) do
+		local key = keys[i]
+		local ms, calls = profile.ms[key], profile.calls[key] or 1
+		print(("  |cffffd200%s|r  "):format(key) .. L.CPU_REC_ROW:format(ms, ms / seconds, calls,
+			ms / calls, profile.peak[key] or 0))
+	end
+	if #keys == 0 then print("  " .. L.CPU_REC_NOTHING) end
+end
+
+F:RegisterCommand("cpu", function(rest)
+	if (rest or ""):lower() == "rec" then
+		if F:IsProfiling() then
+			local profile = F:StopProfile()
+			if profile then ReportRecording(profile) end
+		else
+			F:StartProfile()
+			F:Print(L.CPU_REC_STARTED)
+		end
+		return
+	end
 	F:Print(L.CPU_HEADER)
 	ReportCpu()
 	ReportMemory()

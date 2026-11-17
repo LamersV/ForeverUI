@@ -2,7 +2,8 @@
 	ForeverUI - core
 
 	The root namespace (F) and the services every part of the addon shares: one event
-	dispatcher, a combat queue, timers, domains, slash commands and the allocation profile.
+	dispatcher (plus unit-filtered events and our own ADDON_LOADED), a combat queue, timers,
+	domains, slash commands and the profile (memory and time per handler: /foui mem, /foui cpu rec).
 
 	Domains: the parts that were separate addons (Hub, Map, Groups) each get a table of their
 	own (F.Hub, F.Map, F.Groups) that reads every core service through F. A domain keeps its
@@ -92,33 +93,50 @@ function F.IconForAtlas(atlas)
 end
 
 
---[[ Allocation profile (/foui mem) ]]--
+--[[ Profile (/foui mem, /foui cpu rec) ]]--
 
--- While on, every event, deferred call and tracked function adds up the Lua memory it
--- allocates (KB), to find what fills the addon's memory with garbage. Off it costs one test.
--- Approximate: a garbage collection step inside a call hides part of what it allocated.
+-- While on, every event handler, deferred call, timer and tracked function adds up the Lua
+-- memory it allocates (KB) and the time it takes (ms, debugprofilestop), to find what fills
+-- the addon's memory with garbage or what costs the most CPU. Off it costs one test.
+-- Approximate: a garbage collection step inside a call hides part of what it allocated, and a
+-- tracked function called from a handler counts under both keys.
 local gcCount = collectgarbage
-local profile -- {at = start time, kb = {key -> KB}, calls = {key -> count}}
+local Clock = debugprofilestop or function() return GetTime() * 1000 end
+local profile -- {at = start time, kb = {key -> KB}, ms = {key -> ms}, peak = {key -> ms}, calls = {key -> count}}
 
-local function Finish(key, before, ...)
+local function Finish(key, before, started, ...)
+	local ms = Clock() - started
 	local delta = gcCount("count") - before
-	local kb, calls = profile.kb, profile.calls
-	if delta > 0 then kb[key] = (kb[key] or 0) + delta end
-	calls[key] = (calls[key] or 0) + 1
+	local p = profile
+	if not p then return ... end -- (stopped from inside the call)
+	if delta > 0 then p.kb[key] = (p.kb[key] or 0) + delta end
+	p.ms[key] = (p.ms[key] or 0) + ms
+	if ms > (p.peak[key] or 0) then p.peak[key] = ms end
+	p.calls[key] = (p.calls[key] or 0) + 1
 	return ...
 end
 
--- Wraps func so its allocations are counted under key while the profile runs.
+-- Wraps func so its allocations and time are counted under key while the profile runs.
 function F:Track(key, func)
 	return function(...)
 		if not profile then return func(...) end
-		local before = gcCount("count")
-		return Finish(key, before, func(...))
+		local before, started = gcCount("count"), Clock()
+		return Finish(key, before, started, func(...))
 	end
 end
 
+-- Call(func, ...) counted under key.
+local function Measured(key, func, ...)
+	local before, started = gcCount("count"), Clock()
+	return Finish(key, before, started, Call(func, ...))
+end
+
 function F:StartProfile()
-	profile = {at = GetTime(), kb = {}, calls = {}}
+	profile = {at = GetTime(), kb = {}, ms = {}, peak = {}, calls = {}}
+end
+
+function F:IsProfiling()
+	return profile ~= nil
 end
 
 -- Stops the profile and returns what it measured (nil when it was not running).
@@ -154,8 +172,7 @@ dispatcher:SetScript("OnEvent", function(_, event, ...)
 	if profile then
 		for i = 1, #list do
 			local func = list[i]
-			local before = gcCount("count")
-			Finish(event .. " @" .. (origins[func] or "?"), before, Call(func, event, ...))
+			Measured(event .. " @" .. (origins[func] or "?"), func, event, ...)
 		end
 		return
 	end
@@ -254,8 +271,7 @@ do
 		pending = spare
 		for key, func in pairs(batch) do
 			if profile then
-				local before = gcCount("count")
-				Finish("defer:" .. key, before, Call(func))
+				Measured("defer:" .. tostring(key), func)
 			else
 				Call(func)
 			end
@@ -297,7 +313,11 @@ do
 			if time and now >= time then
 				local func = funcs[key]
 				due[key], funcs[key] = nil, nil
-				Call(func)
+				if profile then
+					Measured("after:" .. tostring(key), func)
+				else
+					Call(func)
+				end
 			end
 		end
 		nextDue = math.huge
