@@ -207,10 +207,40 @@ end
 
 --[[ Shape and size ]]--
 
+local SQUARE_MASK = "Interface\\Buttons\\WHITE8X8"
+
+-- The game's hybrid minimap (Blizzard_HybridMinimap, loaded where the map is drawn from the world
+-- map's art) has its own round mask: made square too (FlareUI, Modules/Minimap.lua).
+local function SquareHybrid()
+	local hybrid = _G.HybridMinimap
+	local mask = hybrid and hybrid.CircleMask
+	if not (mask and hybrid.MapCanvas and hybrid.MapCanvas.SetMaskTexture) then return end
+	mask:SetTexture(SQUARE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	hybrid.MapCanvas:SetMaskTexture(mask)
+end
+
+local maskWatched, maskGuard = false, false
+
 function S.ApplyShape()
 	if not ns.db.miniSquare then return end
 	local blizzard = S.blizzard
-	Minimap:SetMaskTexture("Interface\\Buttons\\WHITE8X8")
+	Minimap:SetMaskTexture(SQUARE_MASK)
+	-- Forever's own minimap skin puts its round mask back each time rotateMinimap changes (FlareUI
+	-- found it: Modules/Minimap.lua, KeepMask): the square goes back on at once
+	if not maskWatched then
+		maskWatched = true
+		hooksecurefunc(Minimap, "SetMaskTexture", function(_, texture)
+			if maskGuard or not ns.db.miniSquare or texture == SQUARE_MASK then return end
+			maskGuard = true
+			Minimap:SetMaskTexture(SQUARE_MASK)
+			maskGuard = false
+		end)
+		if _G.HybridMinimap then
+			F.Call(SquareHybrid)
+		elseif EventUtil and EventUtil.ContinueOnAddOnLoaded then
+			EventUtil.ContinueOnAddOnLoaded("Blizzard_HybridMinimap", function() F.Call(SquareHybrid) end)
+		end
+	end
 	-- read by minimap button libraries to place their buttons
 	function GetMinimapShape() return "SQUARE" end
 	-- quest/archaeology/task areas draw a checkered ring at the round map's
