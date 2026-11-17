@@ -3,7 +3,7 @@
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our close and maximize / minimize buttons; the portrait (guild tabard or community avatar)
-	as a medallion in the top left corner (our dark disc under it, our gold ring over its edge);
+	in our medallion in the top left corner (the gold-rimmed rounded square, our mask on it);
 	the side tabs as one column of bookmarks on our body's right edge, glued together (Kit.SideTabBox;
 	the selected one cyan; our painted icons); the community list, the chat, the member list
 	and the guild info / news / benefits / play settings panes in our cards; the community list's
@@ -114,9 +114,8 @@ local TAB_ICONS = {
 	GuildInfoTab = "guild_info",
 	GuildPreferredPlaySettingsTab = "guild_playstyle",
 }
--- the portrait (60 x 60 at TOPLEFT -5, 8: its centre 25, -22) inside our dark disc and gold ring
--- of MEDALLION px (dot.tga's disc is 26 of its 32 px, ring.tga's ring 25)
-local PORTRAIT_X, PORTRAIT_Y, MEDALLION = 25, -22, 60
+-- the guild's emblem in the medallion (the game's is 56 x 64): EMBLEM_H high, centred
+local EMBLEM_H = 40
 local EDIT_H, EDIT_OUT = 24, -2 -- the chat input's box (32 high in the game: 8 in from the chat's card)
 -- Breathing room in the full window (the game's numbers in brackets): the community list
 -- LIST_LEFT in from our body's left (-1) and LIST_TOP under the title line (-23), as wide (171);
@@ -224,22 +223,26 @@ local function FadeTabardRing()
 	if IsFrame(overlay) then Fade(overlay.TabardBorder) end
 end
 
--- The portrait as a medallion: our dark disc under it and our gold ring over its edge, as
--- textures of PortraitOverlay (they go with it: hidden while minimized). Nothing is moved.
+-- The portrait as the windows' medallion (Kit.MedallionArt: our gold-rimmed rounded square in
+-- the corner), as textures of PortraitOverlay (they go with it: hidden while minimized): the
+-- community's avatar and the tabard's background in it with our rounded-square mask (the
+-- avatar's round CircleMask taken off), the emblem centred. The game never anchors them again
+-- (UpdatePortrait only shows them and sets their files).
 local function DressPortrait()
 	local overlay = window.PortraitOverlay
 	if not IsFrame(overlay) or parts[overlay] then return end
-	local disc = overlay:CreateTexture(nil, "BACKGROUND", nil, -8)
-	disc:SetTexture(T.Texture("dot"))
-	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
-	disc:SetPoint("CENTER", overlay, "TOPLEFT", PORTRAIT_X, PORTRAIT_Y)
-	disc:SetVertexColor(T.RGBA("window"))
-	local ring = overlay:CreateTexture(nil, "OVERLAY", nil, 7)
-	ring:SetTexture(T.Texture("ring"))
-	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
-	ring:SetPoint("CENTER", disc, "CENTER")
-	ring:SetVertexColor(T.RGBA("rim"))
-	parts[overlay] = ring
+	local plate, rim = Kit.MedallionArt(overlay, overlay, window)
+	plate:SetDrawLayer("BACKGROUND", -8)
+	rim:SetDrawLayer("OVERLAY", 7)
+	parts[overlay] = rim
+	Kit.MedallionPicture(overlay, overlay.Portrait, plate, overlay.CircleMask)
+	Kit.MedallionPicture(overlay, overlay.TabardBackground, plate)
+	local emblem = overlay.TabardEmblem
+	if IsFrame(emblem) and emblem:IsObjectType("Texture") then
+		emblem:ClearAllPoints()
+		emblem:SetSize(EMBLEM_H * 56 / 64, EMBLEM_H)
+		emblem:SetPoint("CENTER", plate, "CENTER")
+	end
 	FadeTabardRing()
 	if type(window.UpdatePortrait) == "function" then
 		hooksecurefunc(window, "UpdatePortrait", function() F.Call(FadeTabardRing) end)

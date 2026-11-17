@@ -111,13 +111,9 @@ local medallion -- our medallion's textures (disc, shield, icon; also in parts)
 local dressed = false
 
 local TITLE_H = 22 -- the title bar
--- the shield portrait as a medallion in the window's top left corner: our dark disc and gold
--- ring of MEDALLION px centred MEDAL_X / MEDAL_Y from the corner (as Blizzard/GroupFinder.lua's
--- eye; dot.tga's disc is 26 of its 32 px, ring.tga's ring 25), the shield SHIELD_H high in it
-local MEDALLION, MEDAL_X, MEDAL_Y, SHIELD_H = 44, 27, -25, 30
--- our painted icon in the medallion in place of the shield: about 70% of the ring's opening
--- (ring.tga's opening is 22 of its 32 px), centred
-local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
+-- the shield portrait as the windows' medallion (Kit.MedallionArt: our gold-rimmed rounded
+-- square in the top left corner), the shield SHIELD_H high in it
+local SHIELD_H = 30
 local PORTRAIT_ATLAS = "Legacy-up-c60"
 -- the bars (as Blizzard/StatusBars.lua): our track BAR_OUTSET past the game's bar, our pill
 -- filling the bar's own rect, lighter at the top, a gloss line
@@ -170,14 +166,14 @@ end
 
 --[[ Window: body, title, medallion ]]--
 
--- The shield (the game's portrait, faded with the portrait frame) as our medallion: a frame of
+-- The shield (the game's portrait, faded with the portrait frame) in our medallion: a frame of
 -- ours over the pages (they cover the window at frame level 100), a copy of the portrait's
 -- atlas at its own proportions, and our painted icon (shown in the shield's place by
 -- PaintMedallion); the ring frame takes no mouse.
 local function DressMedallion()
 	local holder = CreateFrame("Frame", nil, window)
-	holder:SetSize(MEDALLION, MEDALLION)
-	holder:SetPoint("CENTER", window, "TOPLEFT", MEDAL_X, MEDAL_Y)
+	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
+	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
 	local top = window:GetFrameLevel()
 	if type(window.Pages) == "table" then
 		for _, page in ipairs(window.Pages) do
@@ -185,22 +181,9 @@ local function DressMedallion()
 		end
 	end
 	holder:SetFrameLevel(top + 10)
-	local disc = holder:CreateTexture(nil, "BACKGROUND")
-	disc:SetTexture(T.Texture("dot"))
-	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
-	disc:SetPoint("CENTER")
-	disc:SetVertexColor(T.RGBA("window"))
-	local ring = holder:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture(T.Texture("ring"))
-	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
-	ring:SetPoint("CENTER")
-	ring:SetVertexColor(T.RGBA("rim"))
-	local icon = holder:CreateTexture(nil, "ARTWORK", nil, 1)
-	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
-	icon:SetPoint("CENTER")
-	icon:SetTexCoord(0, 1, 0, 1)
-	icon:Hide()
-	medallion = {disc = disc, icon = icon}
+	local plate, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	icon:SetDrawLayer("ARTWORK", 1)
+	medallion = {disc = plate, icon = icon}
 	-- the shield: the portrait's atlas (its own proportions), else nothing
 	local portrait = type(window.GetPortrait) == "function" and window:GetPortrait()
 	local atlas = IsFrame(portrait) and portrait.GetAtlas and portrait:GetAtlas() or PORTRAIT_ATLAS

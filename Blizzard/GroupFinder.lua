@@ -8,7 +8,7 @@
 	our boxes (our painted role and new-players icons on the game's buttons), the category buttons with their art in our rounded
 	rim and a gold hover, the bottom buttons in our button boxes, the lists' rows in our boxes
 	(cyan when selected, gold rim under the mouse), our scroll bars. The LFG eye (the portrait
-	button) becomes a medallion in the top left corner (our disc and gold ring), the dropdowns, the comment box and what everything does stay the game's.
+	button) goes into our medallion in the top left corner (the gold-rimmed rounded square), the dropdowns, the comment box and what everything does stay the game's.
 
 	What this client's code is (Blizzard_GroupFinder_VanillaStyle, loaded on demand; Camelot
 	loads its Mainline files, LFGVANILLA_SETTING_MODERN_STYLE = true):
@@ -79,10 +79,11 @@ local dressed = false
 local TITLE_H = 22 -- the title bar (the panes' art starts 21 down)
 local SQUARE = 26 -- our box on the game's square buttons (32 / 36)
 local ROW_INSET = 3 -- a browse row's art: 3 in from its sides (ResultBG)
--- the LFG eye as a medallion in the window's top left corner: the eye (64 x 64, its visible
--- disc about 50) scaled down, centred EYE_X / EYE_Y from the corner, inside our dark disc and
--- gold ring of MEDALLION px (dot.tga's disc is 26 of its 32 px, ring.tga's ring 25)
-local EYE_SCALE, EYE_X, EYE_Y, MEDALLION = 0.75, 27, -25, 44
+-- the LFG eye in the windows' medallion (Kit.MedallionArt: our gold-rimmed rounded square in
+-- the top left corner): the eye (64 x 64, its visible disc about 50) scaled to the medallion's
+-- icon size, centred on it
+local EYE_SCALE = Kit.MEDAL_ICON / 50
+local EYE_X, EYE_Y = Kit.MEDAL_X + Kit.MEDALLION / 2, Kit.MEDAL_Y - Kit.MEDALLION / 2
 
 
 --[[ Pieces ]]--
@@ -159,8 +160,8 @@ end
 
 -- The eye (LFGParentFramePortrait: a plain Button, strata HIGH, CENTER at the window's TOPLEFT
 -- 25, -22 in the XML; the game's code only shows it and plays / stops its animations, never
--- moves or scales it) moved into the corner and scaled down, a dark disc under it and our gold
--- ring over its edge (frames of ours, strata HIGH, one level under / over it; the ring frame
+-- moves or scales it) moved into the corner and scaled down, our medallion's plate under it and
+-- its rim over it (frames of ours, strata HIGH, one level under / over it; the rim's frame
 -- takes no mouse, so the eye's clicks and tooltip stay).
 local function DressEye()
 	local eye = _G.LFGParentFramePortrait
@@ -170,21 +171,12 @@ local function DressEye()
 	under:SetFrameStrata("HIGH")
 	under:SetFrameLevel(math.max(0, level - 1))
 	under:SetAllPoints(eye)
-	local disc = under:CreateTexture(nil, "BACKGROUND")
-	disc:SetTexture(T.Texture("dot"))
-	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
-	disc:SetPoint("CENTER", window, "TOPLEFT", EYE_X, EYE_Y)
-	disc:SetVertexColor(T.RGBA("window"))
 	local over = CreateFrame("Frame", nil, window)
 	over:SetFrameStrata("HIGH")
 	over:SetFrameLevel(level + 5)
 	over:SetAllPoints(eye)
 	over:EnableMouse(false)
-	local ring = over:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture(T.Texture("ring"))
-	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
-	ring:SetPoint("CENTER", disc, "CENTER")
-	ring:SetVertexColor(T.RGBA("rim"))
+	Kit.MedallionArt(under, over, window)
 	parts[eye] = under
 	eye:SetScale(EYE_SCALE)
 	eye:ClearAllPoints()

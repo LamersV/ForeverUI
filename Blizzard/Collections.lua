@@ -2,9 +2,9 @@
 	ForeverUI - Collections: the game's collections window in our look (see Blizzard/Core.lua for the rules)
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
-	our close button; the portrait as a medallion in the top left corner (our dark disc and gold
-	ring around the game's round portrait, as Blizzard/GroupFinder.lua's eye; for the mounts,
-	pets, toys, heirlooms and appearances tabs our painted coll_* icon in the ring, the game's
+	our close button; the portrait as the medallion in the top left corner (our gold-rimmed rounded
+	square, the game's portrait masked to it; for the mounts,
+	pets, toys, heirlooms and appearances tabs our painted coll_* icon in it, the game's
 	portrait faded; any other tab keeps the game's picture); the side tabs as one column of
 	bookmarks on our body's right edge (Kit.SideTabBox; the selected one cyan; our painted
 	icons). Each tab's content:
@@ -119,15 +119,6 @@ local TAB_INSET, TAB_H, TAB_Y = 2, 20, -6
 local SLOT_RING, SMALL_RING = 30, 22
 -- our painted slot icon: about 80% of the button, centred in the ring
 local SLOT_ICON = 0.8
--- the portrait as a medallion (as GroupFinder.lua's eye): its 58 px disc scaled down by
--- PORTRAIT_SCALE, centred MEDAL_X / MEDAL_Y from the window's corner, in our disc and ring of
--- MEDALLION px (dot.tga's disc is 26 of its 32 px); PORTRAIT_CX / CY: the disc's centre from
--- the container's TOPLEFT (unscaled)
-local PORTRAIT_SCALE, MEDAL_X, MEDAL_Y, MEDALLION = 0.66, 27, -25, 44
-local PORTRAIT_CX, PORTRAIT_CY = 26, -22
--- our painted icon in the medallion: about 70% of the ring's opening (ring.tga's opening is 22
--- of its 32 px, its ring 25), centred
-local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
 
 
 --[[ Boxes ]]--
@@ -240,42 +231,14 @@ end
 
 --[[ Window ]]--
 
--- The portrait container (a plain frame, never moved by the game) scaled down and moved so
--- its round portrait sits in the corner, a dark disc under it and our gold ring over its
--- edge (frames of ours one level under / five over it; the ring frame takes no mouse); our
--- painted icon on the ring's frame, under the ring (PaintPortrait).
+-- The portrait as the windows' medallion (Kit.Medallion: our gold-rimmed rounded square in the
+-- corner, the game's portrait masked to it, our painted icon on the rim's frame five levels
+-- over the container: PaintPortrait).
 local function DressPortrait()
 	local container = window.PortraitContainer
 	if not IsFrame(container) or parts[container] then return end
 	if container.IsProtected and container:IsProtected() then return end
-	local level = container:GetFrameLevel()
-	local under = CreateFrame("Frame", nil, window)
-	under:SetFrameLevel(math.max(0, level - 1))
-	under:SetAllPoints(container)
-	local disc = under:CreateTexture(nil, "BACKGROUND")
-	disc:SetTexture(T.Texture("dot"))
-	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
-	disc:SetPoint("CENTER", window, "TOPLEFT", MEDAL_X, MEDAL_Y)
-	disc:SetVertexColor(T.RGBA("window"))
-	local over = CreateFrame("Frame", nil, window)
-	over:SetFrameLevel(level + 5)
-	over:SetAllPoints(container)
-	over:EnableMouse(false)
-	local ring = over:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture(T.Texture("ring"))
-	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
-	ring:SetPoint("CENTER", disc, "CENTER")
-	ring:SetVertexColor(T.RGBA("rim"))
-	local icon = over:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
-	icon:SetPoint("CENTER", disc, "CENTER")
-	icon:SetTexCoord(0, 1, 0, 1)
-	icon:Hide()
-	parts[container] = {under = under, icon = icon}
-	container:SetScale(PORTRAIT_SCALE)
-	container:ClearAllPoints()
-	container:SetPoint("TOPLEFT", window, "TOPLEFT",
-		MEDAL_X / PORTRAIT_SCALE - PORTRAIT_CX, MEDAL_Y / PORTRAIT_SCALE - PORTRAIT_CY)
+	Kit.Medallion(window, 5)
 end
 
 local function DressWindow()
