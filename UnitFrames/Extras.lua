@@ -44,11 +44,18 @@
 	container, following the game's re-anchoring (PlayerFrame_AttachCastBar /
 	_AdjustAttachments). Engine methods (SetPointBase) are used where Edit Mode overrides them.
 
-	Range fading (target and focus): group members answer UnitInRange; anyone else is measured
-	with the player's own spells, a harmful one for enemies and a helpful one for friends (any
-	spell in range counts). Secret answers go to SetAlphaFromBoolean. Checked five times a
-	second (no event tells range). FlareUI's spell lists and approach.
+	Range fading (target and focus only, the option "Fade target and focus when out of range"):
+	group members answer UnitInRange; anyone else is measured with the player's own spells, a
+	harmful one for what it can attack and a helpful one for what it can assist (any spell in
+	range counts); a unit that is neither (a creature that can't be attacked) is not measured
+	and stays bright. Secret answers go to SetAlphaFromBoolean; the lists are longest reach
+	first, so the secret answer followed is the farthest-reaching spell's. Checked five times a
+	second while shown (no event tells range), again whenever the frame shows (Core.lua), and a
+	hidden frame goes back to full alpha, so no frame shows the fade of a unit it no longer
+	shows. FlareUI's spell lists and approach.
 --]]
+
+-- luacheck: read globals UnitCanAssist
 
 local _, F = ...
 local T = F.Theme
@@ -420,21 +427,51 @@ local function BookByName()
 	return best
 end
 
+-- a spell's reach in yards (0 when it can't be read)
+local function MaxRange(id)
+	local info = C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
+	local range = type(info) == "table" and Readable(info.maxRange)
+	return type(range) == "number" and range or 0
+end
+
+-- each list longest reach first: a secret answer can't be combined with the others, so the one
+-- the frame follows is the farthest-reaching spell's (faded only when even that one is out)
 local function Known(kind)
 	if not known then
 		known = {harm = {}, help = {}, melee = {}}
 		local lists = RANGE_SPELLS[PlayerClass() or ""] or {}
 		local book = BookByName()
 		for key, list in pairs(known) do
+			local reach = {}
 			for _, id in ipairs(lists[key] or {}) do
 				local name = C_Spell.GetSpellName(id)
 				local found = name and book[name]
 				if not found and IsKnown(id) then found = id end
-				if found then list[#list + 1] = found end
+				if found and not reach[found] then
+					list[#list + 1] = found
+					reach[found] = MaxRange(found)
+				end
 			end
+			table.sort(list, function(a, b) return reach[a] > reach[b] end)
 		end
 	end
 	return known[kind]
+end
+
+-- The spells that can measure the unit: harmful ones on what the player can attack (a cat or
+-- bear: its melee ones), helpful ones on what it can assist; none on a unit that is neither
+-- (a creature that can't be attacked and isn't friendly: helpful spells can't tell on it)
+local function RangeSpells(unit)
+	local canAttack = UnitCanAttack("player", unit)
+	if not canaccess(canAttack) then return end
+	if canAttack then
+		-- a cat or bear fights in melee: its casting spells would keep it bright at 30 yards
+		if MELEE_FORMS[GetShapeshiftFormID and GetShapeshiftFormID() or 0] and #Known("melee") > 0 then
+			return Known("melee")
+		end
+		return Known("harm")
+	end
+	if Yes(UnitCanAssist("player", unit)) then return Known("help") end
 end
 
 function UF.UpdateRange(f)
@@ -453,13 +490,8 @@ function UF.UpdateRange(f)
 		f:SetAlpha(1)
 		return
 	end
-	local canAttack = UnitCanAttack("player", unit)
-	if not canaccess(canAttack) then f:SetAlpha(1) return end
-	local list = Known(canAttack and "harm" or "help")
-	-- a cat or bear fights in melee: its casting spells would keep it bright at 30 yards
-	if canAttack and MELEE_FORMS[GetShapeshiftFormID and GetShapeshiftFormID() or 0] and #Known("melee") > 0 then
-		list = Known("melee")
-	end
+	local list = RangeSpells(unit)
+	if not list then f:SetAlpha(1) return end
 	local out, secret, hasSecret = false, nil, false
 	for _, id in ipairs(list) do
 		local answer = C_Spell.IsSpellInRange(id, unit)

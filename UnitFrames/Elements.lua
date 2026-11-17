@@ -9,6 +9,22 @@
 	the elite / rare / boss art around the ring, and for the player the resting zzz and the
 	combat swords over the level.
 
+	Reaction colour (UF.ReactionColor, also used by Blizzard/Nameplates.lua): red only for a unit
+	the game calls hostile; unfriendly or neutral (it can be attacked but does not attack on
+	sight) yellow; friendly green. The game's own reading decides (UnitSelectionType, what its
+	target frame and nameplates paint with UnitSelectionColor) together with UnitReaction:
+	yellow when either says unfriendly / neutral. UnitReaction alone (reaction <= 3 red) made
+	every "unfriendly" creature red, though it does not attack on sight.
+
+	The portrait is a picture SetPortraitTexture takes of the unit's model at that moment, so it
+	is taken again only when the game says it changed, as the game's own frames do
+	(UnitFramePortrait_Update): a new unit behind the token, UNIT_PORTRAIT_UPDATE and
+	PORTRAITS_UPDATED. Other updates (flags, faction) only tint it. Taking it also on
+	UNIT_MODEL_CHANGED (sent as the model changes, before the game says the new picture is
+	ready) and on every flag or faction change gave the same creature other crops and poses; a
+	token with no unit behind it leaves the picture as it is (it used to draw the player's
+	portrait there).
+
 	The ring glows (its own art, grey and tinted): steady in the threat colour while the player
 	has threat on the unit (on the player frame: on anything; brighter while tanking than with
 	high threat only), otherwise pulsing softly, red in combat and gold while resting on the
@@ -24,6 +40,8 @@
 	AbbreviateNumbers and UnitHealthPercent take them); every value tested in Lua goes through
 	UF.Yes / UF.Readable first (FlareUI's approach).
 --]]
+
+-- luacheck: read globals UnitSelectionType
 
 local _, F = ...
 local T = F.Theme
@@ -87,6 +105,31 @@ local function SecretClassRGB(class)
 	return C_ClassColor.GetClassColor(class):GetRGB()
 end
 
+-- UnitSelectionType (the game's selection colour, as on its target frame and nameplates): 0
+-- hostile, 1 unfriendly, 2 neutral, 3 friendly; the others (players, dead, ...) are not read
+local SELECTION = {[0] = HOSTILE, [1] = NEUTRAL, [2] = NEUTRAL, [3] = FRIENDLY}
+
+-- A creature's colour in the reaction palette (see the header), or nil when nothing can be read.
+-- UnitReaction: 1-2 hostile, 3 unfriendly and 4 neutral (yellow: it can be attacked but does not
+-- attack on sight), 5+ friendly. Secret or missing values fall back to the game's yes / no
+-- answers (UnitIsFriend, UnitIsEnemy, UnitCanAttack).
+function UF.ReactionColor(unit)
+	local selection = UnitSelectionType and Readable(UnitSelectionType(unit))
+	selection = type(selection) == "number" and SELECTION[selection] or nil
+	local reaction = Readable(UnitReaction(unit, "player"))
+	if type(reaction) == "number" then
+		reaction = reaction <= 2 and HOSTILE or reaction <= 4 and NEUTRAL or FRIENDLY
+	else
+		reaction = nil
+	end
+	if selection == FRIENDLY or reaction == FRIENDLY then return FRIENDLY end
+	if selection == NEUTRAL or reaction == NEUTRAL then return NEUTRAL end
+	if selection or reaction then return HOSTILE end
+	if Yes(UnitIsFriend("player", unit)) then return FRIENDLY end
+	if Yes(UnitIsEnemy("player", unit)) then return HOSTILE end
+	if Yes(UnitCanAttack("player", unit)) then return NEUTRAL end
+end
+
 local function HealthColor(unit)
 	if not Yes(UnitIsConnected(unit)) then return GREY[1], GREY[2], GREY[3] end
 	if Yes(UnitIsPlayer(unit)) then
@@ -103,11 +146,7 @@ local function HealthColor(unit)
 		return T.RGBA("success")
 	end
 	if Yes(UnitIsTapDenied(unit)) then return GREY[1], GREY[2], GREY[3] end
-	local reaction = Readable(UnitReaction(unit, "player"))
-	local c = FRIENDLY
-	if reaction then
-		c = reaction <= 3 and HOSTILE or reaction == 4 and NEUTRAL or FRIENDLY
-	end
+	local c = UF.ReactionColor(unit) or FRIENDLY
 	return c[1], c[2], c[3]
 end
 
@@ -258,10 +297,13 @@ function UF.UpdatePowerCost(f)
 	cost.clip:Show()
 end
 
-function UF.UpdatePortrait(f)
-	local unit = UF.Exists(f.fuiUnit) and f.fuiUnit or "player"
+-- redraw: take the picture again (a new unit, UNIT_PORTRAIT_UPDATE, PORTRAITS_UPDATED); without
+-- it only the tint follows (see the header). Never another unit's picture: no unit, no change.
+function UF.UpdatePortrait(f, redraw)
+	local unit = f.fuiUnit
+	if f.sample or not UF.Exists(unit) then return end
 	local tex = f.Portrait.Tex
-	SetPortraitTexture(tex, unit, true)
+	if redraw then SetPortraitTexture(tex, unit, true) end
 	-- tapped by someone else: grey, as on the game's target frame
 	local tapped = unit ~= "player" and not Yes(UnitPlayerControlled(unit)) and Yes(UnitIsTapDenied(unit))
 	tex:SetVertexColor(tapped and 0.5 or 1, tapped and 0.5 or 1, tapped and 0.5 or 1)

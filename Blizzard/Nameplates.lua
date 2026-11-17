@@ -101,7 +101,7 @@ local LEVEL_WIDTH = 22 -- the level box when the game's frame gives no width
 
 -- the unit frames' colours (Theme/Tokens.lua)
 local HOSTILE, NEUTRAL = T.reaction.hostile, T.reaction.neutral
-local FRIENDLY, GREY = T.reaction.friendly, T.reaction.grey
+local GREY = T.reaction.grey
 
 -- the cast bar: the look of Blizzard/CastBars.lua (F.CastBarLook); the interrupt shield kept
 local CAST_ART = {"Background", "Border"}
@@ -219,20 +219,20 @@ local function OnThreatList(unit)
 	return Readable(UnitThreatSituation("player", unit)) ~= nil
 end
 
--- an NPC's colour in our palette, or nil to keep the game's (players, dead, unreadable)
+-- an NPC's colour in our palette, or nil to keep the game's (players, dead, unreadable). The
+-- reaction is read as the unit frames read it (UnitFrames/Elements.lua UF.ReactionColor: the
+-- game's selection type with UnitReaction; an unfriendly or neutral creature is yellow, red
+-- only for a hostile one; UnitReaction alone made every "unfriendly" creature red).
 local function ReactionColor(unit)
 	if Bool(UnitIsPlayer(unit)) or Bool(UnitIsDead(unit)) then return end
 	local treatAsPlayer = _G.UnitTreatAsPlayerForDisplay
 	if treatAsPlayer and Bool(treatAsPlayer(unit)) then return end
 	if Bool(UnitIsTapDenied(unit)) then return GREY end
-	local reaction = Readable(UnitReaction(unit, "player"))
-	if type(reaction) ~= "number" then return end
-	if reaction <= 3 then return HOSTILE end
-	if reaction == 4 then
-		-- the game's considerSelectionInCombatAsHostile: a neutral one fighting you is hostile
-		return OnThreatList(unit) and HOSTILE or NEUTRAL
-	end
-	return FRIENDLY
+	local UF = F.UnitFrames
+	local c = UF and UF.ReactionColor and UF.ReactionColor(unit)
+	-- the game's considerSelectionInCombatAsHostile: a neutral one fighting you is hostile
+	if c == NEUTRAL and OnThreatList(unit) then return HOSTILE end
+	return c
 end
 
 -- the rim's threat colour (r, g, b), or nothing when there is no threat to show

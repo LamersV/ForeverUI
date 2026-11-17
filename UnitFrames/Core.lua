@@ -400,7 +400,7 @@ function UF.UpdateAll(f)
 	UF.UpdateLevel(f)
 	UF.UpdateHealth(f)
 	UF.UpdatePower(f)
-	UF.UpdatePortrait(f)
+	UF.UpdatePortrait(f, true)
 	UF.UpdateIndicators(f)
 	UF.UpdateCast(f)
 	UF.UpdateCombo(f)
@@ -493,13 +493,13 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 		UF.UpdatePower(f)
 		UF.UpdateLevel(f)
 		UF.UpdateIndicators(f)
-		UF.UpdatePortrait(f)
+		UF.UpdatePortrait(f) -- (the tint: tapped)
 		UF.UpdateCombo(f)
 		UF.UpdateAuraSide(f) -- a unit turning hostile or friendly
 	elseif event == "RAID_TARGET_UPDATE" then
 		UF.UpdateRaidIcon(f)
-	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then
-		UF.UpdatePortrait(f)
+	elseif event == "UNIT_PORTRAIT_UPDATE" then
+		UF.UpdatePortrait(f, true)
 	elseif event == "COMBO_TARGET_CHANGED" then
 		UF.UpdateCombo(f) -- points moved to a new target keep their count: no power event
 	else
@@ -514,7 +514,7 @@ end
 local UNIT_EVENTS = {
 	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER",
 	"UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CONNECTION", "UNIT_FLAGS",
-	"UNIT_CLASSIFICATION_CHANGED", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED",
+	"UNIT_CLASSIFICATION_CHANGED", "UNIT_PORTRAIT_UPDATE",
 }
 local CAST_EVENTS = {
 	"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
@@ -595,7 +595,7 @@ local function Poll(f, elapsed)
 		f.polledAt = now
 		UF.UpdateName(f)
 		UF.UpdateLevel(f)
-		UF.UpdatePortrait(f)
+		UF.UpdatePortrait(f, true)
 		UF.UpdateIndicators(f)
 	end
 end
@@ -628,6 +628,16 @@ local function CreateUnitFrame(unit)
 	f:SetScript("OnEnter", OnEnter)
 	f:SetScript("OnLeave", OnLeave)
 	if info.poll then f:SetScript("OnUpdate", Poll) end
+	-- shown by its state driver with no event of ours (a focus coming back into view): read
+	-- again at once; hidden: back to full alpha, so it never comes back with the range fade of
+	-- a unit it no longer shows (Extras.lua)
+	f:HookScript("OnShow", function(self)
+		if not UF.started then return end
+		UF.UpdateAll(self)
+		UF.UpdateAuraSide(self)
+		UF.RefreshAuras(self)
+	end)
+	f:HookScript("OnHide", function(self) self:SetAlpha(1) end)
 
 	UF.Build(f) -- Layout.lua: ring, portrait, plate, bars, texts, icons
 	if info.cast then UF.CreateCastBar(f) end
@@ -769,7 +779,7 @@ local function Start()
 	UF.started = true
 	F.Call(UF.UpdateAllFrames)
 	F:RegisterEvent("PORTRAITS_UPDATED", function()
-		for _, f in pairs(UF.frames) do UF.UpdatePortrait(f) end
+		for _, f in pairs(UF.frames) do UF.UpdatePortrait(f, true) end
 	end)
 	if EventRegistry and EventRegistry.RegisterCallback then
 		EventRegistry:RegisterCallback("EditMode.Enter", function() SetPreview(true) end, UF)
