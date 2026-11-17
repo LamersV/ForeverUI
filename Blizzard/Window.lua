@@ -90,16 +90,15 @@ local TITLE_BUTTON, TITLE_ICON = 22, 14 -- Widgets/Window.lua's close button
 local CHECK_SIZE = T.size.check
 local THUMB_WIDTH = 4
 local CHEVRON = 10 -- a dropdown's chevron
--- the portrait as a medallion: a rounded square of MEDALLION px, its top left corner MEDAL_X /
--- MEDAL_Y from the window's (as far in from the top as from the left: over the old round
--- medallion's place, centred 27, -25). Our plate, rim and mask (Media/Window/medal_*.tga,
--- tools/make_medallion.py: 128 px for the whole square, mipmapped) cover all of it: the rim
--- about 3 px wide (its opening 38 px), the mask 2 px in (its edge under the rim). Our painted
--- icon MEDAL_ICON px in the middle (2 px of air inside the rim's opening). The game's
+-- the portrait as a medallion: a rounded square of MEDALLION px in the window's top left corner
+-- (MEDAL_X / MEDAL_Y: its edges on the window's, so the two rims are one), drawn like a window:
+-- our sliced fill and the window's own rim (same width, corners and colour). The game's
+-- portrait gets our mask (Media/Window/medal_mask.tga, tools/make_medallion.py: 2 px in, its
+-- corners inside the rim's). Our painted icon MEDAL_ICON px in the middle. The game's
 -- portrait PORTRAIT px at PORTRAIT_X / PORTRAIT_Y from the medallion's top left: 1 px past
 -- the mask's sides and its top on the mask's, 2 px past its bottom (the game's own mask also
 -- left more of the picture's bottom out). Even sizes and whole offsets: on the pixel grid.
-local MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON = 4, -4, 44, 36
+local MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON = 0, 0, 44, 36
 local PORTRAIT, PORTRAIT_X, PORTRAIT_Y = 42, 1, -2
 local MEDAL_MEDIA = F.media .. "Media\\Window\\"
 Kit.MEDAL_X, Kit.MEDAL_Y, Kit.MEDALLION, Kit.MEDAL_ICON = MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON
@@ -308,17 +307,15 @@ function Kit.TitleButton(button, right, glyph)
 end
 
 -- Our medallion's art, a rounded square of MEDALLION px whose top left corner is x, y from
--- anchor's (default MEDAL_X / MEDAL_Y: the window's corner): the dark plate on under
--- (BACKGROUND), the gold rim on over (OVERLAY, colours baked in) and our painted icon on over,
+-- anchor's (default MEDAL_X / MEDAL_Y: the window's corner): our sliced fill on under
+-- (BACKGROUND), the window's rim on over (OVERLAY, the window's rim colour) and our painted icon on over,
 -- under the rim (ARTWORK, hidden: Kit.MedallionIcon shows it). Returns plate, rim, icon. For a
 -- window that dresses its own medallion (the group finder's eye, the legacy window's shield).
 function Kit.MedallionArt(under, over, anchor, x, y)
-	local plate = under:CreateTexture(nil, "BACKGROUND")
-	plate:SetTexture(MEDAL_MEDIA .. "medal_plate", nil, nil, "TRILINEAR")
+	local plate = Sliced(under, "fill", "BACKGROUND", 0, "control")
 	plate:SetSize(MEDALLION, MEDALLION)
 	plate:SetPoint("TOPLEFT", anchor, "TOPLEFT", x or MEDAL_X, y or MEDAL_Y)
-	local rim = over:CreateTexture(nil, "OVERLAY")
-	rim:SetTexture(MEDAL_MEDIA .. "medal_rim", nil, nil, "TRILINEAR")
+	local rim = Sliced(over, "rim", "OVERLAY", 0, "rim")
 	rim:SetAllPoints(plate)
 	local inset = (MEDALLION - MEDAL_ICON) / 2
 	local icon = over:CreateTexture(nil, "ARTWORK")

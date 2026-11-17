@@ -1,14 +1,8 @@
-"""Writes Media/Window/medal_*.tga: the windows' medallion (Blizzard/Window.lua, Kit.Medallion).
-
-A rounded square in the window's top left corner, three textures of the same 128 x 128 square
-(the game shows them at Kit.MEDALLION, 44 px: about 2.9 texels a pixel, mipmapped):
-
-    medal_rim     our soft gold rim (#C7A157), a darker inner edge and a soft highlight at its
-                  top left (the light of every rim), its colours baked in (no vertex colour)
-    medal_plate   the dark plate behind the icon (the window's gradient, #1A1A1D at the top to
-                  #0E0F11 at the bottom), a little shade under the rim
-    medal_mask    white rounded square on alpha: the mask of the game's portrait, its edge under
-                  the rim
+"""Writes Media/Window/medal_mask.tga: the mask of the game's portrait in the windows' medallion
+(Blizzard/Window.lua, Kit.Medallion), a white rounded square on alpha of 128 x 128 (the game
+shows it at Kit.MEDALLION, 44 px), its edge 2 px in, under the rim. The medallion's plate and rim
+are the windows' own sliced fill and rim (the same width and corners as the window's border);
+rim_color / plate_color are kept for a baked medallion, not written any more.
 
 Shapes are drawn from signed distances with 4 x 4 supersampling; the colour of a see-through
 pixel is its shape's (no dark fringe when the game filters). Plain Python, no Pillow needed.
@@ -127,18 +121,9 @@ def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = os.path.join(root, "Media", "Window")
 
-    def rim(x, y):
-        d = sd_round_rect(x, y, 0, RADIUS)
-        return -RIM <= d <= 0
-
-    def plate(x, y):
-        return sd_round_rect(x, y, PLATE_INSET, RADIUS - PLATE_INSET) <= 0
-
     def mask(x, y):
         return sd_round_rect(x, y, MASK_INSET, RADIUS - MASK_INSET) <= 0
 
-    write_tga(os.path.join(out, "medal_rim.tga"), render(rim, rim_color))
-    write_tga(os.path.join(out, "medal_plate.tga"), render(plate, plate_color))
     write_tga(os.path.join(out, "medal_mask.tga"), render(mask, lambda x, y: (255, 255, 255)))
 
 
