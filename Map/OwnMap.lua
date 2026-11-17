@@ -15,6 +15,8 @@
 	    showed: quests of the log, points of interest (capitals...), the waypoint, the
 	    character and the group
 	  * the areas of the quests in progress (QuestAreas.lua), with their tooltip
+	  * other addons' frames anchored on the game's canvas (the Dungeon Journal's markers),
+	    moved onto ours (see FindForeign)
 	Not drawn here: the game's own dungeon entrance and vignette pins,
 	and the fog of war of the maps that have it.
 --]]
@@ -481,6 +483,103 @@ local function OnMouseUp(_, button)
 	end
 end
 
+--[[ Other addons' frames on the game's canvas (the Dungeon Journal's markers...) ]]--
+
+-- An addon may put its own frames on the game's canvas and anchor them itself, a point on
+-- the canvas' top left at (width * x, -height * y) (the Dungeon Journal does, every 0.05 s:
+-- WorldMapFrame:SetPinPosition fails on a frame that is not a game pin). With the game's
+-- canvas hidden they would vanish. So each such frame (a child of that canvas that is not a
+-- pin of the game's pools, which have owningMap) is hooked once, and each time its owner
+-- anchors it there while ours is on, it is moved onto ours, in the same call (no frame drawn
+-- in between): the same spot on the game's map (on ours when the two maps differ, through the
+-- world position, else it stays unseen on the hidden canvas), at the size it has on the game's
+-- map, kept on screen as ours zooms. New frames are looked for when the canvas' number of
+-- children changes. Once ours is off, it is given back its scale and the game's canvas (its
+-- owner anchors it again). Its click, tooltip and look stay its owner's.
+local foreign = setmetatable({}, {__mode = "k"}) -- frame -> its own scale
+local hooked = setmetatable({}, {__mode = "k"})
+local adopting = false
+local childCount = 0
+
+local function OnOurMap(x, y)
+	local gameID = map:GetMapID()
+	if gameID == mapID then return x, y end
+	if not (type(gameID) == "number" and C_Map.GetWorldPosFromMapPos and C_Map.GetMapPosFromWorldPos
+		and CreateVector2D) then return end
+	local ok, continent, world = pcall(C_Map.GetWorldPosFromMapPos, gameID, CreateVector2D(x, y))
+	if not (ok and continent and world) then return end
+	local found, _, pos = pcall(C_Map.GetMapPosFromWorldPos, continent, world, mapID)
+	if not (found and pos) then return end
+	local px, py = pos:GetXY()
+	if issecret(px) or issecret(py) or px < 0 or px > 1 or py < 0 or py > 1 then return end
+	return px, py
+end
+
+local function Move(frame, point, scale, x, y)
+	local level = frame:GetFrameLevel()
+	frame:SetParent(canvas)
+	frame:SetFrameLevel(level) -- (its owner's: the Dungeon Journal's are over everything)
+	frame:SetScale(scale)
+	frame:ClearAllPoints()
+	frame:SetPoint(point, canvas, "TOPLEFT", x, y)
+end
+
+local function Adopt(frame, point, relative, relativePoint, x, y)
+	-- (a pin's shape: its center on a point of the map; the game's own layers, anchored by
+	-- their corners, and protected frames are never moved)
+	if adopting or not (active and mapID and canvas) or relative ~= gameCanvas or point ~= "CENTER"
+		or relativePoint ~= "TOPLEFT" then return end
+	if type(x) ~= "number" or type(y) ~= "number" or issecret(x) or issecret(y) then return end
+	if frame:IsProtected() then return end
+	-- MapUtils' pins (its quests, quest givers, dungeons, piers, markers: MapUtils:SetCanvasPinScale
+	-- marks each one with canvasMapID / rescaleFactor before placing it) stay on the game's
+	-- canvas: our map draws the same things itself (Data\ from MapUtils, the quest log's quests),
+	-- and with the game's canvas hidden MapUtils draws a pin for every quest, a second badge
+	-- beside ours
+	if frame.canvasMapID ~= nil or frame.rescaleFactor ~= nil then return end
+	local gw, gh = gameCanvas:GetSize()
+	if not (gw and gw > 0 and gh and gh > 0) then return end
+	local px, py = OnOurMap(x / gw, -y / gh)
+	if not px then return end
+	local own = foreign[frame]
+	if not own then
+		own = frame:GetScale()
+		foreign[frame] = own
+	end
+	local ours = canvas:GetEffectiveScale()
+	local scale = ours > 0 and own * gameCanvas:GetEffectiveScale() / ours or own
+	local w, h = Size()
+	adopting = true -- (our own SetPoint below comes back through the hook)
+	pcall(Move, frame, point, scale, w * px / scale, -h * py / scale) -- (offsets in its own units)
+	adopting = false
+end
+
+-- Hooks the frames not seen yet, and moves those already anchored on the game's canvas.
+local function FindForeign()
+	local count = gameCanvas:GetNumChildren()
+	if count == childCount then return end
+	childCount = count
+	for _, child in ipairs({gameCanvas:GetChildren()}) do
+		if not hooked[child] and child.owningMap == nil and not child:IsProtected() then
+			hooked[child] = true
+			hooksecurefunc(child, "SetPoint", function(frame, ...)
+				if active then F.Call(Adopt, frame, ...) end
+			end)
+			if child:GetNumPoints() == 1 then F.Call(Adopt, child, child:GetPoint(1)) end
+		end
+	end
+end
+
+local function ReleaseForeign()
+	for frame, own in pairs(foreign) do
+		if frame:GetParent() == canvas then frame:SetParent(gameCanvas) end
+		frame:SetScale(own)
+	end
+	wipe(foreign)
+	childCount = 0
+end
+
+
 local function OnUpdate(_, elapsed)
 	local moved = false
 	if zoom ~= target then
@@ -543,6 +642,7 @@ local function OnUpdate(_, elapsed)
 		hoverWait = HOVER_EVERY
 		UpdateHover()
 		OwnMap:UpdateUnits() -- (the character and the group move by themselves)
+		FindForeign()
 	end
 end
 
@@ -901,6 +1001,7 @@ local function Switch(on)
 	else
 		if view then view:Hide() end
 		drag = nil
+		F.Call(ReleaseForeign)
 		gameCanvas:Show()
 		ns.Pins:SetHost(gameCanvas)
 		ns.GamePins:Apply() -- the game's pins in our look again (left alone while ours was on)
