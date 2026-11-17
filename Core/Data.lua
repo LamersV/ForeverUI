@@ -17,7 +17,7 @@
 	nothing is copied over it, and the login says so.
 --]]
 
-local ADDON, F = ...
+local _, F = ...
 local L = F.L
 
 local type, pairs = type, pairs
@@ -102,9 +102,8 @@ local function Migrate(db, char)
 	end
 end
 
--- Runs before every part's own ADDON_LOADED (this file's handler is registered first).
-F:RegisterEvent("ADDON_LOADED", function(_, name)
-	if name ~= ADDON then return end
+-- Runs before every part's own load handler (F:OnLoad: this file's is registered first).
+F:OnLoad(function()
 	ForeverUIDB = type(ForeverUIDB) == "table" and ForeverUIDB or {}
 	ForeverUICharDB = type(ForeverUICharDB) == "table" and ForeverUICharDB or {}
 	local db, char = ForeverUIDB, ForeverUICharDB

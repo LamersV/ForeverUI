@@ -63,13 +63,16 @@ def main():
         text = read(cls + ".lua")
         text = replace_once(text, r"^local _, wt = \.\.\.\n", "local _, F = ...\n", cls)
         text = replace_once(text, r"wt\.forClass\(", "F.Training.ForClass(", cls)
+        # another class's file stops at once: its tables would only be garbage (ForClass gives nil)
+        text = replace_once(text, r'(local class = F\.Training\.ForClass\("[A-Z]+"\)\n)',
+                            r"\1if not class then return end -- (another class: nothing of this file is built)\n", cls)
         if "wt." in text:
             raise SystemExit(f"{cls}: another reference to What's Training's namespace")
         write(cls + ".lua", HEADER.format(what=cls.lower() + " spells by level", file=cls + ".lua", version=stamp) + text)
 
     text = read("QuestSpells.lua")
     text = replace_once(text, r"^local _, wt = \.\.\.\n", "local _, F = ...\n", "QuestSpells")
-    text = replace_once(text, r"^wt\.QuestSpells = QuestSpells", "F.Training.QuestSpells = QuestSpells", "QuestSpells")
+    text = replace_once(text, r"^wt\.QuestSpells = QuestSpells", "F.Training.SetQuestSpells(QuestSpells)", "QuestSpells")
     write("QuestSpells.lua", HEADER.format(what="spells learned by quest", file="QuestSpells.lua", version=stamp) + text)
 
     text = read("TrainerFactions.lua")

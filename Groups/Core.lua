@@ -12,7 +12,7 @@
 	every filter and sort fails open instead of erroring.
 --]]
 
-local ADDON, F = ...
+local _, F = ...
 local ns = F:NewDomain("Groups", {defer = "timer"})
 
 ns.name = "ForeverGroups"
@@ -56,8 +56,7 @@ ns.defaults = {
 }
 
 -- After the core opened the saved data (Core/Data.lua registers its handler first).
-ns:RegisterEvent("ADDON_LOADED", function(_, name)
-	if name ~= ADDON then return end
+ns:OnLoad(function()
 	local db, char = F:DomainData("groups")
 	F.MergeDefaults(db, ns.defaults.account)
 	F.MergeDefaults(char, ns.defaults.char)

@@ -5,7 +5,7 @@
 	are the core's (Core/Core.lua); this domain reads them through F.
 --]]
 
-local ADDON, F = ...
+local _, F = ...
 local ns = F:NewDomain("Hub", {defer = "frame"})
 
 local type = type
@@ -153,9 +153,7 @@ local function SafeCall(module, method)
 end
 
 -- After the core opened the saved data (Core/Data.lua registers its handler first).
-ns:RegisterEvent("ADDON_LOADED", function(_, name)
-	if name ~= ADDON then return end
-
+ns:OnLoad(function()
 	ns.db = F.MergeDefaults((F:DomainData("hub")), ns.defaults)
 	ns.playerName = F.me.name or ns.playerName
 	ns.playerKey = F:CharKey() -- this character's key, nil while unknown (see ns.playerName)

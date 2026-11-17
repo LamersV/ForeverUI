@@ -537,16 +537,37 @@ local function Needed(unit)
 	return entry[1], entry[2]
 end
 
+local function Tapped(unit)
+	return Ask(UnitIsTapDenied, unit) == true
+end
+
+-- someone else tagged a creature: its light dims. UNIT_FLAGS fires for every unit around (in a
+-- raid, all the time), so it is listened to only while some creature is lit.
+local flagsOn = false
+local function OnFlags(_, unit)
+	local beacon = lit[unit]
+	if beacon then
+		SetBeaconAlpha(beacon, Tapped(unit) and TAPPED or 1)
+	end
+end
+local function ListenFlags()
+	local want = next(lit) ~= nil
+	if want == flagsOn then return end
+	flagsOn = want
+	if want then
+		ns:RegisterEvent("UNIT_FLAGS", OnFlags)
+	else
+		ns:UnregisterEvent("UNIT_FLAGS", OnFlags)
+	end
+end
+
 local function Unlight(unit)
 	local beacon = lit[unit]
 	if beacon then
 		lit[unit] = nil
 		Release(beacon)
+		ListenFlags()
 	end
-end
-
-local function Tapped(unit)
-	return Ask(UnitIsTapDenied, unit) == true
 end
 
 local function Update(unit)
@@ -571,6 +592,7 @@ local function Update(unit)
 			Attach(beacon, plate)
 		end
 		lit[unit] = beacon
+		ListenFlags()
 	end
 	SetBeaconAlpha(beacon, Tapped(unit) and TAPPED or 1)
 	if icon then
@@ -693,13 +715,6 @@ function QuestGlow:OnLogin()
 	ns:RegisterEvent("NAME_PLATE_UNIT_REMOVED", function(_, unit)
 		shown[unit] = nil
 		Unlight(unit)
-	end)
-	-- someone else tagged a creature: its light dims
-	ns:RegisterEvent("UNIT_FLAGS", function(_, unit)
-		local beacon = lit[unit]
-		if beacon then
-			SetBeaconAlpha(beacon, Tapped(unit) and TAPPED or 1)
-		end
 	end)
 	-- an objective done: what it needed stops glowing; one taken: what it needs starts
 	for _, event in ipairs({"QUEST_LOG_UPDATE", "QUEST_REMOVED", "GROUP_ROSTER_UPDATE"}) do

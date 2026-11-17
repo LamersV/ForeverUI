@@ -6,7 +6,7 @@
 	core's (Core/Core.lua), kept apart for this domain.
 --]]
 
-local ADDON, F = ...
+local _, F = ...
 local ns = F:NewDomain("Map", {defer = "timer"})
 
 
@@ -143,8 +143,7 @@ local function Migrate(db)
 end
 
 -- After the core opened the saved data (Core/Data.lua registers its handler first).
-ns:RegisterEvent("ADDON_LOADED", function(_, name)
-	if name ~= ADDON then return end
+ns:OnLoad(function()
 	local db, char = F:DomainData("map")
 	Migrate(db)
 	F.MergeDefaults(db, ns.defaults)

@@ -389,7 +389,7 @@ local RANGE_SPELLS = {
 	WARLOCK = {harm = {686, 348, 172}, help = {5697}}, -- Shadow Bolt, Immolate, Corruption; Unending Breath
 	DRUID = {harm = {5176, 8921}, help = {5185, 774, 1126}, melee = {1082, 6807}}, -- (melee: Claw, Maul)
 }
-local RANGE_UNITS = {"target", "focus"} -- checked five times a second
+local RANGE_UNITS = {"target", "focus"} -- checked five times a second while one exists
 local MELEE_FORMS = {[1] = true, [5] = true, [8] = true} -- Cat, Bear, Dire Bear
 local known -- kind -> {spellID}, rebuilt when the spellbook changes
 
@@ -594,12 +594,27 @@ function UF.StartExtras()
 		casts:SetScript("OnEvent", OnPlayerCast)
 	end
 	if UF.frames.target or UF.frames.focus then
-		C_Timer.NewTicker(0.2, function()
+		local ticker
+		local function Tick()
 			for _, unit in ipairs(RANGE_UNITS) do
 				local f = UF.frames[unit]
 				if f and f:IsShown() then UF.UpdateRange(f) end
 			end
-		end)
+		end
+		-- the range is checked only while there is a target or a focus (it used to tick the
+		-- whole session, with nothing to check most of the time out of a fight)
+		local function Watch()
+			local any = UnitExists("target") or UnitExists("focus")
+			if any and not ticker then
+				ticker = C_Timer.NewTicker(0.2, Tick)
+			elseif not any and ticker then
+				ticker:Cancel()
+				ticker = nil
+			end
+		end
+		F:RegisterEvent("PLAYER_TARGET_CHANGED", Watch)
+		F:RegisterEvent("PLAYER_FOCUS_CHANGED", Watch)
+		Watch()
 		F:RegisterEvent("SPELLS_CHANGED", function() known = nil end)
 	end
 end

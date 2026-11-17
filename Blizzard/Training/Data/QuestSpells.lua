@@ -240,4 +240,4 @@ local QuestSpells = {
     },
 }
 
-F.Training.QuestSpells = QuestSpells
+F.Training.SetQuestSpells(QuestSpells)

@@ -49,7 +49,7 @@
 	never stored or used as a key (it is treated as "not known yet").
 --]]
 
-local ADDON, F = ...
+local _, F = ...
 
 local type, select, pairs, tonumber = type, select, pairs, tonumber
 
@@ -198,8 +198,7 @@ end
 Refresh()
 
 -- after Core/Data.lua opened the saved data (its handler was registered first)
-F:RegisterEvent("ADDON_LOADED", function(_, name)
-	if name ~= ADDON then return end
+F:OnLoad(function()
 	Refresh()
 	Record()
 end)

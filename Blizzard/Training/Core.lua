@@ -7,7 +7,8 @@
 	races}...} and overriddenGroups (ranks that replace the one before in the spellbook: warrior,
 	rogue, druid, paladin); QuestSpells[class][id] = {{races, level, area(s), quests}...} (spells a
 	quest teaches, by race); Factions (the reputations whose trainers give a discount, by class and
-	side). Only the player's class is kept (ForClass hands the others a table that is dropped).
+	side). Only the player's class is built: ForClass gives the other classes' files nil and they
+	stop at once; SetQuestSpells keeps only the player's class.
 
 	Each spell's status, as What's Training sorts them:
 	  known      in the spellbook (or a later rank of an overridden group is)
@@ -31,11 +32,16 @@ F.Training = Training
 local classes = {} -- class token -> its data table (only the player's is kept)
 local playerClass = select(2, UnitClass("player"))
 
--- The data file's table for token (the player's class; a throwaway one for the others).
+-- The data file's table for token: the player's class only (nil for the others).
 function Training.ForClass(token)
-	if token ~= playerClass then return {} end
+	if token ~= playerClass then return nil end
 	classes[token] = classes[token] or {}
 	return classes[token]
+end
+
+-- Data/QuestSpells.lua: keeps the player's class (the others' tables go with the garbage).
+function Training.SetQuestSpells(all)
+	Training.QuestSpells = {[playerClass] = type(all) == "table" and all[playerClass] or nil}
 end
 
 Training.STATUS = {"available", "missing", "next", "talent", "future", "known"}

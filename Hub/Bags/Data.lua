@@ -672,11 +672,8 @@ function Data:OnLogin()
 	local function Cooldowns() Fire("COOLDOWNS") end
 	ns:RegisterEvent("BAG_UPDATE_COOLDOWN", function() ns:Defer("bag-cooldowns", Cooldowns) end)
 	ns:RegisterEvent("QUEST_ACCEPTED", function() Fire("QUESTS") end)
-	ns:RegisterEvent("UNIT_QUEST_LOG_CHANGED", function(_, unit)
-		if unit == "player" then
-			Fire("QUESTS")
-		end
-	end)
+	-- (filtered by the game: the party's quest logs do not wake us)
+	ns:RegisterUnitEvent("UNIT_QUEST_LOG_CHANGED", function() Fire("QUESTS") end, "player")
 	-- fires for items any addon asked about: the windows only redraw the slots of that item
 	ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
 		if success and itemID then

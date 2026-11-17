@@ -223,6 +223,43 @@ function F:RegisterEventOnce(event, func)
 	F:RegisterEvent(event, once)
 end
 
+-- func(event, ...) for event fired for unit1 (or unit2) only: the game filters, so an event
+-- that fires for every unit around (UNIT_*) does not wake the addon for the others. One frame
+-- per registration. Returns false when this client has no such event.
+function F:RegisterUnitEvent(event, func, unit1, unit2)
+	local frame = CreateFrame("Frame")
+	-- (unit2 only when given: some of the game's functions take a nil for a wrong argument)
+	local ok
+	if unit2 then
+		ok = pcall(frame.RegisterUnitEvent, frame, event, unit1, unit2)
+	else
+		ok = pcall(frame.RegisterUnitEvent, frame, event, unit1)
+	end
+	if not ok then return false end
+	local key = event .. " @" .. Origin()
+	frame:SetScript("OnEvent", function(_, ...)
+		if profile then
+			Measured(key, func, ...)
+		else
+			Call(func, ...)
+		end
+	end)
+	return true
+end
+
+-- func() once, when the game loads this addon's saved data (our ADDON_LOADED); the handler then
+-- goes away instead of looking at every addon that loads later in the session. Run in the order
+-- registered (Core/Data.lua's first).
+function F:OnLoad(func)
+	local function loaded(_, name)
+		if name ~= ADDON then return end
+		F:UnregisterEvent("ADDON_LOADED", loaded)
+		func()
+	end
+	origins[loaded] = Origin()
+	F:RegisterEvent("ADDON_LOADED", loaded)
+end
+
 
 --[[ Combat queue ]]--
 
