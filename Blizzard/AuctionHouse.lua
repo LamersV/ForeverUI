@@ -73,7 +73,7 @@
 	are hooksecurefunc only: AuctionHouseFilterButton_SetUp, the frame's SetDisplayMode, the
 	Auctions frame's SetTab, each item list's RefreshScrollFrame, each scroll box's Update (Kit),
 	the shown state of the rows' highlights. Geometry: only the side tabs' (plain buttons, Kit.
-	SideTabs) and the sort arrows' size. The first pass waits for the end of combat.
+	SideTabs), the sort arrows' size and the bid frames' coins and button (MakeRoomForCoins). The first pass waits for the end of combat.
 --]]
 
 local _, F = ...
@@ -194,10 +194,32 @@ local function DressItemDisplay(display)
 	Kit.Font(display.Name, "Heading", nil, true)
 end
 
+-- The bid frame (AuctionHouseBidFrameTemplate): BidAmount (MoneyInputFrameTemplate, 176 wide)
+-- at its LEFT, BidButton at BidAmount's RIGHT. The template's three coin boxes take 186 (70 +
+-- 10 + 48 + 10 + 48): the copper box ran 10 under the button (the game's thin art hid it, our
+-- box did not). The coins moved BID_SHIFT left and the button BID_SHIFT right of BidAmount's
+-- edge, so the button stays where it was and the copper box ends 6 before it. Anchors only,
+-- set once out of combat (plain frames the game anchors in its XML and never again).
+local BID_SHIFT = 16
+local roomMade = setmetatable({}, {__mode = "k"}) -- (once per frame: a second shift would add up)
+
+local function MakeRoomForCoins(frame)
+	local amount, button = frame.BidAmount, frame.BidButton
+	if roomMade[frame] or InCombatLockdown() or not (IsFrame(amount) and IsFrame(button))
+		or amount:IsProtected() or button:IsProtected() then return end
+	roomMade[frame] = true
+	local point, relative, relativePoint, x, y = amount:GetPoint(1)
+	if not point then return end
+	amount:SetPoint(point, relative, relativePoint, (x or 0) - BID_SHIFT, y or 0)
+	button:ClearAllPoints()
+	button:SetPoint("LEFT", amount, "RIGHT", BID_SHIFT, 0)
+end
+
 local function DressBidFrame(frame)
 	if not IsFrame(frame) then return end
 	DressMoneyInput(frame.BidAmount)
 	Kit.PanelButton(frame.BidButton)
+	F.Call(MakeRoomForCoins, frame)
 end
 
 local function DressBuyoutFrame(frame)
