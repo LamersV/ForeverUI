@@ -22,8 +22,12 @@
 		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
-		Kit.Medallion(frame)            a portrait frame's portrait as our round medallion in its corner;
-		                                Kit.PaintMedallion(frame, name): our painted icon in it, or the portrait
+		Kit.Medallion(frame)            a portrait frame's portrait as our medallion (a gold-rimmed rounded
+		                                square) in its corner; Kit.PaintMedallion(frame, name): our painted
+		                                icon in it, or the portrait
+		Kit.MedallionArt(under, over, anchor, x, y)   the medallion's plate, rim and (hidden) icon, for a
+		                                window that dresses its own; Kit.MedallionMask(owner, picture, plate)
+		                                our rounded-square mask on a picture in it
 		Kit.SideTabs(window, prefix, icons)   the window's bottom tabs (prefix .. 1..n, or a list) as a
 		                                column of side bookmarks with our icons; returns paint(selectedID)
 		Kit.FadeInset(inset)            an InsetFrameTemplate's art out of sight
@@ -84,13 +88,19 @@ local TITLE_BUTTON, TITLE_ICON = 22, 14 -- Widgets/Window.lua's close button
 local CHECK_SIZE = T.size.check
 local THUMB_WIDTH = 4
 local CHEVRON = 10 -- a dropdown's chevron
--- the portrait as a medallion: our disc and ring of MEDALLION px centred MEDAL_X / MEDAL_Y from
--- the window's top left corner (as the group finder's eye), the picture PORTRAIT px (its
--- circle mask is 4 px narrower and sits MASK_SHIFT px above its centre: TOPLEFT 2, 0 /
--- BOTTOMRIGHT -2, 4); dot.tga's disc is 26 of its 32 px, ring.tga's ring 25 (its opening 22);
--- our painted icon MEDAL_ICON px in place of the picture: about 70% of the ring's opening
-local MEDAL_X, MEDAL_Y, MEDALLION, PORTRAIT, MASK_SHIFT = 27, -25, 44, 40, 2
-local MEDAL_ICON = MEDALLION * 22 / 25 * 0.7
+-- the portrait as a medallion: a rounded square of MEDALLION px, its top left corner MEDAL_X /
+-- MEDAL_Y from the window's (as far in from the top as from the left: over the old round
+-- medallion's place, centred 27, -25). Our plate, rim and mask (Media/Window/medal_*.tga,
+-- tools/make_medallion.py: 128 px for the whole square, mipmapped) cover all of it: the rim
+-- about 3 px wide (its opening 38 px), the mask 2 px in (its edge under the rim). Our painted
+-- icon MEDAL_ICON px in the middle (2 px of air inside the rim's opening). The game's
+-- portrait PORTRAIT px at PORTRAIT_X / PORTRAIT_Y from the medallion's top left: 1 px past
+-- the mask's sides and its top on the mask's, 2 px past its bottom (the game's own mask also
+-- left more of the picture's bottom out). Even sizes and whole offsets: on the pixel grid.
+local MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON = 4, -4, 44, 36
+local PORTRAIT, PORTRAIT_X, PORTRAIT_Y = 42, 1, -2
+local MEDAL_MEDIA = F.media .. "Media\\Window\\"
+Kit.MEDALLION, Kit.MEDAL_ICON = MEDALLION, MEDAL_ICON
 -- the side tabs' column: the first SIDE_TAB_TOP under the window's top right corner, each
 -- SIDE_TAB_GAP under the one above
 local SIDE_TAB_TOP, SIDE_TAB_GAP = -36, 2
@@ -295,11 +305,45 @@ function Kit.TitleButton(button, right, glyph)
 	parts[button] = hover
 end
 
+-- Our medallion's art, a rounded square of MEDALLION px whose top left corner is x, y from
+-- anchor's (default MEDAL_X / MEDAL_Y: the window's corner): the dark plate on under
+-- (BACKGROUND), the gold rim on over (OVERLAY, colours baked in) and our painted icon on over,
+-- under the rim (ARTWORK, hidden: Kit.MedallionIcon shows it). Returns plate, rim, icon. For a
+-- window that dresses its own medallion (the group finder's eye, the legacy window's shield).
+function Kit.MedallionArt(under, over, anchor, x, y)
+	local plate = under:CreateTexture(nil, "BACKGROUND")
+	plate:SetTexture(MEDAL_MEDIA .. "medal_plate", nil, nil, "TRILINEAR")
+	plate:SetSize(MEDALLION, MEDALLION)
+	plate:SetPoint("TOPLEFT", anchor, "TOPLEFT", x or MEDAL_X, y or MEDAL_Y)
+	local rim = over:CreateTexture(nil, "OVERLAY")
+	rim:SetTexture(MEDAL_MEDIA .. "medal_rim", nil, nil, "TRILINEAR")
+	rim:SetAllPoints(plate)
+	local inset = (MEDALLION - MEDAL_ICON) / 2
+	local icon = over:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
+	icon:SetPoint("TOPLEFT", plate, "TOPLEFT", inset, -inset)
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:Hide()
+	return plate, rim, icon
+end
+
+-- Our rounded-square mask (made on owner, over plate) on a picture shown in the medallion; nil
+-- on a client without masks.
+function Kit.MedallionMask(owner, picture, plate)
+	if type(owner.CreateMaskTexture) ~= "function" or type(picture.AddMaskTexture) ~= "function" then return end
+	local mask = owner:CreateMaskTexture()
+	mask:SetTexture(MEDAL_MEDIA .. "medal_mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(plate)
+	picture:AddMaskTexture(mask)
+	return mask
+end
+
 -- The portrait (PortraitContainer.portrait: a texture of a frame at level 400) made smaller in
--- the corner, our dark disc under it and our gold ring over its edge (frames of ours one level
--- under / over the container; they take no mouse); our painted icon on the ring's frame, under
--- the ring (Kit.PaintMedallion). The game never anchors the portrait again (it only sets its
--- texture: SetPortraitToUnit / ToAsset, SetPortraitTexture).
+-- the corner, our dark plate under it and our gold rim over its edge (Kit.MedallionArt: frames
+-- of ours one level under / over the container; they take no mouse); the game's round mask
+-- (CircleMask) taken off the portrait and ours put on; our painted icon on the rim's frame,
+-- under the rim (Kit.PaintMedallion). The game never anchors the portrait again (it only sets
+-- its texture: SetPortraitToUnit / ToAsset, SetPortraitTexture) nor touches its mask.
 function Kit.Medallion(frame)
 	local container = IsFrame(frame) and frame.PortraitContainer
 	local portrait = IsFrame(container) and container.portrait
@@ -308,28 +352,19 @@ function Kit.Medallion(frame)
 	local under = CreateFrame("Frame", nil, frame)
 	under:SetFrameLevel(math.max(0, level - 1))
 	under:SetAllPoints(container)
-	local disc = under:CreateTexture(nil, "BACKGROUND")
-	disc:SetTexture(T.Texture("dot"))
-	disc:SetSize(MEDALLION * 32 / 26, MEDALLION * 32 / 26)
-	disc:SetPoint("CENTER", frame, "TOPLEFT", MEDAL_X, MEDAL_Y)
-	disc:SetVertexColor(T.RGBA("window"))
 	local over = CreateFrame("Frame", nil, frame)
 	over:SetFrameLevel(level + 1)
 	over:SetAllPoints(container)
-	local ring = over:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture(T.Texture("ring"))
-	ring:SetSize(MEDALLION * 32 / 25, MEDALLION * 32 / 25)
-	ring:SetPoint("CENTER", disc, "CENTER")
-	ring:SetVertexColor(T.RGBA("rim"))
-	local icon = over:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
-	icon:SetPoint("CENTER", disc, "CENTER")
-	icon:SetTexCoord(0, 1, 0, 1)
-	icon:Hide()
+	local plate, _, icon = Kit.MedallionArt(under, over, frame)
 	parts[container] = {under = under, icon = icon}
 	portrait:ClearAllPoints()
 	portrait:SetSize(PORTRAIT, PORTRAIT)
-	portrait:SetPoint("CENTER", frame, "TOPLEFT", MEDAL_X, MEDAL_Y - MASK_SHIFT)
+	portrait:SetPoint("TOPLEFT", plate, "TOPLEFT", PORTRAIT_X, PORTRAIT_Y)
+	local circle = container.CircleMask
+	if IsFrame(circle) and type(portrait.RemoveMaskTexture) == "function" then
+		portrait:RemoveMaskTexture(circle)
+	end
+	Kit.MedallionMask(container, portrait, plate)
 end
 
 -- Our painted icon (Media/Tabs/<name>.tga) in frame's medallion, the game's portrait faded; no
@@ -603,7 +638,7 @@ end
 -- (when given) held at alpha 0 under it; without a name ours hidden and the portrait back.
 function Kit.MedallionIcon(icon, name, portrait)
 	if name then
-		icon:SetTexture(F.media .. "Media\\Tabs\\" .. name)
+		icon:SetTexture(F.media .. "Media\\Tabs\\" .. name, nil, nil, "TRILINEAR")
 		icon:Show()
 	else
 		icon:Hide()
