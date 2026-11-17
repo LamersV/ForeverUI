@@ -21,9 +21,11 @@
 
 	API for the page files (F.Dialogue, "D"):
 		D.On(event, fn)                fn(...) for one of the events below while the window is on
-		D.Open(kind, unit)             a new page ("gossip", "greeting", "detail", "progress",
+		D.Open(kind, unit, keep)       a new page ("gossip", "greeting", "detail", "progress",
 		                               "complete"): content, keys, stripe and note cleared, the window
-		                               shown with unit's face and name in the title bar
+		                               shown with unit's face and name in the title bar; keep: the same
+		                               page built again (its data changed: Space is not held back)
+		D.Pressing()                   the left button is held over the window: rebuild later
 		D.color, D.RGB(name, alpha)    the dialogue's colours (new, legendary, raid, dungeon, pvp,
 		                               elite, ready, available, progress, trivial, easy, normal, hard,
 		                               veryhard, speech); D.RGB reads them first, then T.color tokens
@@ -116,15 +118,19 @@ local D = {handlers = {}, pools = {}, activeHooks = {}}
 F.Dialogue = D
 D.media = F.media .. "Media\\Dialogue\\"
 
-local WIDTH = 480
-local PAD = T.space.md
+local WIDTH = 560
+local PAD = T.space.lg -- (the window's own padding: given to UI.Window)
 local BAR = 16 -- room for the scroll bar on the right of the text
-local ICON_BOX = 46 -- the quest header's icon box
-local PORTRAIT = 60 -- the NPC header's portrait (its ring reaches 4 px further)
-local FOOTER_H = T.size.control
-local MIN_BODY, MAX_BODY = 90, 430
-local GAP = T.space.sm
-local INDENT = 14 -- the speech and the objectives, right of their bar / diamond
+local ICON_BOX = 52 -- the quest header's icon box
+local PORTRAIT = 64 -- the NPC header's portrait (its ring reaches 4 px further)
+local FOOTER_H = 30 -- the footer's buttons
+local MIN_BODY, MAX_BODY = 140, 520
+local GAP = 10
+local INDENT = 16 -- the speech and the objectives, right of their bar / diamond
+-- a new page takes Space only after KEY_GUARD seconds: a key already down (a jump) does not
+-- accept or complete the quest it opens on. The mouse is never held back.
+local KEY_GUARD = 0.3
+D.GAP = GAP -- (the gap D.Place leaves under a frame: the pages' rows sit closer by it)
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local LOCK_ICON = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK"
 local QUEST_ICON = F.media .. "Map\\Media\\Pins\\quest_available"
@@ -140,10 +146,10 @@ do
 	local base = (GameFontNormal and GameFontNormal:GetFont()) or STANDARD_TEXT_FONT
 	local numbers = "Fonts\\ARIALN.TTF"
 	local specs = {
-		Dialogue = {base, 13, "text", 3},
-		DialogueTitle = {base, 16, "title", 3},
-		DialogueSection = {base, 11, "rim", 0},
-		DialogueKey = {numbers, 10, "textMuted", 0},
+		Dialogue = {base, 14, "text", 4},
+		DialogueTitle = {base, 18, "title", 3},
+		DialogueSection = {base, 12, "rim", 0},
+		DialogueKey = {numbers, 11, "textMuted", 0},
 	}
 	for key, spec in pairs(specs) do
 		local font = CreateFont("ForeverUIFont" .. key)
@@ -217,6 +223,7 @@ local regions = {} -- pooled textures and lines of the page: [kind] = {free = {}
 local keys = {}    -- choices, cycle, back, primary, secondary
 local pageNote     -- {text, color, icon, key} set by the page (wins over a button's reason)
 local serial = 0
+local openedAt = 0 -- when the page shown was opened (not rebuilt): Space waits KEY_GUARD after it
 local quietHide -- a hide asked by the game (its interaction is already over)
 
 local function Portrait(texture, unit)
@@ -236,7 +243,7 @@ local CAP_LOOK = {
 
 local function KeyCap(parent)
 	local cap = CreateFrame("Frame", nil, parent)
-	cap:SetHeight(16)
+	cap:SetHeight(18)
 	Skin.Box(cap, "card")
 	cap.text = cap:CreateFontString(nil, "OVERLAY")
 	cap.text:SetFontObject(T.font.DialogueKey)
@@ -247,7 +254,7 @@ end
 local function PaintCap(cap, text, look)
 	if text then
 		cap.text:SetText(text)
-		cap:SetWidth(math.max(16, math.ceil(cap.text:GetUnboundedStringWidth()) + 10))
+		cap:SetWidth(math.max(18, math.ceil(cap.text:GetUnboundedStringWidth()) + 10))
 	end
 	local spec = CAP_LOOK[look] or CAP_LOOK.normal
 	cap.fuiFill:SetVertexColor(T.RGBA(spec[1], spec[2]))
@@ -267,13 +274,13 @@ end
 local function KeyButtonSetText(self, text)
 	self.fuiLabel:SetText(text or "")
 	local label = math.ceil(self.fuiLabel:GetUnboundedStringWidth())
-	self:SetWidth(math.max(80, 10 + self.cap:GetWidth() + 6 + label + 14))
+	self:SetWidth(math.max(96, 12 + self.cap:GetWidth() + 6 + label + 16))
 end
 
 local function KeyButton(parent, style, key, onClick)
-	local button = UI.Button(parent, {style = style, onClick = onClick})
+	local button = UI.Button(parent, {style = style, onClick = onClick, height = FOOTER_H})
 	button.cap = KeyCap(button)
-	button.cap:SetPoint("LEFT", 10, 0)
+	button.cap:SetPoint("LEFT", 12, 0)
 	PaintCap(button.cap, key, style == "primary" and "primary" or "normal")
 	button.fuiOnState = KeyButtonOnState
 	button.SetText = KeyButtonSetText
@@ -420,7 +427,7 @@ end
 local function Build()
 	local db = D.db()
 	window = UI.Window({name = "ForeverUIDialogue", title = "", width = WIDTH, height = 360,
-		store = db, key = "dialoguePosition", strata = "HIGH", medallion = MEDALLION.gossip,
+		store = db, key = "dialoguePosition", strata = "HIGH", medallion = MEDALLION.gossip, padding = PAD,
 		onClose = function() D.OnHidden() end})
 	D.window = window
 
@@ -974,6 +981,7 @@ function D.HandleKey(key)
 		return true
 	elseif key == "SPACE" then
 		if not keys.primary then return false end
+		if GetTime() - openedAt < KEY_GUARD then return true end -- (taken: no jump either)
 		if not ScrollFirst() then D.Primary() end
 		return true
 	elseif key == "TAB" and keys.cycle then
@@ -996,9 +1004,11 @@ function D.On(event, fn)
 	D.handlers[event] = fn
 end
 
-function D.Open(kind, unit)
+-- keep: the page shown built again (its data changed), not a new one
+function D.Open(kind, unit, keep)
 	if not window then Build() end
 	serial = serial + 1
+	if not keep then openedAt = GetTime() end
 	if D.kind == "gossip" or D.kind == "greeting" then
 		if kind == "detail" or kind == "progress" or kind == "complete" then D.fromGossip = true end
 	end
@@ -1029,6 +1039,12 @@ function D.Finish()
 		content.fade:Stop()
 		content.fade:Play()
 	end
+end
+
+-- The player is clicking in the window (the left button held over it): a rebuild now would hide
+-- the row or card under the mouse and the click would be lost. The pages wait for it to end.
+function D.Pressing()
+	return window ~= nil and window:IsShown() and IsMouseButtonDown("LeftButton") and window:IsMouseOver()
 end
 
 function D.Close()

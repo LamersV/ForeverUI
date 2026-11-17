@@ -45,13 +45,13 @@ local PINS = F.media .. "Map\\Media\\Pins\\"
 local TRACKING = F.media .. "Map\\Media\\Tracking\\"
 local TALK = D.media .. "gossip_talk"
 
-local ROW_MIN = 34
-local BADGE = 20
-local ICON = 18
+local ROW_MIN = 40
+local BADGE = 22
+local ICON = 20
 local TAG = 14
 local CHECK = 14
 local TEXT_X = 8 + BADGE + 10 + ICON + 10 -- badge, icon, then the text
-local ROW_GAP = 5
+local ROW_GAP = 6
 local FOREVER_FIRST_QUEST = 9665 -- quests above this id are ours (the "new to Forever" tag)
 local MAX_KEYS = 9
 
@@ -405,10 +405,10 @@ local function PlaceRow(spec, number)
 	row.label:SetWidth(width - TEXT_X - right)
 	row.label:SetText(spec.text or "")
 	row.label:SetTextColor(T.RGBA(spec.muted and "textMuted" or "text"))
-	local height = math.max(ROW_MIN, math.ceil(row.label:GetStringHeight()) + 14)
+	local height = math.max(ROW_MIN, math.ceil(row.label:GetStringHeight()) + 18)
 	row:SetSize(width, height)
 	D.Place(row, height)
-	D.Gap(ROW_GAP - T.space.sm) -- (Place leaves a paragraph's gap: rows sit closer)
+	D.Gap(ROW_GAP - D.GAP) -- (Place leaves a paragraph's gap: rows sit closer)
 	return row
 end
 
@@ -525,7 +525,7 @@ local function Render(kind, greeting, rows, keepScroll)
 	local scroll = keepScroll and area and area:GetVerticalScroll() or 0
 	local unit = kind == "gossip" and "npc" or "questnpc"
 
-	D.Open(kind, unit)
+	D.Open(kind, unit, keepScroll)
 	D.SetHeader(NpcCard(unit))
 	page = {mode = "list", kind = kind, sig = Signature(rows)}
 	D.Quote(greeting)
@@ -663,20 +663,27 @@ D.On("QUEST_GREETING", function()
 end)
 
 -- the quest log changed while the list is open (a kill, an item): redraw if the rows changed
+-- (not while a click is under way: the row under the mouse would go, and the click with it)
+local function CheckRows()
+	if D.Pressing() then
+		C_Timer.After(0.15, CheckRows)
+		return
+	end
+	pending = false
+	if page.mode ~= "list" or D.kind ~= page.kind or not (D.window and D.window:IsShown()) then return end
+	if page.kind == "gossip" then
+		local rows = GossipRows()
+		if Signature(rows) ~= page.sig then Render("gossip", C_GossipInfo.GetText(), rows, true) end
+	else
+		local rows = GreetingRows()
+		if Signature(rows) ~= page.sig then Render("greeting", GetGreetingText(), rows, true) end
+	end
+end
+
 D.On("QUEST_LOG_UPDATE", function()
 	if pending or page.mode ~= "list" or D.kind ~= page.kind then return end
 	pending = true
-	C_Timer.After(0.3, function()
-		pending = false
-		if page.mode ~= "list" or D.kind ~= page.kind or not (D.window and D.window:IsShown()) then return end
-		if page.kind == "gossip" then
-			local rows = GossipRows()
-			if Signature(rows) ~= page.sig then Render("gossip", C_GossipInfo.GetText(), rows, true) end
-		else
-			local rows = GreetingRows()
-			if Signature(rows) ~= page.sig then Render("greeting", GetGreetingText(), rows, true) end
-		end
-	end)
+	C_Timer.After(0.3, CheckRows)
 end)
 
 D.On("GOSSIP_CONFIRM", Confirm)

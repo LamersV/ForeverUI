@@ -117,11 +117,11 @@ local GetItemInfoInstant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoIn
 local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
 
 local FOREVER_FIRST_QUEST = 9665 -- quest IDs above this one are Forever's own (DialogueUI's test)
-local CELL_H = 48   -- a reward card: 6 + icon + 6
-local CELL_ICON = 36
-local CELL_GAP = 6
-local NEED_H = 56   -- a turn-in card: 8 + icon + 8
-local NEED_ICON = 40
+local CELL_H = 54   -- a reward card: 7 + icon + 7
+local CELL_ICON = 40
+local CELL_GAP = 8
+local NEED_H = 60   -- a turn-in card: 9 + icon + 9
+local NEED_ICON = 42
 local COIN_H = 18
 local XP_HEX = "|cffc9a0ff" -- experience: a soft purple
 local PINS = F.media .. "Map\\Media\\Pins\\"
@@ -1016,12 +1016,14 @@ end
 
 --[[ Buttons ]]--
 
--- seconds the primary button waits before paying: long for a big sum, a moment otherwise
+-- seconds the primary button waits before paying: only for a big sum (500 gold, or more than
+-- 5% of what you have), so it is not paid by a click meant for something else; none otherwise
+-- (a key already down when a page opens is kept off by Core's KEY_GUARD; the mouse never waits)
 local function MoneyLock()
 	local cost = Num(GetQuestMoneyToGet())
 	if cost <= 0 then return 0, 0 end
-	if cost >= 5000000 or cost > Num(GetMoney()) * 0.05 then return 4, cost end
-	return 1, cost
+	if cost >= 5000000 or cost > Num(GetMoney()) * 0.05 then return 2, cost end
+	return 0, cost
 end
 
 -- a page built again keeps the lock it started with
@@ -1051,7 +1053,7 @@ end
 --[[ Pages ]]--
 
 local function Detail(keep)
-	D.Open("detail", "questnpc")
+	D.Open("detail", "questnpc", keep)
 	local icon
 	local start = Num(page.startItem)
 	if start ~= 0 and C_Item and C_Item.GetItemIconByID then icon = C_Item.GetItemIconByID(start) end
@@ -1099,7 +1101,7 @@ local function Detail(keep)
 end
 
 local function Progress(keep)
-	D.Open("progress", "questnpc")
+	D.Open("progress", "questnpc", keep)
 	local completable = IsQuestCompletable() and true or false
 	Header("progress", nil, completable)
 	Quote(GetProgressText())
@@ -1113,13 +1115,13 @@ local function Progress(keep)
 	local lock, moneyCost = MoneyLock()
 	D.SetButtons({
 		text = CONTINUE, onClick = CompleteQuest, enabled = completable, reason = reason,
-		lock = KeepLock(keep, math.max(1, lock)),
-		tip = moneyCost > 0 and L.DLG_QUEST_LOCK_TIP:format(Kit.Coins(moneyCost)) or nil,
+		lock = KeepLock(keep, lock),
+		tip = lock > 0 and L.DLG_QUEST_LOCK_TIP:format(Kit.Coins(moneyCost)) or nil,
 	}, {text = CANCEL, onClick = D.Close})
 end
 
 local function Complete(keep)
-	D.Open("complete", "questnpc")
+	D.Open("complete", "questnpc", keep)
 	Header("complete")
 	Quote(GetRewardText())
 	Rewards(true)
@@ -1141,7 +1143,7 @@ local function Complete(keep)
 		primary.enabled = numChoices <= 1 or (page.choice or 0) > 0
 		if not primary.enabled then
 			primary.tip = L.DLG_QUEST_CHOOSE_TIP
-		elseif moneyCost > 0 then
+		elseif lock > 0 then
 			primary.tip = L.DLG_QUEST_LOCK_TIP:format(Kit.Coins(moneyCost))
 		else
 			primary.tip = nil
@@ -1196,23 +1198,82 @@ local function Render(keep)
 	end
 end
 
--- the same page built again (item data arrived, the log or the money changed): a few events
--- in a row make one rebuild
-local pending
-local function RefreshSoon()
-	if pending or not page then return end
+-- What the page shows that can change while it is open: the items asked for and given (their
+-- data arrives late), how many you have, the money asked and yours, the objectives. The log and
+-- the money change with every loot: the page is built again only when this changes.
+local sigParts = {}
+local function Add(...)
+	for i = 1, select("#", ...) do sigParts[#sigParts + 1] = tostring((select(i, ...))) end
+end
+
+local function PageSignature()
+	wipe(sigParts)
+	local cost = Num(GetQuestMoneyToGet())
+	Add(page.kind, GetQuestID(), IsQuestCompletable(), cost, cost > 0 and GetMoney() or 0)
+	for _, kind in ipairs({"required", "choice", "reward"}) do
+		local count = (kind == "required" and GetNumQuestItems()) or (kind == "choice" and GetNumQuestChoices())
+			or GetNumQuestRewards()
+		count = Num(count)
+		Add(kind, count)
+		for i = 1, count do
+			local name, texture, amount, quality, usable, itemID = GetQuestItemInfo(kind, i)
+			Add(name, texture, amount, quality, usable, itemID)
+			if kind == "required" and GetItemCount then
+				local item = itemID or GetQuestItemLink("required", i)
+				Add(item and GetItemCount(item) or 0)
+			end
+		end
+	end
+	for i = 1, Num(GetNumQuestCurrencies()) do
+		local info = C_QuestOffer and C_QuestOffer.GetQuestRequiredCurrencyInfo and C_QuestOffer.GetQuestRequiredCurrencyInfo(i)
+		local owned = info and info.currencyID and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo
+			and C_CurrencyInfo.GetCurrencyInfo(info.currencyID)
+		Add(info and info.name, info and info.requiredAmount, owned and owned.quantity)
+	end
+	if page.kind == "progress" and page.questID and page.questID > 0 then
+		for _, objective in ipairs(C_QuestLog.GetQuestObjectives(page.questID) or {}) do
+			Add(objective.text, objective.finished)
+		end
+	end
+	return table.concat(sigParts, "")
+end
+
+-- The same page built again: a few events in a row make one look, and it is built again only
+-- when what it shows changed (always after QUEST_ITEM_UPDATE: item data arrived); never while a
+-- click is under way in the window (the card under the mouse would go, and the click with it).
+local pending, force = false, false
+local function Refresh()
+	if not (page and D.kind == page.kind and D.window and D.window:IsShown()) then
+		pending, force = false, false
+		return
+	end
+	if D.Pressing() then
+		C_Timer.After(0.15, Refresh)
+		return
+	end
+	pending = false
+	local sig = PageSignature()
+	if sig == page.sig and not force then return end
+	force = false
+	Render(true)
+	page.sig = sig
+end
+
+local function RefreshSoon(always)
+	if not page then return end
+	if always then force = true end
+	if pending then return end
 	pending = true
-	C_Timer.After(0.1, function()
-		pending = nil
-		if page and D.kind == page.kind and D.window and D.window:IsShown() then Render(true) end
-	end)
+	C_Timer.After(0.1, Refresh)
 end
 
 local function NewPage(kind, startItem)
 	markRound = markRound + 1
 	local questID = GetQuestID()
 	page = {kind = kind, questID = questID, startItem = startItem, choice = 0, choices = {}}
+	force = false
 	Render(false)
+	page.sig = PageSignature()
 end
 
 
@@ -1241,7 +1302,7 @@ D.On("QUEST_COMPLETE", function()
 end)
 
 D.On("QUEST_ITEM_UPDATE", function()
-	if page and D.kind == page.kind then RefreshSoon() end
+	if page and D.kind == page.kind then RefreshSoon(true) end
 end)
 
 Also("QUEST_LOG_UPDATE", function()
