@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Janela do personagem</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Character.lua: janela 631 x 484 (UpdateSize), TITLE_H 25, painéis a 20 do topo,
+	   nosso corpo EDGE 4 além da esquerda, direita e base -> 639 x 488 desenhados.
+	   Painel esquerdo 398 (o modelo), direito 233 (atributos). */
+	.cw { width: 639px; height: 488px; display: block; }
+	.a { position: absolute; }
+	.tb { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; place-items: center; }
+	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.tb .t-title { text-shadow: 1px -1px 0 #000; }
+	.tb .fib { position: absolute; right: 5px; top: 1.5px; width: 22px; height: 22px; }
+	.vline { position: absolute; width: 1px; background: var(--rimSoft); }
+
+	/* abas laterais (Kit.SideTabBox): marcador quadrado de 44 na borda direita do corpo,
+	   arredondado só por fora; o escolhido ciano, 2 px mais para fora */
+	.bm { position: absolute; left: 100%; width: 44px; height: 44px; margin-left: -1.5px; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 6px 6px 0; }
+	.bm img { width: 38px; height: 38px; border-radius: 3px; }
+	.bm.on { width: 48px; border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.35); }
+
+	/* caixa de aba (Kit.TabBox, 40 quadrado) */
+	.tbx { position: absolute; width: 40px; height: 40px; border-radius: 6px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
+	.tbx img { width: 34px; height: 34px; }
+	.tbx.on { border-color: var(--accent); }
+
+	/* fundo do modelo (Kit.ModelBackdrop) */
+	.model { position: absolute; overflow: hidden; background: linear-gradient(rgb(29,31,34), rgb(8,8,10)); }
+	.model .halo { position: absolute; width: 320px; height: 320px; left: 50%; top: 50%; margin: -170px 0 0 -160px; border-radius: 50%;
+		background: radial-gradient(closest-side, rgba(79,195,247,.16), rgba(79,195,247,0)); }
+	.model .floor { position: absolute; width: 230px; height: 46px; left: 50%; bottom: 34px; margin-left: -115px; border-radius: 50%;
+		background: radial-gradient(closest-side, rgba(0,0,0,.7), rgba(0,0,0,0)); }
+	.model .fig { position: absolute; left: 50%; bottom: 50px; transform: translateX(-50%); opacity: .5; }
+	.model .cap { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font: 11px var(--shell-ui); color: var(--shell-muted); }
+	.mctl { position: absolute; display: flex; gap: 4px; opacity: .5; }
+	.mctl span { width: 22px; height: 22px; border-radius: 5px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--textMuted); }
+	.mctl .glyph { width: 10px; height: 10px; }
+
+	/* espaços de item: a caixa do tema, filete na cor da qualidade; vazio = nosso ícone cinza a 50% */
+	.cw .slot { position: absolute; }
+	.slot.empty > img { width: 31px; height: 31px; opacity: .5; filter: grayscale(1); }
+	.slot.ammo { width: 28px; height: 28px; } .slot.ammo > img { width: 24px; height: 24px; }
+
+	/* botão de página (24) */
+	.pgb { position: absolute; width: 24px; height: 24px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--text); }
+	.pgb .glyph { width: 10px; height: 10px; }
+
+	/* atributos */
+	.stats { position: absolute; overflow: hidden; }
+	.stats .cat { height: 28px; display: flex; align-items: center; padding: 0 8px; font-size: 13px; color: var(--title); text-shadow: 1px -1px 0 #000; position: relative; }
+	.stats .cat::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 4px; height: 1px; background: var(--rimSoft); }
+	.stats .st { height: 17px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; }
+	.stats .st:nth-child(odd of .st) { background: rgba(237,237,237,.04); }
+	.stats .st > span:first-child { color: var(--textMuted); }
+	.stats .st b { font-weight: 400; font-family: var(--font-num); }
+
+	/* listas (reputação, perícias): cabeçalho = nosso título com +/- e filete; barras = Kit.RoundFill */
+	.lst { position: absolute; overflow: hidden; }
+	.lh { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 4px; font-size: 13px; color: var(--title); position: relative; }
+	.lh::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 1px; background: var(--rimSoft); }
+	.lh .glyph { width: 12px; height: 12px; color: var(--title); }
+	.ls { height: 24px; display: flex; align-items: center; gap: 8px; padding-left: 10px; font-size: 12px; color: var(--text); }
+	.ls .glyph { width: 10px; height: 10px; color: var(--textMuted); }
+	.le { height: 26px; display: flex; align-items: center; padding-left: 28px; padding-right: 6px; font-size: 12px; gap: 10px; }
+	.le.hl { background: var(--goldSoft); border-radius: 4px; }
+	.le .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.rb { width: 150px; height: 19px; flex: none; position: relative; border-radius: 5px; background: var(--track); border: 1.5px solid var(--rimSoft); overflow: hidden; }
+	.rb .f { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--v) - 4px); border-radius: 4px;
+		background: linear-gradient(color-mix(in srgb, var(--c) 100%, white 12%), color-mix(in srgb, var(--c) 70%, black)); }
+	.rb .t { position: absolute; inset: 0; display: grid; place-items: center; font: 11px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000; }
+	/* painel de detalhes */
+	.det { position: absolute; padding: 12px 12px 0 14px; }
+	.det .dt { font-size: 13px; color: var(--title); }
+	.det .dl { height: 1px; background: var(--rimSoft); margin: 8px 0 10px; }
+	.det .fnote { margin: 0 0 12px; }
+	.det .rb { width: 100%; margin-bottom: 12px; }
+	.det .fc { display: flex; min-height: 24px; }
+	.fsc { position: absolute; width: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+	.fsc .glyph { width: 8px; height: 8px; color: var(--textMuted); }
+	.fsc .rail { flex: 1; width: 4px; border-radius: 2px; background: var(--line); position: relative; }
+	.fsc .thumb { position: absolute; left: -1px; right: -1px; top: var(--top, 0%); height: var(--h, 30%); border-radius: 3px; background: var(--textMuted); }
+	.stage .wrapR { padding-right: 52px; }
+	/* medalhão (Kit.MedallionArt, Window.lua:93-106): 50 px no canto da janela (as bordas na dela,
+	   os dois filetes viram um), cantos superior direito e inferior esquerdo retos; ícone pintado de 40 */
+	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; }
+	.fw > .medal img { width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Personagem</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>C</code> (Personagem) ou o botão do menu</span>
+		<span>Código <code>Blizzard/Character.lua</code> · peças em <code>Blizzard/Window.lua</code> · regras em <code>Blizzard/Core.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela do personagem do próprio jogo (Camelot, 631 × 484) vestida no tema: corpo escuro com filete dourado, título centrado, uma linha entre o modelo e os atributos, e as abas do jogo como uma coluna de marcadores na borda direita. Os espaços de item ganham a nossa caixa com o filete na cor da qualidade; o que tudo faz continua sendo do jogo.</p>
+
+<section class="scene">
+	<h2>Aba “Personagem” <small>painel direito aberto, atributos, dois espaços vazios</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw cw">
+			<span class="medal"><img src="img/Media/Classes/class_warrior.png" alt=""></span>
+			<div class="tb"><span class="t-title" style="color:#fff">Aldren</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<span class="mk" style="left:380px;top:12px">1</span>
+			<span class="mk" style="left:52px;top:46px">12</span>
+
+			<!-- abas laterais (ModeTabs): 30 abaixo do topo, 2 entre elas -->
+			<div class="bm on" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<span class="mk" style="left:690px;top:52px">2</span>
+
+			<!-- painel esquerdo: modelo -->
+			<div class="model" style="left:4px;top:56px;width:398px;height:428px">
+				<div class="halo"></div><div class="floor"></div>
+				<svg class="fig" width="120" height="300" viewBox="0 0 120 300"><g fill="#cfd8e3"><circle cx="60" cy="30" r="20"/><path d="M28 58q32-12 64 0l10 98-14 4-6-62-4 72 6 120h-22l-2-110-2 110H36l6-120-4-72-6 62-14-4z"/></g></svg>
+				<div class="cap">modelo 3D do jogo</div>
+			</div>
+			<div class="a t-body" style="left:4px;width:398px;top:32px;text-align:center">Nível 60 Humano <span style="color:var(--c-warrior)">Guerreiro</span></div>
+			<span class="pgb" style="left:372px;top:28px"><i class="glyph g-chevron g-left"></i></span>
+			<span class="mk" style="left:384px;top:28px">3</span>
+			<div class="mctl" style="left:140px;top:64px">
+				<span><i class="glyph g-plus"></i></span><span><i class="glyph g-minus"></i></span><span><i class="glyph g-chevron g-left"></i></span><span><i class="glyph g-chevron g-right"></i></span><span><i class="glyph g-ring"></i></span>
+			</div>
+			<span class="mk" style="left:272px;top:64px">4</span>
+
+			<!-- espaços: coluna esquerda -->
+			<span class="slot q4" style="left:12px;top:64px"><img src="img/game/inv_helmet_03.png" alt=""></span>
+			<span class="slot q3" style="left:12px;top:105px"><img src="img/game/inv_jewelry_necklace_07.png" alt=""></span>
+			<span class="slot q4" style="left:12px;top:146px"><img src="img/game/inv_shoulder_10.png" alt=""></span>
+			<span class="slot q3" style="left:12px;top:187px"><img src="img/game/inv_misc_cape_06.png" alt=""></span>
+			<span class="slot q4" style="left:12px;top:228px"><img src="img/game/inv_chest_plate16.png" alt=""></span>
+			<span class="slot empty" style="left:12px;top:269px"><img src="img/Media/Slots/slot_shirt.png" alt=""></span>
+			<span class="slot empty" style="left:12px;top:310px"><img src="img/Media/Slots/slot_tabard.png" alt=""></span>
+			<span class="slot q4" style="left:12px;top:351px"><img src="img/game/inv_bracer_07.png" alt=""></span>
+			<span class="mk" style="left:60px;top:82px">5</span>
+			<span class="mk" style="left:60px;top:287px">6</span>
+			<!-- coluna direita -->
+			<span class="slot q4" style="left:353px;top:64px"><img src="img/game/inv_gauntlets_10.png" alt=""></span>
+			<span class="slot q4" style="left:353px;top:105px"><img src="img/game/inv_belt_13.png" alt=""></span>
+			<span class="slot q4" style="left:353px;top:146px"><img src="img/game/inv_pants_04.png" alt=""></span>
+			<span class="slot q4" style="left:353px;top:187px"><img src="img/game/inv_boots_plate_03.png" alt=""></span>
+			<span class="slot q4" style="left:353px;top:228px"><img src="img/game/inv_jewelry_ring_15.png" alt=""></span>
+			<span class="slot q3" style="left:353px;top:269px"><img src="img/game/inv_jewelry_ring_03.png" alt=""></span>
+			<span class="slot q3" style="left:353px;top:310px"><img src="img/game/inv_jewelry_talisman_01.png" alt=""></span>
+			<span class="slot q4" style="left:353px;top:351px"><img src="img/game/inv_misc_rune_08.png" alt=""></span>
+			<!-- armas -->
+			<span class="slot q4" style="left:126px;top:432px"><img src="img/game/inv_sword_50.png" alt=""></span>
+			<span class="slot q4" style="left:167px;top:432px"><img src="img/game/inv_shield_09.png" alt=""></span>
+			<span class="slot q3" style="left:208px;top:432px"><img src="img/game/inv_weapon_crossbow_02.png" alt=""></span>
+			<span class="slot ammo q2" style="left:251px;top:436px"><img src="img/game/inv_ammo_bullet_02.png" alt=""><span class="cnt" style="font-size:10px">200</span></span>
+			<span class="mk" style="left:126px;top:430px">7</span>
+
+			<!-- linha entre os painéis -->
+			<div class="vline" style="left:402px;top:25px;bottom:4px"></div>
+
+			<!-- painel direito: abas do painel (PaperDollSidebarTab) -->
+			<span class="tbx on" style="left:457px;top:32px"><img src="img/Media/Character/tab_stats.png" alt=""></span>
+			<span class="tbx" style="left:499px;top:32px"><img src="img/Media/Character/tab_titles.png" alt=""></span>
+			<span class="tbx" style="left:541px;top:32px"><img src="img/Media/Character/tab_equipment.png" alt=""></span>
+			<span class="mk" style="left:590px;top:52px">8</span>
+
+			<div class="stats" style="left:408px;top:80px;width:206px;height:398px">
+				<div class="cat">Atributos</div>
+				<div class="st"><span>Força</span><b>312</b></div>
+				<div class="st"><span>Agilidade</span><b>141</b></div>
+				<div class="st"><span>Vigor</span><b>389</b></div>
+				<div class="st"><span>Intelecto</span><b>30</b></div>
+				<div class="st"><span>Espírito</span><b>58</b></div>
+				<div class="st"><span>Armadura</span><b>6.874</b></div>
+				<div class="cat">Corpo a corpo</div>
+				<div class="st"><span>Dano</span><b>182 – 261</b></div>
+				<div class="st"><span>Velocidade</span><b>3,60</b></div>
+				<div class="st"><span>Poder de ataque</span><b>1.124</b></div>
+				<div class="st"><span>Chance de acerto</span><b style="color:var(--q2)">+6%</b></div>
+				<div class="st"><span>Chance de crítico</span><b>18,42%</b></div>
+				<div class="cat">Defesa</div>
+				<div class="st"><span>Defesa</span><b style="color:var(--q2)">315</b></div>
+				<div class="st"><span>Esquiva</span><b>9,81%</b></div>
+				<div class="st"><span>Aparo</span><b>11,20%</b></div>
+				<div class="st"><span>Bloqueio</span><b>22,40%</b></div>
+				<div class="cat">Resistências</div>
+				<div class="st"><span>Fogo</span><b>45</b></div>
+			</div>
+			<div class="fsc" style="left:620px;top:84px;height:390px;--top:0%;--h:62%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			<span class="mk" style="left:404px;top:94px">9</span>
+			<span class="mk" style="left:404px;top:130px">10</span>
+			<span class="mk" style="left:625px;top:250px">11</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Título centrado sobre a janela inteira</b> — cópia do texto do jogo na fonte Title (16) com sombra: o nome do jogador em branco nesta aba, o nome da aba em dourado nas outras. A linha dourada suave fica 25 px abaixo do topo; fechar é o nosso botão de 22.<span class="src">DressTitle · Character.lua:139-172 · TITLE_H 25 (106)</span></div></li>
+		<li><span class="n">2</span><div><b>Abas como marcadores</b> — coluna na borda direita do corpo, 30 abaixo do topo, 44 × 44 e 2 px entre elas; arredondadas só por fora. A escolhida fica ciano, mais viva e 2 px mais para fora. Ícones pintados <code>char_*</code>; a aba Personagem mostra o retrato do jogador.<span class="src">DressModeTab · Character.lua:235-277 · Kit.SideTabBox (Window.lua:503)</span></div></li>
+		<li><span class="n">3</span><div><b>Nível e botão de recolher</b> — o texto do jogo centrado 40 abaixo do topo; a seta do jogo vira o nosso botão de página (24) com o chevron apontando para onde o painel vai.<span class="src">DressToggle · Character.lua:208 · PAGE_BUTTON 24</span></div></li>
+		<li><span class="n">4</span><div><b>Controles do modelo</b> — aproximar, afastar, girar, girar e restaurar: caixas de 22 com nossos glifos (10), metade da opacidade em repouso (do jogo).<span class="src">Kit.ModelControls · Window.lua:1226-1231</span></div></li>
+		<li><span class="n">5</span><div><b>Espaço com item</b> — nossa caixa no botão do jogo, ícone recortado, filete na cor da qualidade (épico roxo, raro azul).<span class="src">Kit.ItemButton · DressSlots (Character.lua:315)</span></div></li>
+		<li><span class="n">6</span><div><b>Espaço vazio</b> — nosso ícone pintado do espaço (<code>Media/Slots</code>) 3 px para dentro, em cinza e a 50%: um lugar, não um item.<span class="src">SLOT_ICONS · EMPTY_INSET 3 · EMPTY_ALPHA 0.5</span></div></li>
+		<li><span class="n">7</span><div><b>Armas e munição</b> — mão principal, secundária, à distância e o espaço de munição (menor), na mesma caixa.<span class="src">SLOTS (Character.lua:120)</span></div></li>
+		<li><span class="n">8</span><div><b>Abas do painel</b> — Atributos, Títulos e Gerenciador de equipamentos numa fileira de caixas separadas de 40 (a escolhida em ciano) com os nossos ícones pintados de <code>Media/Character</code>.<span class="src">DressSidebarTabs · Character.lua:378-399</span></div></li>
+		<li><span class="n">9</span><div><b>Categoria de atributos</b> — fonte Heading em dourado, com filete dourado suave embaixo; a pedra e a arte da classe somem.<span class="src">DressStat · Character.lua:405-424</span></div></li>
+		<li><span class="n">10</span><div><b>Linhas de atributo</b> — rótulo cinza, valor nas cores do jogo (verde = bônus), uma faixa quase invisível (branco 4%) a cada duas linhas.<span class="src">STRIPE_ALPHA 0.04 (Character.lua:118)</span></div></li>
+		<li><span class="n">11</span><div><b>Barra de rolagem fina</b> — a <code>MinimalScrollBar</code> do jogo no nosso visual.<span class="src">Kit.ScrollBar</span></div></li>
+		<li><span class="n">12</span><div><b>Medalhão</b> — nosso quadrado de 50 no canto do corpo (o retrato do jogo some), com o ícone pintado da aba: na aba Personagem, o da classe (<code>Media/Classes</code>); nas outras, o da aba (<code>char_*</code>).<span class="src">DressMedallion · PaintMedallion · Character.lua:183-205, 285-300</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Reputação” <small>uma facção selecionada, painel de detalhes à direita</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw cw">
+			<span class="medal"><img src="img/Media/Tabs/char_reputation.png" alt=""></span>
+			<div class="tb"><span class="t-title">Reputação</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm on" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+
+			<div class="lst" style="left:12px;top:34px;width:370px;height:442px">
+				<div class="lh"><i class="glyph g-minus"></i>Clássico</div>
+				<div class="ls"><i class="glyph g-minus"></i>Aliança</div>
+				<div class="le"><span class="nm">Altaforja</span><span class="rb" style="--v:100%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">Exaltado</span></span></div>
+				<div class="le"><span class="nm">Darnassus</span><span class="rb" style="--v:42%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">Honrado</span></span></div>
+				<div class="le"><span class="nm">Exilados de Gnomeregan</span><span class="rb" style="--v:70%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">Amigável</span></span></div>
+				<div class="le"><span class="nm">Ventobravo</span><span class="rb" style="--v:100%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">Exaltado</span></span></div>
+				<div class="ls"><i class="glyph g-minus"></i>Forças Alienadas</div>
+				<div class="le hl"><span class="nm">Aurora Argêntea</span><span class="rb" style="--v:63%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">Reverenciado</span></span></div>
+				<div class="le"><span class="nm">Círculo Cenariano</span><span class="rb" style="--v:28%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">Honrado</span></span></div>
+				<div class="le"><span class="nm">Hidraxianos</span><span class="rb" style="--v:55%;--c:rgb(230,179,0)"><span class="f"></span><span class="t">Neutro</span></span></div>
+				<div class="le"><span class="nm">Tribo Zandalar</span><span class="rb" style="--v:81%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">Amigável</span></span></div>
+				<div class="le"><span class="nm">Bucaneiros Velasangre</span><span class="rb" style="--v:12%;--c:rgb(204,77,56)"><span class="f"></span><span class="t">Odiado</span></span></div>
+				<div class="ls"><i class="glyph g-plus"></i>Inativo</div>
+				<div class="lh"><i class="glyph g-plus"></i>Diversos</div>
+			</div>
+			<span class="mk" style="left:18px;top:45px">1</span>
+			<span class="mk" style="left:28px;top:70px">2</span>
+			<span class="mk" style="left:390px;top:120px">3</span>
+			<span class="mk" style="left:30px;top:268px">4</span>
+
+			<div class="vline" style="left:402px;top:25px;bottom:4px"></div>
+			<div class="det" style="left:403px;top:28px;width:232px">
+				<div class="dt">Aurora Argêntea</div>
+				<div class="dl"></div>
+				<p class="fnote">A Aurora Argêntea é uma ordem de cruzados dedicada a livrar Azeroth do Flagelo. Ela vigia as Terras da Peste do Leste e do Oeste a partir da Capela da Esperança da Luz.</p>
+				<div class="rb" style="--v:63%;--c:rgb(0,153,26)"><span class="f"></span><span class="t">13.240 / 21.000</span></div>
+				<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Em guerra</label>
+				<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Mover para Inativo</label>
+				<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Mostrar como barra de experiência</label>
+			</div>
+			<span class="mk" style="left:420px;top:62px">5</span>
+			<span class="mk" style="left:420px;top:178px">6</span>
+			<span class="mk" style="left:620px;top:262px">7</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Cabeçalho da lista</b> — o do jogo com a barra apagada: nosso título dourado (Heading), sinal +/− em dourado e filete embaixo; dourado suave com o mouse em cima.<span class="src">DressHeader · Character.lua:494-506</span></div></li>
+		<li><span class="n">2</span><div><b>Subcabeçalho</b> — o botão de recolher do jogo vira o nosso glifo +/− (10, cinza; branco com o mouse).<span class="src">DressCollapse · Character.lua:518-525</span></div></li>
+		<li><span class="n">3</span><div><b>Barra de reputação</b> — caixa escura de 19 com filete dourado suave e o nosso preenchimento arredondado com degradê, na cor que o jogo dá ao nível (vermelho, amarelo, verde).<span class="src">DressBar · Character.lua:462 · BAR_H 19</span></div></li>
+		<li><span class="n">4</span><div><b>Facção escolhida</b> — realce do jogo (mostrado aqui como dourado suave).<span class="src">(do jogo)</span></div></li>
+		<li><span class="n">5</span><div><b>Painel de detalhes</b> — título e a linha do jogo trocada pela nossa (dourada suave).<span class="src">DressPane · Character.lua:585-600</span></div></li>
+		<li><span class="n">6</span><div><b>Barra do nível</b> — a mesma barra arredondada, com o progresso no texto.<span class="src">DressBar(pane.StandingBar)</span></div></li>
+		<li><span class="n">7</span><div><b>Caixas de marcar</b> — Em guerra, Mover para Inativo, Mostrar como barra de experiência: a nossa caixa com a marca do jogo em ciano.<span class="src">Kit.Check · Character.lua:597</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Perícias” <small>barras nas cores do tipo (azul, verde, vermelho)</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw cw">
+			<span class="medal"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
+			<div class="tb"><span class="t-title">Perícias</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm on" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+
+			<div class="lst" style="left:12px;top:34px;width:370px;height:442px">
+				<div class="lh"><i class="glyph g-minus"></i>Perícias de Classe</div>
+				<div class="le"><span class="nm">Armas</span><span class="rb" style="--v:100%;--c:rgb(64,143,250)"><span class="f"></span><span class="t">300/300</span></span></div>
+				<div class="le"><span class="nm">Fúria</span><span class="rb" style="--v:100%;--c:rgb(64,143,250)"><span class="f"></span><span class="t">300/300</span></span></div>
+				<div class="le"><span class="nm">Proteção</span><span class="rb" style="--v:100%;--c:rgb(64,143,250)"><span class="f"></span><span class="t">300/300</span></span></div>
+				<div class="lh"><i class="glyph g-minus"></i>Profissões</div>
+				<div class="le"><span class="nm">Ferraria</span><span class="rb" style="--v:96%;--c:rgb(84,189,92)"><span class="f"></span><span class="t">288/300</span></span></div>
+				<div class="le"><span class="nm">Mineração</span><span class="rb" style="--v:100%;--c:rgb(84,189,92)"><span class="f"></span><span class="t">300/300</span></span></div>
+				<div class="lh"><i class="glyph g-minus"></i>Perícias Secundárias</div>
+				<div class="le"><span class="nm">Primeiros Socorros</span><span class="rb" style="--v:75%;--c:rgb(84,189,92)"><span class="f"></span><span class="t">225/300</span></span></div>
+				<div class="lh"><i class="glyph g-minus"></i>Perícias com Armas</div>
+				<div class="le hl"><span class="nm">Espadas</span><span class="rb" style="--v:100%;--c:rgb(64,143,250)"><span class="f"></span><span class="t">305/300</span></span></div>
+				<div class="le"><span class="nm">Machados</span><span class="rb" style="--v:91%;--c:rgb(64,143,250)"><span class="f"></span><span class="t">274/300</span></span></div>
+				<div class="le"><span class="nm">Defesa</span><span class="rb" style="--v:100%;--c:rgb(64,143,250)"><span class="f"></span><span class="t">300/300</span></span></div>
+				<div class="le"><span class="nm">Bestas</span><span class="rb" style="--v:42%;--c:rgb(209,69,61)"><span class="f"></span><span class="t">126/300</span></span></div>
+				<div class="lh"><i class="glyph g-plus"></i>Idiomas</div>
+			</div>
+			<span class="mk" style="left:290px;top:390px">1</span>
+
+			<div class="vline" style="left:402px;top:25px;bottom:4px"></div>
+			<div class="det" style="left:403px;top:28px;width:232px">
+				<div class="dt">Espadas</div>
+				<div class="dl"></div>
+				<p class="fnote">Permite o uso de espadas de uma mão. Cada acerto com a arma tem chance de melhorar a perícia até o máximo do nível.</p>
+				<div class="rb" style="--v:100%;--c:rgb(64,143,250)"><span class="f"></span><span class="t">305/300</span></div>
+			</div>
+			<span class="mk" style="left:420px;top:62px">2</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Barra de perícia</b> — o tipo de cor do jogo (<code>ColorType</code>: vermelho, verde, azul, branco) vira a nossa cor de dado (como as barras de status); a cor do vértice do jogo multiplica por cima.<span class="src">KIND_COLOURS · Character.lua:125-130 · PaintBar (438)</span></div></li>
+		<li><span class="n">2</span><div><b>Detalhes da perícia</b> — o mesmo painel lateral (título, linha, descrição com a nossa barra de rolagem, barra).<span class="src">DressPane(skills.SkillDetailFrame)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O personagem é um modelo 3D do jogo: aqui é uma silhueta sobre o nosso fundo (degradê escuro, halo ciano suave de 320 px, sombra no chão de 230 × 46).</li>
+		<li>Recolher o painel direito deixa a janela com 398 × 484 (o corpo acompanha). As posições dos espaços de item, das abas do painel e do bloco de atributos são aproximadas: o XML de Camelot (<code>PaperDollFrame</code>) não está no código extraído; a ordem dos espaços é a de <code>SLOTS</code>.</li>
+		<li>Reputação e Perícias foram desenhadas no mesmo arranjo de dois painéis (lista à esquerda, painel de detalhes à direita); a divisão exata depende do XML do jogo. As cores das barras de perícia por tipo são uma suposição de quais tipos o jogo usa.</li>
+		<li>As abas JxJ, Moedas e Estatísticas usam as mesmas peças (cabeçalhos, listas, painel de detalhes, caixas de marcar) e não estão desenhadas.</li>
+		<li>Brilho e animação das abas do jogo (<code>TabGlow</code>), o emblema JxJ e o realce de item ao passar o mouse continuam do jogo.</li>
+	</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Mapa-múndi</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/WorldMap.lua: título 0..25, linha de controles centrada em 40 (caixas de 22), vista do mapa
+	   de 67 até 2 do fundo, 2 da esquerda e 3 (ou 3 + 333 com o registro) da direita. Janela da Blizzard
+	   em modo janela: 702 × 534, 1035 com o registro de missões. */
+	.wm { width: 1035px; height: 534px; display: block; }
+	.wm.nolog { width: 702px; }
+	.wm .fw-titlebar { height: 25px; justify-content: center; padding: 0; }
+	.wm .fw-titlebar .t-title { flex: none; }
+	.wm .tbtn { position: absolute; top: 2px; }
+	.wm .ab { position: absolute; }
+	/* glifo de maximizar: linhas de 1 px (WorldMap.lua:142) */
+	.g-max { width: 12px; height: 12px; border: 1px solid currentColor; border-top-width: 2px; border-radius: 1px; display: inline-block; }
+
+	/* migalhas (navBar): caixas de 22, texto dourado; a atual no estilo "selected" */
+	.crumbs { position: absolute; left: 10px; top: 29px; height: 22px; display: flex; gap: 2px; align-items: center; }
+	.crumb { height: 22px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: var(--radius);
+		background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--title); font-size: 12px; white-space: nowrap; }
+	.crumb.cur { background: var(--accentSoft); border-color: var(--accent); color: var(--text); }
+	.crumb .glyph { width: 10px; height: 10px; color: var(--textMuted); }
+	.crumb .arrow { display: inline-flex; align-items: center; height: 12px; padding-left: 7px; border-left: 1px solid var(--rimSoft); }
+	.sep-chev { width: 10px; height: 10px; color: var(--textMuted); }
+
+	/* botões do trilho (MapZoom.lua: BUTTON 26, ícone 20, glifo 14, 4 entre eles, 8 da borda) */
+	.rb { position: absolute; width: 26px; height: 26px; display: grid; place-items: center; border-radius: var(--radius);
+		background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--text); }
+	.rb.on { border-color: var(--accent); }
+	.rb.hov { background: var(--hover); border-color: var(--rimStrong); }
+	.rb img { width: 20px; height: 20px; }
+	.rb .glyph { width: 14px; height: 14px; }
+	.rb.wide { height: 22px; }
+	.rb.wide .glyph { width: 12px; height: 12px; color: var(--textMuted); }
+
+	/* vista do mapa */
+	.vw { position: absolute; left: 2px; top: 67px; width: 697px; height: 465px; background: #000; overflow: hidden; }
+	.vw > .art { position: absolute; left: 0; top: 0; width: 697px; height: 465px; }
+	.vw > .art.zoom { width: auto; height: auto; }
+	.pin { position: absolute; width: 26px; height: 26px; transform: translate(-50%, -50%); }
+	.pin.s { width: 22px; height: 22px; }
+	.pin.arrow { width: 30px; height: 30px; }
+	.pin.member { width: 14px; height: 14px; border-radius: 50%; }
+	.pin.ring { box-shadow: 0 0 0 3px rgba(255, 209, 97, .55), 0 0 12px 4px rgba(255, 209, 97, .45); border-radius: 50%; }
+	.member-dot { position: absolute; width: 14px; height: 14px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--c-paladin); box-shadow: 0 0 0 1.5px #000; }
+	.member-dot img { width: 14px; height: 14px; }
+
+	/* linha de coordenadas (Coords.lua: 22 de altura, 6 do fundo, largura do texto + 24) */
+	.coords { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); height: 22px; padding: 0 12px;
+		display: flex; align-items: center; white-space: pre; font-size: 11px; color: var(--text);
+		background: rgba(14, 15, 17, .85); border: 1.5px solid var(--rimSoft); border-radius: var(--radius); }
+
+	/* registro de missões (QuestMapFrame, 330 de largura) */
+	.qlog { position: absolute; left: 702px; top: 25px; width: 330px; bottom: 3px; }
+	.qlog .fi { position: absolute; left: 6px; top: 5px; width: 200px; height: 20px; }
+	.qlog .count { position: absolute; left: 212px; top: 8px; font-size: 11px; color: var(--textMuted); }
+	.qlog .cog { position: absolute; left: 306px; top: 4px; width: 22px; height: 22px; }
+	.qlist { position: absolute; left: 0; right: 0; top: 29px; bottom: 0; padding: 4px 18px 0 6px; overflow: hidden; }
+	.qhead { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 8px; margin: 2px 0 4px -3px;
+		background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); font-size: 13px; color: var(--title); }
+	.qhead .glyph { width: 12px; height: 12px; color: var(--textMuted); }
+	.qhead.hov { background: var(--raised); border-color: var(--rimSoft); color: var(--gold); }
+	.quest { position: relative; padding: 4px 26px 6px 30px; margin-bottom: 2px; font-size: 12px; }
+	.quest .badge { position: absolute; left: 4px; top: 3px; width: 20px; height: 20px; }
+	.quest .qt { color: var(--title); }
+	.quest .ob { color: var(--text); margin-top: 2px; padding-left: 6px; }
+	.quest .ob.done { color: var(--textMuted); }
+	.quest .trk { position: absolute; right: 6px; top: 5px; width: 14px; height: 14px; border-radius: 3px; background: var(--control);
+		border: 1.5px solid var(--edge); display: grid; place-items: center; color: var(--accent); }
+	.quest .trk .glyph { width: 11px; height: 11px; }
+	.quest .cnt { position: absolute; right: 6px; top: 26px; font-size: 11px; color: var(--textMuted); }
+	.quest::before, .quest::after { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; display: none; }
+	.quest::before { right: 2px; }
+	.quest::after { width: 2px; }
+	.quest.sel::before, .quest.sel::after, .quest.ready::before, .quest.ready::after, .quest.hov::before, .quest.hov::after { display: block; }
+	.quest.sel::before { background: linear-gradient(to right, rgba(79, 195, 247, .18), transparent); }
+	.quest.sel::after { background: rgba(79, 195, 247, .9); }
+	.quest.ready::before { background: rgba(77, 199, 99, .10); }
+	.quest.ready::after { background: rgba(77, 199, 99, .9); }
+	.quest.hov::before { background: linear-gradient(to right, rgba(255, 209, 97, .10), transparent); }
+	.quest.hov::after { background: rgba(255, 209, 97, .7); }
+	.quest.hov .qt { color: var(--text); }
+	.qlog .fscroll { top: 32px; }
+	.vline { position: absolute; left: 700px; top: 26px; bottom: 2px; width: 1px; background: var(--rimSoft); }
+
+	/* abas do registro na borda direita (Kit.SideTabBox) */
+	.wm .sidetabs { left: 1036px; top: 53px; gap: 3px; }
+	.wm .sidetab { border-radius: 0 8px 8px 0; border-left: 0; height: 44px; }
+
+	.grip { position: absolute; width: 16px; height: 16px; background: linear-gradient(135deg, transparent 45%, var(--rim) 45%, var(--rim) 53%, transparent 53%, transparent 64%, var(--rim) 64%, var(--rim) 72%, transparent 72%, transparent 83%, var(--rim) 83%); opacity: .9; }
+
+	/* dica de pino (GameTooltip no tema) */
+	.wm .ftip { position: absolute; z-index: 30; }
+	.ftip .gr { color: var(--textMuted); }
+	.ftip .wh { color: var(--text); }
+	.ftip .hint { color: #999; font-size: 11px; margin-top: 4px; }
+
+	/* paleta de marcadores (Markers.lua: 4 colunas de 26, 4 entre elas, 8 de margem) */
+	.palette { position: absolute; padding: 8px; width: 132px; }
+	.palette .t-heading { text-align: center; height: 16px; margin-bottom: 4px; }
+	.palette .grid { display: grid; grid-template-columns: repeat(4, 26px); gap: 4px; justify-content: center; }
+	.palette .grid span { width: 26px; height: 26px; border-radius: var(--radius); display: grid; place-items: center; border: 1.5px solid transparent; }
+	.palette .grid span.hov { background: var(--goldSoft); }
+	.palette .grid img { width: 20px; height: 20px; }
+
+	/* menu do filtro (menu do jogo com a nossa caixa) */
+	.fmenu .mi .cb { width: 14px; height: 14px; border-radius: 3px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; color: var(--textOnAccent); flex: none; }
+	.fmenu .mi .cb .glyph { width: 10px; height: 10px; visibility: hidden; }
+	.fmenu .mi.on .cb { background: var(--accent); border-color: var(--accent); }
+	.fmenu .mi.on .cb .glyph { visibility: visible; }
+	.fmenu .mi.off { color: var(--textDisabled); }
+	.fmenu .mi.off .cb { background: var(--textDisabled); border-color: var(--textDisabled); }
+	.fmenu .mi img { width: 16px; height: 16px; }
+	.fmenu .mi .sub { margin-left: auto; width: 10px; height: 10px; color: var(--textMuted); }
+	.fmenu .mh { justify-content: center; }
+
+	.namebox { width: 300px; padding: 12px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+	.namebox .t-heading { display: flex; align-items: center; gap: 6px; height: 18px; }
+	.namebox .t-heading img { width: 18px; height: 18px; }
+	.namebox .fi { width: 268px; }
+	.namebox .t-small { margin-top: -4px; }
+	.hintcard { height: 24px; display: inline-flex; align-items: center; padding: 0 12px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); font-size: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Mapa e grupo</div>
+		<h1>Mapa-múndi</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>M</code> (o mapa do jogo); o mapa próprio liga no botão do trilho ou <code>/foui map mapa</code></span>
+		<span>Código <code>Map/OwnMap.lua</code> · <code>Map/MapFrame.lua</code> · <code>Map/MapZoom.lua</code> · <code>Map/QuestLog.lua</code> · <code>Map/Coords.lua</code> · <code>Map/MapFilter.lua</code> · <code>Map/Pins.lua</code> · <code>Map/Markers.lua</code> · <code>Blizzard/WorldMap.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela continua sendo a do jogo (título, migalhas, registro de missões, tela cheia), vestida no tema: corpo escuro, filete dourado e uma linha de controles sob o título. Dentro dela, com o “mapa próprio” ligado, o ForeverUI desenha o mapa por cima do do jogo, com zoom suave, arrastar, seguir o personagem e os nossos pinos. À direita da vista fica o trilho de botões (zoom, centralizar, mapa próprio, filtro, marcadores).</p>
+
+<section class="scene">
+	<h2>Floresta de Elwynn com o registro de missões <small>mapa inteiro, uma missão selecionada, dica de um pino</small></h2>
+	<div class="stage">
+		<div class="ui fw wm">
+			<div class="fw-titlebar">
+				<span class="t-title">Mapa e Registro de Missões</span>
+				<span class="fib tbtn" style="right:32px"><i class="g-max"></i></span>
+				<span class="fib tbtn" style="right:5px"><i class="glyph g-close"></i></span>
+				<span class="mk" style="left:330px;top:13px">1</span>
+			</div>
+
+			<div class="crumbs">
+				<span class="crumb">Mundo</span>
+				<i class="glyph g-chevron g-right sep-chev"></i>
+				<span class="crumb">Reinos do Leste</span>
+				<i class="glyph g-chevron g-right sep-chev"></i>
+				<span class="crumb cur">Floresta de Elwynn <span class="arrow"><i class="glyph g-chevron"></i></span></span>
+			</div>
+			<span class="mk" style="left:12px;top:40px">2</span>
+			<span class="rb wide" style="left:665px;top:29px"><i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:652px;top:40px">3</span>
+
+			<div class="vw">
+				<img class="art" src="img/game/elwynn_c60.png" alt="Mapa da Floresta de Elwynn">
+				<!-- pinos (Pins.lua: 26 px na tela) -->
+				<img class="pin" style="left:223px;top:126px" src="img/Map/Media/Pins/flight_alliance.png" alt="">
+				<img class="pin" style="left:293px;top:305px" src="img/Map/Media/Pins/capital.png" alt="">
+				<img class="pin" style="left:319px;top:282px" src="img/Map/Media/Pins/quest_available.png" alt="">
+				<img class="pin" style="left:335px;top:195px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
+				<img class="pin s" style="left:265px;top:276px" src="img/Map/Media/Pins/graveyard.png" alt="">
+				<img class="pin s" style="left:579px;top:326px" src="img/Map/Media/Pins/graveyard.png" alt="">
+				<img class="pin" style="left:272px;top:377px" src="img/Map/Media/Pins/quest_poi_progress_selected.png" alt="">
+				<img class="pin" style="left:481px;top:363px" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
+				<img class="pin" style="left:425px;top:246px" src="img/Map/Media/Pins/quest_poi_complete.png" alt="">
+				<img class="pin ring" style="left:453px;top:321px" src="img/Map/Media/Tracking/focus.png" alt="">
+				<img class="pin" style="left:174px;top:256px" src="img/Map/Media/Markers/star.png" alt="">
+				<img class="pin" style="left:397px;top:395px" src="img/Map/Media/Markers/herb.png" alt="">
+				<img class="pin" style="left:544px;top:391px" src="img/Map/Media/Pins/rare_elite.png" alt="">
+				<!-- o grupo e o personagem (sobre os pinos) -->
+				<span class="member-dot" style="left:349px;top:326px"></span>
+				<img class="pin arrow" style="left:328px;top:335px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+
+				<span class="rb" style="left:663px;top:8px"><i class="glyph g-plus"></i></span>
+				<span class="rb" style="left:663px;top:38px"><i class="glyph g-minus"></i></span>
+				<span class="rb" style="left:663px;top:68px"><img src="img/Map/Media/Pins/player_arrow.png" alt=""></span>
+				<span class="rb on" style="left:663px;top:98px"><img src="img/Map/Media/icon.png" alt=""></span>
+				<span class="rb" style="left:663px;top:128px"><img src="img/Map/Media/Minimap/tracking.png" alt=""></span>
+				<span class="rb" style="left:663px;top:158px"><img src="img/Map/Media/Markers/star.png" alt=""></span>
+
+				<div class="coords num"><span style="color:var(--textMuted)">Jogador</span> 47.0, 72.0     <span style="color:var(--textMuted)">Cursor</span> <span style="color:var(--accent)">39.2, 80.6</span></div>
+				<span class="rb" style="left:668px;top:435px"><i class="glyph g-chevron g-left" style="width:12px;height:12px;color:var(--textMuted)"></i></span>
+			</div>
+			<span class="mk" style="left:16px;top:82px">4</span>
+			<span class="mk" style="left:640px;top:88px">5</span>
+			<span class="mk" style="left:640px;top:148px">6</span>
+			<span class="mk" style="left:640px;top:178px">7</span>
+			<span class="mk" style="left:640px;top:208px">8</span>
+			<span class="mk" style="left:640px;top:238px">9</span>
+			<span class="mk" style="left:300px;top:380px">10</span>
+			<span class="mk" style="left:345px;top:427px">11</span>
+			<span class="mk" style="left:478px;top:430px">12</span>
+			<span class="mk" style="left:20px;top:356px">13</span>
+			<span class="mk" style="left:612px;top:466px">14</span>
+			<span class="mk" style="left:186px;top:516px">15</span>
+			<span class="mk" style="left:655px;top:513px">16</span>
+
+			<!-- dica do pino da missão selecionada -->
+			<div class="ftip" style="left:14px;top:352px;width:250px">
+				<div class="tt">[9] Velas de Kobold</div>
+				<div class="wh">- Vela grande: 4/8</div>
+				<div class="hint">Clique: selecionar no registro  ·  Shift+clique: acompanhar/parar  ·  Clique direito: voltar</div>
+			</div>
+
+			<div class="vline"></div>
+			<div class="qlog">
+				<span class="fi"><i class="glyph g-search"></i><span class="ph">Procurar missões</span></span>
+				<span class="count num">6/25</span>
+				<span class="fib cog"><img src="img/game/inv_misc_gear_01.png" alt="" style="width:14px;height:14px;filter:grayscale(1) brightness(1.4)"></span>
+				<div class="qlist">
+					<div class="qhead"><i class="glyph g-minus"></i>Floresta de Elwynn</div>
+					<div class="quest sel">
+						<img class="badge" src="img/Map/Media/Pins/quest_poi_progress_selected.png" alt="">
+						<div class="qt">[9] Velas de Kobold</div>
+						<div class="ob">- Vela grande: 4/8</div>
+						<span class="trk"><i class="glyph g-check"></i></span>
+						<span class="cnt num">0/1</span>
+					</div>
+					<div class="quest ready">
+						<img class="badge" src="img/Map/Media/Pins/quest_poi_complete.png" alt="">
+						<div class="qt">[7] Lobos do outro lado da fronteira</div>
+						<div class="ob done">- Carne de lobo malpassada: 8/8</div>
+						<span class="trk"><i class="glyph g-check"></i></span>
+					</div>
+					<div class="quest hov">
+						<img class="badge" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
+						<div class="qt">[10] Recompensa por murlocs</div>
+						<div class="ob">- Barbatana de murloc: 3/8</div>
+						<span class="trk"></span>
+						<span class="cnt num">0/1</span>
+					</div>
+					<div class="quest">
+						<img class="badge" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
+						<div class="qt">[11] Os rapazes da Fazenda Brackwell</div>
+						<div class="ob done">- Abóbora de Brackwell: 1/1</div>
+						<div class="ob">- Bandoleiro Defias morto: 6/10</div>
+						<span class="trk"></span>
+						<span class="cnt num">1/2</span>
+					</div>
+					<div class="quest">
+						<img class="badge" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
+						<div class="qt">[12] A princesa tem que morrer!</div>
+						<div class="ob">- Princesa morta: 0/1</div>
+						<span class="trk"></span>
+						<span class="cnt num">0/1</span>
+					</div>
+					<div class="qhead hov"><i class="glyph g-plus"></i>Ventobravo</div>
+					<div class="qhead"><i class="glyph g-plus"></i>Cerro Oeste</div>
+				</div>
+				<div class="fscroll" style="--top:0%;--h:62%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			</div>
+			<span class="mk" style="left:712px;top:40px">17</span>
+			<span class="mk" style="left:1000px;top:56px">18</span>
+			<span class="mk" style="left:706px;top:66px">19</span>
+			<span class="mk" style="left:706px;top:112px">20</span>
+			<span class="mk" style="left:706px;top:158px">21</span>
+			<span class="mk" style="left:706px;top:196px">22</span>
+			<span class="mk" style="left:1012px;top:122px">23</span>
+
+			<div class="sidetabs">
+				<span class="sidetab on"><img src="img/Media/Tabs/map_quests.png" alt=""></span>
+				<span class="sidetab"><img src="img/Media/Tabs/map_events.png" alt=""></span>
+				<span class="sidetab"><img src="img/Media/Tabs/map_legend.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:1056px;top:58px">24</span>
+
+			<span class="grip" style="left:1025px;top:524px"></span>
+			<span class="mk" style="left:1040px;top:530px">25</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Barra de título</b> — o título do jogo na nossa fonte Title; fechar e maximizar viram o botão fantasma de 22 px das nossas janelas (o de maximizar é desenhado com linhas de 1 px). Uma faixa invisível sobre o título arrasta o mapa em modo janela.<span class="src">WorldMap.lua:139, 336-380 · MapFrame.lua:120-160</span></div></li>
+		<li><span class="n">2</span><div><b>Migalhas</b> — cada uma numa caixa de 22 px com texto dourado; a atual no estilo “selecionado” (ciano), com a seta do menu de zonas atrás de um divisor. Começam 10 px da borda.<span class="src">WorldMap.lua:383-443 · NAV_X 135</span></div></li>
+		<li><span class="n">3</span><div><b>Filtro do jogo</b> — o menu de rastreamento da Blizzard, reduzido a uma caixa da largura do trilho, na coluna do trilho e na linha das migalhas; o “limpar” vira um ponto ciano com um x.<span class="src">WorldMap.lua:494-530</span></div></li>
+		<li><span class="n">4</span><div><b>Mapa próprio</b> — a arte do próprio jogo (camadas, áreas exploradas, realce da zona sob o cursor) num quadro nosso: rodinha aproxima na direção do cursor, arrastar move, clique abre uma zona, clique direito volta, Ctrl+clique marca o destino.<span class="src">OwnMap.lua:1-20, 786-842</span></div></li>
+		<li><span class="n">5</span><div><b>Aproximar / afastar</b> — botões do trilho (26 px, glifo 14, 4 px entre eles, 8 px do canto da vista); só com o mapa próprio ligado.<span class="src">MapZoom.lua:29-35, 178-186</span></div></li>
+		<li><span class="n">6</span><div><b>Centralizar em você</b> — centraliza no personagem (aproximando se o mapa estiver inteiro) e volta a segui-lo; em outro mapa, volta ao mapa onde você está.<span class="src">MapZoom.lua:188-191 · OwnMap.lua:433-449</span></div></li>
+		<li><span class="n">7</span><div><b>Mapa próprio ligado/desligado</b> — filete ciano e ícone colorido enquanto ligado; a dica diz o estado (“Ligado: o ForeverUI desenha o mapa.”).<span class="src">MapZoom.lua:196-210, 241-245</span></div></li>
+		<li><span class="n">8</span><div><b>Mostrar no mapa</b> — abre o menu de filtros (ver a cena 3).<span class="src">MapZoom.lua:213-217 · MapFilter.lua</span></div></li>
+		<li><span class="n">9</span><div><b>Marcadores</b> — abre a paleta de ícones; aceso (ciano) enquanto a paleta está aberta ou um marcador espera o clique.<span class="src">Markers.lua:216-222, 338-354</span></div></li>
+		<li><span class="n">10</span><div><b>Missão selecionada</b> — o selo claro da missão super-acompanhada; o pino escuro “...” é missão em andamento, o “?” escuro está pronta. Missões mais perto que um pino dividem o mesmo.<span class="src">OwnMap.lua:562-586</span></div></li>
+		<li><span class="n">11</span><div><b>Você e o grupo</b> — a seta pintada (30 px × escala dos pinos), girada com o personagem, e um disco de 14 px na cor da classe por membro, por cima dos pinos.<span class="src">OwnMap.lua:32-33, 342-385</span></div></li>
+		<li><span class="n">12</span><div><b>Destino</b> — o waypoint do jogo como pino nosso (ícone de foco) com o anel de seleção; clique remove. Ao lado, um raro elite visto há pouco.<span class="src">OwnMap.lua:754-779 · Pins.lua:459-486</span></div></li>
+		<li><span class="n">13</span><div><b>Dica do pino</b> — “[nível] Título” dourado, objetivos em branco (cinza quando prontos) e a linha de ajuda do tipo de pino.<span class="src">OwnMap.lua:598-622 · L.GAME_QUEST_HINT</span></div></li>
+		<li><span class="n">14</span><div><b>Mostrar/esconder o registro</b> — botão do trilho no canto inferior direito da vista; com o registro aberto a seta aponta para a esquerda.<span class="src">WorldMap.lua:564-593</span></div></li>
+		<li><span class="n">15</span><div><b>Coordenadas</b> — caixa escura de 22 px no meio, 6 px acima do fundo: a sua posição e, com o mouse sobre o mapa, a do cursor em ciano. A largura acompanha o texto.<span class="src">Coords.lua:29-84</span></div></li>
+		<li><span class="n">16</span><div><b>Pinos do mapa</b> — mestre de voo, a casa das vilas (Vila d’Ouro), NPC com missão “!”, entrega “?”, cemitérios e os seus marcadores (estrela, erva), todos com 26 px na tela em qualquer zoom.<span class="src">Pins.lua:34, 175-195</span></div></li>
+		<li><span class="n">17</span><div><b>Busca e contagem do registro</b> — a caixa de busca do jogo na nossa caixa (foco ciano), a contagem em texto pequeno.<span class="src">WorldMap.lua:595-630</span></div></li>
+		<li><span class="n">18</span><div><b>Engrenagem do registro</b> — botão fantasma, centrado sob o ícone de fechar.<span class="src">WorldMap.lua:126, 632-650</span></div></li>
+		<li><span class="n">19</span><div><b>Cabeçalho de zona</b> — cartão calmo (superfície e borda), título dourado na fonte Heading, nosso + e −; mais claro sob o mouse.<span class="src">WorldMap.lua:148-149, 664-706</span></div></li>
+		<li><span class="n">20</span><div><b>Missão selecionada no registro</b> — faixa ciano que esmaece para a direita e filete ciano; caixa de acompanhar com o nosso visto. A contagem “0/1” mostra objetivos feitos.<span class="src">QuestLog.lua:317-353 · WorldMap.lua:714-736</span></div></li>
+		<li><span class="n">21</span><div><b>Pronta para entregar</b> — faixa verde (10%) com filete verde.<span class="src">QuestLog.lua:341-350</span></div></li>
+		<li><span class="n">22</span><div><b>Sob o mouse</b> — a faixa dourada do rastreador sobre a missão inteira, no lugar do brilho amarelo do jogo.<span class="src">WorldMap.lua:738-772</span></div></li>
+		<li><span class="n">23</span><div><b>Barra de rolagem fina</b> do tema.<span class="src">Kit.ScrollBar · WorldMap.lua:890</span></div></li>
+		<li><span class="n">24</span><div><b>Abas do registro</b> — Missões, Eventos e Legenda como marcadores na borda direita, com os nossos ícones pintados; a ativa em ciano.<span class="src">WorldMap.lua:822-858</span></div></li>
+		<li><span class="n">25</span><div><b>Redimensionar</b> — alça de 16 px no canto, quase toda fora da janela; a largura segue o mouse e a altura mantém a proporção do mapa (mínimo 480 × 340).<span class="src">MapZoom.lua:29-30, 341-397</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aproximado em Vila d’Ouro, sem o registro <small>paleta de marcadores aberta</small></h2>
+	<div class="stage">
+		<div class="ui fw wm nolog">
+			<div class="fw-titlebar">
+				<span class="t-title">Mapa e Registro de Missões</span>
+				<span class="fib tbtn" style="right:32px"><i class="g-max"></i></span>
+				<span class="fib tbtn" style="right:5px"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="crumbs">
+				<span class="crumb">Mundo</span>
+				<i class="glyph g-chevron g-right sep-chev"></i>
+				<span class="crumb">Reinos do Leste</span>
+				<i class="glyph g-chevron g-right sep-chev"></i>
+				<span class="crumb cur">Floresta de Elwynn <span class="arrow"><i class="glyph g-chevron"></i></span></span>
+			</div>
+			<span class="rb wide" style="left:665px;top:29px"><i class="glyph g-chevron"></i></span>
+
+			<div class="vw">
+				<!-- zoom 2,6 × o mapa inteiro, centrado em 44, 66 -->
+				<img class="art zoom" src="img/game/elwynn_c60.png" alt="Floresta de Elwynn aproximada" style="width:1812px;height:1208px;left:-449px;top:-565px">
+				<img class="pin s" style="left:267px;top:160px" src="img/Map/Media/Pins/graveyard.png" alt="">
+				<img class="pin" style="left:312px;top:226px" src="img/Map/Media/Pins/capital.png" alt="">
+				<img class="pin" style="left:376px;top:184px" src="img/Map/Media/Pins/quest_available.png" alt="">
+				<img class="pin s" style="left:342px;top:252px" src="img/Map/Media/Tracking/innkeeper.png" alt="">
+				<img class="pin s" style="left:288px;top:256px" src="img/Map/Media/Tracking/mailbox.png" alt="">
+				<img class="pin s" style="left:250px;top:214px" src="img/Map/Media/Tracking/repair.png" alt="">
+				<img class="pin" style="left:258px;top:414px" src="img/Map/Media/Pins/quest_poi_progress_selected.png" alt="">
+				<img class="pin" style="left:494px;top:341px" src="img/Map/Media/Markers/star.png" alt="">
+				<span class="member-dot" style="left:457px;top:281px"></span>
+				<img class="pin arrow" style="left:403px;top:305px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+
+				<span class="rb" style="left:663px;top:8px"><i class="glyph g-plus"></i></span>
+				<span class="rb" style="left:663px;top:38px"><i class="glyph g-minus"></i></span>
+				<span class="rb" style="left:663px;top:68px"><img src="img/Map/Media/Pins/player_arrow.png" alt=""></span>
+				<span class="rb on" style="left:663px;top:98px"><img src="img/Map/Media/icon.png" alt=""></span>
+				<span class="rb" style="left:663px;top:128px"><img src="img/Map/Media/Minimap/tracking.png" alt=""></span>
+				<span class="rb on" style="left:663px;top:158px"><img src="img/Map/Media/Markers/star.png" alt=""></span>
+
+				<div class="fw palette" style="left:527px;top:158px">
+					<div class="t-heading">Escolha um ícone</div>
+					<div class="grid">
+						<span><img src="img/Map/Media/Markers/star.png" alt=""></span><span><img src="img/Map/Media/Markers/circle.png" alt=""></span><span><img src="img/Map/Media/Markers/diamond.png" alt=""></span><span><img src="img/Map/Media/Markers/triangle.png" alt=""></span>
+						<span><img src="img/Map/Media/Markers/moon.png" alt=""></span><span><img src="img/Map/Media/Markers/square.png" alt=""></span><span><img src="img/Map/Media/Markers/cross.png" alt=""></span><span><img src="img/Map/Media/Markers/skull.png" alt=""></span>
+						<span><img src="img/Map/Media/Markers/chest.png" alt=""></span><span class="hov"><img src="img/Map/Media/Markers/herb.png" alt=""></span><span><img src="img/Map/Media/Markers/ore.png" alt=""></span><span><img src="img/Map/Media/Markers/fish.png" alt=""></span>
+						<span><img src="img/Map/Media/Markers/map.png" alt=""></span><span><img src="img/Map/Media/Markers/sword.png" alt=""></span><span><img src="img/Map/Media/Markers/note.png" alt=""></span><span><img src="img/Map/Media/Markers/question.png" alt=""></span>
+					</div>
+				</div>
+
+				<div class="coords num"><span style="color:var(--textMuted)">Jogador</span> 47.0, 72.0     <span style="color:var(--textMuted)">Cursor</span> <span style="color:var(--accent)">43.6, 66.9</span></div>
+				<span class="rb" style="left:668px;top:435px"><i class="glyph g-chevron g-right" style="width:12px;height:12px;color:var(--textMuted)"></i></span>
+			</div>
+			<span class="mk" style="left:410px;top:340px">1</span>
+			<span class="mk" style="left:530px;top:232px">2</span>
+			<span class="mk" style="left:690px;top:238px">3</span>
+			<span class="mk" style="left:340px;top:330px">4</span>
+			<span class="mk" style="left:656px;top:513px">5</span>
+			<span class="grip" style="left:692px;top:524px"></span>
+		</div>
+		<div class="col" style="margin-top:300px">
+			<div class="ftip" style="width:250px">
+				<div class="tt">Mapa próprio</div>
+				<div class="t-accent">Ligado: o ForeverUI desenha o mapa.</div>
+				<div class="wh">Clique para alternar (ou /foui map mapa). Clique numa zona para abri-la, clique direito volta, Ctrl+clique marca o destino.</div>
+			</div>
+			<span class="cap">dica do botão do mapa próprio (à esquerda do botão)</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Zoom suave</b> — até o zoom máximo das opções (4× por padrão); aproximado no mapa onde você está, a vista segue o personagem até você arrastar, clicar ou dar zoom em outro ponto.<span class="src">OwnMap.lua:84-86, 397-449, 484-528</span></div></li>
+		<li><span class="n">2</span><div><b>Paleta de marcadores</b> — janelinha do tema à esquerda do botão: “Escolha um ícone” e 16 ícones em 4 colunas (26 px, 4 entre eles); os 8 primeiros são as marcas de raide. Escolher um ícone e clicar no mapa coloca o marcador.<span class="src">Markers.lua:32-43, 295-334</span></div></li>
+		<li><span class="n">3</span><div><b>Botão de marcadores aceso</b> — filete ciano enquanto a paleta está aberta.<span class="src">MapZoom.lua:83-93 · Markers.lua:218-222</span></div></li>
+		<li><span class="n">4</span><div><b>Serviços da vila</b> — estalajadeiro, caixa de correio, conserto (os nossos ícones de rastreamento), escolhidos no submenu “Serviços das cidades” do filtro.<span class="src">MapFilter.lua:72-78</span></div></li>
+		<li><span class="n">5</span><div><b>Registro escondido</b> — a janela volta a 702 px e a seta do botão aponta para a direita (“Mostrar o registro de missões”).<span class="src">WorldMap.lua:584-593</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Menus e caixas do mapa <small>filtro aberto, nome do marcador, aviso ao colocar</small></h2>
+	<div class="stage">
+		<div class="col has-mk">
+			<div class="ui fmenu" style="width:390px">
+				<div class="mh">Mostrar no mapa</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Entradas de masmorras e raides</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Barcos, zepelins e o metrô</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Mestres de voo</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Cemitérios (curandeiros espirituais)</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Lápide no seu corpo enquanto está morto</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>NPCs com missões</div>
+				<div class="mi on is-hover"><span class="cb"><i class="glyph g-check"></i></span>Onde entregar missões concluídas</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span>Onde entregar missões ainda em andamento (em cinza)</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span>Missões repetíveis (em azul)</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span>Convergências elementais e linhas de Ley</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Raros vistos por perto</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Meus marcadores</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Áreas das missões em andamento (mapa e minimapa)</div>
+				<div class="mi">Serviços das cidades<i class="glyph g-chevron g-right sub"></i></div>
+				<div class="sep"></div>
+				<div class="mi">Mais opções...</div>
+			</div>
+			<span class="mk" style="left:8px;top:10px">1</span>
+			<span class="mk" style="left:8px;top:300px">2</span>
+		</div>
+		<div class="col has-mk">
+			<div class="ui fmenu" style="width:230px">
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Mostrar os serviços das cidades</div>
+				<div class="sep"></div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/innkeeper.png" alt="">Estalajadeiro</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/banker.png" alt="">Banqueiro</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/auctioneer.png" alt="">Leiloeiro</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/mailbox.png" alt="">Caixa de correio</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/classtrainer.png" alt="">Instrutor de classe</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/professiontrainer.png" alt="">Instrutor de profissão</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/stablemaster.png" alt="">Mestre de estábulo</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/battlemaster.png" alt="">Mestre de batalha</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/repair.png" alt="">Conserto</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/food.png" alt="">Comida e bebida</div>
+				<div class="mi"><span class="cb"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/reagents.png" alt="">Reagentes</div>
+			</div>
+			<span class="cap">submenu “Serviços das cidades”</span>
+			<span class="mk" style="left:8px;top:10px">3</span>
+		</div>
+		<div class="col" style="gap:28px">
+			<div class="col has-mk">
+				<div class="ui fw namebox">
+					<span class="t-heading"><img src="img/Map/Media/Markers/herb.png" alt="">Nome do marcador</span>
+					<span class="fi focus">Mata-rei perto do lago<span style="width:1px;height:14px;background:var(--text)"></span></span>
+					<span class="t-small">Enter: salvar  ·  Esc: sem nome</span>
+				</div>
+				<span class="mk" style="left:8px;top:10px">4</span>
+			</div>
+			<div class="col has-mk">
+				<div class="ui"><span class="hintcard">Clique no mapa para colocar o marcador  ·  Shift+clique: vários  ·  Clique direito: cancelar</span></div>
+				<span class="cap">aviso no topo do mapa enquanto um marcador espera o clique (o ícone escolhido segue o cursor, 22 px)</span>
+				<span class="mk" style="left:8px;top:12px">5</span>
+			</div>
+			<div class="col has-mk">
+				<div class="ui ftip" style="width:280px">
+					<div class="tt" style="color:var(--text)">Mata-rei perto do lago</div>
+					<div class="gr" style="color:#999;font-size:11px">Clique: destino  ·  Clique direito: renomear, ícone ou remover</div>
+				</div>
+				<span class="cap">dica de um marcador seu</span>
+				<span class="mk" style="left:8px;top:10px">6</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Mostrar no mapa</b> — o menu do jogo com a nossa caixa; as mesmas chaves da página de opções do mapa, uma mudança aparece na hora e o menu fica aberto.<span class="src">MapFilter.lua:20-36, 57-84</span></div></li>
+		<li><span class="n">2</span><div><b>Sub-opção desligada</b> — “Onde entregar missões ainda em andamento” e “Missões repetíveis” ficam cinzas quando a opção de que dependem está desligada (aqui ligadas). No fim, “Mais opções...” abre a página Mapa-múndi.<span class="src">MapFilter.lua:66-69, 81-82</span></div></li>
+		<li><span class="n">3</span><div><b>Serviços das cidades</b> — liga todos e escolhe por tipo, cada um com o nosso ícone pintado.<span class="src">MapFilter.lua:72-78 · Map/Services.lua:24-29</span></div></li>
+		<li><span class="n">4</span><div><b>Nome do marcador</b> — janelinha de 300 px no centro do mapa: ícone de 18 px e título, campo do tema (268 px) e a dica. Abre sozinha depois de colocar um marcador.<span class="src">Markers.lua:159-208</span></div></li>
+		<li><span class="n">5</span><div><b>Aviso ao colocar</b> — cartão de 24 px no topo da vista, sem mouse (os cliques chegam ao mapa).<span class="src">Markers.lua:260-277</span></div></li>
+		<li><span class="n">6</span><div><b>Dica do marcador</b> — o nome e a linha de ajuda (o clique direito abre o menu de renomear, trocar ícone ou remover).<span class="src">Markers.lua:70 · L.MARKER_HINT</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O fundo é a arte base da zona sem as áreas exploradas (no jogo, as partes já exploradas cobrem a base com o relevo detalhado) nem o realce da zona sob o cursor; as áreas das missões em andamento (<code>QuestAreas.lua</code>) também não estão desenhadas.</li>
+		<li>Animações: o zoom desliza (12 × o tempo), o mapa esmaece enquanto você anda (opaco sob o mouse), o personagem e o grupo se movem a cada 0,05 s.</li>
+		<li>O nome da subzona aparece no topo da vista (fonte enorme do jogo) quando o cursor passa sobre uma zona filha; no mapa de uma zona costuma ficar vazio.</li>
+		<li>A janela em tela cheia, o botão de ajuda “?” e o modo controle (gamepad) não estão desenhados. Os detalhes de uma missão (pergaminho do jogo com a linha de nível, XP e “Pronta para entregar”) também não.</li>
+		<li>Posições dos pinos, nomes das missões e a contagem do registro são exemplos. As abas laterais têm 44 px de altura aqui (no jogo, 55); a largura dos itens do menu é aproximada.</li>
+		<li>Com o mapa próprio desligado, a vista é o mapa do jogo (com os pinos dele) e os botões de zoom e centralizar somem do trilho.</li>
+	</ul>
+</div>
+</body>
+</html>

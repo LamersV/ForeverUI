@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Quadros de grupo e raide</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/GroupFrames.lua: OUT 1, INSET 3, GAP 3, NAME_SIZE 10, CELL_HEIGHT 36, SHORT_CELL 24;
+	   ícone = clamp(altura × 0.36) entre 10 e 16 → 13 numa célula de 36. Célula do jogo: 72 × 36 (padrão). */
+	.gc { position: relative; width: 72px; height: 36px; flex: none; }
+	.gc::before { content: ""; position: absolute; inset: -1px; background: var(--track); border-radius: 6px; }
+	.gc::after { content: ""; position: absolute; inset: -1px; border: 1.5px solid var(--rc, var(--rimSoft)); border-radius: 6px; z-index: 4; pointer-events: none; }
+	.gc.tgt { --rc: var(--accent); }
+	.gc.hov { --rc: var(--rimStrong); }
+	.gc .hb, .gc .pb { position: absolute; left: 1px; right: 1px; overflow: hidden; border-radius: 4px; }
+	.gc .hb { top: 1px; bottom: 1px; }
+	.gc.pw .hb { bottom: 9px; }
+	.gc .pb { bottom: 1px; height: 7px; border-radius: 3px; }
+	.gc .hb i, .gc .pb i { position: absolute; top: 0; bottom: 0; left: 0; width: var(--v, 100%); border-radius: inherit;
+		background: linear-gradient(to bottom, rgba(255,255,255,.18), rgba(255,255,255,0) 45%, rgba(0,0,0,.2)), var(--c); }
+	.gc .pb i { --v: var(--pv, 100%); background: var(--pc, #2E7AFF); }
+	.gc .row { position: absolute; top: 3px; left: 3px; right: 3px; height: 13px; display: flex; align-items: center; gap: 3px; z-index: 2; }
+	.gc .row.mid { top: 50%; transform: translateY(-50%); }
+	.gc .row img { width: 13px; height: 13px; flex: none; }
+	.gc .row .nm { flex: 1; min-width: 0; font-size: 10px; line-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px -1px 0 #000, 1px 1px 0 #000; }
+	.gc .st { position: absolute; left: 3px; right: 3px; bottom: 4px; z-index: 2; font-size: 10px; color: var(--textMuted); text-align: center; text-shadow: 1px -1px 0 #000; }
+	.gc.pw .st { bottom: 11px; }
+	.gc.oor { opacity: .55; }
+	.gc.aggro .hb::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--rc), inset 0 0 6px 1px var(--rc); border-radius: inherit; opacity: .8; }
+	/* auras do jogo (não tocadas pelo ForeverUI) */
+	.gc .gaura { position: absolute; bottom: 3px; width: 11px; height: 11px; z-index: 2; }
+	.gc.pw .gaura { bottom: 11px; }
+	.gc .gaura.l { left: 3px; } .gc .gaura.r { right: 3px; }
+	.gc .gaura img { width: 100%; height: 100%; display: block; }
+	.gc .gaura.deb { box-shadow: 0 0 0 1px var(--dc); }
+
+	.party { display: flex; flex-direction: column; position: relative; }
+	.party .pet { height: 18px; margin-top: 0; }
+	.raid { display: flex; gap: 10px; position: relative; align-items: flex-start; }
+	.rgroup { display: flex; flex-direction: column; }
+	.rgroup .gt { font-size: 11px; color: var(--title); text-align: center; height: 16px; }
+	.mgr { position: relative; width: 22px; height: 120px; flex: none; margin-top: 16px; border-radius: 6px;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); border: 1.5px solid var(--rim); display: grid; place-items: center; color: var(--gold); }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Quadros de grupo e raide</h1>
+	</div>
+	<div class="meta">
+		<span>Em grupo ou raide, com “quadros no estilo de raide” ligado; opção em <code>/foui</code> › Visual do jogo</span>
+		<span>Código <code>Blizzard/GroupFrames.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Os quadros de grupo e raide continuam sendo os do jogo (quem aparece, onde, tamanho, auras, cliques); o ForeverUI só troca o visual de cada membro por uma célula plana: caixa escura arredondada com filete dourado suave, uma linha com o ícone de classe, o nome e o ícone de função, barra de vida nas cores de classe e, quando ligada, a barra de poder fina. Os quadros de grupo antigos (estilo de retrato) ficam como no jogo.</p>
+
+<section class="scene">
+	<h2>Grupo de cinco <small>barras de poder ligadas; o tanque com a atenção do inimigo, a sacerdotisa no seu alvo</small></h2>
+	<div class="stage" style="padding-top:44px">
+		<div class="party ui">
+			<div class="gc pw" style="--c:var(--c-hunter);--v:88%"><span class="hb"><i></i></span><span class="pb" style="--pv:64%"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_hunter.png" alt=""><span class="nm">Varkas</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+			<div class="gc pw aggro" style="--c:var(--c-warrior);--v:61%;--rc:#FF0000"><span class="hb"><i></i></span><span class="pb" style="--pv:55%;--pc:#FF0000"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_warrior.png" alt=""><span class="nm">Thoren</span><img src="img/Media/Classes/role_tank.png" alt=""></span>
+				<span class="gaura l deb" style="--dc:#9900FF"><img src="img/game/spell_shadow_curseofsargeras.png" alt=""></span></div>
+			<div class="gc pw tgt" style="--c:var(--c-priest);--v:91%"><span class="hb"><i></i></span><span class="pb" style="--pv:45%"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_priest.png" alt=""><span class="nm">Mirabel</span><img src="img/Media/Classes/role_healer.png" alt=""></span>
+				<span class="gaura r"><img src="img/game/spell_holy_renew.png" alt=""></span></div>
+			<div class="gc pw" style="--c:var(--c-mage);--v:0%"><span class="hb"><i></i></span><span class="pb" style="--pv:0%"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_mage.png" alt=""><span class="nm">Elyndra</span><img src="img/Media/Classes/role_damage.png" alt=""></span>
+				<span class="st">Morto</span></div>
+			<div class="gc pw" style="--c:var(--grey);--v:100%"><span class="hb"><i></i></span><span class="pb" style="--pv:100%;--pc:#555"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_rogue.png" alt=""><span class="nm">Kaelith</span><img src="img/Media/Classes/role_damage.png" alt=""></span>
+				<span class="st">Desconectado</span></div>
+			<div class="gc pet" style="--c:var(--friendly);--v:54%"><span class="hb"><i></i></span>
+				<span class="row mid"><span class="nm" style="padding-left:1px">Presa</span></span></div>
+			<span class="mk" style="left:-12px;top:10px">1</span>
+			<span class="mk" style="left:8px;top:-14px">2</span>
+			<span class="mk" style="left:36px;top:-14px">3</span>
+			<span class="mk" style="left:64px;top:-14px">4</span>
+			<span class="mk" style="left:84px;top:54px">5</span>
+			<span class="mk" style="left:84px;top:90px">6</span>
+			<span class="mk" style="left:84px;top:32px">7</span>
+			<span class="mk" style="left:84px;top:126px">8</span>
+			<span class="mk" style="left:84px;top:200px">9</span>
+		</div>
+		<div class="col" style="gap:8px">
+			<div class="party ui" style="zoom:2">
+			<div class="gc pw" style="--c:var(--c-hunter);--v:88%"><span class="hb"><i></i></span><span class="pb" style="--pv:64%"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_hunter.png" alt=""><span class="nm">Varkas</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+			<div class="gc pw aggro" style="--c:var(--c-warrior);--v:61%;--rc:#FF0000"><span class="hb"><i></i></span><span class="pb" style="--pv:55%;--pc:#FF0000"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_warrior.png" alt=""><span class="nm">Thoren</span><img src="img/Media/Classes/role_tank.png" alt=""></span>
+				<span class="gaura l deb" style="--dc:#9900FF"><img src="img/game/spell_shadow_curseofsargeras.png" alt=""></span></div>
+			<div class="gc pw tgt" style="--c:var(--c-priest);--v:91%"><span class="hb"><i></i></span><span class="pb" style="--pv:45%"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_priest.png" alt=""><span class="nm">Mirabel</span><img src="img/Media/Classes/role_healer.png" alt=""></span>
+				<span class="gaura r"><img src="img/game/spell_holy_renew.png" alt=""></span></div>
+			<div class="gc pw" style="--c:var(--c-mage);--v:0%"><span class="hb"><i></i></span><span class="pb" style="--pv:0%"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_mage.png" alt=""><span class="nm">Elyndra</span><img src="img/Media/Classes/role_damage.png" alt=""></span>
+				<span class="st">Morto</span></div>
+			<div class="gc pw" style="--c:var(--grey);--v:100%"><span class="hb"><i></i></span><span class="pb" style="--pv:100%;--pc:#555"><i></i></span>
+				<span class="row"><img src="img/Media/Classes/class_rogue.png" alt=""><span class="nm">Kaelith</span><img src="img/Media/Classes/role_damage.png" alt=""></span>
+				<span class="st">Desconectado</span></div>
+			<div class="gc pet" style="--c:var(--friendly);--v:54%"><span class="hb"><i></i></span>
+				<span class="row mid"><span class="nm" style="padding-left:1px">Presa</span></span></div>
+			</div>
+			<span class="cap">O mesmo grupo ampliado 2× para ler os detalhes. À esquerda, 1:1 com o jogo (célula padrão de 72 × 36). A borda do grupo do jogo fica apagada; as células se tocam e os filetes vizinhos viram uma linha só.</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Célula</b> — nossa caixa 1 px além do quadro (os cantos retos da barra ficam dentro do filete arredondado); filete dourado suave, dourado forte com o mouse em cima.<span class="src">GroupFrames.lua:295 Dress · OUT 1</span></div></li>
+		<li><span class="n">2</span><div><b>Ícone de classe</b> — o do addon (<code>Media/Classes</code>); some num ajudante ou quando o jogo mostra um ícone de função próprio à esquerda.<span class="src">GroupFrames.lua:264 UpdateClass</span></div></li>
+		<li><span class="n">3</span><div><b>Nome</b> — texto e cor do jogo espelhados num texto nosso, uma linha, cortado com reticências.<span class="src">GroupFrames.lua:177 MirrorName</span></div></li>
+		<li><span class="n">4</span><div><b>Ícone de função</b> — o nosso (tanque, cura, dano) no fim da linha, no lugar do do jogo.<span class="src">GroupFrames.lua:332 Kit.SwapIcon</span></div></li>
+		<li><span class="n">5</span><div><b>Com a atenção do inimigo</b> — o filete na cor de ameaça do jogo (o destaque de ameaça do jogo continua por dentro).<span class="src">GroupFrames.lua:138 PaintRim</span></div></li>
+		<li><span class="n">6</span><div><b>Seu alvo</b> — filete ciano (o destaque de seleção do jogo fica apagado).<span class="src">GroupFrames.lua:142</span></div></li>
+		<li><span class="n">7</span><div><b>Barras</b> — preenchimento arredondado nosso na cor que o jogo deu (classe, reação, poder).<span class="src">GroupFrames.lua:130 PaintFill, 395-402</span></div></li>
+		<li><span class="n">8</span><div><b>Texto de estado</b> — o do jogo (Morto, Desconectado, vida), na nossa fonte em cinza.<span class="src">GroupFrames.lua:169-171</span></div></li>
+		<li><span class="n">9</span><div><b>Ajudante</b> — célula baixa (menos de 24 px): a linha fica no meio, sem ícone de classe nem de função.<span class="src">GroupFrames.lua:205 LayoutOf · SHORT_CELL 24</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Raide de 20 <small>sem barras de poder; grupos lado a lado, gerenciador de raide recolhido à esquerda</small></h2>
+	<div class="stage">
+		<div class="raid ui">
+			<div class="mgr"><i class="glyph g-chevron g-right" style="width:10px;height:10px"></i><span class="mk" style="left:10px;top:-6px">1</span></div>
+			<div class="rgroup">
+				<span class="gt">Grupo 1</span>
+				<div class="gc aggro" style="--c:var(--c-warrior);--v:54%;--rc:#FF0000"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_warrior.png" alt=""><span class="nm">Thoren</span><img src="img/Media/Classes/role_tank.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--c-paladin);--v:96%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_paladin.png" alt=""><span class="nm">Aurelian</span><img src="img/Media/Classes/role_healer.png" alt=""></span></div>
+				<div class="gc tgt" style="--c:var(--c-priest);--v:83%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_priest.png" alt=""><span class="nm">Mirabel</span><img src="img/Media/Classes/role_healer.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--c-rogue);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_rogue.png" alt=""><span class="nm">Sombravel</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--c-mage);--v:72%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_mage.png" alt=""><span class="nm">Elyndra</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+			</div>
+			<div class="rgroup">
+				<span class="gt">Grupo 2</span>
+				<div class="gc aggro" style="--c:var(--c-druid);--v:68%;--rc:#FF9900"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_druid.png" alt=""><span class="nm">Faelor</span><img src="img/Media/Classes/role_tank.png" alt=""></span><span class="mk" style="left:70px;top:4px">2</span></div>
+				<div class="gc" style="--c:var(--c-druid);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_druid.png" alt=""><span class="nm">Lunarya</span><img src="img/Media/Classes/role_healer.png" alt=""></span><span class="gaura r"><img src="img/game/spell_nature_rejuvenation.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--c-hunter);--v:91%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_hunter.png" alt=""><span class="nm">Varkas</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--c-warlock);--v:47%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_warlock.png" alt=""><span class="nm">Morvenna</span><img src="img/Media/Classes/role_damage.png" alt=""></span><span class="gaura l deb" style="--dc:#3399FF"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><span class="mk" style="left:2px;top:30px">3</span></div>
+				<div class="gc" style="--c:var(--c-warrior);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_warrior.png" alt=""><span class="nm">Brakkar</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+			</div>
+			<div class="rgroup">
+				<span class="gt">Grupo 3</span>
+				<div class="gc" style="--c:var(--c-priest);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_priest.png" alt=""><span class="nm">Seraphine</span><img src="img/Media/Classes/role_healer.png" alt=""></span></div>
+				<div class="gc oor" style="--c:var(--c-mage);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_mage.png" alt=""><span class="nm">Quillon</span><img src="img/Media/Classes/role_damage.png" alt=""></span><span class="mk" style="left:70px;top:4px">4</span></div>
+				<div class="gc hov" style="--c:var(--c-paladin);--v:63%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_paladin.png" alt=""><span class="nm">Galvorn</span><img src="img/Media/Classes/role_damage.png" alt=""></span><span class="mk" style="left:70px;top:4px">5</span></div>
+				<div class="gc" style="--c:var(--c-rogue);--v:0%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_rogue.png" alt=""><span class="nm">Vexa</span><img src="img/Media/Classes/role_damage.png" alt=""></span><span class="st">Morto</span></div>
+				<div class="gc oor" style="--c:var(--c-hunter);--v:85%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_hunter.png" alt=""><span class="nm">Taliesin</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+			</div>
+			<div class="rgroup">
+				<span class="gt">Grupo 4</span>
+				<div class="gc" style="--c:var(--c-warlock);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_warlock.png" alt=""><span class="nm">Nethris</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--c-druid);--v:79%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_druid.png" alt=""><span class="nm">Arvandor</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--grey);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_priest.png" alt=""><span class="nm">Ilyra</span><img src="img/Media/Classes/role_healer.png" alt=""></span><span class="st">Desconectado</span></div>
+				<div class="gc" style="--c:var(--c-mage);--v:58%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_mage.png" alt=""><span class="nm">Corvinus</span><img src="img/Media/Classes/role_damage.png" alt=""></span></div>
+				<div class="gc" style="--c:var(--c-paladin);--v:100%"><span class="hb"><i></i></span><span class="row"><img src="img/Media/Classes/class_paladin.png" alt=""><span class="nm">Isolde</span><img src="img/Media/Classes/role_tank.png" alt=""></span></div>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Gerenciador de raide</b> — o fundo do jogo apagado e a nossa caixa (corpo de janela, filete dourado) no lugar.<span class="src">GroupFrames.lua:412 DressManager</span></div></li>
+		<li><span class="n">2</span><div><b>Ameaça alta</b> — o filete pega a cor que o jogo deu ao destaque de ameaça (amarelo, laranja, vermelho).<span class="src">GroupFrames.lua:144-150</span></div></li>
+		<li><span class="n">3</span><div><b>Auras</b> — bônus e penalidades continuam os do jogo (posição, borda de tipo, tamanho).<span class="src">GroupFrames.lua (não toca)</span></div></li>
+		<li><span class="n">4</span><div><b>Fora de alcance</b> — o jogo apaga a célula inteira; a nossa caixa vai junto.<span class="src">(jogo)</span></div></li>
+		<li><span class="n">5</span><div><b>Mouse em cima</b> — filete dourado forte na camada de destaque.<span class="src">GroupFrames.lua:301 hover (rimStrong)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O tamanho das células, a ordem, as barras de poder, os textos de vida e a organização das auras vêm das opções de raide do Modo de Edição; aqui usei o padrão de 72 × 36 e uma barra de poder de 7 px (aproximada).</li>
+		<li>Com as auras em cima (“bônus em cima, penalidades embaixo”) a linha de nome vai para o meio da célula; com “bônus à direita” o ícone de função do jogo fica em cima à direita.</li>
+		<li>Os textos e a cor do nome são os do jogo (aqui brancos); valores secretos em masmorra só são repassados, nunca lidos.</li>
+		<li>Membros que entram em combate só ganham a nossa caixa quando a luta acaba (até lá ficam como no jogo).</li>
+		<li>O gerenciador de raide aberto (marcas, prontidão, filtros) não foi desenhado: só o fundo dele muda.</li>
+	</ul>
+</div>
+</body>
+</html>

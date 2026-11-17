@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Conversa e missões</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Dialogue/Core.lua: WIDTH 560, PAD 16, BAR 16, ICON_BOX 52, PORTRAIT 64 (+4 do anel),
+	   FOOTER_H 30, GAP 10, INDENT 16, corpo entre 140 e 520; fontes Dialogue 14 (espaço 4),
+	   DialogueTitle 18, DialogueSection 12 (cor rim), DialogueKey 11 (Arial Narrow) */
+	.dw { width: 560px; }
+	.dw .fw-content { padding: 16px; }
+	.dw .stripe { position: absolute; left: 2px; right: 2px; top: 1px; height: 3px; border-radius: 2px 2px 0 0; background: linear-gradient(to right, var(--c), transparent); }
+	.dw .face { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+	.dw .fw-content { display: flex; flex-direction: column; gap: 0; }
+	.dw .t-title.muted { color: var(--textMuted); }
+	.spk { display: flex; gap: 2px; margin-right: 2px; }
+	.spk .fib { width: 22px; height: 22px; }
+	.spk .fib .glyph { width: 12px; height: 12px; }
+	/* cabeçalho */
+	.hd { display: flex; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 10px; position: relative; }
+	.hd .qbox { width: 52px; height: 52px; flex: none; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--c, var(--edge)); background-image: linear-gradient(color-mix(in srgb, var(--c, transparent) 14%, transparent), transparent); display: grid; place-items: center; }
+	.hd .qbox img { width: 30px; height: 30px; }
+	.hd .por { width: 64px; height: 64px; margin: 4px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 4px var(--rim); }
+	.hd .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+	.hd .name { font-size: 18px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.hd .sub { font-size: 12px; color: var(--textMuted); }
+	.rep { display: flex; align-items: center; gap: 8px; font-size: 11px; height: 14px; }
+	.rep .bar { width: 120px; height: 7px; background: var(--track); box-shadow: inset 0 0 0 1px var(--edge); position: relative; }
+	.rep .bar i { position: absolute; left: 1px; top: 1px; bottom: 1px; width: var(--v); background: var(--success); }
+	.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+	.chip { height: 18px; display: inline-flex; align-items: center; gap: 3px; padding: 0 8px; border-radius: var(--radius); font-size: 11px; color: var(--c, var(--text)); border: 1.5px solid color-mix(in srgb, var(--c, #fff) 45%, transparent); background: color-mix(in srgb, var(--c, #fff) 12%, transparent); white-space: nowrap; }
+	.chip.plain { --c: #fff; border-color: rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: var(--text); }
+	.chip img { width: 14px; height: 14px; margin-left: -4px; }
+	/* corpo */
+	.body { position: relative; padding-right: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45; }
+	.quote { position: relative; padding-left: 16px; color: #E6DECD; text-shadow: 1px -1px 0 #000; }
+	.quote::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 2px; background: rgba(199, 161, 87, .6); }
+	.sec { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--rim); letter-spacing: .04em; margin-top: 4px; }
+	.sec::after { content: ""; flex: 1; height: 1px; background: var(--rimSoft); }
+	.bul { position: relative; padding-left: 16px; color: var(--text); }
+	.bul::before { content: ""; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; background: var(--rim); transform: rotate(45deg); }
+	.p-muted { font-size: 12px; color: var(--textMuted); }
+	/* linha numerada (Gossip.lua: ROW_MIN 40, BADGE 22, ICON 20, TAG 14, CHECK 14, ROW_GAP 6) */
+	.rows { display: flex; flex-direction: column; gap: 6px; }
+	.gr { min-height: 40px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); display: flex; align-items: center; padding: 0 10px 0 8px; gap: 10px; position: relative; }
+	.gr.hover { background: var(--hover); border-color: var(--edgeHover); }
+	.gr.chosen { background: var(--control); border-color: var(--line); }
+	.gr .badge { width: 22px; height: 22px; flex: none; border-radius: 4px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; font: 12px var(--font-num); color: var(--accent); }
+	.gr.chosen .badge { color: rgba(79, 195, 247, .55); }
+	.gr .ic { width: 20px; height: 20px; flex: none; }
+	.gr .lb { flex: 1; min-width: 0; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.gr .lv { font: 12px var(--font-num); }
+	.gr .tag { width: 14px; height: 14px; }
+	.gr .ok { width: 14px; height: 14px; color: var(--success); }
+	.gr.trivial .ic { filter: grayscale(1); opacity: .6; }
+	/* cartões de recompensa (Quest.lua: CELL_H 54, CELL_ICON 40, CELL_GAP 8) */
+	.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+	.rw { height: 54px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); display: flex; align-items: center; gap: 9px; padding-left: 6px; position: relative; }
+	.rw.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
+	.rw.hover { background: var(--hover); border-color: var(--rimStrong); }
+	.rw .ib { width: 40px; height: 40px; flex: none; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--q, var(--edge)); padding: 1px; position: relative; }
+	.rw .ib img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+	.rw .ib .cnt { position: absolute; right: 2px; bottom: 1px; font: 12px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+	.rw .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 16px; }
+	.rw .nm { font-size: 12px; line-height: 1.15; }
+	.rw .st { font-size: 11px; color: var(--textMuted); }
+	.rw .key { position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: var(--textDisabled); }
+	.rw .marks { position: absolute; right: 6px; top: -7px; display: flex; flex-direction: row-reverse; gap: 4px; align-items: center; }
+	.rw .marks .pick { width: 15px; height: 15px; border-radius: 50%; background: var(--accent); color: var(--textOnAccent); display: grid; place-items: center; }
+	.rw .marks .pick .glyph { width: 10px; height: 10px; }
+	.rw .marks .up { height: 14px; padding: 0 5px; background: var(--success); color: var(--textOnAccent); font: 11px/14px var(--font-num); }
+	.rw .marks img { width: 14px; height: 14px; }
+	.also { display: flex; gap: 16px; align-items: center; font-size: 12px; }
+	.coin { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-num); font-size: 12px; }
+	.coin img { width: 12px; height: 12px; margin-right: 3px; }
+	.xp { color: #c9a0ff; font-family: var(--font-num); }
+	/* entrega (Quest.lua: NEED_H 60, NEED_ICON 42) */
+	.nd { height: 60px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); position: relative; }
+	.nd.done { border-color: rgba(77, 199, 99, .3); }
+	.nd .ib { position: absolute; left: 8px; top: 8px; width: 42px; height: 42px; border-radius: var(--radius); border: 1.5px solid rgba(255,255,255,.6); padding: 1px; background: var(--surface); }
+	.nd .ib img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+	.nd .ib .cnt { position: absolute; right: 2px; bottom: 1px; font: 12px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+	.nd .nm { position: absolute; left: 62px; top: 9px; font-size: 12px; color: #fff; }
+	.nd .num { position: absolute; right: 10px; top: 10px; font: 12px var(--font-num); display: flex; align-items: center; gap: 6px; }
+	.nd .num .glyph { width: 14px; height: 14px; color: var(--success); }
+	.nd .pb { position: absolute; left: 62px; right: 10px; bottom: 10px; height: 8px; border-radius: 4px; background: var(--control); box-shadow: inset 0 0 0 1px var(--edge); }
+	.nd .pb i { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--v) - 4px); border-radius: 2px; background: var(--success); }
+	/* rodapé */
+	.ft { height: 24px; display: flex; align-items: center; gap: 8px; margin-top: 16px; position: relative; }
+	.ft::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 1px; background: var(--line); }
+	.dw .ft { height: 30px; margin-top: 20px; }
+	.dw .ft::before { top: -10px; }
+	.dw .ft .cap { height: 18px; min-width: 18px; font-size: 11px; }
+	.dw .ft .fb { height: 30px; padding: 0 16px 0 12px; }
+	.ft .note { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--textMuted); min-width: 0; }
+	.cap { height: 16px; min-width: 16px; padding: 0 5px; border-radius: 4px; display: inline-grid; place-items: center; font: 10px var(--font-num); color: var(--textMuted); background: var(--control); border: 1.5px solid rgba(237, 237, 237, .18); }
+	.cap.pri { color: var(--gold); background: var(--primaryPressed); border-color: rgba(255, 209, 97, .35); }
+	.cap.dis { color: var(--textDisabled); background: rgba(9, 10, 11, .6); border-color: rgba(237, 237, 237, .08); }
+	.kb { justify-content: flex-start; padding: 0 14px 0 10px; gap: 6px; }
+	.stage > .cap-col { display: flex; flex-direction: column; gap: 8px; }
+	.ui .cap { font-family: var(--font-num); }
+	/* livro (Book.lua: 440 x 500, ICON 32, cabeçalho DialogueTitle) */
+	.bk { width: 440px; height: 500px; }
+	.bk .fw-content { display: flex; flex-direction: column; }
+	.bk .bh { display: flex; align-items: center; gap: 12px; height: 32px; margin-bottom: 8px; position: relative; }
+	.bk .bh::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 1px; background: var(--line); }
+	.bk .bh img { width: 32px; height: 32px; }
+	.bk .bb { flex: 1; margin-top: 16px; padding-right: 20px; font-size: 13px; line-height: 1.45; color: var(--text); position: relative; overflow: hidden; }
+	.bk .bb h1 { font: 16px var(--font); color: var(--title); margin: 0 0 8px; text-align: center; }
+	.bk .bb p { margin: 0 0 10px; text-shadow: 1px -1px 0 #000; }
+	.bk .ft { justify-content: space-between; }
+	.bk .ft .fib.boxed { width: 24px; height: 24px; }
+	.dw .fscroll { right: 12px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo</div>
+		<h1>Conversa, missões e livros</h1>
+	</div>
+	<div class="meta">
+		<span>Abre ao falar com um PNJ, pegar ou entregar uma missão, ou ler um livro, carta ou placa</span>
+		<span>Código <code>Blizzard/Dialogue/Core.lua</code> · <code>Gossip.lua</code> · <code>Quest.lua</code> · <code>Book.lua</code> · <code>Spoken.lua</code> · arte em <code>Media/Dialogue/</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Janelas próprias do ForeverUI no lugar das janelas de conversa e de missão do jogo (e da janela de livros). De cima para baixo: uma faixa fina com a cor do tipo da missão, a barra de título, o cabeçalho (a missão ou o PNJ), a página (a fala, seções, linhas numeradas) e o rodapé (uma nota à esquerda, os botões à direita com a tecla deles). Teclado: Espaço, 1–9, Tab e Esc. Os botões chamam só a API do jogo.</p>
+
+<section class="scene">
+	<h2>Conversa com um PNJ <small>missões (pronta, disponível, em andamento) e opções; uma já escolhida, outra sob o mouse</small></h2>
+	<div class="stage">
+		<div class="ui fw dw">
+			<div class="fw-titlebar">
+				<span class="t-title muted" style="font-size:16px">Conversa</span>
+				<span class="spk"><span class="fib"><i class="glyph g-dot"></i></span></span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+				<span class="mk" style="left:110px;top:15px">1</span>
+				<span class="mk" style="left:420px;top:15px">2</span>
+			</div>
+			<div class="fw-content">
+				<div class="hd">
+					<img class="por" src="img/game/achievement_character_dwarf_male.png" alt="">
+					<div class="info">
+						<span class="name">Taberneiro Belm</span>
+						<span class="sub">&lt;Taberneiro&gt;</span>
+						<div class="rep"><span>Altaforja</span><span class="bar" style="--v:20%"><i></i></span><span class="t-ok">Honrado</span><span class="t-muted num" style="font-size:11px">2.340 / 12.000</span></div>
+					</div>
+					<span class="mk" style="left:38px;top:38px">3</span>
+					<span class="mk" style="left:430px;top:30px">4</span>
+				</div>
+				<div class="body">
+					<div class="quote">Bem-vindo à Cervejaria Cervaforte, viajante! Se veio pela cerveja, chegou ao lugar certo. Se veio por trabalho... bem, isso também não falta por aqui.</div>
+					<span class="mk" style="left:-4px;top:12px">5</span>
+					<div class="sec">MISSÕES</div>
+					<span class="mk" style="left:96px;top:72px">6</span>
+					<div class="rows">
+						<div class="gr"><span class="badge">1</span><img class="ic" src="img/Map/Media/Pins/quest_turnin.png" alt=""><span class="lb">Problemas de Abastecimento</span><span class="lv" style="color:#FFE14D">7</span><span class="chip" style="--c:var(--success)">Pronta</span></div>
+						<div class="gr hover"><span class="badge">2</span><img class="ic" src="img/Map/Media/Pins/quest_available.png" alt=""><span class="lb">Uma Cerveja para Rejold</span><img class="tag" src="img/Media/Dialogue/tag_new.png" alt=""><span class="lv" style="color:#4DC763">5</span><span class="chip" style="--c:var(--gold)">Disponível</span></div>
+						<div class="gr"><span class="badge">3</span><img class="ic" src="img/Map/Media/Pins/quest_daily_available.png" alt=""><span class="lb">O Barril Perdido</span><img class="tag" src="img/Media/Dialogue/tag_daily.png" alt=""><span class="lv" style="color:#FFE14D">8</span><span class="chip" style="--c:var(--gold)">Disponível</span></div>
+						<div class="gr"><span class="badge">4</span><img class="ic" src="img/Map/Media/Pins/quest_turnin_incomplete.png" alt=""><span class="lb">Ingredientes da Cervejaria</span><span class="lv" style="color:#FF8040">10</span><span class="chip" style="--c:var(--textMuted)">Em andamento</span></div>
+					</div>
+					<span class="mk" style="left:16px;top:126px">7</span>
+					<span class="mk" style="left:52px;top:160px">8</span>
+					<span class="mk" style="left:300px;top:160px">9</span>
+					<span class="mk" style="left:360px;top:116px">10</span>
+					<div class="sec">CONVERSA</div>
+					<div class="rows">
+						<div class="gr"><span class="badge">5</span><img class="ic" src="img/Map/Media/Tracking/innkeeper.png" alt=""><span class="lb">Faça desta estalagem o seu lar.</span></div>
+						<div class="gr"><span class="badge">6</span><img class="ic" src="img/Map/Media/Tracking/reagents.png" alt=""><span class="lb">Quero dar uma olhada nos seus produtos.</span></div>
+						<div class="gr chosen"><span class="badge">7</span><img class="ic" src="img/Media/Dialogue/gossip_talk.png" alt=""><span class="lb">Me fale sobre a Cervejaria.</span><i class="glyph g-check ok"></i></div>
+					</div>
+					<span class="mk" style="left:430px;top:385px">11</span>
+				</div>
+				<div class="ft">
+					<span class="note"></span>
+					<span class="fb kb"><span class="cap">Esc</span>Adeus</span>
+				</div>
+				<span class="mk" style="left:380px;top:452px">12</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Barra de título</b> — numa conversa só “Conversa” em cinza (o PNJ está no cabeçalho); numa página de missão, o rosto redondo do PNJ (20 px) e o nome dele em amarelo.<span class="src">TitleMode · Core.lua:395-411</span></div></li>
+		<li><span class="n">2</span><div><b>Botões do Spoken</b> — com o addon de narração, Ouvir / Pular / Reportar entram na barra de título à esquerda do fechar.<span class="src">Blizzard/Dialogue/Spoken.lua</span></div></li>
+		<li><span class="n">3</span><div><b>Retrato do PNJ</b> — redondo, 60 px, num anel dourado 4 px para fora.<span class="src">BuildHeader · PORTRAIT · Core.lua:122, 211-223</span></div></li>
+		<li><span class="n">4</span><div><b>Nome, &lt;título&gt; e reputação</b> — a facção que a dica do PNJ cita, com a barra de 120 × 7 e o nível (vermelho até Hostil, dourado Neutro, verde daí para cima).<span class="src">NpcCard / Reputation · Gossip.lua:130-170</span></div></li>
+		<li><span class="n">5</span><div><b>A fala</b> — recuada 14 px, barra dourada à esquerda, na cor de pergaminho (<code>speech</code>), fonte Dialogue 13.<span class="src">D.Quote · Core.lua</span></div></li>
+		<li><span class="n">6</span><div><b>Seção</b> — título pequeno em maiúsculas, dourado, e uma linha até a borda.<span class="src">D.Section · DialogueSection</span></div></li>
+		<li><span class="n">7</span><div><b>Número (tecla 1–9)</b> — caixinha de 20 px com o número em ciano; segue de uma seção para a outra.<span class="src">CreateRow · BADGE · Gossip.lua:49, 283-290</span></div></li>
+		<li><span class="n">8</span><div><b>Ícone do estado</b> — os pinos do mapa: entregar (pronta), pegar, diária, em andamento.<span class="src">QuestIcon · Gossip.lua:235-243</span></div></li>
+		<li><span class="n">9</span><div><b>Nível e estado</b> — o nível na cor da dificuldade e a etiqueta Pronta (verde), Disponível (dourada) ou Em andamento (cinza).<span class="src">PlaceRow · Gossip.lua:383-402</span></div></li>
+		<li><span class="n">10</span><div><b>Marcas pequenas</b> — nova no Forever, diária/semanal/repetível, masmorra/raide (14 px; dica ao passar o mouse).<span class="src">QuestTags · Gossip.lua:181-205</span></div></li>
+		<li><span class="n">11</span><div><b>Opção já escolhida</b> — cartão apagado (fundo de controle, filete fraco), número a 55% e um visto verde.<span class="src">dialogueCardMuted · Gossip.lua:360-371</span></div></li>
+		<li><span class="n">12</span><div><b>Rodapé</b> — botões à direita com a tecla deles numa capinha; na conversa só “Adeus” (Esc).<span class="src">KeyButton · Gossip.lua:548</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Detalhes da missão <small>missão de masmorra em grupo: faixa e caixa azuis, escolha entre três recompensas</small></h2>
+	<div class="stage">
+		<div class="ui fw dw">
+			<span class="stripe" style="--c:#4C8DFF"></span>
+			<span class="mk" style="left:240px;top:2px">13</span>
+			<div class="fw-titlebar">
+				<img class="face" src="img/game/achievement_character_dwarf_male.png" alt="">
+				<span class="t-title">Mineiro Grumnal</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="fw-content">
+				<div class="hd" style="--c:#4C8DFF">
+					<span class="qbox"><img src="img/Map/Media/Pins/dungeon.png" alt=""></span>
+					<div class="info">
+						<span class="name">A Ameaça Troglodita</span>
+						<div class="chips">
+							<span class="chip" style="--c:#FFE14D">Nível 12 · Normal</span>
+							<span class="chip" style="--c:#4C8DFF"><img src="img/Map/Media/Pins/dungeon.png" alt="">Masmorra</span>
+							<span class="chip plain">Grupo (5)</span>
+						</div>
+					</div>
+					<span class="mk" style="left:23px;top:23px">14</span>
+					<span class="mk" style="left:340px;top:24px">15</span>
+				</div>
+				<div class="body" style="max-height:430px;overflow:hidden">
+					<div class="quote">Os trogloditas tomaram a parte funda da mina e estão cavando direto para Kharanos. Se ninguém fizer nada, logo vão estar bebendo a nossa cerveja! Junte uns amigos e desça até lá.</div>
+					<div class="sec">OBJETIVOS DA MISSÃO</div>
+					<div class="bul">Mate 10 Trogloditas Escavadores.</div>
+					<div class="bul">Traga o Martelo de Grumnal.</div>
+					<span class="mk" style="left:4px;top:136px">16</span>
+					<div class="sec">RECOMPENSAS</div>
+					<div class="p-muted">Escolha uma:</div>
+					<div class="grid">
+						<div class="rw"><span class="ib" style="--q:rgba(30,255,0,.9)"><img src="img/game/inv_boots_cloth_03.png" alt=""></span><div class="tx"><span class="nm" style="color:var(--q2)">Botas do Mineiro</span><span class="st">Pés · Tecido</span></div><span class="key">1</span></div>
+						<div class="rw"><span class="ib" style="--q:rgba(30,255,0,.9)"><img src="img/game/inv_shoulder_09.png" alt=""></span><div class="tx"><span class="nm" style="color:var(--q2)">Ombreiras de Couro Batido</span><span class="st">Ombros · Couro</span></div><span class="key">2</span><span class="marks"><span class="up">+6%</span></span></div>
+						<div class="rw hover"><span class="ib" style="--q:rgba(30,255,0,.9)"><img src="img/game/inv_bracer_07.png" alt=""></span><div class="tx"><span class="nm" style="color:var(--q2)">Braçadeiras Rebitadas</span><span class="st">Pulsos · Malha</span></div><span class="key">3</span><span class="marks"><img src="img/game/ui-goldicon.png" alt=""></span></div>
+					</div>
+					<span class="mk" style="left:210px;top:262px">17</span>
+					<span class="mk" style="left:440px;top:262px">18</span>
+					<div class="p-muted">Você também receberá:</div>
+					<div class="also"><span class="coin">15<img src="img/game/ui-silvericon.png" alt=""></span><span class="xp">1.250 XP</span></div>
+					<span class="mk" style="left:110px;top:376px">19</span>
+				</div>
+				<div class="ft">
+					<span class="note"></span>
+					<span class="fb kb"><span class="cap">Esc</span>Recusar</span>
+					<span class="fb primary kb" style="color:var(--title)"><span class="cap pri">Espaço</span>Aceitar</span>
+				</div>
+				<span class="mk" style="left:440px;top:478px">20</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">13</span><div><b>Faixa do tipo</b> — 3 px no topo, dentro do filete, na cor do tipo e sumindo para a direita. Prioridade: nova no Forever (ciano) &gt; lendária &gt; raide (roxo) &gt; masmorra (azul) &gt; JxJ (vermelho) &gt; elite/grupo (dourado).<span class="src">D.SetStripe · KIND_ORDER · Quest.lua:167</span></div></li>
+		<li><span class="n">14</span><div><b>Caixa do ícone</b> — 46 px, tingida da cor do tipo; o pino da masmorra (ou o estado da missão).<span class="src">Header · KIND_ICON · Quest.lua:251-275</span></div></li>
+		<li><span class="n">15</span><div><b>Etiquetas</b> — nível · dificuldade na cor dela, e os tipos (Nova, Masmorra, Raide, Heroica, JxJ, Lendária, Elite, Grupo, Diária…), cada uma com dica.<span class="src">Tags · D.PaintChip · Quest.lua:169-245</span></div></li>
+		<li><span class="n">16</span><div><b>Objetivos</b> — um losango dourado por linha.<span class="src">D.Bullet · Detail · Quest.lua:1062-1071</span></div></li>
+		<li><span class="n">17</span><div><b>Cartão de recompensa</b> — dois por linha, 48 px; ícone de 36 com filete da qualidade, nome na cor da qualidade, “encaixe · tipo” embaixo, a tecla no canto (cinza).<span class="src">ItemButton / Grid · Quest.lua:459-506</span></div></li>
+		<li><span class="n">18</span><div><b>Marcas sobre a borda</b> — moeda: maior preço de venda; selo verde: a melhor melhoria sobre o que você usa; círculo ciano: a escolhida.<span class="src">LayoutBadges / MarkChoices · Quest.lua:305-323, 720</span></div></li>
+		<li><span class="n">19</span><div><b>Também receberá</b> — dinheiro com as moedas, experiência em roxo-claro; moedas do jogo compactas (ícone + quantia) quando a opção está ligada.<span class="src">Rewards · XP_HEX · Quest.lua:126, 840-860</span></div></li>
+		<li><span class="n">20</span><div><b>Aceitar / Recusar</b> — o botão principal dourado com a capinha “Espaço”; Recusar com “Esc”. Numa missão já aceita ou automática, “OK”.<span class="src">Detail · Quest.lua:1074-1093</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Entrega da missão <small>à esquerda falta um item (Continuar travado com o motivo); à direita a conclusão com a recompensa escolhida</small></h2>
+	<div class="stage">
+		<div class="ui fw dw" style="width:480px">
+			<div class="fw-titlebar">
+				<img class="face" src="img/game/achievement_character_dwarf_male.png" alt="">
+				<span class="t-title">Taberneiro Belm</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="fw-content">
+				<div class="hd">
+					<span class="qbox"><img src="img/Map/Media/Pins/quest_turnin_incomplete.png" alt=""></span>
+					<div class="info"><span class="name">Ingredientes da Cervejaria</span><div class="chips"><span class="chip" style="--c:#FF8040">Nível 10 · Difícil</span><span class="chip" style="--c:var(--textMuted)">Em andamento</span></div></div>
+				</div>
+				<div class="body">
+					<div class="quote">Conseguiu o que eu pedi? A cevada não espera, e o lúpulo muito menos.</div>
+					<div class="sec">ENTREGA</div>
+					<div class="nd done"><span class="ib"><img src="img/game/inv_misc_bag_09.png" alt=""><span class="cnt">6</span></span><span class="nm">Saco de Cevada</span><span class="num"><i class="glyph g-check"></i><span class="t-ok">6</span><span class="t-ok">&nbsp;/ 6</span></span><span class="pb" style="--v:100%"><i></i></span></div>
+					<div class="nd"><span class="ib"><img src="img/game/inv_misc_herb_01.png" alt=""><span class="cnt">8</span></span><span class="nm">Flor de Lúpulo Selvagem</span><span class="num"><span class="t-bad">3</span><span class="t-muted">&nbsp;/ 8</span></span><span class="pb" style="--v:37%"><i></i></span></div>
+					<span class="mk" style="left:440px;top:146px">21</span>
+				</div>
+				<div class="ft">
+					<span class="note" style="color:var(--danger)">Faltam Flor de Lúpulo Selvagem (5)</span>
+					<span class="fb kb"><span class="cap">Esc</span>Cancelar</span>
+					<span class="fb kb is-disabled"><span class="cap dis">Espaço</span>Continuar</span>
+				</div>
+				<span class="mk" style="left:200px;top:282px">22</span>
+			</div>
+		</div>
+
+		<div class="ui fw dw">
+			<span class="stripe" style="--c:#4FC3F7"></span>
+			<div class="fw-titlebar">
+				<img class="face" src="img/game/achievement_character_dwarf_male.png" alt="">
+				<span class="t-title">Taberneiro Belm</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="fw-content">
+				<div class="hd" style="--c:#4FC3F7">
+					<span class="qbox"><img src="img/Map/Media/Pins/quest_turnin.png" alt=""></span>
+					<div class="info"><span class="name">Problemas de Abastecimento</span><div class="chips"><span class="chip" style="--c:#FFE14D">Nível 7 · Normal</span><span class="chip" style="--c:#4FC3F7"><img src="img/Media/Dialogue/tag_new.png" alt="">Nova</span></div></div>
+				</div>
+				<div class="body">
+					<div class="quote">Ah, as carroças chegaram inteiras! Você salvou o estoque de inverno. Escolha algo do depósito, por conta da casa.</div>
+					<div class="sec">RECOMPENSAS</div>
+					<div class="p-muted">Escolha uma:</div>
+					<div class="grid">
+						<div class="rw"><span class="ib" style="--q:rgba(255,255,255,.9)"><img src="img/game/inv_axe_09.png" alt=""></span><div class="tx"><span class="nm" style="color:#fff">Machadinha de Carroceiro</span><span class="st">Uma mão · Machado</span></div><span class="key">1</span><span class="marks"><img src="img/game/ui-goldicon.png" alt=""></span></div>
+						<div class="rw sel"><span class="ib" style="--q:rgba(30,255,0,.9)"><img src="img/game/inv_boots_cloth_03.png" alt=""></span><div class="tx"><span class="nm" style="color:var(--q2)">Botas Forradas de Lã</span><span class="st">Pés · Tecido</span></div><span class="key">2</span><span class="marks"><span class="pick"><i class="glyph g-check"></i></span><span class="up">+9%</span></span></div>
+					</div>
+					<span class="mk" style="left:440px;top:132px">23</span>
+					<div class="p-muted">Você também receberá:</div>
+					<div class="also"><span class="coin">8<img src="img/game/ui-silvericon.png" alt=""></span><span class="xp">680 XP</span></div>
+				</div>
+				<div class="ft">
+					<span class="note"><span class="cap">Tab</span>trocar recompensa</span>
+					<span class="fb kb"><span class="cap">Esc</span>Cancelar</span>
+					<span class="fb primary kb" style="color:var(--title)"><span class="cap pri">Espaço</span>Concluir missão</span>
+				</div>
+				<span class="mk" style="left:30px;top:282px">24</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">21</span><div><b>Cartão de entrega</b> — um por item pedido: ícone de 40, nome, “tem / precisa” (vermelho enquanto falta, verde com visto quando completo) e a barra verde; o filete fica verde-claro quando completo.<span class="src">NeedCard · Quest.lua:876-946</span></div></li>
+		<li><span class="n">22</span><div><b>Continuar travado</b> — o botão desligado mostra o motivo como nota do rodapé e como dica (“Faltam …”). Se a entrega custa dinheiro, o botão espera um instante antes de aceitar a tecla.<span class="src">Progress · DLG_MISSING · Quest.lua:1101-1118</span></div></li>
+		<li><span class="n">23</span><div><b>Recompensa escolhida</b> — véu e filete ciano e o círculo ciano com visto sobre a borda; clique, 1–9 ou Tab escolhem.<span class="src">PaintItem · Quest.lua:327-339</span></div></li>
+		<li><span class="n">24</span><div><b>Nota com tecla</b> — “Tab trocar recompensa” quando há mais de uma escolha; sem escolha feita, Concluir missão fica desligado com a dica.<span class="src">Complete · DLG_SWAP_REWARD · Quest.lua:1121-1178</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Livro, carta ou placa <small>um livro de duas páginas, na primeira</small></h2>
+	<div class="stage">
+		<div class="ui fw bk">
+			<div class="fw-titlebar"><span class="t-title"></span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="fw-content">
+				<div class="bh"><img src="img/Media/Dialogue/book.png" alt=""><span style="font-size:16px;color:var(--title);text-shadow:1px -1px 0 #000">A Fundação de Altaforja</span></div>
+				<span class="mk" style="left:16px;top:16px">25</span>
+				<div class="bb">
+					<h1>Capítulo I</h1>
+					<p>Muito antes de os anões se dividirem em clãs, os Barbabronze escavaram as primeiras galerias sob o pico de Khaz Modan. Dizem que a forja central foi acesa com o calor da própria montanha.</p>
+					<p>Por gerações, mineiros e ferreiros trabalharam lado a lado, e a cidade cresceu para dentro da rocha. Cada salão novo era celebrado com um barril de cerveja Cervaforte, tradição que segue até hoje.</p>
+					<p>Foi nesses salões que o rei Modimus Bigorna governou com sabedoria, até a guerra que separaria os três irmãos e mudaria para sempre o destino de Altaforja.</p>
+					<div class="fscroll" style="right:0;--top:0%;--h:70%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				</div>
+				<span class="mk" style="left:200px;top:120px">26</span>
+				<div class="ft">
+					<span class="fib boxed" style="color:var(--textDisabled)"><i class="glyph g-chevron g-left"></i></span>
+					<span class="t-small">Página 1</span>
+					<span class="fib boxed"><i class="glyph g-chevron g-right"></i></span>
+				</div>
+				<span class="mk" style="left:200px;top:440px">27</span>
+			</div>
+		</div>
+		<div class="cap-col">
+			<span class="cap" style="font:11px var(--shell-ui);color:var(--shell-muted)">O ícone do cabeçalho segue o material:</span>
+			<div style="display:flex;gap:16px;align-items:center">
+				<img src="img/Media/Dialogue/book.png" alt="" style="width:32px"><span class="t-small">livro</span>
+				<img src="img/Media/Dialogue/letter.png" alt="" style="width:32px"><span class="t-small">carta</span>
+				<img src="img/Media/Dialogue/plaque.png" alt="" style="width:32px"><span class="t-small">placa (pedra, mármore, bronze, prata)</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">25</span><div><b>Cabeçalho</b> — ícone de 32 px pelo material (livro, carta ou placa) e o título na fonte DialogueTitle; linha embaixo.<span class="src">Book.lua:35-60, 140</span></div></li>
+		<li><span class="n">26</span><div><b>Texto</b> — o jogo entrega HTML simples (&lt;p&gt;, &lt;h1&gt;–&lt;h3&gt;) ou texto; parágrafos na fonte Dialogue clara, títulos em amarelo; rola com a barra do tema.<span class="src">Fonts · Book.lua:62-70</span></div></li>
+		<li><span class="n">27</span><div><b>Páginas</b> — setas nos cantos (desligada na primeira/última) e “Página N” no meio; enquanto o texto é traduzido, uma barra ciano “Traduzindo...”.<span class="src">PageButton · DLG_BOOK_* · Book.lua:22-33, 108-127</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Os retratos são o rosto 3D do PNJ renderizado pelo jogo; aqui um ícone faz as vezes dele.</li>
+		<li>A altura da janela acompanha o conteúdo (corpo entre 90 e 430 px; acima disso, rolagem) e a página aparece com um fade curto (opção).</li>
+		<li>Confirmação e código pedidos pelo PNJ (GOSSIP_CONFIRM / GOSSIP_ENTER_CODE) aparecem dentro desta janela, no lugar do pop-up do jogo.</li>
+		<li>Em masmorras e raides a janela do jogo volta (opção), e tudo fica desligado com o DialogueUI ativo.</li>
+		<li>As cores das etiquetas usam <code>color-mix</code> do CSS para o véu de 12% e o filete de 45%; os nomes de missões, itens e PNJs são ilustrativos.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

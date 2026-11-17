@@ -23,3 +23,6 @@ __pycache__/
 
 # Arquivos de trabalho: fontes da arte (IA), prompts e extrações do jogo (ver temp/README.md)
 temp/
+
+# Fontes do jogo extraídas para os mockups HTML (não versionar nem publicar)
+docs/interfaces/assets/fonts/

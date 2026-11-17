@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Barras do HUD</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* tela livre: as peças em pixels 1:1, posição absoluta dentro de .cv */
+	.cv { position: relative; flex: none; }
+	.abs { position: absolute; }
+	.row { display: flex; gap: 2px; }
+	.outline { text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000; }
+
+	/* ---- botão de ação (Blizzard/ActionBars.lua): 45 px, ícone cortado 3 px (ICON_INSET), caixa e filete
+	   no mesmo retângulo; fundo "control" a 40% (buttonAlpha), filete rimSoft a 0.85 (0.5 vazio) ---- */
+	.ab { width: 45px; height: 45px; position: relative; flex: none; --in: 3px; }
+	.ab::before { content: ""; position: absolute; inset: var(--in); border-radius: 6px; background: rgba(9, 10, 11, .4); }
+	.ab > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; clip-path: inset(var(--in) round 6px); }
+	.ab::after { content: ""; position: absolute; inset: var(--in); border-radius: 6px; border: 1.5px solid rgba(199, 161, 87, .85); z-index: 3; }
+	.ab.empty::after { border-color: rgba(199, 161, 87, .5); }
+	.ab.sm { width: 30px; height: 30px; --in: 1px; } /* botões pequenos: SMALL_GROW 2 (3 - 2 = 1) */
+	.ab .hk, .ab .ct, .ab .mc, .ab .nm, .ab .cdt { position: absolute; z-index: 4; font-family: var(--font-num); line-height: 1; }
+	.ab .hk { top: 6px; right: 6px; font-size: 12px; color: var(--textMuted); }
+	.ab .hk.red { color: #FF2020; }
+	.ab .ct { right: 6px; bottom: 6px; font-size: 13px; color: var(--text); }
+	.ab .mc { left: 4px; bottom: 4px; font-size: 13px; color: rgb(128, 199, 255); background: rgba(0, 0, 0, .6); padding: 1px 2px; border-radius: 2px; }
+	.ab .mc.up { bottom: auto; top: 50%; transform: translateY(-50%); }
+	.ab .nm { left: 0; right: 0; bottom: 5px; text-align: center; font-family: var(--font); font-size: 10px; color: var(--text); }
+	.ab .cd { position: absolute; inset: var(--in); border-radius: 6px; z-index: 2; background: conic-gradient(transparent 0 var(--p), rgba(0, 0, 0, .72) var(--p) 360deg); }
+	.ab .cdt { left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 17px; color: #fff; }
+	.ab .chk { position: absolute; inset: var(--in); border-radius: 6px; z-index: 2; box-shadow: inset 0 0 7px 2px rgba(79, 195, 247, .8); }
+	.ab .hov { position: absolute; inset: var(--in); border-radius: 6px; z-index: 2; box-shadow: inset 0 0 9px 2px rgba(255, 209, 97, .55); }
+	.ab .fly { position: absolute; left: 50%; top: 1px; margin-left: -6px; width: 12px; height: 12px; color: var(--gold); z-index: 5; }
+	.ab.blue > img { filter: brightness(.55) sepia(1) hue-rotate(180deg) saturate(3); } /* sem mana: o jogo tinge o ícone de azul */
+	.ab.tint::after { border-color: var(--t); }
+	.ab.tint.empty::after { border-color: var(--te); }
+
+	/* caixinha (setas de página, setas do totem, botões da lista): Box() = vidro + rimSoft */
+	.sbox { position: relative; border-radius: 6px; background: rgba(9, 10, 11, .4); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--textMuted); flex: none; }
+	.sbox .glyph { width: 10px; height: 10px; }
+	.sbox.hover { border-color: var(--rimStrong); color: var(--gold); }
+	/* painel atrás de uma lista (Panel): window a 0.9 + rimSoft */
+	.panel { border-radius: 6px; background: rgba(14, 15, 17, .9); border: 1.5px solid var(--rimSoft); }
+
+	/* ---- barras de XP e reputação (Blizzard/StatusBars.lua): trilho opaco, filete edgeHover, recorte 2 px ---- */
+	.sb { position: absolute; height: 14px; background: var(--track); border: 1.5px solid var(--edgeHover); border-radius: 6px; }
+	.sb .clip { position: absolute; inset: 2px; overflow: hidden; border-radius: 4px; }
+	.sb .band { position: absolute; left: 0; top: 0; bottom: 0; width: var(--r); background: rgba(69, 148, 255, .3); }
+	.sb .fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 4px; background: linear-gradient(var(--top), var(--bot)); }
+	.sb .fill::after { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 1px; background: rgba(255, 255, 255, .1); }
+	.sb .ticks { position: absolute; inset: 0; background: linear-gradient(to right, rgba(255, 255, 255, .1) 1px, transparent 1px) calc(100% / 20) 0 / calc(100% / 20) 100% repeat-x; }
+	.sb .txt { position: absolute; inset: -2px 0 0; display: grid; place-items: center; font-size: 11px; color: rgba(230, 230, 230, 1); text-shadow: 1px -1px 0 #000, 1px 1px 1px #000; white-space: nowrap; }
+	.xp { --top: rgb(132, 94, 197); --bot: rgb(81, 50, 132); }
+	.xp.rested { --top: rgb(78, 132, 206); --bot: rgb(38, 81, 139); }
+	.rep { --top: rgb(87, 167, 94); --bot: rgb(45, 109, 50); }
+
+	/* ---- micromenu (Blizzard/HudBars.lua): botão 32x40, vizinhos sobrepostos 5 px, caixa 5/4 px para dentro ---- */
+	.mm { position: absolute; display: flex; }
+	.mb { position: relative; width: 32px; height: 40px; flex: none; }
+	.mb + .mb { margin-left: -5px; }
+	.mb .bx { position: absolute; left: 5px; top: 4px; width: 22px; height: 32px; border-radius: 6px; background: rgba(9, 10, 11, .4); border: 1.5px solid var(--rimSoft); }
+	.mb img { position: absolute; left: 6px; top: 10px; width: 20px; height: 20px; }
+	.mb.portrait img { left: 7px; top: 8px; width: 18px; height: 24px; object-fit: cover; border-radius: 3px; }
+	.mb.hover .bx { border-color: var(--rimStrong); }
+	.mb.pushed .bx { border-color: var(--accent); }
+	.mb.pushed img { top: 11px; }
+	.mb.off img { filter: grayscale(1); opacity: .6; }
+
+	/* ---- bolsas: caixa 1 px além do botão (OUTSET 1); mochila 40, espaços 30 ---- */
+	.bag { position: relative; width: 40px; height: 40px; flex: none; }
+	.bag.s30 { width: 30px; height: 30px; }
+	.bag::before { content: ""; position: absolute; inset: -1px; border-radius: 6px; background: rgba(9, 10, 11, .4); border: 1.5px solid var(--rimSoft); }
+	.bag > img { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); }
+	.bag > img.game { inset: 0; width: 100%; height: 100%; object-fit: cover; clip-path: inset(8%); transform: scale(1.19); }
+	.bag.open::after { content: ""; position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid var(--accent); }
+	.bag .gauge { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: rgba(0, 0, 0, .75); }
+	.bag .gauge i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); background: var(--c, var(--accent)); }
+	.bag .free { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font: 11px/1 var(--font-num); color: var(--text); background: rgba(0, 0, 0, .6); padding: 1px 2px; border-radius: 2px; }
+	.bag .cnt { position: absolute; right: 2px; bottom: 1px; font: 11px/1 var(--font-num); color: var(--text); }
+	.bag.flash { box-shadow: 0 0 10px 4px rgba(79, 195, 247, .55); border-radius: 6px; }
+	.bag.alert { box-shadow: 0 0 10px 4px rgba(242, 84, 92, .6); border-radius: 6px; }
+	.key { position: relative; width: 22px; height: 22px; flex: none; border-radius: 6px; background: rgba(9, 10, 11, .4); border: 1.5px solid var(--rimSoft); }
+	.key img { position: absolute; inset: 0; width: 100%; height: 100%; }
+	.key.faint { opacity: .45; } .key.faint img { filter: grayscale(1); }
+
+	/* a dica do jogo na caixa do tema (Blizzard/Tooltips.lua): fundo window, filete edge */
+	.gtip { background: var(--window); border: 1.5px solid var(--edge); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #fff; min-width: 180px; box-shadow: 0 4px 14px rgba(0, 0, 0, .7); }
+	.gtip .h { font-size: 14px; margin-bottom: 2px; }
+	.gtip .l { display: flex; justify-content: space-between; gap: 18px; line-height: 1.35; }
+	.gtip .gap { height: 12px; }
+	.gtip .lab { color: #ccc; }
+
+	.cap { text-align: center; }
+	.item { display: flex; flex-direction: column; align-items: center; gap: 8px; position: relative; }
+	.leave { position: relative; width: 32px; height: 32px; border-radius: 6px; background: rgba(9, 10, 11, .4); border: 1.5px solid var(--rimSoft); }
+	.leave img { position: absolute; inset: 0; width: 100%; height: 100%; }
+	.leave.hover { border-color: var(--rimStrong); }
+	.ring { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2.4px solid var(--c); opacity: .55; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Barras</h1>
+	</div>
+	<div class="meta">
+		<span>Sempre na tela; cada visual liga em <code>/foui</code> › Visual do jogo</span>
+		<span>Código <code>Blizzard/ActionBars.lua</code> · <code>Blizzard/BagBar.lua</code> · <code>Blizzard/HudBars.lua</code> · <code>Blizzard/StatusBars.lua</code> · <code>Blizzard/VehicleLeave.lua</code> · <code>Blizzard/TotemBar.lua</code> · <code>Hub/ActionBars.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">As barras são as do jogo (seguras, usadas em combate): o ForeverUI só troca a aparência. A moldura do jogo vai a alfa 0 e no lugar fica a família de caixas do tema: vidro escuro a 40% (a opção <i>buttonAlpha</i>), filete dourado fino e dourado forte com o mouse em cima. Onde as barras ficam continua sendo do Modo de Edição do jogo.</p>
+
+<section class="scene">
+	<h2>Parte de baixo da tela <small>mago nível 38, descansado, com a barra de bolsas compacta</small></h2>
+	<div class="stage free">
+		<div class="ui cv" style="width:1180px;height:206px">
+			<!-- barra 2 (MultiBarBottomLeft) -->
+			<div class="abs row" style="left:20px;top:20px">
+				<div class="ab"><img src="img/game/spell_holy_magicalsentry.png" alt=""><span class="hk outline">s1</span><span class="mc outline">410</span></div>
+				<div class="ab"><img src="img/game/spell_frost_frostarmor02.png" alt=""><span class="hk outline">s2</span><span class="mc outline">305</span></div>
+				<div class="ab"><img src="img/game/spell_arcane_teleportstormwind.png" alt=""><span class="fly glyph g-chevron g-up"></span><span class="hk outline">s3</span></div>
+				<div class="ab"><img src="img/game/ability_mount_ridinghorse.png" alt=""><span class="hk outline">s4</span></div>
+				<div class="ab"><img src="img/game/inv_misc_rune_01.png" alt=""><span class="cd" style="--p:110deg"></span><span class="cdt outline">38m</span><span class="hk outline">s5</span></div>
+				<div class="ab"><img src="img/game/spell_fire_selfdestruct.png" alt=""><span class="nm outline">Explosão</span><span class="mc outline up">390</span></div>
+				<div class="ab empty"></div><div class="ab empty"></div><div class="ab empty"></div><div class="ab empty"></div><div class="ab empty"></div><div class="ab empty"></div>
+			</div>
+			<!-- barra principal -->
+			<div class="abs row" style="left:20px;top:68px">
+				<div class="ab"><img src="img/game/spell_frost_frostbolt02.png" alt=""><span class="hk outline">1</span><span class="mc outline">160</span></div>
+				<div class="ab"><img src="img/game/spell_fire_flamebolt.png" alt=""><span class="hk outline">2</span><span class="mc outline">220</span></div>
+				<div class="ab"><img src="img/game/spell_fire_fireball.png" alt=""><span class="cd" style="--p:250deg"></span><span class="cdt outline">2</span><span class="hk outline">3</span><span class="mc outline">160</span></div>
+				<div class="ab"><img src="img/game/spell_nature_starfall.png" alt=""><span class="hk outline">4</span><span class="mc outline">340</span></div>
+				<div class="ab"><img src="img/game/spell_frost_frostnova.png" alt=""><span class="hk outline">5</span><span class="mc outline">85</span></div>
+				<div class="ab"><img src="img/game/spell_frost_glacier.png" alt=""><span class="hk outline red">6</span><span class="mc outline">290</span></div>
+				<div class="ab"><img src="img/game/spell_nature_polymorph.png" alt=""><span class="hk outline red">7</span><span class="mc outline">120</span></div>
+				<div class="ab"><img src="img/game/spell_frost_iceshock.png" alt=""><span class="hk outline">8</span><span class="mc outline">230</span></div>
+				<div class="ab"><img src="img/game/spell_arcane_blink.png" alt=""><span class="hk outline">9</span><span class="mc outline">205</span></div>
+				<div class="ab"><img src="img/game/spell_nature_purge.png" alt=""><span class="hk outline">0</span></div>
+				<div class="ab"><img src="img/game/inv_misc_gem_emerald_01.png" alt=""><span class="hk outline">-</span><span class="ct outline">1</span></div>
+				<div class="ab"><img src="img/game/inv_drink_07.png" alt=""><span class="hk outline">=</span><span class="ct outline">20</span></div>
+			</div>
+			<!-- setas de página e número -->
+			<div class="abs" style="left:588px;top:68px;width:17px;display:flex;flex-direction:column;align-items:center;gap:1px">
+				<span class="sbox" style="width:17px;height:13px"><i class="glyph g-chevron g-up"></i></span>
+				<span class="num" style="font-size:12px;color:var(--text);line-height:15px">1</span>
+				<span class="sbox" style="width:17px;height:13px"><i class="glyph g-chevron"></i></span>
+			</div>
+			<!-- reputação (container secundário) e XP (principal) -->
+			<div class="sb rep" style="left:20px;top:117px;width:562px"><div class="clip"><span class="fill" style="--v:36%"></span><span class="ticks"></span></div><span class="txt">Ventobravo 2.150 / 6.000</span></div>
+			<div class="sb xp rested" style="left:20px;top:134px;width:562px"><div class="clip"><span class="band" style="--r:62%"></span><span class="fill" style="--v:27%"></span><span class="ticks"></span></div><span class="txt">XP: 12.340 / 45.600 (27%)</span></div>
+
+			<!-- bolsa compacta + chaveiro -->
+			<div class="key abs" style="left:1089px;top:109px"><img src="img/Media/Bags/bag_keyring.png" alt=""></div>
+			<div class="bag abs" style="left:1114px;top:100px"><img src="img/Media/Bags/bag_backpack.png" alt=""><span class="free">35</span><span class="gauge"><i style="--v:45%"></i></span></div>
+			<!-- micromenu -->
+			<div class="mm" style="left:885px;top:150px">
+				<div class="mb portrait"><span class="bx"></span><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_spellbook.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_talents.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_professions.png" alt=""></div>
+				<div class="mb pushed"><span class="bx"></span><img src="img/Media/Micro/micro_questlog.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_guild.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_groupfinder.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_collections.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_menu.png" alt=""></div>
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_help.png" alt=""></div>
+			</div>
+
+			<span class="mk" style="left:18px;top:64px">1</span>
+			<span class="mk" style="left:418px;top:16px">2</span>
+			<span class="mk" style="left:160px;top:112px">3</span>
+			<span class="mk" style="left:250px;top:16px">4</span>
+			<span class="mk" style="left:118px;top:16px">5</span>
+			<span class="mk" style="left:612px;top:66px">6</span>
+			<span class="mk" style="left:8px;top:122px">7</span>
+			<span class="mk" style="left:596px;top:142px">8</span>
+			<span class="mk" style="left:880px;top:148px">9</span>
+			<span class="mk" style="left:1160px;top:98px">10</span>
+			<span class="mk" style="left:1084px;top:104px">11</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Botão de ação</b> — 45 px; o ícone é cortado onde a moldura do jogo terminava (3 px, a borda da recarga), e a caixa (vidro a 40%) e o filete dourado ficam nesse mesmo retângulo, cantos de 6 px.<span class="src">Blizzard/ActionBars.lua:96 · Dress :339</span></div></li>
+		<li><span class="n">2</span><div><b>Espaço vazio</b> — só o vidro escuro e o filete mais fraco (0.5 em vez de 0.85): a barra continua visível sem virar quadrados pretos.<span class="src">RIM_ALPHA, EMPTY_RIM_ALPHA · ActionBars.lua:105</span></div></li>
+		<li><span class="n">3</span><div><b>Custo de mana</b> — em azul-claro, 13 px, numa etiqueta escura no canto de baixo à esquerda (a tecla fica em cima à direita). Com o nome de uma macro embaixo, sobe para o meio da lateral.<span class="src">Hub/ActionBars.lua:96-117</span></div></li>
+		<li><span class="n">4</span><div><b>Recarga</b> — a varredura e a contagem são do jogo, dentro do mesmo recorte da caixa.<span class="src">ActionBars.lua:7 (cabeçalho)</span></div></li>
+		<li><span class="n">5</span><div><b>Lista de feitiços (flyout)</b> — a seta do jogo a alfa 0 e o nosso chevron dourado no lugar, girando para onde a lista abre.<span class="src">AfterArrow · ActionBars.lua:271</span></div></li>
+		<li><span class="n">6</span><div><b>Página da barra</b> — setas em caixinhas com chevron e o número na fonte de números; a moldura, as pontas e os divisores da barra principal somem.<span class="src">DressMainBar · ActionBars.lua:420</span></div></li>
+		<li><span class="n">7</span><div><b>Barra de reputação</b> — trilho escuro opaco, filete neutro, preenchimento arredondado na cor do nível (verde: amistoso) com degradê e um brilho fino no topo; marcas de segmento a 10%.<span class="src">Blizzard/StatusBars.lua:307 (Cover)</span></div></li>
+		<li><span class="n">8</span><div><b>Barra de XP</b> — roxa, azul enquanto descansado; a faixa de descanso é um vidro azul a 30% além do preenchimento. O texto fica sempre visível (o do jogo, ou “valor / necessário”).<span class="src">COLOURS · StatusBars.lua:82 · SyncText :237</span></div></li>
+		<li><span class="n">9</span><div><b>Micromenu</b> — a caixa do tema no lugar do quadro do jogo (22 × 32 dentro de cada botão de 32 × 40) e os nossos ícones pintados; o retrato do personagem continua do jogo. Filete ciano no botão com o painel aberto (aqui: missões).<span class="src">Blizzard/HudBars.lua:83-105 · PaintMicroRim :225</span></div></li>
+		<li><span class="n">10</span><div><b>Mochila compacta</b> — só a mochila fica ao lado do menu, no nosso ícone, com um medidor fino de quão cheias estão as bolsas (ciano; dourado acima de 80%; vermelho cheio) e os espaços livres numa etiqueta escura.<span class="src">Blizzard/BagBar.lua:94-107 · PaintGauge :322</span></div></li>
+		<li><span class="n">11</span><div><b>Chaveiro</b> — o nosso botão (55% da altura da mochila, 3 px ao lado, do lado para onde as bolsas abrem); clique abre a janela de bolsas com o chaveiro em foco.<span class="src">PlaceKeyring · BagBar.lua:345 · OpenKeyring :498</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Estados do botão de ação <small>um botão por estado, 1:1</small></h2>
+	<div class="stage">
+		<div class="item"><div class="ab"><img src="img/game/spell_frost_frostbolt02.png" alt=""><span class="hk outline">1</span><span class="mc outline">160</span></div><span class="cap">normal</span></div>
+		<div class="item"><div class="ab"><img src="img/game/spell_fire_selfdestruct.png" alt=""><span class="nm outline">Explosão</span><span class="mc outline up">390</span><span class="hk outline">s6</span></div><span class="cap">macro (custo sobe)</span><span class="mk" style="left:2px;top:2px">12</span></div>
+		<div class="item"><div class="ab"><img src="img/game/spell_fire_fireball.png" alt=""><span class="cd" style="--p:140deg"></span><span class="cdt outline">5</span><span class="hk outline">3</span></div><span class="cap">em recarga</span></div>
+		<div class="item"><div class="ab"><img src="img/game/spell_nature_polymorph.png" alt=""><span class="hk outline red">7</span><span class="mc outline">120</span></div><span class="cap">fora de alcance</span><span class="mk" style="left:2px;top:2px">13</span></div>
+		<div class="item"><div class="ab blue"><img src="img/game/spell_nature_starfall.png" alt=""><span class="hk outline">4</span><span class="mc outline">340</span></div><span class="cap">sem mana</span></div>
+		<div class="item"><div class="ab"><img src="img/game/spell_frost_frostarmor02.png" alt=""><span class="chk"></span><span class="hk outline">s2</span></div><span class="cap">ativo (marcado)</span><span class="mk" style="left:2px;top:2px">14</span></div>
+		<div class="item"><div class="ab"><img src="img/game/spell_arcane_blink.png" alt=""><span class="hov"></span><span class="hk outline">9</span><span class="mc outline">205</span></div><span class="cap">mouse em cima</span><span class="mk" style="left:2px;top:2px">15</span></div>
+		<div class="item"><div class="ab"><img src="img/game/inv_drink_07.png" alt=""><span class="hk outline">=</span><span class="ct outline">20</span></div><span class="cap">com quantidade</span></div>
+		<div class="item"><div class="ab empty"><span class="hk outline">s7</span></div><span class="cap">vazio</span></div>
+		<div class="item" style="justify-content:flex-end">
+			<div class="panel" style="padding:4px;display:flex;flex-direction:column;gap:4px;position:relative">
+				<div class="ab sm"><img src="img/game/spell_arcane_teleportdarnassus.png" alt=""></div>
+				<div class="ab sm"><img src="img/game/spell_arcane_teleportironforge.png" alt=""></div>
+				<div class="ab sm"><img src="img/game/spell_arcane_teleportstormwind.png" alt=""></div>
+			</div>
+			<div class="ab"><img src="img/game/spell_arcane_teleportstormwind.png" alt=""><span class="fly glyph g-chevron g-up"></span><span class="hk outline">s3</span></div>
+			<span class="cap">lista aberta</span>
+			<span class="mk" style="left:4px;top:4px">16</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">12</span><div><b>Macro</b> — o nome da macro (do jogo) ocupa a faixa de baixo; o custo de mana sobe para o meio da lateral esquerda.<span class="src">Hub/ActionBars.lua:104-117</span></div></li>
+		<li><span class="n">13</span><div><b>Fora de alcance</b> — a tecla fica vermelha (a cor do jogo); dentro do alcance volta ao cinza do tema, não ao cinza do jogo.<span class="src">AfterRange · ActionBars.lua:311</span></div></li>
+		<li><span class="n">14</span><div><b>Marcado</b> (forma, ataque automático, armadura ativa) — o brilho do jogo dessaturado e tingido de ciano: é estado.<span class="src">TintGlows · ActionBars.lua:222</span></div></li>
+		<li><span class="n">15</span><div><b>Mouse em cima</b> — o realce do jogo tingido de dourado.<span class="src">TintGlows · ActionBars.lua:228</span></div></li>
+		<li><span class="n">16</span><div><b>Lista aberta</b> (SpellFlyout) — o fundo do jogo some e fica o nosso painel (fundo da janela a 90% e filete suave); os botões da lista ganham a mesma caixa, um pouco maior por serem pequenos.<span class="src">AfterSpellFlyout · ActionBars.lua:453 · SMALL_GROW :100</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Bolsas e micromenu <small>a mochila compacta nos três níveis, o chaveiro e as dicas</small></h2>
+	<div class="stage">
+		<div class="item"><div class="bag"><img src="img/Media/Bags/bag_backpack.png" alt=""><span class="free">35</span><span class="gauge"><i style="--v:45%"></i></span></div><span class="cap">até 80%</span></div>
+		<div class="item"><div class="bag"><img src="img/Media/Bags/bag_backpack.png" alt=""><span class="free">6</span><span class="gauge"><i style="--v:90%;--c:var(--gold)"></i></span></div><span class="cap">acima de 80%</span></div>
+		<div class="item"><div class="bag alert"><img src="img/Media/Bags/bag_backpack.png" alt=""><span class="free" style="color:var(--danger)">0</span><span class="gauge"><i style="--v:100%;--c:var(--danger)"></i></span></div><span class="cap">cheia (pulso vermelho)</span><span class="mk" style="left:2px;top:2px">17</span></div>
+		<div class="item"><div class="bag flash"><img src="img/Media/Bags/bag_backpack.png" alt="" style="transform:scale(1.1)"><span class="free">34</span><span class="gauge"><i style="--v:47%"></i></span></div><span class="cap">chegou saque</span></div>
+		<div class="item"><div style="display:flex;gap:12px"><div class="key"><img src="img/Media/Bags/bag_keyring.png" alt=""></div><div class="key faint"><img src="img/Media/Bags/bag_keyring.png" alt=""></div></div><span class="cap">chaveiro: com / sem chaves</span></div>
+
+		<div class="gtip" style="position:relative">
+			<div class="h">Mochila</div>
+			<div class="gap"></div>
+			<div class="l"><span class="lab">Bolsas</span><span>35/64</span></div>
+			<div class="l"><span class="lab">Aljava e munição</span><span style="color:var(--gold)">2/16</span></div>
+			<div class="l"><span class="lab">Bolsas de profissão</span><span>12/16</span></div>
+			<div class="l"><span class="lab">Ouro</span><span class="money"><span class="g">42<i></i></span><span class="s">17<i></i></span><span class="c">85<i></i></span></span></div>
+			<div class="l"><span class="lab">Itens novos</span><span style="color:var(--accent)">3</span></div>
+			<div style="color:var(--textMuted)">Botão direito: organizar as bolsas</div>
+			<span class="mk" style="left:-8px;top:8px">18</span>
+		</div>
+		<div class="gtip">
+			<div class="h" style="color:var(--title)">Chaveiro</div>
+			<div class="l"><span class="lab">Chaves</span><span style="color:var(--gold)">3/12</span></div>
+			<div style="color:var(--textMuted)">Clique: abrir as bolsas no chaveiro</div>
+		</div>
+
+		<div class="item" style="position:relative">
+			<div style="display:flex;gap:4px;align-items:center">
+				<div class="bag s30"><img class="game" src="img/game/inv_misc_bag_10.png" alt=""></div>
+				<div class="bag s30 open"><img class="game" src="img/game/inv_misc_bag_08.png" alt=""></div>
+				<div class="bag s30"><img class="game" src="img/game/inv_misc_bag_08.png" alt=""></div>
+				<div class="bag s30"><img class="game" src="img/game/inv_misc_bag_10.png" alt=""></div>
+				<div class="bag"><img class="game" src="img/game/inv_misc_bag_08.png" alt=""><span class="cnt outline">(35)</span></div>
+			</div>
+			<span class="cap">barra completa (compacta desligada), uma bolsa aberta</span>
+			<span class="mk" style="left:62px;top:2px">19</span>
+		</div>
+
+		<div class="item" style="position:relative">
+			<div class="mm" style="position:relative">
+				<div class="mb"><span class="bx"></span><img src="img/Media/Micro/micro_spellbook.png" alt=""></div>
+				<div class="mb hover"><span class="bx"></span><img src="img/Media/Micro/micro_talents.png" alt=""></div>
+				<div class="mb pushed"><span class="bx"></span><img src="img/Media/Micro/micro_questlog.png" alt=""></div>
+				<div class="mb off"><span class="bx"></span><img src="img/Media/Micro/micro_groupfinder.png" alt=""></div>
+			</div>
+			<span class="cap">normal · mouse · aberto · desligado</span>
+			<span class="mk" style="left:2px;top:2px">20</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">17</span><div><b>Bolsas cheias</b> — medidor e número em vermelho e um brilho vermelho que pulsa três vezes. Quando entra saque, o ícone dá um pulo (1.18×) e pisca um brilho ciano.<span class="src">BuildAnimations · BagBar.lua:458 · PULSES :105</span></div></li>
+		<li><span class="n">18</span><div><b>Dica da mochila</b> — depois da dica do jogo: livres/total por tipo de bolsa (dourado acima de 80%, vermelho cheio), o ouro, os itens novos e “Botão direito: organizar as bolsas”.<span class="src">AfterTooltip · BagBar.lua:559</span></div></li>
+		<li><span class="n">19</span><div><b>Barra de bolsas completa</b> — com a compacta desligada, cada espaço ganha a caixa (1 px além do botão) e o ícone recortado; a bolsa aberta mostra um anel ciano. Com a compacta ligada, os espaços voltam enquanto há um item no cursor.<span class="src">AfterBagTextures · HudBars.lua:165 · BagBar.lua:309</span></div></li>
+		<li><span class="n">20</span><div><b>Estados do micromenu</b> — filete dourado forte com o mouse em cima, ciano com o painel aberto (ícone 1 px para baixo), ícone cinza a 60% quando o botão está desligado.<span class="src">PaintMicroIcon · HudBars.lua:231</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Sair do veículo e totens <small>em voo; xamã com a lista de totens de fogo aberta</small></h2>
+	<div class="stage" style="align-items:flex-end">
+		<div class="item"><div class="leave"><img src="img/Hub/Media/leave.png" alt=""></div><span class="cap">sair</span><span class="mk" style="left:2px;top:2px">21</span></div>
+		<div class="item"><div class="leave hover"><img src="img/Hub/Media/leave.png" alt=""></div><span class="cap">mouse em cima</span></div>
+
+		<div class="ui cv" style="width:290px;height:250px">
+			<!-- botão de chamar (com a seta da lista acima) -->
+			<span class="sbox abs" style="left:8px;top:192px;width:20px;height:12px"><i class="glyph g-chevron g-up"></i></span>
+			<div class="ab sm abs" style="left:3px;top:208px"><img src="img/game/spell_shaman_dropall_01.png" alt=""></div>
+			<!-- terra, fogo, água, ar -->
+			<div class="ab sm tint abs" style="left:42px;top:208px;--t:rgba(179,143,77,.9)"><img src="img/game/spell_nature_stoneskintotem.png" alt=""></div>
+			<div class="ab sm tint abs" style="left:78px;top:208px;--t:rgba(242,107,56,.9)"><img src="img/game/spell_fire_searingtotem.png" alt=""></div>
+			<div class="abs" style="left:114px;top:208px;width:30px;height:30px"><span class="ring" style="--c:rgb(77,158,242)"></span></div>
+			<div class="ab sm tint abs" style="left:150px;top:208px;--t:rgba(184,158,242,.9)"><img src="img/game/spell_nature_windfury.png" alt=""></div>
+			<div class="ab sm abs" style="left:189px;top:208px"><img src="img/game/spell_shaman_totemrecall.png" alt=""></div>
+			<!-- lista de fogo aberta sobre o espaço de fogo -->
+			<div class="panel abs" style="left:76px;top:28px;width:34px;padding:2px;display:flex;flex-direction:column;gap:4px">
+				<span class="sbox" style="width:28px;height:28px"><i class="glyph g-close" style="width:12px;height:12px"></i></span>
+				<div class="ab sm" style="--in:0px;width:28px;height:28px"><img src="img/game/spell_fire_searingtotem.png" alt="" style="clip-path:inset(8% round 6px)"></div>
+				<div class="ab sm" style="--in:0px;width:28px;height:28px"><img src="img/game/spell_fireresistancetotem_01.png" alt="" style="clip-path:inset(8% round 6px)"></div>
+				<div class="ab sm" style="--in:0px;width:28px;height:28px"><img src="img/game/spell_fire_selfdestruct.png" alt="" style="clip-path:inset(8% round 6px)"></div>
+				<span class="sbox hover" style="width:28px;height:28px;background:rgba(48,50,55,.6)"><img src="img/game/spell_fire_fireball.png" alt="" style="width:24px;height:24px;clip-path:inset(8% round 4px)"></span>
+			</div>
+			<span class="sbox abs" style="left:83px;top:192px;width:20px;height:12px"><i class="glyph g-chevron"></i></span>
+
+			<span class="mk abs" style="left:4px;top:204px">22</span>
+			<span class="mk abs" style="left:116px;top:204px">23</span>
+			<span class="mk abs" style="left:118px;top:30px">24</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">21</span><div><b>Sair do voo ou do veículo</b> — 32 × 32: a caixa do tema e a nossa seta pintada no lugar do quadro de madeira; a seta fica 25% mais escura enquanto pressionada e o filete dourado forte aparece com o mouse em cima (e quando o jogo trava o realce, ao pedir para pousar).<span class="src">Blizzard/VehicleLeave.lua:80 · PUSHED_SHADE :46</span></div></li>
+		<li><span class="n">22</span><div><b>Barra de totens</b> — chamar os elementos à esquerda, os quatro espaços e recolher à direita, com o visual do botão de ação; o filete de cada espaço na cor do elemento (terra, fogo, água, ar).<span class="src">Blizzard/TotemBar.lua:52 · AfterActionUpdate :71</span></div></li>
+		<li><span class="n">23</span><div><b>Espaço sem totem</b> — só um anel na cor do elemento, a 55%.<span class="src">DressSlot · TotemBar.lua:88</span></div></li>
+		<li><span class="n">24</span><div><b>Lista de totens</b> — o nosso painel; a primeira linha (“nenhum totem”) vira um X cinza; setas de abrir e fechar em caixinhas com chevron.<span class="src">AfterToggle · TotemBar.lua:122 · DressFlyout :146</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Posição e tamanho das barras são do Modo de Edição do jogo (o espaço entre botões aqui é 2 px, aproximado). A altura das barras de XP/reputação (14 px) e o tamanho da mochila (40) e dos espaços de bolsa (30) são aproximados: vêm do jogo, não do addon.</li>
+		<li>Os botões do micromenu dependem do cliente (a lista do código tem 16; aqui 10). O texto das barras de status é o do próprio jogo quando ele existe; o formato mostrado é ilustrativo.</li>
+		<li>Animações: pulo e brilho ciano da mochila ao chegar saque, pulso vermelho ao encher, varredura da recarga, piscar dos botões do micromenu e o brilho de alerta de feitiço (do jogo).</li>
+		<li>A opacidade do vidro (40%) muda ao vivo pela opção da página de visual; o custo de mana pode ser desligado na página Interface.</li>
+		<li>Na lista de totens o botão com o mouse em cima ganha o filete dourado forte (último da lista); a lista real tem os totens que o personagem conhece.</li>
+	</ul>
+</div>
+</body>
+</html>

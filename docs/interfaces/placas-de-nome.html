@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Placas de nome</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Nameplates.lua: OUT_X 3, OUT_Y 3, NAME_LIFT 3, TEXT_INSET 4, GLOW_SPREAD 5, LEVEL_GAP 2, LEVEL_WIDTH 22,
+	   NAME_LIGHT 0.55. Barra da placa (do jogo) aproximada em 118 × 10; fonte da placa: nome 11, textos 10 (aprox.). */
+	.np { position: relative; width: 150px; height: 58px; flex: none; }
+	.np .nm { position: absolute; left: 3px; width: 118px; bottom: calc(100% - 17px); text-align: center; white-space: nowrap; font-size: 11px; line-height: 12px;
+		color: var(--nc, #fff); text-shadow: 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+	.np .box { position: absolute; left: 0; top: 19px; width: 124px; height: 16px; border-radius: 6px; background: var(--track); }
+	.np .box::after, .np .lvl::after, .np .cbx::after { content: ""; position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid var(--rc, var(--rimSoft)); }
+	.np.tgt .box { box-shadow: 0 0 7px 3px rgba(237,237,237,.32); }
+	.np .hb { position: absolute; left: 3px; top: 3px; width: 118px; height: 10px; overflow: hidden; border-radius: 3px; }
+	.np .hb i { position: absolute; inset: 0 auto 0 0; width: var(--v, 100%); border-radius: 3px;
+		background: linear-gradient(to bottom, rgba(255,255,255,.2), rgba(255,255,255,0) 45%, rgba(0,0,0,.2)), var(--c); }
+	.np .hb .vl, .np .hb .pc { position: absolute; top: -1px; font-size: 10px; line-height: 12px; text-shadow: 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+	.np .hb .vl { left: 4px; color: var(--text); font-family: var(--font-num); }
+	.np .hb .pc { right: 4px; color: var(--gold); font-family: var(--font-num); }
+	.np .lvl { position: absolute; left: 126px; top: 19px; width: 22px; height: 16px; border-radius: 6px; background: var(--track);
+		display: grid; place-items: center; font-size: 10px; text-shadow: 1px -1px 0 #000, -1px 1px 0 #000; }
+	/* barra de lançamento da placa (a do jogo, no visual de Blizzard/CastBars.lua) */
+	.np .cbx { position: absolute; left: 0; top: 38px; width: 124px; height: 16px; border-radius: 6px; background: var(--track); }
+	.np .cb { position: absolute; left: 3px; top: 3px; width: 118px; height: 10px; overflow: hidden; border-radius: 3px; }
+	.np .cb i { position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: 3px;
+		background: linear-gradient(to bottom, rgba(255,255,255,.2), rgba(255,255,255,0) 45%, rgba(0,0,0,.2)), var(--cc); }
+	.np .cb .sp { position: absolute; top: 0; bottom: 0; left: var(--v); width: 1px; background: rgba(255,255,255,.85); }
+	.np .cb span { position: absolute; inset: 0; text-align: center; font-size: 9px; line-height: 11px; color: #fff; text-shadow: 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+	.np .cico { position: absolute; left: -15px; top: 40px; width: 12px; height: 12px; overflow: hidden; border-radius: 1px; box-shadow: 0 0 0 1px #000; }
+	.np .cico img { width: 100%; height: 100%; transform: scale(1.19); display: block; }
+	.np .shield { position: absolute; left: -16px; top: 38px; width: 14px; height: 16px; background: linear-gradient(#c8c8c8, #6a6a6a);
+		clip-path: polygon(50% 0, 100% 15%, 92% 60%, 50% 100%, 8% 60%, 0 15%); }
+	/* auras da placa: a caixa e o filete do F.AuraLook */
+	.np .aur { position: absolute; left: 3px; bottom: calc(100% + 1px); display: flex; gap: 4px; }
+	.np .ab { position: relative; width: 18px; height: 18px; }
+	.np .ab::before { content: ""; position: absolute; inset: -2px; background: var(--control); border-radius: 5px; }
+	.np .ab::after { content: ""; position: absolute; inset: -2px; border: 1.5px solid var(--ac, var(--rimSoft)); border-radius: 5px; }
+	.np .ab img { position: relative; width: 100%; height: 100%; display: block; clip-path: inset(8%); transform: scale(1.19); }
+	.np .ab .n { position: absolute; right: -2px; bottom: -3px; z-index: 1; font-size: 10px; color: #fff; text-shadow: 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+	.world { position: relative; width: 1000px; height: 330px; flex: none; }
+	.world > .np { position: absolute; }
+	.grid2 { display: flex; flex-wrap: wrap; gap: 26px 40px; zoom: 2; }
+	.cell { display: flex; flex-direction: column; gap: 6px; padding: 26px 0 0 18px; position: relative; }
+	.grid2 .mk { zoom: .5; }
+	.cell .cap { font-size: 6px; max-width: 160px; line-height: 1.35; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Placas de nome</h1>
+	</div>
+	<div class="meta">
+		<span>Sobre as unidades no mundo (tecla V e opções de placas do jogo); opção em <code>/foui</code> › Visual do jogo</span>
+		<span>Código <code>Blizzard/Nameplates.lua</code> · cores em <code>Theme/Tokens.lua</code> (<code>T.reaction</code>, <code>T.castColor</code>)</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">As placas continuam as do jogo (quais aparecem, tamanho, empilhamento, auras e brilho de ameaça); o ForeverUI põe a barra de vida numa caixa escura arredondada cujo filete conta a ameaça, pinta as criaturas com as cores dos quadros de unidade, mostra a vida nas duas pontas da barra e dá à caixa de nível, às auras e à barra de lançamento o mesmo visual.</p>
+
+<section class="scene">
+	<h2>No mundo, 1:1 <small>seu alvo lançando, um inimigo em você, o foco, um neutro e um amigável</small></h2>
+	<div class="stage">
+		<div class="world ui">
+			<!-- alvo: halo branco, filete branco, lançando -->
+			<div class="np tgt" style="left:420px;top:70px;--c:var(--hostile);--v:64%;--rc:rgba(237,237,237,.9);--nc:#F0ABAB">
+				<div class="aur">
+					<span class="ab" style="--ac:rgba(204,0,0,.9)"><img src="img/game/ability_warrior_sunder.png" alt=""><span class="n">3</span></span>
+					<span class="ab" style="--ac:rgba(51,153,255,.9)"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span>
+				</div>
+				<div class="nm">Mago Defias</div>
+				<div class="box"><div class="hb"><i></i><span class="vl">412</span><span class="pc">64%</span></div></div>
+				<div class="lvl" style="color:#FFD100">23</div>
+				<span class="cico"><img src="img/game/spell_fire_flamebolt.png" alt=""></span>
+				<div class="cbx"><div class="cb" style="--v:55%;--cc:var(--gold)"><i></i><b class="sp"></b><span>Bola de Fogo</span></div></div>
+				<span class="mk" style="left:-6px;top:26px">1</span>
+				<span class="mk" style="left:160px;top:26px">2</span>
+				<span class="mk" style="left:60px;top:-30px">3</span>
+				<span class="mk" style="left:136px;top:46px">4</span>
+			</div>
+			<!-- atacando você -->
+			<div class="np" style="left:170px;top:150px;--c:var(--hostile);--v:92%;--rc:#FF0000;--nc:#F0ABAB">
+				<div class="nm">Saqueador Defias</div>
+				<div class="box"><div class="hb"><i></i><span class="vl">598</span><span class="pc">92%</span></div></div>
+				<div class="lvl" style="color:#FFD100">22</div>
+				<span class="mk" style="left:-6px;top:26px">5</span>
+			</div>
+			<!-- foco -->
+			<div class="np" style="left:700px;top:160px;--c:var(--hostile);--v:100%;--rc:var(--gold);--nc:#F0ABAB">
+				<div class="nm">Bruxo Defias</div>
+				<div class="box"><div class="hb"><i></i><span class="vl">540</span><span class="pc">100%</span></div></div>
+				<div class="lvl" style="color:#FF8040">26</div>
+				<span class="mk" style="left:160px;top:26px">6</span>
+			</div>
+			<!-- neutro -->
+			<div class="np" style="left:60px;top:250px;--c:var(--neutral);--v:100%;--nc:#F7E6A9">
+				<div class="nm">Javali Montanhês</div>
+				<div class="box"><div class="hb"><i></i><span class="vl">310</span><span class="pc">100%</span></div></div>
+				<div class="lvl" style="color:#40BF40">19</div>
+				<span class="mk" style="left:-6px;top:26px">7</span>
+			</div>
+			<!-- amigável -->
+			<div class="np" style="left:820px;top:262px;--c:var(--friendly);--v:100%;--nc:#AFE6AF">
+				<div class="nm">Guarda de Ventobravo</div>
+				<div class="box"><div class="hb"><i></i><span class="vl">1580</span><span class="pc">100%</span></div></div>
+				<div class="lvl" style="color:#FFD100">30</div>
+			</div>
+			<!-- grupo: ele luta com alguém do seu grupo -->
+			<div class="np" style="left:440px;top:250px;--c:var(--hostile);--v:71%;--rc:var(--warning);--nc:#F0ABAB">
+				<div class="nm">Saqueador Defias</div>
+				<div class="box"><div class="hb"><i></i><span class="vl">462</span><span class="pc">71%</span></div></div>
+				<div class="lvl" style="color:#FFD100">22</div>
+				<span class="mk" style="left:160px;top:26px">8</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Caixa da barra</b> — trilho escuro e filete suave 3 px além da barra; o preenchimento arredondado por cima, na cor do jogo ou na nossa.<span class="src">Nameplates.lua:153 Box, 503 Paint</span></div></li>
+		<li><span class="n">2</span><div><b>Caixa de nível</b> — da altura da caixa da barra, 2 px depois dela; o número do jogo (cor de dificuldade) num texto nosso no meio.<span class="src">Nameplates.lua:165 LevelBox, 455</span></div></li>
+		<li><span class="n">3</span><div><b>Auras</b> — as do jogo na caixa e filete de F.AuraLook: dourado suave nos bônus, cor do tipo nas penalidades (sem tipo: vermelho).<span class="src">Nameplates.lua:303 PaintAuraRim, 338</span></div></li>
+		<li><span class="n">4</span><div><b>Barra de lançamento</b> — a do jogo no visual da sua (Blizzard/CastBars.lua): caixa, preenchimento na cor do estado, faísca fina, ícone recortado.<span class="src">Nameplates.lua:260-293</span></div></li>
+		<li><span class="n">5</span><div><b>Atacando você</b> — filete na cor de ameaça do jogo (vermelho; laranja ou amarelo com ameaça alta).<span class="src">Nameplates.lua:239 ThreatColor, 369</span></div></li>
+		<li><span class="n">6</span><div><b>Foco</b> — sem ameaça, filete dourado (o alvo: branco, com halo).<span class="src">Nameplates.lua:378-384</span></div></li>
+		<li><span class="n">7</span><div><b>Cores de reação</b> — criaturas na paleta dos quadros de unidade; o nome num tom claro da mesma cor (55% para o branco).<span class="src">Nameplates.lua:226, 432 RecolorName</span></div></li>
+		<li><span class="n">8</span><div><b>Lutando com seu grupo</b> — em grupo, quando o alvo dele é alguém do grupo: filete laranja.<span class="src">Nameplates.lua:245-248</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Estados lado a lado <small>ampliado 2× para ler os detalhes</small></h2>
+	<div class="stage">
+		<div class="grid2 ui">
+			<div class="cell">
+				<div class="np" style="--c:var(--hostile);--v:88%;--rc:#FFFF78;--nc:#F0ABAB">
+					<div class="nm">Saqueador Defias</div>
+					<div class="box"><div class="hb"><i></i><span class="vl">572</span><span class="pc">88%</span></div></div>
+					<div class="lvl" style="color:#FFD100">22</div>
+				</div>
+				<span class="cap">Ameaça alta, sem ser o tanque: amarelo.</span>
+			</div>
+			<div class="cell">
+				<div class="np" style="--c:var(--hostile);--v:79%;--rc:#FF9900;--nc:#F0ABAB">
+					<div class="nm">Saqueador Defias</div>
+					<div class="box"><div class="hb"><i></i><span class="vl">514</span><span class="pc">79%</span></div></div>
+					<div class="lvl" style="color:#FFD100">22</div>
+				</div>
+				<span class="cap">Em você, mas por pouco: laranja.</span>
+			</div>
+			<div class="cell">
+				<div class="np" style="--c:var(--c-warrior);--v:66%">
+					<div class="nm">Grukmar</div>
+					<div class="box"><div class="hb"><i></i><span class="vl">1210</span><span class="pc">66%</span></div></div>
+					<div class="lvl" style="color:#FFD100">25</div>
+				</div>
+				<span class="cap">Jogador: as cores do jogo (classe) ficam.</span>
+			</div>
+			<div class="cell">
+				<div class="np" style="--c:var(--grey);--v:45%">
+					<div class="nm">Lobo Cinzento</div>
+					<div class="box"><div class="hb"><i></i><span class="vl">143</span><span class="pc">45%</span></div></div>
+					<div class="lvl" style="color:#40BF40">20</div>
+				</div>
+				<span class="cap">Marcado por outro: cinza (o nome fica com a cor do jogo).</span>
+			</div>
+			<div class="cell">
+				<div class="np" style="--c:var(--hostile);--v:70%;--nc:#F0ABAB">
+					<div class="nm">Bruxo Defias</div>
+					<div class="box"><div class="hb"><i></i><span class="vl">378</span><span class="pc">70%</span></div></div>
+					<div class="lvl" style="color:#FFD100">24</div>
+					<span class="cico"><img src="img/game/spell_shadow_lifedrain02.png" alt=""></span>
+					<div class="cbx"><div class="cb" style="--v:62%;--cc:var(--accent)"><i></i><b class="sp"></b><span>Drenar Vida</span></div></div>
+				</div>
+				<span class="cap">Canalizando: ciano.</span>
+			</div>
+			<div class="cell">
+				<div class="np" style="--c:var(--hostile);--v:70%;--nc:#F0ABAB">
+					<div class="nm">Bruxo Defias</div>
+					<div class="box"><div class="hb"><i></i><span class="vl">378</span><span class="pc">70%</span></div></div>
+					<div class="lvl" style="color:#FFD100">24</div>
+					<span class="shield"></span>
+					<div class="cbx"><div class="cb" style="--v:30%;--cc:var(--textMuted)"><i></i><b class="sp"></b><span>Medo</span></div></div>
+					<span class="mk" style="left:-20px;top:92px">1</span>
+				</div>
+				<span class="cap">Não pode ser interrompido: cinza, com o escudo do jogo.</span>
+			</div>
+			<div class="cell">
+				<div class="np" style="--c:var(--hostile);--v:70%;--nc:#F0ABAB">
+					<div class="nm">Bruxo Defias</div>
+					<div class="box"><div class="hb"><i></i><span class="vl">378</span><span class="pc">70%</span></div></div>
+					<div class="lvl" style="color:#FFD100">24</div>
+					<span class="cico"><img src="img/game/spell_shadow_shadowbolt.png" alt=""></span>
+					<div class="cbx"><div class="cb" style="--v:100%;--cc:var(--danger)"><i></i><span>Interrompido</span></div></div>
+				</div>
+				<span class="cap">Interrompido: vermelho.</span>
+			</div>
+			<div class="cell">
+				<div class="np" style="--c:var(--hostile);--v:100%;--nc:#F0ABAB">
+					<div class="aur">
+						<span class="ab"><img src="img/game/spell_frost_frostarmor02.png" alt=""></span>
+						<span class="ab" style="--ac:rgba(0,153,0,.9)"><img src="img/game/spell_nature_corrosivebreath.png" alt=""><span class="n">2</span></span>
+						<span class="ab" style="--ac:rgba(153,0,255,.9)"><img src="img/game/spell_shadow_curseoftounges.png" alt=""></span>
+					</div>
+					<div class="nm">Mago Defias</div>
+					<div class="box"><div class="hb"><i></i></div></div>
+					<div class="lvl" style="color:#FFD100">23</div>
+					<span class="mk" style="left:160px;top:-28px">2</span>
+				</div>
+				<span class="cap">Auras: bônus dourado, Veneno verde, Maldição roxa. Sem o texto de vida (opção do jogo).</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Escudo de interrupção</b> — fica do jogo: é o único sinal quando o estado do lançamento é secreto (aí o preenchimento é dourado).<span class="src">Nameplates.lua:63-66 · CastBars.lua:129 Look.Token</span></div></li>
+		<li><span class="n">2</span><div><b>Contagem nas auras</b> — na fonte da placa (a de números perdia traços nas placas escaladas).<span class="src">Nameplates.lua:349-350</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O tamanho da placa e das fontes depende das opções de placas do jogo (e da distância); aqui a barra foi aproximada em 118 × 10 e as fontes em 11 / 10 px. As placas usam a fonte própria do jogo para placas (contornada e nítida em qualquer escala).</li>
+		<li>O halo do alvo é a arte de brilho do tema (5 px); aqui é uma sombra.</li>
+		<li>O brilho e o piscar de ameaça do jogo, as marcas de raide, os widgets e o selo de missão (Hub/QuestGlow.lua) aparecem por cima e não foram desenhados.</li>
+		<li>A posição do ícone de lançamento, do escudo e das auras segue o jogo; aqui é aproximada.</li>
+		<li>Barras que o jogo pinta pela ameaça (opção do jogo) e cores forçadas pelo jogo vencem a nossa paleta.</li>
+	</ul>
+</div>
+</body>
+</html>

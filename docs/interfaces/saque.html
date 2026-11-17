@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Janela de saque</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Loot.lua: TITLE_H 24 (a lista começa 22 abaixo do topo, a primeira linha 28);
+	   Kit.ItemButton: ícone recortado 8%, caixa 2 px para fora (Kit.OUTSET), filete na cor da qualidade */
+	.lt { width: 232px; display: block; padding: 28px 22px 8px 8px; }
+	.lt .tline { position: absolute; left: 8px; right: 8px; top: 24px; height: 1px; background: var(--rimSoft); }
+	.lt .ttl { position: absolute; left: 30px; right: 30px; top: 4px; text-align: center; font-size: 16px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.lt .close { position: absolute; right: 5px; top: 2px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--textMuted); border-radius: var(--radius); }
+	.lt .rows { display: flex; flex-direction: column; gap: 4px; }
+	.it { height: 42px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 6px 0 4px; position: relative; }
+	.it.hover { border-color: var(--rimStrong); }
+	.it .ib { width: 36px; height: 36px; flex: none; position: relative; border-radius: 4px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; overflow: hidden; }
+	.it .ib img { width: 32px; height: 32px; object-fit: cover; transform: scale(1.19); }
+	.it .ib .cnt { position: absolute; right: 2px; bottom: 0; font: 12px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+	.it .ib .bang { position: absolute; inset: 0; width: 100%; height: 100%; transform: none; }
+	.it .ib.q2 { border-color: rgba(30, 255, 0, .75); } .it .ib.q3 { border-color: rgba(0, 112, 221, .75); } .it .ib.q4 { border-color: rgba(163, 53, 238, .75); }
+	.it .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+	.it .nm { font-size: 12px; line-height: 1.15; text-shadow: 1px -1px 0 #000; }
+	.it .ql { font-size: 11px; color: var(--textMuted); }
+	.lt .fscroll { top: 32px; bottom: 10px; right: 6px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo</div>
+		<h1>Janela de saque</h1>
+	</div>
+	<div class="meta">
+		<span>Abre ao saquear um corpo, um baú ou um recurso (sem o saque automático)</span>
+		<span>Código <code>Blizzard/Loot.lua</code> · kit em <code>Blizzard/Window.lua</code> · opção “Janela de saque no visual do ForeverUI”</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela de saque do próprio jogo (LootFrame) vestida no tema: corpo escuro, filete dourado, linha sob o título e o botão de fechar do tema. Cada item fica numa caixa de linha escura, com o ícone na nossa caixa e o filete na cor da qualidade; o nome vem na cor que o jogo dá. Saquear, as dicas e as animações continuam do jogo.</p>
+
+<section class="scene">
+	<h2>Saque de um corpo <small>moedas, item de missão, itens comuns, incomum e raro; o mouse sobre uma linha</small></h2>
+	<div class="stage">
+		<div class="ui fw lt">
+			<div class="ttl">Itens</div>
+			<span class="close"><i class="glyph g-close"></i></span>
+			<div class="tline"></div>
+			<span class="mk" style="left:62px;top:13px">1</span>
+			<div class="rows">
+				<div class="it"><span class="ib"><img src="img/game/inv_misc_coin_02.png" alt=""></span><div class="tx"><span class="nm" style="color:#fff">1 Prata 24 Cobre</span></div></div>
+				<div class="it"><span class="ib"><img src="img/game/inv_misc_bandana_03.png" alt=""><img class="bang" src="img/game/ui-icon-questbang.png" alt=""></span><div class="tx"><span class="nm" style="color:#fff">Bandana de Couro Vermelho</span><span class="ql">Item de missão</span></div></div>
+				<div class="it hover"><span class="ib"><img src="img/game/inv_fabric_wool_01.png" alt=""><span class="cnt">3</span></span><div class="tx"><span class="nm" style="color:#fff">Tecido de Lã</span></div></div>
+				<div class="it"><span class="ib q2"><img src="img/game/inv_sword_04.png" alt=""></span><div class="tx"><span class="nm" style="color:var(--q2)">Lâmina do Saqueador</span><span class="ql">Incomum</span></div></div>
+				<div class="it"><span class="ib q3"><img src="img/game/inv_chest_cloth_21.png" alt=""></span><div class="tx"><span class="nm" style="color:var(--q3)">Túnica do Arcanista</span><span class="ql">Raro</span></div></div>
+				<div class="it"><span class="ib"><img src="img/game/inv_misc_gem_01.png" alt=""></span><div class="tx"><span class="nm" style="color:#fff">Ágata Musgosa</span></div></div>
+			</div>
+			<span class="mk" style="left:18px;top:96px">2</span>
+			<span class="mk" style="left:216px;top:144px">3</span>
+			<span class="mk" style="left:18px;top:188px">4</span>
+			<span class="mk" style="left:150px;top:206px">5</span>
+		</div>
+
+		<div class="col">
+			<div class="ui fw lt" style="height:auto">
+				<div class="ttl">Itens</div>
+				<span class="close"><i class="glyph g-close"></i></span>
+				<div class="tline"></div>
+				<div class="rows">
+					<div class="it"><span class="ib"><img src="img/game/inv_misc_pelt_wolf_01.png" alt=""><span class="cnt">2</span></span><div class="tx"><span class="nm" style="color:#fff">Retalhos de Couro Arruinado</span></div></div>
+					<div class="it"><span class="ib"><img src="img/game/inv_misc_bone_01.png" alt=""></span><div class="tx"><span class="nm" style="color:var(--q0)">Osso Roído</span></div></div>
+				</div>
+				<span class="mk" style="left:120px;top:128px">6</span>
+			</div>
+			<span class="cap">Dois itens: a janela encolhe (a altura segue o número de itens)</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Título e fechar</b> — “Itens” (o texto do jogo) na fonte Title, a linha dourada 24 px abaixo do topo e o botão de fechar do tema; o corpo do tema acompanha a altura que o jogo dá à janela.<span class="src">Kit.Body / Kit.Title / Kit.TitleButton · Loot.lua:75-78</span></div></li>
+		<li><span class="n">2</span><div><b>Item de missão</b> — o “!” do jogo sobre o ícone fica; a caixa é a mesma das outras.<span class="src">IconQuestTexture (do jogo) · Loot.lua:16-21</span></div></li>
+		<li><span class="n">3</span><div><b>Linha sob o mouse</b> — o botão do item cobre a linha inteira, então o filete dourado forte acende a linha toda.<span class="src">Loot.lua:58-59</span></div></li>
+		<li><span class="n">4</span><div><b>Caixa do ícone</b> — ícone recortado numa caixa escura 2 px para fora; filete na cor da qualidade (cinza e branco ficam com o dourado suave, as outras cores um pouco suavizadas).<span class="src">Kit.ItemButton · Kit.PaintQualityRim · Window.lua:436, 993</span></div></li>
+		<li><span class="n">5</span><div><b>Nome e qualidade</b> — o nome na cor da qualidade (do jogo); o texto da qualidade embaixo em Small cinza.<span class="src">Loot.lua:61</span></div></li>
+		<li><span class="n">6</span><div><b>Altura variável</b> — a janela encolhe e cresce com o número de itens; com muitos, a lista rola com a barra fina do tema.<span class="src">Kit.ScrollBar · Loot.lua:79</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>As medidas das linhas (altura, espaço, ícone) são as do modelo do jogo (<code>LootFrameItemElementTemplate</code>) aproximadas; o ForeverUI não muda o tamanho de nada nesta janela.</li>
+		<li>Animação de entrada dos itens e o brilho do item recém-saqueado: são do jogo.</li>
+		<li>A rolagem só aparece com mais itens do que cabem; as sombras de borda da lista são apagadas.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

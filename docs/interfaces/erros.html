@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Janela de erros</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Errors/Window.lua: 620 x 440, sem retrato; abas em y 38; cartão 8 px abaixo delas até 8 px acima
+	   dos botões (24); barra de rolagem 10 a 6 px do texto */
+	.errwin { width: 620px; height: 440px; }
+	.errwin .abs { position: absolute; }
+	.errwin .tabsrow { left: 12px; right: 12px; top: 38px; }
+	.errwin .tabsrow .right { position: absolute; right: 0; top: 0; height: 28px; display: flex; align-items: center; gap: 12px; margin-top: -2px; }
+	.errwin .card { left: 12px; right: 12px; top: 74px; bottom: 44px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.errwin .text { position: absolute; left: 8px; right: 24px; top: 8px; bottom: 8px; overflow: hidden; font-size: 11px; line-height: 1.32; color: var(--text); white-space: pre-wrap; padding: 2px; }
+	.errwin .card .fscroll { right: 6px; top: 8px; bottom: 8px; }
+	.errwin .text .f { color: var(--title); } .errwin .text .l { color: var(--success); } .errwin .text .e { color: var(--danger); }
+	.errwin .bottom { left: 12px; right: 12px; bottom: 12px; height: 24px; display: flex; align-items: center; }
+	.errwin .nav { display: flex; gap: 4px; align-items: center; }
+	.errwin .nav .fib { width: 22px; height: 22px; background: var(--raised); border-color: var(--rimSoft); color: var(--text); }
+	.errwin .nav .fib.is-disabled { color: var(--textDisabled); border-color: var(--line); }
+	.errwin .nav .fib .glyph { width: 12px; height: 12px; }
+	.errwin .index { margin-left: 8px; font: 12px var(--font-num); }
+	.errwin .acts { margin-left: auto; display: flex; align-items: center; }
+	.chat { font: 13px/1.4 var(--font); color: #fff; text-shadow: 1px -1px 0 #000; max-width: 620px; padding: 6px 10px; background: rgba(0,0,0,.35); border-radius: 4px; }
+	.chat .link { color: var(--danger); }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Bolsas e janelas próprias</div>
+		<h1>Janela de erros</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>/foui errors</code> (ou <code>/foui bugs</code>), o botão de erros do minimapa ou o link “[Erros]” no chat; abre sozinha num erro novo se a opção estiver ligada</span>
+		<span>Código <code>Hub/Errors/Window.lua</code> · captura em <code>Hub/Errors/Grabber.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Os erros de Lua (do ForeverUI, de outros addons e do próprio jogo) ficam guardados entre as sessões, até 300; o mesmo erro só aumenta o contador. A janela mostra um erro por vez, com a pilha de chamadas e, se quiser, as variáveis locais; clicar no texto seleciona tudo para copiar.</p>
+
+<section class="scene">
+	<h2>Um erro de outro addon <small>sessão atual, com “Locais” ligado e o filtro de addons aberto</small></h2>
+	<div class="stage">
+		<div class="ui fw errwin">
+			<div class="fw-titlebar">
+				<span class="t-title">Erros  <span class="t-muted" style="font-size:16px">(3 erros nesta sessão · 41 no total)</span></span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<span class="mk" style="left:66px;top:6px">1</span>
+
+			<div class="abs tabsrow">
+				<div class="ftabs">
+					<span class="ftab on">Sessão</span><span class="ftab">Anterior</span><span class="ftab">Todos</span>
+				</div>
+				<div class="right">
+					<span class="fi fd" style="width:180px">Addon: todos<i class="glyph g-chevron"></i></span>
+					<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Locais</label>
+				</div>
+			</div>
+			<span class="mk" style="left:12px;top:68px">2</span>
+			<span class="mk" style="left:350px;top:50px">3</span>
+			<span class="mk" style="left:600px;top:44px">4</span>
+
+			<div class="abs card">
+				<div class="text"><span class="e"><span class="f">Questie/Modules/Tracker/QuestieTracker.lua</span>:<span class="l">812</span>: attempt to compare number with nil</span>
+<span class="t-muted">16/11 21:04:33  ·  x12</span>
+
+[<span class="f">Questie/Modules/Tracker/QuestieTracker.lua</span>]:<span class="l">812</span>: in function 'UpdateQuestLines'
+[<span class="f">Questie/Modules/Tracker/QuestieTracker.lua</span>]:<span class="l">640</span>: in function 'Update'
+[<span class="f">Questie/Modules/Tracker/QuestieTracker.lua</span>]:<span class="l">211</span>: in function &lt;Questie/Modules/Tracker/QuestieTracker.lua:205&gt;
+[C]: in function 'xpcall'
+[<span class="f">Questie/Libs/AceTimer-3.0/AceTimer-3.0.lua</span>]:<span class="l">55</span>: in function &lt;Questie/Libs/AceTimer-3.0/AceTimer-3.0.lua:50&gt;
+
+<span class="t-gold" style="color:var(--title)">Locais:</span>
+<span class="t-muted">self = &lt;table&gt; {
+ lines = &lt;table&gt; {}
+ started = true
+}
+quest = nil
+index = 3
+lineCount = 7
+(*temporary) = "attempt to compare number with nil"</span></div>
+				<div class="fscroll" style="--top:0%;--h:72%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			</div>
+			<span class="mk" style="left:300px;top:92px">5</span>
+			<span class="mk" style="left:110px;top:226px">6</span>
+
+			<div class="abs bottom">
+				<div class="nav">
+					<span class="fib"><i class="glyph g-chevron g-left"></i></span>
+					<span class="fib is-disabled"><i class="glyph g-chevron g-right"></i></span>
+					<span class="index">3 / 3</span>
+				</div>
+				<div class="acts">
+					<span class="fb" style="width:90px">Limpar</span>
+					<span class="fb" style="width:90px;margin-left:8px">Ignorar</span>
+					<span class="fb" style="width:110px;margin-left:16px">Copiar todos</span>
+					<span class="fb primary" style="width:90px;margin-left:8px">Copiar</span>
+				</div>
+			</div>
+			<span class="mk" style="left:24px;top:410px">7</span>
+			<span class="mk" style="left:240px;top:396px">8</span>
+			<span class="mk" style="left:420px;top:396px">9</span>
+		</div>
+
+		<div class="col" style="flex:1;min-width:300px">
+			<span class="cap">Menu do filtro de addons aberto (o do jogo, com a nossa caixa)</span>
+			<div class="ui fmenu has-mk" style="width:180px;margin-bottom:16px">
+				<div class="mi"><label class="fc radio on" style="min-height:0"><span class="box"></span>todos</label></div>
+				<div class="mi is-hover"><label class="fc radio" style="min-height:0"><span class="box"></span>Questie  <span class="t-muted">(2)</span></label></div>
+				<div class="mi"><label class="fc radio" style="min-height:0"><span class="box"></span>do próprio jogo  <span class="t-muted">(1)</span></label></div>
+				<span class="mk" style="left:180px;top:0">10</span>
+			</div>
+			<span class="cap">Aviso no chat (no máximo um a cada 2 s)</span>
+			<div class="chat has-mk"><span style="color:var(--accent)">ForeverUI</span>: erro capturado: <span class="link">[Erros]</span> <span style="color:var(--textMuted)">Questie/Modules/Tracker/QuestieTracker.lua:812: attempt to compare number with nil</span><span class="mk" style="left:0;top:0">11</span></div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Título com contagem</b> — “Erros” e, em cinza, os da sessão e o total guardado.<span class="src">Refresh · Window.lua:94-95</span></div></li>
+		<li><span class="n">2</span><div><b>Sessões</b> — esta sessão, a anterior ou todos os erros guardados. Trocar de aba vai para o erro mais recente.<span class="src">UI.Tabs · Window.lua:143</span></div></li>
+		<li><span class="n">3</span><div><b>Filtro de addon</b> (180 px) — mostra “Addon: …”; o menu é montado na hora com os addons que deram erro na aba, com quantos.<span class="src">UI.Dropdown · Window.lua:159 · AddonMenu :116</span></div></li>
+		<li><span class="n">4</span><div><b>Locais</b> — liga as variáveis locais do ponto do erro (guardadas até 4000 letras) embaixo da pilha.<span class="src">Window.lua:154 · Grabber.lua:73</span></div></li>
+		<li><span class="n">5</span><div><b>Texto do erro</b> (fonte pequena num cartão) — a mensagem em vermelho, data e contador em cinza, a pilha; arquivos em dourado e linhas em verde. “Interface/AddOns/” sai do caminho. Clique seleciona o texto puro para Ctrl+C.<span class="src">Format · Window.lua:38 · Colorize :32 · :235-266</span></div></li>
+		<li><span class="n">6</span><div><b>Locais</b> — título dourado, valores em cinza.<span class="src">Window.lua:48</span></div></li>
+		<li><span class="n">7</span><div><b>Navegação</b> — anterior/próximo (22 px, chevron virado) e “3 / 3”; o próximo apaga no último.<span class="src">Window.lua:163-180</span></div></li>
+		<li><span class="n">8</span><div><b>Limpar e Ignorar</b> — Limpar apaga a lista; Ignorar esconde este erro para sempre (dica com <code>/foui errors unignore</code> e quantos estão ignorados).<span class="src">Window.lua:203-221</span></div></li>
+		<li><span class="n">9</span><div><b>Copiar todos e Copiar</b> — abrem uma janela de cópia com o texto já selecionado; Copiar é o botão principal.<span class="src">Window.lua:183-200</span></div></li>
+		<li><span class="n">10</span><div><b>Menu do filtro</b> — “todos”, cada addon com a contagem e “do próprio jogo” por último.<span class="src">AddonMenu · Window.lua:116-134</span></div></li>
+		<li><span class="n">11</span><div><b>Aviso no chat</b> — com a primeira linha do erro e o link “[Erros]” em vermelho, que abre a janela nele. Som de alerta e abrir sozinha são opções.<span class="src">OnError · Window.lua:313 · ChatLink :305</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Sem erros <small>aba “Anterior” vazia</small></h2>
+	<div class="stage">
+		<div class="ui fw errwin" style="height:300px">
+			<div class="fw-titlebar">
+				<span class="t-title">Erros  <span class="t-muted" style="font-size:16px">(0 erros nesta sessão · 0 no total)</span></span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="abs tabsrow">
+				<div class="ftabs">
+					<span class="ftab">Sessão</span><span class="ftab on">Anterior</span><span class="ftab">Todos</span>
+				</div>
+				<div class="right">
+					<span class="fi fd" style="width:180px">Addon: todos<i class="glyph g-chevron"></i></span>
+					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Locais</label>
+				</div>
+			</div>
+			<div class="abs card">
+				<div class="text"><span class="t-muted">Nenhum erro. Que beleza!</span></div>
+			</div>
+			<div class="abs bottom">
+				<div class="nav">
+					<span class="fib is-disabled"><i class="glyph g-chevron g-left"></i></span>
+					<span class="fib is-disabled"><i class="glyph g-chevron g-right"></i></span>
+				</div>
+				<div class="acts">
+					<span class="fb" style="width:90px">Limpar</span>
+					<span class="fb is-disabled" style="width:90px;margin-left:8px">Ignorar</span>
+					<span class="fb" style="width:110px;margin-left:16px">Copiar todos</span>
+					<span class="fb primary" style="width:90px;margin-left:8px">Copiar</span>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>A segunda cena tem 300 px de altura só para caber na página; a janela tem sempre 620 × 440.</li>
+		<li>O texto é um campo de várias linhas: com foco, perde as cores e fica todo selecionado; o mesmo erro repetindo só troca o contador, sem perder a rolagem.</li>
+		<li>Dica do texto (“Clique no texto para selecioná-lo e copiar (Ctrl+C).”) e a do Ignorar aparecem com o mouse em cima.</li>
+		<li>A captura pausa acima de 10 erros por segundo e avisa no chat; o mesmo erro só avisa de novo depois de meio segundo.</li>
+	</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Brilho dos objetos</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Glow/Window.lua: WIDTH 860, HEIGHT 662, PAD 12, GAP 8, abas em y 38, página em y 74 (836 x 544),
+	   STRIP 72, VIEW 300, SLOT 40, ICON 32, PER_ROW 6, UPPER 248, rodapé 44 */
+	.glowwin { width: 860px; height: 662px; }
+	.glowwin .abs { position: absolute; }
+	.glowwin .fw-titlebar .ico { width: 20px; height: 20px; }
+	.glowwin .tabsrow { left: 12px; right: 12px; top: 38px; }
+	.glowwin .shared { position: absolute; right: 0; top: 3px; height: 20px; font-size: 12px; }
+	.glowwin .page { left: 12px; top: 74px; width: 836px; height: 544px; }
+	/* faixa de tipos de objeto: 8 cartões de 97,5 x 72 */
+	.strip { position: absolute; left: 0; top: 0; right: 0; height: 72px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+	.kind { position: relative; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.kind.on { background: var(--accentSoft); border-color: var(--accent); }
+	.kind .top { position: absolute; top: 8px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 0; }
+	.kind .well { width: 32px; height: 32px; background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); display: grid; place-items: center; }
+	.kind .well img { width: 28px; height: 28px; }
+	.kind.off .well img { filter: grayscale(1); }
+	.kind .fc { min-height: 0; margin-left: 8px; }
+	.kind .sw { width: 20px; height: 18px; margin-left: 4px; border-radius: 4px; border: 1.5px solid var(--edge); background: var(--c); }
+	.kind .name { position: absolute; left: 4px; right: 4px; bottom: 8px; text-align: center; font-size: 11px; color: var(--textMuted); white-space: nowrap; }
+	.kind.on .name { color: var(--text); } .kind.off .name { color: var(--textDisabled); }
+	/* cartões */
+	.gcard { position: absolute; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: 12px; }
+	.gcard > .fhead { margin: 0 0 10px; }
+	.gcard .colbox { position: relative; }
+	/* prévia */
+	.view { position: absolute; left: 6px; top: 6px; width: 288px; height: 420px; overflow: hidden; border-radius: 3px;
+		background: radial-gradient(260px 200px at 50% 62%, #2a3138 0%, #14181c 70%, #090a0b 100%); }
+	.view .ground { position: absolute; left: -20%; right: -20%; top: 62%; bottom: -10%; background: radial-gradient(closest-side, rgba(70, 80, 64, .55), transparent); }
+	.view .model { position: absolute; left: 50%; top: 245px; width: 110px; height: 110px; transform: translate(-50%, -50%); filter: saturate(.85) brightness(.9); }
+	.view .plate { position: absolute; left: 50%; top: 150px; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; }
+	.view .plate img { width: 16px; height: 16px; }
+	.view .light { position: absolute; left: 50%; top: 195px; width: 0; height: 0; }
+	.view .caption { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; }
+	.fx img, .view .light img { position: absolute; transform: translateX(-2000px); filter: drop-shadow(2000px 0 0 var(--sh)); mix-blend-mode: screen; }
+	/* grade de efeitos: cartões de 40 com o nome embaixo */
+	.fxgrid { position: relative; height: 190px; }
+	.fxtile { position: absolute; width: 40px; height: 40px; }
+	.fxtile .fx { position: absolute; inset: 0; overflow: hidden; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.fxtile.on .fx { background: var(--accentSoft); border-color: var(--accent); }
+	.fxtile .cap { position: absolute; top: 42px; left: -22px; right: -22px; text-align: center; font: 11px var(--font); color: var(--textMuted); }
+	.fxtile.on .cap { color: var(--text); }
+	.halves { display: grid; grid-template-columns: 240px 240px; gap: 0 24px; position: relative; margin-top: 12px; }
+	.halves::before { content: ""; position: absolute; left: 252px; top: 0; height: 205px; width: 1px; background: var(--line); }
+	.stack { display: flex; flex-direction: column; gap: 12px; }
+	.stack .fc { min-height: 18px; }
+	.stack .tight { margin-top: -4px; }
+	.keyrow { display: flex; align-items: center; justify-content: space-between; height: 24px; }
+	.radios { display: flex; gap: 16px; margin-top: 4px; }
+	.radios .fc { min-height: 18px; }
+	.footer-v { left: 16px; bottom: 18px; }
+	.reset { right: 12px; bottom: 12px; width: 150px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Bolsas e janelas próprias</div>
+		<h1>Brilho dos objetos</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>/foui glow</code> ou pelo botão “Abrir a janela do brilho dos objetos” na página Tela e brilho das opções</span>
+		<span>Código <code>Hub/Glow/Window.lua</code> · <code>Preview.lua</code> · textos em <code>Hub/Glow/Locale.lua</code> · arte em <code>img/Hub/Glow/Media/</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Ilumina o objeto que você está prestes a usar (minério, ervas, objetos de missão, baús, a boia de pesca, corpos com saque) usando o alvo suave do próprio jogo. A janela tem duas páginas: Aparência, com os tipos de objeto em cima, a prévia 3D à esquerda e o visual à direita; e Ajustes, com detecção, interruptores gerais, quando esconder a luz e a área recortada em volta do personagem.</p>
+
+<section class="scene">
+	<h2>Aparência <small>tipo “Minério” escolhido, com aparência própria; efeito Marcador</small></h2>
+	<div class="stage">
+		<div class="ui fw glowwin">
+			<div class="fw-titlebar">
+				<img class="ico" src="img/Hub/Glow/Media/icon.png" alt="">
+				<span class="t-title">ForeverUI · Brilho dos objetos</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<span class="mk" style="left:22px;top:15px">1</span>
+			<div class="abs tabsrow">
+				<div class="ftabs"><span class="ftab on">Aparência</span><span class="ftab">Ajustes</span></div>
+				<span class="fb small shared">Usar a aparência de todos</span>
+			</div>
+			<span class="mk" style="left:24px;top:68px">2</span>
+			<span class="mk" style="left:676px;top:52px">3</span>
+
+			<div class="abs page">
+				<div class="strip">
+					<div class="kind"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/icon.png" alt=""></span></div><span class="name">Todos</span></div>
+					<div class="kind on"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/cat_ore.png" alt=""></span><label class="fc on"><span class="box"><i class="glyph g-check"></i></span></label><span class="sw" style="--c:#FF9E40"></span></div><span class="name">Minério</span></div>
+					<div class="kind"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/cat_herb.png" alt=""></span><label class="fc on"><span class="box"><i class="glyph g-check"></i></span></label><span class="sw" style="--c:#73E680"></span></div><span class="name">Ervas</span></div>
+					<div class="kind"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/cat_quest.png" alt=""></span><label class="fc on"><span class="box"><i class="glyph g-check"></i></span></label><span class="sw" style="--c:#FFD14D"></span></div><span class="name">Missões</span></div>
+					<div class="kind"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/cat_chest.png" alt=""></span><label class="fc on"><span class="box"><i class="glyph g-check"></i></span></label><span class="sw" style="--c:#4FC2F7"></span></div><span class="name">Baús</span></div>
+					<div class="kind"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/cat_bobber.png" alt=""></span><label class="fc on"><span class="box"><i class="glyph g-check"></i></span></label><span class="sw" style="--c:#FF8073"></span></div><span class="name">Boia de pesca</span></div>
+					<div class="kind"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/cat_loot.png" alt=""></span><label class="fc on"><span class="box"><i class="glyph g-check"></i></span></label><span class="sw" style="--c:#BF99FF"></span></div><span class="name">Saque</span></div>
+					<div class="kind off"><div class="top"><span class="well"><img src="img/Hub/Glow/Media/cat_other.png" alt=""></span><label class="fc"><span class="box"><i class="glyph g-check"></i></span></label><span class="sw" style="--c:#D9DEEB"></span></div><span class="name">Outros objetos</span></div>
+				</div>
+
+				<div class="gcard" style="left:0;top:80px;width:300px;height:464px;padding:0">
+					<div class="view">
+						<div class="ground"></div>
+						<img class="model" src="img/Hub/Glow/Media/cat_ore.png" alt="">
+						<div class="light" style="--c:#FF9E40;--hot:#FFCFA0"><img src="img/Hub/Glow/Media/disc.png" alt="" style="width:120.0px;height:50.4px;left:calc(50% + -60.0px);top:calc(50% + -10.8px);opacity:0.6;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:120.0px;height:50.4px;left:calc(50% + -60.0px);top:calc(50% + -10.8px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:112.8px;height:48.0px;left:calc(50% + -56.4px);top:calc(50% + -9.6px);opacity:0.35;--sh:var(--hot)"></div>
+						<div class="plate" style="color:#FF9E40"><img src="img/Hub/Glow/Media/cat_ore.png" alt="">Veio de Cobre</div>
+						<span class="caption">fora de alcance</span>
+					</div>
+					<p class="fnote" style="position:absolute;left:10px;right:10px;top:432px;margin:0;text-align:center">Arrastar: girar  ·  arrastar com o direito: mover  ·  roda: zoom</p>
+				</div>
+
+				<div class="gcard" style="left:308px;top:80px;width:528px;height:464px">
+					<div class="fhead">Aparência: Minério</div>
+					<div class="t-body">Efeito</div>
+					<div class="fxgrid" style="--c:#FF9E40;--hot:#FFCFA0;margin-top:-18px">
+<div class="fxtile on" style="left:22px;top:20px"><span class="fx"><img src="img/Hub/Glow/Media/disc.png" alt="" style="width:32.0px;height:13.4px;left:calc(50% + -16.0px);top:calc(50% + -2.9px);opacity:0.6;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:32.0px;height:13.4px;left:calc(50% + -16.0px);top:calc(50% + -2.9px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:30.1px;height:12.8px;left:calc(50% + -15.0px);top:calc(50% + -2.6px);opacity:0.35;--sh:var(--hot)"></span><span class="cap">Marcador</span></div>
+<div class="fxtile" style="left:106px;top:20px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:25.6px;height:30.4px;left:calc(50% + -12.8px);top:calc(50% + -19.0px);opacity:0.55;--sh:var(--c)"><img src="img/Hub/Glow/Media/disc.png" alt="" style="width:32.0px;height:13.4px;left:calc(50% + -16.0px);top:calc(50% + 2.9px);opacity:0.5;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:32.0px;height:13.4px;left:calc(50% + -16.0px);top:calc(50% + 2.9px);opacity:1;--sh:var(--c)"></span><span class="cap">Contorno</span></div>
+<div class="fxtile" style="left:190px;top:20px"><span class="fx"><img src="img/Hub/Glow/Media/halo.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:0.45;--sh:var(--c)"><img src="img/Hub/Glow/Media/wisp.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:0.5;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/arcs.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:0.9;--sh:var(--c)"></span><span class="cap">Aura</span></div>
+<div class="fxtile" style="left:274px;top:20px"><span class="fx"><img src="img/Hub/Glow/Media/halo.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:0.9;--sh:var(--c)"><img src="img/Hub/Glow/Media/flare.png" alt="" style="width:11.5px;height:11.5px;left:calc(50% + -5.8px);top:calc(50% + -5.8px);opacity:0.6;--sh:var(--hot)"></span><span class="cap">Sutil</span></div>
+<div class="fxtile" style="left:358px;top:20px"><span class="fx"><img src="img/Hub/Glow/Media/sigil.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/glyph.png" alt="" style="width:22.4px;height:22.4px;left:calc(50% + -11.2px);top:calc(50% + -11.2px);opacity:0.9;--sh:var(--hot)"></span><span class="cap">Selo</span></div>
+<div class="fxtile" style="left:442px;top:20px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:0.45;--sh:var(--c)"><img src="img/Hub/Glow/Media/brackets.png" alt="" style="width:30.1px;height:30.1px;left:calc(50% + -15.0px);top:calc(50% + -15.0px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:19.8px;height:19.8px;left:calc(50% + -9.9px);top:calc(50% + -9.9px);opacity:0.55;--sh:var(--c)"></span><span class="cap">Mira</span></div>
+<div class="fxtile" style="left:22px;top:78px"><span class="fx"><img src="img/Hub/Glow/Media/halo.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:0.4;--sh:var(--c)"><img src="img/Hub/Glow/Media/swirl.png" alt="" style="width:33.6px;height:33.6px;left:calc(50% + -16.8px);top:calc(50% + -16.8px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/flare.png" alt="" style="width:12.8px;height:12.8px;left:calc(50% + -6.4px);top:calc(50% + -6.4px);opacity:0.9;--sh:var(--hot)"></span><span class="cap">Vórtice</span></div>
+<div class="fxtile" style="left:106px;top:78px"><span class="fx"><img src="img/Hub/Glow/Media/swirl.png" alt="" style="width:35.2px;height:35.2px;left:calc(50% + -17.6px);top:calc(50% + -17.6px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:16.0px;height:16.0px;left:calc(50% + -8.0px);top:calc(50% + -8.0px);opacity:1;--sh:var(--hot)"><img src="img/Hub/Glow/Media/flare.png" alt="" style="width:9.6px;height:9.6px;left:calc(50% + -14.4px);top:calc(50% + -13.1px);opacity:0.9;--sh:var(--hot)"></span><span class="cap">Fenda</span></div>
+<div class="fxtile" style="left:190px;top:78px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:32.0px;height:16.0px;left:calc(50% + -16.0px);top:calc(50% + 2.2px);opacity:0.9;--sh:var(--c)"><img src="img/Hub/Glow/Media/flame.png" alt="" style="width:16.0px;height:26.2px;left:calc(50% + -13.4px);top:calc(50% + -12.5px);opacity:0.9;--sh:var(--c)"><img src="img/Hub/Glow/Media/flame.png" alt="" style="width:14.7px;height:22.4px;left:calc(50% + -1.3px);top:calc(50% + -8.6px);opacity:0.9;--sh:var(--c)"></span><span class="cap">Chama</span></div>
+<div class="fxtile" style="left:274px;top:78px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:32.0px;height:16.0px;left:calc(50% + -16.0px);top:calc(50% + 2.9px);opacity:0.8;--sh:var(--c)"><img src="img/Hub/Glow/Media/bolt.png" alt="" style="width:14.1px;height:25.6px;left:calc(50% + -9.0px);top:calc(50% + -10.2px);opacity:1;--sh:var(--hot)"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:25.6px;height:16.0px;left:calc(50% + -17.3px);top:calc(50% + -17.6px);opacity:0.5;--sh:var(--c)"></span><span class="cap">Tempestade</span></div>
+<div class="fxtile" style="left:358px;top:78px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:32.0px;height:14.7px;left:calc(50% + -16.0px);top:calc(50% + 2.2px);opacity:0.9;--sh:var(--c)"><img src="img/Hub/Glow/Media/beam.png" alt="" style="width:19.8px;height:30.7px;left:calc(50% + -9.9px);top:calc(50% + -16.0px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/beam.png" alt="" style="width:9.6px;height:28.8px;left:calc(50% + -4.8px);top:calc(50% + -15.0px);opacity:1;--sh:var(--hot)"></span><span class="cap">Feixe</span></div>
+<div class="fxtile" style="left:442px;top:78px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:32.0px;height:16.0px;left:calc(50% + -16.0px);top:calc(50% + 2.2px);opacity:0.9;--sh:var(--c)"><img src="img/Hub/Glow/Media/beam.png" alt="" style="width:16.0px;height:22.4px;left:calc(50% + -8.0px);top:calc(50% + -8.0px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:6.4px;height:6.4px;left:calc(50% + -11.5px);top:calc(50% + -9.6px);opacity:1;--sh:var(--hot)"></span><span class="cap">Gêiser</span></div>
+<div class="fxtile" style="left:22px;top:136px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:28.8px;height:12.8px;left:calc(50% + -14.4px);top:calc(50% + 4.2px);opacity:0.8;--sh:var(--c)"><img src="img/Hub/Glow/Media/beam.png" alt="" style="width:6.4px;height:14.1px;left:calc(50% + -3.2px);top:calc(50% + -2.2px);opacity:0.8;--sh:var(--c)"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:27.2px;height:27.2px;left:calc(50% + -13.6px);top:calc(50% + -18.4px);opacity:0.6;--sh:var(--c)"><img src="img/Hub/Glow/Media/gem.png" alt="" style="width:13.4px;height:13.4px;left:calc(50% + -6.7px);top:calc(50% + -11.5px);opacity:1;--sh:var(--c)"></span><span class="cap">Farol</span></div>
+<div class="fxtile" style="left:106px;top:136px"><span class="fx"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:32.0px;height:14.7px;left:calc(50% + -16.0px);top:calc(50% + -7.4px);opacity:0.5;--sh:var(--c)"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:10.2px;height:10.2px;left:calc(50% + -15.7px);top:calc(50% + -6.1px);opacity:1;--sh:var(--hot)"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:9.6px;height:9.6px;left:calc(50% + 4.8px);top:calc(50% + -1.6px);opacity:1;--sh:var(--hot)"></span><span class="cap">Órbita</span></div>
+<div class="fxtile" style="left:190px;top:136px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:28.8px;height:28.8px;left:calc(50% + -14.4px);top:calc(50% + -14.4px);opacity:0.35;--sh:var(--c)"><img src="img/Hub/Glow/Media/arcs.png" alt="" style="width:30.4px;height:30.4px;left:calc(50% + -15.2px);top:calc(50% + -15.2px);opacity:1;--sh:var(--c)"><img src="img/Hub/Glow/Media/flare.png" alt="" style="width:13.4px;height:13.4px;left:calc(50% + -19.8px);top:calc(50% + -7.7px);opacity:1;--sh:var(--hot)"></span><span class="cap">Espírito</span></div>
+<div class="fxtile" style="left:274px;top:136px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:32.0px;height:16.0px;left:calc(50% + -16.0px);top:calc(50% + -8.0px);opacity:0.5;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:32.0px;height:14.1px;left:calc(50% + -16.0px);top:calc(50% + -7.0px);opacity:0.7;--sh:var(--c)"><img src="img/Hub/Glow/Media/ring.png" alt="" style="width:19.8px;height:8.6px;left:calc(50% + -9.9px);top:calc(50% + -4.3px);opacity:0.9;--sh:var(--c)"></span><span class="cap">Ondas</span></div>
+<div class="fxtile" style="left:358px;top:136px"><span class="fx"><img src="img/Hub/Glow/Media/glow.png" alt="" style="width:32.0px;height:32.0px;left:calc(50% + -16.0px);top:calc(50% + -16.0px);opacity:0.45;--sh:var(--c)"><img src="img/Hub/Glow/Media/flare.png" alt="" style="width:20.5px;height:20.5px;left:calc(50% + -14.1px);top:calc(50% + -13.4px);opacity:1;--sh:var(--hot)"><img src="img/Hub/Glow/Media/flare.png" alt="" style="width:13.4px;height:13.4px;left:calc(50% + 0.3px);top:calc(50% + -0.3px);opacity:0.9;--sh:var(--hot)"></span><span class="cap">Faíscas</span></div>
+					</div>
+					<div class="halves">
+						<div class="stack">
+							<div class="fs" style="--v:30.8%"><span class="lbl">Tamanho</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">120</span></div>
+							<div class="fs" style="--v:58.3%"><span class="lbl">Intensidade</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">100%</span></div>
+							<div class="fs" style="--v:38.8%"><span class="lbl">Altura</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">-45</span></div>
+							<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Passar atrás do personagem</label>
+							<label class="fc tight"><span class="box"><i class="glyph g-check"></i></span>Sumir junto com a placa</label>
+						</div>
+						<div class="stack">
+							<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Mostrar o nome</label>
+							<label class="fc on tight"><span class="box"><i class="glyph g-check"></i></span>Mostrar o ícone</label>
+							<div class="fs" style="--v:28.6%"><span class="lbl">Tamanho do texto</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">100%</span></div>
+							<div><div class="t-body" style="margin-bottom:4px">Fonte</div><span class="fi fd" style="width:240px">Fonte da interface<i class="glyph g-chevron"></i></span></div>
+						</div>
+					</div>
+				</div>
+			</div>
+			<span class="mk" style="left:60px;top:82px">4</span>
+			<span class="mk" style="left:118px;top:82px">5</span>
+			<span class="mk" style="left:752px;top:82px">6</span>
+			<span class="mk" style="left:160px;top:220px">7</span>
+			<span class="mk" style="left:30px;top:516px">8</span>
+			<span class="mk" style="left:540px;top:166px">9</span>
+			<span class="mk" style="left:340px;top:226px">10</span>
+			<span class="mk" style="left:470px;top:400px">11</span>
+			<span class="mk" style="left:740px;top:400px">12</span>
+
+			<span class="abs t-small footer-v">ForeverUI 0.1.0  ·  /foui glow debug · status · ignore</span>
+			<span class="abs fb reset">Padrões</span>
+			<span class="mk" style="left:330px;top:640px">13</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Título</b> — o ícone do brilho no lugar do retrato e “ForeverUI · Brilho dos objetos”.<span class="src">Build · Window.lua:494-498</span></div></li>
+		<li><span class="n">2</span><div><b>Abas</b> — Aparência e Ajustes; trocar de aba não reconstrói nada, só atualiza os controles.<span class="src">UI.Tabs · Window.lua:501</span></div></li>
+		<li><span class="n">3</span><div><b>Usar a aparência de todos</b> (botão pequeno, 20 px) — só aparece quando o tipo escolhido tem aparência própria; ele volta a seguir “Todos”.<span class="src">Window.lua:537-542</span></div></li>
+		<li><span class="n">4</span><div><b>Todos</b> — cartão que ajusta a aparência de todos os tipos de uma vez.<span class="src">AddEntry · Window.lua:302, 519</span></div></li>
+		<li><span class="n">5</span><div><b>Tipo escolhido</b> — cartão aceso em ciano; ícone pintado num poço de 32, a caixa liga a luz do tipo e o quadradinho é a cor (clique esquerdo escolhe, direito volta à original).<span class="src">AddEntry · Window.lua:302-346 · AddSwatch :276</span></div></li>
+		<li><span class="n">6</span><div><b>Tipo desligado</b> — ícone cinza e nome apagado (Outros objetos vem desligado).<span class="src">Window.lua:338-345 · Glow.lua:94</span></div></li>
+		<li><span class="n">7</span><div><b>Prévia</b> (288 × 420) — o modelo 3D do objeto, a placa de nome do jogo com o nome e o ícone e a luz embaixo dela, passando em loop por “fora de alcance” (3 s), “ao alcance” (4,5 s) e “ainda não dá para usar” (2,5 s).<span class="src">Preview:Create · Preview.lua:258 · STAGES :36</span></div></li>
+		<li><span class="n">8</span><div><b>Dica da prévia</b> — arrastar gira, arrastar com o direito move, roda dá zoom.<span class="src">Preview.lua:287-292</span></div></li>
+		<li><span class="n">9</span><div><b>Cartão da aparência</b> — o título diz o que está sendo ajustado (“Aparência: Todos” ou do tipo).<span class="src">Window.lua:531-536</span></div></li>
+		<li><span class="n">10</span><div><b>Efeitos</b> — 17 cartões de 40 px, 6 por linha, cada um com o desenho do efeito pintado na cor do tipo; o escolhido em ciano e o nome em branco.<span class="src">AddEffects · Window.lua:233 · FX.DrawIcon · Effects.lua:1141</span></div></li>
+		<li><span class="n">11</span><div><b>A luz</b> — tamanho (40 a 300), intensidade (30 a 150%), altura (-200 a 200), passar atrás do personagem e sumir junto com a placa.<span class="src">Window.lua:553-561 · LIMITS · Glow.lua:53</span></div></li>
+		<li><span class="n">12</span><div><b>O nome</b> — mostrar nome e ícone, tamanho do texto e a fonte (o menu mostra cada nome na própria fonte). Ficam cinza com “Só a luz” ligado.<span class="src">Window.lua:563-575 · AddFont :163</span></div></li>
+		<li><span class="n">13</span><div><b>Rodapé</b> — versão e comandos à esquerda; “Padrões” pede confirmação (4 s) antes de voltar tudo ao original.<span class="src">Window.lua:626-650</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Ajustes <small>com “Padrões” esperando a confirmação</small></h2>
+	<div class="stage">
+		<div class="ui fw glowwin">
+			<div class="fw-titlebar">
+				<img class="ico" src="img/Hub/Glow/Media/icon.png" alt="">
+				<span class="t-title">ForeverUI · Brilho dos objetos</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="abs tabsrow">
+				<div class="ftabs"><span class="ftab">Aparência</span><span class="ftab on">Ajustes</span></div>
+			</div>
+			<div class="abs page">
+				<div class="gcard" style="left:0;top:0;width:414px;height:248px">
+					<div class="fhead">Detecção</div>
+					<div class="stack">
+						<div class="fs" style="--v:100%"><span class="lbl">Alcance</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">15 jd</span></div>
+						<div><div class="t-body">Direção</div><div class="radios"><label class="fc radio"><span class="box"></span>Bem à frente</label><label class="fc radio"><span class="box"></span>À frente</label><label class="fc radio on"><span class="box"></span>Em volta</label></div></div>
+						<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Marcar só o que brilha</label>
+						<div class="keyrow tight"><span class="t-body">Tecla de interagir</span><span class="fb" style="width:150px">F</span></div>
+						<div class="keyrow" style="margin-top:-4px"><span class="t-body">Objetos ignorados: 2</span><span class="fb" style="width:150px">Ignorar o alvo</span></div>
+					</div>
+				</div>
+				<div class="gcard" style="left:422px;top:0;width:414px;height:248px">
+					<div class="fhead">Geral</div>
+					<div class="stack" style="gap:8px">
+						<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Iluminar objetos</label>
+						<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Só a luz</label>
+						<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Brilho nos itens de missão</label>
+						<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Farol nas criaturas que uma missão ainda precisa</label>
+						<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Mensagens de diagnóstico</label>
+					</div>
+				</div>
+				<div class="gcard" style="left:0;top:256px;width:414px;height:288px">
+					<div class="fhead">Esconder a luz</div>
+					<div class="stack" style="gap:8px">
+						<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Em combate</label>
+						<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Em masmorras, raides e campos de batalha</label>
+						<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Em objetos que ainda não dá para usar</label>
+						<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Em minério e ervas que você não colhe</label>
+					</div>
+				</div>
+				<div class="gcard" style="left:422px;top:256px;width:414px;height:288px">
+					<div class="fhead">Área em volta do personagem</div>
+					<div class="stack">
+						<div class="fs" style="--v:23%"><span class="lbl">Tamanho</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">100%</span></div>
+						<div class="fs" style="--v:50%"><span class="lbl">Altura</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">0%</span></div>
+						<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Mostrar a área</label>
+					</div>
+				</div>
+			</div>
+			<span class="mk" style="left:404px;top:96px">14</span>
+			<span class="mk" style="left:240px;top:236px">15</span>
+			<span class="mk" style="left:240px;top:268px">16</span>
+			<span class="mk" style="left:826px;top:96px">17</span>
+			<span class="mk" style="left:404px;top:352px">18</span>
+			<span class="mk" style="left:826px;top:352px">19</span>
+			<span class="abs t-small footer-v">ForeverUI 0.1.0  ·  /foui glow debug · status · ignore</span>
+			<span class="abs fb reset" style="color:var(--warning)">Confirmar?</span>
+			<span class="mk" style="left:700px;top:638px">20</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">14</span><div><b>Detecção</b> — alcance (5 a 15 jardas, o limite do jogo), direção (bem à frente, à frente, em volta) e “Marcar só o que brilha” (o jogo só mostra placa e ícone nos objetos que brilham).<span class="src">Window.lua:580-584</span></div></li>
+		<li><span class="n">15</span><div><b>Tecla de interagir</b> (botão de 150) — clique espera a próxima tecla, botão do mouse ou roda (vira um campo com foco ciano, “Aperte uma tecla...”); uma tecla já usada pede “Confirmar?”; clique direito remove.<span class="src">AddKeybind · Window.lua:354-443</span></div></li>
+		<li><span class="n">16</span><div><b>Objetos ignorados</b> — quantos (os nomes na dica; Shift+clique direito esquece todos) e “Ignorar o alvo”, que também volta a mostrar.<span class="src">AddIgnore · Window.lua:447</span></div></li>
+		<li><span class="n">17</span><div><b>Geral</b> — liga o brilho, “Só a luz” (sem nome e ícone nossos), os dois brilhos de missão e as mensagens de diagnóstico. Com o módulo desligado, um aviso laranja aparece embaixo.<span class="src">Window.lua:588-603</span></div></li>
+		<li><span class="n">18</span><div><b>Esconder a luz</b> — em combate, em instâncias, em objetos que ainda não dá para usar (senão fica cinza e fraca) e em minério/ervas que o personagem não colhe.<span class="src">Window.lua:606-610</span></div></li>
+		<li><span class="n">19</span><div><b>Área em volta do personagem</b> — tamanho e altura do recorte da luz; “Mostrar a área” desenha em vermelho enquanto a janela está aberta. Tudo cinza se o cliente não consegue recortar.<span class="src">Window.lua:612-622</span></div></li>
+		<li><span class="n">20</span><div><b>Padrões, confirmando</b> — o primeiro clique troca o texto por “Confirmar?” em laranja por 4 s; o segundo volta tudo (os ignorados ficam).<span class="src">SetConfirm · Window.lua:627-647</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>A prévia é uma cena 3D (o veio de cobre, a flor-da-paz, o caixote, o baú, a boia, o próprio personagem morto para Saque, a caixa de correio): aqui o modelo virou o ícone do tipo sobre um fundo escuro. A placa de nome e o rótulo são aproximados (cor do tipo, ícone à esquerda).</li>
+		<li>Os efeitos são animados (anéis que se fecham, runas girando, chamas, raios...). Os cartões mostram o desenho parado do <code>FX.DrawIcon</code>, com as camadas e a mistura aditiva aproximadas; as camadas “quentes” vão a meio caminho do branco.</li>
+		<li>A luz da prévia acompanha a placa: girar, mover ou dar zoom na prévia muda o lugar dela como no jogo.</li>
+		<li>O fundo da prévia é o do provador do jogo (por classe) quando o cliente tem; senão, a cor dos controles.</li>
+	</ul>
+</div>
+</body>
+</html>

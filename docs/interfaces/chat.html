@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Chat</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	.cv { position: relative; flex: none; }
+	.abs { position: absolute; }
+	/* a família de caixas do chat (Hub/ChatSkin.lua): fill "window" a 0.8, filete rimSoft em repouso, rim com o mouse */
+	.fam { border-radius: 6px; background: rgba(14, 15, 17, .8); border: 1.5px solid var(--rimSoft); }
+	.lit .fam { border-color: var(--rim); }
+
+	/* faixa das abas: 20 px, começa na borda esquerda da caixa da janela, 4 px além da última aba */
+	.strip { height: 20px; display: flex; padding: 0 4px 0 2px; }
+	.tab { position: relative; padding: 0 10px; display: grid; place-items: center; font-size: 11px; color: var(--textMuted); white-space: nowrap; }
+	.tab.sel { color: var(--text); }
+	.tab.sel::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 1px; height: 2px; background: var(--accent); }
+	.tab.alert { color: var(--gold); }
+	.tab.hover::before { content: ""; position: absolute; inset: 1px 1px; border-radius: 5px; background: var(--goldSoft); }
+
+	/* barra de canais (Hub/ChatBar.lua): botões fantasma da mesma largura (o rótulo mais largo + 2 × 6), 16 de altura */
+	.cbar { height: 20px; display: flex; padding: 0 2px; align-items: center; }
+	.cbar b { width: 28px; height: 16px; display: grid; place-items: center; font-weight: 400; font-size: 12px; border-radius: 5px; }
+	.cbar b.hover { background: var(--goldSoft); }
+
+	/* janela: a caixa 3 px além do fundo do jogo; fill window na opacidade do jogador (mín. 0.4) */
+	.win { background: rgba(14, 15, 17, .4); }
+	.msgs { position: absolute; left: 6px; right: 6px; bottom: 5px; font: 14px/16px var(--font-num); color: #fff; text-shadow: 1px -1px 0 #000; }
+	.msgs div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.msgs .ci { width: 14px; height: 14px; vertical-align: -2px; margin-right: 1px; }
+	.msgs .ii { width: 14px; height: 14px; vertical-align: -2px; margin-right: 1px; border-radius: 2px; }
+	.msgs .term { text-decoration: underline dotted; }
+	.money i { width: 10px; height: 10px; }
+	.wbtn { position: absolute; top: 3px; width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; color: var(--textMuted); opacity: .35; }
+	.wbtn .glyph { width: 10px; height: 10px; }
+	.wbtn.on { opacity: 1; color: var(--gold); background: var(--goldSoft); }
+	.copyic { width: 10px; height: 10px; position: relative; }
+	.copyic::before, .copyic::after { content: ""; position: absolute; width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: 1.5px; }
+	.copyic::before { left: 0; top: 0; } .copyic::after { left: 3px; top: 3px; background: rgba(14, 15, 17, 1); }
+
+	/* caixa de digitar: 24 px, 2 px abaixo da janela, mesma largura */
+	.input { height: 24px; display: flex; align-items: center; padding-left: 15px; font: 14px var(--font-num); }
+	.input .ph { color: var(--textDisabled); }
+	.input.typing { background: var(--control); }
+	.caret { display: inline-block; width: 1px; height: 14px; background: currentColor; margin-left: 1px; vertical-align: -2px; }
+
+	/* menu do jogo na nossa caixa (Blizzard/Menus.lua): window, filete rim, sombra */
+	.gmenu { background: var(--window); border: 1.5px solid var(--rim); border-radius: 6px; padding: 8px 10px; box-shadow: 0 0 18px 4px rgba(0, 0, 0, .6); font-size: 12px; min-width: 150px; }
+	.gmenu .t { color: var(--title); font-size: 12px; margin-bottom: 4px; }
+	.gmenu .e { height: 20px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+	.gmenu .e.hl { background: rgba(255, 255, 255, .12); margin: 0 -6px; padding: 0 6px; border-radius: 3px; }
+	.gmenu .cb { width: 14px; height: 14px; border-radius: 3px; background: #1a1a1a; border: 1px solid #6b6b6b; display: grid; place-items: center; color: var(--title); }
+	.gmenu .cb .glyph { width: 11px; height: 11px; visibility: hidden; }
+	.gmenu .cb.on .glyph { visibility: visible; }
+
+	.gtip { background: var(--window); border: 1.5px solid var(--edge); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .7); }
+	.gtip .h { font-size: 14px; margin-bottom: 2px; color: var(--text); }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Chat</h1>
+	</div>
+	<div class="meta">
+		<span>Sempre na tela; opções em <code>/foui</code> › Chat (o visual pede <code>/reload</code> para desligar)</span>
+		<span>Código <code>Hub/ChatSkin.lua</code> · <code>Hub/ChatTabs.lua</code> · <code>Hub/ChatBar.lua</code> · <code>Hub/ChatFrames.lua</code> · <code>Hub/ChatNames.lua</code> · <code>Hub/ChatLoot.lua</code> · <code>Hub/Chat.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">O chat inteiro vira uma família de caixas escuras arredondadas com o mesmo filete: a faixa das abas, a barra de canais, a janela e a caixa de digitar. Dourado é estrutura (o filete fica mais forte com o mouse sobre o chat); ciano marca a aba escolhida. As mensagens ganham nomes curtos de canal, ícone de classe e nível de quem fala, saque compacto, links com dica e histórico que volta depois do /reload.</p>
+
+<section class="scene">
+	<h2>Em repouso <small>aba Geral, em grupo e numa guilda, histórico restaurado depois do /reload</small></h2>
+	<div class="stage free">
+		<div class="ui cv" style="width:640px;height:272px">
+			<div class="abs fam strip" style="left:20px;top:10px">
+				<span class="tab sel">Geral</span><span class="tab">Registro de Combate</span><span class="tab">Guilda</span><span class="tab alert">Sussurros</span>
+			</div>
+			<div class="abs fam cbar" style="left:400px;top:10px">
+				<b style="color:#fff">D</b><b style="color:rgb(255,64,64)">Gt</b><b style="color:rgb(170,170,255)">Gr</b><b style="color:rgb(64,255,64)">Gu</b><b style="color:rgb(255,128,255)">S</b><b style="color:rgb(255,192,192)">G</b><b style="color:rgb(255,192,192)">C</b>
+			</div>
+			<div class="abs fam win" style="left:20px;top:32px;width:580px;height:200px">
+				<span class="wbtn" style="right:23px"><i class="glyph g-plus"></i></span>
+				<span class="wbtn" style="right:3px"><span class="copyic"></span></span>
+				<div class="msgs">
+					<div><span style="color:rgb(64,255,64)">[Gu] <img class="ci" src="img/Media/Classes/class_priest.png" alt=""><span style="color:rgb(255,26,26)">60</span> [<span style="color:var(--c-priest)">Liriel</span>]: boa noite, galera!</span></div>
+					<div style="color:#808080">— mensagens anteriores —</div>
+					<div><span style="color:rgb(255,192,192)">[G] <img class="ci" src="img/Media/Classes/class_paladin.png" alt=""><span style="color:rgb(64,191,64)">34</span> [<span style="color:var(--c-paladin)">Kaelthar</span>]: LFM <span class="term">RFC</span>, falta tanque e cura</span></div>
+					<div><span style="color:rgb(255,192,192)">[C] <img class="ci" src="img/Media/Classes/class_hunter.png" alt=""><span style="color:rgb(255,255,0)">36</span> [<span style="color:var(--c-hunter)">Mordrek</span>]: VDT <img class="ii" src="img/game/inv_fabric_wool_01.png" alt=""><span style="color:#fff">[Tecido de Lã]</span> x20, 8s cada</span></div>
+					<div><span style="color:rgb(170,170,255)">[Gr] <img class="ci" src="img/Media/Classes/class_rogue.png" alt=""><span style="color:rgb(255,255,0)">39</span> [<span style="color:var(--c-rogue)">Bruma</span>]: puxo o próximo, cuidado com a patrulha</span></div>
+					<div><span style="color:rgb(118,200,255)">[GrL] <img class="ci" src="img/Media/Classes/class_shaman.png" alt=""><span style="color:rgb(255,255,0)">38</span> [<span style="color:var(--c-shaman)">Thrallgar</span>]: totem de terra no chão, fiquem perto</span></div>
+					<div><span style="color:rgb(255,128,255)"><img class="ci" src="img/Media/Classes/class_mage.png" alt=""><span style="color:rgb(255,255,0)">37</span> [<span style="color:var(--c-mage)">Seraphine</span>] sussurra: valeu pela ajuda em Gnomeregan!</span></div>
+					<div style="color:rgb(0,170,0)"><span style="color:rgb(64,255,64)">+</span> <img class="ii" src="img/game/inv_fabric_wool_01.png" alt=""><span style="color:#fff">[Tecido de Lã]</span> x3</div>
+					<div style="color:rgb(0,170,0)">Bruma: <img class="ii" src="img/game/inv_misc_pelt_wolf_01.png" alt=""><span style="color:#fff">[Couro Médio]</span></div>
+					<div style="color:rgb(255,255,0)"><span style="color:rgb(64,255,64)">+</span> 2 Prata, 45 Cobre</div>
+					<div><span style="color:rgb(255,192,192)">[C] <img class="ci" src="img/Media/Classes/class_hunter.png" alt=""><span style="color:rgb(255,255,0)">36</span> [<span style="color:var(--c-hunter)">Mordrek</span>]: VDT <img class="ii" src="img/game/inv_boots_05.png" alt=""><span style="color:var(--q2)">[Botas de Couro Rachado]</span> <span style="color:#ccc">37</span> <span style="color:rgb(64,255,64)">+12%</span> sussurra aí</span></div>
+				</div>
+			</div>
+			<div class="abs fam input" style="left:20px;top:234px;width:580px"><span class="ph">Enter para conversar</span></div>
+
+			<span class="mk" style="left:20px;top:10px">1</span>
+			<span class="mk" style="left:78px;top:2px">2</span>
+			<span class="mk" style="left:366px;top:2px">3</span>
+			<span class="mk" style="left:604px;top:8px">4</span>
+			<span class="mk" style="left:576px;top:28px">5</span>
+			<span class="mk" style="left:12px;top:72px">6</span>
+			<span class="mk" style="left:52px;top:89px">7</span>
+			<span class="mk" style="left:12px;top:153px">8</span>
+			<span class="mk" style="left:12px;top:169px">9</span>
+			<span class="mk" style="left:12px;top:217px">10</span>
+			<span class="mk" style="left:20px;top:246px">11</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Faixa das abas</b> — 20 px, uma caixa da família começando na borda esquerda da janela; texto das abas nunca esmaece (o jogo deixa uma aba parada a 20%).<span class="src">Strip · Hub/ChatSkin.lua:457 · HEIGHT :67</span></div></li>
+		<li><span class="n">2</span><div><b>Aba escolhida</b> — texto claro e o filete ciano de 2 px embaixo; as outras em cinza; dourado suave com o mouse em cima.<span class="src">ColorTab · ChatSkin.lua:425 · PlaceParts :443</span></div></li>
+		<li><span class="n">3</span><div><b>Aba piscando</b> — mensagem nova numa aba não escolhida: texto e brilho em dourado.<span class="src">ChatSkin.lua:432-438</span></div></li>
+		<li><span class="n">4</span><div><b>Barra de canais</b> — na linha das abas, terminando na borda direita da janela: um botão fantasma por lugar onde dá para falar (grupo só em grupo, guilda só em guilda...), todos da largura do rótulo mais largo, na cor do canal. Clique abre uma aba só daquele canal.<span class="src">Hub/ChatBar.lua:31-39 · Widths :129 · PlaceBar :141</span></div></li>
+		<li><span class="n">5</span><div><b>Botões da janela</b> — “+” (aba de um canal) e copiar o chat, quase apagados (35%) até o mouse chegar.<span class="src">Hub/ChatTabs.lua:380 · Hub/Chat.lua (cópia)</span></div></li>
+		<li><span class="n">6</span><div><b>Histórico</b> — as últimas 80 linhas de cada janela voltam depois do /reload, terminando no marcador cinza.<span class="src">RestoreHistory · Hub/ChatFrames.lua:214 · HISTORY_LINES :22</span></div></li>
+		<li><span class="n">7</span><div><b>Nome curto do canal, classe e nível</b> — “[1. Geral]” vira “[G]”, “[Grupo]” vira “[Gr]”; antes do nome, o ícone pintado da classe e o nível na cor de dificuldade (relativa ao seu nível). Termos do WoW (RFC, LFM...) viram links com o significado.<span class="src">Short · ChatFrames.lua:108 · ChatNames.Decorate · Hub/ChatNames.lua:63</span></div></li>
+		<li><span class="n">8</span><div><b>Sussurro</b> — rosa, com o mesmo ícone e nível; a aba Sussurros (do ForeverUI) recebe só eles.<span class="src">ChatTabs.lua:45</span></div></li>
+		<li><span class="n">9</span><div><b>Saque compacto</b> — “Você recebe saque: [Tecido de Lã]x3.” vira “+ [Tecido de Lã] x3”; o de outro jogador, “Bruma: [item]”; dinheiro, “+ 2 Prata, 45 Cobre”.<span class="src">RULES · Hub/ChatLoot.lua:62</span></div></li>
+		<li><span class="n">10</span><div><b>Link de item</b> — com o ícone, o nível do item e quanto melhora sobre o que você usa.<span class="src">Hub/Chat.lua:5 (cabeçalho)</span></div></li>
+		<li><span class="n">11</span><div><b>Caixa de digitar</b> — 24 px, da largura da janela e 2 px abaixo dela; parada, a caixa calma da família com “Enter para conversar” (a tecla que você usa).<span class="src">SkinEditBox · ChatSkin.lua:325 · HintText :255</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Mouse sobre o chat, digitando na guilda <small>aba “Guilda” recém-aberta pelo menu do “+”</small></h2>
+	<div class="stage free">
+		<div class="ui cv lit" style="width:820px;height:350px"><div class="abs" style="left:0;top:50px;width:820px;height:300px">
+			<div class="abs fam strip" style="left:20px;top:10px">
+				<span class="tab">Geral</span><span class="tab">Registro de Combate</span><span class="tab sel">Guilda</span><span class="tab alert">Sussurros</span>
+			</div>
+			<div class="abs fam cbar" style="left:400px;top:10px">
+				<b style="color:#fff">D</b><b style="color:rgb(255,64,64)">Gt</b><b style="color:rgb(170,170,255)">Gr</b><b class="hover" style="color:rgb(160,255,160)">Gu</b><b style="color:rgb(255,128,255)">S</b><b style="color:rgb(255,192,192)">G</b><b style="color:rgb(255,192,192)">C</b>
+			</div>
+			<div class="gtip abs" style="left:430px;top:-44px;width:240px">
+				<div class="h">Guilda</div>
+				<div style="color:var(--title)">Clique: abrir uma aba só deste canal</div>
+			</div>
+			<div class="abs fam win" style="left:20px;top:32px;width:580px;height:200px;background:rgba(14,15,17,.55)">
+				<span class="wbtn on" style="right:23px"><i class="glyph g-plus"></i></span>
+				<span class="wbtn" style="right:3px"><span class="copyic"></span></span>
+				<div class="msgs">
+					<div><span style="color:rgb(64,255,64)">[Gu] <img class="ci" src="img/Media/Classes/class_priest.png" alt=""><span style="color:rgb(255,26,26)">60</span> [<span style="color:var(--c-priest)">Liriel</span>]: boa noite, galera!</span></div>
+					<div><span style="color:rgb(64,255,64)">[Gu] <img class="ci" src="img/Media/Classes/class_warrior.png" alt=""><span style="color:rgb(255,128,64)">41</span> [<span style="color:var(--c-warrior)">Gorthak</span>]: alguém tem bolsa de 10 sobrando?</span></div>
+					<div><span style="color:rgb(64,191,64)">[O] <img class="ci" src="img/Media/Classes/class_warlock.png" alt=""><span style="color:rgb(255,26,26)">58</span> [<span style="color:var(--c-warlock)">Nyxara</span>]: reunião dos oficiais domingo às 20h</span></div>
+					<div><span style="color:rgb(64,255,64)">[Gu] <img class="ci" src="img/Media/Classes/class_druid.png" alt=""><span style="color:rgb(255,255,0)">38</span> [<span style="color:var(--c-druid)">Folhaverde</span>]: Gorthak, mando uma pelo correio</span></div>
+					<div style="color:#808080">— mensagens anteriores —</div>
+				</div>
+			</div>
+			<div class="abs fam input typing" style="left:20px;top:234px;width:580px;border-color:rgb(64,255,64)"><span style="color:rgb(64,255,64)">Guilda: alguém pra Gnomeregan amanhã?<span class="caret"></span></span></div>
+
+			<div class="gmenu abs" style="left:590px;top:52px">
+				<div class="t">Abas só de um canal</div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:#fff">Dizer</span></div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:rgb(255,64,64)">Gritar</span></div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:rgb(170,170,255)">Grupo</span></div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:rgb(255,127,0)">Instância</span></div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:rgb(255,127,0)">Raide</span></div>
+				<div class="e hl"><span class="cb on"><i class="glyph g-check"></i></span><span style="color:rgb(64,255,64)">Guilda</span></div>
+				<div class="e"><span class="cb on"><i class="glyph g-check"></i></span><span style="color:rgb(255,128,255)">Sussurros</span></div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:rgb(255,192,192)">Geral</span></div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:rgb(255,192,192)">Comércio</span></div>
+				<div class="e"><span class="cb"><i class="glyph g-check"></i></span><span style="color:rgb(255,192,192)">DefesaLocal</span></div>
+			</div>
+
+			<span class="mk" style="left:16px;top:44px">12</span>
+			<span class="mk" style="left:240px;top:0px">13</span>
+			<span class="mk" style="left:12px;top:246px">14</span>
+			<span class="mk" style="left:746px;top:58px">15</span>
+			<span class="mk" style="left:684px;top:-38px">16</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">12</span><div><b>Filete aceso</b> — com o mouse sobre o chat, as quatro caixas passam do dourado suave para o dourado da janela juntas (0,15 s para acender, 0,6 s para apagar, no ritmo do esmaecer do jogo).<span class="src">Light · ChatSkin.lua:126 · FADE_IN/OUT :75</span></div></li>
+		<li><span class="n">13</span><div><b>Aba de um canal</b> — uma janela de chat normal do jogo que só recebe aquele lugar (guilda inclui oficiais), já aberta com o que foi dito lá recentemente e o marcador cinza no fim.<span class="src">ChatTabs:Open · Hub/ChatTabs.lua:293 · Fill :264</span></div></li>
+		<li><span class="n">14</span><div><b>Digitando</b> — fundo mais escuro e o filete na cor do canal para onde a linha vai (verde: guilda); o cabeçalho “Guilda:” fica na cor do jogo.<span class="src">PaintEditBox · ChatSkin.lua:266-297</span></div></li>
+		<li><span class="n">15</span><div><b>Menu “Abas só de um canal”</b> — do botão “+”: os lugares fixos e os canais em que você está, cada um na sua cor, marcado quando a aba existe. É o menu do jogo, na nossa caixa (filete dourado e sombra).<span class="src">OpenMenu · ChatTabs.lua:360 · Blizzard/Menus.lua:76</span></div></li>
+		<li><span class="n">16</span><div><b>Dica da barra de canais</b> — o nome completo do canal e o que o clique faz. O clique nunca abre a caixa de digitar naquele canal (isso bloquearia macros em combate).<span class="src">OnEnter · Hub/ChatBar.lua:61 · nota :41</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Tamanho da janela (aqui 580 × 200), opacidade do fundo (aqui 40%, a escolhida pelo jogador, nunca menos) e a fonte do chat são os do jogo; as larguras das abas e a fonte das mensagens (Arial Narrow 14) são aproximadas.</li>
+		<li>O formato exato do nível e da melhoria no link de item é do <code>Hub/Chat.lua</code> e está aproximado; a cor dos links de termos do WoW (RFC) também.</li>
+		<li>Animações: o filete acendendo e apagando, a aba piscando e o brilho dela. A dica de link aparece com o mouse em cima de itens, feitiços, missões etc.; Alt+clique num nome convida para o grupo; as setas do teclado andam pelo que foi digitado.</li>
+		<li>A janela do Registro de Combate fica como o jogo desenha; janelas soltas da doca ganham faixa própria. A janela de copiar o chat (600 × 420) não está desenhada aqui.</li>
+	</ul>
+</div>
+</body>
+</html>

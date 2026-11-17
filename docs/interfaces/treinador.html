@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Treinador</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Trainer.lua: WIDTH 440, HEIGHT 560, TITLE_H 22, ROW_GAP 1, ICON_OUT 1, BAR_OUT 1,
+	   MONEY 6..166 x 20 (meio 14 acima da base), ALL_H 22, ALL_GAP 6, LIST_RIGHT -21, BAR_GAP 10 */
+	.tr { width: 440px; height: 560px; display: block; }
+	.tr .tline { position: absolute; left: 8px; right: 8px; top: 22px; height: 1px; background: var(--rimSoft); }
+	.tr .ttl { position: absolute; left: 58px; right: 28px; top: 3px; text-align: center; font-size: 16px; color: var(--title); text-shadow: 1px -1px 0 #000; white-space: nowrap; }
+	.tr .close { position: absolute; right: 5px; top: 1px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--textMuted); border-radius: var(--radius); }
+	.tr .close:hover { background: var(--hover); color: var(--text); }
+	/* medalhão do Kit (Window.lua: MEDALLION 44 no canto, os dois filetes viram um) */
+	.medal.kit { left: -1.5px; top: -1.5px; width: 44px; height: 44px; border-radius: 6px; border-width: 1.5px; box-shadow: none; background: var(--control); }
+	.medal.kit img { width: 42px; height: 42px; border-radius: 5px; object-fit: cover; }
+	.tr .card { position: absolute; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.tr .list { position: absolute; left: 7px; width: 406px; display: flex; flex-direction: column; }
+	/* linha de serviço: 47 px do jogo, a nossa caixa 1 px para dentro */
+	.sv { height: 47px; padding: 1px; position: relative; }
+	.sv .bx { height: 45px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); display: flex; align-items: center; gap: 9px; padding: 0 10px 0 4px; position: relative; }
+	.sv.hover .bx { background: linear-gradient(var(--goldSoft), var(--goldSoft)), var(--surface); border-color: var(--rimStrong); }
+	.sv.sel .bx { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
+	.sv .ib { width: 38px; height: 38px; flex: none; border-radius: 4px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; overflow: hidden; }
+	.sv .ib img { width: 36px; height: 36px; object-fit: cover; transform: scale(1.19); }
+	.sv .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.sv .nm { font-size: 12px; color: var(--text); text-shadow: 1px -1px 0 #000; white-space: nowrap; }
+	.sv .nm small { font-size: 11px; color: var(--textMuted); margin-left: 4px; }
+	.sv .sub { font-size: 11px; color: var(--textMuted); }
+	.sv .sub.red { color: #FF2020; }
+	.sv .cost { font: 12px var(--font-num); color: var(--text); white-space: nowrap; }
+	.sv.veil .bx::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); background: rgba(0, 0, 0, .45); }
+	/* cabeçalho de categoria: 25 de altura, filete embaixo, +/- a 14 da borda direita */
+	.cat { height: 25px; position: relative; display: flex; align-items: center; padding: 0 8px; font-size: 13px; color: var(--title); }
+	.cat::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 1px; background: var(--rimSoft); }
+	.cat .glyph { position: absolute; right: 9px; top: 6px; width: 10px; height: 10px; color: var(--title); }
+	.cat.hover { background: var(--goldSoft); border-radius: 4px; color: #fff; }
+	.coin { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-num); }
+	.coin img { width: 12px; height: 12px; margin-right: 3px; }
+	.tr .money { position: absolute; left: 6px; width: 160px; bottom: 4px; height: 20px; background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font-size: 12px; }
+	.tr .btns { position: absolute; right: 6px; bottom: 3px; display: flex; gap: 6px; }
+	.tr .btns .fb { height: 22px; }
+	.tr .btns .all { color: var(--title); }
+	.tr .filter { position: absolute; right: 10px; top: 32px; height: 24px; min-width: 0; padding: 0 10px; gap: 6px; }
+	.tr .filter .glyph { width: 12px; height: 12px; color: var(--textMuted); }
+	/* barra de patente: trilho escuro, pílula ciano arredondada */
+	.tr .rank { position: absolute; left: 64px; right: 112px; top: 35px; height: 18px; border-radius: 4px; background: var(--track); box-shadow: 0 0 0 1px var(--edgeHover); }
+	.tr .rank .fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 4px; background: linear-gradient(#7fd4fa, #4FC3F7 45%, #3b92b9); }
+	.tr .rank span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.tr .fscroll { top: 70px; bottom: 36px; right: 10px; }
+	.tip-wrap { width: 300px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo</div>
+		<h1>Treinador</h1>
+	</div>
+	<div class="meta">
+		<span>Abre ao falar com um treinador de classe, de profissão ou de ajudante</span>
+		<span>Código <code>Blizzard/Trainer.lua</code> · kit em <code>Blizzard/Window.lua</code> · opção “Janela do treinador no visual do ForeverUI”</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela do próprio jogo (ClassTrainerFrame) vestida no tema: corpo escuro, filete dourado, o retrato do treinador como medalhão no canto e cada habilidade numa linha com o ícone na nossa caixa. É maior que a original (440 × 560 em vez de 338 × 424, cerca de dez linhas à vista) e ganha um botão nosso, “Treinar tudo”, com o custo total.</p>
+
+<section class="scene">
+	<h2>Treinador de classe <small>maga de nível 20 em Ventobravo, uma habilidade selecionada e outra sob o mouse</small></h2>
+	<div class="stage">
+		<div class="ui fw tr">
+			<div class="medal kit"><img src="img/game/achievement_character_human_female.png" alt=""></div>
+			<span class="mk" style="left:22px;top:22px">1</span>
+			<div class="ttl">Jennea Cannon</div>
+			<span class="mk" style="left:186px;top:12px">2</span>
+			<span class="close"><i class="glyph g-close"></i></span>
+			<div class="tline"></div>
+
+			<span class="fb filter">Filtro <i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:350px;top:44px">3</span>
+
+			<div class="card" style="left:4px;top:62px;right:6px;bottom:28px"></div>
+			<div class="list" style="top:66px">
+				<div class="cat"><span>Arcano</span><i class="glyph g-minus"></i></div>
+				<div class="sv sel"><div class="bx"><span class="ib"><img src="img/game/spell_holy_magicalsentry.png" alt=""></span><div class="tx"><span class="nm">Intelecto Arcano<small>(Grau 2)</small></span><span class="sub">Requer nível 14</span></div><span class="cost coin">36<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="sv"><div class="bx"><span class="ib"><img src="img/game/spell_nature_starfall.png" alt=""></span><div class="tx"><span class="nm">Mísseis Arcanos<small>(Grau 2)</small></span><span class="sub">Requer nível 16</span></div><span class="cost coin">40<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="sv hover"><div class="bx"><span class="ib"><img src="img/game/spell_arcane_blink.png" alt=""></span><div class="tx"><span class="nm">Lampejo</span><span class="sub">Requer nível 20</span></div><span class="cost coin">40<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="sv veil"><div class="bx"><span class="ib"><img src="img/game/spell_nature_abolishmagic.png" alt=""></span><div class="tx"><span class="nm">Amortecer Magia<small>(Grau 2)</small></span><span class="sub red">Requer nível 24</span></div><span class="cost coin">1<img src="img/game/ui-goldicon.png" alt="">20<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="cat hover"><span>Fogo</span><i class="glyph g-minus" style="color:#fff"></i></div>
+				<div class="sv"><div class="bx"><span class="ib"><img src="img/game/spell_fire_flamebolt.png" alt=""></span><div class="tx"><span class="nm">Bola de Fogo<small>(Grau 4)</small></span><span class="sub">Requer nível 18</span></div><span class="cost coin">40<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="sv"><div class="bx"><span class="ib"><img src="img/game/spell_fire_fireball.png" alt=""></span><div class="tx"><span class="nm">Impacto de Fogo<small>(Grau 3)</small></span><span class="sub">Requer nível 20</span></div><span class="cost coin">40<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="sv veil"><div class="bx"><span class="ib"><img src="img/game/spell_fire_selfdestruct.png" alt=""></span><div class="tx"><span class="nm">Golpe Flamejante<small>(Grau 2)</small></span><span class="sub red">Requer nível 24</span></div><span class="cost coin">1<img src="img/game/ui-goldicon.png" alt="">20<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="cat"><span>Gelo</span><i class="glyph g-plus"></i></div>
+			</div>
+			<span class="mk" style="left:120px;top:78px">4</span>
+			<span class="mk" style="left:28px;top:122px">5</span>
+			<span class="mk" style="left:380px;top:216px">6</span>
+			<span class="mk" style="left:28px;top:262px">7</span>
+			<span class="mk" style="left:394px;top:79px">8</span>
+			<div class="fscroll" style="--top:0%;--h:62%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			<span class="mk" style="left:426px;top:150px">9</span>
+
+			<div class="money"><span class="coin">12<img src="img/game/ui-goldicon.png" alt="">45<img src="img/game/ui-silvericon.png" alt="">80<img src="img/game/ui-coppericon.png" alt=""></span></div>
+			<span class="mk" style="left:16px;top:542px">10</span>
+			<div class="btns">
+				<span class="fb all">Treinar tudo&nbsp; <span class="coin">1<img src="img/game/ui-goldicon.png" alt="">56<img src="img/game/ui-silvericon.png" alt=""></span></span>
+				<span class="fb">Treinar</span>
+			</div>
+			<span class="mk" style="left:200px;top:528px">11</span>
+			<span class="mk" style="left:396px;top:528px">12</span>
+		</div>
+
+		<div class="col tip-wrap">
+			<div class="ftip">
+				<div class="tt">Treinar tudo</div>
+				<div>Aprende tudo o que este treinador pode ensinar agora.</div>
+				<div class="line"><span class="t-gold">4 para aprender</span><span>Total: <span class="coin">1<img src="img/game/ui-goldicon.png" alt="">56<img src="img/game/ui-silvericon.png" alt=""></span></span></div>
+				<div style="color:#b3b3b3">Algumas habilidades só abrem depois da anterior: clique de novo em seguida.</div>
+			</div>
+			<span class="cap">Dica do “Treinar tudo” (dica do jogo no tema)</span>
+			<span class="fb all" style="color:var(--danger);height:22px;align-self:flex-start">Treinar tudo&nbsp; <span class="coin">48<img src="img/game/ui-goldicon.png" alt=""></span></span>
+			<span class="cap">Dinheiro curto: o total em vermelho (aprende dos mais baratos até acabar)</span>
+			<span class="fb is-disabled" style="height:22px;align-self:flex-start">Treinar tudo</span>
+			<span class="cap">Nada para aprender agora: desligado</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão</b> — o retrato do treinador (o do jogo, com a nossa máscara de quadrado arredondado) num quadrado de 44 px no canto; o filete dele e o da janela são um só.<span class="src">Kit.Medallion · Window.lua:362 · Trainer.lua:152</span></div></li>
+		<li><span class="n">2</span><div><b>Título</b> — o nome do treinador na fonte Title, com a linha dourada 22 px abaixo do topo; botão de fechar do tema à direita.<span class="src">Kit.Body / Kit.Title / Kit.TitleButton · Trainer.lua:149-154</span></div></li>
+		<li><span class="n">3</span><div><b>Filtro</b> — o menu de filtro do jogo na nossa caixa; cresce com o texto (a barra de patente para 10 px antes dele).<span class="src">Kit.FilterDropdown · Trainer.lua:192-204</span></div></li>
+		<li><span class="n">4</span><div><b>Cabeçalho de categoria</b> — fonte Heading em dourado, filete embaixo e o nosso +/- a 14 px da borda (o jogo agrupa por categoria em todo treinador menos o de ajudante).<span class="src">DressCategory · Trainer.lua:283-312</span></div></li>
+		<li><span class="n">5</span><div><b>Linha selecionada</b> — véu ciano suave e filete ciano na caixa da linha.<span class="src">PaintSkill · Trainer.lua:253-259</span></div></li>
+		<li><span class="n">6</span><div><b>Linha sob o mouse</b> — véu dourado e filete dourado forte (o realce de toda linha do tema).<span class="src">Kit.RowHover · Window.lua:405</span></div></li>
+		<li><span class="n">7</span><div><b>Ainda não dá para aprender</b> — o véu cinza do jogo escurece a nossa caixa; o requisito fica no vermelho do jogo.<span class="src">Trainer.lua:14-15 (disabledBG do jogo)</span></div></li>
+		<li><span class="n">8</span><div><b>Ícone na caixa</b> — ícone recortado (8%) numa caixa escura com filete dourado suave, colado ao ícone; nome em Body, grau e requisito em Small cinza; custo como o jogo desenha.<span class="src">DressSkill · Trainer.lua:226-251</span></div></li>
+		<li><span class="n">9</span><div><b>Lista num cartão escuro</b> — a lista enche o cartão (o jogo dava altura fixa: a ponta de baixo é reancorada a cada atualização); barra de rolagem fina do tema.<span class="src">Card · AfterUpdate · Trainer.lua:132, 209-220</span></div></li>
+		<li><span class="n">10</span><div><b>Dinheiro</b> — o dinheiro do jogador (ou os pontos de treino do ajudante) numa caixa escura de 160 × 20.<span class="src">MONEY_LEFT/RIGHT · Trainer.lua:112, 159-166</span></div></li>
+		<li><span class="n">11</span><div><b>Treinar tudo</b> (nosso) — o total do que dá para aprender agora em moedas, em amarelo; vermelho se o dinheiro não basta; “Tudo” quando não cabe. Deixa de fora profissão nova e patente de profissão.<span class="src">PaintAll / TrainAll · Trainer.lua:323-433</span></div></li>
+		<li><span class="n">12</span><div><b>Treinar</b> — o botão do jogo na nossa caixa (22 de altura).<span class="src">Kit.PanelButton · Trainer.lua:458</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Treinador de profissão <small>alquimia, com a barra de patente e a próxima patente acima da lista</small></h2>
+	<div class="stage">
+		<div class="ui fw tr">
+			<div class="medal kit"><img src="img/game/trade_alchemy.png" alt=""></div>
+			<div class="ttl">Lilyssia Nightbreeze</div>
+			<span class="close"><i class="glyph g-close"></i></span>
+			<div class="tline"></div>
+			<div class="rank" style="--v:75%"><span class="fill"></span><span>112/150</span></div>
+			<span class="mk" style="left:84px;top:62px">13</span>
+			<span class="fb filter">Filtro <i class="glyph g-chevron"></i></span>
+
+			<div class="card" style="left:4px;top:62px;right:6px;height:52px"></div>
+			<div class="list" style="top:64px;width:422px">
+				<div class="sv"><div class="bx"><span class="ib"><img src="img/game/trade_alchemy.png" alt=""></span><div class="tx"><span class="nm">Alquimia<small>(Especialista)</small></span><span class="sub">Requer nível 20 · Alquimia (125)</span></div><span class="cost coin">1<img src="img/game/ui-goldicon.png" alt=""></span></div></div>
+			</div>
+			<span class="mk" style="left:200px;top:72px">14</span>
+
+			<div class="card" style="left:4px;top:120px;right:6px;bottom:28px"></div>
+			<div class="list" style="top:124px">
+				<div class="cat"><span>Poções</span><i class="glyph g-minus"></i></div>
+				<div class="sv sel"><div class="bx"><span class="ib"><img src="img/game/inv_potion_51.png" alt=""></span><div class="tx"><span class="nm">Poção de Cura</span><span class="sub">Requer Alquimia (55)</span></div><span class="cost coin">1<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="sv"><div class="bx"><span class="ib"><img src="img/game/inv_potion_54.png" alt=""></span><div class="tx"><span class="nm">Poção de Mana Menor</span><span class="sub">Requer Alquimia (25)</span></div><span class="cost coin">1<img src="img/game/ui-silvericon.png" alt="">50<img src="img/game/ui-coppericon.png" alt=""></span></div></div>
+				<div class="sv veil"><div class="bx"><span class="ib"><img src="img/game/inv_potion_52.png" alt=""></span><div class="tx"><span class="nm">Poção de Cura Superior</span><span class="sub red">Requer Alquimia (155)</span></div><span class="cost coin">15<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="cat"><span>Elixires</span><i class="glyph g-minus"></i></div>
+				<div class="sv"><div class="bx"><span class="ib"><img src="img/game/inv_potion_49.png" alt=""></span><div class="tx"><span class="nm">Elixir de Força Menor</span><span class="sub">Requer Alquimia (80)</span></div><span class="cost coin">1<img src="img/game/ui-silvericon.png" alt="">80<img src="img/game/ui-coppericon.png" alt=""></span></div></div>
+				<div class="sv"><div class="bx"><span class="ib"><img src="img/game/inv_potion_04.png" alt=""></span><div class="tx"><span class="nm">Elixir de Proteção</span><span class="sub">Requer Alquimia (90)</span></div><span class="cost coin">2<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="sv veil"><div class="bx"><span class="ib"><img src="img/game/inv_potion_01.png" alt=""></span><div class="tx"><span class="nm">Elixir de Sabedoria</span><span class="sub red">Requer Alquimia (130)</span></div><span class="cost coin">5<img src="img/game/ui-silvericon.png" alt=""></span></div></div>
+				<div class="cat"><span>Transmutações</span><i class="glyph g-plus"></i></div>
+			</div>
+			<div class="fscroll" style="top:128px;--top:0%;--h:70%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+
+			<div class="money"><span class="coin">3<img src="img/game/ui-goldicon.png" alt="">12<img src="img/game/ui-silvericon.png" alt="">7<img src="img/game/ui-coppericon.png" alt=""></span></div>
+			<div class="btns">
+				<span class="fb all">Treinar tudo&nbsp; <span class="coin">4<img src="img/game/ui-silvericon.png" alt="">80<img src="img/game/ui-coppericon.png" alt=""></span></span>
+				<span class="fb">Treinar</span>
+			</div>
+			<span class="mk" style="left:200px;top:528px">15</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">13</span><div><b>Barra de patente</b> — trilho escuro com filete neutro e pílula ciano arredondada (o visual de toda barra); vai do medalhão até 10 px antes do filtro, centrada na altura dele.<span class="src">DressStatusBar / Grow · Trainer.lua:172-204</span></div></li>
+		<li><span class="n">14</span><div><b>Próxima patente</b> — a linha que o jogo põe acima da lista, num cartão próprio da largura do quadro.<span class="src">STEP_RIGHT · Trainer.lua:118, 194-195</span></div></li>
+		<li><span class="n">15</span><div><b>Treinar tudo sem a patente</b> — a patente nova (o jogo pergunta antes) fica de fora do total; a dica avisa.<span class="src">TRAIN_ALL_SKIPPED · Trainer.lua:330-354</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O retrato é o rosto 3D do treinador renderizado pelo jogo; aqui um ícone faz as vezes dele.</li>
+		<li>As categorias (Arcano, Fogo, Gelo; Poções, Elixires) vêm do código do servidor (Camelot) e dependem do treinador; os nomes aqui são ilustrativos. Custos e requisitos também.</li>
+		<li>O treinador de ajudante (caçador) não tem categorias nem “Treinar tudo”, e a caixa de dinheiro mostra os pontos de treino.</li>
+		<li>Posição exata do quadro da lista, do botão de filtro e do texto do título: o jogo ancora pelo XML; as medidas aqui são aproximadas a partir dele.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

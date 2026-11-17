@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Janela do vendedor</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* ---- janela do jogo no tema (Blizzard/Window.lua): igual nas páginas deste grupo ---- */
+	.gw { display: block; }
+	.gw > * { position: absolute; }
+	.gw > .fw-titlebar { left: 0; right: 0; top: 0; height: 22px; justify-content: center; padding: 0; }
+	.gw > .fw-titlebar .t-title { flex: none; text-shadow: 1px -1px 0 #000; }
+	.gw > .fw-titlebar .fib { position: absolute; right: 5px; top: 0; }
+	.gw .card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.bms { left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
+	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.pagebtn { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--gold); }
+	.pagebtn .glyph { width: 12px; height: 12px; }
+	.pagebtn.off { color: var(--textDisabled); border-color: var(--line); opacity: .7; }
+	.medal img.portrait { width: 42px; height: 42px; border-radius: 6px; }
+
+	/* ---- só desta página: Merchant.lua:87-104 (janela 420 × 480; no jogo, 336 × 444) ---- */
+	.merch { width: 420px; height: 480px; }
+	/* uma linha: 184 × 44, a caixa 5 px além dela (194 × 54); colunas a 17 e 219, linhas a cada 60 */
+	.it { width: 194px; height: 54px; display: flex; align-items: center; gap: 9px; padding: 0 5px 0 4px;
+		background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.it.is-hover { background: linear-gradient(var(--goldSoft), var(--goldSoft)), var(--surface); border-color: var(--rimStrong); }
+	.it.red { background: linear-gradient(rgba(242,84,92,.16), rgba(242,84,92,.16)), var(--surface); }
+	.it.red .slot > img { filter: sepia(1) saturate(6) hue-rotate(-30deg) brightness(.75); }
+	.it.empty { background: rgba(22,23,26,.37); border-color: rgba(255,255,255,.04); }
+	.it .slot.soft { border-color: var(--rimSoft); }
+	.it .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+	.it .nm { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.it .pr { font-size: 12px; }
+	.q0 { color: var(--q0); } .q1 { color: var(--q1); } .q2c { color: var(--q2); }
+	.tool { width: 36px; height: 36px; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
+	.tool img { width: 26px; height: 26px; }
+	.tool.off img { filter: grayscale(1); opacity: .5; }
+	.band { left: 8px; right: 8px; top: 399px; height: 1px; background: var(--rimSoft); }
+	.mbox { height: 23px; padding: 0 8px; background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); display: flex; align-items: center; justify-content: flex-end; font-size: 12px; }
+	.chatlog { font: 13px/1.45 var(--font); color: #FFFF00; text-shadow: 1px 1px 0 #000; max-width: 380px; align-self: flex-end; }
+	.chatlog .who { color: var(--accent); }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Vendedor</h1>
+	</div>
+	<div class="meta">
+		<span>Abre ao falar com um vendedor</span>
+		<span>Código <code>Blizzard/Merchant.lua</code> · <code>Hub/Bags/Merchant.lua</code> (lixo, conserto, reposição) · kit em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela do vendedor do jogo no tema, e mais folgada: 420 × 480 em vez dos 336 × 444 do jogo, para o nome de cada item caber numa linha. Cada item numa caixa de linha com a borda na cor da qualidade, as ferramentas (consertar, consertar um, consertar com a guilda, vender lixo) com os nossos ícones pintados e as abas Comprar e Recomprar como marcadores laterais. Ao abrir, o Hub vende o lixo, conserta e repõe itens sozinho, nessa ordem (Shift ao abrir pula tudo).</p>
+
+<section class="scene">
+	<h2>Aba “Mercador” <small>página 1 de 2, o mouse sobre um item, um item que o personagem não pode usar</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal merch">
+			<div class="fw-titlebar">
+				<span class="t-title">Thurman Mullby</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><img class="portrait" src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<span class="mk" style="left:46px;top:46px">1</span>
+			<span class="fi fd" style="right:14px;top:30px;width:150px">Mago<i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:240px;top:42px">2</span>
+
+			<div class="it" style="left:12px;top:64px"><span class="slot soft"><img src="img/game/inv_drink_07.png" alt=""></span><span class="t"><span class="nm q1">Água da Fonte Refrescante</span><span class="pr money"><span class="c">25<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:64px"><span class="slot soft"><img src="img/game/inv_drink_04.png" alt=""></span><span class="t"><span class="nm q1">Leite Gelado</span><span class="pr money"><span class="s">1<i></i></span><span class="c">25<i></i></span></span></span></div>
+			<div class="it is-hover" style="left:12px;top:124px"><span class="slot soft"><img src="img/game/inv_misc_food_11.png" alt=""></span><span class="t"><span class="nm q1">Naco de Pão Duro</span><span class="pr money"><span class="c">25<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:124px"><span class="slot soft"><img src="img/game/inv_misc_food_08.png" alt=""></span><span class="t"><span class="nm q1">Maçã Vermelha Crocante</span><span class="pr money"><span class="c">25<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:184px"><span class="slot soft"><img src="img/game/inv_misc_bag_09.png" alt=""></span><span class="t"><span class="nm q1">Bolsa Pequena Marrom</span><span class="pr money"><span class="s">2<i></i></span><span class="c">50<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:184px"><span class="slot soft"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span><span class="t"><span class="nm q1">Flecha Afiada</span><span class="pr money"><span class="c">10<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:244px"><span class="slot soft"><img src="img/game/inv_ammo_bullet_02.png" alt=""><span class="cnt">200</span></span><span class="t"><span class="nm q1">Bala Pesada</span><span class="pr money"><span class="c">10<i></i></span></span></span></div>
+			<div class="it red" style="left:214px;top:244px"><span class="slot soft"><img src="img/game/inv_weapon_bow_08.png" alt=""></span><span class="t"><span class="nm q1">Arco Longo Reforçado</span><span class="pr money"><span class="s">35<i></i></span><span class="c">20<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:304px"><span class="slot soft"><img src="img/game/inv_fabric_linen_01.png" alt=""></span><span class="t"><span class="nm q1">Linha Grossa</span><span class="pr money"><span class="c">10<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:304px"><span class="slot soft"><img src="img/game/inv_misc_food_15.png" alt=""></span><span class="t"><span class="nm q1">Queijo Picante Fino</span><span class="pr money"><span class="c">25<i></i></span></span></span></div>
+			<span class="mk" style="left:20px;top:70px">3</span>
+			<span class="mk" style="left:200px;top:150px">4</span>
+			<span class="mk" style="left:402px;top:270px">5</span>
+			<span class="mk" style="left:58px;top:190px">6</span>
+
+			<span class="pagebtn off" style="left:14px;top:370px"><i class="glyph g-chevron g-left"></i></span>
+			<span class="t-muted" style="left:0;right:0;top:375px;text-align:center">Página 1 de 2</span>
+			<span class="pagebtn" style="left:382px;top:370px"><i class="glyph g-chevron g-right"></i></span>
+			<span class="band"></span>
+			<span class="mk" style="left:394px;top:362px">7</span>
+
+			<span class="tool" style="left:17px;top:411px"><img src="img/Media/Tabs/merchant_repair_one.png" alt=""></span>
+			<span class="tool" style="left:59px;top:411px"><img src="img/Media/Tabs/merchant_repair.png" alt=""></span>
+			<span class="tool off" style="left:101px;top:411px"><img src="img/Media/Tabs/merchant_repair_guild.png" alt=""></span>
+			<span class="tool" style="left:143px;top:411px"><img src="img/Media/Tabs/merchant_junk.png" alt=""></span>
+			<span class="mk" style="left:80px;top:404px">8</span>
+
+			<div class="it" style="left:273px;top:403px;width:135px;height:47px;padding-left:2px;gap:6px"><span class="slot q0"><img src="img/game/inv_misc_pelt_wolf_ruin_01.png" alt=""><span class="cnt">3</span></span><span class="t"><span class="nm q0" style="font-size:11px">Pele Arruinada</span><span class="pr money"><span class="c">36<i></i></span></span></span></div>
+			<span class="mk" style="left:404px;top:404px">9</span>
+
+			<span class="mbox num" style="left:246px;top:453px;width:162px"><span class="money"><span class="g">58<i></i></span><span class="s">23<i></i></span><span class="c">11<i></i></span></span></span>
+			<span class="mk" style="left:240px;top:464px">10</span>
+
+			<div class="bms">
+				<span class="bm on"><img src="img/Media/Tabs/merchant_buy.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/merchant_buyback.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:446px;top:36px">11</span>
+		</div>
+		<div class="chatlog has-mk">
+			<span class="who">ForeverUI:</span> 6 itens de lixo vendidos por <span class="money"><span class="s">1<i></i></span><span class="c">23<i></i></span></span>.<br>
+			<span class="who">ForeverUI:</span> equipamento reparado por <span class="money"><span class="g">2<i></i></span><span class="s">14<i></i></span><span class="c">6<i></i></span></span>.<br>
+			<span class="who">ForeverUI:</span> comprado: Água da Fonte Refrescante x20.
+			<span class="mk" style="left:-14px;top:10px">12</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão</b> — o retrato do vendedor no quadrado arredondado de filete dourado; o título é o nome dele.<span class="src">Kit.Medallion (Window.lua:370) · DressFrame (Merchant.lua:286)</span></div></li>
+		<li><span class="n">2</span><div><b>Filtro</b> — o menu do jogo (todos / da sua classe…) na nossa caixa de controle, 30 px abaixo do topo.<span class="src">Kit.Dropdown (Window.lua:1424) · Setup (Merchant.lua:315)</span></div></li>
+		<li><span class="n">3</span><div><b>Item</b> — linha de 184 × 44 (no jogo, 153) com a caixa 5 px além dela; duas colunas a 18 px, linhas a 16 px; a primeira a 17 × 69 do canto. O nome cabe numa linha (46 px da esquerda), na cor da qualidade.<span class="src">ROW_W, LIST_LEFT/TOP, COL_GAP, ROW_GAP, BOX_OUT, NAME_LEFT (Merchant.lua:93-95) · Layout.Apply (Merchant.lua:240)</span></div></li>
+		<li><span class="n">4</span><div><b>Mouse em cima</b> — a linha inteira responde (dica, comprar, arrastar): a área de clique do item cresce sobre a caixa; lavagem e filete dourados.<span class="src">PaintRow (Merchant.lua:155) · Kit.CoverRect (Window.lua:426)</span></div></li>
+		<li><span class="n">5</span><div><b>Não pode usar ou comprar</b> — quando o jogo tinge o ícone de vermelho, a caixa ganha uma lavagem vermelha.<span class="src">TintedRed (Merchant.lua:145)</span></div></li>
+		<li><span class="n">6</span><div><b>Ícone do item</b> — na nossa caixa, borda na cor da qualidade (branco e cinza ficam no dourado suave).<span class="src">Kit.ItemButton (Window.lua:1003)</span></div></li>
+		<li><span class="n">7</span><div><b>Páginas</b> — setas em caixas de 24 px nas pontas da janela (26 px das bordas, 98 da base), “Página 1 de 2” em cinza no meio; o filete dourado 81 px acima da base, onde ficava a faixa do jogo (só nesta aba).<span class="src">SQUARE, LINE_Y, PAGE_Y, PAGE_X (Merchant.lua:97-102) · DressPage (Merchant.lua:180)</span></div></li>
+		<li><span class="n">8</span><div><b>Ferramentas</b> — consertar um item, consertar tudo, consertar com fundos da guilda (cinza: sem permissão) e vender lixo: 36 × 36 na nossa caixa de botão com os nossos ícones (26 px), cinza quando o jogo desliga.<span class="src">TOOL_ICON, TOOL_ICONS (Merchant.lua:104-113) · DressTool / SyncTool (Merchant.lua:190-205)</span></div></li>
+		<li><span class="n">9</span><div><b>Último item vendido</b> — a recompra rápida numa caixa de linha à direita da faixa de baixo (125 px, 17 da direita, 35 da base).<span class="src">BUYBACK_* (Merchant.lua:103) · Layout.Apply (Merchant.lua:240)</span></div></li>
+		<li><span class="n">10</span><div><b>Dinheiro</b> — a caixa de filete dourado do jogo vira a nossa caixa escura (4 a 27 px da base).<span class="src">Kit.MoneyBox (Window.lua:1161)</span></div></li>
+		<li><span class="n">11</span><div><b>Marcadores laterais</b> — Mercador e Recomprar (no jogo, abas embaixo).<span class="src">TAB_ICONS (Merchant.lua:107) · Kit.SideTabs (Window.lua:722)</span></div></li>
+		<li><span class="n">12</span><div><b>Ao abrir</b> (Hub) — vende o lixo (cinzas + marcados com Alt+clique, menos os guardados) em lotes de 8, espera o dinheiro entrar, conserta (fundos da guilda primeiro, se permitido) e compra o que falta da lista de reposição; tudo avisado no chat.<span class="src">Hub/Bags/Merchant.lua:1-16 · SellJunk (Hub/Bags/Merchant.lua:76) · JUNK_SOLD (Hub/Locale.lua:887)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Recomprar” <small>12 itens vendidos nesta sessão; sem faixa de baixo</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal merch">
+			<div class="fw-titlebar">
+				<span class="t-title">Thurman Mullby</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><img src="img/Media/Tabs/merchant_buyback.png" alt=""></div>
+			<span class="mk" style="left:46px;top:46px">1</span>
+			<div class="it" style="left:12px;top:64px"><span class="slot q0"><img src="img/game/inv_misc_pelt_wolf_ruin_01.png" alt=""><span class="cnt">3</span></span><span class="t"><span class="nm q0">Pele Arruinada</span><span class="pr money"><span class="c">36<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:64px"><span class="slot q0"><img src="img/game/inv_misc_bone_01.png" alt=""><span class="cnt">4</span></span><span class="t"><span class="nm q0">Osso Rachado</span><span class="pr money"><span class="c">48<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:124px"><span class="slot q0"><img src="img/game/inv_weapon_shortblade_01.png" alt=""></span><span class="t"><span class="nm q0">Adaga Enferrujada</span><span class="pr money"><span class="s">1<i></i></span><span class="c">12<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:124px"><span class="slot q2" style="border-color:color-mix(in srgb, var(--q2) 75%, transparent)"><img src="img/game/inv_chest_cloth_17.png" alt=""></span><span class="t"><span class="nm q2c">Túnica do Falcão</span><span class="pr money"><span class="s">42<i></i></span><span class="c">8<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:184px"><span class="slot soft"><img src="img/game/inv_fabric_wool_01.png" alt=""><span class="cnt">12</span></span><span class="t"><span class="nm q1">Tecido de Lã</span><span class="pr money"><span class="s">3<i></i></span><span class="c">0<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:184px"><span class="slot soft"><img src="img/game/inv_misc_herb_07.png" alt=""><span class="cnt">5</span></span><span class="t"><span class="nm q1">Raiz-terra</span><span class="pr money"><span class="c">50<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:244px"><span class="slot soft"><img src="img/game/inv_misc_herb_10.png" alt=""><span class="cnt">8</span></span><span class="t"><span class="nm q1">Sangue-real</span><span class="pr money"><span class="s">1<i></i></span><span class="c">60<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:244px"><span class="slot soft"><img src="img/game/inv_ore_copper_01.png" alt=""><span class="cnt">20</span></span><span class="t"><span class="nm q1">Minério de Cobre</span><span class="pr money"><span class="c">100<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:304px"><span class="slot soft"><img src="img/game/inv_misc_bandage_15.png" alt=""><span class="cnt">4</span></span><span class="t"><span class="nm q1">Atadura de Seda</span><span class="pr money"><span class="c">80<i></i></span></span></span></div>
+			<div class="it" style="left:214px;top:304px"><span class="slot soft"><img src="img/game/inv_potion_51.png" alt=""><span class="cnt">2</span></span><span class="t"><span class="nm q1">Poção de Cura Menor</span><span class="pr money"><span class="c">10<i></i></span></span></span></div>
+			<div class="it" style="left:12px;top:364px"><span class="slot q2" style="border-color:color-mix(in srgb, var(--q2) 75%, transparent)"><img src="img/game/inv_sword_04.png" alt=""></span><span class="t"><span class="nm q2c">Espada Larga do Macaco</span><span class="pr money"><span class="s">58<i></i></span><span class="c">40<i></i></span></span></span></div>
+			<div class="it empty" style="left:214px;top:364px"></div>
+			<span class="mk" style="left:420px;top:390px">2</span>
+			<span class="mbox num" style="left:246px;top:453px;width:162px"><span class="money"><span class="g">59<i></i></span><span class="s">95<i></i></span><span class="c">42<i></i></span></span></span>
+			<div class="bms">
+				<span class="bm"><img src="img/Media/Tabs/merchant_buy.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/merchant_buyback.png" alt=""></span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão na recompra</b> — onde o jogo põe a sua imagem de recompra, o nosso ícone pintado <code>merchant_buyback</code>.<span class="src">AfterUpdate (Merchant.lua:300) · Kit.PaintMedallion (Window.lua:389)</span></div></li>
+		<li><span class="n">2</span><div><b>Espaço vazio</b> — caixa mais apagada (fundo e filete a 40%).<span class="src">EMPTY (Merchant.lua:96) · PaintRow (Merchant.lua:155)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Medalhão: a classe comum <code>.medal</code> (56 px, 10 px para fora); no código ele tem 50 px (<code>MEDALLION</code>, Window.lua:103) e fica rente ao canto. O retrato do vendedor é um modelo 3D do jogo; aqui um ícone faz as vezes dele.</li>
+		<li>A ordem e o lugar das quatro ferramentas são do jogo (<code>MerchantFrame_UpdateRepairButtons</code>, que esconde as de conserto num vendedor que não conserta); aqui estão aproximados. O texto do filtro depende da classe.</li>
+		<li>O vermelho do item que não se pode usar é o tom que o jogo põe no ícone; aqui é imitado com filtro. Moedas extras (marcas, fichas) aparecem numa segunda caixa à esquerda do dinheiro quando o vendedor as aceita.</li>
+		<li>O prefixo das mensagens no chat é o título do addon (<code>F:Print</code>); a cor aqui é aproximada. Os nomes e preços dos itens são de exemplo.</li>
+		<li>No modo conserto (cursor de martelo) o botão “consertar um item” fica aceso com o filete dourado (<code>LockHighlight</code>).</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

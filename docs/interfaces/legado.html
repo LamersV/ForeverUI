@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Legado</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Legacy.lua: LegacySystemFrame 920 x 575, TITLE_H 22; cartão de recompensa 216 x 241
+	   (5 px sobrepostos), nosso cartão CARD_X 8 / CARD_BOTTOM 8, selo BADGE 34 x 20; abas laterais
+	   Kit.SIDE_TAB_SIZE 44 (60 abaixo do canto, 2 entre elas), a selecionada 2 px mais para fora */
+	.lg { width: 920px; height: 575px; display: block; margin-right: 50px; }
+	.lg .tline { position: absolute; left: 8px; right: 8px; top: 22px; height: 1px; background: var(--rimSoft); }
+	.lg .ttl { position: absolute; left: 58px; right: 28px; top: 3px; text-align: center; font-size: 16px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.lg .close { position: absolute; right: 5px; top: 1px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--textMuted); border-radius: var(--radius); }
+	.medal.kit { left: -1.5px; top: -1.5px; width: 44px; height: 44px; border-radius: 6px; border-width: 1.5px; box-shadow: none; background: var(--control); }
+	.medal.kit img { width: 36px; height: 36px; }
+	/* marcadores laterais (Kit.SideTabBox): arredondados só por fora, o lado de dentro é o filete da janela */
+	.bm { position: absolute; left: 100%; width: 44px; height: 44px; margin-left: -1.5px; border-radius: 0 8px 8px 0; background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; display: grid; place-items: center; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; margin-left: -3.5px; border-color: var(--accent); background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--control); }
+	/* barras (como Blizzard/StatusBars.lua): trilho escuro 2 px para fora, pílula ciano com degradê e brilho */
+	.pbar { position: absolute; height: 12px; border-radius: 6px; background: var(--track); box-shadow: 0 0 0 2px var(--track), 0 0 0 3px var(--edge); }
+	.pbar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 6px; background: linear-gradient(#83d5f9, #4FC3F7 50%, #3b92b9); }
+	.pbar .fill::after { content: ""; position: absolute; left: 4px; right: 4px; top: 2px; height: 1px; background: rgba(255, 255, 255, .18); }
+	.pbar .lbl { position: absolute; inset: -4px 0; display: grid; place-items: center; font: 11px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000; }
+	/* trilha */
+	.emblem { position: absolute; left: 40px; top: 66px; width: 112px; height: 112px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #6b5222 0%, #2a1e0b 60%, transparent 70%); color: var(--gold); font: 11px var(--shell-ui); text-align: center; }
+	.pts { position: absolute; left: 170px; top: 92px; }
+	.pts .num { font: 34px var(--font-num); color: #fff; text-shadow: 1px -1px 0 #000; }
+	.pts .lab { font-size: 13px; color: var(--title); }
+	.cards { position: absolute; left: 30px; top: 272px; display: flex; }
+	.rc { width: 216px; height: 241px; margin-right: -5px; position: relative; }
+	.rc .bx { position: absolute; left: 8px; right: 8px; top: 0; bottom: 8px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); }
+	.rc.earned .bx { border-color: var(--rim); }
+	.rc.last .bx { border-color: var(--accent); background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); }
+	.rc .badge { position: absolute; left: 91px; top: -10px; width: 34px; height: 20px; border-radius: 4px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; font: 12px var(--font-num); color: #fff; z-index: 1; }
+	.rc.locked .badge { color: #808080; }
+	.rc .ib { position: absolute; left: 76px; top: 44px; width: 64px; height: 64px; border-radius: 6px; background: var(--control); border: 1.5px solid var(--edge); overflow: hidden; display: grid; place-items: center; }
+	.rc.earned .ib { border-color: var(--rim); } .rc.last .ib { border-color: var(--accent); }
+	.rc .ib img { width: 62px; height: 62px; object-fit: cover; transform: scale(1.19); }
+	.rc.locked .ib img { filter: grayscale(.7) brightness(.7); }
+	.rc .nm { position: absolute; left: 20px; right: 20px; top: 124px; text-align: center; font-size: 13px; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.rc .chk { position: absolute; left: 124px; top: 36px; width: 22px; height: 22px; border-radius: 50%; background: var(--success); display: grid; place-items: center; color: #0a0d0f; z-index: 1; }
+	.rc .chk .glyph { width: 14px; height: 14px; }
+	/* desafios */
+	.cl { position: absolute; left: 14px; top: 34px; width: 280px; bottom: 60px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: 8px; }
+	.cl .top { display: flex; gap: 6px; margin-bottom: 8px; }
+	.cl .top .fi { flex: 1; height: 22px; }
+	.cl .top .fb { height: 22px; min-width: 0; padding: 0 10px; gap: 6px; }
+	.cl .top .fb .glyph { width: 12px; height: 12px; color: var(--textMuted); }
+	.cr { height: 30px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 10px; margin-bottom: 3px; font-size: 12px; }
+	.cr .grow { flex: 1; }
+	.cr .glyph { width: 10px; height: 10px; color: var(--title); }
+	.cr.sel { border-color: var(--accent); background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); }
+	.cr.hover { border-color: var(--rimStrong); background: linear-gradient(var(--goldSoft), var(--goldSoft)), var(--surface); }
+	.cr.sub { margin-left: 14px; height: 26px; }
+	.cr .n { font: 11px var(--font-num); color: var(--textMuted); }
+	.dp { position: absolute; left: 304px; right: 14px; top: 34px; bottom: 60px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: 8px 22px 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+	.ch { border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); padding: 8px 10px; position: relative; }
+	.ch.sel { border-color: var(--accent); background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); }
+	.ch.done { border-color: var(--rim); }
+	.ch .head { display: flex; align-items: center; gap: 10px; }
+	.ch .ib { width: 40px; height: 40px; border-radius: 6px; background: var(--control); border: 1.5px solid var(--rimSoft); overflow: hidden; flex: none; }
+	.ch .ib img { width: 40px; height: 40px; object-fit: cover; transform: scale(1.19); }
+	.ch .tt { flex: 1; min-width: 0; }
+	.ch .tt b { display: block; font-weight: normal; font-size: 13px; color: var(--title); }
+	.ch .tt span { font-size: 11px; color: #c8c8c8; }
+	.ch .shield { width: 34px; height: 30px; display: grid; place-items: center; font: 12px var(--font-num); color: #fff; background: radial-gradient(circle at 50% 40%, #3a5d8a, #1b2c45 70%); clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); }
+	.ch .pm { width: 14px; height: 14px; color: var(--textMuted); }
+	.ch .trk { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--textMuted); }
+	.ch .trk .box { width: 16px; height: 16px; border-radius: 4px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; }
+	.ch .trk.on .box { background: var(--accent); border-color: var(--accent); color: var(--textOnAccent); }
+	.ch .trk .glyph { width: 11px; height: 11px; }
+	.ch .trk:not(.on) .glyph { visibility: hidden; }
+	.ch .ribbon { position: absolute; left: -1px; top: 6px; width: 4px; height: 30px; background: #3f8cff; border-radius: 0 2px 2px 0; }
+	.obj { margin: 8px 0 0 50px; display: flex; flex-direction: column; gap: 4px; }
+	.ob { height: 24px; border-radius: 4px; background: var(--control); border: 1px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 11px; }
+	.ob .grow { flex: 1; }
+	.ob .mini { width: 120px; height: 6px; border-radius: 3px; background: var(--track); position: relative; overflow: hidden; }
+	.ob .mini i { position: absolute; inset: 0 auto 0 0; width: var(--v); background: var(--accent); border-radius: 3px; }
+	.ob .glyph { width: 12px; height: 12px; color: var(--success); }
+	.lg .fscroll { top: 42px; bottom: 68px; right: 20px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo</div>
+		<h1>Legado</h1>
+	</div>
+	<div class="meta">
+		<span>Abre pelo botão Legado do micromenu (sistema do servidor Forever)</span>
+		<span>Código <code>Blizzard/Legacy.lua</code> · kit em <code>Blizzard/Window.lua</code> · opção “Janela de Legado no visual do ForeverUI”</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela de Legado do servidor (LegacySystemFrame, 920 × 575) vestida no tema: corpo escuro, filete dourado, o escudo do retrato vira o medalhão (com o ícone da aba aberta) e as três abas laterais viram marcadores na borda direita. Cartões, talentos, listas e barras ganham as nossas caixas; emblemas, escudos e fitas continuam a arte do jogo.</p>
+
+<section class="scene">
+	<h2>Trilha de progresso <small>1.250 pontos: duas recompensas ganhas, a última ganha em ciano, a próxima à frente</small></h2>
+	<div class="stage">
+		<div class="ui fw lg">
+			<div class="medal kit"><img src="img/Media/Tabs/legacy_track.png" alt=""></div>
+			<span class="mk" style="left:22px;top:22px">1</span>
+			<div class="ttl">Trilha de progresso</div>
+			<span class="close"><i class="glyph g-close"></i></span>
+			<div class="tline"></div>
+			<span class="bm on" style="top:60px"><img src="img/Media/Tabs/legacy_track.png" alt=""></span>
+			<span class="bm" style="top:106px"><img src="img/Media/Tabs/legacy_challenges.png" alt=""></span>
+			<span class="bm" style="top:152px"><img src="img/Media/Tabs/legacy_tree.png" alt=""></span>
+			<span class="mk" style="left:944px;top:82px">2</span>
+
+			<div class="emblem">emblema<br>(arte do jogo)</div>
+			<div class="pts"><div class="num">1.250</div><div class="lab">Pontos de Legado</div></div>
+			<span class="mk" style="left:166px;top:72px">3</span>
+
+			<div class="pbar" style="left:35px;top:236px;width:850px"><span class="fill" style="--v:78%"></span><span class="lbl">1.250 / 1.500</span></div>
+			<span class="mk" style="left:700px;top:242px">4</span>
+
+			<div class="cards">
+				<div class="rc earned"><div class="bx"></div><span class="badge">250</span><span class="ib"><img src="img/game/inv_misc_bag_10.png" alt=""></span><span class="chk"><i class="glyph g-check"></i></span><div class="nm">Bolsa de Viajante<br><span class="t-small">16 espaços</span></div></div>
+				<div class="rc earned"><div class="bx"></div><span class="badge">500</span><span class="ib"><img src="img/game/inv_misc_book_11.png" alt=""></span><span class="chk"><i class="glyph g-check"></i></span><div class="nm">Tomo do Aventureiro<br><span class="t-small">+10% de experiência</span></div></div>
+				<div class="rc last"><div class="bx"></div><span class="badge">1000</span><span class="ib"><img src="img/game/ability_mount_ridinghorse.png" alt=""></span><span class="chk"><i class="glyph g-check"></i></span><div class="nm">Rédeas do Corcel Malhado</div></div>
+				<div class="rc locked"><div class="bx"></div><span class="badge">1500</span><span class="ib"><img src="img/game/inv_misc_toy_10.png" alt=""></span><div class="nm">Caixa de Fogos de Artifício</div></div>
+			</div>
+			<span class="mk" style="left:44px;top:290px">5</span>
+			<span class="mk" style="left:470px;top:290px">6</span>
+			<span class="mk" style="left:684px;top:290px">7</span>
+			<span class="mk" style="left:110px;top:262px">8</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão</b> — o escudo do retrato vira o quadrado de 44 px do tema; dentro, o ícone pintado da aba aberta (<code>legacy_track</code>, <code>legacy_challenges</code>, <code>legacy_tree</code>).<span class="src">Kit.MedallionArt · PaintMedallion · Legacy.lua:219-240</span></div></li>
+		<li><span class="n">2</span><div><b>Abas laterais</b> — marcadores de 44 px na borda direita, com os nossos ícones; o da aba aberta em ciano, 2 px mais para fora e por cima do filete.<span class="src">Kit.SideTabBox · Window.lua:452-455, 503</span></div></li>
+		<li><span class="n">3</span><div><b>Emblema e pontos</b> — a coroa/escudo e os pontos ficam a arte do jogo (sobre o nosso corpo; o fundo da página some); o rótulo na nossa fonte.<span class="src">Legacy.lua:10-12</span></div></li>
+		<li><span class="n">4</span><div><b>Barra de progresso</b> — trilho escuro com filete neutro, pílula ciano arredondada com degradê vertical e uma linha de brilho.<span class="src">BAR_OUTSET / TOP_LIFT / GLOSS_ALPHA · Legacy.lua:125-131</span></div></li>
+		<li><span class="n">5</span><div><b>Recompensa ganha</b> — o nosso cartão com filete dourado; o ícone numa caixa com o filete do cartão; a marca de ganho do jogo.<span class="src">STATE_RIM · Legacy.lua:132-137</span></div></li>
+		<li><span class="n">6</span><div><b>A última ganha</b> — filete ciano e véu ciano suave.<span class="src">STATE_RIM.last = accent</span></div></li>
+		<li><span class="n">7</span><div><b>Ainda à frente</b> — filete neutro; o número do limite em cinza (cor do jogo).<span class="src">STATE_RIM.locked = edge</span></div></li>
+		<li><span class="n">8</span><div><b>Selo do limite</b> — o losango do jogo vira uma caixinha nossa de 34 × 20 com o número na fonte de números.<span class="src">BADGE_W / BADGE_H · Legacy.lua:135</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Desafios <small>categoria “Masmorras” aberta, um desafio selecionado com os objetivos, outro concluído</small></h2>
+	<div class="stage">
+		<div class="ui fw lg">
+			<div class="medal kit"><img src="img/Media/Tabs/legacy_challenges.png" alt=""></div>
+			<div class="ttl">Desafios</div>
+			<span class="close"><i class="glyph g-close"></i></span>
+			<div class="tline"></div>
+			<span class="bm" style="top:60px"><img src="img/Media/Tabs/legacy_track.png" alt=""></span>
+			<span class="bm on" style="top:106px"><img src="img/Media/Tabs/legacy_challenges.png" alt=""></span>
+			<span class="bm" style="top:152px"><img src="img/Media/Tabs/legacy_tree.png" alt=""></span>
+
+			<div class="cl">
+				<div class="top"><span class="fi"><i class="glyph g-search"></i><span class="ph">Procurar</span></span><span class="fb">Filtro <i class="glyph g-chevron"></i></span></div>
+				<div class="cr"><i class="glyph g-plus"></i><span class="grow">Exploração</span><span class="n">12/40</span></div>
+				<div class="cr sel"><i class="glyph g-minus"></i><span class="grow">Masmorras</span><span class="n">5/18</span></div>
+				<div class="cr sub">Clássicas</div>
+				<div class="cr sub hover">Nível máximo</div>
+				<div class="cr"><i class="glyph g-plus"></i><span class="grow">Missões</span><span class="n">31/60</span></div>
+				<div class="cr"><i class="glyph g-plus"></i><span class="grow">Profissões</span><span class="n">8/25</span></div>
+				<div class="cr"><i class="glyph g-plus"></i><span class="grow">JxJ</span><span class="n">0/15</span></div>
+			</div>
+			<span class="mk" style="left:150px;top:46px">9</span>
+			<span class="mk" style="left:270px;top:110px">10</span>
+
+			<div class="dp">
+				<div class="ch sel">
+					<span class="ribbon"></span>
+					<div class="head"><span class="ib"><img src="img/game/achievement_dungeon_classicdungeonmaster.png" alt=""></span><div class="tt"><b>Mestre das Masmorras Clássicas</b><span>Derrote o último chefe de cada masmorra clássica.</span></div><span class="trk on"><span class="box"><i class="glyph g-check"></i></span>Acompanhar</span><span class="shield">25</span><i class="glyph g-minus pm"></i></div>
+					<div class="obj">
+						<div class="ob"><i class="glyph g-check"></i><span class="grow">Minas Mortas</span><span class="mini" style="--v:100%"><i></i></span></div>
+						<div class="ob"><i class="glyph g-check"></i><span class="grow">Cavernas Lamentosas</span><span class="mini" style="--v:100%"><i></i></span></div>
+						<div class="ob"><span style="width:12px"></span><span class="grow">Bastilha da Presa Negra</span><span class="mini" style="--v:0%"><i></i></span></div>
+						<div class="ob"><span style="width:12px"></span><span class="grow">Mosteiro Escarlate</span><span class="mini" style="--v:0%"><i></i></span></div>
+					</div>
+				</div>
+				<div class="ch done">
+					<div class="head"><span class="ib"><img src="img/game/achievement_dungeon_gloryofthehero.png" alt=""></span><div class="tt"><b>Primeira Masmorra</b><span>Conclua qualquer masmorra com um grupo.</span></div><span class="trk"><span class="box"><i class="glyph g-check"></i></span>Acompanhar</span><span class="shield">10</span><i class="glyph g-plus pm"></i></div>
+				</div>
+				<div class="ch">
+					<div class="head"><span class="ib"><img src="img/game/inv_misc_head_dragon_01.png" alt=""></span><div class="tt"><b>Caçador de Dragões</b><span>Derrote Onyxia no Covil de Onyxia.</span></div><span class="trk"><span class="box"><i class="glyph g-check"></i></span>Acompanhar</span><span class="shield">50</span><i class="glyph g-plus pm"></i></div>
+				</div>
+				<div class="ch">
+					<div class="head"><span class="ib"><img src="img/game/spell_holy_sealofmight.png" alt=""></span><div class="tt"><b>Sem Descanso</b><span>Conclua três masmorras sem sair do grupo.</span></div><span class="trk"><span class="box"><i class="glyph g-check"></i></span>Acompanhar</span><span class="shield">15</span><i class="glyph g-plus pm"></i></div>
+				</div>
+				<div class="fscroll" style="--top:0%;--h:55%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			</div>
+			<span class="mk" style="left:330px;top:46px">11</span>
+			<span class="mk" style="left:740px;top:62px">12</span>
+			<span class="mk" style="left:380px;top:110px">13</span>
+			<span class="mk" style="left:330px;top:275px">14</span>
+
+			<div class="pbar" style="left:60px;top:540px;width:740px"><span class="fill" style="--v:28%"></span><span class="lbl">85 / 300</span></div>
+			<span class="shield" style="position:absolute;left:820px;top:526px;width:40px;height:36px;display:grid;place-items:center;font:13px var(--font-num);color:#fff;background:radial-gradient(circle at 50% 40%,#3a5d8a,#1b2c45 70%);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)">85</span>
+			<span class="mk" style="left:420px;top:530px">15</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">9</span><div><b>Busca e filtro</b> — a caixa de busca como os nossos campos (22 px) e o filtro na caixa de botão.<span class="src">Kit.SearchBox / Kit.FilterDropdown · SEARCH_H · Legacy.lua:138</span></div></li>
+		<li><span class="n">10</span><div><b>Categorias</b> — linhas nas nossas caixas: ciano a selecionada, filete dourado sob o mouse, o nosso +/-.<span class="src">Legacy.lua:24-26</span></div></li>
+		<li><span class="n">11</span><div><b>Desafio selecionado</b> — cartão com filete e véu ciano; a fita azul (desafio da conta) e o escudo de pontos ficam do jogo.<span class="src">Legacy.lua:24-29</span></div></li>
+		<li><span class="n">12</span><div><b>Acompanhar</b> — a caixa de marcar do jogo como as nossas (ciano quando marcada); o +/- abre os objetivos.<span class="src">Kit.Check</span></div></li>
+		<li><span class="n">13</span><div><b>Objetivos</b> — cada um numa caixinha nossa, a barra como as nossas, o visto do jogo quando cumprido.<span class="src">CRITERIA_INSET · LegacyChallengeObjectives · Legacy.lua:140</span></div></li>
+		<li><span class="n">14</span><div><b>Concluído</b> — cartão com filete dourado; os outros neutros.<span class="src">Legacy.lua:25-26</span></div></li>
+		<li><span class="n">15</span><div><b>Pontos de desafio</b> — a barra como as nossas; o escudo com o número fica do jogo.<span class="src">LegacyChallengePointSummary · Legacy.lua:74-76</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>A aba <b>Árvore</b>: os talentos como em <code>Blizzard/Talents.lua</code> (ícone na nossa caixa, filete pelo estado: travado neutro, disponível dourado suave, com pontos dourado, completo verde; o grau numa caixinha escura), os botões de árvore à esquerda nas nossas caixas (ciano o selecionado), o botão Aplicar como o nosso e a busca como os nossos campos. Anéis, setas e o escudo de pontos continuam do jogo.</li>
+		<li>Emblema, escudos, fitas e a marca de ganho são atlas do jogo; aqui viraram formas aproximadas. Os nomes das recompensas e dos desafios são ilustrativos (o conteúdo vem do servidor).</li>
+		<li>A trilha rola na horizontal com mais cartões; a posição das peças da página é a do XML do jogo, aproximada aqui.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

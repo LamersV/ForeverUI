@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Coleções</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Collections.lua: CollectionsJournal 703 x 606, TITLE_H 22, páginas a 60 do topo;
+	   abas laterais (LargeSideTab) a 60 do topo, 2 entre elas. */
+	.cj { width: 703px; height: 606px; display: block; }
+	.a { position: absolute; }
+	.tb { position: absolute; left: 0; right: 0; top: 0; height: 22px; display: grid; place-items: center; padding-left: 34px; }
+	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.tb .t-title { text-shadow: 1px -1px 0 #000; }
+	.tb .fib { position: absolute; right: 5px; top: 0; width: 22px; height: 22px; }
+	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; }
+	.fw > .medal img { width: 40px; height: 40px; }
+
+	.bm { position: absolute; left: 100%; width: 44px; height: 44px; margin-left: -1.5px; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 6px 6px 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.stage .wrapR { padding-right: 52px; }
+
+	.card { position: absolute; background: var(--surface); border: 1.5px solid var(--edge); border-radius: 6px; }
+	.cnt { position: absolute; height: 20px; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 11px; color: var(--textMuted);
+		background: var(--control); border: 1.5px solid var(--edge); border-radius: 6px; }
+	.cnt b { font-weight: 400; color: var(--text); font-family: var(--font-num); }
+	.flt { position: absolute; height: 22px; padding: 0 10px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: flex; align-items: center; gap: 6px; font-size: 12px; }
+	.flt .glyph { width: 10px; height: 10px; color: var(--gold); }
+	.fsc { position: absolute; width: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+	.fsc .glyph { width: 8px; height: 8px; color: var(--textMuted); }
+	.fsc .rail { flex: 1; width: 4px; border-radius: 2px; background: var(--line); position: relative; }
+	.fsc .thumb { position: absolute; left: -1px; right: -1px; top: var(--top, 0%); height: var(--h, 30%); border-radius: 3px; background: var(--textMuted); }
+
+	/* linhas de montaria: caixa surface 1 px para dentro (as linhas se tocam), ciano quando escolhida */
+	.ml { position: absolute; overflow: hidden; }
+	.mr { height: 46px; position: relative; display: flex; align-items: center; gap: 10px; padding-left: 4px; }
+	.mr::before { content: ""; position: absolute; left: 0; right: 0; top: 1px; bottom: 1px; border-radius: 6px; background: var(--surface); border: 1.5px solid var(--edge); }
+	.mr.sel::before { background: color-mix(in srgb, var(--surface), #4FC3F7 16%); }
+	.mr.hv::before { border-color: var(--rimStrong); }
+	.mr.bad::before { background: color-mix(in srgb, var(--surface), #F2545C 18%); }
+	.mr > * { position: relative; }
+	.mr .ib { width: 38px; height: 38px; flex: none; border-radius: 4px; box-shadow: 0 0 0 1px var(--control), 0 0 0 2.5px var(--rimSoft); overflow: hidden; }
+	.mr .ib img { width: 38px; height: 38px; display: block; clip-path: inset(8%); transform: scale(1.18); }
+	.mr .n { font-size: 12px; color: var(--text); }
+	.mr.off .n { color: var(--textDisabled); } .mr.off .ib img { filter: grayscale(1); opacity: .5; }
+
+	.model { position: absolute; overflow: hidden; background: linear-gradient(rgb(29,31,34), rgb(8,8,10)); border-radius: 6px; }
+	.model .halo { position: absolute; width: 320px; height: 320px; left: 50%; top: 50%; margin: -170px 0 0 -160px; border-radius: 50%; background: radial-gradient(closest-side, rgba(79,195,247,.16), rgba(79,195,247,0)); }
+	.model .cap { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: 11px var(--shell-ui); color: var(--shell-muted); }
+
+	/* brinquedos: botão seguro do jogo, ícone na nossa caixa, nome em Body na cor do jogo */
+	.toy { position: absolute; width: 180px; display: flex; align-items: center; gap: 10px; }
+	.toy .ib { width: 42px; height: 42px; flex: none; border-radius: 5px; box-shadow: 0 0 0 1px var(--control), 0 0 0 2.5px var(--rimSoft); overflow: hidden; }
+	.toy .ib img { width: 42px; height: 42px; display: block; clip-path: inset(8%); transform: scale(1.18); }
+	.toy .n { font-size: 12px; color: var(--text); line-height: 1.25; }
+	.toy.off .ib img { filter: grayscale(1); opacity: .45; } .toy.off .n { color: var(--textDisabled); }
+	.toy.hv .ib { box-shadow: 0 0 0 1px var(--control), 0 0 0 2.5px var(--rimStrong); }
+	.paging { position: absolute; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+	.pgb { width: 24px; height: 24px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--text); }
+	.pgb .glyph { width: 10px; height: 10px; }
+	.pgb.dis { color: var(--textDisabled); border-color: var(--line); }
+
+	/* aparências: abas do topo (TabBox 20 de altura), anel do espaço, cartões de modelo */
+	.ttab { position: absolute; height: 20px; border-radius: 6px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; font-size: 12px; color: var(--title); }
+	.ttab.on { border-color: var(--accent); color: #fff; }
+	.ring { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 2.4px solid var(--rimSoft); display: grid; place-items: center; }
+	.ring img { width: 25px; height: 25px; }
+	.ring.on { border-color: var(--accent); }
+	.mc { position: absolute; width: 78px; height: 104px; border-radius: 5px; background: #000; border: 1.5px solid var(--rimSoft); overflow: hidden; }
+	.mc.unc { border-color: var(--edge); }
+	.mc.bad { border-color: rgba(242,84,92,.6); }
+	.mc.hv { border-color: var(--rimStrong); }
+	.mc .p { position: absolute; left: 50%; top: 50%; width: 46px; height: 76px; transform: translate(-50%,-50%); border-radius: 40% 40% 12% 12%;
+		background: radial-gradient(circle at 50% 30%, var(--c1), var(--c2)); opacity: .75; }
+	.mc.unc .p { filter: grayscale(1); opacity: .35; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Coleções</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>Shift+P</code> (Coleções) ou o botão do menu</span>
+		<span>Código <code>Blizzard/Collections.lua</code> · peças em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela de coleções do próprio jogo (703 × 606) vestida no tema: o retrato vira o nosso medalhão com o ícone pintado da aba, as abas viram marcadores na borda direita e cada página troca a arte do jogo pelos nossos cartões, linhas, caixas de ícone, busca, filtro e botões de página. Os modelos, ícones e textos continuam do jogo.</p>
+
+<section class="scene">
+	<h2>Montarias <small>uma escolhida, uma que não dá para usar aqui, mouse sobre outra</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw cj">
+			<span class="medal"><img src="img/Media/Tabs/coll_mounts.png" alt=""></span>
+			<span class="mk" style="left:46px;top:46px">1</span>
+			<div class="tb"><span class="t-title">Montarias</span><span class="fib"><i class="glyph g-close"></i></span></div>
+
+			<div class="bm on" style="top:60px"><img src="img/Media/Tabs/coll_mounts.png" alt=""></div>
+			<div class="bm" style="top:106px"><img src="img/Media/Tabs/coll_pets.png" alt=""></div>
+			<div class="bm" style="top:152px"><img src="img/Media/Tabs/coll_toys.png" alt=""></div>
+			<div class="bm" style="top:198px"><img src="img/Media/Tabs/coll_heirlooms.png" alt=""></div>
+			<div class="bm" style="top:244px"><img src="img/Media/Tabs/coll_appearances.png" alt=""></div>
+			<span class="mk" style="left:752px;top:82px">2</span>
+
+			<span class="cnt" style="left:62px;top:30px">Total <b>34</b></span>
+			<span class="mk" style="left:148px;top:30px">3</span>
+
+			<div class="card" style="left:4px;top:60px;width:262px;height:488px"></div>
+			<span class="fi a" style="left:12px;top:68px;width:156px;height:22px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="flt" style="left:176px;top:68px">Filtro <i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:12px;top:70px">4</span>
+			<div class="ml" style="left:10px;top:98px;width:236px;height:444px">
+				<div class="mr sel"><span class="ib"><img src="img/game/ability_mount_charger.png" alt=""></span><span class="n">Corcel de Guerra</span></div>
+				<div class="mr"><span class="ib"><img src="img/game/ability_mount_ridinghorse.png" alt=""></span><span class="n">Cavalo Baio</span></div>
+				<div class="mr hv"><span class="ib"><img src="img/game/ability_mount_whitetiger.png" alt=""></span><span class="n">Sabre-de-gelo Listrado</span></div>
+				<div class="mr"><span class="ib"><img src="img/game/ability_mount_mountainram.png" alt=""></span><span class="n">Carneiro Branco</span></div>
+				<div class="mr"><span class="ib"><img src="img/game/ability_mount_mechastrider.png" alt=""></span><span class="n">Mecanostrider Azul</span></div>
+				<div class="mr bad"><span class="ib"><img src="img/game/ability_mount_dreadsteed.png" alt=""></span><span class="n">Corcel Vil</span></div>
+				<div class="mr"><span class="ib"><img src="img/game/ability_mount_jungletiger.png" alt=""></span><span class="n">Tigre Zulian Veloz</span></div>
+				<div class="mr off"><span class="ib"><img src="img/game/ability_mount_raptor.png" alt=""></span><span class="n">Raptor Razzashi Veloz</span></div>
+				<div class="mr off"><span class="ib"><img src="img/game/ability_mount_undeadhorse.png" alt=""></span><span class="n">Corcel da Morte</span></div>
+				<div class="mr off"><span class="ib"><img src="img/game/ability_mount_blackdirewolf.png" alt=""></span><span class="n">Lobo Atroz Negro</span></div>
+			</div>
+			<div class="fsc" style="left:250px;top:100px;height:440px;--top:0%;--h:30%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			<span class="mk" style="left:14px;top:120px">5</span>
+			<span class="mk" style="left:240px;top:212px">6</span>
+			<span class="mk" style="left:240px;top:350px">7</span>
+			<span class="mk" style="left:240px;top:396px">8</span>
+
+			<div class="card" style="left:4px;top:552px;width:262px;height:50px"></div>
+			<span class="a t-small" style="left:16px;top:570px">Montaria aleatória favorita</span>
+
+			<div class="card" style="left:270px;top:60px;width:429px;height:542px"></div>
+			<div class="model" style="left:276px;top:66px;width:417px;height:498px"><div class="halo"></div><div class="cap">modelo 3D da montaria (do jogo)</div></div>
+			<span class="a" style="left:290px;top:78px;display:flex;gap:10px;align-items:center">
+				<span class="ib" style="width:38px;height:38px;border-radius:4px;box-shadow:0 0 0 1px var(--control),0 0 0 2.5px var(--rimSoft);overflow:hidden"><img src="img/game/ability_mount_charger.png" alt="" style="width:38px;height:38px;clip-path:inset(8%);transform:scale(1.18)"></span>
+				<span style="font-size:18px;color:var(--title);text-shadow:1px -1px 0 #000">Corcel de Guerra</span>
+			</span>
+			<span class="a t-small" style="left:290px;top:124px;width:380px">Fonte: Missão de classe do paladino</span>
+			<span class="mk" style="left:290px;top:78px">9</span>
+			<span class="fb a" style="left:556px;top:572px;width:136px">Montar</span>
+			<span class="mk" style="left:556px;top:574px">10</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão</b> — o retrato do jogo mascarado no nosso quadrado do canto, com o ícone pintado da aba por cima (<code>coll_mounts</code>); numa aba sem ícone nosso volta o retrato.<span class="src">DressPortrait · PaintPortrait · Collections.lua:237-277</span></div></li>
+		<li><span class="n">2</span><div><b>Abas laterais</b> — Montarias, Mascotes, Brinquedos, Herança e Aparências como marcadores de 44 a 60 do topo, 2 px entre eles; ícones <code>coll_*</code>; a escolhida em ciano.<span class="src">TAB_ICONS (Collections.lua:259) · Kit.LargeSideTab</span></div></li>
+		<li><span class="n">3</span><div><b>Contagem</b> — a arte do jogo some; nossa caixa escura com rótulo e número em Small.<span class="src">DressCount · Collections.lua:163</span></div></li>
+		<li><span class="n">4</span><div><b>Busca e filtro</b> — a busca na nossa caixa (22), o filtro do jogo na nossa caixa de botão.<span class="src">DressSearch · SEARCH_H 22 · Kit.FilterDropdown</span></div></li>
+		<li><span class="n">5</span><div><b>Montaria escolhida</b> — caixa de linha (surface, 1 px para dentro: as linhas se tocam) com o banho ciano suave; ícone recortado na nossa caixa colada nele.<span class="src">DressListRow · PaintListRow · Collections.lua:299-350 · ROW_GAP 1</span></div></li>
+		<li><span class="n">6</span><div><b>Mouse em cima</b> — filete dourado forte na caixa da linha (e no ícone, pelo botão de arrastar).<span class="src">DressListRow (HIGHLIGHT rimStrong)</span></div></li>
+		<li><span class="n">7</span><div><b>Não dá para usar</b> — o tom vermelho que o jogo marca na linha vira um banho vermelho sobre a nossa caixa.<span class="src">PaintListRow</span></div></li>
+		<li><span class="n">8</span><div><b>Não coletada</b> — ícone cinza e nome apagado, do jogo.<span class="src">(do jogo)</span></div></li>
+		<li><span class="n">9</span><div><b>Painel do modelo</b> — o fundo e a sombra do jogo somem, fica o nosso cartão; o ícone da montaria na nossa caixa; nome e fonte são do jogo.<span class="src">DressDisplay · Collections.lua:365</span></div></li>
+		<li><span class="n">10</span><div><b>Montar</b> — o botão do jogo (<code>MagicButtonTemplate</code>) na nossa caixa.<span class="src">Kit.PanelButton</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Brinquedos <small>página 1 de 4, mouse sobre um brinquedo</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw cj">
+			<span class="medal"><img src="img/Media/Tabs/coll_toys.png" alt=""></span>
+			<div class="tb"><span class="t-title">Caixa de Brinquedos</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:60px"><img src="img/Media/Tabs/coll_mounts.png" alt=""></div>
+			<div class="bm" style="top:106px"><img src="img/Media/Tabs/coll_pets.png" alt=""></div>
+			<div class="bm on" style="top:152px"><img src="img/Media/Tabs/coll_toys.png" alt=""></div>
+			<div class="bm" style="top:198px"><img src="img/Media/Tabs/coll_heirlooms.png" alt=""></div>
+			<div class="bm" style="top:244px"><img src="img/Media/Tabs/coll_appearances.png" alt=""></div>
+
+			<span class="fi a" style="left:62px;top:30px;width:150px;height:22px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="flt" style="left:220px;top:30px">Filtro <i class="glyph g-chevron"></i></span>
+			<span class="cnt" style="left:420px;top:31px">Coletados <b>11/52</b></span>
+
+			<div class="card" style="left:4px;top:60px;width:695px;height:542px"></div>
+			<span class="mk" style="left:10px;top:66px">1</span>
+			<div class="toy" style="left:50px;top:96px"><span class="ib"><img src="img/game/inv_misc_dice_01.png" alt=""></span><span class="n">Dados Viciados</span></div>
+			<div class="toy hv" style="left:265px;top:96px"><span class="ib"><img src="img/game/inv_misc_drum_01.png" alt=""></span><span class="n">Tambor de Guerra dos Trolls</span></div>
+			<div class="toy" style="left:480px;top:96px"><span class="ib"><img src="img/game/inv_misc_flute_01.png" alt=""></span><span class="n">Flauta de Pastor</span></div>
+			<div class="toy" style="left:50px;top:166px"><span class="ib"><img src="img/game/inv_misc_toy_10.png" alt=""></span><span class="n">Trem de Brinquedo</span></div>
+			<div class="toy" style="left:265px;top:166px"><span class="ib"><img src="img/game/inv_misc_bell_01.png" alt=""></span><span class="n">Sino do Festival</span></div>
+			<div class="toy" style="left:480px;top:166px"><span class="ib"><img src="img/game/inv_misc_missilesmall_red.png" alt=""></span><span class="n">Foguetes Vermelhos</span></div>
+			<div class="toy" style="left:50px;top:236px"><span class="ib"><img src="img/game/inv_misc_orb_02.png" alt=""></span><span class="n">Orbe da Adivinhação</span></div>
+			<div class="toy" style="left:265px;top:236px"><span class="ib"><img src="img/game/inv_misc_lantern_01.png" alt=""></span><span class="n">Lanterna de Papel</span></div>
+			<div class="toy" style="left:480px;top:236px"><span class="ib"><img src="img/game/inv_misc_enggizmos_01.png" alt=""></span><span class="n">Galinha Mecânica</span></div>
+			<div class="toy off" style="left:50px;top:306px"><span class="ib"><img src="img/game/inv_misc_dice_01.png" alt=""></span><span class="n">Dados de Ouro</span></div>
+			<div class="toy off" style="left:265px;top:306px"><span class="ib"><img src="img/game/inv_misc_orb_02.png" alt=""></span><span class="n">Bola de Cristal Nublada</span></div>
+			<div class="toy off" style="left:480px;top:306px"><span class="ib"><img src="img/game/inv_misc_flute_01.png" alt=""></span><span class="n">Gaita de Fole Anã</span></div>
+			<div class="toy off" style="left:50px;top:376px"><span class="ib"><img src="img/game/inv_misc_bell_01.png" alt=""></span><span class="n">Sineta do Inverno</span></div>
+			<div class="toy off" style="left:265px;top:376px"><span class="ib"><img src="img/game/inv_misc_missilesmall_red.png" alt=""></span><span class="n">Bateria de Fogos</span></div>
+			<div class="toy off" style="left:480px;top:376px"><span class="ib"><img src="img/game/inv_misc_lantern_01.png" alt=""></span><span class="n">Lanterna Fantasma</span></div>
+			<div class="toy off" style="left:50px;top:446px"><span class="ib"><img src="img/game/inv_misc_toy_10.png" alt=""></span><span class="n">Boneco Murloc</span></div>
+			<div class="toy off" style="left:265px;top:446px"><span class="ib"><img src="img/game/inv_misc_drum_01.png" alt=""></span><span class="n">Tambor Tauren</span></div>
+			<div class="toy off" style="left:480px;top:446px"><span class="ib"><img src="img/game/inv_misc_enggizmos_01.png" alt=""></span><span class="n">Esquilo Mecânico</span></div>
+			<span class="mk" style="left:50px;top:96px">2</span>
+			<span class="mk" style="left:265px;top:96px">3</span>
+			<span class="mk" style="left:50px;top:306px">4</span>
+			<div class="paging" style="left:280px;top:560px"><span class="pgb dis"><i class="glyph g-chevron g-left"></i></span><span>Página 1/4</span><span class="pgb"><i class="glyph g-chevron g-right"></i></span></div>
+			<span class="mk" style="left:280px;top:560px">5</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Fundo dos ícones</b> — o ladrilho, as sombras e os quatro floreios dos cantos somem; nosso cartão.<span class="src">DressBackground · Collections.lua:144</span></div></li>
+		<li><span class="n">2</span><div><b>Brinquedo</b> — o botão seguro do jogo só ganha a nossa caixa de ícone (colada no ícone) e o nome em Body; a cor do nome é a do jogo.<span class="src">DressSpellButton · Collections.lua:418-430</span></div></li>
+		<li><span class="n">3</span><div><b>Mouse em cima</b> — a nossa caixa acende em dourado (o realce do jogo some).<span class="src">Kit.IconBox</span></div></li>
+		<li><span class="n">4</span><div><b>Não coletado</b> — ícone cinza e nome apagado, do jogo; a moldura “não coletado” do jogo some.<span class="src">slotFrameUncollected (apagada)</span></div></li>
+		<li><span class="n">5</span><div><b>Paginação</b> — as setas como nossos botões de 24 (cinza quando desligadas), o texto do jogo.<span class="src">DressPaging · PaintPaging · Collections.lua:187-230</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aparências <small>aba “Itens”, espaço Peito escolhido, mouse sobre um cartão</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw cj">
+			<span class="medal"><img src="img/Media/Tabs/coll_appearances.png" alt=""></span>
+			<div class="tb"><span class="t-title">Aparências</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:60px"><img src="img/Media/Tabs/coll_mounts.png" alt=""></div>
+			<div class="bm" style="top:106px"><img src="img/Media/Tabs/coll_pets.png" alt=""></div>
+			<div class="bm" style="top:152px"><img src="img/Media/Tabs/coll_toys.png" alt=""></div>
+			<div class="bm" style="top:198px"><img src="img/Media/Tabs/coll_heirlooms.png" alt=""></div>
+			<div class="bm on" style="top:244px"><img src="img/Media/Tabs/coll_appearances.png" alt=""></div>
+
+			<span class="ttab on" style="left:62px;top:31px;width:92px">Itens</span>
+			<span class="ttab" style="left:158px;top:31px;width:92px">Conjuntos</span>
+			<span class="mk" style="left:62px;top:31px">1</span>
+			<span class="cnt" style="left:300px;top:31px">Coletadas <b>512/1.034</b></span>
+			<span class="fi a fd" style="left:560px;top:30px;width:132px;height:22px">Guerreiro<i class="glyph g-chevron"></i></span>
+
+			<div class="card" style="left:4px;top:60px;width:695px;height:542px"></div>
+			<span class="fi a" style="left:14px;top:70px;width:160px;height:22px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="flt" style="left:182px;top:70px">Filtro <i class="glyph g-chevron"></i></span>
+
+			<!-- espaços: cabeça .. pulsos, mãos .. pés, armas -->
+			<span class="ring" style="left:96px;top:108px"><img src="img/Media/Slots/slot_head.png" alt=""></span>
+			<span class="ring" style="left:134px;top:108px"><img src="img/Media/Slots/slot_shoulder.png" alt=""></span>
+			<span class="ring" style="left:172px;top:108px"><img src="img/Media/Slots/slot_back.png" alt=""></span>
+			<span class="ring on" style="left:210px;top:108px"><img src="img/Media/Slots/slot_chest.png" alt=""></span>
+			<span class="ring" style="left:248px;top:108px"><img src="img/Media/Slots/slot_shirt.png" alt=""></span>
+			<span class="ring" style="left:286px;top:108px"><img src="img/Media/Slots/slot_tabard.png" alt=""></span>
+			<span class="ring" style="left:324px;top:108px"><img src="img/Media/Slots/slot_wrist.png" alt=""></span>
+			<span class="ring" style="left:374px;top:108px"><img src="img/Media/Slots/slot_hands.png" alt=""></span>
+			<span class="ring" style="left:412px;top:108px"><img src="img/Media/Slots/slot_waist.png" alt=""></span>
+			<span class="ring" style="left:450px;top:108px"><img src="img/Media/Slots/slot_legs.png" alt=""></span>
+			<span class="ring" style="left:488px;top:108px"><img src="img/Media/Slots/slot_feet.png" alt=""></span>
+			<span class="ring" style="left:538px;top:108px"><img src="img/Media/Slots/slot_mainhand.png" alt=""></span>
+			<span class="ring" style="left:576px;top:108px"><img src="img/Media/Slots/slot_offhand.png" alt=""></span>
+			<span class="ring" style="left:614px;top:108px"><img src="img/Media/Slots/slot_ranged.png" alt=""></span>
+			<span class="mk" style="left:96px;top:108px">2</span>
+			<span class="mk" style="left:225px;top:104px">3</span>
+
+			<span class="a t-heading" style="left:24px;top:156px">Peito</span>
+
+			<div class="mc" style="left:50px;top:184px;--c1:#b9a26a;--c2:#3b2f18"><span class="p"></span></div>
+			<div class="mc" style="left:150px;top:184px;--c1:#7a3a2a;--c2:#2a0f0a"><span class="p"></span></div>
+			<div class="mc hv" style="left:250px;top:184px;--c1:#8aa3c9;--c2:#1c2a40"><span class="p"></span></div>
+			<div class="mc" style="left:350px;top:184px;--c1:#9c9c9c;--c2:#2b2b2b"><span class="p"></span></div>
+			<div class="mc unc" style="left:450px;top:184px;--c1:#6e2fa0;--c2:#1f0b33"><span class="p"></span></div>
+			<div class="mc unc" style="left:550px;top:184px;--c1:#c9a227;--c2:#3d2f07"><span class="p"></span></div>
+			<div class="mc" style="left:50px;top:304px;--c1:#5d7a3a;--c2:#1a240d"><span class="p"></span></div>
+			<div class="mc bad" style="left:150px;top:304px;--c1:#6b5a8a;--c2:#1d1828"><span class="p"></span></div>
+			<div class="mc" style="left:250px;top:304px;--c1:#a35a2a;--c2:#30180a"><span class="p"></span></div>
+			<div class="mc unc" style="left:350px;top:304px;--c1:#3a6aa3;--c2:#0d1a2b"><span class="p"></span></div>
+			<div class="mc unc" style="left:450px;top:304px;--c1:#a33a3a;--c2:#2b0d0d"><span class="p"></span></div>
+			<div class="mc" style="left:550px;top:304px;--c1:#d0c8b0;--c2:#3a362a"><span class="p"></span></div>
+			<div class="mc" style="left:50px;top:424px;--c1:#8a6a3a;--c2:#2a1d0d"><span class="p"></span></div>
+			<div class="mc unc" style="left:150px;top:424px;--c1:#4a8a8a;--c2:#0d2424"><span class="p"></span></div>
+			<div class="mc" style="left:250px;top:424px;--c1:#7a7a9a;--c2:#20202a"><span class="p"></span></div>
+			<div class="mc unc" style="left:350px;top:424px;--c1:#a38a3a;--c2:#2b230d"><span class="p"></span></div>
+			<div class="mc" style="left:450px;top:424px;--c1:#5a3a2a;--c2:#1a0f0a"><span class="p"></span></div>
+			<div class="mc unc" style="left:550px;top:424px;--c1:#3a3a3a;--c2:#0d0d0d"><span class="p"></span></div>
+			<span class="mk" style="left:50px;top:184px">4</span>
+			<span class="mk" style="left:250px;top:184px">5</span>
+			<span class="mk" style="left:450px;top:184px">6</span>
+			<span class="mk" style="left:150px;top:304px">7</span>
+
+			<div class="paging" style="left:280px;top:560px"><span class="pgb dis"><i class="glyph g-chevron g-left"></i></span><span>Página 1/9</span><span class="pgb"><i class="glyph g-chevron g-right"></i></span></div>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Abas “Itens” / “Conjuntos”</b> — as abas do topo do jogo como caixas de 20 de altura (2 px para dentro de cada lado), a escolhida em ciano.<span class="src">DressTopTab · PaintTopTabs · Collections.lua:469-500 · TAB_H 20</span></div></li>
+		<li><span class="n">2</span><div><b>Espaço</b> — a arte redonda do jogo some (presa a 0), nosso ícone pintado do espaço (<code>Media/Slots</code>, 80% do botão) dentro do nosso anel fino dourado suave (30 px).<span class="src">DressSlot · Collections.lua:559-588 · SLOT_RING 30 · SLOT_ICON 0.8</span></div></li>
+		<li><span class="n">3</span><div><b>Espaço escolhido</b> — o anel fica ciano (dourado forte com o mouse em cima).<span class="src">PaintSlots · Collections.lua:538</span></div></li>
+		<li><span class="n">4</span><div><b>Cartão de aparência coletada</b> — o modelo e o fundo preto do jogo ficam; a moldura do jogo some e entra o nosso filete dourado suave.<span class="src">DressModel · PaintModels · Collections.lua:590-620</span></div></li>
+		<li><span class="n">5</span><div><b>Mouse em cima</b> — filete dourado forte.<span class="src">DressModel (HIGHLIGHT)</span></div></li>
+		<li><span class="n">6</span><div><b>Não coletada</b> — filete neutro (<code>edge</code>).<span class="src">PaintModels → "edge"</span></div></li>
+		<li><span class="n">7</span><div><b>Não dá para usar</b> — filete vermelho a 60%.<span class="src">PaintModels → "danger", 0.6</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Os modelos 3D (da montaria e das aparências) são do jogo: aqui, um fundo escuro com halo e formas coloridas no lugar das roupas.</li>
+		<li>O arranjo interno de cada página (largura da lista, posição da contagem, da busca e do botão Montar) segue o modelo padrão da Blizzard e é aproximado; o código só veste as peças que o jogo já posiciona.</li>
+		<li>A página de Mascotes usa as mesmas linhas da de Montarias (o filete do ícone na cor da qualidade) e a de Herança, os mesmos botões da de Brinquedos com a lista de classe; a lista de conjuntos, o espaço de equipamento da montaria, as cenas de fanfarra e o botão de ajuda não são vestidos.</li>
+		<li>O título fica onde o jogo põe (só a fonte é nossa); aqui ele foi centrado no espaço à direita do medalhão.</li>
+	</ul>
+</div>
+</body>
+</html>

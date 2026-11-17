@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Mestre de voo</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Taxi.lua: TaxiFrame 590 x 608 (BasicFrameTemplateWithInset), BUTTON 20, WING 22,
+	   WING_DISTANT 15, WING_CURRENT 20, RING 30, DISTANT_ALPHA 0.75, MAP_RIM 1 */
+	.tx { width: 590px; height: 608px; display: block; }
+	.tx .ttl { position: absolute; left: 40px; right: 40px; top: 3px; text-align: center; font-size: 16px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.tx .close { position: absolute; right: 5px; top: 1px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--textMuted); border-radius: var(--radius); }
+	.tx .map { position: absolute; left: 6px; top: 24px; width: 578px; height: 578px; box-shadow: 0 0 0 1px var(--edge); }
+	.tx .map > img { width: 100%; height: 100%; display: block; }
+	.tx svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+	/* um ponto de voo: botão 20 x 20 centrado na posição; asa, anel ciano (onde está), anel dourado (mouse) */
+	.pin { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; }
+	.pin img { width: 22px; height: 22px; position: relative; z-index: 1; }
+	.pin.cur img { width: 20px; height: 20px; }
+	.pin.far img { width: 15px; height: 15px; opacity: .75; }
+	.pin.cur::before, .pin.hov::before { content: ""; position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 2.4px solid var(--accent); box-sizing: border-box; }
+	.pin.hov::before { border-color: var(--gold); }
+	.pin.red img { filter: sepia(1) saturate(8) hue-rotate(-40deg) brightness(.95); }
+	.keyc { width: 240px; }
+	.keyc .k { display: flex; align-items: center; gap: 14px; min-height: 36px; }
+	.keyc .k .pin { position: relative; margin: 0; flex: none; left: auto; top: auto; }
+	.keyc .k .pin.far { width: 20px; }
+	.coin { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-num); }
+	.coin img { width: 12px; height: 12px; margin-right: 3px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo</div>
+		<h1>Mestre de voo</h1>
+	</div>
+	<div class="meta">
+		<span>Abre ao falar com um mestre de voo</span>
+		<span>Código <code>Blizzard/Taxi.lua</code> · asas em <code>Map/Media/Pins/flight_*</code> · opção “Mapa de voo no visual do ForeverUI”</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">O mapa do mestre de voo do próprio jogo (TaxiFrame) com o corpo e o filete do tema. Os pontos de voo viram as asas pintadas do mapa-múndi do ForeverUI: a da facção onde dá para voar, com anel ciano onde o jogador está, cinza onde não há voo; as rotas que o jogo desenha ficam em ciano. Tudo o que os botões fazem continua do jogo.</p>
+
+<section class="scene">
+	<h2>Kalimdor pela Horda <small>na Encruzilhada, com o mouse em Orgrimmar (a rota aparece)</small></h2>
+	<div class="stage">
+		<div class="ui fw tx">
+			<div class="ttl">Devrak</div>
+			<span class="mk" style="left:250px;top:12px">1</span>
+			<span class="close"><i class="glyph g-close"></i></span>
+			<div class="map">
+				<img src="img/game/taximap1.png" alt="">
+				<svg viewBox="0 0 578 578" aria-hidden="true">
+					<line x1="327" y1="303" x2="373" y2="231" stroke="#4FC3F7" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+				</svg>
+				<!-- posições = coordenadas no mapa de 512 px × 1,129 -->
+				<span class="pin cur" style="left:327px;top:303px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin hov" style="left:373px;top:231px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:243px;top:303px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:359px;top:330px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:303px;top:373px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:361px;top:390px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:322px;top:446px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:356px;top:497px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:226px;top:254px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:220px;top:192px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:327px;top:198px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:390px;top:181px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:277px;top:130px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:361px;top:113px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:186px;top:339px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:220px;top:452px"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span>
+				<span class="pin" style="left:322px;top:93px"><img src="img/Map/Media/Pins/flight_unknown.png" alt=""></span>
+				<span class="pin" style="left:243px;top:508px"><img src="img/Map/Media/Pins/flight_unknown.png" alt=""></span>
+				<span class="pin" style="left:299px;top:486px"><img src="img/Map/Media/Pins/flight_unknown.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:300px;top:340px">2</span>
+			<span class="mk" style="left:400px;top:248px">3</span>
+			<span class="mk" style="left:356px;top:274px">4</span>
+			<span class="mk" style="left:256px;top:327px">5</span>
+			<span class="mk" style="left:346px;top:110px">6</span>
+			<span class="mk" style="left:12px;top:40px">7</span>
+		</div>
+
+		<div class="col keyc">
+			<div class="ftip">
+				<div class="tt" style="color:#fff">Orgrimmar, Durotar</div>
+				<div class="line"><span>Custo:</span><span class="coin">50<img src="img/game/ui-silvericon.png" alt=""></span></div>
+			</div>
+			<span class="cap">Dica do jogo sobre o destino (no tema das dicas)</span>
+			<div class="fcard" style="margin-top:12px">
+				<div class="t-heading">Os pontos, 1:1</div>
+				<div class="k"><span class="pin cur"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span><span class="t-small">Onde você está (20 px, anel ciano de 30)</span></div>
+				<div class="k"><span class="pin"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span><span class="t-small">Dá para voar (22 px)</span></div>
+				<div class="k"><span class="pin hov"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span><span class="t-small">Sob o mouse (anel dourado)</span></div>
+				<div class="k"><span class="pin"><img src="img/Map/Media/Pins/flight_unknown.png" alt=""></span><span class="t-small">Sem voo daqui (asa cinza)</span></div>
+				<div class="k"><span class="pin red"><img src="img/Map/Media/Pins/flight_unknown.png" alt=""></span><span class="t-small">Sem voo, sob o mouse (vermelho)</span></div>
+				<div class="k"><span class="pin far"><img src="img/Map/Media/Pins/flight_horde.png" alt=""></span><span class="t-small">Distante, ao longo de uma rota (15 px, 75%)</span></div>
+				<div class="k"><span class="pin"><img src="img/Map/Media/Pins/flight_alliance.png" alt=""></span><span class="t-small">A asa da Aliança, para quem é da Aliança</span></div>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Título e fechar</b> — o texto do jogo na fonte Title; o botão de fechar do tema. A arte da moldura e da barra de título some.<span class="src">DressFrame · Taxi.lua:73-104</span></div></li>
+		<li><span class="n">2</span><div><b>Onde você está</b> — a asa da facção (20 px) dentro do anel ciano de 30 px.<span class="src">PaintButton · Taxi.lua:141-152</span></div></li>
+		<li><span class="n">3</span><div><b>Sob o mouse</b> — anel dourado de 30 px (só nos pontos alcançáveis, como o jogo).<span class="src">DressButton · Taxi.lua:122-126, 153</span></div></li>
+		<li><span class="n">4</span><div><b>Rota</b> — as linhas que o jogo desenha, dessaturadas e pintadas de ciano.<span class="src">PaintRoutes · Taxi.lua:157-166</span></div></li>
+		<li><span class="n">5</span><div><b>Ponto alcançável</b> — a asa da facção do jogador, 22 px; o botão cresce de 16 para 20 px (clique mais fácil).<span class="src">BUTTON / WING · Taxi.lua:54-55, 113</span></div></li>
+		<li><span class="n">6</span><div><b>Sem voo</b> — a asa cinza (<code>flight_unknown</code>); fica vermelha sob o mouse, como o arquivo do jogo.<span class="src">Taxi.lua:143-145</span></div></li>
+		<li><span class="n">7</span><div><b>Mapa</b> — a arte do continente do jogo, acima do nosso corpo, com um filete neutro 1 px para fora.<span class="src">MAP_RIM · Taxi.lua:94-100</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>As posições dos pontos são aproximadas sobre a arte do mapa; no jogo vêm de <code>TaxiNodePosition</code>.</li>
+		<li>Os pontos distantes aparecem e somem ao longo da rota sob o mouse; a rota tem mais de um salto quando não há voo direto.</li>
+		<li>A sombra e o degradê da janela vêm das texturas do tema (<code>shadow</code>, <code>fill</code>); aqui, CSS equivalente.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

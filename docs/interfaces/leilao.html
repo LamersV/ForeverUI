@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Casa de leilões</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* ---- janela do jogo no tema (Blizzard/Window.lua): igual nas páginas deste grupo ---- */
+	.gw { display: block; }
+	.gw > * { position: absolute; }
+	.gw > .fw-titlebar { left: 0; right: 0; top: 0; height: 22px; justify-content: center; padding: 0; }
+	.gw > .fw-titlebar .t-title { flex: none; text-shadow: 1px -1px 0 #000; }
+	.gw > .fw-titlebar .fib { position: absolute; right: 5px; top: 0; }
+	.gw .card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.bms { left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
+	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.sq { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--gold); }
+	.medal img.portrait { width: 42px; height: 42px; border-radius: 6px; }
+
+	/* ---- só desta página: AuctionHouseFrame 800 × 538 (AuctionHouse.lua:99-113) ---- */
+	.ah { width: 800px; height: 538px; }
+	.cats { left: 8px; top: 62px; width: 168px; height: 440px; padding: 3px 4px; }
+	.cat { position: relative; height: 20px; display: flex; align-items: center; padding: 0 8px; font-size: 12px; margin-bottom: 2px;
+		background: var(--surface); border: 1.5px solid var(--edge); border-radius: 4px; white-space: nowrap; overflow: hidden; }
+	.cat.top { background: var(--raised); border-color: var(--rimSoft); color: var(--title); }
+	.cat.sub { margin-left: 10px; color: var(--text); }
+	.cat.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
+	.cat.is-hover { background: linear-gradient(var(--goldSoft), var(--goldSoft)), var(--surface); border-color: var(--rimStrong); }
+	.list { position: absolute; }
+	.hdrs { display: flex; gap: 2px; height: 19px; }
+	.hdrs span { height: 18px; display: flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 11px; color: var(--title);
+		background: var(--surface); border: 1.5px solid var(--edge); border-radius: 4px; }
+	.hdrs .glyph { width: 10px; height: 10px; color: var(--text); }
+	.rows { position: absolute; left: 0; right: 0; top: 19px; bottom: 0; padding: 3px 14px 3px 4px; }
+	.ln { height: 22px; display: flex; align-items: center; gap: 2px; font-size: 12px; margin-bottom: 0;
+		background: var(--surface); border: 1.5px solid var(--edge); border-radius: 4px; margin-top: 1px; }
+	.ln > span { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+	.ln img { width: 16px; height: 16px; border-radius: 2px; }
+	.ln.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
+	.ln.is-hover { background: linear-gradient(var(--goldSoft), var(--goldSoft)), var(--surface); border-color: var(--rimStrong); }
+	.ln.mine { color: var(--accent); }
+	.q2 { color: var(--q2); } .q3 { color: var(--q3); } .q1 { color: var(--q1); }
+	.w-pr { width: 150px; justify-content: flex-end; } .w-nm { flex: 1; min-width: 0; } .w-lv { width: 60px; justify-content: center; } .w-av { width: 90px; justify-content: flex-end; }
+	.num { font-family: var(--font-num); }
+	.mbox { height: 24px; padding: 0 8px; background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); display: flex; align-items: center; justify-content: flex-end; font-size: 12px; }
+	/* venda */
+	.sell { left: 8px; top: 62px; width: 360px; height: 440px; padding: 12px 14px; }
+	.sell .head { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--control); border: 1.5px solid var(--rimSoft); border-radius: var(--radius); }
+	.sell .head .slot { width: 46px; height: 46px; }
+	.sell .head .slot > img { width: 42px; height: 42px; }
+	.sell .head b { font-weight: 400; font-size: 13px; }
+	.frm { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px 10px; margin-top: 18px; }
+	.frm .lbl { color: var(--title); font-size: 12px; text-align: right; }
+	.frm .fi { height: 22px; font-family: var(--font-num); justify-content: flex-end; }
+	.mrow { display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Casa de leilões</h1>
+	</div>
+	<div class="meta">
+		<span>Abre ao falar com um leiloeiro</span>
+		<span>Código <code>Blizzard/AuctionHouse.lua</code> · kit em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A casa de leilões moderna do jogo (800 × 538, o tamanho do jogo) vestida no tema: cada painel num cartão escuro, as categorias e os resultados como as nossas linhas (a selecionada em ciano, dourado com o mouse em cima), os cabeçalhos das colunas em caixas, os campos, botões e barras de rolagem do tema. As abas Comprar, Vender e Leilões viram marcadores laterais com os nossos ícones.</p>
+
+<section class="scene">
+	<h2>Aba “Comprar” <small>Armas › Espadas de Uma Mão, um resultado selecionado</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal ah">
+			<div class="fw-titlebar">
+				<span class="t-title">Casa de Leilões</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><img class="portrait" src="img/game/inv_misc_head_human_01.png" alt=""></div>
+
+			<span class="sq" style="left:62px;top:29px;color:var(--textMuted)">★</span>
+			<span class="fi" style="left:94px;top:29px;width:480px"><i class="glyph g-search"></i><span class="ph">Pesquisar</span></span>
+			<span class="fb" style="left:584px;top:29px;width:96px">Filtro <i class="glyph g-chevron" style="width:10px;height:10px;color:var(--gold)"></i></span>
+			<span class="fb" style="left:688px;top:29px;width:104px">Pesquisar</span>
+			<span class="mk" style="left:74px;top:30px">1</span>
+			<span class="mk" style="left:560px;top:45px">2</span>
+
+			<div class="card cats">
+				<div class="cat top">Armas</div>
+				<div class="cat sub">Machados de Uma Mão</div>
+				<div class="cat sub">Machados de Duas Mãos</div>
+				<div class="cat sub">Arcos</div>
+				<div class="cat sub">Armas de Fogo</div>
+				<div class="cat sub">Maças de Uma Mão</div>
+				<div class="cat sub is-hover">Maças de Duas Mãos</div>
+				<div class="cat sub">Armas de Haste</div>
+				<div class="cat sub sel">Espadas de Uma Mão</div>
+				<div class="cat sub">Espadas de Duas Mãos</div>
+				<div class="cat sub">Báculos</div>
+				<div class="cat sub">Adagas</div>
+				<div class="cat top">Armaduras</div>
+				<div class="cat top">Recipientes</div>
+				<div class="cat top">Consumíveis</div>
+				<div class="cat top">Mercadorias</div>
+				<div class="cat top">Projéteis</div>
+				<div class="cat top">Receitas</div>
+				<div class="cat top">Diversos</div>
+				<span class="mk" style="left:150px;top:13px">3</span>
+				<span class="mk" style="left:150px;top:190px">4</span>
+			</div>
+
+			<div class="list" style="left:184px;top:62px;width:608px;height:440px">
+				<div class="hdrs"><span class="w-pr">Preço</span><span class="w-nm">Nome <i class="glyph g-chevron"></i></span><span class="w-lv">Nível</span><span class="w-av" style="margin-right:12px">Disponível</span></div>
+				<div class="card rows">
+					<div class="ln"><span class="w-pr num money"><span class="g">1<i></i></span><span class="s">45<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q2"><img src="img/game/inv_sword_04.png" alt="">Espada Larga do Tigre</span><span class="w-lv num">30</span><span class="w-av num">3</span></div>
+					<div class="ln"><span class="w-pr num money"><span class="g">2<i></i></span><span class="s">10<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q2"><img src="img/game/inv_sword_05.png" alt="">Espada Curta da Águia</span><span class="w-lv num">36</span><span class="w-av num">1</span></div>
+					<div class="ln sel"><span class="w-pr num money"><span class="g">4<i></i></span><span class="s">80<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q3"><img src="img/game/inv_sword_27.png" alt="">Lâmina da Vingança</span><span class="w-lv num">38</span><span class="w-av num">1</span></div>
+					<div class="ln is-hover"><span class="w-pr num money"><span class="g">7<i></i></span><span class="s">25<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q3"><img src="img/game/inv_sword_13.png" alt="">Chifre Cortante</span><span class="w-lv num">42</span><span class="w-av num">2</span></div>
+					<div class="ln"><span class="w-pr num money"><span class="g">9<i></i></span><span class="s">0<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q2"><img src="img/game/inv_sword_20.png" alt="">Sabre do Urso</span><span class="w-lv num">45</span><span class="w-av num">4</span></div>
+					<div class="ln"><span class="w-pr num money"><span class="g">12<i></i></span><span class="s">50<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q2"><img src="img/game/inv_sword_09.png" alt="">Espada de Batalha do Macaco</span><span class="w-lv num">48</span><span class="w-av num">1</span></div>
+					<div class="ln"><span class="w-pr num money"><span class="g">18<i></i></span><span class="s">0<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q3"><img src="img/game/inv_sword_36.png" alt="">Lâmina Reluzente de Kurzen</span><span class="w-lv num">52</span><span class="w-av num">1</span></div>
+					<div class="ln"><span class="w-pr num money"><span class="g">25<i></i></span><span class="s">0<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q2"><img src="img/game/inv_sword_04.png" alt="">Espada Larga da Baleia</span><span class="w-lv num">55</span><span class="w-av num">2</span></div>
+					<div class="ln"><span class="w-pr num money"><span class="g">31<i></i></span><span class="s">0<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q2"><img src="img/game/inv_sword_05.png" alt="">Lâmina Curva do Javali</span><span class="w-lv num">57</span><span class="w-av num">1</span></div>
+					<div class="ln"><span class="w-pr num money"><span class="g">48<i></i></span><span class="s">0<i></i></span><span class="c">0<i></i></span></span><span class="w-nm q3"><img src="img/game/inv_sword_13.png" alt="">Assassina de Dragonetes</span><span class="w-lv num">60</span><span class="w-av num">1</span></div>
+					<div class="fscroll" style="--top:0%;--h:60%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				</div>
+				<span class="mk" style="left:330px;top:9px">5</span>
+				<span class="mk" style="left:590px;top:104px">6</span>
+				<span class="mk" style="left:590px;top:130px">7</span>
+				<span class="mk" style="left:604px;top:200px">8</span>
+			</div>
+
+			<span class="mbox num" style="left:8px;top:508px;width:168px"><span class="money"><span class="g">58<i></i></span><span class="s">23<i></i></span><span class="c">11<i></i></span></span></span>
+			<span class="mk" style="left:12px;top:520px">9</span>
+
+			<div class="bms">
+				<span class="bm on"><img src="img/Media/Tabs/auction_buy.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/auction_sell.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/auction_auctions.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:826px;top:36px">10</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Favoritos e busca</b> — o botão quadrado do jogo numa caixa de 24 px (a estrela continua a do jogo); a busca na nossa caixa de campo, 29 px abaixo do topo.<span class="src">SQUARE (AuctionHouse.lua:101) · DressSquare (AuctionHouse.lua:141) · Kit.SearchBox (Window.lua:1468)</span></div></li>
+		<li><span class="n">2</span><div><b>Filtro e Pesquisar</b> — o filtro do jogo e o botão nas nossas caixas de botão.<span class="src">DressSearchBar (AuctionHouse.lua:372) · Kit.FilterDropdown (Window.lua:1414)</span></div></li>
+		<li><span class="n">3</span><div><b>Categoria</b> — caixa elevada com filete dourado suave; as subcategorias recuadas 10 px (as de terceiro nível, 20) em caixa de linha.<span class="src">INDENT (AuctionHouse.lua:111) · PaintCategory (AuctionHouse.lua:349)</span></div></li>
+		<li><span class="n">4</span><div><b>Categoria escolhida e mouse em cima</b> — ciano na escolhida; lavagem e filete dourados com o mouse em cima.<span class="src">DressCategory (AuctionHouse.lua:332) · Kit.RowHover (Window.lua:413)</span></div></li>
+		<li><span class="n">5</span><div><b>Cabeçalhos</b> — caixas de linha com o texto pequeno; a seta de ordenar vira o nosso chevron de 10 px.<span class="src">ARROW (AuctionHouse.lua:102) · DressHeader (AuctionHouse.lua:285)</span></div></li>
+		<li><span class="n">6</span><div><b>Resultado selecionado</b> — fundo e filete em ciano (o realce do jogo fica escondido, preso em alfa 0).<span class="src">DressLine (AuctionHouse.lua:214)</span></div></li>
+		<li><span class="n">7</span><div><b>Resultado com o mouse em cima</b> — o realce do jogo é seguido (ele acende também linhas que não aceitam clique); 1 px de folga em cima e embaixo, 2 px entre duas caixas; o ícone pequeno recortado, sem o anel do jogo.<span class="src">ROW_GAP (AuctionHouse.lua:100) · DressLine / DressCells (AuctionHouse.lua:214-267)</span></div></li>
+		<li><span class="n">8</span><div><b>Painéis</b> — cada painel do jogo (categorias, resultados) no nosso cartão, onde ficava a moldura dele (numa lista, abaixo dos cabeçalhos); a barra de rolagem fina do tema.<span class="src">Card / Panel (AuctionHouse.lua:119-129) · Kit.ScrollBar (Window.lua:1043)</span></div></li>
+		<li><span class="n">9</span><div><b>Dinheiro</b> — a caixa de filete dourado do jogo vira a nossa caixa escura.<span class="src">Kit.MoneyBox (Window.lua:1161) · DressFrame (AuctionHouse.lua:511)</span></div></li>
+		<li><span class="n">10</span><div><b>Marcadores laterais</b> — Comprar, Vender, Leilões; o nome numa dica.<span class="src">TAB_ICONS (AuctionHouse.lua:113) · Kit.SideTabs (Window.lua:722) · AfterDisplayMode (AuctionHouse.lua:521)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Vender” <small>uma mercadoria (Tecido de Seda) à venda, os leilões dela à direita</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal ah">
+			<div class="fw-titlebar">
+				<span class="t-title">Casa de Leilões</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><img class="portrait" src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="card sell">
+				<div class="t-heading" style="margin:0 0 10px 2px">Criar leilão</div>
+				<div class="head"><span class="slot" style="border-color:var(--rimSoft)"><img src="img/game/inv_fabric_silk_01.png" alt=""><span class="cnt">20</span></span><b class="q1">Tecido de Seda</b></div>
+				<div class="frm">
+					<span class="lbl">Quantidade</span><span class="mrow"><span class="fi" style="width:90px">20</span><span class="fb small" style="height:22px">Máx.</span><span class="t-small">de 37</span></span>
+					<span class="lbl">Preço unitário</span><span class="mrow"><span class="fi" style="width:70px">0 <span class="money"><span class="g"><i></i></span></span></span><span class="fi" style="width:50px">12 <span class="money"><span class="s"><i></i></span></span></span><span class="fi" style="width:50px">45 <span class="money"><span class="c"><i></i></span></span></span></span>
+					<span class="lbl">Duração</span><span class="fi fd" style="width:120px;font-family:var(--font)">24 horas<i class="glyph g-chevron"></i></span>
+					<span class="lbl">Depósito</span><span class="num money"><span class="s">1<i></i></span><span class="c">20<i></i></span></span>
+					<span class="lbl">Preço total</span><span class="num money"><span class="g">2<i></i></span><span class="s">49<i></i></span><span class="c">0<i></i></span></span>
+				</div>
+				<span class="fb" style="position:absolute;left:14px;right:14px;bottom:14px;width:auto">Criar leilão</span>
+				<span class="mk" style="left:330px;top:58px">1</span>
+				<span class="mk" style="left:244px;top:132px">2</span>
+				<span class="mk" style="left:240px;top:198px">3</span>
+				<span class="mk" style="left:180px;top:410px">4</span>
+			</div>
+
+			<div class="list" style="left:376px;top:62px;width:416px;height:440px">
+				<div class="hdrs"><span style="width:170px;justify-content:flex-end">Preço unitário <i class="glyph g-chevron g-up"></i></span><span style="flex:1">Disponível</span><span class="sq" style="width:22px;height:18px;border-radius:4px;color:var(--text);margin-right:12px">↻</span></div>
+				<div class="card rows">
+					<div class="ln"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">12<i></i></span><span class="c">40<i></i></span></span><span class="num">40</span></div>
+					<div class="ln mine"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">12<i></i></span><span class="c">45<i></i></span></span><span class="num">20 (seu)</span></div>
+					<div class="ln"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">12<i></i></span><span class="c">49<i></i></span></span><span class="num">120</span></div>
+					<div class="ln is-hover"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">12<i></i></span><span class="c">80<i></i></span></span><span class="num">200</span></div>
+					<div class="ln"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">13<i></i></span><span class="c">0<i></i></span></span><span class="num">60</span></div>
+					<div class="ln"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">13<i></i></span><span class="c">20<i></i></span></span><span class="num">15</span></div>
+					<div class="ln"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">14<i></i></span><span class="c">0<i></i></span></span><span class="num">300</span></div>
+					<div class="ln"><span class="num money" style="width:170px;justify-content:flex-end"><span class="s">15<i></i></span><span class="c">50<i></i></span></span><span class="num">40</span></div>
+					<div class="fscroll" style="--top:0%;--h:100%;opacity:.4"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				</div>
+				<span class="mk" style="left:384px;top:9px">5</span>
+			</div>
+			<span class="mbox num" style="left:8px;top:508px;width:168px"><span class="money"><span class="g">58<i></i></span><span class="s">23<i></i></span><span class="c">11<i></i></span></span></span>
+			<div class="bms">
+				<span class="bm"><img src="img/Media/Tabs/auction_buy.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/auction_sell.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/auction_auctions.png" alt=""></span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Item à venda</b> — o cabeçalho do item numa caixa escura de filete dourado suave; o item na nossa caixa quadrada (a máscara redonda do jogo sai) com a borda da qualidade; o nome na fonte Heading.<span class="src">DressItemDisplay (AuctionHouse.lua:178)</span></div></li>
+		<li><span class="n">2</span><div><b>Quantidade e preço</b> — os campos grandes do jogo (33 px) como as nossas caixas de 22 px, 2 px acima, alinhadas ao botão “Máx.” ao lado; ouro, prata e cobre em três caixas.<span class="src">INPUT_H, INPUT_LIFT (AuctionHouse.lua:108) · DressQuantity / DressMoneyInput (AuctionHouse.lua:151, 392)</span></div></li>
+		<li><span class="n">3</span><div><b>Duração</b> — o menu do jogo na nossa caixa de controle.<span class="src">Kit.Dropdown (Window.lua:1424) · DressSellFrame (AuctionHouse.lua:398)</span></div></li>
+		<li><span class="n">4</span><div><b>Criar leilão</b> — o botão do jogo na nossa caixa; num item (não mercadoria), a caixa “Preço de arremate” com a nossa marca de 12 px.<span class="src">CHECK_MARK (AuctionHouse.lua:109) · DressCheck (AuctionHouse.lua:161)</span></div></li>
+		<li><span class="n">5</span><div><b>Leilões do item</b> — a mesma lista do tema; o botão de atualizar numa caixa quadrada (o ícone é o do jogo).<span class="src">DressList (AuctionHouse.lua:311) · DressSquare (AuctionHouse.lua:141)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Medalhão: a classe comum <code>.medal</code> (56 px, 10 px para fora); no código ele tem 50 px (<code>MEDALLION</code>, Window.lua:103) e fica rente ao canto. O retrato do leiloeiro é o modelo do jogo; aqui um ícone faz as vezes dele.</li>
+		<li>A posição de cada painel, as colunas e as larguras são as do jogo (Blizzard_AuctionHouseUI) e estão aproximadas aqui; o título da janela muda com a aba no jogo. Nomes, níveis e preços são de exemplo.</li>
+		<li>Aba “Leilões”: as duas abas internas (Leilões e Lances) viram caixas com 6 px acima e abaixo do texto e 4 px para dentro, a escolhida em ciano (<code>TAB_PAD/TAB_IN</code>, AuctionHouse.lua:105; <code>PaintTopTabs</code>, :441); as listas usam as mesmas linhas da aba Comprar.</li>
+		<li>A janela de confirmação de compra ganha a nossa caixa (<code>DressDialog</code>, :501). Os pequenos ícones do jogo nos botões (estrela, atualizar, limpar filtros) continuam os do jogo; aqui são caracteres.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

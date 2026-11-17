@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Procurando Grupo do jogo</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* ---- janela do jogo no tema (Blizzard/Window.lua): igual nas páginas deste grupo ---- */
+	.gw { display: block; }
+	.gw > * { position: absolute; }
+	.gw > .fw-titlebar { left: 0; right: 0; top: 0; height: 22px; justify-content: center; padding: 0; }
+	.gw > .fw-titlebar .t-title { flex: none; text-shadow: 1px -1px 0 #000; }
+	.gw > .fw-titlebar .fib { position: absolute; right: 5px; top: 0; }
+	.gw .card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.bms { left: calc(100% + 1.5px); top: 60px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
+	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.sq { width: 26px; height: 26px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--gold); }
+
+	/* ---- só desta página: LFGParentFrame 458 × 535 (GroupFinder.lua:79-86) ---- */
+	.lfg { width: 458px; height: 535px; }
+	/* o olho do jogo (64 × 64, o disco visível ~50) reduzido ao ícone do medalhão: o primeiro quadro da folha de animação */
+	.eye { width: 46px; height: 46px; background: url(img/game/lfg-eye.png) 0 0 / 368px 184px no-repeat; }
+	.hline { left: 8px; right: 8px; height: 1px; background: var(--rimSoft); }
+	.roles { left: 0; right: 0; top: 52px; display: flex; justify-content: center; gap: 26px; }
+	.role { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
+	.role > img { width: 64px; height: 64px; }
+	.role.np { width: 84px; }
+	.role .fc { position: absolute; left: -2px; top: 44px; min-height: 0; }
+	.role .t-small { text-align: center; line-height: 1.2; }
+	.role.off > img { filter: grayscale(1); opacity: .45; }
+	.catb { left: 29px; width: 400px; height: 50px; border-radius: var(--radius); overflow: hidden; position: absolute;
+		box-shadow: inset 0 0 0 1.5px var(--rimSoft); display: flex; align-items: center; padding-left: 16px; background-size: cover; background-position: center; }
+	.catb span { font-size: 13px; color: var(--title); text-shadow: 1px -1px 0 #000, 0 0 6px #000; position: relative; }
+	.catb.is-hover { box-shadow: inset 0 0 0 1.5px var(--rimStrong); }
+	.catb.is-hover::before { content: ""; position: absolute; inset: 0; background: var(--goldSoft); }
+	.catb.raid { background: linear-gradient(90deg, #1a1210, #3a2418 60%, #5a3a20); }
+	/* procurar: linhas */
+	.blist { left: 10px; right: 10px; top: 74px; height: 410px; padding-right: 14px; }
+	.grp { height: 30px; display: flex; align-items: flex-end; padding: 0 8px 4px; border-bottom: 1px solid var(--rimSoft); margin: 0 5px 2px; font-size: 13px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.res { margin: 2px 3px 0; height: 44px; padding: 4px 8px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; font-size: 12px; }
+	.res.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
+	.res.is-hover { border-color: var(--rimStrong); }
+	.res .act { font-size: 11px; color: var(--textMuted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.res .rl { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 3px; font: 12px var(--font-num); }
+	.res .rl img { width: 18px; height: 18px; }
+	.res .lv { color: var(--textMuted); font-family: var(--font-num); }
+	.cw { color: var(--c-warrior); } .cp { color: var(--c-paladin); } .ch { color: var(--c-hunter); } .cr { color: var(--c-rogue); }
+	.cpr { color: var(--c-priest); } .cs { color: var(--c-shaman); } .cm { color: var(--c-mage); } .cl { color: var(--c-warlock); } .cd { color: var(--c-druid); }
+	/* quem */
+	.who { margin: 1px 0; height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 0 0 8px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); font-size: 12px; }
+	.who.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
+	.who > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.who .w1 { width: 110px; } .who .w2 { width: 34px; font-family: var(--font-num); text-align: center; } .who .w3 { width: 80px; } .who .w4 { flex: 1; color: var(--textMuted); }
+	.who .sq { width: 22px; height: 22px; border-radius: 5px; }
+	.who .sq .glyph { width: 10px; height: 10px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Procurando Grupo (do jogo)</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>I</code> ou o olho do minimapa</span>
+		<span>Código <code>Blizzard/GroupFinder.lua</code> · arte em <code>Media/GroupFinder/</code> · kit em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela de procurar grupo do próprio jogo (458 × 535, o tamanho do jogo) no tema — não é o ForeverGroups, que tem janela própria, mas ganha um marcador aqui. O olho animado do jogo vai para o medalhão, as abas laterais viram marcadores com os nossos ícones, as funções e as categorias ganham a nossa arte pintada e as listas usam as nossas linhas. Listar-se continua sendo só do jogo.</p>
+
+<section class="scene">
+	<h2>Aba “Listar” <small>funções e categorias; Tanque e Novos jogadores marcados, o mouse sobre Masmorras</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal lfg">
+			<div class="fw-titlebar">
+				<span class="t-title">Procurando Grupo</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><span class="eye"></span></div>
+			<span class="mk" style="left:46px;top:46px">1</span>
+			<span class="t-heading" style="left:0;right:0;top:32px;text-align:center">Escolha as suas funções</span>
+			<div class="roles">
+				<div class="role"><img src="img/Media/GroupFinder/role_tank.png" alt=""><label class="fc on"><span class="box"><i class="glyph g-check"></i></span></label><span class="t-small">Tanque</span></div>
+				<div class="role off"><img src="img/Media/GroupFinder/role_healer.png" alt=""><label class="fc off"><span class="box"><i class="glyph g-check"></i></span></label><span class="t-small">Curador</span></div>
+				<div class="role"><img src="img/Media/GroupFinder/role_dps.png" alt=""><label class="fc"><span class="box"><i class="glyph g-check"></i></span></label><span class="t-small">Dano</span></div>
+				<div class="role np"><img src="img/Media/GroupFinder/new_players.png" alt="" style="margin:0 10px"><label class="fc on" style="left:8px"><span class="box"><i class="glyph g-check"></i></span></label><span class="t-small">Novos jogadores</span></div>
+			</div>
+			<span class="mk" style="left:76px;top:56px">2</span>
+			<span class="mk" style="left:174px;top:110px">3</span>
+			<span class="mk" style="left:400px;top:56px">4</span>
+			<span class="hline" style="top:150px"></span>
+			<div class="catb is-hover" style="top:162px;background-image:url(img/Media/GroupFinder/cat_dungeons.png)"><span>Masmorras</span></div>
+			<div class="catb raid" style="top:220px"><span>Raides</span></div>
+			<div class="catb" style="top:278px;background-image:url(img/Media/GroupFinder/cat_quests.png)"><span>Missões e Zonas</span></div>
+			<div class="catb" style="top:336px;background-image:url(img/Media/GroupFinder/cat_battlegrounds.png)"><span>Campos de Batalha</span></div>
+			<div class="catb" style="top:394px;background-image:url(img/Media/GroupFinder/cat_custom.png)"><span>Personalizado</span></div>
+			<span class="mk" style="left:420px;top:174px">5</span>
+			<span class="mk" style="left:420px;top:232px">6</span>
+			<span class="fb is-disabled" style="left:20px;top:500px">Voltar</span>
+			<span class="fb" style="right:20px;top:500px">Listar-me</span>
+			<span class="mk" style="left:230px;top:512px">7</span>
+			<div class="bms">
+				<span class="bm on"><img src="img/Media/Tabs/lfg_listing.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/lfg_browse.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/lfg_who.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/lfg_groups.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:484px;top:60px">8</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>O olho no medalhão</b> — o retrato animado do jogo, reduzido (o disco de ~50 px vira o tamanho do ícone do medalhão, <code>MEDAL_ICON</code>) e centrado no medalhão; os cliques e a dica continuam os do olho.<span class="src">EYE_SCALE, EYE_X/Y (GroupFinder.lua:85-86) · DressEye (GroupFinder.lua:166) · Kit.MedallionArt (Window.lua:316)</span></div></li>
+		<li><span class="n">2</span><div><b>Funções</b> — os nossos ícones pintados (tanque, curador, dano) no lugar dos do jogo, ocupando o botão inteiro; cinza quando a função está desligada para a classe.<span class="src">ROLE_FILES (GroupFinder.lua:278) · PaintNormal / SkinNormal (GroupFinder.lua:283-293) · DressRoleIcon (GroupFinder.lua:310)</span></div></li>
+		<li><span class="n">3</span><div><b>Caixas das funções</b> — as caixas clássicas do jogo com a nossa caixa e a marca em ciano.<span class="src">Kit.Check (Window.lua:1077) · DressListing (GroupFinder.lua:332)</span></div></li>
+		<li><span class="n">4</span><div><b>Novos jogadores</b> — a nossa bandeira desenhada do tamanho das funções (64 px) e centrada no botão de 84.<span class="src">NEW_PLAYERS_FILE, NEW_PLAYERS_INSET (GroupFinder.lua:279-281) · DressNewPlayers (GroupFinder.lua:321)</span></div></li>
+		<li><span class="n">5</span><div><b>Categoria</b> — a nossa faixa pintada (masmorras, missões, campos de batalha, personalizado) num filete dourado arredondado; com o mouse em cima, lavagem e filete dourados; o rótulo na fonte Heading.<span class="src">CATEGORY_FILES (GroupFinder.lua:238) · PaintCategory / DressCategory (GroupFinder.lua:240-247)</span></div></li>
+		<li><span class="n">6</span><div><b>Raides</b> — sem arte nossa: fica a do jogo, no mesmo filete.<span class="src">CATEGORY_FILES (GroupFinder.lua:238)</span></div></li>
+		<li><span class="n">7</span><div><b>Botões de baixo</b> — voltar, listar e pedir funções nas nossas caixas de botão.<span class="src">Kit.PanelButton (Window.lua:1115)</span></div></li>
+		<li><span class="n">8</span><div><b>Marcadores laterais</b> — Listar, Procurar, Quem e o do ForeverGroups (feito um quadro depois que o localizador carrega); o primeiro 60 px abaixo do canto, como no jogo.<span class="src">TAB_ICONS / TabIcon (GroupFinder.lua:212-219) · Kit.LargeSideTab (Window.lua:672)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Procurar” <small>Masmorras, um grupo selecionado, o mouse sobre outro</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal lfg">
+			<div class="fw-titlebar">
+				<span class="t-title">Procurando Grupo</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><span class="eye"></span></div>
+			<span class="fi fd" style="left:60px;top:34px;width:150px">Masmorras<i class="glyph g-chevron"></i></span>
+			<span class="fi fd" style="left:218px;top:34px;width:180px">Todas as atividades<i class="glyph g-chevron"></i></span>
+			<span class="sq" style="left:410px;top:33px">↻</span>
+			<span class="mk" style="left:423px;top:30px">1</span>
+			<span class="hline" style="top:68px"></span>
+			<div class="blist">
+				<div class="grp">Grupos</div>
+				<div class="res sel"><span><span class="cw">Thorgrim</span> <span class="lv">60</span> · <span class="t-body">Profundezas Rocha Negra</span></span><span class="rl"><img src="img/Media/GroupFinder/role_tank.png" alt="">1 <img src="img/Media/GroupFinder/role_healer.png" alt="">0 <img src="img/Media/GroupFinder/role_dps.png" alt="">3</span><span class="act">“falta curador, saindo de Ferraria”</span></div>
+				<div class="res is-hover"><span><span class="cpr">Lyanna</span> <span class="lv">58</span> · <span class="t-body">Scholomance</span></span><span class="rl"><img src="img/Media/GroupFinder/role_tank.png" alt="">1 <img src="img/Media/GroupFinder/role_healer.png" alt="">1 <img src="img/Media/GroupFinder/role_dps.png" alt="">1</span><span class="act">“2 DPS, precisa da chave”</span></div>
+				<div class="res"><span><span class="cs">Drogath</span> <span class="lv">55</span> · <span class="t-body">Pico da Rocha Negra Inferior</span></span><span class="rl"><img src="img/Media/GroupFinder/role_tank.png" alt="">0 <img src="img/Media/GroupFinder/role_healer.png" alt="">1 <img src="img/Media/GroupFinder/role_dps.png" alt="">2</span><span class="act">Pico da Rocha Negra Inferior, Profundezas Rocha Negra</span></div>
+				<div class="res"><span><span class="cd">Brisa</span> <span class="lv">47</span> · <span class="t-body">Zul'Farrak</span></span><span class="rl"><img src="img/Media/GroupFinder/role_tank.png" alt="">1 <img src="img/Media/GroupFinder/role_healer.png" alt="">0 <img src="img/Media/GroupFinder/role_dps.png" alt="">1</span><span class="act">“grupo para a missão do martelo”</span></div>
+				<div class="grp">Jogadores sozinhos</div>
+				<div class="res"><span><span class="cm">Kael</span> <span class="lv">60</span> · <span class="t-body">Stratholme</span></span><span class="rl"><img src="img/Media/GroupFinder/role_dps.png" alt=""></span><span class="act">Stratholme, Scholomance, Pico da Rocha Negra Superior</span></div>
+				<div class="res"><span><span class="ch">Selina</span> <span class="lv">60</span> · <span class="t-body">Gládio Cruel</span></span><span class="rl"><img src="img/Media/GroupFinder/role_dps.png" alt=""></span><span class="act">Gládio Cruel — Leste, Norte</span></div>
+				<div class="res"><span><span class="cp">Merwen</span> <span class="lv">41</span> · <span class="t-body">Monastério Escarlate</span></span><span class="rl"><img src="img/Media/GroupFinder/role_tank.png" alt=""><img src="img/Media/GroupFinder/role_healer.png" alt=""></span><span class="act">Monastério Escarlate — Catedral, Armaria</span></div>
+				<div class="fscroll" style="--top:0%;--h:62%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				<span class="mk" style="left:110px;top:18px">2</span>
+				<span class="mk" style="left:438px;top:56px">3</span>
+				<span class="mk" style="left:438px;top:104px">4</span>
+			</div>
+			<span class="hline" style="top:490px"></span>
+			<span class="fb" style="left:20px;top:500px">Enviar mensagem</span>
+			<span class="fb" style="right:20px;top:500px">Convidar para o grupo</span>
+			<div class="bms">
+				<span class="bm"><img src="img/Media/Tabs/lfg_listing.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/lfg_browse.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/lfg_who.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/lfg_groups.png" alt=""></span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Atualizar</b> — o botão quadrado do jogo numa caixa de 26 px (o ícone é o do jogo); os menus ficam os do jogo.<span class="src">SQUARE (GroupFinder.lua:80) · DressSquare (GroupFinder.lua:112)</span></div></li>
+		<li><span class="n">2</span><div><b>Agrupamento</b> — o rótulo na fonte Heading em dourado com um filete por baixo; lavagem dourada com o mouse em cima.<span class="src">DressGrouping (GroupFinder.lua:381)</span></div></li>
+		<li><span class="n">3</span><div><b>Resultado selecionado</b> — caixa de linha 3 px para dentro (onde ficava o fundo do jogo), em ciano quando escolhido.<span class="src">ROW_INSET (GroupFinder.lua:81) · RowBox / PaintRow (GroupFinder.lua:128-142) · DressEntry (GroupFinder.lua:393)</span></div></li>
+		<li><span class="n">4</span><div><b>Mouse em cima</b> — filete dourado na caixa.<span class="src">RowBox (GroupFinder.lua:128)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Quem” <small>uma busca por nível e zona</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal lfg">
+			<div class="fw-titlebar">
+				<span class="t-title">Procurando Grupo</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><span class="eye"></span></div>
+			<span class="fi focus" style="left:60px;top:35px;width:340px;height:22px"><i class="glyph g-search"></i>55-60 z-"Montanha Rocha Negra"</span>
+			<span class="sq" style="left:410px;top:33px"><i class="glyph g-search" style="width:12px;height:12px"></i></span>
+			<span class="mk" style="left:60px;top:30px">1</span>
+			<span class="hline" style="top:68px"></span>
+			<div class="blist" style="top:76px;height:400px">
+				<div class="who sel"><span class="w1 cw">Thorgrim</span><span class="w2">60</span><span class="w3">Guerreiro</span><span class="w4">Montanha Rocha Negra</span><span class="sq"><i class="glyph g-plus"></i></span></div>
+				<div class="who"><span class="w1 cpr">Lyanna</span><span class="w2">58</span><span class="w3">Sacerdotisa</span><span class="w4">Montanha Rocha Negra</span><span class="sq"><i class="glyph g-plus"></i></span></div>
+				<div class="who"><span class="w1 cs">Drogath</span><span class="w2">55</span><span class="w3">Xamã</span><span class="w4">Montanha Rocha Negra</span><span class="sq"><i class="glyph g-plus"></i></span></div>
+				<div class="who"><span class="w1 cl">Ravok</span><span class="w2">57</span><span class="w3">Bruxo</span><span class="w4">Montanha Rocha Negra</span><span class="sq"><i class="glyph g-plus"></i></span></div>
+				<div class="who"><span class="w1 cr">Sombra</span><span class="w2">60</span><span class="w3">Ladino</span><span class="w4">Montanha Rocha Negra</span><span class="sq"><i class="glyph g-plus"></i></span></div>
+				<div class="who"><span class="w1 cd">Folhaviva</span><span class="w2">59</span><span class="w3">Druida</span><span class="w4">Montanha Rocha Negra</span><span class="sq"><i class="glyph g-plus"></i></span></div>
+				<div class="who"><span class="w1 cm">Ignis</span><span class="w2">60</span><span class="w3">Maga</span><span class="w4">Montanha Rocha Negra</span><span class="sq"><i class="glyph g-plus"></i></span></div>
+				<div class="fscroll" style="--top:0%;--h:100%;opacity:.4"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				<span class="mk" style="left:12px;top:14px">2</span>
+				<span class="mk" style="left:420px;top:40px">3</span>
+			</div>
+			<span class="hline" style="top:490px"></span>
+			<span class="t-muted" style="left:20px;top:504px">7 jogadores no total</span>
+			<div class="bms">
+				<span class="bm"><img src="img/Media/Tabs/lfg_listing.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/lfg_browse.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/lfg_who.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/lfg_groups.png" alt=""></span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Busca</b> — a arte de três partes do jogo some; a nossa caixa escura de 22 px onde ela ficava; o botão de buscar numa caixa quadrada.<span class="src">DressSearch (GroupFinder.lua:441) · DressWho (GroupFinder.lua:454)</span></div></li>
+		<li><span class="n">2</span><div><b>Linha</b> — caixa de linha 1 px para dentro em cima e embaixo, ciano quando escolhida (segue o <code>SetSelected</code> da linha).<span class="src">DressWhoRow (GroupFinder.lua:429)</span></div></li>
+		<li><span class="n">3</span><div><b>Convidar</b> — o botão de cada linha numa caixa quadrada.<span class="src">DressSquare (GroupFinder.lua:112)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Medalhão: a classe comum <code>.medal</code> (56 px, 10 px para fora); no código ele tem 50 px (<code>MEDALLION</code>, Window.lua:103) e fica rente ao canto. O olho gira e pisca (animação do jogo); aqui está o primeiro quadro da folha.</li>
+		<li>Textos do jogo (título <code>LFG_TITLE</code>, rótulos das funções, botões “Listar-me”, agrupamentos) e a posição de cada peça dentro dos painéis são aproximados; o tamanho e o lugar dos marcadores e do medalhão vêm do código. As categorias aparecem de acordo com o que o servidor oferece.</li>
+		<li>A aba de atividades (depois de escolher uma categoria) lista as masmorras com a caixa de marcar do tema e o filete por cima da lista; a caixa de comentário e os menus continuam os do jogo.</li>
+		<li>O marcador do ForeverGroups abre a janela própria dele (página “Procurar grupo”).</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

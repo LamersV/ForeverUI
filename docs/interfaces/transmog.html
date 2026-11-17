@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Transmogrificação e provador</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Transmog.lua: TransmogFrame 1618 x 883, TITLE_H 21; colunas a 21 do topo e 2 da base:
+	   trajes 312, personagem 658, guarda-roupa 644. Nossos painéis EDGE 8 dentro das bordas, o cartão
+	   CARD_GAP 8 à direita do fundo do modelo. Blizzard/DressUp.lua: DressUpFrame 450 x 545, TITLE_H 22. */
+	.tm { width: 1618px; height: 883px; display: block; }
+	.du { width: 450px; height: 545px; display: block; }
+	.a { position: absolute; }
+	.tb { position: absolute; left: 0; right: 0; top: 0; display: grid; place-items: center; padding-left: 34px; }
+	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.tb .t-title { text-shadow: 1px -1px 0 #000; }
+	.tb .fib { position: absolute; right: 5px; top: 0; width: 22px; height: 22px; }
+	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; z-index: 3; }
+	.fw > .medal img { width: 40px; height: 40px; }
+	.medal img.portrait { width: 46px; height: 46px; border-radius: 5px 0 5px 0; }
+	.card { position: absolute; background: var(--surface); border: 1.5px solid var(--edge); border-radius: 6px; }
+	.vline { position: absolute; width: 1px; background: var(--rimSoft); }
+
+	.model { position: absolute; overflow: hidden; background: linear-gradient(rgb(29,31,34), rgb(8,8,10)); border-radius: 6px; }
+	.model .halo { position: absolute; width: 320px; height: 320px; left: 50%; top: 50%; margin: -170px 0 0 -160px; border-radius: 50%; background: radial-gradient(closest-side, rgba(79,195,247,.16), rgba(79,195,247,0)); }
+	.model .floor { position: absolute; width: 230px; height: 46px; left: 50%; bottom: 34px; margin-left: -115px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.7), rgba(0,0,0,0)); }
+	.model .fig { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); opacity: .5; }
+	.model .cap { position: absolute; left: 0; right: 0; top: 12px; text-align: center; font: 11px var(--shell-ui); color: var(--shell-muted); }
+	.mctl { position: absolute; display: flex; gap: 4px; opacity: .5; }
+	.mctl span { width: 22px; height: 22px; border-radius: 5px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--textMuted); }
+	.mctl .glyph { width: 10px; height: 10px; }
+
+	/* trajes */
+	.orow { position: absolute; left: 12px; width: 288px; height: 46px; display: flex; align-items: center; gap: 10px; }
+	.orow .ib { width: 36px; height: 36px; flex: none; border-radius: 4px; box-shadow: 0 0 0 1px var(--control), 0 0 0 2.5px var(--rimSoft); overflow: hidden; }
+	.orow .ib.on { box-shadow: 0 0 0 1px var(--control), 0 0 0 2.5px var(--accent); }
+	.orow .ib img { width: 36px; height: 36px; display: block; clip-path: inset(8%); transform: scale(1.18); }
+	.orow .bx { flex: 1; height: 44px; display: flex; align-items: center; padding: 0 10px; border-radius: 6px; background: var(--surface); border: 1.5px solid var(--edge); font-size: 12px; }
+	.orow .bx.sel { background: color-mix(in srgb, var(--surface), #4FC3F7 16%); border-color: var(--accent); }
+	.orow .bx.hv { background: color-mix(in srgb, var(--surface), #FFD161 14%); border-color: var(--rimStrong); }
+	.fsc { position: absolute; width: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+	.fsc .glyph { width: 8px; height: 8px; color: var(--textMuted); }
+	.fsc .rail { flex: 1; width: 4px; border-radius: 2px; background: var(--line); position: relative; }
+	.fsc .thumb { position: absolute; left: -1px; right: -1px; top: var(--top, 0%); height: var(--h, 30%); border-radius: 3px; background: var(--textMuted); }
+
+	/* espaços do personagem: caixa quadrada de 47 no botão de 59, filete pelo estado */
+	.ts { position: absolute; width: 47px; height: 47px; border-radius: 5px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
+	.ts img { width: 42px; height: 42px; clip-path: inset(8%); transform: scale(1.18); border-radius: 2px; }
+	.ts img.slot { width: 36px; height: 36px; clip-path: none; transform: none; opacity: .5; filter: grayscale(1); }
+	.ts.gold { border-color: var(--gold); } .ts.sel { border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.ts.hid { border-color: var(--textMuted); } .ts.hid img { opacity: .4; }
+	.ts.no { border-color: var(--edge); }
+	.ts.small { width: 30px; height: 30px; } .ts.small img { width: 26px; height: 26px; }
+	.eye { position: absolute; right: -4px; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: #6a3fa0; box-shadow: 0 0 0 1px #000; }
+	.sq { position: absolute; width: 26px; height: 26px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--text); font-size: 14px; }
+
+	/* guarda-roupa */
+	.ttab { position: absolute; height: 22px; border-radius: 6px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; font-size: 12px; color: var(--title); padding: 0 14px; }
+	.ttab.on { border-color: var(--accent); color: #fff; }
+	.flt { position: absolute; height: 22px; padding: 0 10px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: flex; align-items: center; gap: 6px; font-size: 12px; }
+	.flt .glyph { width: 10px; height: 10px; color: var(--gold); }
+	.hd { position: absolute; font-size: 16px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.hl { position: absolute; height: 1px; background: var(--rimSoft); }
+	.dt { position: absolute; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 6px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); font-size: 12px; }
+	.dt.on { border-color: var(--accent); }
+	.dt .rg { width: 41px; height: 41px; border-radius: 50%; display: grid; place-items: center; }
+	.dt .rg::before { content: ""; position: absolute; width: 32px; height: 32px; border-radius: 50%; border: 2.4px solid var(--rimSoft); }
+	.dt.on .rg::before { border-color: var(--accent); }
+	.dt .rg { position: relative; }
+	.dt .rg img { width: 22px; height: 22px; border-radius: 50%; }
+	.mc { position: absolute; width: 92px; height: 200px; border-radius: 5px; background: #000; border: 1.5px solid var(--rimSoft); overflow: hidden; }
+	.mc.app { border-color: var(--accent); }
+	.mc.hv { border-color: var(--rimStrong); }
+	.mc .p { position: absolute; left: 50%; top: 50%; width: 52px; height: 120px; transform: translate(-50%,-50%); border-radius: 40% 40% 14% 14%;
+		background: radial-gradient(circle at 50% 30%, var(--c1), var(--c2)); opacity: .75; }
+	.paging { position: absolute; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+	.pgb { width: 24px; height: 24px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--text); }
+	.pgb .glyph { width: 10px; height: 10px; }
+	.pgb.dis { color: var(--textDisabled); border-color: var(--line); }
+
+	/* provador: lista de aparências ao lado */
+	.dl { position: absolute; width: 272px; white-space: nowrap; display: flex; align-items: center; gap: 8px; font-size: 12px; height: 34px; }
+	.dl .ib { width: 28px; height: 28px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--q4); }
+	.dl .ib img { width: 28px; height: 28px; clip-path: inset(8%); transform: scale(1.18); display: block; }
+	.stage.scroll { display: block; }
+	.stage.scroll .wrap { width: max-content; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Transmogrificação e provador</h1>
+	</div>
+	<div class="meta">
+		<span>Transmogrificação: falando com o transmogrificador · Provador: Ctrl+clique num item</span>
+		<span>Código <code>Blizzard/Transmog.lua</code> · <code>Blizzard/DressUp.lua</code> · peças em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela do transmogrificador do próprio jogo (1618 × 883, três colunas: trajes, personagem e guarda-roupa) e o provador (450 × 545) vestidos no tema. O personagem fica no nosso fundo de modelo, cada espaço numa caixa quadrada cujo filete conta o estado, e o guarda-roupa num cartão com as abas numa fileira de caixas. A janela grande está em 1:1: role o palco na horizontal.</p>
+
+<section class="scene">
+	<h2>Transmogrificação <small>aba “Itens”, espaço Peito escolhido, traje “Paladino de Ventobravo” à vista</small></h2>
+	<div class="stage scroll"><div class="wrap">
+		<div class="ui fw tm">
+			<span class="medal"><img src="img/Media/Tabs/coll_appearances.png" alt=""></span>
+			<span class="mk" style="left:46px;top:46px">1</span>
+			<div class="tb" style="height:21px"><span class="t-title">Transmogrificar</span><span class="fib" style="top:-0.5px"><i class="glyph g-close"></i></span></div>
+
+			<!-- coluna dos trajes (312) -->
+			<div class="orow" style="top:60px"><span class="ib on"><img src="img/game/inv_chest_plate16.png" alt=""></span><span class="bx">Mostrar equipamento atual</span></div>
+			<span class="mk" style="left:12px;top:62px">2</span>
+			<div class="hl" style="left:12px;width:288px;top:116px;background:var(--line)"></div>
+			<div class="orow" style="top:126px"><span class="ib"><img src="img/game/inv_shield_09.png" alt=""></span><span class="bx sel">Paladino de Ventobravo</span></div>
+			<div class="orow" style="top:174px"><span class="ib"><img src="img/game/inv_shirt_white_01.png" alt=""></span><span class="bx hv">Traje de Gala</span></div>
+			<div class="orow" style="top:222px"><span class="ib"><img src="img/game/inv_fishingpole_02.png" alt=""></span><span class="bx">Pescador de Altaforja</span></div>
+			<div class="orow" style="top:270px"><span class="ib"><img src="img/game/inv_misc_cape_06.png" alt=""></span><span class="bx">Exploradora</span></div>
+			<div class="orow" style="top:318px"><span class="ib"><img src="img/game/inv_helmet_03.png" alt=""></span><span class="bx">Cruzado Escarlate</span></div>
+			<div class="fsc" style="left:302px;top:128px;height:600px;--top:0%;--h:100%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			<span class="mk" style="left:60px;top:128px">3</span>
+			<span class="mk" style="left:60px;top:176px">4</span>
+
+			<span class="fb a" style="left:12px;top:762px;width:288px;color:var(--success)"><i class="glyph g-plus" style="width:14px;height:14px"></i>Comprar espaço de traje</span>
+			<span class="mk" style="left:12px;top:764px">5</span>
+			<span class="a" style="left:12px;top:800px;width:288px;height:28px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--control);border:1.5px solid var(--edge);border-radius:6px;font-size:12px">Custo: <span class="money"><span class="g">12<i></i></span><span class="s">40<i></i></span></span></span>
+			<span class="fb primary a" style="left:12px;top:840px;width:288px">Salvar</span>
+			<span class="mk" style="left:12px;top:842px">6</span>
+
+			<div class="vline" style="left:314px;top:21px;bottom:2px"></div>
+			<span class="mk" style="left:314px;top:440px">7</span>
+
+			<!-- personagem (658) -->
+			<div class="model" style="left:318px;top:22px;width:646px;height:853px">
+				<div class="halo"></div><div class="floor"></div>
+				<svg class="fig" width="150" height="380" viewBox="0 0 120 300"><g fill="#cfd8e3"><circle cx="60" cy="30" r="20"/><path d="M28 58q32-12 64 0l10 98-14 4-6-62-4 72 6 120h-22l-2-110-2 110H36l6-120-4-72-6 62-14-4z"/></g></svg>
+				<div class="cap">modelo 3D do jogo</div>
+			</div>
+			<div class="mctl" style="left:578px;top:46px"><span><i class="glyph g-plus"></i></span><span><i class="glyph g-minus"></i></span><span><i class="glyph g-chevron g-left"></i></span><span><i class="glyph g-chevron g-right"></i></span><span><i class="glyph g-ring"></i></span></div>
+			<span class="mk" style="left:568px;top:56px">8</span>
+			<span class="sq" style="left:926px;top:34px">↺</span>
+			<span class="mk" style="left:926px;top:36px">9</span>
+
+			<!-- espaços: esquerda (cabeça .. pulsos), direita (mãos .. pés), embaixo (armas e ilusões) -->
+			<span class="ts gold" style="left:342px;top:96px"><img src="img/game/inv_helmet_03.png" alt=""></span>
+			<span class="ts gold" style="left:342px;top:161px"><img src="img/game/inv_shoulder_10.png" alt=""></span>
+			<span class="ts hid" style="left:342px;top:226px"><img src="img/game/inv_misc_cape_06.png" alt=""><span class="eye"></span></span>
+			<span class="ts sel" style="left:342px;top:291px"><img src="img/game/inv_chest_plate16.png" alt=""></span>
+			<span class="ts" style="left:342px;top:356px"><img class="slot" src="img/Media/Slots/slot_shirt.png" alt=""></span>
+			<span class="ts" style="left:342px;top:421px"><img class="slot" src="img/Media/Slots/slot_tabard.png" alt=""></span>
+			<span class="ts" style="left:342px;top:486px"><img src="img/game/inv_bracer_07.png" alt=""></span>
+			<span class="ts gold" style="left:894px;top:96px"><img src="img/game/inv_gauntlets_10.png" alt=""></span>
+			<span class="ts" style="left:894px;top:161px"><img src="img/game/inv_belt_13.png" alt=""></span>
+			<span class="ts gold" style="left:894px;top:226px"><img src="img/game/inv_pants_04.png" alt=""></span>
+			<span class="ts" style="left:894px;top:291px"><img src="img/game/inv_boots_plate_03.png" alt=""></span>
+			<span class="ts gold" style="left:520px;top:790px"><img src="img/game/inv_sword_50.png" alt=""></span>
+			<span class="ts small no" style="left:574px;top:798px"><img class="slot" src="img/Media/Slots/slot_mainhand.png" alt="" style="width:22px;height:22px;opacity:.35;filter:grayscale(1)"></span>
+			<span class="ts" style="left:628px;top:790px"><img src="img/game/inv_shield_09.png" alt=""></span>
+			<span class="ts no" style="left:700px;top:790px"><img src="img/game/inv_weapon_crossbow_02.png" alt="" style="filter:grayscale(1);opacity:.4"></span>
+			<span class="mk" style="left:342px;top:96px">10</span>
+			<span class="mk" style="left:342px;top:226px">11</span>
+			<span class="mk" style="left:342px;top:291px">12</span>
+			<span class="mk" style="left:342px;top:356px">13</span>
+			<span class="mk" style="left:700px;top:790px">14</span>
+			<span class="mk" style="left:574px;top:798px">15</span>
+
+			<label class="fc a" style="left:342px;top:556px"><span class="box"><i class="glyph g-check"></i></span>Ocultar elmo</label>
+			<label class="fc on a" style="left:342px;top:584px"><span class="box"><i class="glyph g-check"></i></span>Mostrar capa</label>
+			<label class="fc a" style="left:342px;top:612px"><span class="box"><i class="glyph g-check"></i></span>Armas embainhadas</label>
+			<span class="mk" style="left:342px;top:584px">16</span>
+
+			<!-- guarda-roupa (644): abas acima do cartão, 6 px de folga; primeira caixa 12 para dentro -->
+			<span class="ttab on" style="left:984px;top:28px">Itens</span>
+			<span class="ttab" style="left:1050px;top:28px">Conjuntos</span>
+			<span class="ttab" style="left:1146px;top:28px">Conjuntos personalizados</span>
+			<span class="ttab" style="left:1330px;top:28px">Situações</span>
+			<span class="mk" style="left:984px;top:30px">17</span>
+
+			<div class="card" style="left:972px;top:56px;width:638px;height:819px"></div>
+			<span class="mk" style="left:1606px;top:200px">18</span>
+			<span class="hd" style="left:988px;top:70px">Peito</span>
+			<div class="hl" style="left:988px;width:606px;top:96px"></div>
+			<span class="mk" style="left:1040px;top:80px">19</span>
+			<span class="fi a" style="left:988px;top:108px;width:200px;height:22px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="flt" style="left:1196px;top:108px">Filtro <i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:988px;top:110px">20</span>
+
+			<span class="dt on" style="left:1374px;top:100px"><span class="rg"><img src="img/Media/Slots/slot_chest.png" alt=""></span>Livre</span>
+			<span class="dt" style="left:1476px;top:100px"><span class="rg"><img src="img/game/inv_chest_plate16.png" alt=""></span>Equipado</span>
+			<span class="mk" style="left:1374px;top:102px">21</span>
+
+			<div class="mc" style="left:988px;top:160px;--c1:#b9a26a;--c2:#3b2f18"><span class="p"></span></div>
+			<div class="mc app" style="left:1092px;top:160px;--c1:#8aa3c9;--c2:#1c2a40"><span class="p"></span></div>
+			<div class="mc" style="left:1196px;top:160px;--c1:#7a3a2a;--c2:#2a0f0a"><span class="p"></span></div>
+			<div class="mc hv" style="left:1300px;top:160px;--c1:#9c9c9c;--c2:#2b2b2b"><span class="p"></span></div>
+			<div class="mc" style="left:1404px;top:160px;--c1:#6e2fa0;--c2:#1f0b33"><span class="p"></span></div>
+			<div class="mc" style="left:1508px;top:160px;--c1:#c9a227;--c2:#3d2f07"><span class="p"></span></div>
+			<div class="mc" style="left:988px;top:376px;--c1:#5d7a3a;--c2:#1a240d"><span class="p"></span></div>
+			<div class="mc" style="left:1092px;top:376px;--c1:#6b5a8a;--c2:#1d1828"><span class="p"></span></div>
+			<div class="mc" style="left:1196px;top:376px;--c1:#a35a2a;--c2:#30180a"><span class="p"></span></div>
+			<div class="mc" style="left:1300px;top:376px;--c1:#3a6aa3;--c2:#0d1a2b"><span class="p"></span></div>
+			<div class="mc" style="left:1404px;top:376px;--c1:#a33a3a;--c2:#2b0d0d"><span class="p"></span></div>
+			<div class="mc" style="left:1508px;top:376px;--c1:#d0c8b0;--c2:#3a362a"><span class="p"></span></div>
+			<div class="mc" style="left:988px;top:592px;--c1:#8a6a3a;--c2:#2a1d0d"><span class="p"></span></div>
+			<div class="mc" style="left:1092px;top:592px;--c1:#4a8a8a;--c2:#0d2424"><span class="p"></span></div>
+			<div class="mc" style="left:1196px;top:592px;--c1:#7a7a9a;--c2:#20202a"><span class="p"></span></div>
+			<div class="mc" style="left:1300px;top:592px;--c1:#a38a3a;--c2:#2b230d"><span class="p"></span></div>
+			<div class="mc" style="left:1404px;top:592px;--c1:#5a3a2a;--c2:#1a0f0a"><span class="p"></span></div>
+			<div class="mc" style="left:1508px;top:592px;--c1:#3a3a3a;--c2:#0d0d0d"><span class="p"></span></div>
+			<span class="mk" style="left:1092px;top:162px">22</span>
+			<span class="mk" style="left:1300px;top:162px">23</span>
+
+			<div class="paging" style="left:1222px;top:830px"><span class="pgb dis"><i class="glyph g-chevron g-left"></i></span><span>Página 1/6</span><span class="pgb"><i class="glyph g-chevron g-right"></i></span></div>
+			<span class="mk" style="left:1222px;top:832px">24</span>
+		</div>
+	</div></div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão</b> — o retrato do jogo vira o nosso medalhão com o ícone pintado de aparências.<span class="src">MEDAL_ICON · Transmog.lua:123, 886-887</span></div></li>
+		<li><span class="n">2</span><div><b>Mostrar equipamento atual</b> — o botão de magia seguro do jogo só ganha a nossa caixa de ícone (ciano enquanto o equipamento atual está vestido).<span class="src">DressOutfits · Transmog.lua:379</span></div></li>
+		<li><span class="n">3</span><div><b>Traje à vista</b> — caixa de linha com banho e filete ciano; o ícone do traje na nossa caixa.<span class="src">DressOutfitRow · Transmog.lua:333-358</span></div></li>
+		<li><span class="n">4</span><div><b>Mouse em cima</b> — banho e filete dourados (<code>Kit.RowHover</code>).<span class="src">Kit.RowHover</span></div></li>
+		<li><span class="n">5</span><div><b>Comprar espaço</b> — nossa caixa de botão com o nosso + verde (14) e o texto verde do jogo.<span class="src">DressPurchase · PLUS 14</span></div></li>
+		<li><span class="n">6</span><div><b>Salvar e custo</b> — Salvar como o nosso botão principal (dourado); o custo na nossa caixa escura.<span class="src">DressThreeSlice · Transmog.lua:192 · MoneyFrame</span></div></li>
+		<li><span class="n">7</span><div><b>Linha entre trajes e personagem</b> — fina, dourada suave; nosso corpo continua embaixo das três colunas.<span class="src">DressFrame · Transmog.lua:882</span></div></li>
+		<li><span class="n">8</span><div><b>Fundo e controles do modelo</b> — o nosso fundo (degradê, halo ciano, sombra no chão) 8 px dentro das bordas e 1 px abaixo da linha do título; caixas de 22 com os nossos glifos.<span class="src">DressPreview · Kit.ModelBackdrop · EDGE 8</span></div></li>
+		<li><span class="n">9</span><div><b>Desfazer tudo</b> — o botão quadrado do jogo (36) na nossa caixa de 26.<span class="src">SQUARE 26</span></div></li>
+		<li><span class="n">10</span><div><b>Espaço com aparência</b> — caixa quadrada de 47 no botão de 59, filete dourado.<span class="src">SlotColor → "gold" · SLOT_BOX 47</span></div></li>
+		<li><span class="n">11</span><div><b>Espaço oculto</b> — filete cinza; o olho roxo é do jogo.<span class="src">SlotColor → "textMuted"</span></div></li>
+		<li><span class="n">12</span><div><b>Espaço escolhido</b> — filete ciano.<span class="src">SlotColor → "accent" · Transmog.lua:414-423</span></div></li>
+		<li><span class="n">13</span><div><b>Espaço livre e vazio</b> — filete dourado suave e o nosso ícone pintado do espaço (36) no lugar da arte do jogo.<span class="src">SLOT_ICONS · SLOT_ICON 36 · DressSlot (449)</span></div></li>
+		<li><span class="n">14</span><div><b>Não transmogrificável</b> — filete apagado (<code>edge</code>).<span class="src">SlotColor → "edge"</span></div></li>
+		<li><span class="n">15</span><div><b>Ilusão</b> — o espaço pequeno (42) na caixa de 30.<span class="src">SMALL_BOX 30</span></div></li>
+		<li><span class="n">16</span><div><b>Opções do modelo</b> — as três caixas de marcar como as nossas.<span class="src">DressToggle · Transmog.lua:203</span></div></li>
+		<li><span class="n">17</span><div><b>Abas do guarda-roupa</b> — Itens, Conjuntos, Conjuntos personalizados, Situações: caixas de 22 numa fileira 6 px acima do cartão (a fileira é movida uma vez), a primeira 12 px para dentro; a escolhida em ciano.<span class="src">DressTab · PlaceTabs · Transmog.lua:532-561 · TAB_GAP 6 · ROW_MARGIN 12</span></div></li>
+		<li><span class="n">18</span><div><b>Cartão do guarda-roupa</b> — 8 px dentro da borda direita e da base, 8 px à direita do fundo do modelo.<span class="src">Card · CARD_GAP 8</span></div></li>
+		<li><span class="n">19</span><div><b>Título do espaço</b> — na fonte Title com a nossa linha embaixo.<span class="src">DressItems · Transmog.lua:631</span></div></li>
+		<li><span class="n">20</span><div><b>Busca e filtro</b> — busca (22) e filtro nas nossas caixas; as listas de arma, quando aparecem, também.<span class="src">DressSearch · SEARCH_H 22 · Kit.FilterDropdown · Kit.Dropdown</span></div></li>
+		<li><span class="n">21</span><div><b>Livre / Equipado</b> — os dois botões de tipo como as nossas caixas (o escolhido em ciano), com o nosso anel em volta do ícone redondo e o nosso ícone de espaço no “livre”.<span class="src">DressDisplayButton · RING · DISPLAY_ICON 22</span></div></li>
+		<li><span class="n">22</span><div><b>Aparência aplicada</b> — filete ciano no cartão (o modelo fica do jogo).<span class="src">PaintItemCard · Transmog.lua:248</span></div></li>
+		<li><span class="n">23</span><div><b>Mouse em cima</b> — filete dourado forte.<span class="src">DressItemCard (HIGHLIGHT)</span></div></li>
+		<li><span class="n">24</span><div><b>Paginação</b> — setas como nossos botões de 24.<span class="src">DressPaging · PAGE_BUTTON 24</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Provador <small>lista de aparências aberta ao lado</small></h2>
+	<div class="stage">
+		<div class="ui fw du" style="margin-right:310px">
+			<span class="medal"><img class="portrait" src="img/game/inv_misc_head_human_01.png" alt=""></span>
+			<span class="mk" style="left:46px;top:46px">1</span>
+			<div class="tb" style="height:22px"><span class="t-title">Provador</span>
+				<span class="fib" style="right:29px"><i style="width:10px;height:10px;border:1px solid currentColor"></i></span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<span class="mk" style="left:410px;top:11px">2</span>
+
+			<span class="fi fd a" style="left:58px;top:28px;width:246px;height:24px">Conjuntos personalizados<i class="glyph g-chevron"></i></span>
+			<span class="fb a" style="left:310px;top:28px;min-width:0;width:80px">Salvar</span>
+			<span class="a" style="left:410px;top:29px;width:22px;height:22px;border-radius:6px;background:var(--raised);border:1.5px solid var(--rimSoft);display:grid;place-items:center;color:var(--text)"><i class="glyph g-chevron g-left" style="width:10px;height:10px"></i></span>
+			<span class="mk" style="left:58px;top:30px">3</span>
+			<span class="mk" style="left:420px;top:52px">4</span>
+
+			<div class="model" style="left:8px;top:58px;width:431px;height:440px">
+				<div class="halo"></div><div class="floor"></div>
+				<svg class="fig" width="130" height="320" viewBox="0 0 120 300"><g fill="#cfd8e3"><circle cx="60" cy="30" r="20"/><path d="M28 58q32-12 64 0l10 98-14 4-6-62-4 72 6 120h-22l-2-110-2 110H36l6-120-4-72-6 62-14-4z"/></g></svg>
+				<div class="cap">modelo 3D do jogo</div>
+			</div>
+			<div class="mctl" style="left:160px;top:470px"><span><i class="glyph g-plus"></i></span><span><i class="glyph g-minus"></i></span><span><i class="glyph g-chevron g-left"></i></span><span><i class="glyph g-chevron g-right"></i></span><span><i class="glyph g-ring"></i></span></div>
+			<span class="mk" style="left:16px;top:66px">5</span>
+
+			<span class="fb a" style="left:8px;top:510px;width:100px">Link</span>
+			<span class="fb a" style="left:236px;top:510px;width:100px">Redefinir</span>
+			<span class="fb a" style="left:340px;top:510px;width:100px">Fechar</span>
+			<span class="mk" style="left:236px;top:512px">6</span>
+
+			<!-- lista de aparências (CustomSetDetailsPanel) ao lado da janela -->
+			<div class="card" style="left:452px;top:0;width:300px;height:545px"></div>
+			<span class="a t-heading" style="left:466px;top:14px">Aparências</span>
+			<div class="hl" style="left:466px;width:272px;top:36px"></div>
+			<div class="dl" style="left:466px;top:46px"><span class="ib"><img src="img/game/inv_helmet_03.png" alt=""></span>Elmo do Coração de Leão</div>
+			<div class="dl" style="left:466px;top:80px"><span class="ib"><img src="img/game/inv_shoulder_10.png" alt=""></span>Espaldares da Ira</div>
+			<div class="dl" style="left:466px;top:114px"><span class="ib"><img src="img/game/inv_misc_cape_06.png" alt=""></span>Capa do Fogo Negro</div>
+			<div class="dl" style="left:466px;top:148px"><span class="ib"><img src="img/game/inv_chest_plate16.png" alt=""></span>Peitoral da Ira</div>
+			<div class="dl" style="left:466px;top:182px"><span class="ib"><img src="img/game/inv_bracer_07.png" alt=""></span>Braçadeiras da Ira</div>
+			<div class="dl" style="left:466px;top:216px"><span class="ib"><img src="img/game/inv_gauntlets_10.png" alt=""></span>Manoplas da Ira</div>
+			<div class="dl" style="left:466px;top:250px"><span class="ib"><img src="img/game/inv_belt_13.png" alt=""></span>Cinturão da Ira</div>
+			<div class="dl" style="left:466px;top:284px"><span class="ib"><img src="img/game/inv_pants_04.png" alt=""></span>Perneiras da Ira</div>
+			<div class="dl" style="left:466px;top:318px"><span class="ib"><img src="img/game/inv_boots_plate_03.png" alt=""></span>Botas Desafiadoras da Ira</div>
+			<div class="dl" style="left:466px;top:352px"><span class="ib"><img src="img/game/inv_sword_50.png" alt=""></span>Espada do Cáustico</div>
+			<span class="mk" style="left:452px;top:60px">7</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão</b> — aqui o retrato do jogador (do jogo), mascarado no nosso quadrado do canto.<span class="src">Kit.Medallion · DressUp.lua:207</span></div></li>
+		<li><span class="n">2</span><div><b>Expandir / condensar e fechar</b> — nossas caixas de título, com os nossos glifos de 1 px.<span class="src">DressMaxMin · EXPAND / CONDENSE · DressUp.lua:196</span></div></li>
+		<li><span class="n">3</span><div><b>Lista de conjuntos e Salvar</b> — a lista suspensa do jogo na nossa caixa e o botão Salvar na nossa caixa de botão.<span class="src">DressFrame · DressUp.lua:202-226</span></div></li>
+		<li><span class="n">4</span><div><b>Botão da lista de aparências</b> — nossa caixa quadrada de 22 com o chevron apontando para onde a lista vai (direita: abrir; esquerda: fechar).<span class="src">DressListButton · PaintListButton · LIST_BUTTON 22</span></div></li>
+		<li><span class="n">5</span><div><b>Modelo</b> — o fundo de raça do jogo dá lugar ao nosso fundo; controles nas nossas caixas.<span class="src">DressScene · Kit.ModelBackdrop · Kit.ModelControls</span></div></li>
+		<li><span class="n">6</span><div><b>Link, Redefinir, Fechar</b> — os botões do jogo nas nossas caixas.<span class="src">Kit.PanelButton</span></div></li>
+		<li><span class="n">7</span><div><b>Lista de aparências</b> — no nosso cartão ao lado da janela, ícones recortados; as bordas de qualidade e o olho “oculto” são do jogo.<span class="src">DressDetailsPanel · DressSlots · DressUp.lua:132-156</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Os modelos 3D (personagem e cartões de aparência) são do jogo: aqui, silhueta e formas coloridas sobre o nosso fundo.</li>
+		<li>Posições dos espaços, das opções do modelo e da grade de aparências (6 × 3) são aproximadas: o XML do transmogrificador não está no código extraído para estas partes; as larguras das colunas e os tamanhos das peças vêm do código. Os textos das três opções do modelo e dos botões “Livre” / “Equipado” são suposições.</li>
+		<li>Não desenhados: as Situações (cartão, listas, caixa e botões nossos), os conjuntos (cartões com filete apagado quando incompletos), a janela de ícone do traje (corpo nosso, campo de nome, grade de ícones com o escolhido em ciano, Ok como botão principal) e o provador pequeno ao lado da casa de leilões (187 × 389).</li>
+		<li>Animações do jogo (brilho ao salvar um traje, pendente, setas de puxar dos espaços) continuam do jogo.</li>
+		<li>A lista de aparências do provador foi desenhada com 300 px de largura (aproximada).</li>
+	</ul>
+</div>
+</body>
+</html>

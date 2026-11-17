@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Dicas e menus</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* a dica do jogo na nossa caixa (Blizzard/Tooltips.lua): NineSlice do jogo a alfa 0, por baixo o fill
+	   "window" e o filete: edge em qualquer dica, rimSoft em item, cor da qualidade (0.9) de incomum para cima */
+	.gtip { position: relative; background: var(--window); border: 1.5px solid var(--edge); border-radius: 6px; padding: 9px 10px 10px;
+		font-size: 12px; line-height: 1.32; color: #fff; width: max-content; max-width: 320px; flex: none; }
+	.gtip.item { border-color: var(--rimSoft); }
+	.gtip.q2 { border-color: rgba(30, 255, 0, .9); }
+	.gtip.q3 { border-color: rgba(0, 112, 221, .9); }
+	.gtip .h { font-size: 14px; line-height: 1.3; }
+	.gtip .l { display: flex; justify-content: space-between; gap: 24px; }
+	.gtip .gap { height: 12px; }
+	.gtip .gold { color: var(--title); }
+	.gtip .grey { color: #aaa; }
+	.gtip .id { color: rgb(140, 140, 140); } .gtip .idv { color: rgb(204, 204, 204); }
+	.gtip .hdr { color: #808080; font-size: 12px; }
+	.gtip .hp { position: absolute; left: 6px; right: 6px; bottom: -9px; height: 7px; background: #000; border-radius: 2px; overflow: hidden; }
+	.gtip .hp i { display: block; height: 100%; width: var(--v); background: #00e000; }
+	.money i { width: 10px; height: 10px; }
+	.q2t { color: var(--q2); } .q3t { color: var(--q3); }
+
+	/* menu do jogo na nossa caixa (Blizzard/Menus.lua): Skin.Box "card" com fill window, filete rim e sombra 0.6;
+	   as entradas (texto, marcas, realce, setas, títulos, divisores) continuam do jogo */
+	.gmenu { position: relative; background: var(--window); border: 1.5px solid var(--rim); border-radius: 6px; padding: 8px 10px;
+		box-shadow: 0 0 18px 4px rgba(0, 0, 0, .6); font-size: 12px; color: #fff; min-width: 150px; width: max-content; flex: none; }
+	.gmenu .t { color: var(--title); height: 20px; display: flex; align-items: center; }
+	.gmenu .e { height: 20px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+	.gmenu .e .grow { flex: 1; }
+	.gmenu .e.hl { background: rgba(255, 255, 255, .12); margin: 0 -6px; padding: 0 6px; border-radius: 3px; }
+	.gmenu .e.off { color: #808080; }
+	.gmenu .div { height: 1px; background: rgba(255, 255, 255, .15); margin: 5px 0; }
+	.gmenu .arrow { width: 0; height: 0; border-left: 5px solid #ccc; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+	.gmenu .rb { width: 13px; height: 13px; border-radius: 50%; background: #1a1a1a; border: 1px solid #6b6b6b; display: grid; place-items: center; }
+	.gmenu .rb.on::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--title); }
+	.gmenu .ri { width: 14px; height: 14px; }
+
+	.pair { display: flex; gap: 6px; align-items: flex-start; }
+	.dd { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Dicas e menus</h1>
+	</div>
+	<div class="meta">
+		<span>Aparecem com o mouse sobre itens, unidades e feitiços, e com o clique direito; opções em <code>/foui</code> › Dicas e › Visual do jogo</span>
+		<span>Código <code>Blizzard/Tooltips.lua</code> · <code>Hub/Tooltips.lua</code> · <code>Hub/Bags/Tooltip.lua</code> · <code>Hub/Professions/Tooltip.lua</code> · <code>Blizzard/Menus.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">As dicas e os menus continuam sendo os do jogo: a moldura do jogo fica invisível e por baixo do texto entra a caixa do tema (fundo quase preto, cantos de 6 px e filete fino). O filete diz o que é: neutro numa unidade ou feitiço, dourado suave num item comum, a cor da qualidade de incomum para cima. Por cima, o ForeverUI acrescenta linhas: nível do item, melhoria, quantos você tem em cada personagem, receitas, ID, reparo, alvo e esfolamento.</p>
+
+<section class="scene">
+	<h2>Item de equipamento <small>bolsas, ladino nível 34 (Combate); à direita a comparação com o que está equipado</small></h2>
+	<div class="stage">
+		<div class="pair">
+			<div class="gtip q2">
+				<div class="h q2t">Botas de Couro Rachado</div>
+				<div>Vinculado ao equipar</div>
+				<div class="l"><span>Pés</span><span>Couro</span></div>
+				<div>74 de Armadura</div>
+				<div>+7 de Agilidade</div>
+				<div>+6 de Vigor</div>
+				<div>Durabilidade 41 / 45</div>
+				<div>Requer nível 32</div>
+				<div>Preço de venda: <span class="money"><span class="s">18<i></i></span><span class="c">40<i></i></span></span></div>
+				<div class="l"><span class="gold">Nível do item</span><span>37</span></div>
+				<div class="l"><span class="gold">Comparado ao equipado (Combate)</span><span style="color:rgb(64,255,64)">+12%</span></div>
+				<div class="l"><span class="id">ID do item</span><span class="idv">6416</span></div>
+				<div class="l"><span class="gold">Reparo</span><span class="money"><span class="c">38<i></i></span></span></div>
+				<div class="gap"></div>
+				<div class="l"><span style="color:var(--c-rogue)">Bruma</span><span>1 <span class="grey">(Bolsas 1)</span></span></div>
+				<div class="l"><span style="color:var(--c-hunter)">Mordrek</span><span>1 <span class="grey">(Banco 1)</span></span></div>
+				<div class="l"><span class="gold">Total</span><span>2</span></div>
+				<span class="mk" style="left:-6px;top:-6px">1</span>
+				<span class="mk" style="left:-8px;top:164px">2</span>
+				<span class="mk" style="left:-8px;top:196px">3</span>
+				<span class="mk" style="left:-8px;top:258px">4</span>
+			</div>
+			<div class="gtip item">
+				<div class="hdr">Equipado no momento</div>
+				<div class="h">Botas de Couro Firme</div>
+				<div class="l"><span>Pés</span><span>Couro</span></div>
+				<div>52 de Armadura</div>
+				<div>Durabilidade 33 / 40</div>
+				<div>Requer nível 22</div>
+				<div>Preço de venda: <span class="money"><span class="s">6<i></i></span><span class="c">12<i></i></span></span></div>
+				<span class="mk" style="left:-6px;top:-6px">5</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Filete da qualidade</b> — verde (incomum) a 90%; comum e inferior ficam no dourado suave; unidades e feitiços, no filete neutro. Desligável (<i>tooltipQuality</i>).<span class="src">PaintRim · Blizzard/Tooltips.lua:61 · MIN_QUALITY :31</span></div></li>
+		<li><span class="n">2</span><div><b>Nível do item e melhoria</b> — o nível (que a dica clássica não mostra) e quanto o item melhora sobre o equipado no mesmo espaço, pela árvore de talentos usada na conta.<span class="src">AddItemLevel :36 · AddUpgrade · Hub/Tooltips.lua:56</span></div></li>
+		<li><span class="n">3</span><div><b>ID e reparo</b> — ID em cinza; o custo de reparar este item, se estiver danificado (também longe do vendedor).<span class="src">AddID :21 · Hub/Durability.lua:113</span></div></li>
+		<li><span class="n">4</span><div><b>Em cada personagem</b> — quantos há nas bolsas, no banco e equipados, com o nome na cor da classe; o total quando há mais de um.<span class="src">AddCounts · Hub/Bags/Tooltip.lua:52</span></div></li>
+		<li><span class="n">5</span><div><b>Comparação</b> — a dica do item equipado que o jogo abre ao lado ganha a mesma caixa (aqui comum: dourado suave). As linhas extras só vão nas dicas principais.<span class="src">NAMES (ShoppingTooltip1/2) · Tooltips.lua:36 · IsMainTooltip · Hub/Tooltips.lua:17</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Material de profissão <small>pilha de 20 nas bolsas, com a lista de compras ativa</small></h2>
+	<div class="stage">
+		<div class="gtip item">
+			<div class="h">Tecido de Lã</div>
+			<div>Preço de venda: <span class="money"><span class="s">1<i></i></span><span class="c">60<i></i></span></span>&nbsp; <span class="grey">(<span class="money"><span class="c">8<i></i></span></span> x 20)</span></div>
+			<div class="gap"></div>
+			<div class="l"><span class="gold">Lista de compras</span><span><span style="color:rgb(255,80,64)">12</span>/20</span></div>
+			<div class="gold">Usado em 3 receitas (Alfaiataria)</div>
+			<div class="l"><span style="color:rgb(255,128,64)">&nbsp;&nbsp;&nbsp;Camisa de Lã Cinza</span><span style="color:#ccc">x2</span></div>
+			<div class="l"><span style="color:rgb(255,255,0)">&nbsp;&nbsp;&nbsp;Bolsa de Lã</span><span style="color:#ccc">x3</span></div>
+			<div class="l"><span style="color:rgb(64,191,64)">&nbsp;&nbsp;&nbsp;Capa de Lã Reforçada <span style="color:#888">(Liriel)</span></span><span style="color:#ccc">x3</span></div>
+			<div class="gap"></div>
+			<div class="l"><span style="color:var(--c-rogue)">Bruma</span><span>20 <span class="grey">(Bolsas 20)</span></span></div>
+			<div class="l"><span style="color:var(--c-priest)">Liriel</span><span>34 <span class="grey">(Bolsas 14, Banco 20)</span></span></div>
+			<div class="l"><span class="gold">Total</span><span>54</span></div>
+			<div class="l"><span class="id">ID do item</span><span class="idv">2592</span></div>
+			<span class="mk" style="left:-8px;top:30px">6</span>
+			<span class="mk" style="left:-8px;top:66px">7</span>
+			<span class="mk" style="left:-8px;top:100px">8</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">6</span><div><b>Preço da pilha</b> — escrito como texto (a moldura de dinheiro do jogo espalharia contaminação a partir das nossas bolsas): o total da pilha e, em cinza, o preço de uma unidade × quantidade.<span class="src">SellPriceLine · Hub/Bags/Tooltip.lua:101</span></div></li>
+		<li><span class="n">7</span><div><b>Lista de compras</b> — quantos você tem do que a lista pede (vermelho enquanto falta, verde completo).<span class="src">AddMaterial · Hub/Professions/Tooltip.lua:38-42</span></div></li>
+		<li><span class="n">8</span><div><b>Receitas que usam</b> — as receitas conhecidas (de todos os personagens do reino; de outro, o nome em cinza) na cor da dificuldade vista por último, com a quantidade; até 5, e “+N outras”.<span class="src">Professions/Tooltip.lua:45-69 · MAX_RECIPES :22</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Unidades e feitiço <small>um jogador mirando você, uma fera para esfolar e um feitiço da barra</small></h2>
+	<div class="stage">
+		<div class="gtip">
+			<div class="h" style="color:var(--c-shaman)">Thrallgar</div>
+			<div style="color:rgb(64,255,64)">&lt;Lâmina Sombria&gt;</div>
+			<div>Nível 38 Orc Xamã (Jogador)</div>
+			<div>Horda</div>
+			<div class="gold">Alvo: <span style="color:rgb(255,64,64)">&gt;&gt; VOCÊ &lt;&lt;</span></div>
+			<span class="hp" style="--v:82%"><i></i></span>
+			<span class="mk" style="left:-6px;top:-6px">9</span>
+			<span class="mk" style="left:-8px;top:74px">10</span>
+		</div>
+		<div class="gtip">
+			<div class="h" style="color:var(--hostile)">Lobo Malhado</div>
+			<div>Nível 24 Fera</div>
+			<div class="gold">Alvo: <span style="color:var(--c-rogue)">Bruma</span></div>
+			<div style="color:rgb(255,128,64)">Esfolamento 120 (você: 135)</div>
+			<span class="hp" style="--v:46%"><i></i></span>
+			<span class="mk" style="left:-8px;top:58px">11</span>
+		</div>
+		<div class="gtip" style="max-width:300px">
+			<div class="l"><span class="h">Bola de Fogo</span><span class="grey">Grau 7</span></div>
+			<div class="l"><span>220 de mana</span><span>35 m de alcance</span></div>
+			<div>Lançamento em 3,5 s</div>
+			<div class="gold" style="white-space:normal">Arremessa uma bola de fogo que causa 392 a 498 de dano de Fogo e mais 40 de dano de Fogo ao longo de 8 s.</div>
+			<div class="l"><span class="id">ID do feitiço</span><span class="idv">8401</span></div>
+			<span class="mk" style="left:-8px;top:100px">12</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">9</span><div><b>Nome na cor da classe</b> — só para jogadores, na primeira linha (<i>tooltipClass</i>); filete neutro.<span class="src">PaintName · Blizzard/Tooltips.lua:135</span></div></li>
+		<li><span class="n">10</span><div><b>Alvo da unidade</b> — “Alvo: nome” (na cor da classe se for jogador) ou “&gt;&gt; VOCÊ &lt;&lt;” em vermelho.<span class="src">AddTargetLine · Hub/Tooltips.lua:88</span></div></li>
+		<li><span class="n">11</span><div><b>Esfolamento</b> — feras que dá para atacar (ou mortas e marcadas como esfoláveis): a perícia necessária e a sua, na cor de coleta (vermelho não dá; laranja, amarelo, verde: chance de ponto; cinza: sem ponto).<span class="src">AddSkinning · Hub/Professions/Tooltip.lua:101</span></div></li>
+		<li><span class="n">12</span><div><b>ID do feitiço</b> — também em auras.<span class="src">OnSpell · Hub/Tooltips.lua:84</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Menus do jogo <small>clique direito num jogador e um menu suspenso das opções aberto</small></h2>
+	<div class="stage">
+		<div class="gmenu">
+			<div class="t">Thrallgar</div>
+			<div class="e">Sussurrar</div>
+			<div class="e hl">Convidar</div>
+			<div class="e">Inspecionar</div>
+			<div class="e">Comerciar</div>
+			<div class="e">Seguir</div>
+			<div class="e">Desafiar para um duelo</div>
+			<div class="div"></div>
+			<div class="e"><span class="grow">Ícone de alvo</span><span class="arrow"></span></div>
+			<div class="e"><span class="grow">Denunciar jogador</span><span class="arrow"></span></div>
+			<div class="div"></div>
+			<div class="e">Cancelar</div>
+			<span class="mk" style="left:-6px;top:-6px">13</span>
+		</div>
+		<div class="dd ui">
+			<span class="t-body" style="height:24px;display:flex;align-items:center">Onde as dicas aparecem</span>
+			<span class="fi fd" style="width:200px">Fixas (como o jogo)<i class="glyph g-chevron"></i></span>
+			<div class="gmenu" style="min-width:200px">
+				<div class="e"><span class="rb on"></span>Fixas (como o jogo)</div>
+				<div class="e hl"><span class="rb"></span>Junto ao mouse</div>
+				<span class="mk" style="left:-6px;top:-6px">14</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">13</span><div><b>Menu de contexto</b> — o fundo do estilo do jogo vai a alfa 0 e por baixo das entradas fica a nossa caixa: fundo da janela, filete dourado e sombra suave. Entradas, realce, setas de submenu, títulos e divisores são do jogo.<span class="src">CreateBox · Blizzard/Menus.lua:76 · HideArt :56</span></div></li>
+		<li><span class="n">14</span><div><b>Menu suspenso</b> — o do <code>UI.Dropdown</code> é o menu do jogo (teclado e controle funcionam), com a mesma caixa; vale para todo menu novo (submenus inclusive).<span class="src">HookStyles · Menus.lua:127 · AfterOpen :107</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Os textos e linhas do próprio jogo (atributos, “Vinculado ao equipar”, linhas de unidade, a descrição do feitiço) estão aproximados do cliente em português; as linhas do ForeverUI saem do Locale. A ordem das nossas linhas segue a ordem em que cada parte se registra.</li>
+		<li>Os resultados de desencantar (<code>Hub/Disenchant.lua</code>) também entram na dica de equipamentos e não estão desenhados aqui.</li>
+		<li>A barra de vida das dicas de unidade é a do jogo (posição aproximada); a dica se refaz a cada 0,2 s enquanto o mouse está em cima.</li>
+		<li>Onde a dica aparece depende da opção “Onde as dicas aparecem” (fixa no canto ou junto ao mouse); as dicas presas a um botão ficam ao lado dele.</li>
+		<li>Menus antigos do jogo (UIDropDownMenu) não ganham a caixa.</li>
+	</ul>
+</div>
+</body>
+</html>

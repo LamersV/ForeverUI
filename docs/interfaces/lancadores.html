@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Botões do minimapa e HUD</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Launcher/Launcher.lua: botão 31 x 31, fundo 20 em (7,-5), ícone 20 em (6,-5), aro 53 x 53 em TOPLEFT,
+	   contador em BOTTOMRIGHT (-3, 4); ângulos 180 (opções), 205 (erros), 225 (procurar grupo);
+	   distância = raio do minimapa + 5 */
+	.mm-wrap { position: relative; width: 300px; height: 260px; flex: none; }
+	.mm { position: absolute; left: 110px; top: 40px; width: 140px; height: 140px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #3b3226, 0 0 0 5px #15120d, 0 4px 14px rgba(0,0,0,.8); }
+	.mm img { position: absolute; left: -330px; top: -210px; width: 900px; height: 900px; filter: saturate(.9) brightness(.85); }
+	.mm .me { position: absolute; left: 64px; top: 62px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 14px solid #ffd100; filter: drop-shadow(0 0 2px #000); }
+	.lb { position: absolute; width: 31px; height: 31px; margin: -15.5px 0 0 -15.5px; }
+	.lb .bg { position: absolute; left: 7px; top: 5px; width: 20px; height: 20px; }
+	.lb .ic { position: absolute; left: 6px; top: 5px; width: 20px; height: 20px; }
+	.lb .ring { position: absolute; left: 0; top: 0; width: 53px; height: 53px; }
+	.lb .hl { position: absolute; inset: 0; width: 31px; height: 31px; mix-blend-mode: screen; }
+	.lb .cnt { position: absolute; right: 3px; bottom: 4px; font: bold 11px var(--font-num); text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; line-height: 1; }
+	.lb.held .ic { filter: brightness(.7); }
+	.tipcol { display: flex; flex-direction: column; gap: 10px; position: relative; }
+	.ftip .h { color: #b3b3b3; white-space: pre-line; }
+	.fv { color: var(--accent); }
+	.fmenu .mi .acc { color: var(--accent); margin-left: 6px; }
+	.fmenu .mh .fv + span { color: var(--title); }
+
+	/* Layout/EditMode.lua: caixa card com MOVER_STYLE (repouso accentSoft/edgeHover, mouse accentSoft/accent,
+	   arrastando goldSoft/gold), rótulo SmallText, no mínimo 64 x 20; encaixe em grade de 8 px */
+	.scr { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; border-radius: 6px;
+		background: radial-gradient(900px 500px at 50% 45%, #4b5a3a 0%, #2c3524 55%, #161b12 100%); }
+	.scr .grid { position: absolute; inset: 0;
+		background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px);
+		background-size: 40px 40px; background-position: 0 0; }
+	.scr .mid-v { position: absolute; left: 640px; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.22); }
+	.scr .mid-h { position: absolute; top: 360px; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.22); }
+	.mv { position: absolute; display: grid; place-items: center; border-radius: var(--radius); font-size: 11px; color: var(--text); text-shadow: 1px -1px 0 #000;
+		background: var(--accentSoft); border: 1.5px solid var(--edgeHover); }
+	.mv.hov { border-color: var(--accent); }
+	.mv.drag { background: var(--goldSoft); border-color: var(--gold); }
+	.mv .ghost { position: absolute; inset: 0; border: 1px dashed rgba(255,209,97,.5); border-radius: var(--radius); }
+	.bz { position: absolute; border: 2px solid #3d8fdb; background: rgba(61, 143, 219, .22); display: grid; place-items: center; color: #fff; font: 12px var(--font); }
+	.em-panel { position: absolute; left: 24px; top: 24px; width: 300px; height: 170px; background: rgba(12,12,14,.92); border: 1px solid #6b5a37; border-radius: 4px; padding: 10px 12px; font-size: 12px; color: var(--text); }
+	.em-panel b { display: block; color: var(--title); font-weight: normal; font-size: 14px; margin-bottom: 8px; text-align: center; }
+	.scr .ftip { position: absolute; }
+	.snap { position: absolute; border: 1px dotted rgba(255, 209, 97, .7); }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Núcleo</div>
+		<h1>Botões do minimapa e Modo de Edição do HUD</h1>
+	</div>
+	<div class="meta">
+		<span>Botões sempre no minimapa (escondem em Opções &gt; Geral); caixas do HUD com Esc &gt; Modo de Edição ou <code>/foui hud</code></span>
+		<span>Código <code>Launcher/Launcher.lua</code> · <code>Layout/EditMode.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Três botões no minimapa, um por trabalho: opções (com o menu de todas as janelas no clique direito), procurar grupo (sussurros não lidos em dourado) e erros (os erros da sessão em vermelho). São botões no molde clássico do minimapa (aro do jogo, ícone pintado do addon) e se arrastam em volta do minimapa redondo. No Modo de Edição do jogo, as peças do HUD do ForeverUI ganham caixas para arrastar.</p>
+
+<section class="scene">
+	<h2>Os três botões e o menu <small>minimapa redondo do jogo; mouse sobre o botão de opções, clique direito aberto</small></h2>
+	<div class="stage">
+		<div class="ui mm-wrap">
+			<div class="mm"><img src="img/game/taximap0.png" alt=""><span class="me"></span></div>
+			<!-- centro (180,110); distância 75 -->
+			<span class="lb" style="left:105px;top:110px"><img class="bg" src="img/game/ui-minimap-background.png" alt=""><img class="ic" src="img/Hub/Media/icon.png" alt=""><img class="ring" src="img/game/minimap-trackingborder.png" alt=""><img class="hl" src="img/game/ui-minimap-zoombutton-highlight.png" alt=""></span>
+			<span class="lb" style="left:112px;top:142px"><img class="bg" src="img/game/ui-minimap-background.png" alt=""><img class="ic" src="img/Hub/Media/bug.png" alt=""><img class="ring" src="img/game/minimap-trackingborder.png" alt=""><span class="cnt" style="color:var(--danger)">3</span></span>
+			<span class="lb" style="left:127px;top:163px"><img class="bg" src="img/game/ui-minimap-background.png" alt=""><img class="ic" src="img/Groups/Media/icon.png" alt=""><img class="ring" src="img/game/minimap-trackingborder.png" alt=""><span class="cnt" style="color:var(--gold)">2</span></span>
+			<span class="mk" style="left:84px;top:96px">1</span>
+			<span class="mk" style="left:90px;top:150px">2</span>
+			<span class="mk" style="left:114px;top:186px">3</span>
+			<span class="mk" style="left:200px;top:210px">4</span>
+		</div>
+
+		<div class="tipcol">
+			<div class="ftip" style="width:270px">
+				<div class="tt"><span class="fv">Forever</span>UI</div>
+				<div class="t-muted">0.1.0</div>
+				<div>&nbsp;</div>
+				<div class="h">Clique: opções
+Clique direito: menu com todas as janelas
+Arrastar: mover</div>
+			</div>
+			<span class="cap">Dica do botão de opções (à esquerda do botão)</span>
+			<span class="mk" style="left:250px;top:14px">5</span>
+		</div>
+
+		<div class="tipcol has-mk">
+			<div class="fmenu" style="width:220px">
+				<div class="mh"><span class="fv">Forever</span><span>UI</span></div>
+				<div class="mi">Opções</div>
+				<div class="mi is-hover">Procurar grupo <span class="acc">(2)</span></div>
+				<div class="mi">Erros <span class="acc">(3)</span></div>
+				<div class="sep"></div>
+				<div class="mi">Brilho dos objetos</div>
+				<div class="mi">Lista de reabastecer</div>
+				<div class="sep"></div>
+				<div class="mi">Esconder este botão</div>
+			</div>
+			<span class="cap">Clique direito no botão de opções (o menu do jogo, com a nossa caixa)</span>
+			<span class="mk" style="left:200px;top:12px">6</span>
+			<span class="mk" style="left:180px;top:52px">7</span>
+			<span class="mk" style="left:200px;top:170px">8</span>
+		</div>
+
+		<div class="tipcol">
+			<div class="ftip" style="width:270px">
+				<div class="tt">Procurar grupo</div>
+				<div class="t-gold">2 sussurro(s) novo(s) no registro</div>
+				<div>&nbsp;</div>
+				<div class="h">Clique: abre ou fecha
+Clique direito: opções
+Arrastar: mover</div>
+			</div>
+			<div class="ftip" style="width:270px">
+				<div class="tt">Erros</div>
+				<div class="t-bad">3 erros nesta sessão</div>
+				<div>&nbsp;</div>
+				<div class="h">Clique: janela de erros
+Clique direito: opções
+Arrastar: mover</div>
+			</div>
+			<span class="cap">Dicas dos outros dois botões (o de erros desligado diz “O registro de erros está desligado (Opções &gt; Janelas).”)</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Opções</b> (<code>ForeverUIMinimapButton</code>, 180°) — clique abre as opções; clique direito, o menu; o realce do jogo com o mouse em cima; o ícone escurece enquanto pressionado.<span class="src">specs.options · Create · Launcher.lua:183-232, 348</span></div></li>
+		<li><span class="n">2</span><div><b>Erros</b> (<code>ForeverHubMinimapButton</code>, 205°) — abre a janela de erros (ou a página Janelas, se o registro estiver desligado); o número de erros da sessão em vermelho.<span class="src">specs.errors · Launcher.lua:360</span></div></li>
+		<li><span class="n">3</span><div><b>Procurar grupo</b> (<code>ForeverGroupsMinimapButton</code>, 225°) — abre o procurar grupo; sussurros não lidos em dourado (até “99+”).<span class="src">specs.groups · ShowCount · Launcher.lua:170-179, 354</span></div></li>
+		<li><span class="n">4</span><div><b>Arrastar</b> — gira em volta do minimapa (raio + 5 px) e guarda o ângulo; num minimapa quadrado vai para o canto, e o minimapa quadrado da parte Mapa adota os botões nos cantos dele.<span class="src">Position / OnDragUpdate · Launcher.lua:148-168</span></div></li>
+		<li><span class="n">5</span><div><b>Dica</b> — o nome em dourado (“ForeverUI” com “Forever” em ciano), a situação (versão, sussurros, erros), linha em branco e as instruções em cinza.<span class="src">Tooltip · Launcher.lua:107-143</span></div></li>
+		<li><span class="n">6</span><div><b>Menu</b> — título “ForeverUI”, Opções, Procurar grupo e Erros com a contagem em ciano.<span class="src">Menu · WithCount · Launcher.lua:73-104</span></div></li>
+		<li><span class="n">7</span><div><b>Entradas que dependem da parte</b> — Erros só com o registro ligado; Brilho dos objetos com o brilho ligado; Lista de reabastecer quando existe.<span class="src">Launcher.lua:87-97</span></div></li>
+		<li><span class="n">8</span><div><b>Esconder este botão</b> — só no menu aberto pelo botão de opções; avisa no chat como trazer de volta (<code>/foui minimap</code>).<span class="src">LAUNCHER_HIDDEN · Launcher.lua:97-102</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Modo de Edição do HUD <small>Modo de Edição do jogo aberto com a grade; uma caixa sob o mouse e outra sendo arrastada</small></h2>
+	<div class="stage">
+		<div class="ui scr">
+			<div class="grid"></div><div class="mid-v"></div><div class="mid-h"></div>
+			<div class="em-panel"><b>Modo de Edição</b>Layout: Moderno<br><br><span class="t-muted">Mostrar grade</span> ☑ &nbsp; <span class="t-muted">Espaçamento: 40</span><br><br><span class="t-muted">(janela do jogo)</span></div>
+			<div class="bz" style="left:440px;top:640px;width:400px;height:44px">Barra de Ação Principal</div>
+
+			<div class="mv" style="left:240px;top:440px;width:232px;height:64px">Personagem</div>
+			<div class="mv" style="left:240px;top:512px;width:152px;height:40px">Ajudante</div>
+			<div class="mv hov" style="left:808px;top:440px;width:232px;height:64px">Alvo</div>
+			<div class="mv" style="left:1048px;top:456px;width:152px;height:40px">Alvo do alvo</div>
+			<div class="mv" style="left:440px;top:690px;width:400px;height:20px">Experiência</div>
+			<div class="snap" style="left:1104px;top:24px;width:152px;height:20px"></div>
+			<div class="mv drag" style="left:1098px;top:30px;width:152px;height:20px">Desempenho</div>
+			<div class="mv" style="left:560px;top:96px;width:160px;height:40px">Lembretes</div>
+
+			<div class="ftip" style="left:770px;top:362px;width:300px">
+				<div class="tt">Alvo</div>
+				<div>Arrastar: mover (encaixa numa grade de 8 px)<br>Clique direito: volta ao lugar padrão</div>
+			</div>
+
+			<span class="mk" style="left:240px;top:440px">9</span>
+			<span class="mk" style="left:1040px;top:440px">10</span>
+			<span class="mk" style="left:1098px;top:30px">11</span>
+			<span class="mk" style="left:440px;top:700px">12</span>
+			<span class="mk" style="left:440px;top:640px">13</span>
+			<span class="mk" style="left:24px;top:200px">14</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">9</span><div><b>Caixa em repouso</b> — ciano translúcido (o quadro aparece por baixo) com filete neutro claro e o nome no meio; do tamanho do quadro, no mínimo 64 × 20 e a largura do rótulo.<span class="src">MOVER_STYLE.normal · Fit · EditMode.lua:44-48, 87-94</span></div></li>
+		<li><span class="n">10</span><div><b>Sob o mouse</b> — filete ciano e a dica com as instruções acima da caixa.<span class="src">MOVER_STYLE.hover · HUD_MOVER_TIP · EditMode.lua:186-190</span></div></li>
+		<li><span class="n">11</span><div><b>Arrastando</b> — caixa dourada; ao soltar, o quadro vai para o lugar arrastado encaixado na grade de 8 px (pontilhado) e salva pelo caminho do próprio quadro.<span class="src">MOVER_STYLE.pressed · Drop / Snap · EditMode.lua:79-121</span></div></li>
+		<li><span class="n">12</span><div><b>Peças registradas</b> — quadros de unidade (Personagem, Ajudante, Alvo, Alvo do alvo, Foco…), a linha de XP, a linha de desempenho e os lembretes. Clique direito volta cada uma ao padrão.<span class="src">F.HUD:Register · Hub/Experience.lua, Hub/Performance.lua, Hub/Reminders.lua, UnitFrames/Core.lua</span></div></li>
+		<li><span class="n">13</span><div><b>Peças do jogo</b> — as caixas azuis e a janela do Modo de Edição são do próprio jogo; o ForeverUI só escuta a entrada e a saída (nada é escrito nelas).<span class="src">EventRegistry “EditMode.Enter/Exit” · EditMode.lua:10-14</span></div></li>
+		<li><span class="n">14</span><div><b>Grade</b> — a grade visível é a do jogo (opção dele); a de 8 px do ForeverUI é invisível e só aparece no encaixe ao soltar.<span class="src">GRID = 8 · EditMode.lua:38</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O minimapa é desenhado pelo jogo; aqui, um recorte da arte do mapa de voo num círculo. O aro e o realce dos botões são texturas do jogo (<code>MiniMap-TrackingBorder</code>, <code>UI-Minimap-ZoomButton-Highlight</code>) mostradas sem a mistura aditiva do jogo.</li>
+		<li>No minimapa quadrado da parte Mapa os botões ficam nos cantos (opções em cima à direita com erros abaixo, procurar grupo embaixo à esquerda) e não se arrastam.</li>
+		<li>A entrada no menu de addons do jogo (compartimento): clique abre as opções, clique direito o menu.</li>
+		<li>As caixas do HUD somem ao entrar em combate (um arraste em curso volta ao começo) e voltam depois, se o Modo de Edição ainda estiver aberto; <code>/foui hud</code> mostra as mesmas caixas sem o Modo de Edição. Posições e tamanhos do HUD aqui são ilustrativos.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Mover janelas</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* a "tela" do jogo: fundo do mundo escurecido, janelas da Blizzard em esquema */
+	.world { width: 100%; height: 560px; aspect-ratio: auto; background: radial-gradient(900px 500px at 60% 40%, #3a4636 0%, #1f271f 50%, #0d110d 100%); position: relative; }
+	.ghost { position: absolute; border: 2px dashed rgba(255, 209, 97, .55); border-radius: 6px; background: rgba(255, 209, 97, .05); }
+	.ghost .cap { position: absolute; left: 8px; top: 8px; color: var(--gold); opacity: .85; }
+	/* janela da Blizzard em esquema (não é do ForeverUI): moldura escura, faixa de título, pergaminho */
+	.bliz { position: absolute; width: 338px; height: 424px; border: 3px solid #5b4a30; border-radius: 4px; background: #1a1712; box-shadow: 0 6px 24px rgba(0,0,0,.7); font-family: var(--font); }
+	.bliz .bt { height: 26px; display: flex; align-items: center; justify-content: center; color: var(--title); font-size: 13px; background: linear-gradient(#3a3022, #241e15); border-bottom: 2px solid #5b4a30; position: relative; }
+	.bliz .bt .x { position: absolute; right: 4px; top: 3px; width: 18px; height: 18px; border-radius: 3px; background: #7a1f16; color: #f3d2b0; display: grid; place-items: center; font: 12px var(--shell-ui); }
+	.bliz .pg { position: absolute; left: 10px; right: 10px; top: 36px; bottom: 44px; background: linear-gradient(#e9dcbb, #d2c19a); border-radius: 2px; padding: 12px 14px; color: #3b2a14; font-size: 12px; line-height: 1.45; }
+	.bliz .pg h4 { margin: 0 0 6px; font: 15px var(--font); color: #2a1c0a; }
+	.bliz .btns { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; justify-content: space-between; }
+	.bliz .btns span { width: 110px; height: 22px; border-radius: 3px; background: linear-gradient(#8c1c12, #5a0f08); border: 1px solid #2a0a05; color: #ffd100; display: grid; place-items: center; font-size: 12px; }
+	.cursor { position: absolute; width: 22px; height: 26px; }
+	.move-arrow { position: absolute; height: 0; border-top: 2px dashed rgba(255, 255, 255, .55); transform-origin: left center; }
+	.move-arrow::after { content: ""; position: absolute; right: -2px; top: -7px; border: 6px solid transparent; border-left: 10px solid rgba(255, 255, 255, .7); }
+	.badge { position: absolute; font: 12px var(--shell-ui); color: var(--shell-text); background: rgba(10, 12, 14, .85); border: 1px solid var(--shell-line); border-radius: 6px; padding: 6px 10px; line-height: 1.4; }
+	.badge kbd { font: 11px Consolas, monospace; background: #222731; border: 1px solid #3a4150; border-radius: 3px; padding: 0 4px; color: #fff; }
+	/* trecho da página de opções */
+	.optpart { width: 690px; }
+	.optpart .rows { display: flex; flex-direction: column; gap: 10px; }
+	.optpart .choice { display: flex; align-items: center; gap: 12px; min-height: 24px; }
+	.optpart .choice .t-body { flex: 1; }
+	/* lista de janelas (casca da página) */
+	.frames { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+	.frames th { text-align: left; font: 600 11px var(--shell-ui); color: var(--shell-muted); text-transform: uppercase; letter-spacing: .05em; padding: 6px 10px; border-bottom: 1px solid var(--shell-line); }
+	.frames td { padding: 5px 10px; border-bottom: 1px solid var(--shell-line); vertical-align: top; color: var(--shell-text); }
+	.frames td code { font: 11.5px Consolas, monospace; color: var(--shell-text); }
+	.frames td.h code { color: var(--shell-muted); }
+	.frames-wrap { background: var(--shell-panel); border: 1px solid var(--shell-line); border-radius: 10px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Bolsas e janelas próprias</div>
+		<h1>Mover janelas</h1>
+	</div>
+	<div class="meta">
+		<span>Sem janela própria: vale em qualquer janela da lista abaixo. Opções em Janelas e erros; <code>/foui reset</code> devolve tudo</span>
+		<span>Código <code>Hub/Mover/Mover.lua</code> · lista em <code>Hub/Mover/FrameList.lua</code> · opções em <code>Hub/Options.lua:250</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">O ForeverUI deixa arrastar e mudar a escala das janelas da Blizzard (personagem, missões, correio, mercador, leilão...). Nada novo aparece na tela: a própria janela segue o mouse, e a posição volta sozinha cada vez que o jogo tenta reposicioná-la. A janela desenhada abaixo é um esquema da janela de missão do jogo, não uma peça do ForeverUI.</p>
+
+<section class="scene">
+	<h2>Arrastando a janela de missão <small>modificador “Nenhuma”, escala 1,0</small></h2>
+	<div class="stage screen world">
+		<div class="ghost" style="left:40px;top:60px;width:338px;height:424px"><span class="cap">lugar original do jogo</span></div>
+		<span class="mk" style="left:40px;top:60px">2</span>
+
+		<div class="move-arrow" style="left:300px;top:250px;width:200px"></div>
+
+		<div class="bliz" style="left:520px;top:96px">
+			<div class="bt">Ajuda aos fazendeiros<span class="x">✕</span></div>
+			<div class="pg">
+				<h4>Ajuda aos fazendeiros</h4>
+				Os gnolls do Bosque de Elwynn andam atacando as fazendas ao sul. Mate 10 Gnolls Ladrões e volte aqui, que o Fazendeiro Saldean vai ficar muito grato.
+				<h4 style="margin-top:12px">Recompensas</h4>
+				Você receberá: 45 <span style="color:#7a5a12">prata</span>
+			</div>
+			<div class="btns"><span>Aceitar</span><span>Recusar</span></div>
+		</div>
+		<svg class="cursor" style="left:662px;top:104px" viewBox="0 0 22 26" aria-hidden="true"><path d="M2 2 L2 21 L7 16 L11 24 L14 22.5 L10 15 L17 15 Z" fill="#f3e3b5" stroke="#3a2a10" stroke-width="1.6" stroke-linejoin="round"/></svg>
+		<span class="mk" style="left:690px;top:96px">1</span>
+		<span class="mk" style="left:520px;top:96px">3</span>
+
+		<div class="badge" style="left:900px;top:110px;max-width:300px">
+			<b>Arrastar</b>: mover (com a tecla escolhida nas opções)<br>
+			<kbd>Ctrl</kbd> + roda: escala de 0,5 a 2,0 (passos de 0,05), presa no canto de cima à esquerda<br>
+			<kbd>Shift</kbd> + clique direito: volta ao lugar original e à escala 1
+		</div>
+		<span class="mk" style="left:900px;top:110px">4</span>
+		<div class="badge" style="left:900px;top:260px;max-width:300px;color:var(--shell-muted)">Em combate, janelas protegidas não se mexem: a posição guardada é aplicada quando o combate acaba.</div>
+		<span class="mk" style="left:900px;top:260px">5</span>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Arrastar</b> — clique esquerdo em qualquer ponto livre da janela (ou nas alças da lista: abas do personagem, cabeçalhos) com a tecla escolhida; a janela fica presa à tela. Soltar guarda o ponto, o deslocamento e a escala.<span class="src">OnMouseDown · Mover.lua:126 · Save :94</span></div></li>
+		<li><span class="n">2</span><div><b>Lugar original</b> — os pontos do jogo são guardados antes do primeiro movimento; Shift+clique direito ou <code>/foui reset</code> voltam a eles.<span class="src">RememberOriginal · Mover.lua:62 · Reset :106 · ResetAll :278</span></div></li>
+		<li><span class="n">3</span><div><b>Posição que não escapa</b> — a cada <code>SetPoint</code> do jogo (gerenciador de painéis, por exemplo) e a cada vez que a janela abre, a posição guardada volta. Sem verificação por quadro.<span class="src">OnSetPoint · Mover.lua:183 · Setup :193-208</span></div></li>
+		<li><span class="n">4</span><div><b>Atalhos</b> — os mesmos da nota da página de opções (“Arraste para mover · Ctrl+Roda para escala · Shift+Clique direito para restaurar”).<span class="src">OnMouseWheel · Mover.lua:149 · MOVER_HINT</span></div></li>
+		<li><span class="n">5</span><div><b>Combate</b> — janela protegida em combate: mover e restaurar esperam o fim do combate.<span class="src">IsLocked · Mover.lua:46 · RunOutOfCombat :76, 235, 281</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>As opções <small>página “Janelas e erros”, seção Mover janelas</small></h2>
+	<div class="stage">
+		<div class="ui fcard optpart">
+			<div class="rows">
+				<div class="fhead">Mover janelas</div>
+				<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Mover as janelas da Blizzard</label>
+				<p class="fnote indent" style="margin:0">Arraste para mover · Ctrl+Roda para escala · Shift+Clique direito para restaurar</p>
+				<div class="choice indent has-mk"><span class="t-body">Lembrar posições</span><span class="fi fd" style="width:200px">Até sair do jogo<i class="glyph g-chevron"></i></span><span class="mk" style="left:-14px;top:12px">6</span></div>
+				<div class="choice indent has-mk"><span class="t-body">Tecla para arrastar</span><span class="fi fd" style="width:200px">Nenhuma<i class="glyph g-chevron"></i></span><span class="mk" style="left:-14px;top:12px">7</span></div>
+				<label class="fc on indent has-mk"><span class="box"><i class="glyph g-check"></i></span>Ctrl + roda do mouse muda a escala<span class="mk" style="left:-14px;top:13px">8</span></label>
+				<span class="indent has-mk"><span class="fb">Restaurar todas as posições</span><span class="mk" style="left:-14px;top:12px">9</span></span>
+			</div>
+		</div>
+		<div class="col">
+			<span class="cap">Mensagem depois de restaurar</span>
+			<div class="ui" style="font-size:13px;color:#fff;text-shadow:1px -1px 0 #000"><span style="color:var(--accent)">ForeverUI</span>: as posições de todas as janelas movidas foram restauradas.</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">6</span><div><b>Lembrar posições</b> — Até fechar (a janela volta ao lugar ao fechar), Até sair do jogo (padrão) ou Sempre (guardado no perfil). Trocar mantém o arranjo atual.<span class="src">Options.lua:254 · SetSaveMode · Mover.lua:292 · OnHide :171</span></div></li>
+		<li><span class="n">7</span><div><b>Tecla para arrastar</b> — Nenhuma, Shift, Ctrl ou Alt.<span class="src">Options.lua:259 · ModifierDown · Mover.lua:50</span></div></li>
+		<li><span class="n">8</span><div><b>Escala com a roda</b> — pede recarregar (a roda é ligada em cada janela ao registrar).<span class="src">Options.lua:260 · Mover.lua:204</span></div></li>
+		<li><span class="n">9</span><div><b>Restaurar todas as posições</b> — o mesmo que <code>/foui reset</code>; em combate, espera acabar.<span class="src">Options.lua:261 · ResetAll · Mover.lua:278</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Janelas que podem ser movidas <small>agrupadas pelo addon da Blizzard que as cria; as que o cliente não tem são puladas</small></h2>
+	<div class="frames-wrap">
+		<table class="frames">
+			<thead><tr><th>Carrega com</th><th>Janela</th><th>Alças extras (também arrastam)</th></tr></thead>
+			<tbody>
+				<tr><td>no login</td><td><code>CharacterFrame</code></td><td class="h"><code>PaperDollFrame</code>, <code>ReputationFrame</code>, <code>TokenFrame</code></td></tr>
+				<tr><td></td><td><code>ContainerFrameCombinedBags</code>, <code>BankFrame</code></td><td class="h"><code>…TitleContainer</code> · ficam com as bolsas do ForeverUI quando elas estão ligadas</td></tr>
+				<tr><td></td><td><code>GameMenuFrame</code></td><td class="h"><code>GameMenuFrame.Header</code></td></tr>
+				<tr><td></td><td><code>MailFrame</code> · <code>OpenMailFrame</code></td><td class="h"><code>SendMailFrame</code> · <code>OpenMailSender</code></td></tr>
+				<tr><td></td><td><code>WorldMapFrame</code></td><td class="h"><code>QuestMapFrame</code> (maximizado não se mexe)</td></tr>
+				<tr><td></td><td><code>AddonList</code>, <code>ChatConfigFrame</code>, <code>DressUpFrame</code>, <code>FriendsFrame</code>, <code>RaidInfoFrame</code>, <code>GossipFrame</code>, <code>GuildRegistrarFrame</code>, <code>HelpFrame</code>, <code>ItemTextFrame</code>, <code>LootFrame</code>, <code>MerchantFrame</code>, <code>PetStableFrame</code>, <code>QuestFrame</code>, <code>QuestLogPopupDetailFrame</code>, <code>ReadyCheckFrame</code>, <code>SettingsPanel</code>, <code>TabardFrame</code>, <code>TaxiFrame</code>, <code>TradeFrame</code> e outras</td><td class="h">—</td></tr>
+				<tr><td>Blizzard_AchievementUI</td><td><code>AchievementFrame</code></td><td class="h"><code>AchievementFrame.Header</code></td></tr>
+				<tr><td>Blizzard_AuctionHouseUI</td><td><code>AuctionHouseFrame</code></td><td class="h">—</td></tr>
+				<tr><td>Blizzard_Calendar</td><td><code>CalendarFrame</code> e diálogos</td><td class="h"><code>CalendarViewEventFrame.HeaderFrame</code></td></tr>
+				<tr><td>Blizzard_Collections</td><td><code>CollectionsJournal</code></td><td class="h"><code>CollectionsJournal.TitleContainer</code></td></tr>
+				<tr><td>Blizzard_Communities</td><td><code>CommunitiesFrame</code> e os diálogos da guilda</td><td class="h">—</td></tr>
+				<tr><td>Blizzard_GroupFinder_VanillaStyle</td><td><code>LFGParentFrame</code></td><td class="h"><code>LFGBrowseFrame</code>, <code>LFGListingFrame</code>, <code>LFGWhoListFrame</code></td></tr>
+				<tr><td>Blizzard_InspectUI</td><td><code>InspectFrame</code></td><td class="h"><code>InspectPaperDollFrame</code>, <code>InspectGuildFrame</code>, <code>InspectPVPFrame</code></td></tr>
+				<tr><td>Blizzard_PlayerSpells</td><td><code>PlayerSpellsFrame</code>, <code>HeroTalentsSelectionDialog</code></td><td class="h"><code>PlayerSpellsFrame.TalentsFrame.ButtonsParent</code></td></tr>
+				<tr><td>outros</td><td><code>DeathRecapFrame</code>, <code>FlightMapFrame</code>, <code>GuildBankFrame</code>, <code>MacroFrame</code>, <code>ProfessionsFrame</code>, <code>ClassTrainerFrame</code>, <code>TimeManagerFrame</code>, <code>TransmogFrame</code>, <code>PVPMatchResults</code>…</td><td class="h">—</td></tr>
+			</tbody>
+		</table>
+	</div>
+	<ol class="legend">
+		<li><span class="n">·</span><div><b>Como a lista é lida</b> — as janelas do login são registradas ao entrar; as dos addons da Blizzard quando o addon carrega (<code>ADDON_LOADED</code>). Janela proibida ou já registrada é ignorada.<span class="src">FrameList.lua:13 · RegisterAddon · Mover.lua:241 · Register :226</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Não há marcador, contorno nem caixa enquanto se arrasta: a própria janela segue o cursor. O contorno tracejado do lugar original e a seta só existem no mockup.</li>
+		<li>A janela de missão é desenhada em esquema (o visual real é o do jogo ou o do tema do ForeverUI, se ele a reveste).</li>
+		<li>A tecla “Nenhuma” não precisa de modificador; com Shift/Ctrl/Alt, o clique sem a tecla continua indo para a janela normalmente.</li>
+	</ul>
+</div>
+</body>
+</html>

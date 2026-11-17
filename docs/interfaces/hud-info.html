@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Linhas do HUD</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	.cv { position: relative; flex: none; }
+	.abs { position: absolute; }
+	.outline { text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000; }
+	/* a "tela": só uma faixa de referência, com as distâncias encurtadas */
+	.screen { background: linear-gradient(180deg, rgba(70, 90, 70, .25), rgba(40, 50, 45, .15) 60%, rgba(30, 30, 30, .3)); border: 1px dashed var(--shell-line); border-radius: 6px; }
+	.ghost { border: 1px dashed rgba(255, 255, 255, .12); border-radius: 6px; color: rgba(255, 255, 255, .25); font: 11px var(--shell-ui); display: grid; place-items: center; }
+	.center-x { transform: translateX(-50%); }
+
+	/* linha do HUD (Hub/Experience.lua, Hub/Performance.lua): Skin.Box "card" com HUD_STYLE = surface + rimSoft
+	   (rim com o mouse), altura controlSmall 20, largura = texto + 2 × 8 */
+	.hud { height: 20px; padding: 0 8px; display: inline-flex; align-items: center; white-space: nowrap; font-size: 11px; color: var(--text);
+		background: var(--surface); border: 1.5px solid var(--rimSoft); border-radius: 6px; }
+	.hud.hover { border-color: var(--rim); }
+	.ok { color: var(--success); } .warn { color: var(--warning); } .bad { color: var(--danger); }
+
+	/* lembretes (Hub/Reminders.lua): ícone 36, 6 entre eles, caixa de ícone do tema, rótulo SmallText 2 px abaixo */
+	.rem { display: flex; gap: 6px; }
+	.rem .ic { width: 36px; height: 36px; position: relative; border-radius: 6px; background: rgba(9, 10, 11, .4); }
+	.rem .ic img { width: 36px; height: 36px; clip-path: inset(8% round 6px); transform: scale(1.19); }
+	.rem .ic::after { content: ""; position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid var(--rimSoft); }
+	.rem .ic.hover::after { border-color: var(--rimStrong); }
+	.rem .ic span { position: absolute; top: 38px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--text); white-space: nowrap; }
+
+	/* caixa do Modo de Edição (Layout/EditMode.lua): accentSoft + edgeHover; mouse: accent; arrastando: goldSoft + gold */
+	.mover { position: absolute; display: grid; place-items: center; font-size: 11px; color: var(--text); border-radius: 6px;
+		background: var(--accentSoft); border: 1.5px solid var(--edgeHover); min-width: 64px; min-height: 20px; }
+	.mover.hover { border-color: var(--accent); }
+	.mover.drag { background: var(--goldSoft); border-color: var(--gold); }
+	.under { opacity: .85; }
+
+	/* dica do jogo na caixa do tema */
+	.gtip { background: var(--window); border: 1.5px solid var(--edge); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: var(--text); box-shadow: 0 4px 14px rgba(0, 0, 0, .7); width: max-content; max-width: 330px; position: relative; }
+	.gtip .h { font-size: 14px; color: #fff; margin-bottom: 2px; }
+	.gtip .l { display: flex; justify-content: space-between; gap: 22px; line-height: 1.35; }
+	.gtip .m { color: var(--textMuted); }
+	.gtip .gap { height: 12px; }
+	.gtip p { margin: 0; color: var(--textMuted); line-height: 1.35; }
+	.ftip .tt { font-size: 13px; }
+	.ftip p { margin: 2px 0 0; color: var(--text); white-space: pre-line; }
+
+	.slotlbl { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font: 11px/1 var(--font-num); }
+	.err { font-size: 16px; color: rgb(255, 89, 51); text-shadow: 1px -1px 0 #000; }
+	.chatline { font: 14px var(--font-num); color: rgb(255, 96, 64); text-shadow: 1px -1px 0 #000; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Linhas do HUD</h1>
+	</div>
+	<div class="meta">
+		<span>Sempre na tela; <code>/foui perf</code> liga e desliga o desempenho; <code>/foui gold</code> resume o ouro; <code>/foui hud</code> mostra as caixas de mover</span>
+		<span>Código <code>Hub/Experience.lua</code> · <code>Hub/Performance.lua</code> · <code>Hub/Reminders.lua</code> · <code>Hub/Durability.lua</code> · <code>Hub/Gold.lua</code> · <code>Layout/EditMode.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Peças pequenas e fixas na tela: a linha de desempenho no alto, os lembretes de bufo acima do centro e a linha de XP acima das barras. As duas linhas são caixas do tema (superfície escura e filete dourado suave, mais forte com o mouse em cima) com texto de 11 px; a largura acompanha o texto. Durabilidade e ouro não têm peça própria: aparecem em avisos e dicas.</p>
+
+<section class="scene">
+	<h2>Na tela <small>mago nível 38, fora de combate; distâncias verticais encurtadas</small></h2>
+	<div class="stage free">
+		<div class="ui cv screen" style="width:1180px;height:470px">
+			<!-- desempenho: TOP 0, -4 -->
+			<div class="abs center-x" style="left:590px;top:4px"><span class="hud"><span class="ok">62</span>&nbsp;fps&nbsp;&nbsp;·&nbsp;&nbsp;<span class="ok">48</span>&nbsp;ms&nbsp;&nbsp;·&nbsp;&nbsp;38.4 MB&nbsp;&nbsp;·&nbsp;&nbsp;21:47</span></div>
+			<!-- aviso de durabilidade (UIErrorsFrame) -->
+			<div class="abs center-x err" style="left:590px;top:74px;white-space:nowrap">Durabilidade baixa: um item está com 18%. Repare logo! Reparo: cerca de 1 <span class="money" style="font-size:14px"><span class="g"><i></i></span></span> 24 <span class="money"><span class="s"><i></i></span></span> 50 <span class="money"><span class="c"><i></i></span></span>.</div>
+			<!-- lembretes: CENTER 0, 170 -->
+			<div class="abs rem center-x" style="left:590px;top:150px">
+				<div class="ic"><img src="img/game/spell_holy_magicalsentry.png" alt=""><span class="outline">faltando</span></div>
+				<div class="ic"><img src="img/game/spell_frost_frostarmor02.png" alt=""><span class="outline">0:42</span></div>
+			</div>
+			<!-- XP: BOTTOM 0, 130 -->
+			<div class="abs center-x" style="left:590px;top:320px"><span class="hud">Nível 38 · 27.1%&nbsp;&nbsp;·&nbsp;&nbsp;41.200 XP/h&nbsp;&nbsp;·&nbsp;&nbsp;48 min p/ o nível&nbsp;&nbsp;·&nbsp;&nbsp;Descanso 62%&nbsp;&nbsp;·&nbsp;&nbsp;Prontas +18%</span></div>
+			<div class="abs ghost" style="left:309px;top:360px;width:562px;height:45px">barra de ação</div>
+			<div class="abs ghost" style="left:309px;top:409px;width:562px;height:45px">barra de ação</div>
+
+			<span class="mk" style="left:470px;top:6px">1</span>
+			<span class="mk" style="left:236px;top:84px">2</span>
+			<span class="mk" style="left:540px;top:150px">3</span>
+			<span class="mk" style="left:330px;top:322px">4</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Linha de desempenho</b> — FPS (verde de 50, laranja de 30, vermelho abaixo), a pior das duas latências (verde até 100 ms, laranja até 250), a memória Lua e o relógio, separados por “  ·  ”. Atualiza uma vez por segundo; padrão: no alto, 4 px abaixo da borda.<span class="src">Hub/Performance.lua:84-114 · DefaultPoint :294</span></div></li>
+		<li><span class="n">2</span><div><b>Aviso de durabilidade</b> — quando um item equipado chega a 20% (o limite padrão): uma vez por queda, de novo depois de reparar, com o custo estimado do reparo; vai também para o chat.<span class="src">CheckWarning · Hub/Durability.lua:132</span></div></li>
+		<li><span class="n">3</span><div><b>Lembretes</b> — ícones de 36 px com 6 px entre eles e o rótulo embaixo (“faltando” ou o tempo que resta, abaixo de 60 s). Clique lança o feitiço; Shift+arrastar move. Somem em combate, morto ou em voo. Padrão: 170 px acima do centro.<span class="src">Hub/Reminders.lua:17 · GetButton :243</span></div></li>
+		<li><span class="n">4</span><div><b>Linha de XP</b> — nível e %, XP por hora e tempo até o nível (depois de 30 s de sessão), descanso e o que as missões prontas dariam. Some no nível máximo. Padrão: 130 px acima da borda de baixo; clique direito recomeça a contagem.<span class="src">Hub/Experience.lua:50-74 · :139</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Dicas <small>mouse em cima de cada peça</small></h2>
+	<div class="stage">
+		<div class="col" style="align-items:flex-start;gap:6px">
+			<div class="gtip">
+				<div class="h">Experiência</div>
+				<div class="l"><span>Atual</span><span>12.340 / 45.600</span></div>
+				<div class="l"><span>Faltam</span><span>33.260</span></div>
+				<div class="l"><span>Ganho na sessão</span><span>28.450</span></div>
+				<div class="l"><span>Tempo de sessão</span><span>41 min</span></div>
+				<div class="l"><span>Missões prontas para entregar (3)</span><span class="ok">8.250</span></div>
+				<div class="l"><span>Faltando depois de entregar</span><span>25.010</span></div>
+				<p>Arraste para mover · Clique direito para recomeçar a contagem</p>
+				<span class="mk" style="left:-6px;top:8px">5</span>
+			</div>
+			<span class="hud hover">Nível 38 · 27.1%&nbsp;&nbsp;·&nbsp;&nbsp;41.200 XP/h&nbsp;&nbsp;·&nbsp;&nbsp;48 min p/ o nível</span>
+		</div>
+
+		<div class="col" style="align-items:flex-start;gap:6px">
+			<span class="hud hover"><span class="ok">62</span>&nbsp;fps&nbsp;&nbsp;·&nbsp;&nbsp;<span class="ok">48</span>&nbsp;ms&nbsp;&nbsp;·&nbsp;&nbsp;38.4 MB&nbsp;&nbsp;·&nbsp;&nbsp;21:47</span>
+			<div class="gtip" style="width:330px">
+				<div class="h">Desempenho</div>
+				<div class="l"><span>FPS</span><span class="ok">62</span></div>
+				<div class="l"><span>Média (último minuto)</span><span>58</span></div>
+				<div class="l"><span>Mínimo</span><span>31</span></div>
+				<div class="l"><span>Tempo por quadro</span><span>16.1 ms</span></div>
+				<div class="gap"></div>
+				<div class="l"><span>CPU dos addons (por quadro)</span><span>0.84 ms (<span class="warn">5.2%</span>)</span></div>
+				<div class="l"><span>Pico</span><span>3.1 ms</span></div>
+				<div class="l m"><span>&nbsp;&nbsp;&nbsp;ForeverUI</span><span>0.41 ms</span></div>
+				<div class="l m"><span>&nbsp;&nbsp;&nbsp;Questie</span><span>0.22 ms</span></div>
+				<div class="l m"><span>&nbsp;&nbsp;&nbsp;Details</span><span>0.12 ms</span></div>
+				<p>O jogo não informa aos addons o uso total de CPU e GPU: veja no overlay da NVIDIA (Alt+R).</p>
+				<div class="gap"></div>
+				<div class="l"><span>Latência (casa)</span><span><span class="ok">48</span> ms</span></div>
+				<div class="l"><span>Latência (mundo)</span><span><span class="ok">52</span> ms</span></div>
+				<div class="l"><span>Banda entrada / saída</span><span>3.2 / 0.4 KB/s</span></div>
+				<div class="gap"></div>
+				<div class="l"><span>Memória da interface (Lua)</span><span>38.4 MB</span></div>
+				<div class="l m"><span>&nbsp;&nbsp;&nbsp;Questie</span><span>14.8 MB</span></div>
+				<div class="l m"><span>&nbsp;&nbsp;&nbsp;ForeverUI</span><span>9.6 MB</span></div>
+				<div class="l m"><span>&nbsp;&nbsp;&nbsp;Details</span><span>6.1 MB</span></div>
+				<p>&nbsp;&nbsp;&nbsp;+5 outros addons</p>
+				<div class="gap"></div>
+				<p>Arraste para mover · Clique direito: zerar média e mínimo · Shift+clique: liberar memória sem uso</p>
+				<span class="mk" style="left:-6px;top:8px">6</span>
+			</div>
+		</div>
+
+		<div class="col" style="align-items:center;gap:6px">
+			<div class="rem"><div class="ic hover"><img src="img/game/spell_holy_magicalsentry.png" alt=""><span class="outline">faltando</span></div></div>
+			<div class="gtip" style="margin-top:18px">
+				<div class="h">Intelecto Arcano</div>
+				<p style="color:var(--title)">Clique para lançar.</p>
+				<p style="color:#999">Shift+arrastar: mover</p>
+				<span class="mk" style="left:-6px;top:8px">7</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">5</span><div><b>Dica da XP</b> (acima da linha) — atual, falta, ganho e tempo da sessão; com as missões prontas, quanto dariam (verde) e quanto faltaria depois.<span class="src">OnEnter · Hub/Experience.lua:97</span></div></li>
+		<li><span class="n">6</span><div><b>Dica do desempenho</b> (abaixo da linha) — FPS, média e mínimo; CPU dos addons pelo perfilador do jogo (até 5 addons); latências e banda; memória da interface e os 8 addons que mais usam (lida no máximo a cada 10 s, nunca em combate). Atualiza a cada segundo enquanto aberta.<span class="src">OnEnter · Hub/Performance.lua:239 · AddCpu :210</span></div></li>
+		<li><span class="n">7</span><div><b>Dica do lembrete</b> — o nome do feitiço, “Clique para lançar.” e como mover.<span class="src">OnEnter · Hub/Reminders.lua:233</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>No Modo de Edição <small>Esc › Modo de Edição (ou /foui hud): a caixa para arrastar sobre cada peça</small></h2>
+	<div class="stage free">
+		<div class="ui cv screen" style="width:1180px;height:400px">
+			<div class="abs center-x under" style="left:590px;top:4px"><span class="hud"><span class="ok">62</span>&nbsp;fps&nbsp;&nbsp;·&nbsp;&nbsp;<span class="ok">48</span>&nbsp;ms&nbsp;&nbsp;·&nbsp;&nbsp;38.4 MB&nbsp;&nbsp;·&nbsp;&nbsp;21:47</span></div>
+			<div class="mover hover" style="left:500px;top:4px;width:180px;height:20px">Desempenho</div>
+
+			<div class="abs rem center-x under" style="left:590px;top:150px">
+				<div class="ic"><img src="img/game/spell_holy_magicalsentry.png" alt=""></div>
+				<div class="ic"><img src="img/game/spell_frost_frostarmor02.png" alt=""></div>
+			</div>
+			<div class="mover" style="left:551px;top:150px;width:78px;height:36px">Lembretes</div>
+
+			<div class="abs center-x under" style="left:590px;top:320px"><span class="hud">Nível 38 · 27.1%&nbsp;&nbsp;·&nbsp;&nbsp;41.200 XP/h&nbsp;&nbsp;·&nbsp;&nbsp;48 min p/ o nível&nbsp;&nbsp;·&nbsp;&nbsp;Descanso 62%&nbsp;&nbsp;·&nbsp;&nbsp;Prontas +18%</span></div>
+			<div class="mover drag" style="left:395px;top:296px;width:428px;height:20px">Experiência</div>
+
+			<div class="ftip abs" style="left:700px;top:30px">
+				<div class="tt">Desempenho</div>
+				<p>Arrastar: mover (encaixa numa grade de 8 px)
+Clique direito: volta ao lugar padrão</p>
+			</div>
+
+			<span class="mk" style="left:494px;top:4px">8</span>
+			<span class="mk" style="left:545px;top:150px">9</span>
+			<span class="mk" style="left:390px;top:296px">10</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">8</span><div><b>Caixa de mover</b> — ciano transparente (a peça aparece por baixo), do tamanho da peça (no mínimo 64 × 20 e a largura do rótulo); filete ciano com o mouse em cima e a dica com o nome e o que fazer.<span class="src">MOVER_STYLE · Layout/EditMode.lua:44 · CreateMover :160</span></div></li>
+		<li><span class="n">9</span><div><b>Lembretes</b> — a caixa cobre o espaço dos ícones; aparece para quem tem algo a lembrar (classe com bufo ou caçador/bruxo com ajudante), mesmo sem nenhum ícone na hora.<span class="src">Hub/Reminders.lua:397-408</span></div></li>
+		<li><span class="n">10</span><div><b>Arrastando</b> — a caixa fica dourada e se solta da peça; ao soltar, a peça vai para o novo lugar encaixado numa grade de 8 px e é salva. Clique direito devolve ao lugar padrão. Nunca em combate (a caixa some e o arraste volta).<span class="src">OnDragStart :129 · Drop :97 · GRID :38</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Durabilidade e ouro <small>nos espaços do personagem, no chat e na dica do dinheiro das bolsas</small></h2>
+	<div class="stage">
+		<div class="col">
+			<div style="display:flex;gap:8px;position:relative" class="ui">
+				<div class="slot"><img src="img/game/inv_chest_plate01.png" alt=""><span class="slotlbl outline" style="color:rgb(51,255,51)">72%</span></div>
+				<div class="slot"><img src="img/game/inv_boots_05.png" alt=""><span class="slotlbl outline" style="color:rgb(255,209,0)">34%</span></div>
+				<div class="slot"><img src="img/game/inv_sword_04.png" alt=""><span class="slotlbl outline" style="color:rgb(255,64,51)">18%</span></div>
+				<span class="mk" style="left:-4px;top:-4px">11</span>
+			</div>
+			<span class="cap">janela do personagem</span>
+		</div>
+
+		<div class="col" style="position:relative">
+			<div class="ui chatline">Durabilidade baixa: um item está com 18%. Repare logo! Reparo: cerca de 1 <span class="money"><span class="g"><i></i></span></span> 24 <span class="money"><span class="s"><i></i></span></span> 50 <span class="money"><span class="c"><i></i></span></span>.</div>
+			<span class="cap">no chat (mais o aviso no meio da tela)</span>
+		</div>
+
+		<div class="gtip ui">
+			<div class="m" style="font-style:italic;margin-bottom:2px">… linhas da janela de bolsas …</div>
+			<div class="gap"></div>
+			<div>Nesta sessão</div>
+			<div class="l"><span>Ganho</span><span class="money"><span class="g">3<i></i></span><span class="s">48<i></i></span><span class="c">12<i></i></span></span></div>
+			<div class="l"><span>Gasto</span><span class="money"><span class="g">1<i></i></span><span class="s">05<i></i></span><span class="c">40<i></i></span></span></div>
+			<div class="l"><span>Saldo</span><span class="money"><span class="ok">+</span><span class="g">2<i></i></span><span class="s">42<i></i></span><span class="c">72<i></i></span></span></div>
+			<div class="l"><span>Por hora</span><span class="money"><span class="ok">+</span><span class="g">3<i></i></span><span class="s">54<i></i></span><span class="c">20<i></i></span></span></div>
+			<div class="gap"></div>
+			<div>Hoje</div>
+			<div class="l"><span>Ganho</span><span class="money"><span class="g">5<i></i></span><span class="s">10<i></i></span><span class="c">03<i></i></span></span></div>
+			<div class="l"><span>Gasto</span><span class="money"><span class="g">6<i></i></span><span class="s">22<i></i></span><span class="c">00<i></i></span></span></div>
+			<div class="l"><span>Saldo</span><span class="money"><span class="bad">-</span><span class="g">1<i></i></span><span class="s">11<i></i></span><span class="c">97<i></i></span></span></div>
+			<div class="gap"></div>
+			<div class="l"><span style="color:var(--title)">Reparar tudo (aprox.)</span><span class="money"><span class="g">1<i></i></span><span class="s">24<i></i></span><span class="c">50<i></i></span></span></div>
+			<span class="mk" style="left:-6px;top:40px">12</span>
+			<span class="mk" style="left:-6px;top:256px">13</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">11</span><div><b>Durabilidade nos espaços</b> — 11 px com contorno, embaixo do ícone (o nível do item fica em cima): verde acima de 50%, amarelo até o limite, vermelho abaixo. Só aparece abaixo de 100%.<span class="src">UpdateLabels · Hub/Durability.lua:38 · Color :29</span></div></li>
+		<li><span class="n">12</span><div><b>Ouro da sessão e do dia</b> — ganho, gasto, saldo (+ verde, − vermelho) e por hora (depois de 1 min); o dia recomeça à meia-noite e fica salvo por personagem.<span class="src">AddTooltipLines · Hub/Gold.lua:62</span></div></li>
+		<li><span class="n">13</span><div><b>Reparo de tudo</b> — soma do custo de reparo dos itens equipados e nas bolsas (sem o desconto de reputação do vendedor).<span class="src">AddTooltipTotal · Durability.lua:123</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>A “tela” é uma faixa de referência: as distâncias verticais entre as peças estão encurtadas (no jogo: desempenho 4 px abaixo do topo, lembretes 170 px acima do centro, XP 130 px acima da borda de baixo). Larguras das linhas são as do texto; aqui aproximadas pela fonte do navegador.</li>
+		<li>Os lembretes dependem da classe (bufos, armaduras, aspectos, bênçãos, venenos, ajudante do caçador e do bruxo) e a face de humor do ajudante do caçador vai ao lado do quadro do ajudante.</li>
+		<li>O começo da dica do dinheiro (personagens e totais) é da janela de bolsas; o prefixo da mensagem no chat é o do ForeverUI e não aparece aqui.</li>
+		<li>Os números mudam ao vivo (desempenho a cada segundo, XP a cada 5 s e a cada ganho); a caixa de mover acompanha o tamanho da peça (checagem a cada 0,25 s enquanto o Modo de Edição está aberto).</li>
+	</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Registro de sussurros</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* painel de filtros do Procurar grupo (Filters.lua: 440 de largura, 542 de altura na janela de 1000 × 620) */
+	.panel { position: relative; width: 440px; height: 542px; padding: 0; flex: none; }
+	.panel.top { height: 112px; overflow: hidden; }
+	.panel .pa { position: absolute; }
+	.badge { position: absolute; right: 4px; top: 3px; font-size: 11px; color: var(--gold); }
+	.sec { position: absolute; left: 12px; right: 12px; top: 112px; }
+	.sec .hd { height: 18px; display: flex; align-items: center; font-size: 13px; color: var(--title); }
+	.sec .hd .lk { margin-left: auto; }
+	.sec .rule { height: 1px; background: var(--rimSoft); margin-top: 4px; }
+	.lk { height: 16px; display: inline-flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--textMuted); border-radius: var(--radius); white-space: nowrap; }
+	.lk.hov { background: var(--goldSoft); color: var(--text); }
+	.vs { width: 1px; height: 10px; background: var(--edgeHover); flex: none; }
+
+	/* o registro: de 6 abaixo do filete até 12 do fundo e 8 da direita; W.ScrollList (caixa a 4, barra de 10) */
+	.log { position: absolute; left: 12px; right: 8px; top: 141px; bottom: 12px; }
+	.log .box { position: absolute; left: 4px; top: 4px; right: 20px; bottom: 4px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+	.log .fscroll { right: 5px; }
+	/* uma linha: 26 + 16 de ações + 2 */
+	.wr { position: relative; height: 44px; flex: none; border-radius: var(--radius); }
+	.wr::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 1px; background: var(--line); }
+	.wr.hov { background: var(--goldSoft); box-shadow: inset 0 0 0 1.5px var(--rimSoft); }
+	.wr .top { position: absolute; left: 8px; right: 8px; top: 3px; height: 20px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+	.wr .nm { font-size: 12px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+	.wr .lv { font-size: 11px; color: var(--textMuted); flex: none; }
+	.wr .cls { width: 20px; height: 20px; flex: none; margin-left: -1px; }
+	.wr .rel { width: 16px; height: 16px; flex: none; font-size: 9px; line-height: 16px; }
+	.wr .msg { font-size: 12px; color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
+	.wr .time { position: absolute; left: 8px; bottom: 4px; font-size: 11px; color: var(--textMuted); }
+	.wr .acts { position: absolute; right: 8px; bottom: 2px; height: 16px; display: flex; align-items: center; gap: 4px; }
+
+	.empty { position: absolute; left: 12px; right: 12px; top: 0; bottom: 0; display: grid; place-items: center; text-align: center; font-size: 12px; color: var(--textMuted); }
+	.ftip .wh { color: var(--text); }
+	.fmenu .mi.off { color: var(--textDisabled); }
+	.fmenu .mh { justify-content: flex-start; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Mapa e grupo</div>
+		<h1>Registro de sussurros</h1>
+	</div>
+	<div class="meta">
+		<span>Aba “Sussurros” no painel da direita do Procurar grupo</span>
+		<span>Código <code>Groups/UI/WhisperLog.lua</code> · aba e contador em <code>Groups/UI/Filters.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Os sussurros recebidos nesta sessão, um por linha: nome na cor da classe, nível e ícone da classe, a mensagem e uma linha de ações (Responder, Onde está, Convidar, Remover). Fica no lugar dos filtros, na segunda aba do painel; a mais nova fica embaixo e a lista rola até ela.</p>
+
+<section class="scene">
+	<h2>Aba Sussurros <small>cinco sussurros, um sob o mouse com a mensagem inteira na dica</small></h2>
+	<div class="stage">
+		<div class="ui fcard panel">
+			<span class="pa fi fd" style="left:12px;top:12px;width:128px">Masmorras<i class="glyph g-chevron"></i></span>
+			<span class="pa fi fd" style="left:146px;top:12px;width:180px">3 atividades<i class="glyph g-chevron"></i></span>
+			<span class="pa fb primary" style="left:332px;top:12px;width:96px">Buscar</span>
+			<span class="pa fi" style="left:12px;top:44px;width:246px"><i class="glyph g-search"></i><span class="ph">Filtrar resultados</span></span>
+			<span class="pa fb" style="left:266px;top:44px;width:130px">Verificar funções</span>
+			<span class="pa fib" style="left:404px;top:44px"><img src="img/game/inv_misc_gear_01.png" alt="" style="width:16px;height:16px;filter:grayscale(1) brightness(1.3)"></span>
+			<div class="pa ftabs" style="left:12px;top:76px;right:12px">
+				<span class="ftab">Filtros</span>
+				<span class="ftab on" style="padding-right:26px">Sussurros<span class="badge num"></span></span>
+			</div>
+			<div class="sec">
+				<div class="hd">Sussurros <span class="lk">Limpar</span></div>
+				<div class="rule"></div>
+			</div>
+			<div class="log">
+				<div class="box">
+					<div class="wr">
+						<div class="top"><span class="nm" style="color:var(--c-paladin)">Aldrenor</span><span class="lv">Nv 24</span><img class="cls" src="img/Media/Classes/class_paladin.png" alt=""><span class="msg">oi, ainda precisa de tanque pra Minas Mortas?</span></div>
+						<span class="time num">21:12</span>
+						<span class="acts"><span class="lk">Responder</span><span class="vs"></span><span class="lk">Onde está</span><span class="vs"></span><span class="lk">Convidar</span><span class="vs"></span><span class="lk">Remover</span></span>
+					</div>
+					<div class="wr">
+						<div class="top"><span class="ico ph rel">G</span><span class="nm" style="color:var(--c-mage)">Kaelyth</span><span class="lv">Nv 22</span><img class="cls" src="img/Media/Classes/class_mage.png" alt=""><span class="msg">posso ir de dano, tô em Cerro Oeste</span></div>
+						<span class="time num">21:18</span>
+						<span class="acts"><span class="lk">Responder</span><span class="vs"></span><span class="lk">Onde está</span><span class="vs"></span><span class="lk">Convidar</span><span class="vs"></span><span class="lk">Remover</span></span>
+					</div>
+					<div class="wr">
+						<div class="top"><span class="nm" style="color:var(--title)">Thorgrim</span><span class="msg">Vocês ainda estão procurando cura para a Fortaleza de Presa Negra? Tenho 24 e todas as missões</span></div>
+						<span class="time num">21:25</span>
+						<span class="acts"><span class="lk">Responder</span><span class="vs"></span><span class="lk">Onde está</span><span class="vs"></span><span class="lk">Convidar</span><span class="vs"></span><span class="lk">Remover</span></span>
+					</div>
+					<div class="wr hov">
+						<div class="top"><span class="nm" style="color:var(--c-priest)">Lunaria</span><span class="lv">Nv 21</span><img class="cls" src="img/Media/Classes/class_priest.png" alt=""><span class="msg">inv pfv, sou cura</span></div>
+						<span class="time num">21:31</span>
+						<span class="acts"><span class="lk">Responder</span><span class="vs"></span><span class="lk">Onde está</span><span class="vs"></span><span class="lk hov">Convidar</span><span class="vs"></span><span class="lk">Remover</span></span>
+					</div>
+					<div class="wr">
+						<div class="top"><span class="nm" style="color:var(--c-rogue)">Vexx</span><span class="lv">Nv 20</span><img class="cls" src="img/Media/Classes/class_rogue.png" alt=""><span class="msg">valeu pelo convite!</span></div>
+						<span class="time num">21:38</span>
+						<span class="acts"><span class="lk">Responder</span><span class="vs"></span><span class="lk">Onde está</span><span class="vs"></span><span class="lk">Convidar</span><span class="vs"></span><span class="lk">Remover</span></span>
+					</div>
+				</div>
+				<div class="fscroll" style="--top:0%;--h:100%;opacity:0"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			</div>
+			<span class="mk" style="left:220px;top:88px">1</span>
+			<span class="mk" style="left:6px;top:104px">2</span>
+			<span class="mk" style="left:436px;top:104px">3</span>
+			<span class="mk" style="left:30px;top:298px">4</span>
+			<span class="mk" style="left:110px;top:298px">5</span>
+			<span class="mk" style="left:200px;top:298px">6</span>
+			<span class="mk" style="left:20px;top:352px">7</span>
+			<span class="mk" style="left:24px;top:380px">8</span>
+			<span class="mk" style="left:108px;top:428px">9</span>
+			<span class="mk" style="left:336px;top:452px">10</span>
+			<span class="mk" style="left:6px;top:452px">11</span>
+		</div>
+
+		<div class="col" style="gap:20px;margin-top:340px">
+			<div class="ui ftip" style="width:280px"><span class="wh">inv pfv, sou cura</span></div>
+			<span class="cap">dica da linha: a mensagem inteira (com quebra de linha)</span>
+			<div class="ui ftip" style="width:280px"><span class="wh">Vocês ainda estão procurando cura para a Fortaleza de Presa Negra? Tenho 24 e todas as missões de lá, posso entrar agora.</span></div>
+			<span class="cap">a mensagem longa, cortada na linha</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Aba Sussurros</b> — abrir a aba marca tudo como lido (o contador dourado some).<span class="src">Filters.lua:643-651, 673-689</span></div></li>
+		<li><span class="n">2</span><div><b>Título fixo</b> — a seção “Sussurros” sem −/+, com o filete dourado.<span class="src">Filters.lua:653-672 · Widgets.lua:163-182</span></div></li>
+		<li><span class="n">3</span><div><b>Limpar</b> — apaga o registro.<span class="src">Filters.lua:669</span></div></li>
+		<li><span class="n">4</span><div><b>Nome</b> — na cor da classe (dourado quando a classe não é conhecida), até 140 px. Antes dele, o ícone de guilda ou amigo (16 px).<span class="src">WhisperLog.lua:136-162</span></div></li>
+		<li><span class="n">5</span><div><b>Nível e classe</b> — “Nv 24” em texto pequeno e o ícone da classe (20 px), só quando os dois são conhecidos.<span class="src">WhisperLog.lua:163-172</span></div></li>
+		<li><span class="n">6</span><div><b>Mensagem</b> — uma linha, do ícone até 8 px da direita; cortada quando não cabe.<span class="src">WhisperLog.lua:171-174</span></div></li>
+		<li><span class="n">7</span><div><b>Hora</b> — quando chegou, no canto de baixo à esquerda.<span class="src">WhisperLog.lua:79-80, 175</span></div></li>
+		<li><span class="n">8</span><div><b>Sob o mouse</b> — o realce dourado do tema; a dica mostra a mensagem inteira. Clique direito abre o menu de jogador do jogo.<span class="src">WhisperLog.lua:96-113</span></div></li>
+		<li><span class="n">9</span><div><b>Ações</b> — links pequenos da direita para a esquerda, separados por traços: Responder, Onde está (/quem, quando a Lista de Quem existe), Convidar e Remover.<span class="src">WhisperLog.lua:84-95, 115-134, 179-196</span></div></li>
+		<li><span class="n">10</span><div><b>Link sob o mouse</b> — fundo dourado suave e texto claro.<span class="src">Widgets.lua:25-53</span></div></li>
+		<li><span class="n">11</span><div><b>Linha</b> — 44 px (26 do texto, 16 das ações e 2), com um filete entre os sussurros; a lista começa rolada até o fim.<span class="src">WhisperLog.lua:20, 63-70, 198-222</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Contador, lista vazia e menu de jogador <small>aba Filtros com sussurros novos</small></h2>
+	<div class="stage">
+		<div class="col has-mk">
+			<div class="ui fcard panel top">
+				<span class="pa fi fd" style="left:12px;top:12px;width:128px">Masmorras<i class="glyph g-chevron"></i></span>
+				<span class="pa fi fd" style="left:146px;top:12px;width:180px">3 atividades<i class="glyph g-chevron"></i></span>
+				<span class="pa fb primary" style="left:332px;top:12px;width:96px">Buscar</span>
+				<span class="pa fi" style="left:12px;top:44px;width:246px"><i class="glyph g-search"></i><span class="ph">Filtrar resultados</span></span>
+				<span class="pa fb" style="left:266px;top:44px;width:130px">Verificar funções</span>
+				<span class="pa fib" style="left:404px;top:44px"><img src="img/game/inv_misc_gear_01.png" alt="" style="width:16px;height:16px;filter:grayscale(1) brightness(1.3)"></span>
+				<div class="pa ftabs" style="left:12px;top:76px;right:12px">
+					<span class="ftab on">Filtros</span>
+					<span class="ftab" style="padding-right:26px">Sussurros<span class="badge num">3</span></span>
+				</div>
+			</div>
+			<span class="cap">topo do painel: três sussurros não lidos na aba (e no botão do minimapa, se a opção estiver ligada)</span>
+			<span class="mk" style="left:196px;top:78px">1</span>
+		</div>
+		<div class="col has-mk">
+			<div class="ui fcard" style="width:440px;height:200px;position:relative;padding:0">
+				<div class="sec" style="top:12px">
+					<div class="hd">Sussurros <span class="lk">Limpar</span></div>
+					<div class="rule"></div>
+				</div>
+				<div class="empty" style="top:40px">Nenhum sussurro nesta sessão.</div>
+			</div>
+			<span class="cap">registro vazio</span>
+			<span class="mk" style="left:220px;top:110px">2</span>
+		</div>
+		<div class="col has-mk">
+			<div class="ui fmenu" style="width:200px">
+				<div class="mh">Lunaria</div>
+				<div class="mi">Sussurrar</div>
+				<div class="mi">Convidar</div>
+				<div class="mi">Alvo</div>
+				<div class="mi">Ignorar</div>
+				<div class="mi off">Copiar nome do personagem</div>
+				<div class="sep"></div>
+				<div class="mi">Cancelar</div>
+			</div>
+			<span class="cap">clique direito numa linha (menu do jogo)</span>
+			<span class="mk" style="left:-6px;top:118px">3</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Contador</b> — os não lidos em dourado, texto pequeno no canto da aba.<span class="src">Filters.lua:673-689</span></div></li>
+		<li><span class="n">2</span><div><b>Vazio</b> — aviso cinza no meio da lista.<span class="src">WhisperLog.lua:211-217 · L.NO_WHISPERS</span></div></li>
+		<li><span class="n">3</span><div><b>Menu de jogador</b> — o menu “amigo” do jogo; “Copiar nome do personagem” fica cinza (o jogo bloqueia copiar a partir de um menu aberto por addon).<span class="src">WhisperLog.lua:22-53</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Em instâncias o nome, o nível e a mensagem podem chegar “secretos”: cada um vai num texto separado e as ações que dependem do nome somem.</li>
+		<li>O ícone de guilda/amigo é do jogo (atlas) e aparece aqui como “G”; as entradas do menu de jogador são as do cliente e podem variar.</li>
+		<li>Nomes e mensagens são exemplos. A barra de rolagem só aparece quando a lista passa da altura.</li>
+	</ul>
+</div>
+</body>
+</html>

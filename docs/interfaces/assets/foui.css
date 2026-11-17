@@ -1,0 +1,382 @@
+/*
+	ForeverUI — mockups HTML das interfaces (docs/interfaces)
+
+	Os tokens abaixo são cópia fiel de Theme/Tokens.lua (T.color, T.space, T.size) e
+	Theme/Fonts.lua. Mudou um token lá? Mude aqui também.
+
+	Camadas:
+	  1. Casca da página (cabeçalho, palco, legenda) — o "visualizador"
+	  2. Peças do tema (.fw janela, .fb botão, .fc caixa, .fs slider...) — a interface em si,
+	     em pixels 1:1 com o jogo (escala de interface 1.0)
+	  3. Marcadores numerados (.mk) — ligam a peça na tela à linha da legenda
+*/
+
+@font-face { font-family: "Friz Quadrata WoW"; src: url("fonts/frizqt__.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Arial Narrow WoW"; src: url("fonts/arialn.ttf") format("truetype"); font-display: swap; }
+
+:root {
+	color-scheme: dark;
+
+	/* ---- T.color ---- */
+	--window: rgba(14, 15, 17, .96);
+	--windowTop: rgba(26, 26, 29, .96);
+	--surface: rgba(22, 23, 26, .92);
+	--control: rgba(9, 10, 11, .90);
+	--raised: rgba(36, 37, 41, .95);
+	--hover: rgba(48, 50, 55, .98);
+	--pressed: rgba(20, 22, 24, .98);
+	--primary: rgba(77, 56, 18, .95);
+	--primaryHover: rgba(102, 77, 26, .98);
+	--primaryPressed: rgba(56, 41, 13, .98);
+	--overlay: rgba(0, 0, 0, .55);
+	--rim: rgba(199, 161, 87, .85);
+	--rimSoft: rgba(199, 161, 87, .35);
+	--rimStrong: #FFD161;
+	--line: rgba(255, 255, 255, .08);
+	--edge: rgba(255, 255, 255, .10);
+	--edgeHover: rgba(255, 255, 255, .24);
+	--track: #0B0C0E;
+	--title: #FFD100;
+	--text: #EDEDED;
+	--textMuted: #A3A6B0;
+	--textDisabled: #66696F;
+	--textOnAccent: #0A0D0F;
+	--accent: #4FC3F7;
+	--accentSoft: rgba(79, 195, 247, .16);
+	--gold: #FFD161;
+	--goldSoft: rgba(255, 209, 97, .14);
+	--success: #4DC763;
+	--warning: #FFB03B;
+	--danger: #F2545C;
+	/* reação (T.reaction) */
+	--hostile: #DE4545;
+	--neutral: #EDC740;
+	--friendly: #4DC74D;
+	--grey: #808080;
+	/* qualidade de item (cores do jogo) */
+	--q0: #9D9D9D; --q1: #FFFFFF; --q2: #1EFF00; --q3: #0070DD; --q4: #A335EE; --q5: #FF8000; --q6: #E6CC80;
+	/* cores de classe (RAID_CLASS_COLORS) */
+	--c-warrior: #C69B6D; --c-paladin: #F48CBA; --c-hunter: #AAD372; --c-rogue: #FFF468; --c-priest: #FFFFFF;
+	--c-shaman: #0070DD; --c-mage: #3FC7EB; --c-warlock: #8788EE; --c-druid: #FF7C0A;
+
+	/* ---- T.space / T.size ---- */
+	--xs: 4px; --sm: 8px; --md: 12px; --lg: 16px; --xl: 24px; --xxl: 32px;
+	--control-h: 24px; --controlSmall-h: 20px; --check: 18px; --icon: 16px; --iconButton: 24px;
+	--titleBar: 30px; --tab: 28px; --row: 26px; --radius: 6px;
+
+	/* ---- fontes (Theme/Fonts.lua) ---- */
+	--font: "Friz Quadrata WoW", "Friz Quadrata TT", "Trebuchet MS", "Segoe UI", sans-serif;
+	--font-num: "Arial Narrow WoW", "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+
+	/* ---- casca da página (o visualizador, não é o jogo) ---- */
+	--shell-bg: #0B0D10;
+	--shell-panel: #12151A;
+	--shell-line: #222731;
+	--shell-text: #D9DCE3;
+	--shell-muted: #8A90A0;
+	--shell-ui: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+	--stage: radial-gradient(1200px 600px at 30% 20%, #26303a 0%, #161b21 45%, #0d1014 100%);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+	background: var(--shell-bg);
+	color: var(--shell-text);
+	font: 14px/1.5 var(--shell-ui);
+	padding-left: max(16px, env(safe-area-inset-left, 0px));
+	padding-right: max(16px, env(safe-area-inset-right, 0px));
+	padding-block: 0 48px;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* =========================================================================
+   1. Casca da página
+   ========================================================================= */
+.page-head {
+	display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 24px;
+	padding-block: 20px 16px; border-bottom: 1px solid var(--shell-line); margin-bottom: 20px;
+}
+.page-head .crumb { font-size: 12px; color: var(--shell-muted); letter-spacing: .06em; text-transform: uppercase; }
+.page-head .crumb a { color: var(--shell-muted); text-decoration: none; }
+.page-head .crumb a:hover { color: var(--accent); }
+.page-head h1 { margin: 2px 0 0; font: 22px/1.2 var(--font); color: var(--title); text-wrap: balance; }
+.page-head .meta { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--shell-muted); }
+.page-head .meta code { font: 12px/1.4 Consolas, monospace; color: var(--shell-text); background: var(--shell-panel); border: 1px solid var(--shell-line); padding: 1px 6px; border-radius: 4px; }
+.page-head .tools { display: flex; gap: 8px; }
+.shell-btn {
+	font: 12.5px var(--shell-ui); color: var(--shell-text); background: var(--shell-panel);
+	border: 1px solid var(--shell-line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.shell-btn:hover { border-color: var(--accent); }
+.shell-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.intro { max-width: 78ch; color: var(--shell-muted); margin: 0 0 20px; }
+
+/* uma "cena": título + palco com a interface 1:1 */
+.scene { margin: 0 0 28px; }
+.scene > h2 {
+	font: 600 13px var(--shell-ui); color: var(--shell-text); letter-spacing: .04em; text-transform: uppercase;
+	margin: 0 0 8px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+}
+.scene > h2 small { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--shell-muted); }
+.stage {
+	background: var(--stage); border: 1px solid var(--shell-line); border-radius: 10px;
+	padding: 32px; overflow-x: auto; position: relative;
+	display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start;
+}
+.stage.free { display: block; } /* posição absoluta dentro (HUD) */
+.stage.screen { padding: 0; aspect-ratio: 16 / 9; max-width: 100%; min-height: 420px; display: block; overflow: hidden; }
+.stage > .cap, .cap { font: 11px var(--shell-ui); color: var(--shell-muted); }
+.col { display: flex; flex-direction: column; gap: 8px; }
+
+/* legenda das peças */
+.legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 24px; margin: 12px 0 0; padding: 0; list-style: none; }
+.legend li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: 13px; min-width: 0; }
+.legend li b { color: var(--shell-text); font-weight: 600; }
+.legend li span.src { display: block; font: 11.5px Consolas, monospace; color: var(--shell-muted); overflow-wrap: anywhere; }
+.legend .n {
+	width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--textOnAccent);
+	font: 700 11px/22px var(--shell-ui); text-align: center;
+}
+.notes { max-width: 90ch; font-size: 13px; color: var(--shell-muted); }
+.notes h3 { font: 600 13px var(--shell-ui); color: var(--shell-text); margin: 20px 0 6px; }
+.notes ul { margin: 0; padding-left: 18px; }
+
+/* =========================================================================
+   2. Peças do tema — tudo em px, 1:1 com o jogo
+   ========================================================================= */
+.ui, .ui * { font-family: var(--font); }
+.ui { color: var(--text); font-size: 12px; line-height: 1.25; user-select: none; -webkit-font-smoothing: antialiased; }
+.ui .num, .ui.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* texto (fontes do tema) */
+.t-title   { font-size: 16px; color: var(--title); }
+.t-heading { font-size: 13px; color: var(--title); }
+.t-body    { font-size: 12px; color: var(--text); }
+.t-muted   { font-size: 12px; color: var(--textMuted); }
+.t-small   { font-size: 11px; color: var(--textMuted); }
+.t-smalltext { font-size: 11px; color: var(--text); }
+.t-disabled { font-size: 12px; color: var(--textDisabled); }
+.t-gold { color: var(--gold); } .t-accent { color: var(--accent); }
+.t-ok { color: var(--success); } .t-warn { color: var(--warning); } .t-bad { color: var(--danger); }
+.shadowed { text-shadow: 1px -1px 0 #000; }
+
+/* ícones de traço do tema (formas de Theme/Media redesenhadas em SVG embutido: máscara com arquivo
+   não funciona ao abrir a página direto do disco) */
+.glyph {
+	display: inline-block; width: 14px; height: 14px; flex: none; background: currentColor;
+	-webkit-mask: var(--g) center / contain no-repeat; mask: var(--g) center / contain no-repeat;
+}
+.g-close   { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>'); }
+.g-check   { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3 3 6.6-6.8"/></svg>'); }
+.g-chevron { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>'); }
+.g-plus    { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3 8h10"/></svg>'); }
+.g-minus   { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10"/></svg>'); }
+.g-search  { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.3 3.3"/></svg>'); }
+.g-dot     { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="white"><circle cx="8" cy="8" r="6"/></svg>'); }
+.g-ring    { --g: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/></svg>'); }
+.g-up { transform: rotate(180deg); } .g-left { transform: rotate(90deg); } .g-right { transform: rotate(-90deg); }
+
+/* ícone (de item/magia do jogo ou pintado do addon) */
+.ico { display: inline-block; width: 16px; height: 16px; flex: none; object-fit: cover; vertical-align: middle; }
+.ico.game { border-radius: 2px; box-shadow: 0 0 0 1px #000; }
+.ico.crop { object-fit: cover; clip-path: inset(7% round 2px); transform: scale(1.16); } /* recorte das bordas do ícone do jogo */
+/* quando não há o ícone: quadrado com a inicial */
+.ico.ph { background: linear-gradient(135deg, #3b3226, #1d1a16); color: var(--gold); font: 10px/16px var(--font); text-align: center; box-shadow: 0 0 0 1px #000; }
+
+/* ---- janela (UI.Window / Skin.Window) ---- */
+.fw {
+	position: relative; flex: none;
+	background: linear-gradient(to top, var(--window), var(--windowTop));
+	border: 1.5px solid var(--rim); border-radius: var(--radius);
+	box-shadow: 0 0 20px 4px rgba(0, 0, 0, .85);
+	display: flex; flex-direction: column;
+}
+.fw-titlebar { height: var(--titleBar); display: flex; align-items: center; gap: var(--sm); padding: 0 5px 0 var(--md); flex: none; position: relative; }
+.fw-titlebar .ico { width: 18px; height: 18px; }
+.fw-titlebar .t-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fw-titlebar::after { content: ""; position: absolute; left: var(--sm); right: var(--sm); bottom: 0; height: 1px; background: var(--rimSoft); }
+.fw-content { padding: var(--md); flex: 1; min-height: 0; position: relative; }
+.fw-grip { position: absolute; right: 3px; bottom: 3px; width: 12px; height: 12px;
+	background: linear-gradient(135deg, transparent 50%, var(--rim) 50%, var(--rim) 58%, transparent 58%, transparent 70%, var(--rim) 70%, var(--rim) 78%, transparent 78%); opacity: .8; }
+
+/* medalhão (Kit.Medallion / Kit.MedallionArt, Blizzard/Window.lua): quadrado arredondado de 50 px
+   rente ao canto superior esquerdo (MEDAL_X/Y = 0: os dois filetes viram um), ícone de 40 px */
+.medal {
+	position: absolute; left: 0; top: 0; width: 50px; height: 50px; z-index: 2;
+	border-radius: var(--radius) 0 var(--radius) 0; /* cantos de cima à direita e de baixo à esquerda retos */
+	background: linear-gradient(to top, var(--window), var(--windowTop));
+	border: 1.5px solid var(--rim); display: grid; place-items: center; overflow: hidden;
+}
+.medal img { width: 40px; height: 40px; object-fit: contain; border-radius: 4px; }
+.fw.has-medal .fw-titlebar { padding-left: 58px; }
+
+/* ---- botões (UI.Button / UI.IconButton) ---- */
+.fb {
+	height: var(--control-h); min-width: 80px; padding: 0 var(--md);
+	display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+	background: var(--raised); color: var(--text); border: 1.5px solid var(--rimSoft); border-radius: var(--radius);
+	font-size: 12px; white-space: nowrap; cursor: pointer;
+}
+.fb:hover, .fb.is-hover { background: var(--hover); border-color: var(--rimStrong); }
+.fb.is-pressed { background: var(--pressed); border-color: var(--rimStrong); padding-top: 2px; }
+.fb.primary { background: var(--primary); color: var(--title); border-color: var(--rim); }
+.fb.primary:hover, .fb.primary.is-hover { background: var(--primaryHover); border-color: var(--rimStrong); }
+.fb.ghost { background: transparent; border-color: transparent; color: var(--text); }
+.fb.ghost:hover, .fb.ghost.is-hover { background: var(--hover); border-color: transparent; }
+.fb.small { height: var(--controlSmall-h); min-width: 0; padding: 0 var(--sm); font-size: 11px; }
+.fb.danger { color: var(--danger); }
+.fb:disabled, .fb.is-disabled { color: var(--textDisabled); border-color: var(--line); background: var(--raised); opacity: .8; cursor: default; }
+.fib {
+	width: var(--iconButton); height: var(--iconButton); display: inline-grid; place-items: center; flex: none;
+	border-radius: var(--radius); color: var(--textMuted); background: transparent; border: 1.5px solid transparent; cursor: pointer;
+}
+.fib:hover, .fib.is-hover { color: var(--text); background: var(--hover); }
+.fib.on { color: var(--accent); }
+.fib.boxed { background: var(--raised); border-color: var(--rimSoft); }
+.fw-titlebar .fib { width: 22px; height: 22px; }
+
+/* ---- caixa de marcar / opção (UI.Check / UI.RadioGroup) ---- */
+.fc { display: inline-flex; align-items: center; gap: var(--sm); min-height: var(--row); font-size: 12px; color: var(--text); cursor: pointer; }
+.fc .box {
+	width: var(--check); height: var(--check); flex: none; border-radius: 4px;
+	background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; color: var(--textOnAccent);
+}
+.fc .box .glyph { width: 12px; height: 12px; visibility: hidden; }
+.fc.on .box { background: var(--accent); border-color: var(--accent); }
+.fc.on .box .glyph { visibility: visible; }
+.fc:hover .box { border-color: var(--edgeHover); }
+.fc.on:hover .box { border-color: var(--text); }
+.fc.radio .box { border-radius: 50%; }
+.fc.radio.on .box { background: var(--control); border-color: var(--accent); }
+.fc.radio.on .box::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.fc.off { color: var(--textDisabled); }
+.fc.off .box { border-color: var(--line); }
+.fc.off.on .box { background: var(--raised); border-color: var(--line); color: var(--textMuted); } /* checkedDisabled */
+.fc .desc { display: block; font-size: 11px; color: var(--textMuted); }
+
+/* ---- controle deslizante (UI.Slider: 38 px de altura; rótulo e caixa de 56 px na linha de cima,
+   trilho de 4 px em toda a largura, polegar branco de 14 px, dourado com o mouse) ---- */
+.fs { display: grid; grid-template-columns: 1fr 56px; grid-template-rows: 18px 16px; row-gap: 4px; column-gap: var(--sm); align-items: center; font-size: 12px; width: 240px; }
+.fs .lbl { grid-column: 1; grid-row: 1; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs .val { grid-column: 2; grid-row: 1; height: var(--controlSmall-h); display: grid; place-items: center; background: var(--control); border: 1.5px solid var(--edge); border-radius: 4px; font-family: var(--font-num); }
+.fs .track { grid-column: 1 / -1; grid-row: 2; position: relative; height: 16px; margin: 0 7px; } /* (o polegar anda entre as pontas) */
+.fs .track::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 4px; background: var(--edge); }
+.fs .track .fill { position: absolute; left: 0; top: 6px; height: 4px; background: var(--accent); width: var(--v, 50%); }
+.fs .track .thumb { position: absolute; top: 1px; left: calc(var(--v, 50%) - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+.fs:hover .track::before { background: var(--edgeHover); } .fs:hover .track .thumb { background: var(--gold); }
+.fs.off .lbl, .fs.off .val { color: var(--textDisabled); }
+.fs.off .track .fill { background: var(--line); } .fs.off .track .thumb { background: var(--textDisabled); }
+
+/* ---- campo, busca, menu suspenso (UI.Input / UI.SearchBox / UI.Dropdown) ---- */
+.fi {
+	height: var(--control-h); display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--sm);
+	background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); color: var(--text); font-size: 12px; min-width: 0;
+}
+.fi:hover { border-color: var(--edgeHover); }
+.fi.focus { border-color: var(--accent); }
+.fi .ph { color: var(--textMuted); font-size: 11px; }
+.fi .glyph { width: 12px; height: 12px; color: var(--textMuted); }
+.fd { justify-content: space-between; cursor: pointer; }
+.fd:hover { border-color: var(--edgeHover); }
+.fd .glyph { color: var(--textMuted); }
+.fd:hover .glyph { color: var(--text); }
+
+/* menu aberto (o do jogo, com a nossa caixa) */
+.fmenu { background: var(--surface); border: 1.5px solid var(--rimSoft); border-radius: var(--radius); padding: 4px; min-width: 160px; box-shadow: 0 6px 18px rgba(0,0,0,.7); font-size: 12px; }
+.fmenu .mi { height: 22px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 4px; }
+.fmenu .mi:hover, .fmenu .mi.is-hover { background: var(--goldSoft); }
+.fmenu .mi.sel { color: var(--accent); }
+.fmenu .mh { height: 20px; padding: 0 8px; font-size: 11px; color: var(--title); display: flex; align-items: center; }
+.fmenu .sep { height: 1px; background: var(--line); margin: 4px 6px; }
+
+/* ---- abas (UI.Tabs) ---- */
+.ftabs { display: flex; height: var(--tab); border-bottom: 1px solid var(--line); flex: none; }
+.ftab { height: var(--tab); padding: 0 var(--lg); display: grid; place-items: center; position: relative; color: var(--textMuted); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.ftab:hover { color: var(--text); }
+.ftab.on { color: var(--text); }
+.ftab.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: var(--accent); }
+.ftab .ico { margin-right: 6px; }
+
+/* abas laterais/de ícone das janelas do jogo (Media/Tabs) */
+.sidetabs { position: absolute; display: flex; flex-direction: column; gap: 6px; }
+.sidetab { width: 36px; height: 36px; border-radius: 8px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
+.sidetab img { width: 26px; height: 26px; }
+.sidetab.on { border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.45); }
+
+/* ---- navegação lateral (UI.SideNav: itens de 28 px, 2 px entre eles; texto cinza em repouso,
+   branco com o mouse ou escolhido; ícone sem cor em repouso; barra ciano 5 px para dentro) ---- */
+.fnav { display: flex; flex-direction: column; gap: 2px; width: 180px; flex: none; }
+.fnav .nh { font-size: 11px; color: var(--textMuted); padding: 8px 8px 2px 12px; }
+.fnav .ni { height: 28px; display: flex; align-items: center; gap: var(--sm); padding: 0 var(--sm) 0 var(--md); border-radius: 4px; color: var(--textMuted); font-size: 12px; position: relative; cursor: pointer; }
+.fnav .ni .ico { filter: grayscale(1) brightness(.85); }
+.fnav .ni:hover { background: var(--goldSoft); color: var(--text); }
+.fnav .ni:hover .ico, .fnav .ni.on .ico { filter: none; }
+.fnav .ni.on { background: var(--accentSoft); color: var(--text); }
+.fnav .ni.on::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 2px; background: var(--accent); }
+
+/* ---- listas, linhas, cartões ---- */
+.flist { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); overflow: hidden; position: relative; }
+.frow { height: var(--row); display: flex; align-items: center; gap: var(--sm); padding: 0 var(--sm); font-size: 12px; border-radius: 4px; }
+.frow:hover, .frow.is-hover { background: var(--goldSoft); }
+.frow.sel { background: var(--accentSoft); }
+.frow + .frow.div { border-top: 1px solid var(--line); }
+.frow .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fcard { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: var(--md); position: relative; }
+.fcard > .t-heading:first-child { margin-bottom: var(--sm); }
+.fhead { display: flex; align-items: center; gap: var(--sm); font-size: 13px; color: var(--title); margin: var(--lg) 0 var(--sm); }
+.fhead::after { content: ""; flex: 1; height: 1px; background: var(--rimSoft); }
+.fhead:first-child { margin-top: 0; }
+.fsep { height: 1px; background: var(--line); margin: var(--sm) 0; }
+.fnote { font-size: 11px; color: var(--textMuted); line-height: 1.4; }
+.indent { margin-left: 26px; }
+
+/* barra de rolagem fina (UI.SkinScrollBar) */
+.fscroll { position: absolute; top: 4px; bottom: 4px; right: 3px; width: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.fscroll .glyph { width: 8px; height: 8px; color: var(--textMuted); }
+.fscroll .rail { flex: 1; width: 4px; border-radius: 2px; background: var(--line); position: relative; }
+.fscroll .thumb { position: absolute; left: -1px; right: -1px; top: var(--top, 0%); height: var(--h, 30%); border-radius: 3px; background: var(--edgeHover); }
+
+/* barra de progresso (UI.ProgressBar e barras de status) */
+.fbar { height: 12px; background: var(--track); border: 1px solid var(--edge); border-radius: 3px; position: relative; overflow: hidden; }
+.fbar .fill { position: absolute; inset: 0 auto 0 0; width: var(--v, 50%); background: var(--c, var(--accent)); }
+.fbar .lbl { position: absolute; inset: 0; display: grid; place-items: center; font: 10px var(--font-num); color: var(--text); text-shadow: 1px 1px 0 #000; }
+
+/* dica (UI.ShowTooltip e as do jogo no tema) */
+.ftip { background: rgba(9,10,11,.94); border: 1.5px solid var(--rimSoft); border-radius: var(--radius); padding: 8px 10px; max-width: 300px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.7); }
+.ftip .tt { color: var(--title); font-size: 13px; margin-bottom: 2px; }
+.ftip .line { display: flex; justify-content: space-between; gap: 16px; }
+
+/* espaço de item (bolsas, personagem, vendedor) */
+.slot { width: 37px; height: 37px; flex: none; position: relative; border-radius: 4px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; }
+.slot > img { width: 33px; height: 33px; border-radius: 2px; }
+.slot .cnt { position: absolute; right: 2px; bottom: 0; font: 12px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+.slot.q2 { border-color: var(--q2); } .slot.q3 { border-color: var(--q3); } .slot.q4 { border-color: var(--q4); } .slot.q5 { border-color: var(--q5); } .slot.q0 { border-color: var(--q0); }
+.slot.empty > img { opacity: .35; filter: grayscale(1); }
+
+/* diálogo (UI.Confirm) */
+.fdialog-back { background: var(--overlay); padding: 40px; border-radius: 8px; }
+
+/* moeda */
+.money { font-family: var(--font-num); display: inline-flex; gap: 6px; align-items: center; }
+.money i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 2px; }
+.money .g i { background: radial-gradient(circle at 35% 35%, #ffe680, #c9a227); }
+.money .s i { background: radial-gradient(circle at 35% 35%, #f0f0f0, #9a9a9a); }
+.money .c i { background: radial-gradient(circle at 35% 35%, #f0a070, #a0522d); }
+
+/* =========================================================================
+   3. Marcadores numerados (ligam a peça à legenda)
+   ========================================================================= */
+.mk {
+	position: absolute; z-index: 50; width: 20px; height: 20px; margin: -10px 0 0 -10px;
+	border-radius: 50%; background: var(--accent); color: var(--textOnAccent);
+	font: 700 11px/20px var(--shell-ui); text-align: center; box-shadow: 0 0 0 2px #0b0d10, 0 2px 6px rgba(0,0,0,.6);
+	pointer-events: none; transition: opacity .15s;
+}
+.hide-mk .mk { opacity: 0; }
+.has-mk { position: relative; }
+
+@media (prefers-reduced-motion: reduce) { .mk { transition: none; } }
+@media (max-width: 600px) { .stage { padding: 16px; } .page-head h1 { font-size: 19px; } }

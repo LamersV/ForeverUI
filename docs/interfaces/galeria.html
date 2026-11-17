@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Galeria de widgets</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Widgets/Gallery.lua: janela 820 x 690, COL 384 + 28 de vão; estados de Theme/Skin.lua (Skin.styles).
+	   As classes w-* desta página seguem o widget real (cores por estado); veja a nota no fim sobre
+	   as diferenças para as classes .fb/.fc/.fs/... do foui.css. */
+	.gal { width: 820px; height: 690px; }
+	.gal .fw-content { position: relative; }
+	.gal .page { position: absolute; left: 12px; right: 12px; top: 56px; bottom: 36px; display: flex; gap: 28px; }
+	.gal .colm { width: 384px; display: flex; flex-direction: column; gap: 12px; }
+	.gal .colm > .w-head:not(:first-child) { margin-top: 4px; }
+	.gal .status { position: absolute; left: 12px; bottom: 12px; font-size: 11px; color: var(--textMuted); }
+	.hrow { display: flex; align-items: center; gap: 8px; }
+	.w-head { height: 20px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--title); }
+	.w-head::after { content: ""; flex: 1; height: 1px; background: var(--rimSoft); }
+
+	/* UI.Tabs: rótulo Body, cinza; selecionada branca com barra ciano 2 px, 8 px para dentro */
+	.w-tabs { display: flex; height: 28px; border-bottom: 1px solid var(--line); }
+	.w-tab { height: 28px; padding: 0 16px; display: grid; place-items: center; position: relative; font-size: 12px; color: var(--textMuted); }
+	.w-tab.hov { color: var(--text); }
+	.w-tab.on { color: var(--text); }
+	.w-tab.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--accent); }
+
+	/* UI.Button: button / primary / ghost */
+	.w-btn { height: 24px; min-width: 80px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius); font-size: 12px; white-space: nowrap; flex: none;
+		background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--text); }
+	.w-btn.hov { background: var(--hover); border-color: var(--rimStrong); }
+	.w-btn.prs { background: var(--pressed); border-color: var(--rimStrong); padding-top: 2px; }
+	.w-btn.dis { background: var(--raised); border-color: var(--line); color: var(--textDisabled); }
+	.w-btn.pri { background: var(--primary); border-color: var(--rim); color: var(--title); }
+	.w-btn.pri.hov { background: var(--primaryHover); border-color: var(--rimStrong); }
+	.w-btn.pri.prs { background: var(--primaryPressed); border-color: var(--rimStrong); }
+	.w-btn.pri.dis { background: var(--raised); border-color: var(--line); color: var(--textDisabled); }
+	.w-btn.pri.danger { color: var(--danger); }
+	.w-btn.gho { background: transparent; border-color: transparent; }
+	.w-btn.gho.hov { background: var(--hover); }
+	.w-btn.gho.prs { background: var(--pressed); }
+	.w-btn.gho.dis { background: transparent; color: var(--textDisabled); }
+
+	/* UI.IconButton: 24 px, estilo ghost, ícone 16 cinza (branco com o mouse) */
+	.w-ib { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: var(--radius); color: var(--textMuted); flex: none; }
+	.w-ib .glyph { width: 16px; height: 16px; }
+	.w-ib.hov { background: var(--hover); color: var(--text); }
+	.w-ib.prs { background: var(--pressed); color: var(--text); }
+	.w-ib.dis { color: var(--textDisabled); }
+
+	/* UI.Check: caixa 18, marca 16; UI.RadioGroup: anel 18, ponto 8 */
+	.w-chk { height: 20px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text); white-space: nowrap; }
+	.w-chk .box { width: 18px; height: 18px; flex: none; border-radius: 5px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; color: var(--textOnAccent); }
+	.w-chk .box .glyph { width: 16px; height: 16px; visibility: hidden; }
+	.w-chk.hov .box { border-color: var(--edgeHover); }
+	.w-chk.on .box { background: var(--accent); border-color: var(--accent); }
+	.w-chk.on .box .glyph { visibility: visible; }
+	.w-chk.on.hov .box { border-color: var(--text); }
+	.w-chk.dis { color: var(--textDisabled); }
+	.w-chk.dis .box { border-color: var(--line); }
+	.w-chk.on.dis .box { background: var(--raised); border-color: var(--line); color: var(--textMuted); }
+	.w-chk.rad .box { border-radius: 50%; border-width: 2px; }
+	.w-chk.rad.on .box { background: var(--control); border-color: var(--accent); }
+	.w-chk.rad.on .box::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+	.w-chk.rad.on.dis .box { border-color: var(--line); }
+	.w-chk.rad.on.dis .box::after { background: var(--textDisabled); }
+	.w-chk .box.sw { border-radius: 5px; width: 20px; height: 20px; padding: 2px; }
+	.w-chk .box.sw i { width: 100%; height: 100%; border-radius: 2px; display: block; }
+
+	/* UI.Slider: rótulo e caixa de valor (56 x 20) na mesma linha; trilho de 4 (edge) a toda largura embaixo; polegar: ponto de 14 */
+	.w-sl { width: var(--w, 384px); height: 38px; position: relative; font-size: 12px; }
+	.w-sl .lbl { position: absolute; left: 0; top: 2px; color: var(--text); }
+	.w-sl .val { position: absolute; right: 0; top: 0; width: 56px; height: 20px; display: grid; place-items: center; border-radius: var(--radius); background: var(--control); border: 1.5px solid var(--edge); font: 12px var(--font-num); color: var(--text); }
+	.w-sl .tr { position: absolute; left: 7px; right: 7px; bottom: 6px; height: 4px; background: var(--edge); }
+	.w-sl .fl { position: absolute; left: 7px; bottom: 6px; height: 4px; width: calc((100% - 14px) * var(--v)); background: var(--accent); }
+	.w-sl .th { position: absolute; bottom: 1px; left: calc(7px + (100% - 14px) * var(--v) - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+	.w-sl.hov .tr { background: var(--edgeHover); } .w-sl.hov .th { background: var(--gold); }
+	.w-sl.foc .val { border-color: var(--accent); }
+	.w-sl.dis .lbl, .w-sl.dis .val { color: var(--textDisabled); } .w-sl.dis .val { border-color: var(--line); }
+	.w-sl.dis .fl { background: var(--line); } .w-sl.dis .th { background: var(--textDisabled); }
+
+	/* UI.Input / UI.SearchBox / UI.Dropdown: estilo control (foco = filete ciano) */
+	.w-in { height: 24px; width: var(--w, 384px); display: flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: var(--radius); background: var(--control); border: 1.5px solid var(--edge); font-size: 12px; color: var(--text); position: relative; flex: none; }
+	.w-in .ph { font-size: 11px; color: var(--textMuted); }
+	.w-in.hov { border-color: var(--edgeHover); }
+	.w-in.foc { border-color: var(--accent); }
+	.w-in.dis { border-color: var(--line); color: var(--textDisabled); }
+	.w-in .caret { width: 1px; height: 13px; background: var(--text); }
+	.w-in.srch { padding-left: 6px; }
+	.w-in .glyph.mag { width: 14px; height: 14px; color: var(--textMuted); }
+	.w-in .clr { margin-left: auto; width: 18px; height: 18px; display: grid; place-items: center; color: var(--textMuted); margin-right: -5px; }
+	.w-in .clr .glyph { width: 12px; height: 12px; }
+	.w-in.dd { justify-content: space-between; padding-right: 6px; }
+	.w-in.dd .glyph { width: 14px; height: 14px; color: var(--textMuted); }
+	.w-in.dd.hov .glyph { color: var(--text); }
+	.w-in.dd.dis .glyph { color: var(--textDisabled); }
+
+	/* UI.ProgressBar: 84 x 8 na galeria, caixa control, pílula 2 px para dentro */
+	.w-pb { width: 84px; height: 8px; border-radius: 4px; background: var(--control); box-shadow: inset 0 0 0 1px var(--edge); position: relative; flex: none; }
+	.w-pb i { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc((100% - 4px) * var(--v)); border-radius: 2px; background: var(--c); }
+
+	/* UI.SideNav (28 de altura, 2 entre itens) e linha de UI.List (24) */
+	.w-nav { width: 200px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-radius: var(--radius); font-size: 12px; color: var(--textMuted); position: relative; }
+	.w-nav img { width: 16px; height: 16px; filter: grayscale(1); }
+	.w-nav.hov { background: var(--goldSoft); color: var(--text); } .w-nav.hov img { filter: none; }
+	.w-nav.on { background: var(--accentSoft); color: var(--text); } .w-nav.on img { filter: none; }
+	.w-nav.on::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 2px; background: var(--accent); }
+	.w-row { width: 200px; height: 24px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-radius: var(--radius); font-size: 12px; }
+	.w-row .num { font-family: var(--font-num); }
+	.w-row.hov { background: var(--goldSoft); }
+	.w-thumb { width: 10px; height: 60px; position: relative; display: inline-block; }
+	.w-thumb::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+	.w-thumb i { position: absolute; left: 3px; top: 12px; width: 4px; height: 28px; background: var(--edgeHover); }
+	.w-thumb.hov i { background: var(--textMuted); } .w-thumb.drag i { background: var(--accent); }
+
+	/* matriz de estados */
+	.matrix { display: grid; grid-template-columns: 170px repeat(6, minmax(150px, auto)); gap: 0; background: rgba(14, 15, 17, .96); border: 1.5px solid var(--rim); border-radius: var(--radius); padding: 12px; position: relative; }
+	.matrix > div { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; align-items: center; min-height: 52px; }
+	.matrix > .mh { font: 600 11px var(--shell-ui); color: var(--shell-muted); text-transform: uppercase; letter-spacing: .05em; min-height: 0; padding-top: 0; }
+	.matrix > .rn { font-size: 12px; color: var(--title); flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+	.matrix > .rn small { font: 11px var(--shell-ui); color: var(--shell-muted); }
+	.matrix .na { color: var(--textDisabled); font: 12px var(--shell-ui); }
+	/* diálogo */
+	.dim { background: var(--overlay); background-image: radial-gradient(circle at 40% 30%, rgba(60, 70, 80, .45), rgba(0,0,0,.2)); border-radius: 8px; padding: 32px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; position: relative; }
+	.dlg { width: 360px; position: relative; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); border: 1.5px solid var(--rim); border-radius: var(--radius); box-shadow: 0 0 20px 4px rgba(0, 0, 0, .85); }
+	.dlg .t { font-size: 16px; color: var(--title); margin-bottom: -4px; }
+	.dlg .b { font-size: 12px; color: var(--text); line-height: 1.35; }
+	.dlg .btns { display: flex; justify-content: center; gap: 8px; margin-top: 4px; }
+	.dlg .btns .w-btn { width: 120px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Núcleo</div>
+		<h1>Galeria de widgets</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>/foui ui</code></span>
+		<span>Código <code>Widgets/Gallery.lua</code> · widgets em <code>Widgets/*.lua</code> · estados em <code>Theme/Skin.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Uma janela de conferência com todos os widgets da biblioteca (<code>F.UI</code>) em todos os estados, montada só na primeira vez que abre. A linha no pé mostra cada mudança que um widget avisa (onChange, onCommit, onSelect, cliques). Três abas: Controles, Texto e cores, Listas e navegação.</p>
+
+<section class="scene">
+	<h2>A janela da galeria <small>aba Controles, tudo em repouso</small></h2>
+	<div class="stage">
+		<div class="ui fw gal">
+			<div class="fw-titlebar">
+				<img class="ico" src="img/Hub/Media/icon.png" alt="">
+				<span class="t-title">ForeverUI · Widgets</span>
+				<span class="w-ib" style="width:22px;height:22px"><i class="glyph g-close" style="width:14px;height:14px"></i></span>
+				<span class="mk" style="left:196px;top:15px">1</span>
+			</div>
+			<div class="fw-content">
+				<div class="w-tabs"><span class="w-tab on">Controles</span><span class="w-tab">Texto e cores</span><span class="w-tab">Listas e navegação</span></div>
+				<span class="mk" style="left:96px;top:14px">2</span>
+			</div>
+			<div class="page" style="top:86px">
+				<div class="colm">
+					<div class="w-head">Botões</div>
+					<div class="hrow"><span class="w-btn">Padrão</span><span class="w-btn pri">Ação principal</span><span class="w-btn gho">Discreto</span><span class="w-btn dis">Desligado</span></div>
+					<div class="hrow" style="gap:4px"><span class="w-ib"><i class="glyph g-close"></i></span><span class="w-ib"><i class="glyph g-plus"></i></span><span class="w-ib"><i class="glyph g-minus"></i></span><span class="w-ib"><i class="glyph g-search"></i></span><span class="w-ib"><i class="glyph g-chevron"></i></span><span class="w-ib"><i class="glyph g-check"></i></span></div>
+					<div class="w-head">Caixas de marcar</div>
+					<span class="w-chk on"><span class="box"><i class="glyph g-check"></i></span>Opção ligada</span>
+					<span class="w-chk on" style="margin:-4px 0 0 26px"><span class="box"><i class="glyph g-check"></i></span>Sub-opção (segue a de cima)</span>
+					<span class="w-chk"><span class="box"><i class="glyph g-check"></i></span>Opção desligada</span>
+					<span class="w-chk on dis"><span class="box"><i class="glyph g-check"></i></span>Desligada (fixa)</span>
+					<div class="hrow" style="gap:16px"><span class="w-chk rad"><span class="box"></span>Pequeno</span><span class="w-chk rad on"><span class="box"></span>Médio</span><span class="w-chk rad"><span class="box"></span>Grande</span></div>
+					<div class="w-head">Valores</div>
+					<div class="w-sl" style="--v:.333"><span class="lbl">Escala</span><span class="val">1</span><span class="tr"></span><span class="fl"></span><span class="th"></span></div>
+					<div class="w-sl" style="--v:.333"><span class="lbl">Colunas</span><span class="val">12</span><span class="tr"></span><span class="fl"></span><span class="th"></span></div>
+					<div class="w-sl dis" style="--v:.6"><span class="lbl">Opacidade (desligado)</span><span class="val">0.6</span><span class="tr"></span><span class="fl"></span><span class="th"></span></div>
+				</div>
+				<div class="colm">
+					<div class="w-head">Texto</div>
+					<span class="w-in"><span class="ph">Digite um nome...</span></span>
+					<span class="w-in srch"><i class="glyph g-search mag"></i><span class="ph">Procurar</span></span>
+					<span class="w-in" style="--w:120px"><span class="ph">Só números</span></span>
+					<div class="w-head">Escolhas</div>
+					<div class="hrow" style="gap:12px"><span class="w-in dd" style="--w:176px">Escolha...<i class="glyph g-chevron"></i></span><span class="w-in dd dis" style="--w:176px">Segunda opção<i class="glyph g-chevron"></i></span></div>
+					<div class="w-head">Cor</div>
+					<div class="hrow" style="gap:24px"><span class="w-chk"><span class="box sw"><i style="background:#4FC3F7"></i></span>Cor de destaque</span><span class="w-chk"><span class="box sw"><i style="background:rgba(255,128,51,.6)"></i></span>Com opacidade</span></div>
+					<div class="w-head">Progresso</div>
+					<div class="hrow"><span class="w-pb" style="--v:.65;--c:var(--accent)"><i></i></span><span class="w-pb" style="--v:1;--c:var(--success)"><i></i></span><span class="w-pb" style="--v:.35;--c:var(--warning)"><i></i></span><span class="w-pb" style="--v:.12;--c:var(--danger)"><i></i></span></div>
+					<div class="w-head">Diálogos</div>
+					<div class="hrow"><span class="w-btn">Confirmar...</span><span class="w-btn">Pedir nome...</span><span class="w-btn">Apagar...</span></div>
+				</div>
+			</div>
+			<span class="mk" style="left:200px;top:96px">3</span>
+			<span class="mk" style="left:612px;top:96px">4</span>
+			<span class="mk" style="left:410px;top:300px">5</span>
+			<div class="status">Pronto.</div>
+			<span class="mk" style="left:70px;top:672px">6</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Janela (UI.Window)</b> — 820 × 690, ícone 18, título, fechar de 22 px; arrasta pelo título, lembra a posição, Esc fecha.<span class="src">Gallery.lua:270 · Widgets/Window.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Abas (UI.Tabs)</b> — sobre uma linha fina; a escolhida em branco com a barra ciano de 2 px, 8 px para dentro.<span class="src">Gallery.lua:277 · Tabs.lua (PaintTab)</span></div></li>
+		<li><span class="n">3</span><div><b>Coluna esquerda</b> — botões, botões de ícone, caixas de marcar (com sub-opção recuada 26), grupo de opções e controles deslizantes de 384 px.<span class="src">BuildControls · Gallery.lua:83-124</span></div></li>
+		<li><span class="n">4</span><div><b>Coluna direita</b> (28 px de vão) — campo, busca, campo numérico, menus, amostras de cor, barras de progresso e os três diálogos.<span class="src">Gallery.lua:126-172</span></div></li>
+		<li><span class="n">5</span><div><b>Cabeçalhos</b> — UI.Header: dourado com filete até o fim da coluna; 16 px acima de cada um, 12 entre controles.<span class="src">Layout.lua (UI.Header) · UI.Stack</span></div></li>
+		<li><span class="n">6</span><div><b>Linha de estado</b> — “Pronto.”, depois o nome do widget e o valor que ele avisou, em ciano.<span class="src">Report · Gallery.lua:59-64, 287</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Todos os controles em todos os estados <small>a mesma lógica para todos: desligado &gt; foco &gt; marcado &gt; pressionado &gt; mouse em cima &gt; repouso</small></h2>
+	<div class="stage">
+		<div class="ui matrix">
+			<div class="mh">Widget</div><div class="mh">Repouso</div><div class="mh">Mouse em cima</div><div class="mh">Pressionado</div><div class="mh">Foco</div><div class="mh">Marcado</div><div class="mh">Desligado</div>
+
+			<div class="rn">Botão<small>UI.Button · button</small></div>
+			<div><span class="w-btn">Padrão</span></div><div><span class="w-btn hov">Padrão</span></div><div><span class="w-btn prs">Padrão</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-btn dis">Padrão</span></div>
+
+			<div class="rn">Botão principal<small>style = "primary"</small></div>
+			<div><span class="w-btn pri">Ação principal</span></div><div><span class="w-btn pri hov">Ação principal</span></div><div><span class="w-btn pri prs">Ação principal</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-btn pri dis">Ação principal</span></div>
+
+			<div class="rn">Botão discreto<small>style = "ghost"</small></div>
+			<div><span class="w-btn gho">Discreto</span></div><div><span class="w-btn gho hov">Discreto</span></div><div><span class="w-btn gho prs">Discreto</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-btn gho dis">Discreto</span></div>
+
+			<div class="rn">Botão de ícone<small>UI.IconButton</small></div>
+			<div><span class="w-ib"><i class="glyph g-plus"></i></span></div><div><span class="w-ib hov"><i class="glyph g-plus"></i></span></div><div><span class="w-ib prs"><i class="glyph g-plus"></i></span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-ib dis"><i class="glyph g-plus"></i></span></div>
+
+			<div class="rn">Caixa de marcar<small>UI.Check</small></div>
+			<div><span class="w-chk"><span class="box"><i class="glyph g-check"></i></span>Opção</span></div><div><span class="w-chk hov"><span class="box"><i class="glyph g-check"></i></span>Opção</span></div><div><span class="na">igual ao repouso</span></div><div><span class="na">—</span></div><div style="gap:16px"><span class="w-chk on"><span class="box"><i class="glyph g-check"></i></span>Opção</span><span class="w-chk on hov" title="marcada com o mouse em cima"><span class="box"><i class="glyph g-check"></i></span>+ mouse</span></div><div style="gap:16px"><span class="w-chk dis"><span class="box"><i class="glyph g-check"></i></span>Opção</span><span class="w-chk on dis"><span class="box"><i class="glyph g-check"></i></span>marcada</span></div>
+
+			<div class="rn">Botão de opção<small>UI.RadioGroup</small></div>
+			<div><span class="w-chk rad"><span class="box"></span>Médio</span></div><div><span class="w-chk rad hov"><span class="box" style="border-color:var(--edgeHover)"></span>Médio</span></div><div><span class="na">igual ao repouso</span></div><div><span class="na">—</span></div><div><span class="w-chk rad on"><span class="box"></span>Médio</span></div><div style="gap:16px"><span class="w-chk rad dis"><span class="box" style="border-color:var(--line)"></span>Médio</span><span class="w-chk rad on dis"><span class="box"></span>escolhido</span></div>
+
+			<div class="rn">Controle deslizante<small>UI.Slider (aqui 200 px)</small></div>
+			<div><div class="w-sl" style="--w:200px;--v:.4"><span class="lbl">Colunas</span><span class="val">12</span><span class="tr"></span><span class="fl"></span><span class="th"></span></div></div>
+			<div><div class="w-sl hov" style="--w:200px;--v:.4"><span class="lbl">Colunas</span><span class="val">12</span><span class="tr"></span><span class="fl"></span><span class="th"></span></div></div>
+			<div><div class="w-sl hov" style="--w:200px;--v:.55"><span class="lbl">Colunas</span><span class="val">15</span><span class="tr"></span><span class="fl"></span><span class="th"></span></div></div>
+			<div><div class="w-sl foc" style="--w:200px;--v:.4"><span class="lbl">Colunas</span><span class="val">12<span style="width:1px;height:12px;background:#fff;margin-left:1px;display:inline-block"></span></span><span class="tr"></span><span class="fl"></span><span class="th"></span></div></div>
+			<div><span class="na">—</span></div>
+			<div><div class="w-sl dis" style="--w:200px;--v:.4"><span class="lbl">Colunas</span><span class="val">12</span><span class="tr"></span><span class="fl"></span><span class="th"></span></div></div>
+
+			<div class="rn">Campo de texto<small>UI.Input (aqui 160 px)</small></div>
+			<div><span class="w-in" style="--w:160px"><span class="ph">Digite um nome...</span></span></div><div><span class="w-in hov" style="--w:160px"><span class="ph">Digite um nome...</span></span></div><div><span class="na">—</span></div><div><span class="w-in foc" style="--w:160px">Thrall<span class="caret"></span></span></div><div><span class="na">—</span></div><div><span class="w-in dis" style="--w:160px">Thrall</span></div>
+
+			<div class="rn">Busca<small>UI.SearchBox</small></div>
+			<div><span class="w-in srch" style="--w:160px"><i class="glyph g-search mag"></i><span class="ph">Procurar</span></span></div><div><span class="w-in srch hov" style="--w:160px"><i class="glyph g-search mag"></i><span class="ph">Procurar</span></span></div><div><span class="na">—</span></div><div><span class="w-in srch foc" style="--w:160px"><i class="glyph g-search mag"></i>poção<span class="caret"></span><span class="clr"><i class="glyph g-close"></i></span></span></div><div><span class="na">—</span></div><div><span class="w-in srch dis" style="--w:160px"><i class="glyph g-search mag"></i>poção</span></div>
+
+			<div class="rn">Menu suspenso<small>UI.Dropdown</small></div>
+			<div><span class="w-in dd" style="--w:160px">Primeira opção<i class="glyph g-chevron"></i></span></div><div><span class="w-in dd hov" style="--w:160px">Primeira opção<i class="glyph g-chevron"></i></span></div><div style="flex-direction:column;align-items:flex-start;gap:4px"><span class="w-in dd hov" style="--w:160px">Primeira opção<i class="glyph g-chevron"></i></span><div class="fmenu" style="min-width:160px"><div class="mi sel">◉ Primeira opção</div><div class="mi is-hover">○ Segunda opção</div><div class="mi">○ Terceira opção</div></div></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-in dd dis" style="--w:160px">Segunda opção<i class="glyph g-chevron"></i></span></div>
+
+			<div class="rn">Amostra de cor<small>UI.ColorSwatch</small></div>
+			<div><span class="w-chk"><span class="box sw"><i style="background:#4FC3F7"></i></span>Destaque</span></div><div><span class="w-chk hov"><span class="box sw"><i style="background:#4FC3F7"></i></span>Destaque</span></div><div><span class="na">abre o seletor do jogo</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-chk dis"><span class="box sw"><i style="background:#4FC3F7"></i></span>Destaque</span></div>
+
+			<div class="rn">Aba<small>UI.Tabs</small></div>
+			<div><span class="w-tab">Listas</span></div><div><span class="w-tab hov">Listas</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-tab on">Listas</span></div><div><span class="na">—</span></div>
+
+			<div class="rn">Navegação lateral<small>UI.SideNav (200 px)</small></div>
+			<div><span class="w-nav"><img src="img/game/inv_misc_bag_08.png" alt="">Bolsas</span></div><div><span class="w-nav hov"><img src="img/game/inv_misc_bag_08.png" alt="">Bolsas</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="w-nav on"><img src="img/game/inv_misc_bag_08.png" alt="">Bolsas</span></div><div><span class="na">—</span></div>
+
+			<div class="rn">Linha de lista<small>UI.List (24 px)</small></div>
+			<div><span class="w-row"><span>Linha 12</span><span class="num">1.644</span></span></div><div><span class="w-row hov"><span>Linha 12</span><span class="num">1.644</span></span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div>
+
+			<div class="rn">Barra de rolagem<small>UI.SkinScrollBar</small></div>
+			<div><span class="w-thumb"><i></i></span></div><div><span class="w-thumb hov"><i></i></span></div><div><span class="w-thumb drag"><i></i></span><span class="na" style="margin-left:8px">arrastando</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div><div><span class="na">—</span></div>
+
+			<span class="mk" style="left:420px;top:240px">7</span>
+			<span class="mk" style="left:600px;top:340px">8</span>
+			<span class="mk" style="left:270px;top:455px">9</span>
+			<span class="mk" style="left:740px;top:530px">10</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">7</span><div><b>Estados dos botões</b> — mouse em cima: fundo mais claro e filete dourado forte; pressionado: fundo escuro, filete forte e o texto desce 1 px; desligado: filete neutro e texto apagado (o principal fica cinza também).<span class="src">Skin.styles.button / primary / ghost · ButtonOnState · Button.lua</span></div></li>
+		<li><span class="n">8</span><div><b>Marcado</b> — caixa ciano com a marca escura; com o mouse em cima o filete fica branco; marcada e desligada: caixa cinza-escura (<code>raised</code>) e marca cinza.<span class="src">control.checked / checkedHover / checkedDisabled · CheckOnState · Check.lua</span></div></li>
+		<li><span class="n">9</span><div><b>Controle deslizante</b> — polegar branco, dourado com o mouse ou arrastando; trilho clareia com o mouse; a caixa de valor ganha o filete ciano no foco e aceita vírgula ou ponto.<span class="src">Paint · Slider.lua</span></div></li>
+		<li><span class="n">10</span><div><b>Campos e menus</b> — foco = filete ciano; o espaço reservado some com o foco; o chevron do menu fica branco com o mouse. O menu aberto é o do jogo, com a nossa caixa.<span class="src">Skin.styles.control · Input.lua · Dropdown.lua</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>UI.Confirm <small>os três diálogos da galeria: confirmar (com título), pedir nome (com campo, em foco) e apagar (perigo)</small></h2>
+	<div class="stage">
+		<div class="ui dim">
+			<div class="dlg">
+				<div class="t">Diálogos</div>
+				<div class="b">Aplicar as mudanças em todos os personagens?</div>
+				<div class="btns"><span class="w-btn pri">OK</span><span class="w-btn">Cancelar</span></div>
+				<span class="mk" style="left:16px;top:16px">11</span>
+			</div>
+			<div class="dlg">
+				<div class="b">Nome do novo perfil:</div>
+				<span class="w-in foc" style="--w:328px"><span class="caret"></span><span class="ph">Digite um nome...</span></span>
+				<div class="btns"><span class="w-btn pri">OK</span><span class="w-btn">Cancelar</span></div>
+				<span class="mk" style="left:180px;top:52px">12</span>
+			</div>
+			<div class="dlg">
+				<div class="b">Apagar este item de vez? Não dá para desfazer.</div>
+				<div class="btns"><span class="w-btn pri danger">Apagar</span><span class="w-btn">Cancelar</span></div>
+				<span class="mk" style="left:120px;top:56px">13</span>
+			</div>
+			<span class="mk" style="left:16px;top:16px">14</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">11</span><div><b>Caixa</b> — 360 px de largura, o corpo e o filete de janela; título na fonte Title, texto Body com quebra, 16 px de margem; a altura segue o texto.<span class="src">Dialog.lua: WIDTH 360, Build / UI.Confirm</span></div></li>
+		<li><span class="n">12</span><div><b>Com campo</b> (<code>input = true</code>) — campo de 328 px já em foco; Enter aceita, Esc cancela.<span class="src">Dialog.lua (input)</span></div></li>
+		<li><span class="n">13</span><div><b>Perigo</b> (<code>danger = true</code>) — o botão principal com o texto em vermelho. Botões de 120 px, centrados, 8 px entre eles (sem cancelar: um só, no meio).<span class="src">fuiLabelColor = danger</span></div></li>
+		<li><span class="n">14</span><div><b>Fundo escurecido</b> — preto a 55% sobre a tela toda; pega os cliques em volta. Um diálogo por vez (um novo cancela o aberto).<span class="src">overlay · FULLSCREEN_DIALOG</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>As abas “Texto e cores” (as 8 fontes do tema com uma frase de exemplo e a grade das 24 cores) e “Listas e navegação” (navegação lateral de 200 px e uma lista de 200 linhas recicladas); a matriz acima mostra as peças delas.</li>
+		<li>Os sons (clique, marcar/desmarcar, aba, abrir/fechar), a dica dos widgets ao passar o mouse e o seletor de cor do jogo.</li>
+		<li>A marca da caixa e os ícones são as formas de <code>Theme/Media</code>; aqui, os SVG do <code>foui.css</code>.</li>
+		<li><b>Diferenças do <code>foui.css</code> para os widgets reais</b> (esta página usa classes próprias <code>w-*</code> por isso): <code>.fb.ghost</code> tem texto cinza e fundo dourado com o mouse (o real: texto branco e fundo <code>hover</code>); <code>.fb.primary</code> usa <code>gold</code> (#FFD161) no texto, o real usa <code>title</code> (#FFD100); <code>.fb.is-pressed</code> não acende o filete forte; <code>.fib:hover</code> fica dourado (o real: fundo <code>hover</code> e ícone branco); <code>.fc.on</code> com o mouse perde o filete ciano para o cinza (o real fica branco) e <code>.fc.off.on</code> pinta a caixa de cinza claro (o real: <code>raised</code> com marca cinza); <code>.fs</code> põe o valor ao lado do trilho e o polegar como anel ciano (o real: valor de 56 px na linha do rótulo, polegar branco cheio de 14 px, trilho <code>edge</code>); <code>.fi .ph</code> usa 12 px <code>textDisabled</code> (o real: Small 11 px <code>textMuted</code>) e falta o <code>:hover</code> do campo; o chevron de <code>.fd</code> é dourado (o real: cinza, branco com o mouse); <code>.ftab.on</code> pinta o texto de ciano e a barra ocupa a aba toda (o real: texto branco, barra 8 px para dentro); <code>.fnav .ni</code> tem 26 px e texto branco (o real: 28 px, texto cinza até o mouse ou a seleção, ícone sem cor em repouso); o polegar de <code>.fscroll</code> em repouso é <code>textMuted</code> (o real: <code>edgeHover</code>).</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

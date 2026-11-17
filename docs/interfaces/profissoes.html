@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Profissões</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Professions.lua: TITLE_H 25 (a fileira principal começa 41 abaixo, a lista de receitas 72);
+	   cartões principais 664 x 142 (sobrepostos 5), secundários 225 x 275 (sobrepostos 6), nosso cartão
+	   CARD_INSET 4 para dentro. Abas laterais a 60 do topo, 2 entre elas. */
+	.pw { display: block; }
+	.a { position: absolute; }
+	.tb { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; place-items: center; }
+	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.tb .t-title { text-shadow: 1px -1px 0 #000; }
+	.tb .fib { position: absolute; right: 5px; top: 1.5px; width: 22px; height: 22px; }
+
+	.bm { position: absolute; left: 100%; width: 44px; height: 44px; margin-left: -1.5px; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 6px 6px 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.35); }
+
+	/* cartões da visão geral */
+	.pc { position: absolute; background: var(--surface); border: 1.5px solid var(--edge); border-radius: 6px; overflow: hidden; }
+	.pc .wm { position: absolute; right: 10px; top: 10px; width: 96px; height: 96px; opacity: .07; filter: grayscale(1); clip-path: inset(8%); transform: scale(1.18); }
+	.pc .nm { position: absolute; font-size: 16px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.pc .rk { position: absolute; font-size: 12px; color: var(--textMuted); }
+	.pc .x { position: absolute; width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; color: var(--textMuted); }
+	.pc .x .glyph { width: 12px; height: 12px; }
+	.pc .x.hv { background: var(--hover); color: var(--danger); }
+	/* barra de perícia como as de experiência: trilho surface, pílula ciano com degradê e brilho */
+	.pb { position: absolute; height: 22px; border-radius: 6px; background: var(--surface); border: 1.5px solid var(--edge); }
+	.pb .f { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--v) - 4px); border-radius: 5px; overflow: hidden;
+		background: linear-gradient(rgb(131,214,250), rgb(59,146,185)); }
+	.pb .f::after { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 1px; background: rgba(255,255,255,.18); }
+	.pb .t { position: absolute; inset: 0; display: grid; place-items: center; font: 11px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000; }
+	/* botão de magia (seguro, do jogo): nosso ícone pintado na nossa caixa */
+	.spb { position: absolute; display: flex; align-items: center; gap: 10px; }
+	.spb .ib { width: 40px; height: 40px; flex: none; border-radius: 5px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
+	.spb .ib img { width: 36px; height: 36px; }
+	.spb .s1 { font-size: 12px; color: var(--text); }
+	.spb .s2 { font-size: 11px; color: var(--textMuted); }
+
+	/* página de criação */
+	.card { position: absolute; background: var(--surface); border: 1.5px solid var(--edge); border-radius: 6px; }
+	.flt { position: absolute; height: 22px; padding: 0 10px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: flex; align-items: center; gap: 6px; font-size: 12px; }
+	.flt .glyph { width: 10px; height: 10px; color: var(--gold); }
+	.rl { position: absolute; overflow: hidden; }
+	.rc { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 13px; color: var(--title); position: relative; }
+	.rc::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 1px; height: 1px; background: var(--rimSoft); }
+	.rc .glyph { width: 10px; height: 10px; color: var(--title); }
+	.rr { height: 20px; display: flex; align-items: center; padding-left: 24px; font-size: 12px; position: relative; border-radius: 4px; }
+	.rr.hv { background: var(--goldSoft); }
+	.rr.sel { background: var(--accentSoft); }
+	.rr.sel::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 2px; background: var(--accent); border-radius: 1px; }
+	.d-o { color: #FF8040; } .d-y { color: #FFFF00; } .d-g { color: #40BF40; } .d-x { color: #808080; }
+	.ibox { position: absolute; border-radius: 4px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; }
+	.ibox img { width: calc(100% - 2px); height: calc(100% - 2px); clip-path: inset(8%); transform: scale(1.18); border-radius: 2px; }
+	.ibox.q2 { border-color: var(--q2); } .ibox.q1 { border-color: #fff; }
+	.rg { position: absolute; display: flex; align-items: center; gap: 10px; font-size: 12px; }
+	.rg .ibox { position: relative; width: 40px; height: 40px; }
+	.rg .cnt { position: absolute; right: 2px; bottom: 0; font: 12px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+	.step { position: absolute; width: 18px; height: 18px; border-radius: 4px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--text); }
+	.step .glyph { width: 10px; height: 10px; }
+	.fsc { position: absolute; width: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+	.fsc .glyph { width: 8px; height: 8px; color: var(--textMuted); }
+	.fsc .rail { flex: 1; width: 4px; border-radius: 2px; background: var(--line); position: relative; }
+	.fsc .thumb { position: absolute; left: -1px; right: -1px; top: var(--top, 0%); height: var(--h, 30%); border-radius: 3px; background: var(--textMuted); }
+	.stage .wrapR { padding-right: 52px; }
+	/* medalhão (Kit.MedallionArt, Window.lua:93-106): 50 px no canto da janela (as bordas na dela,
+	   os dois filetes viram um), cantos superior direito e inferior esquerdo retos; ícone pintado de 40 */
+	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; }
+	.fw > .medal img { width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Profissões</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>K</code> (Profissões), o botão do menu ou lançando uma profissão</span>
+		<span>Código <code>Blizzard/Professions.lua</code> · peças em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela de profissões do próprio jogo (<code>ProfessionsFrame</code> de Camelot, que também faz o papel do livro de profissões) vestida no tema. A visão geral mostra as duas profissões principais e as três secundárias como os nossos cartões; a página de criação, a lista de receitas e o painel da receita. As abas viram marcadores na borda direita, com os nossos ícones pintados por profissão.</p>
+
+<section class="scene">
+	<h2>Visão geral “Profissões” <small>Alfaiataria 300, Encantamento 285 e as três secundárias</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw pw" style="width:704px;height:640px">
+			<span class="medal"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
+			<span class="mk" style="left:54px;top:12px">11</span>
+			<div class="tb"><span class="t-title">Profissões</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<span class="mk" style="left:400px;top:12px">1</span>
+
+			<div class="bm on" style="top:60px"><img src="img/Media/Tabs/prof_overview.png" alt=""></div>
+			<div class="bm" style="top:106px"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></div>
+			<div class="bm" style="top:152px"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></div>
+			<div class="bm" style="top:198px"><img src="img/Media/Tabs/prof_cooking.png" alt=""></div>
+			<div class="bm" style="top:244px"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></div>
+			<span class="mk" style="left:752px;top:82px">2</span>
+
+			<!-- principais: 664 x 142, sobrepostas 5; nosso cartão 4 para dentro -->
+			<div class="pc" style="left:24px;top:45px;width:656px;height:134px">
+				<img class="wm" src="img/game/trade_tailoring.png" alt="">
+				<span class="nm" style="left:16px;top:14px">Alfaiataria</span>
+				<span class="rk" style="left:16px;top:36px">Artesão</span>
+				<div class="pb" style="left:16px;top:62px;width:290px;--v:100%"><span class="f"></span><span class="t">300/300</span></div>
+				<div class="spb" style="left:360px;top:20px"><span class="ib"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span><div><div class="s1">Alfaiataria</div><div class="s2">Artesão</div></div></div>
+				<span class="x" style="right:8px;top:8px"><i class="glyph g-close"></i></span>
+			</div>
+			<span class="mk" style="left:30px;top:52px">3</span>
+			<span class="mk" style="left:600px;top:60px">4</span>
+			<span class="mk" style="left:320px;top:118px">5</span>
+			<span class="mk" style="left:380px;top:60px">6</span>
+
+			<div class="pc" style="left:24px;top:182px;width:656px;height:134px">
+				<img class="wm" src="img/game/trade_engraving.png" alt="">
+				<span class="nm" style="left:16px;top:14px">Encantamento</span>
+				<span class="rk" style="left:16px;top:36px">Artesão</span>
+				<div class="pb" style="left:16px;top:62px;width:290px;--v:95%"><span class="f"></span><span class="t">285/300</span></div>
+				<div class="spb" style="left:360px;top:20px"><span class="ib"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span><div><div class="s1">Encantamento</div><div class="s2">Artesão</div></div></div>
+				<div class="spb" style="left:360px;top:72px"><span class="ib"><img src="img/Media/Tabs/sec_disenchant.png" alt=""></span><div><div class="s1">Desencantar</div></div></div>
+				<span class="x hv" style="right:8px;top:8px"><i class="glyph g-close"></i></span>
+			</div>
+			<span class="mk" style="left:380px;top:258px">7</span>
+			<span class="mk" style="left:652px;top:200px">8</span>
+
+			<!-- secundárias: 225 x 275, sobrepostas 6 -->
+			<div class="pc" style="left:24px;top:325px;width:217px;height:267px">
+				<span class="nm" style="left:14px;top:14px">Culinária</span>
+				<span class="rk" style="left:14px;top:36px">Especialista</span>
+				<div class="pb" style="left:14px;top:62px;width:186px;--v:74%"><span class="f"></span><span class="t">167/225</span></div>
+				<div class="spb" style="left:14px;top:104px"><span class="ib"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span><div class="s1">Culinária</div></div>
+				<div class="spb" style="left:14px;top:154px"><span class="ib"><img src="img/Media/Tabs/sec_campfire.png" alt=""></span><div class="s1">Fogueira Básica</div></div>
+			</div>
+			<div class="pc" style="left:243px;top:325px;width:217px;height:267px">
+				<span class="nm" style="left:14px;top:14px">Pesca</span>
+				<span class="rk" style="left:14px;top:36px">Artesão</span>
+				<div class="pb" style="left:14px;top:62px;width:186px;--v:83%"><span class="f"></span><span class="t">250/300</span></div>
+				<div class="spb" style="left:14px;top:104px"><span class="ib"><img src="img/Media/Tabs/prof_fishing.png" alt=""></span><div class="s1">Pesca</div></div>
+			</div>
+			<div class="pc" style="left:462px;top:325px;width:217px;height:267px">
+				<span class="nm" style="left:14px;top:14px">Primeiros Socorros</span>
+				<span class="rk" style="left:14px;top:36px">Artesão</span>
+				<div class="pb" style="left:14px;top:62px;width:186px;--v:100%"><span class="f"></span><span class="t">300/300</span></div>
+				<div class="spb" style="left:14px;top:104px"><span class="ib"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span><div class="s1">Primeiros Socorros</div></div>
+			</div>
+			<span class="mk" style="left:30px;top:332px">9</span>
+			<span class="mk" style="left:30px;top:485px">10</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Título centrado</b> — nosso texto num quadro acima das páginas, na fonte Title em dourado; na visão geral, “Profissões” (o jogo às vezes deixa vazio).<span class="src">DressTitle · Professions.lua:145-182 · TITLE_SIDE 54</span></div></li>
+		<li><span class="n">2</span><div><b>Abas laterais</b> — marcadores de 44 na borda direita, 60 abaixo do topo, 2 px entre eles: visão geral (<code>prof_overview</code>) e uma por profissão com janela de criação (<code>prof_*</code> pela linha de perícia). A escolhida em ciano.<span class="src">Kit.LargeSideTab · SyncTabIcon · PROFESSION_ICONS (Professions.lua:225)</span></div></li>
+		<li><span class="n">3</span><div><b>Cartão de profissão principal</b> — a arte do jogo (uma textura só) some; nosso cartão (surface, borda neutra) 4 px para dentro, deixando um vão entre vizinhos que o jogo sobrepõe.<span class="src">DressCard · Professions.lua:502 · CARD_INSET 4</span></div></li>
+		<li><span class="n">4</span><div><b>Marca-d’água</b> — o ícone da profissão em 96 px, cinza e a 7%, 10 px para dentro do canto.<span class="src">PaintMark · MARK_SIZE 96 · MARK_ALPHA 0.07 · MARK_INSET 10</span></div></li>
+		<li><span class="n">5</span><div><b>Barra de perícia</b> — como as barras de experiência: trilho surface com borda neutra, pílula ciano arredondada com degradê vertical e uma linha de brilho; o texto do jogo por cima.<span class="src">BAR_INSET 2 · TOP_LIFT/BOTTOM_DIM 0.25 · GLOSS_ALPHA 0.18</span></div></li>
+		<li><span class="n">6</span><div><b>Magia da profissão</b> — o botão seguro do jogo com o nosso ícone pintado por cima (o do jogo a 0), na nossa caixa; acinzentado como o jogo acinzenta o dele.<span class="src">PaintSpellIcons · Professions.lua:443-470</span></div></li>
+		<li><span class="n">7</span><div><b>Outras magias</b> — o ícone pintado <code>sec_*</code> pelo nome (Desencantar, Fundir, Encontrar Minérios, Fogueira Básica…; <code>sec_other</code> quando não conhece).<span class="src">SECONDARY_IDS · SECONDARY_NAMES · Professions.lua:417-440</span></div></li>
+		<li><span class="n">8</span><div><b>Esquecer profissão</b> — o “X” do jogo como nossa caixa fantasma de 18 com o glifo fechar (12): cinza em repouso, vermelho com o mouse em cima.<span class="src">DressUnlearn · Professions.lua:473 · UNLEARN_BOX 18 · UNLEARN_GLYPH 12</span></div></li>
+		<li><span class="n">9</span><div><b>Cartões secundários</b> — Culinária, Pesca e Primeiros Socorros, 225 × 275 no jogo, no mesmo cartão, barra e botões.<span class="src">CARDS (Professions.lua:136)</span></div></li>
+		<li><span class="n">10</span><div><b>Segunda magia de um cartão secundário</b> — Fogueira Básica com o nosso <code>sec_campfire</code>.<span class="src">SecondaryIcon</span></div></li>
+		<li><span class="n">11</span><div><b>Medalhão</b> — nosso quadrado de 50 no canto, sobre as páginas, com o ícone pintado da aba escolhida (visão geral ou a profissão; sem aba, o nosso ícone de profissões).<span class="src">DressMedallion · PaintMedallion · Professions.lua:188-202, 261-271</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Página de criação “Alfaiataria” <small>uma receita escolhida, mouse sobre outra</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw pw" style="width:942px;height:658px">
+			<span class="medal"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
+			<div class="tb"><span class="t-title">Alfaiataria</span><span class="fib"><i class="glyph g-close"></i></span></div>
+
+			<div class="bm" style="top:60px"><img src="img/Media/Tabs/prof_overview.png" alt=""></div>
+			<div class="bm on" style="top:106px"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></div>
+			<div class="bm" style="top:152px"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></div>
+			<div class="bm" style="top:198px"><img src="img/Media/Tabs/prof_cooking.png" alt=""></div>
+			<div class="bm" style="top:244px"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></div>
+
+			<div class="pb" style="left:62px;top:34px;width:226px;--v:100%"><span class="f"></span><span class="t">Alfaiataria 300/300</span></div>
+			<span class="mk" style="left:62px;top:38px">1</span>
+
+			<!-- lista de receitas -->
+			<div class="card" style="left:8px;top:72px;width:284px;height:578px"></div>
+			<span class="fi a" style="left:16px;top:80px;width:180px;height:22px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="flt" style="left:202px;top:80px">Filtro <i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:16px;top:82px">2</span>
+			<span class="mk" style="left:270px;top:82px">3</span>
+			<div class="rl" style="left:14px;top:110px;width:258px;height:532px">
+				<div class="rc"><i class="glyph g-minus"></i>Tecido</div>
+				<div class="rr d-x">Rolo de Tecido Rúnico</div>
+				<div class="rr d-x">Rolo de Tecido Mágico</div>
+				<div class="rc"><i class="glyph g-minus"></i>Peito</div>
+				<div class="rr sel d-y">Robe de Tecido Rúnico</div>
+				<div class="rr d-o">Túnica de Tecido Rúnico</div>
+				<div class="rr hv d-g">Veste da Tempestade de Fogo</div>
+				<div class="rr d-x">Robe do Arcanista</div>
+				<div class="rc"><i class="glyph g-minus"></i>Costas</div>
+				<div class="rr d-o">Manto de Tecido Rúnico</div>
+				<div class="rr d-y">Capa Brilhante</div>
+				<div class="rc"><i class="glyph g-minus"></i>Bolsas</div>
+				<div class="rr d-o">Bolsa de Tecido Rúnico</div>
+				<div class="rr d-g">Bolsa de Tecido Mágico</div>
+				<div class="rc"><i class="glyph g-plus"></i>Cabeça</div>
+				<div class="rc"><i class="glyph g-plus"></i>Mãos</div>
+				<div class="rc"><i class="glyph g-plus"></i>Pernas</div>
+				<div class="rc"><i class="glyph g-plus"></i>Pés</div>
+				<div class="rc"><i class="glyph g-plus"></i>Camisas</div>
+			</div>
+			<div class="fsc" style="left:276px;top:112px;height:528px;--top:0%;--h:72%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			<span class="mk" style="left:22px;top:122px">4</span>
+			<span class="mk" style="left:16px;top:212px">5</span>
+			<span class="mk" style="left:250px;top:248px">6</span>
+
+			<!-- painel da receita -->
+			<div class="card" style="left:300px;top:72px;width:634px;height:578px"></div>
+			<span class="ibox q2" style="left:320px;top:92px;width:52px;height:52px"><img src="img/game/inv_chest_cloth_12.png" alt=""></span>
+			<span class="a" style="left:384px;top:96px;font-size:16px;color:var(--q2);text-shadow:1px -1px 0 #000">Robe de Tecido Rúnico</span>
+			<span class="a t-muted" style="left:384px;top:120px">Requer Alfaiataria (275)</span>
+			<span class="mk" style="left:320px;top:92px">7</span>
+			<p class="a fnote" style="left:320px;top:160px;width:560px;margin:0">Peito · Tecido · Armadura 78 · +18 Intelecto · +12 Espírito · Requer nível 55</p>
+
+			<span class="a t-heading" style="left:320px;top:200px">Reagentes:</span>
+			<div class="rg" style="left:320px;top:224px"><span class="ibox q1"><img src="img/game/inv_fabric_purple_02.png" alt=""><span class="cnt">5</span></span><span>12/5 Rolo de Tecido Rúnico</span></div>
+			<div class="rg" style="left:620px;top:224px"><span class="ibox q1"><img src="img/game/inv_misc_thread_01.png" alt=""><span class="cnt">1</span></span><span>3/1 Linha Rúnica</span></div>
+			<div class="rg" style="left:320px;top:272px"><span class="ibox q1"><img src="img/game/inv_fabric_purple_01.png" alt=""><span class="cnt">2</span></span><span class="t-bad">0/2 Tecido Rúnico</span></div>
+			<span class="mk" style="left:320px;top:226px">8</span>
+
+			<label class="fc a" style="left:320px;top:568px"><span class="box"><i class="glyph g-check"></i></span>Acompanhar receita</label>
+			<span class="mk" style="left:320px;top:570px">9</span>
+
+			<span class="step" style="left:612px;top:620px"><i class="glyph g-minus"></i></span>
+			<span class="fi a" style="left:634px;top:618px;width:44px;height:22px;justify-content:center">1</span>
+			<span class="step" style="left:682px;top:620px"><i class="glyph g-plus"></i></span>
+			<span class="fb a" style="left:708px;top:617px;width:110px">Criar todos</span>
+			<span class="fb a" style="left:822px;top:617px;width:104px">Criar</span>
+			<span class="mk" style="left:612px;top:620px">10</span>
+			<span class="mk" style="left:822px;top:620px">11</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Barra da profissão</b> — a mesma pílula ciano das barras de perícia (o fogo, a moldura e o brilho do jogo somem).<span class="src">Professions.lua (cabeçalho, “every skill bar”)</span></div></li>
+		<li><span class="n">2</span><div><b>Busca</b> — a do jogo na nossa caixa, 22 de altura como a do grimório.<span class="src">Kit.SearchBox · SEARCH_H 22</span></div></li>
+		<li><span class="n">3</span><div><b>Filtro</b> — o filtro do jogo (<code>WowStyle1FilterDropdown</code>) na nossa caixa de botão.<span class="src">Kit.FilterDropdown</span></div></li>
+		<li><span class="n">4</span><div><b>Categoria</b> — nosso título dourado com +/− e filete.<span class="src">DressHeader · PaintCollapse · Professions.lua:615-650</span></div></li>
+		<li><span class="n">5</span><div><b>Receita escolhida</b> — faixa ciano suave com um marcador ciano de 2 px à esquerda; a cor do nome (dificuldade) é a do jogo.<span class="src">MARKER_W 2 · SetSelected seguido</span></div></li>
+		<li><span class="n">6</span><div><b>Mouse sobre a receita</b> — faixa dourada suave.<span class="src">HighlightOverlay → nossa faixa</span></div></li>
+		<li><span class="n">7</span><div><b>Ícone da receita</b> — a máscara redonda do jogo sai, o ícone fica quadrado na nossa caixa com o filete na cor da qualidade.<span class="src">DressOutput · Professions.lua:741 · ICON_OUTSET 1</span></div></li>
+		<li><span class="n">8</span><div><b>Reagentes</b> — o botão do jogo na nossa caixa de item, filete na cor da qualidade (o filete encosta no ícone); o nome e a contagem são do jogo.<span class="src">AfterSlotQuality · DressReagentButton · Professions.lua:701-723</span></div></li>
+		<li><span class="n">9</span><div><b>Caixas de marcar</b> — Acompanhar receita (e “melhor qualidade”, quando houver) como as nossas.<span class="src">Kit.Check</span></div></li>
+		<li><span class="n">10</span><div><b>Quantidade</b> — o campo numérico na nossa caixa (22) e as setas como caixas de 18.<span class="src">STEP_BOX 18 · SEARCH_H 22</span></div></li>
+		<li><span class="n">11</span><div><b>Criar / Criar todos</b> — os botões de três partes do jogo na nossa caixa de botão.<span class="src">CreateButton / CreateAllButton (UpdateButton seguido)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Tamanho da janela: o código não diz. A visão geral foi desenhada em 704 × 640 a partir dos cartões (664 × 142 e 225 × 275, a fileira principal 41 abaixo do topo); a página de criação usa o tamanho padrão da janela de profissões da Blizzard (942 × 658). A divisão entre lista e painel da receita é aproximada.</li>
+		<li>O arranjo dentro dos cartões (nome, posto, barra, botões de magia à direita) é aproximado; as peças e as cores são as do código.</li>
+		<li>O brilho (<code>Flare</code>) e a animação da barra do jogo somem; a nossa barra acompanha <code>skillLevel / maxSkillLevel</code> a cada <code>Update</code>.</li>
+		<li>Os espaços de equipamento de profissão, o botão de link, a estrela de favorito e a concentração continuam como o jogo desenha.</li>
+		<li>Os nomes de receitas e itens são exemplos do clássico em ptBR.</li>
+	</ul>
+</div>
+</body>
+</html>

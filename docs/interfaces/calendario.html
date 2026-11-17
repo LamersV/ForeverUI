@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Calendário</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* ---- janela do jogo no tema (Blizzard/Window.lua): igual nas páginas deste grupo ---- */
+	.gw { display: block; }
+	.gw > * { position: absolute; }
+	.gw > .fw-titlebar { left: 0; right: 0; top: 0; height: 22px; justify-content: center; padding: 0; }
+	.gw > .fw-titlebar .t-title { flex: none; text-shadow: 1px -1px 0 #000; }
+	.gw > .fw-titlebar .fib { position: absolute; right: 5px; top: 0; }
+	.pagebtn { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--gold); }
+	.pagebtn .glyph { width: 12px; height: 12px; }
+
+	/* ---- só desta página: CalendarFrame 659 × 624 (Calendar.lua:81-90) ---- */
+	.cal { width: 659px; height: 624px; }
+	.cal .plate { left: 0; right: 0; top: 0; height: 46px; border-bottom: 1px solid var(--rimSoft); margin: 0 8px; }
+	.month { left: 0; right: 0; top: 7px; text-align: center; line-height: 1.2; }
+	.month .t-title { display: block; text-shadow: 1px -1px 0 #000; }
+	.month .t-small { display: block; }
+	.wk { left: 12px; top: 46px; width: 637px; height: 28px; display: grid; grid-template-columns: repeat(7, 91px);
+		background: var(--control); border-bottom: 1px solid var(--rimSoft); }
+	.wk span { display: grid; place-items: center; font-size: 12px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+	.wk span.glow { background: linear-gradient(to top, rgba(79,195,247,.28), transparent); }
+	.days { left: 12px; top: 74px; width: 637px; display: grid; grid-template-columns: repeat(7, 91px); grid-auto-rows: 91px; }
+	.d { position: relative; margin: 1px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--edge); overflow: hidden; }
+	.d .n { position: absolute; left: 6px; top: 4px; font: 13px var(--font-num); color: var(--text); text-shadow: 1px 1px 0 #000; z-index: 2; }
+	.d.other { background: rgba(22,23,26,.46); border-color: rgba(255,255,255,.05); }
+	.d.other::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.4); z-index: 3; }
+	.d.today { border-color: var(--accent); }
+	.d.today .n { color: var(--accent); }
+	.d.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); }
+	.d.is-hover { border-color: var(--rimStrong); }
+	.d .art { position: absolute; inset: 0; background-size: 128px 128px; background-position: 0 0; } /* o recorte do jogo: 91/128 da imagem */
+	.d .ev { position: absolute; left: 4px; right: 4px; bottom: 3px; z-index: 2; display: flex; flex-direction: column; gap: 1px; }
+	.d .ev span { font-size: 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); text-shadow: 1px 1px 0 #000; }
+	.d .ev .t { color: var(--title); }
+	.d .ev .ok { color: #3FE03F; }
+	/* janela lateral (feriado) */
+	.side { width: 300px; height: 340px; }
+	.side .body { left: 14px; right: 14px; top: 34px; }
+	.side .pic { width: 100%; height: 96px; border-radius: var(--radius); background: url(img/game/calendar_darkmoonfaireelwynnstart.png) center / cover; border: 1.5px solid var(--edge); }
+	.side p { margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--text); }
+	.stage.cal-stage { gap: 16px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Calendário</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com o relógio do minimapa (ou <code>/calendar</code>)</span>
+		<span>Código <code>Blizzard/Calendar.lua</code> · kit em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">O calendário do jogo (659 × 624, o tamanho do jogo) no tema: o nosso calendário pintado num medalhão no canto, a placa do mês vira a área de título, com setas em caixas quadradas; o cabeçalho dos dias da semana é uma faixa escura com filete dourado; cada um dos 42 dias é um cartão nosso. Hoje tem o filete e o número em ciano, o dia escolhido ganha um fundo ciano e os dias dos outros meses ficam apagados sob um véu escuro. A arte dos feriados e eventos continua a do jogo.</p>
+
+<section class="scene">
+	<h2>Novembro <small>hoje é dia 16; dia 6 escolhido, com a janela do feriado aberta; o mouse sobre o dia 19</small></h2>
+	<div class="stage cal-stage">
+		<div class="ui fw gw has-medal cal">
+			<div class="plate"></div>
+			<div class="medal"><img src="img/Map/Media/Minimap/calendar.png" alt=""></div>
+			<span class="mk" style="left:46px;top:46px">13</span>
+			<span class="fib" style="right:5px;top:0"><i class="glyph g-close"></i></span>
+			<div class="month"><span class="t-title">Novembro</span><span class="t-small">2026</span></div>
+			<span class="pagebtn" style="left:226px;top:11px"><i class="glyph g-chevron g-left"></i></span>
+			<span class="pagebtn" style="left:409px;top:11px"><i class="glyph g-chevron g-right"></i></span>
+			<span class="fb" style="right:36px;top:11px;min-width:0">Filtro <i class="glyph g-chevron" style="width:10px;height:10px;color:var(--gold)"></i></span>
+			<span class="mk" style="left:330px;top:4px">1</span>
+			<span class="mk" style="left:226px;top:8px">2</span>
+			<span class="mk" style="left:560px;top:8px">3</span>
+
+			<div class="wk"><span>Domingo</span><span>Segunda</span><span>Terça</span><span>Quarta</span><span>Quinta</span><span class="glow">Sexta</span><span>Sábado</span></div>
+			<span class="mk" style="left:24px;top:60px">4</span>
+			<span class="mk" style="left:512px;top:42px">5</span>
+
+			<div class="days">
+				<!-- outubro -->
+				<div class="d other"><span class="n">25</span><div class="art" style="background-image:url(img/game/calendar_fishingextravaganza.png)"></div></div>
+				<div class="d other"><span class="n">26</span></div>
+				<div class="d other"><span class="n">27</span></div>
+				<div class="d other"><span class="n">28</span></div>
+				<div class="d other"><span class="n">29</span></div>
+				<div class="d other"><span class="n">30</span></div>
+				<div class="d other"><span class="n">31</span></div>
+				<!-- novembro -->
+				<div class="d"><span class="n">1</span><div class="art" style="background-image:url(img/game/calendar_fishingextravaganza.png)"></div><div class="ev"><span>Extravagância de Pesca</span></div></div>
+				<div class="d"><span class="n">2</span></div>
+				<div class="d"><span class="n">3</span></div>
+				<div class="d"><span class="n">4</span></div>
+				<div class="d"><span class="n">5</span></div>
+				<div class="d sel"><span class="n">6</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnstart.png)"></div><div class="ev"><span>Feira de Negraluna</span></div></div>
+				<div class="d"><span class="n">7</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnongoing.png)"></div></div>
+				<div class="d"><span class="n">8</span><div class="art" style="background-image:url(img/game/calendar_fishingextravaganza.png)"></div><div class="ev"><span>Extravagância de Pesca</span></div></div>
+				<div class="d"><span class="n">9</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnongoing.png)"></div></div>
+				<div class="d"><span class="n">10</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnongoing.png)"></div></div>
+				<div class="d"><span class="n">11</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnongoing.png)"></div></div>
+				<div class="d"><span class="n">12</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnongoing.png)"></div><div class="ev"><span class="t">20:00 Núcleo Derretido</span></div></div>
+				<div class="d"><span class="n">13</span></div>
+				<div class="d"><span class="n">14</span></div>
+				<div class="d"><span class="n">15</span><div class="art" style="background-image:url(img/game/calendar_fishingextravaganza.png)"></div><div class="ev"><span>Extravagância de Pesca</span></div></div>
+				<div class="d today"><span class="n">16</span></div>
+				<div class="d"><span class="n">17</span><div class="ev"><span class="ok">21:00 Covil de Onyxia</span></div></div>
+				<div class="d"><span class="n">18</span></div>
+				<div class="d is-hover"><span class="n">19</span><div class="ev"><span class="t">20:00 Núcleo Derretido</span><span>22:30 Treino PvP</span></div></div>
+				<div class="d"><span class="n">20</span></div>
+				<div class="d"><span class="n">21</span><div class="ev"><span class="t">15:00 Zul'Gurub</span></div></div>
+				<div class="d"><span class="n">22</span><div class="art" style="background-image:url(img/game/calendar_fishingextravaganza.png)"></div><div class="ev"><span>Extravagância de Pesca</span></div></div>
+				<div class="d"><span class="n">23</span></div>
+				<div class="d"><span class="n">24</span></div>
+				<div class="d"><span class="n">25</span></div>
+				<div class="d"><span class="n">26</span><div class="ev"><span class="t">20:00 Núcleo Derretido</span></div></div>
+				<div class="d"><span class="n">27</span></div>
+				<div class="d"><span class="n">28</span></div>
+				<div class="d"><span class="n">29</span><div class="art" style="background-image:url(img/game/calendar_fishingextravaganza.png)"></div><div class="ev"><span>Extravagância de Pesca</span></div></div>
+				<div class="d"><span class="n">30</span></div>
+				<!-- dezembro -->
+				<div class="d other"><span class="n">1</span></div>
+				<div class="d other"><span class="n">2</span></div>
+				<div class="d other"><span class="n">3</span></div>
+				<div class="d other"><span class="n">4</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnstart.png)"></div></div>
+				<div class="d other"><span class="n">5</span><div class="art" style="background-image:url(img/game/calendar_darkmoonfaireelwynnongoing.png)"></div></div>
+			</div>
+			<span class="mk" style="left:58px;top:120px">6</span>
+			<span class="mk" style="left:150px;top:350px">7</span>
+			<span class="mk" style="left:520px;top:180px">8</span>
+			<span class="mk" style="left:420px;top:350px">9</span>
+			<span class="mk" style="left:520px;top:530px">10</span>
+			<span class="mk" style="left:28px;top:260px">11</span>
+		</div>
+
+		<div class="ui fw gw side">
+			<div class="fw-titlebar">
+				<span class="t-title" style="font-size:14px">Feira de Negraluna</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+				<span class="mk" style="left:20px;top:11px">12</span>
+			</div>
+			<div class="body">
+				<div class="pic"></div>
+				<p>A Feira de Negraluna chegou à Floresta de Elwynn! Venha experimentar os jogos, ganhar bilhetes e trocá-los por prêmios com Silas Negraluna e sua trupe.</p>
+				<p class="t-muted" style="font-size:11px">Começa: sexta-feira, 6 de novembro, 00:01<br>Termina: quinta-feira, 12 de novembro, 23:59</p>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Placa do mês</b> — vira a área de título (46 px): o mês na fonte Title, o ano embaixo na fonte Small; o filete dourado fecha a faixa.<span class="src">TITLE_H (Calendar.lua:82) · DressWindow (Calendar.lua:194)</span></div></li>
+		<li><span class="n">2</span><div><b>Mês anterior / seguinte</b> — caixas quadradas de 24 px com o nosso chevron, apagadas enquanto o jogo as desliga.<span class="src">SQUARE (Calendar.lua:84) · DressPage / PaintPages (Calendar.lua:138-144)</span></div></li>
+		<li><span class="n">3</span><div><b>Filtro e fechar</b> — o filtro do jogo na nossa caixa de botão; o fechar como o das nossas janelas.<span class="src">Kit.FilterDropdown (Window.lua:1414) · Kit.TitleButton (Window.lua:299)</span></div></li>
+		<li><span class="n">4</span><div><b>Dias da semana</b> — faixa escura (7 × 91 px, 46 px abaixo do topo) com filete dourado embaixo; os nomes em dourado na fonte do tema.<span class="src">DressWeekdays (Calendar.lua:155)</span></div></li>
+		<li><span class="n">5</span><div><b>Coluna do dia escolhido</b> — o brilho do jogo sobre o dia da semana, tingido de ciano.<span class="src">DressWeekdays (Calendar.lua:155)</span></div></li>
+		<li><span class="n">6</span><div><b>Dia de outro mês</b> — o cartão a 50% sob um véu escuro de 40% (no lugar do escurecimento do jogo).<span class="src">DARK_ALPHA, VEIL_ALPHA (Calendar.lua:86-87) · PaintCell (Calendar.lua:234)</span></div></li>
+		<li><span class="n">7</span><div><b>Dia</b> — cartão escuro de filete neutro 1 px dentro do botão de 91 × 91 (2 px entre dois dias); o número na fonte de números, 13 px, a 6 × 5 do canto.<span class="src">CELL_INSET, DATE_X/Y/SIZE (Calendar.lua:85-88) · DressCell (Calendar.lua:266)</span></div></li>
+		<li><span class="n">8</span><div><b>Dia escolhido</b> — lavagem ciano no cartão.<span class="src">IsSelected / PaintCell (Calendar.lua:226-234)</span></div></li>
+		<li><span class="n">9</span><div><b>Hoje</b> — filete e número em ciano; a moldura dourada e o brilho pulsante do jogo somem.<span class="src">PaintCell (Calendar.lua:234) · DressCell (Calendar.lua:266)</span></div></li>
+		<li><span class="n">10</span><div><b>Mouse em cima</b> — filete dourado no dia (também sobre um evento dele ou a seta “mais”).<span class="src">Hover (Calendar.lua:313)</span></div></li>
+		<li><span class="n">11</span><div><b>Arte do feriado</b> — a imagem do dia e a faixa do feriado são do jogo, por cima do cartão.<span class="src">DressCell (Calendar.lua:266)</span></div></li>
+		<li><span class="n">12</span><div><b>Janelas laterais</b> (feriado, raide, evento, criar evento, convite em massa, seletores) — o nosso corpo com título de 22 px e o nosso fechar; botões, caixas de marcar e barras de rolagem do tema; menus, campos e listas ficam os do jogo.<span class="src">SIDE_TITLE_H (Calendar.lua:83) · DressSide / DressSides (Calendar.lua:333-365)</span></div></li>
+		<li><span class="n">13</span><div><b>Medalhão</b> — a janela não tem retrato: um quadro nosso no canto, por cima dos filhos da janela e sem pegar o mouse, com o calendário pintado do botão do minimapa.<span class="src">MEDAL_ICON (Calendar.lua:90) · DressMedallion (Calendar.lua:180)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Medalhão: a classe comum <code>.medal</code> (56 px, 10 px para fora); no código ele tem 50 px (<code>MEDALLION</code>, Window.lua:103) e fica rente ao canto. A posição das setas, do filtro e do mês na placa é a do jogo, aproximada aqui; os nomes dos dias são abreviados para caber nos 91 px.</li>
+		<li>Se a primeira semana mostra os últimos dias do mês anterior quando o mês começa no domingo depende do jogo; aqui ela foi mostrada para exibir o véu. As imagens dos feriados e o recorte delas são do jogo (aqui os 91/128 de cima e da esquerda, como o recorte do jogo); a cor dos eventos (convite aceito, pendente) também.</li>
+		<li>O tamanho e o texto da janela do feriado são aproximados (no jogo ela encosta à direita do calendário). Eventos e horários são de exemplo.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

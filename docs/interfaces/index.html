@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Interfaces do ForeverUI</title>
+<style>
+	/* Índice: lista das interfaces à esquerda, a página escolhida à direita (num quadro).
+	   Visual único escuro, como o jogo. */
+	:root {
+		color-scheme: dark;
+		--bg: #0B0D10;
+		--panel: #111419;
+		--line: #222731;
+		--text: #D9DCE3;
+		--muted: #8A90A0;
+		--gold: #FFD100;
+		--accent: #4FC3F7;
+		--accent-soft: rgba(79, 195, 247, .14);
+		--ui: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+		--display: "Friz Quadrata WoW", "Friz Quadrata TT", "Trebuchet MS", sans-serif;
+	}
+	@font-face { font-family: "Friz Quadrata WoW"; src: url("assets/fonts/frizqt__.ttf") format("truetype"); font-display: swap; }
+	* { box-sizing: border-box; }
+	html, body { height: 100%; margin: 0; }
+	body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--ui); display: flex; }
+	aside {
+		width: 270px; flex: none; height: 100%; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel);
+		padding-block: 18px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px;
+	}
+	aside h1 { font: 20px/1.2 var(--display); color: var(--gold); margin: 0 0 4px; }
+	aside .sub { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+	aside .filter {
+		width: 100%; font: 13px var(--ui); color: var(--text); background: var(--bg); border: 1px solid var(--line);
+		border-radius: 6px; padding: 7px 10px; margin-bottom: 8px;
+	}
+	aside .filter:focus { outline: none; border-color: var(--accent); }
+	aside h2 { font: 600 11px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px; }
+	aside ul { list-style: none; margin: 0; padding: 0; }
+	aside a {
+		display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 5px;
+		color: var(--text); text-decoration: none; font-size: 13.5px;
+	}
+	aside a small { color: var(--muted); font: 11px Consolas, monospace; align-self: center; white-space: nowrap; }
+	aside a:hover { background: rgba(255, 209, 97, .08); }
+	aside a.on { background: var(--accent-soft); color: var(--accent); }
+	aside a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+	main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+	main iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+	.mobile-pick { display: none; }
+
+	@media (max-width: 760px) {
+		body { flex-direction: column; }
+		aside { width: 100%; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px; }
+		aside nav, aside .filter { display: none; }
+		.mobile-pick { display: block; width: 100%; font: 14px var(--ui); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+		main { height: auto; flex: 1; min-height: 80vh; }
+	}
+</style>
+</head>
+<body>
+<aside>
+	<h1>Interfaces do ForeverUI</h1>
+	<p class="sub">Mockups em HTML, 1:1 com o jogo. Os números azuis ligam cada peça à legenda: cite o número para pedir ajustes.</p>
+	<input class="filter" id="filter" type="search" placeholder="Filtrar interfaces…" aria-label="Filtrar interfaces">
+	<label for="pick" hidden>Interface</label>
+	<select class="mobile-pick" id="pick"></select>
+	<nav id="nav"></nav>
+</aside>
+<main>
+	<iframe id="view" title="Interface selecionada"></iframe>
+</main>
+<script>
+	// [arquivo, nome, comando ou onde abre]
+	var GROUPS = [
+		["Núcleo", [
+			["opcoes", "Opções", "/foui"],
+			["galeria", "Galeria de widgets", "/foui ui"],
+			["lancadores", "Botões do minimapa e Modo de Edição", "minimapa"],
+		]],
+		["Bolsas e janelas próprias", [
+			["bolsas", "Bolsas e banco", "B"],
+			["erros", "Janela de erros", "besouro"],
+			["brilho", "Brilho de objetos", "/foui glow"],
+			["mover", "Mover janelas", "opções"],
+			["profissoes-guia", "Guia e compras de profissão", "profissões"],
+		]],
+		["Mapa e grupo", [
+			["mapa-mundi", "Mapa-múndi", "M"],
+			["minimapa", "Minimapa", "HUD"],
+			["navegacao", "Seta, raros e morte", "/way"],
+			["procurar-grupo", "Procurar grupo", "/foui groups"],
+			["sussurros", "Sussurros", "procurar grupo"],
+		]],
+		["HUD", [
+			["quadros-de-unidade", "Quadros de unidade", "HUD"],
+			["quadros-de-grupo", "Quadros de grupo e raide", "HUD"],
+			["placas-de-nome", "Placas de nome", "mundo"],
+			["barras", "Barras de ação, XP e micromenu", "HUD"],
+			["hud-combate", "Lançamento, auras, rastreador e medidor", "HUD"],
+			["hud-info", "Informações e lembretes", "HUD"],
+			["chat", "Chat", "HUD"],
+			["dicas-e-menus", "Dicas e menus", "mouse"],
+		]],
+		["Janelas do jogo no tema", [
+			["personagem", "Personagem", "C"],
+			["grimorio", "Grimório e o que treinar", "P"],
+			["talentos", "Talentos", "N"],
+			["profissoes", "Profissões", "K"],
+			["colecoes", "Coleções", "Shift+P"],
+			["transmog", "Transmogrificação e provador", "NPC"],
+			["guilda", "Guilda", "J"],
+			["correio", "Correio", "caixa"],
+			["vendedor", "Vendedor", "NPC"],
+			["leilao", "Casa de Leilões", "NPC"],
+			["calendario", "Calendário", "minimapa"],
+			["procurar-grupo-jogo", "Procurando grupo (jogo)", "I"],
+			["treinador", "Treinador", "NPC"],
+			["voo", "Mestre de voo", "NPC"],
+			["saque", "Saque", "mundo"],
+			["legado", "Legado", "micromenu"],
+			["dialogo", "Conversa, missões e livros", "NPC"],
+		]],
+	];
+
+	var nav = document.getElementById("nav");
+	var pick = document.getElementById("pick");
+	var view = document.getElementById("view");
+	var filter = document.getElementById("filter");
+	var links = {};
+	var first = null;
+
+	GROUPS.forEach(function (g) {
+		var h = document.createElement("h2"); h.textContent = g[0]; nav.appendChild(h);
+		var ul = document.createElement("ul");
+		var og = document.createElement("optgroup"); og.label = g[0];
+		g[1].forEach(function (p) {
+			first = first || p[0];
+			var li = document.createElement("li");
+			var a = document.createElement("a");
+			a.href = "#" + p[0];
+			a.innerHTML = "<span></span><small></small>";
+			a.firstChild.textContent = p[1];
+			a.lastChild.textContent = p[2];
+			a.dataset.search = (p[1] + " " + p[0] + " " + g[0]).toLowerCase();
+			li.appendChild(a); ul.appendChild(li);
+			links[p[0]] = a;
+			var o = document.createElement("option"); o.value = p[0]; o.textContent = p[1]; og.appendChild(o);
+		});
+		nav.appendChild(ul); pick.appendChild(og);
+	});
+
+	function show() {
+		var key = (location.hash || "").slice(1);
+		if (!links[key]) key = first;
+		Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === key); });
+		pick.value = key;
+		var src = key + ".html";
+		if (view.getAttribute("src") !== src) view.setAttribute("src", src);
+		document.title = links[key].firstChild.textContent + " · Interfaces do ForeverUI";
+	}
+	pick.addEventListener("change", function () { location.hash = pick.value; });
+	filter.addEventListener("input", function () {
+		var q = filter.value.trim().toLowerCase();
+		nav.querySelectorAll("ul").forEach(function (ul) {
+			var any = false;
+			ul.querySelectorAll("a").forEach(function (a) {
+				var hit = !q || a.dataset.search.indexOf(q) >= 0;
+				a.parentNode.hidden = !hit; any = any || hit;
+			});
+			ul.hidden = !any; ul.previousElementSibling.hidden = !any;
+		});
+	});
+	window.addEventListener("hashchange", show);
+	show();
+</script>
+</body>
+</html>

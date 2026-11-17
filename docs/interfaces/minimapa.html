@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Minimapa</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Map/Minimap/Info.lua: MAP_SIZE 250, BAR 30, BORDER 5 → bloco de 260 × 291 (barra, 1 px, mapa) */
+	.mm { position: relative; width: 260px; height: 291px; flex: none;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); border-radius: var(--radius);
+		box-shadow: 0 0 20px 4px rgba(0, 0, 0, .85); }
+	.mm::after { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--rim); border-radius: var(--radius); pointer-events: none; z-index: 6; }
+	.mm .bar { position: absolute; left: 5px; top: 5px; width: 250px; height: 30px; background: var(--windowTop); border-bottom: 1px solid var(--rimSoft); }
+	.mm .map { position: absolute; left: 5px; top: 36px; width: 250px; height: 250px; overflow: hidden; background: #1b1a12; }
+	.mm .map > .art { position: absolute; width: 1860px; height: 1240px; left: -703px; top: -731px; max-width: none; }
+
+	/* caixas dos cantos e da barra (Core.lua BOX_STYLE: corpo de janela, filete dourado suave) */
+	.cb { position: absolute; border-radius: var(--radius); background: rgba(14, 15, 17, .96); border: 1.5px solid var(--rimSoft); }
+	.cb.hov { background: var(--hover); border-color: var(--rimStrong); }
+	.cb > img { position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+	.cb .n { position: absolute; right: 2px; bottom: 1px; font: 12px var(--font-num); color: var(--text); text-shadow: 1px 1px 0 #000; }
+	.cb .n.gold { color: var(--gold); } .cb .n.bad { color: var(--danger); }
+	.cs { width: 34px; height: 34px; } /* SLOT 34, EDGE 2 */
+	.bb { width: 26px; height: 26px; top: 2px; } /* BAR - 4 */
+	.sun { position: absolute; inset: 4px; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #fff6c8 0 22%, #ffd34d 40%, #e08a1a 70%, rgba(224,138,26,0) 72%); }
+
+	.zone { position: absolute; left: 33px; top: 8px; font-size: 12px; color: #1AFF1A; white-space: nowrap; }
+	.clock { position: absolute; right: 33px; top: 8px; font-size: 12px; color: var(--text); white-space: pre; }
+	.clock .dim { color: #aaa; }
+
+	.p { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%); } /* PIN_SIZE 22 */
+	.p.arrow { width: 27px; height: 27px; }
+	.p.wp { width: 20px; height: 20px; }
+	.p.edge { width: 26px; height: 26px; }
+	.p.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c-paladin); box-shadow: 0 0 0 1.5px #000; }
+	.p.ripple { width: 28px; height: 28px; opacity: .8; }
+	.ping { position: absolute; transform: translate(-50%, -100%); font-size: 11px; color: var(--c-warrior); text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+	.mcoords { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; font: 11px var(--font-num); color: #fff; text-shadow: 1px -1px 0 #000; }
+
+	.ftip .wh { color: var(--text); } .ftip .hint { color: #b3b3b3; font-size: 11px; white-space: pre-line; }
+	.ftip .dl { display: flex; justify-content: space-between; gap: 18px; }
+	.ftip .dl span:first-child { color: var(--title); }
+	.fmenu .mi .ck { width: 14px; height: 14px; border-radius: 3px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; color: var(--textOnAccent); flex: none; }
+	.fmenu .mi .ck .glyph { width: 10px; height: 10px; visibility: hidden; }
+	.fmenu .mi.on .ck { background: var(--accent); border-color: var(--accent); }
+	.fmenu .mi.on .ck .glyph { visibility: visible; }
+	.fmenu .mi img { width: 16px; height: 16px; }
+	.fmenu .mh { justify-content: center; }
+	.big { transform: scale(1.5); transform-origin: top left; margin: 0 130px 146px 0; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Mapa e grupo</div>
+		<h1>Minimapa</h1>
+	</div>
+	<div class="meta">
+		<span>Sempre na tela (canto superior direito); o mapa próprio liga em Opções &gt; Minimapa ou <code>/foui map minimapa</code></span>
+		<span>Código <code>Map/Minimap/Core.lua</code> · <code>Info.lua</code> · <code>Buttons.lua</code> · <code>Pins.lua</code> · <code>Zoom.lua</code> · <code>Map/OwnMinimap.lua</code> · <code>Launcher/Launcher.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Um bloco só dentro do filete dourado: no alto uma barra (dia e noite, zona, hora real e do jogo, calendário), um divisor e o mapa quadrado de 250 px com um botão de 34 px em cada canto. O mapa do jogo continua por baixo (zoom, cliques, rastreamento); o “minimapa próprio” desenha por cima com as mesmas imagens do jogo, os nossos pinos, a seta do personagem, o grupo e o destino.</p>
+
+<section class="scene">
+	<h2>Com o mouse em cima <small>tamanho real, e o mesmo bloco ampliado 1,5× para ler os detalhes</small></h2>
+	<div class="stage">
+		<div class="ui mm" id="mm1">
+			<div class="bar">
+				<span class="cb bb" style="left:3px"><span class="sun"></span></span>
+				<span class="zone">Vila d’Ouro</span>
+				<span class="clock num">21:47  <span class="dim">·  jogo 21:45</span></span>
+				<span class="cb bb" style="right:3px"><img src="img/Map/Media/Minimap/calendar.png" alt=""><span class="n">16</span></span>
+			</div>
+			<div class="map">
+				<img class="art" src="img/game/elwynn_c60.png" alt="">
+				<!-- pinos do mapa-múndi por perto (Pins.lua: 22 px) -->
+				<img class="p" style="left:48px;top:64px" src="img/Map/Media/Pins/graveyard.png" alt="">
+				<img class="p" style="left:144px;top:42px" src="img/Map/Media/Pins/quest_available.png" alt="">
+				<img class="p" style="left:98px;top:96px" src="img/Map/Media/Tracking/innkeeper.png" alt="">
+				<img class="p" style="left:80px;top:116px" src="img/Map/Media/Tracking/mailbox.png" alt="">
+				<img class="p" style="left:60px;top:94px" src="img/Map/Media/Tracking/repair.png" alt="">
+				<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
+				<!-- grupo, destino na borda, seta para a missão acompanhada, ping -->
+				<span class="p dot" style="left:152px;top:142px"></span>
+				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Tracking/focus.png" alt="">
+				<img class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)" src="img/game/minimap-questarrow.png" alt="">
+				<img class="p ripple" style="left:186px;top:190px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+				<span class="ping" style="left:186px;top:174px">Thaeron</span>
+				<img class="p arrow" style="left:125px;top:125px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+
+				<!-- cantos (Buttons.lua: SLOT 34, EDGE 2) -->
+				<span class="cb cs" style="left:2px;top:2px"><img src="img/Map/Media/Minimap/tracking.png" alt=""></span>
+				<img style="position:absolute;left:6px;top:42px;width:26px;height:26px" src="img/Media/Tabs/mail_inbox.png" alt="">
+				<span class="cb cs" style="left:214px;top:2px"><img src="img/Hub/Media/icon.png" alt=""></span>
+				<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
+				<span class="cb cs" style="left:2px;top:214px"><img src="img/Groups/Media/icon.png" alt=""><span class="n gold">2</span></span>
+				<span class="cb cs" style="left:214px;top:214px"><img src="img/Map/Media/Minimap/addons.png" alt=""><span class="n">7</span></span>
+				<span class="mcoords">44.5, 69.0</span>
+			</div>
+		</div>
+
+		<div class="big">
+			<div class="ui mm">
+				<div class="bar">
+					<span class="cb bb" style="left:3px"><span class="sun"></span></span>
+					<span class="zone">Vila d’Ouro</span>
+					<span class="clock num">21:47  <span class="dim">·  jogo 21:45</span></span>
+					<span class="cb bb" style="right:3px"><img src="img/Map/Media/Minimap/calendar.png" alt=""><span class="n">16</span></span>
+					<span class="mk" style="left:16px;top:15px">1</span>
+					<span class="mk" style="left:96px;top:30px">2</span>
+					<span class="mk" style="left:160px;top:4px">3</span>
+					<span class="mk" style="left:236px;top:15px">4</span>
+				</div>
+				<div class="map">
+					<img class="art" src="img/game/elwynn_c60.png" alt="">
+					<img class="p" style="left:48px;top:64px" src="img/Map/Media/Pins/graveyard.png" alt="">
+					<img class="p" style="left:144px;top:42px" src="img/Map/Media/Pins/quest_available.png" alt="">
+					<img class="p" style="left:98px;top:96px" src="img/Map/Media/Tracking/innkeeper.png" alt="">
+					<img class="p" style="left:80px;top:116px" src="img/Map/Media/Tracking/mailbox.png" alt="">
+					<img class="p" style="left:60px;top:94px" src="img/Map/Media/Tracking/repair.png" alt="">
+					<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
+					<span class="p dot" style="left:152px;top:142px"></span>
+					<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Tracking/focus.png" alt="">
+					<img class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)" src="img/game/minimap-questarrow.png" alt="">
+					<img class="p ripple" style="left:186px;top:190px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+					<span class="ping" style="left:186px;top:174px">Thaeron</span>
+					<img class="p arrow" style="left:125px;top:125px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+					<span class="cb cs" style="left:2px;top:2px"><img src="img/Map/Media/Minimap/tracking.png" alt=""></span>
+					<img style="position:absolute;left:6px;top:42px;width:26px;height:26px" src="img/Media/Tabs/mail_inbox.png" alt="">
+					<span class="cb cs" style="left:214px;top:2px"><img src="img/Hub/Media/icon.png" alt=""></span>
+					<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
+					<span class="cb cs" style="left:2px;top:214px"><img src="img/Groups/Media/icon.png" alt=""><span class="n gold">2</span></span>
+					<span class="cb cs" style="left:214px;top:214px"><img src="img/Map/Media/Minimap/addons.png" alt=""><span class="n">7</span></span>
+					<span class="mcoords">44.5, 69.0</span>
+					<span class="mk" style="left:40px;top:12px">5</span>
+					<span class="mk" style="left:38px;top:48px">6</span>
+					<span class="mk" style="left:206px;top:12px">7</span>
+					<span class="mk" style="left:206px;top:48px">8</span>
+					<span class="mk" style="left:40px;top:240px">9</span>
+					<span class="mk" style="left:206px;top:240px">10</span>
+					<span class="mk" style="left:125px;top:150px">11</span>
+					<span class="mk" style="left:112px;top:84px">12</span>
+					<span class="mk" style="left:226px;top:178px">13</span>
+					<span class="mk" style="left:30px;top:178px">14</span>
+					<span class="mk" style="left:206px;top:196px">15</span>
+					<span class="mk" style="left:160px;top:232px">16</span>
+				</div>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Dia e noite</b> — o indicador do próprio jogo adotado numa caixa de 26 px à esquerda da barra.<span class="src">Info.lua:100-103, 158</span></div></li>
+		<li><span class="n">2</span><div><b>Zona</b> — o texto do jogo na fonte Body (ele mesmo pinta pela situação PvP: verde em território amigo); nome comprido termina em “...” antes do relógio.<span class="src">Info.lua:174-196</span></div></li>
+		<li><span class="n">3</span><div><b>Relógio</b> — hora real e, em cinza, a do jogo; clique abre o relógio do jogo (alarme, cronômetro).<span class="src">Info.lua:52-65, 126-141 · L.MINI_CLOCK</span></div></li>
+		<li><span class="n">4</span><div><b>Calendário</b> — caixa de 26 px com o dia de hoje no canto, como a contagem do botão de addons.<span class="src">Info.lua:105-124</span></div></li>
+		<li><span class="n">5</span><div><b>Rastreamento</b> — canto superior esquerdo; clique abre o nosso menu de rastreamento (clique direito no mapa também).<span class="src">Info.lua:89-99 · Buttons.lua:397-404</span></div></li>
+		<li><span class="n">6</span><div><b>Correio novo</b> — logo abaixo do rastreamento, o envelope pintado (26 px) no lugar do ícone do jogo.<span class="src">Buttons.lua:373-410</span></div></li>
+		<li><span class="n">7</span><div><b>Opções do ForeverUI</b> — o botão do lançador adotado no canto superior direito.<span class="src">Launcher.lua:347-352 · Buttons.lua:412-424</span></div></li>
+		<li><span class="n">8</span><div><b>Erros</b> — logo abaixo das opções, com os erros da sessão em vermelho (ou no canto, se as opções estiverem escondidas).<span class="src">Launcher.lua:359-364 · Buttons.lua:425-430</span></div></li>
+		<li><span class="n">9</span><div><b>Procurar grupo</b> — canto inferior esquerdo, com os sussurros não lidos em dourado.<span class="src">Launcher.lua:353-358 · Buttons.lua:431-436</span></div></li>
+		<li><span class="n">10</span><div><b>Botões de addons</b> — os botões de minimapa dos outros addons ficam escondidos e saem do menu de addons do jogo por aqui; o número é quantos são.<span class="src">Buttons.lua:108-125, 437-447</span></div></li>
+		<li><span class="n">11</span><div><b>Seta do personagem</b> — a nossa seta pintada (27 px) por cima do centro, girada com o personagem.<span class="src">Arrow.lua:22-26, 46-68</span></div></li>
+		<li><span class="n">12</span><div><b>Pinos do mapa-múndi por perto</b> — NPC com missão, entrega, cemitério e os serviços da vila (22 px), com o mesmo tamanho em qualquer tamanho de minimapa.<span class="src">Minimap/Pins.lua:110 · Buttons.lua:456-458</span></div></li>
+		<li><span class="n">13</span><div><b>Destino na borda</b> — o waypoint (20 px) fica preso na borda quando está mais longe que o mapa mostra.<span class="src">OwnMinimap.lua:33, 262-270</span></div></li>
+		<li><span class="n">14</span><div><b>Seta para o que é acompanhado</b> — a seta de missão do jogo (26 px) na borda, apontando para a missão acompanhada fora de vista.<span class="src">OwnMinimap.lua:34-35, 245-256</span></div></li>
+		<li><span class="n">15</span><div><b>Ping</b> — onda (três vezes) onde alguém clicou, com o nome de quem clicou na cor da classe por 3 s.<span class="src">OwnMinimap.lua:576-598 · Zoom.lua:501-535</span></div></li>
+		<li><span class="n">16</span><div><b>Coordenadas</b> — as do jogo, um pouco menores (0,88), no centro de baixo entre os botões dos cantos. O disco rosa perto da seta é um membro do grupo (12 px, cor da classe).<span class="src">Buttons.lua:449-455 · OwnMinimap.lua:32</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Sem o mouse em cima <small>opção “mostrar botões só com o mouse”; menus e dicas ao lado</small></h2>
+	<div class="stage">
+		<div class="ui mm">
+			<div class="bar">
+				<span class="cb bb" style="left:3px"><span class="sun"></span></span>
+				<span class="zone">Vila d’Ouro</span>
+				<span class="clock num">21:47  <span class="dim">·  jogo 21:45</span></span>
+			</div>
+			<div class="map">
+				<img class="art" src="img/game/elwynn_c60.png" alt="">
+				<img class="p" style="left:48px;top:64px" src="img/Map/Media/Pins/graveyard.png" alt="">
+				<img class="p" style="left:144px;top:42px" src="img/Map/Media/Pins/quest_available.png" alt="">
+				<img class="p" style="left:98px;top:96px" src="img/Map/Media/Tracking/innkeeper.png" alt="">
+				<img class="p" style="left:80px;top:116px" src="img/Map/Media/Tracking/mailbox.png" alt="">
+				<img class="p" style="left:60px;top:94px" src="img/Map/Media/Tracking/repair.png" alt="">
+				<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
+				<span class="p dot" style="left:152px;top:142px"></span>
+				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Tracking/focus.png" alt="">
+				<img class="p arrow" style="left:125px;top:125px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+				<span class="cb cs" style="left:214px;top:2px"><img src="img/Hub/Media/icon.png" alt=""></span>
+				<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
+				<span class="cb cs" style="left:2px;top:214px"><img src="img/Groups/Media/icon.png" alt=""><span class="n gold">2</span></span>
+				<span class="cb cs" style="left:214px;top:214px"><img src="img/Map/Media/Minimap/addons.png" alt=""><span class="n">7</span></span>
+				<span class="mcoords">44.5, 69.0</span>
+				<span class="mk" style="left:18px;top:18px">1</span>
+			</div>
+		</div>
+
+		<div class="col has-mk">
+			<div class="ui fmenu" style="width:250px">
+				<div class="mh">Rastreamento</div>
+				<div class="mi on"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/questpoi.png" alt="">Interesse de missões</div>
+				<div class="mi"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/lowquest.png" alt="">Missões de nível baixo</div>
+				<div class="mi on"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/poi.png" alt="">Pontos de interesse</div>
+				<div class="mi on"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/target.png" alt="">Alvo</div>
+				<div class="mi on"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/focus.png" alt="">Foco</div>
+				<div class="mi on is-hover"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/innkeeper.png" alt="">Estalajadeiro</div>
+				<div class="mi on"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/mailbox.png" alt="">Caixa de correio</div>
+				<div class="mi on"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/repair.png" alt="">Conserto</div>
+				<div class="mi"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/banker.png" alt="">Banqueiro</div>
+				<div class="mi"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/auctioneer.png" alt="">Leiloeiro</div>
+				<div class="mi"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/classtrainer.png" alt="">Instrutor de classe</div>
+				<div class="mi"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/stablemaster.png" alt="">Mestre de estábulo</div>
+				<div class="mi"><span class="ck"><i class="glyph g-check"></i></span><img src="img/Map/Media/Tracking/food.png" alt="">Comida e bebida</div>
+			</div>
+			<span class="cap">menu de rastreamento (clique no botão do canto ou clique direito no mapa)</span>
+			<span class="mk" style="left:8px;top:10px">2</span>
+		</div>
+
+		<div class="col" style="gap:24px">
+			<div class="col has-mk">
+				<div class="ui ftip" style="width:230px">
+					<div class="tt">Relógio</div>
+					<div class="dl"><span>Hora real</span><span class="wh num">21:47</span></div>
+					<div class="dl"><span>Hora do jogo</span><span class="wh num">21:45</span></div>
+					<div class="hint" style="color:#999">Clique: relógio do jogo (alarme e cronômetro)</div>
+				</div>
+				<span class="mk" style="left:-6px;top:10px">3</span>
+			</div>
+			<div class="col has-mk">
+				<div class="ui ftip" style="width:230px">
+					<div class="tt" style="color:var(--gold)">Procurar grupo</div>
+					<div style="color:var(--gold)">2 sussurro(s) novo(s) no registro</div>
+					<div class="hint" style="margin-top:12px">Clique: abre ou fecha
+Clique direito: opções
+Arrastar: mover</div>
+				</div>
+				<span class="mk" style="left:-6px;top:10px">4</span>
+			</div>
+			<div class="col has-mk">
+				<div class="ui ftip" style="width:230px">
+					<div class="tt" style="color:var(--gold)">Erros</div>
+					<div class="t-bad">3 erros nesta sessão</div>
+					<div class="hint" style="margin-top:12px">Clique: janela de erros
+Clique direito: opções
+Arrastar: mover</div>
+				</div>
+				<span class="mk" style="left:-6px;top:10px">5</span>
+			</div>
+			<div class="col has-mk">
+				<div class="ui ftip" style="width:230px">
+					<div class="tt">Botões de addons</div>
+					<div class="wh">7 addons. Clique: menu de addons do jogo.</div>
+				</div>
+				<span class="mk" style="left:-6px;top:10px">6</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Botões só com o mouse</b> — o rastreamento e o calendário somem (alfa 0) até o mouse entrar no minimapa e voltam a sumir 0,4 s depois que ele sai; os botões do ForeverUI e o de addons ficam.<span class="src">Core.lua:275-328 · Info.lua:98, 120</span></div></li>
+		<li><span class="n">2</span><div><b>Rastreamento</b> — o menu do jogo com os nossos ícones pintados; some o que os reinos Forever não têm (barbeiro, aprimoramento, escavação). Mestres de voo e serviços das cidades que o ForeverUI desenha saem do rastreamento do jogo.<span class="src">Zoom.lua:145-236, 456-476</span></div></li>
+		<li><span class="n">3</span><div><b>Dica do relógio</b> — hora real e do jogo (rótulos dourados) e a ação do clique.<span class="src">Info.lua:67-75</span></div></li>
+		<li><span class="n">4</span><div><b>Dica do procurar grupo</b> — título dourado, os sussurros novos e as ações.<span class="src">Launcher.lua:120-143</span></div></li>
+		<li><span class="n">5</span><div><b>Dica dos erros</b> — a contagem da sessão em vermelho (cinza quando zero).<span class="src">Launcher.lua:127-134</span></div></li>
+		<li><span class="n">6</span><div><b>Dica dos botões de addons</b> — quantos estão guardados no menu.<span class="src">Buttons.lua:126-140</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O fundo do mapa é a arte do mapa-múndi de Elwynn ampliada; no jogo o minimapa próprio usa os quadrados de terreno do minimapa (um por quadrado de 533 jardas), sem a moldura de pergaminho.</li>
+		<li>O mapa gira com o personagem quando “girar o minimapa” está ligado (a seta então aponta para cima); a rodinha aproxima e o zoom volta ao mais aberto depois de alguns segundos.</li>
+		<li>O minimapa do jogo volta sozinho em lugares fechados, em Cidade Baixa, fora dos dois continentes, como fantasma e enquanto um rastreamento de ervas, minérios ou criaturas está ligado.</li>
+		<li>As áreas das missões em andamento, o ping animado (cresce e esmaece três vezes) e o realce dos botões sob o mouse não estão desenhados. O ícone de dia e noite é um sol desenhado em CSS (o do jogo não foi extraído).</li>
+		<li>O tamanho do bloco segue a escala do minimapa das opções e a “escala dos ícones” do Modo de Edição muda os botões dos cantos e os pinos.</li>
+		<li>Sem a parte Mapa (minimapa redondo), os três botões do lançador ficam em volta do minimapa com a borda redonda do jogo e podem ser arrastados.</li>
+	</ul>
+</div>
+</body>
+</html>

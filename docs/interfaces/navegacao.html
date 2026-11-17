@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Seta, raros e morte</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* trecho do mapa próprio aproximado (2,6 × o mapa inteiro: a arte de 1002 × 668 a 1812 × 1208) */
+	.piece { position: relative; overflow: hidden; background: #000; border: 1.5px solid var(--rimSoft); border-radius: 4px; flex: none; }
+	.piece > .art { position: absolute; width: 1812px; height: 1208px; max-width: none; }
+	.pin { position: absolute; width: 26px; height: 26px; transform: translate(-50%, -50%); }
+	.pin.s22 { width: 22px; height: 22px; }
+	.pin.s29 { width: 29px; height: 29px; } /* scale 1,1 */
+	.pin.arrow { width: 30px; height: 30px; }
+	.pin.ring { box-shadow: 0 0 0 3px rgba(255, 209, 97, .55), 0 0 12px 4px rgba(255, 209, 97, .45); border-radius: 50%; }
+	.piece .ftip { position: absolute; z-index: 5; }
+	.ftip .wh { color: var(--text); } .ftip .hint { color: #999; font-size: 11px; margin-top: 12px; }
+	.ftip .ok { color: #4dff4d; } .ftip .bad { color: #ff5959; } .ftip .gr { color: #ccc; } .ftip .gr2 { color: #999; }
+	.ftip .gold { color: var(--title); }
+
+	/* recortes de minimapa 1:1 (250 px no jogo; aqui só um pedaço) */
+	.mini { position: relative; width: 110px; height: 110px; overflow: hidden; border: 1.5px solid var(--rim); border-radius: var(--radius); flex: none; background: #1b1a12; }
+	.mini > .art { position: absolute; width: 1860px; height: 1240px; max-width: none; }
+	.mini .c { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+
+	.chat { font: 13px var(--font); color: #ffd200; text-shadow: 1px -1px 0 #000; background: rgba(0, 0, 0, .35); padding: 6px 10px; border-radius: 4px; white-space: nowrap; }
+	.chat .who { color: var(--accent); }
+	.chat .w { color: #fff; }
+	.raidwarn { font: 26px var(--font); color: #ff4800; text-shadow: 2px -2px 0 #000; letter-spacing: .5px; }
+	.cursor { position: absolute; width: 0; height: 0; border-left: 7px solid #fff; border-top: 7px solid transparent; border-bottom: 11px solid transparent; transform: rotate(-30deg); filter: drop-shadow(1px 1px 0 #000); }
+	.kbd { display: inline-block; font: 11px var(--shell-ui); color: var(--shell-text); background: var(--shell-panel); border: 1px solid var(--shell-line); border-radius: 4px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Mapa e grupo</div>
+		<h1>Seta, raros e morte</h1>
+	</div>
+	<div class="meta">
+		<span>Aparecem no mapa-múndi (mapa próprio) e no minimapa; ligam em Opções &gt; Mapa-múndi e Minimapa</span>
+		<span>Código <code>Map/Arrow.lua</code> · <code>Map/Waypoint.lua</code> · <code>Map/Rares.lua</code> · <code>Map/Death.lua</code> · <code>Map/Directions.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Peças pequenas que vivem nos mapas: a seta pintada do personagem, o destino (o waypoint do próprio jogo, um de cada vez), os raros que este personagem viu, os cemitérios e o seu corpo, e o lugar que um guarda indicou. Todas usam os pinos de <code>Map/Pins.lua</code> (26 px na tela, dica com uma linha de ajuda) e aparecem também no minimapa.</p>
+
+<section class="scene">
+	<h2>Seta do personagem <small>pintada (opção ligada) e a do jogo</small></h2>
+	<div class="stage">
+		<div class="col has-mk">
+			<div class="mini"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-773px;top:-801px"><img class="c" src="img/Map/Media/Pins/player_arrow.png" alt="" style="width:27px;height:27px;transform:translate(-50%,-50%) rotate(-35deg)"></div>
+			<span class="cap">minimapa, seta pintada · 27 px</span>
+			<span class="mk" style="left:55px;top:40px">1</span>
+		</div>
+		<div class="col has-mk">
+			<div class="mini"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-773px;top:-801px"><img class="c" src="img/game/minimaparrow.png" alt="" style="width:24px;height:24px;transform:translate(-50%,-50%) rotate(-35deg)"></div>
+			<span class="cap">opção desligada: a do jogo · 24 px</span>
+			<span class="mk" style="left:55px;top:40px">2</span>
+		</div>
+		<div class="col has-mk">
+			<div class="piece" style="width:180px;height:110px"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-707px;top:-815px"><img class="pin arrow" style="left:90px;top:55px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt=""><span class="pin" style="left:130px;top:42px;width:14px;height:14px;border-radius:50%;background:var(--c-mage);box-shadow:0 0 0 1.5px #000"></span></div>
+			<span class="cap">mapa próprio · 30 px e um membro do grupo (14 px)</span>
+			<span class="mk" style="left:90px;top:30px">3</span>
+			<span class="mk" style="left:150px;top:30px">4</span>
+		</div>
+		<div class="col has-mk">
+			<div class="piece" style="width:180px;height:110px"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-707px;top:-815px"><img class="pin" style="left:90px;top:55px;width:24px;height:24px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/game/worldmaparrow.png" alt=""></div>
+			<span class="cap">mapa próprio, opção desligada: a seta do mapa do jogo</span>
+			<span class="mk" style="left:90px;top:30px">5</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Seta pintada no minimapa</b> — desenhada por cima do centro e girada com o personagem (aponta para cima quando o minimapa gira); a do jogo fica escondida.<span class="src">Arrow.lua:22-26, 46-68</span></div></li>
+		<li><span class="n">2</span><div><b>Seta do jogo</b> — com a opção desligada (ou onde o jogo esconde a direção, em algumas instâncias) volta a seta original; sobre o minimapa próprio é desenhada por nós com 24 px.<span class="src">Arrow.lua:24-27, 39-44, 70-94</span></div></li>
+		<li><span class="n">3</span><div><b>No mapa próprio</b> — 30 px × a escala dos pinos, por cima dos pinos; no mapa do jogo nada é trocado (a peça do jogo fica como ele fez).<span class="src">OwnMap.lua:32, 376-384</span></div></li>
+		<li><span class="n">4</span><div><b>Grupo</b> — um disco de 14 px na cor da classe por membro; a dica mostra o nome.<span class="src">OwnMap.lua:321-374</span></div></li>
+		<li><span class="n">5</span><div><b>Seta do mapa do jogo</b> — a textura <code>WorldMapArrow</code>, usada no mapa próprio quando a opção da seta pintada está desligada.<span class="src">Arrow.lua:24 · OwnMap.lua:379</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Destino <small>Ctrl+clique no mapa próprio marca; clique no pino remove</small></h2>
+	<div class="stage">
+		<div class="piece ui" style="width:420px;height:240px">
+			<img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-932px;top:-702px">
+			<img class="pin arrow" style="left:118px;top:144px;transform:translate(-50%,-50%) rotate(60deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+			<img class="pin ring" style="left:246px;top:132px" src="img/Map/Media/Tracking/focus.png" alt="">
+			<span class="cursor" style="left:252px;top:138px"></span>
+			<div class="ftip" style="left:196px;top:150px;width:210px">
+				<div class="wh">Destino</div>
+				<div class="gold">Floresta de Elwynn 65.0, 69.0</div>
+				<div class="hint">Clique: remover  ·  Clique direito: voltar</div>
+			</div>
+			<span class="mk" style="left:226px;top:112px">1</span>
+			<span class="mk" style="left:200px;top:156px">2</span>
+		</div>
+		<div class="col has-mk">
+			<div class="mini" style="width:140px;height:140px"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-1027px;top:-818px"><img class="c" src="img/Map/Media/Pins/player_arrow.png" alt="" style="width:27px;height:27px;transform:translate(-50%,-50%) rotate(60deg)"><img src="img/Map/Media/Tracking/focus.png" alt="" style="position:absolute;width:20px;height:20px;left:118px;top:58px;z-index:2"></div>
+			<span class="cap">minimapa: o destino preso na borda</span>
+			<span class="mk" style="left:112px;top:44px">3</span>
+		</div>
+		<div class="col has-mk" style="align-self:center">
+			<div class="ui chat"><span class="who">ForeverUI:</span> não é possível marcar um destino neste mapa.</div>
+			<span class="cap">Ctrl+clique num continente ou no mapa do mundo</span>
+			<span class="mk" style="left:-4px;top:4px">4</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Pino de destino</b> — o waypoint do próprio jogo (<code>C_Map</code> + acompanhamento), um só; no mapa próprio vira o nosso ícone de foco com o anel de seleção, na zona e nos mapas acima dela. Ctrl+clique no mesmo ponto remove.<span class="src">Waypoint.lua:18-65 · OwnMap.lua:753-781</span></div></li>
+		<li><span class="n">2</span><div><b>Dica</b> — “Destino” e a zona com as coordenadas em dourado, depois a linha de ajuda cinza.<span class="src">OwnMap.lua:775-779 · Pins.lua:134-148</span></div></li>
+		<li><span class="n">3</span><div><b>No minimapa próprio</b> — 20 px; mais longe do que o mapa mostra, fica na borda na direção certa. O marcador na tela (o losango no mundo) é o do jogo.<span class="src">OwnMinimap.lua:33, 262-270</span></div></li>
+		<li><span class="n">4</span><div><b>Mapa sem destino</b> — continentes e o mundo não aceitam waypoint: aviso no chat.<span class="src">Waypoint.lua:11-16, 59-65 · L.WAY_INVALID</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Raros vistos <small>vivo, morto e elite, com o alerta</small></h2>
+	<div class="stage">
+		<div class="piece ui" style="width:470px;height:260px">
+			<img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-888px;top:-534px">
+			<img class="pin" style="left:217px;top:106px" src="img/Map/Media/Pins/rare.png" alt="">
+			<img class="pin" style="left:380px;top:190px" src="img/Map/Media/Pins/rare_dead.png" alt="">
+			<img class="pin" style="left:108px;top:215px" src="img/Map/Media/Pins/rare_elite.png" alt="">
+			<div class="ftip" style="left:234px;top:10px;width:220px">
+				<div class="gold">Mãe Presa 10</div>
+				<div class="wh">Raro</div>
+				<div class="ok">Vivo · visto há 7 min</div>
+				<div class="gr" style="font-size:12px">Pode ter sido morto ou ter andado desde então.</div>
+				<div class="gr2">Posição aproximada (onde você estava quando o viu).</div>
+				<div class="hint">Clique: marcar destino  ·  Clique direito: voltar</div>
+			</div>
+			<span class="mk" style="left:200px;top:92px">1</span>
+			<span class="mk" style="left:364px;top:176px">2</span>
+			<span class="mk" style="left:92px;top:200px">3</span>
+			<span class="mk" style="left:240px;top:16px">4</span>
+		</div>
+		<div class="col" style="gap:14px">
+			<div class="ui ftip" style="width:220px">
+				<div class="gold">Bocarra 12</div>
+				<div class="wh">Raro</div>
+				<div class="bad">Morto · há 18 min</div>
+				<div class="hint">Clique: marcar destino  ·  Clique direito: voltar</div>
+			</div>
+			<div class="ui ftip" style="width:220px">
+				<div class="gold">Lorde Malathrom (??)</div>
+				<div class="wh">Raro elite</div>
+				<div class="bad">Corpo visto · agora</div>
+				<div class="hint">Clique: marcar destino  ·  Clique direito: voltar</div>
+			</div>
+			<span class="cap">dicas do raro morto e do elite (nível “??” quando é muito acima do seu)</span>
+		</div>
+		<div class="col has-mk" style="gap:16px;align-self:center">
+			<div class="ui raidwarn">Raro: Mãe Presa</div>
+			<div class="ui chat"><span class="who">ForeverUI:</span> raro <span style="color:#ffd200">Mãe Presa</span> <span class="w">vivo em Floresta de Elwynn 61.2, 53.0</span></div>
+			<span class="cap">alerta ao ver um raro vivo: aviso de raide no meio da tela, linha no chat e o som de aviso de raide (opções)</span>
+			<span class="mk" style="left:-6px;top:10px">5</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Raro vivo</b> — fica no mapa 30 min depois da última vez que foi visto; depois de 5 min a dica avisa que pode ter ido embora.<span class="src">Rares.lua:31-33, 318-343</span></div></li>
+		<li><span class="n">2</span><div><b>Raro morto</b> — ícone apagado por 60 min após a morte (do registro de combate, da vida dele ou do marcador do jogo).<span class="src">Rares.lua:33, 320</span></div></li>
+		<li><span class="n">3</span><div><b>Raro elite</b> — outro ícone; as visões são guardadas para a conta (servem para os alts e sobrevivem a /reload).<span class="src">Rares.lua:16-17, 319</span></div></li>
+		<li><span class="n">4</span><div><b>Dica</b> — nome e nível em dourado, “Raro”/“Raro elite”, o estado (verde vivo, vermelho morto) e, quando a posição veio da placa de nome e não do marcador do jogo, “posição aproximada”.<span class="src">Rares.lua:349-369</span></div></li>
+		<li><span class="n">5</span><div><b>Alerta</b> — aviso de raide “Raro: nome”, a linha no chat com zona e coordenadas e, se ligado, o som; não repete para o mesmo raro antes de 10 min.<span class="src">Rares.lua:34, 118-129</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Morte e cemitérios <small>como fantasma, com o corpo longe</small></h2>
+	<div class="stage">
+		<div class="piece ui" style="width:420px;height:250px">
+			<img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-569px;top:-708px">
+			<img class="pin s22" style="left:146px;top:72px" src="img/Map/Media/Pins/graveyard.png" alt="">
+			<img class="pin arrow" style="left:172px;top:96px;transform:translate(-50%,-50%) rotate(150deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+			<img class="pin s29" style="left:282px;top:190px" src="img/Map/Media/Pins/corpse.png" alt="">
+			<div class="ftip" style="left:296px;top:150px;width:110px">
+				<div class="wh">Seu corpo</div>
+				<div class="hint">Clique: marcar destino  ·  Clique direito: voltar</div>
+			</div>
+			<span class="mk" style="left:130px;top:56px">1</span>
+			<span class="mk" style="left:266px;top:174px">2</span>
+		</div>
+		<div class="col" style="gap:14px">
+			<div class="ui ftip" style="width:200px">
+				<div class="gold">Curandeiro Espiritual</div>
+				<div class="wh">Cemitério</div>
+				<div class="hint">Clique: marcar destino  ·  Clique direito: voltar</div>
+			</div>
+			<span class="cap">dica do cemitério (sem nome: os dados do MapUtils)</span>
+			<div class="ui ftip" style="width:200px">
+				<div class="gold">Vale Leste</div>
+				<div class="wh">Curandeiro Espiritual</div>
+				<div class="hint">Clique: marcar destino  ·  Clique direito: voltar</div>
+			</div>
+			<span class="cap">quando o jogo dá o nome do cemitério</span>
+		</div>
+		<div class="col has-mk">
+			<div class="mini" style="width:140px;height:140px"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-727px;top:-702px"><img class="c" src="img/game/minimaparrow.png" alt="" style="width:24px;height:24px"><img src="img/Map/Media/Pins/corpse.png" alt="" style="position:absolute;width:24px;height:24px;left:104px;top:110px"></div>
+			<span class="cap">minimapa: o corpo (fantasma: volta o minimapa do jogo)</span>
+			<span class="mk" style="left:116px;top:122px">3</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Cemitérios</b> — os curandeiros espirituais (lista do jogo quando existe, senão os dados do MapUtils), 0,85 × o pino, agrupados quando perto; num continente, os das zonas dele.<span class="src">Death.lua:1-15, 48-107</span></div></li>
+		<li><span class="n">2</span><div><b>Seu corpo</b> — a lápide (1,1 × o pino) enquanto você está morto ou fantasma; clique marca o destino na zona onde o corpo está. No mapa do jogo, quem desenha é o próprio jogo.<span class="src">Death.lua:110-171</span></div></li>
+		<li><span class="n">3</span><div><b>No minimapa</b> — o corpo também aparece (na zona ou pelo continente quando está em outra zona); como fantasma o minimapa próprio dá lugar ao do jogo.<span class="src">Death.lua:172-201 · OwnMinimap.lua:17</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Indicado por um guarda <small>“onde fica a estalagem?”</small></h2>
+	<div class="stage">
+		<div class="piece ui" style="width:360px;height:210px">
+			<img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-599px;top:-680px">
+			<img class="pin arrow" style="left:143px;top:102px;transform:translate(-50%,-50%) rotate(-100deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
+			<img class="pin s29" style="left:189px;top:116px" src="img/Map/Media/Tracking/poi.png" alt="">
+			<div class="ftip" style="left:204px;top:126px;width:150px">
+				<div class="wh">Estalagem do Leão Orgulhoso</div>
+				<div class="gold">Indicado por um guarda</div>
+				<div class="hint">Clique: marcar destino  ·  Clique direito: voltar</div>
+			</div>
+			<span class="mk" style="left:172px;top:100px">1</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Lugar indicado</b> — o ponto que o guarda de uma cidade indica (banco, leilão, estalagem…), com o nosso ícone de ponto de interesse a 1,1 × o pino; só no mapa e no minimapa próprios (no do jogo, quem desenha é ele). Clique marca o destino.<span class="src">Directions.lua:1-97</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Os fundos são trechos ampliados da arte base de Elwynn (sem as áreas exploradas); as posições, os nomes dos raros e da estalagem são exemplos.</li>
+		<li>A seta gira continuamente com o personagem; o raro some do mapa sozinho quando o tempo passa (verificação a cada 30 s).</li>
+		<li>O marcador de destino na tela (no mundo 3D) e a distância são os do jogo, sem mudança.</li>
+		<li>O prefixo das mensagens no chat (“ForeverUI:”) é aproximado; o aviso de raide usa a fonte e a cor do próprio jogo.</li>
+	</ul>
+</div>
+</body>
+</html>

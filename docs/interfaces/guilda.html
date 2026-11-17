@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Guilda e Comunidades</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* ---- janela do jogo no tema (Blizzard/Window.lua): igual nas páginas deste grupo ----
+	   Kit.Body: corpo com título de 22 px e o filete a 22 px; Kit.Title: fonte Title centrada;
+	   Kit.TitleButton: o fechar de 22 px a 5 px da direita; Kit.SideTabs/SideTabBox: marcadores de
+	   44 × 44 na borda direita, 2 px entre eles, o selecionado em ciano, 2 px mais para fora */
+	.gw { display: block; }
+	.gw > * { position: absolute; }
+	.gw > .fw-titlebar { left: 0; right: 0; top: 0; height: 22px; justify-content: center; padding: 0; }
+	.gw > .fw-titlebar .t-title { flex: none; text-shadow: 1px -1px 0 #000; }
+	.gw > .fw-titlebar .fib { position: absolute; right: 5px; top: 0; }
+	.gw .card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	.bms { left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
+	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
+
+	/* ---- só desta página: CommunitiesFrame 814 × 426 (Guild.lua:125-141) ---- */
+	.guild { width: 814px; height: 426px; }
+	.titlebtn { position: absolute; top: 0; right: 29px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--textMuted); }
+	.titlebtn i { width: 12px; height: 12px; border: 1px solid currentColor; border-top-width: 3px; }
+	.clist { left: 6px; top: 31px; width: 166px; height: 366px; }
+	.entry { position: absolute; left: 4px; width: 158px; height: 62px; border-radius: var(--radius);
+		background: var(--surface); border: 1.5px solid var(--edge); display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+	.entry.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
+	.entry .av { width: 40px; height: 40px; border-radius: 50%; flex: none; object-fit: cover; box-shadow: 0 0 0 1px #000; }
+	.entry .nm { font-size: 12px; line-height: 1.3; }
+	.entry .nm small { display: block; font-size: 11px; color: var(--textMuted); }
+	.entry .add { width: 30px; height: 30px; border-radius: 50%; flex: none; margin-left: 9px; background: var(--control);
+		border: 1.5px solid var(--success); display: grid; place-items: center; color: var(--success); }
+	.entry .add .glyph { width: 14px; height: 14px; }
+	.guildname { color: #40FF40; }
+	.chat { left: 180px; top: 60px; width: 368px; height: 338px; padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+	.chat p { margin: 0; }
+	.chat .g { color: #40FF40; } .chat .sys { color: #FFFF00; } .chat .ts { color: var(--textMuted); }
+	.chat .edit { position: absolute; left: 8px; right: 8px; bottom: 8px; }
+	.chat .edit .fi { width: 100%; }
+	.chatscroll { left: 552px; top: 64px; height: 290px; width: 10px; }
+	.chatscroll .fscroll { position: static; height: 100%; }
+	.members { left: 590px; top: 60px; width: 210px; height: 338px; padding: 4px; }
+	.members .frow { height: 20px; font-size: 12px; }
+	.members .frow .lv { font-family: var(--font-num); color: var(--textMuted); width: 18px; text-align: right; }
+	.members .off { color: var(--textDisabled) !important; }
+	.cw { color: var(--c-warrior); } .cp { color: var(--c-paladin); } .ch { color: var(--c-hunter); } .cr { color: var(--c-rogue); }
+	.cpr { color: var(--c-priest); } .cs { color: var(--c-shaman); } .cm { color: var(--c-mage); } .cl { color: var(--c-warlock); } .cd { color: var(--c-druid); }
+
+	/* lista (aba Lista): a lista de membros ocupa o lugar do chat */
+	.roster { left: 180px; top: 60px; width: 620px; height: 338px; padding: 0 4px 4px; }
+	.cols { display: flex; gap: 2px; height: 24px; margin: 4px 0 4px; }
+	.cols span { height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--raised);
+		border: 1.5px solid var(--rimSoft); border-radius: 4px; font-size: 11px; color: var(--title); }
+	.cols .glyph { width: 10px; height: 10px; color: var(--gold); }
+	.rrow { display: flex; height: 20px; align-items: center; gap: 2px; font-size: 12px; border-radius: 4px; }
+	.rrow > * { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.rrow.band { background: var(--goldSoft); }
+	.rrow img { width: 16px; height: 16px; }
+	.c-lv { width: 54px; } .c-cl { width: 56px; } .c-nm { width: 140px; } .c-zn { width: 180px; } .c-rk { flex: 1; }
+	.rrow .c-lv { font-family: var(--font-num); text-align: center; } .rrow .c-cl { text-align: center; }
+
+	/* "sem guilda" (o DisabledFrame do localizador) */
+	.nopanel { left: 180px; top: 31px; width: 628px; height: 366px; display: grid; place-items: center; }
+	.note { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: -24px; max-width: 440px; }
+	.note img { width: 64px; height: 64px; margin-bottom: 14px; }
+	.note .tt { font-size: 22px; color: var(--title); text-shadow: 1px -1px 0 #000; margin-bottom: 10px; }
+	.note .ln { width: 96px; height: 1px; background: var(--rim); margin-bottom: 14px; }
+	.note p { margin: 0 0 8px; font-size: 13px; line-height: 1.35; color: var(--text); }
+	.bottom { top: 402px; display: flex; gap: 8px; }
+	.bottom .fb { height: 22px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Guilda e Comunidades</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>J</code> (ou o botão de guilda do micromenu)</span>
+		<span>Código <code>Blizzard/Guild.lua</code> · kit em <code>Blizzard/Window.lua</code> · opção “Guilda e comunidades no visual do ForeverUI”</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela de guilda e comunidades do próprio jogo (814 × 426, o tamanho do jogo) vestida no tema: corpo escuro com filete dourado, o nosso ícone de guilda no medalhão do canto, as abas laterais viram marcadores colados na borda direita, e a lista de comunidades, o chat e a lista de membros ficam nos nossos cartões. O que cada coisa faz continua sendo do jogo; as caixas de diálogo (detalhes do membro, registro, convites) ficam como estão.</p>
+
+<section class="scene">
+	<h2>Aba “Bate-papo” <small>janela cheia, guilda selecionada, com o chat da guilda</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal guild">
+			<div class="fw-titlebar">
+				<span class="t-title">Guilda e Comunidades</span>
+				<span class="titlebtn"><i></i></span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+				<span class="mk" style="left:760px;top:11px">1</span>
+			</div>
+			<div class="medal"><img src="img/Media/Micro/micro_guild.png" alt=""></div>
+			<span class="mk" style="left:46px;top:46px">2</span>
+
+			<div class="card clist">
+				<div class="entry sel" style="top:3px"><img class="av" src="img/game/inv_shirt_guildtabard_01.png" alt=""><span class="nm guildname">Vigília de Ventobravo<small>Guilda</small></span></div>
+				<div class="entry" style="top:71px"><img class="av" src="img/game/inv_misc_note_02.png" alt=""><span class="nm">Pescadores de Azeroth<small>Comunidade</small></span></div>
+				<div class="entry" style="top:139px"><span class="add"><i class="glyph g-plus"></i></span><span class="nm guildname">Entrar ou criar uma comunidade</span></div>
+				<div class="fscroll" style="--top:0%;--h:100%;opacity:.0"></div>
+			</div>
+			<span class="mk" style="left:150px;top:120px">3</span>
+			<span class="mk" style="left:160px;top:58px">4</span>
+			<span class="mk" style="left:34px;top:203px">5</span>
+
+			<span class="fi fd" style="left:180px;top:31px;width:160px">Guilda<i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:340px;top:31px">6</span>
+
+			<div class="card chat">
+				<p class="sys">Mensagem do Dia da Guilda: Núcleo Derretido quinta às 20h. Tragam poções de proteção contra fogo!</p>
+				<p><span class="ts">[20:31]</span> <span class="g">[Thorgrim]: alguém para Profundezas Rocha Negra? falta um curador</span></p>
+				<p><span class="ts">[20:32]</span> <span class="g">[Lyanna]: vou, só termino de entregar a missão em Altaforja</span></p>
+				<p><span class="ts">[20:33]</span> <span class="sys">Kael ficou on-line.</span></p>
+				<p><span class="ts">[20:34]</span> <span class="g">[Kael]: boa noite! alguém vende Tecido de Runas?</span></p>
+				<p><span class="ts">[20:35]</span> <span class="g">[Aldren]: tem 3 pilhas no banco da guilda, pega lá</span></p>
+				<p><span class="ts">[20:37]</span> <span class="g">[Selina]: grats Brisa pelo nível 47!</span></p>
+				<p><span class="ts">[20:38]</span> <span class="g">[Brisa]: valeu \o/ agora é Feralas</span></p>
+				<p><span class="ts">[20:40]</span> <span class="g">[Thorgrim]: grupo fechado, saindo de Ferraria</span></p>
+				<div class="edit"><span class="fi focus"><span>/g quem topa Scholomance amanhã?</span></span></div>
+				<span class="mk" style="left:184px;top:150px">7</span>
+				<span class="mk" style="left:340px;top:318px">8</span>
+			</div>
+			<div class="chatscroll"><div class="fscroll" style="--top:70%;--h:30%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div></div>
+			<span class="mk" style="left:557px;top:210px">11</span>
+
+			<label class="fc on" style="left:590px;top:30px"><span class="box"><i class="glyph g-check"></i></span>Mostrar desconectados</label>
+			<div class="card members">
+				<div class="frow"><span class="lv">60</span><span class="grow cp">Aldren</span></div>
+				<div class="frow is-hover"><span class="lv">60</span><span class="grow cw">Thorgrim</span></div>
+				<div class="frow"><span class="lv">58</span><span class="grow cpr">Lyanna</span></div>
+				<div class="frow"><span class="lv">60</span><span class="grow cm">Kael</span></div>
+				<div class="frow"><span class="lv">60</span><span class="grow ch">Selina</span></div>
+				<div class="frow"><span class="lv">47</span><span class="grow cd">Brisa</span></div>
+				<div class="frow"><span class="lv">60</span><span class="grow cr">Sombra</span></div>
+				<div class="frow"><span class="lv">52</span><span class="grow cl">Ravok</span></div>
+				<div class="frow"><span class="lv">60</span><span class="grow cs">Drogath</span></div>
+				<div class="frow off"><span class="lv off">41</span><span class="grow off">Merwen</span></div>
+				<div class="frow off"><span class="lv off">60</span><span class="grow off">Bastião</span></div>
+				<div class="frow off"><span class="lv off">33</span><span class="grow off">Tiliel</span></div>
+				<div class="frow off"><span class="lv off">60</span><span class="grow off">Grumak</span></div>
+				<div class="frow off"><span class="lv off">25</span><span class="grow off">Pipoca</span></div>
+				<div class="frow off"><span class="lv off">60</span><span class="grow off">Eldrin</span></div>
+				<div class="frow off"><span class="lv off">19</span><span class="grow off">Juno</span></div>
+				<div class="fscroll" style="--top:0%;--h:45%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			</div>
+			<span class="mk" style="left:600px;top:42px">9</span>
+			<span class="mk" style="left:760px;top:84px">10</span>
+
+			<div class="bottom" style="left:590px"><span class="fb">Convidar</span><span class="fb">Controle da Guilda</span></div>
+			<span class="mk" style="left:590px;top:413px">12</span>
+
+			<div class="bms">
+				<span class="bm on"><img src="img/Media/Tabs/guild_chat.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/guild_roster.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/guild_info.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/guild_playstyle.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:840px;top:36px">13</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Título e botões</b> — “Guilda e Comunidades” na fonte Title, centrado na barra de 22 px; o fechar e o maximizar/restaurar viram caixas fantasma com glifo próprio.<span class="src">Guild.lua:104, 145-150 · DressTitleButtons (Guild.lua:211) · Kit.TitleButton (Window.lua:299)</span></div></li>
+		<li><span class="n">2</span><div><b>Medalhão</b> — o retrato vira o quadrado arredondado de filete dourado com o nosso ícone pintado de guilda (o do micromenu), no lugar do brasão da guilda e do avatar da comunidade, que ficam em alfa 0; a borda do tabardo some a cada atualização do retrato.<span class="src">MEDAL_ICON (Guild.lua:119) · FadeTabardRing / DressPortrait (Guild.lua:222-230) · Kit.MedallionArt (Window.lua:316)</span></div></li>
+		<li><span class="n">3</span><div><b>Lista de comunidades</b> — num cartão, 6 px da esquerda, 31 px do topo, 166 de largura; cada comunidade numa caixa de linha 4 × 3 px dentro dos 68 px do botão, filete dourado com o mouse em cima.<span class="src">LIST_LEFT/TOP/WIDTH (Guild.lua:125) · ROW_INSET (Guild.lua:127) · DressEntry (Guild.lua:388)</span></div></li>
+		<li><span class="n">4</span><div><b>Comunidade selecionada</b> — fundo e filete em ciano; o nome da guilda fica no verde do jogo.<span class="src">PaintEntry (Guild.lua:347)</span></div></li>
+		<li><span class="n">5</span><div><b>“Entrar ou criar uma comunidade”</b> — o “+” verde do jogo vira o nosso disco de 30 px com anel e o glifo de mais (14 px), no mesmo centro.<span class="src">ADD_X/Y/DISC/PLUS (Guild.lua:131) · AddPieces (Guild.lua:370)</span></div></li>
+		<li><span class="n">6</span><div><b>Canal do chat</b> — o menu suspenso do jogo na nossa caixa de controle com o chevron dourado.<span class="src">Kit.Dropdown (Window.lua:1424) · DressControls (Guild.lua:673)</span></div></li>
+		<li><span class="n">7</span><div><b>Chat</b> — num cartão, 42 px antes da lista de membros (no jogo, 32: a barra de rolagem invadia o cartão dos membros) e 38 px acima da base.<span class="src">CHAT_RIGHT/BOTTOM (Guild.lua:126) · DressChat (Guild.lua:453)</span></div></li>
+		<li><span class="n">8</span><div><b>Caixa de digitar</b> — 24 px de altura, dentro do cartão do chat (no jogo tinha 32 e ficava fora); filete ciano com o foco.<span class="src">EDIT_H (Guild.lua:120) · DressEditBox / PaintEdit (Guild.lua:427-433)</span></div></li>
+		<li><span class="n">9</span><div><b>“Mostrar desconectados”</b> — a caixa de marcar do jogo com a nossa caixa e a marca em ciano.<span class="src">Kit.Check (Window.lua:1077)</span></div></li>
+		<li><span class="n">10</span><div><b>Lista de membros</b> — cartão por trás das linhas (a moldura do jogo ficava por cima delas); nome na cor da classe, desconectados em cinza; faixa dourada suave com o mouse em cima.<span class="src">DressMemberList (Guild.lua:506) · HoverBand (Guild.lua:203)</span></div></li>
+		<li><span class="n">11</span><div><b>Barras de rolagem</b> — a fina do jogo no nosso visual (trilho neutro, polegar cinza).<span class="src">Kit.ScrollBar (Window.lua:1043)</span></div></li>
+		<li><span class="n">12</span><div><b>Botões</b> — convidar e controle da guilda nas nossas caixas de botão.<span class="src">Kit.PanelButton (Window.lua:1115) · DressControls (Guild.lua:673)</span></div></li>
+		<li><span class="n">13</span><div><b>Marcadores laterais</b> — Bate-papo, Lista, Informações da Guilda, Estilo de jogo: 44 × 44 colados na borda direita, 2 px entre eles (o jogo os encadeia a 20), o primeiro 36 px abaixo do canto; o selecionado em ciano; o nome numa dica.<span class="src">TAB_ICONS (Guild.lua:110) · GlueTabs (Guild.lua:318) · Kit.SideTabBox (Window.lua:511)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Lista” <small>a lista de membros no lugar do chat, uma linha com o mouse em cima</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal guild">
+			<div class="fw-titlebar">
+				<span class="t-title">Guilda e Comunidades</span>
+				<span class="titlebtn"><i></i></span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><img src="img/Media/Micro/micro_guild.png" alt=""></div>
+			<div class="card clist">
+				<div class="entry sel" style="top:3px"><img class="av" src="img/game/inv_shirt_guildtabard_01.png" alt=""><span class="nm guildname">Vigília de Ventobravo<small>Guilda</small></span></div>
+				<div class="entry" style="top:71px"><img class="av" src="img/game/inv_misc_note_02.png" alt=""><span class="nm">Pescadores de Azeroth<small>Comunidade</small></span></div>
+				<div class="entry" style="top:139px"><span class="add"><i class="glyph g-plus"></i></span><span class="nm guildname">Entrar ou criar uma comunidade</span></div>
+			</div>
+			<label class="fc on" style="left:640px;top:30px"><span class="box"><i class="glyph g-check"></i></span>Mostrar desconectados</label>
+			<div class="card roster">
+				<div class="cols"><span class="c-lv">Nível</span><span class="c-cl">Classe</span><span class="c-nm">Nome <i class="glyph g-chevron"></i></span><span class="c-zn">Zona</span><span class="c-rk">Posto</span></div>
+				<div class="rrow"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_paladin.png" alt=""></span><span class="c-nm cp">Aldren</span><span class="c-zn">Ventobravo</span><span class="c-rk">Mestre da Guilda</span></div>
+				<div class="rrow"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_mage.png" alt=""></span><span class="c-nm cm">Kael</span><span class="c-zn">Altaforja</span><span class="c-rk">Oficial</span></div>
+				<div class="rrow band"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_warrior.png" alt=""></span><span class="c-nm cw">Thorgrim</span><span class="c-zn">Montanha Rocha Negra</span><span class="c-rk">Oficial</span></div>
+				<div class="rrow"><span class="c-lv">58</span><span class="c-cl"><img src="img/Media/Classes/class_priest.png" alt=""></span><span class="c-nm cpr">Lyanna</span><span class="c-zn">Altaforja</span><span class="c-rk">Veterano</span></div>
+				<div class="rrow"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_hunter.png" alt=""></span><span class="c-nm ch">Selina</span><span class="c-zn">Terras Pestilentas Orientais</span><span class="c-rk">Veterano</span></div>
+				<div class="rrow"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_rogue.png" alt=""></span><span class="c-nm cr">Sombra</span><span class="c-zn">Tanaris</span><span class="c-rk">Membro</span></div>
+				<div class="rrow"><span class="c-lv">52</span><span class="c-cl"><img src="img/Media/Classes/class_warlock.png" alt=""></span><span class="c-nm cl">Ravok</span><span class="c-zn">Cratera Un'Goro</span><span class="c-rk">Membro</span></div>
+				<div class="rrow"><span class="c-lv">47</span><span class="c-cl"><img src="img/Media/Classes/class_druid.png" alt=""></span><span class="c-nm cd">Brisa</span><span class="c-zn">Feralas</span><span class="c-rk">Membro</span></div>
+				<div class="rrow"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_shaman.png" alt=""></span><span class="c-nm cs">Drogath</span><span class="c-zn">Silithus</span><span class="c-rk">Membro</span></div>
+				<div class="rrow off"><span class="c-lv">41</span><span class="c-cl"><img src="img/Media/Classes/class_paladin.png" alt="" style="opacity:.5"></span><span class="c-nm">Merwen</span><span class="c-zn">Desconectado há 2 dias</span><span class="c-rk">Membro</span></div>
+				<div class="rrow off"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_warrior.png" alt="" style="opacity:.5"></span><span class="c-nm">Bastião</span><span class="c-zn">Desconectado há 5 horas</span><span class="c-rk">Veterano</span></div>
+				<div class="rrow off"><span class="c-lv">33</span><span class="c-cl"><img src="img/Media/Classes/class_mage.png" alt="" style="opacity:.5"></span><span class="c-nm">Tiliel</span><span class="c-zn">Desconectado há 1 mês</span><span class="c-rk">Iniciado</span></div>
+				<div class="rrow off"><span class="c-lv">60</span><span class="c-cl"><img src="img/Media/Classes/class_hunter.png" alt="" style="opacity:.5"></span><span class="c-nm">Grumak</span><span class="c-zn">Desconectado há 3 dias</span><span class="c-rk">Membro</span></div>
+				<div class="rrow off"><span class="c-lv">25</span><span class="c-cl"><img src="img/Media/Classes/class_rogue.png" alt="" style="opacity:.5"></span><span class="c-nm">Pipoca</span><span class="c-zn">Desconectado há 8 dias</span><span class="c-rk">Iniciado</span></div>
+				<div class="fscroll" style="top:32px;--top:0%;--h:55%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				<span class="mk" style="left:110px;top:16px">1</span>
+				<span class="mk" style="left:540px;top:86px">2</span>
+			</div>
+			<div class="bottom" style="right:14px"><span class="fb">Registro da Guilda</span><span class="fb">Convidar</span><span class="fb">Controle da Guilda</span></div>
+			<span class="mk" style="left:470px;top:413px">3</span>
+			<div class="bms">
+				<span class="bm"><img src="img/Media/Tabs/guild_chat.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/guild_roster.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/guild_info.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/guild_playstyle.png" alt=""></span>
+			</div>
+			<div class="ftip" style="left:870px;top:84px;white-space:nowrap">Lista</div>
+			<span class="mk" style="left:840px;top:84px">4</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Cabeçalhos das colunas</b> — cada coluna (vindas do pool do jogo, refeitas a cada LayoutColumns) numa caixa elevada; a seta de ordenação vira o nosso chevron.<span class="src">DressColumns (Guild.lua:493)</span></div></li>
+		<li><span class="n">2</span><div><b>Linha com o mouse em cima</b> — a faixa dourada suave no lugar do realce do jogo; o cabeçalho de profissão (vista Profissões) ganha a mesma caixa.<span class="src">HoverBand (Guild.lua:203) · DressMember (Guild.lua:483) · DressProfessionHeader (Guild.lua:470)</span></div></li>
+		<li><span class="n">3</span><div><b>Registro, convidar e controle</b> — os botões do jogo nas nossas caixas de botão.<span class="src">DressControls (Guild.lua:673)</span></div></li>
+		<li><span class="n">4</span><div><b>Marcador selecionado e dica</b> — o texto da aba é esvaziado e o nome aparece numa dica ao passar o mouse.<span class="src">SideTabTooltip (Window.lua:690)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Sem guilda <small>o painel do localizador de guildas, que o servidor deixa desligado</small></h2>
+	<div class="stage">
+		<div class="ui fw gw has-medal guild">
+			<div class="fw-titlebar">
+				<span class="t-title">Guilda e Comunidades</span>
+				<span class="titlebtn"><i></i></span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><img src="img/Media/Micro/micro_guild.png" alt=""></div>
+			<div class="card clist">
+				<div class="entry sel" style="top:3px"><span class="add" style="border-color:var(--accent);color:var(--accent)"><i class="glyph g-plus"></i></span><span class="nm">Localizador de Guildas</span></div>
+				<div class="entry" style="top:71px"><img class="av" src="img/game/inv_misc_note_02.png" alt=""><span class="nm">Pescadores de Azeroth<small>Comunidade</small></span></div>
+				<div class="entry" style="top:139px"><span class="add"><i class="glyph g-plus"></i></span><span class="nm guildname">Entrar ou criar uma comunidade</span></div>
+			</div>
+			<div class="card nopanel">
+				<div class="note">
+					<img src="img/Media/Tabs/guild_roster.png" alt="">
+					<span class="tt">Guilda</span>
+					<span class="ln"></span>
+					<p>Faça parte de uma guilda para encontrar companheiros de aventura, enfrentar masmorras e raides juntos e ter acesso ao banco e ao chat da guilda.</p>
+					<p>Você ainda não está numa guilda. Peça um convite a um membro ou procure guildas recrutando no canal de comércio da sua capital.</p>
+				</div>
+				<span class="mk" style="left:314px;top:62px">1</span>
+				<span class="mk" style="left:380px;top:180px">2</span>
+				<span class="mk" style="left:12px;top:12px">3</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Ícone pintado</b> — o nosso <code>guild_roster</code> de 64 px no lugar da imagem borrada do jogo.<span class="src">NOTE_ICON (Guild.lua:138) · ArrangeNote (Guild.lua:603)</span></div></li>
+		<li><span class="n">2</span><div><b>Bloco centrado</b> — título a 22 px, filete dourado de 96 px, texto a 13 px com até 440 px de largura (40 px de margem no cartão), o bloco 12 px acima do centro.<span class="src">NOTE_* (Guild.lua:139-141) · ArrangeNote (Guild.lua:603)</span></div></li>
+		<li><span class="n">3</span><div><b>Cartão</b> — 8 px depois da lista de comunidades, da altura dela, 6 px antes da borda direita (o quadro do jogo começava 40 px abaixo e passava 4 px da janela).<span class="src">PANEL_GAP/RIGHT/BOTTOM (Guild.lua:137) · DressNote (Guild.lua:626)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Medalhão: a classe comum <code>.medal</code> (56 px, 10 px para fora); no código ele tem 50 px e fica rente ao canto (<code>MEDALLION</code>, Window.lua:103). O mesmo ícone vale para guilda, comunidade e sem guilda.</li>
+		<li>Os textos do chat, os nomes, zonas e postos são de exemplo. O texto do painel “sem guilda” (<code>COMMUNITIES_GUILD_FINDER_DESCRIPTION</code>) é aproximado; no Camelot o localizador de guildas é desligado e esse painel é o que um personagem sem guilda vê.</li>
+		<li>Os cabeçalhos da aba Lista dependem da vista escolhida no jogo (status, profissões…); as colunas e larguras aqui são aproximadas. A aba de benefícios some quando o servidor não tem benefícios de guilda (o jogo põe “Informações” logo abaixo de “Lista”).</li>
+		<li>Janela minimizada (322 × 406 no jogo): a lista vira um menu suspenso, o medalhão e o fundo do chat somem; o layout com mais folga só vale na janela cheia.</li>
+		<li>O brilho de nova comunidade (<code>NewCommunityFlash</code>) e as caixas de diálogo (detalhes do membro, registro, convites, editar texto, avatar) ficam como o jogo desenha.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

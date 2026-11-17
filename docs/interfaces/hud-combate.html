@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>HUD de combate</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	.ol { text-shadow: 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+	.sh { text-shadow: 1px -1px 0 #000, 1px 1px 0 #000; }
+	.rimbox { position: absolute; border-radius: 6px; background: var(--track); }
+	.rimbox::after { content: ""; position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid var(--rc, var(--rimSoft)); }
+	.rfill { position: absolute; top: 0; bottom: 0; left: 0; width: var(--v); border-radius: 3px;
+		background: linear-gradient(to bottom, rgba(255,255,255,.2), rgba(255,255,255,0) 45%, rgba(0,0,0,.2)), var(--cc); }
+
+	/* Blizzard/CastBars.lua: barra do jogo 208 × 11, nossa caixa CAST_OUT_X 4 / CAST_OUT_Y 3 além dela */
+	.pcast { position: relative; width: 216px; height: 38px; flex: none; }
+	.pcast .rimbox { left: 0; top: 0; width: 216px; height: 17px; }
+	.pcast .br { position: absolute; left: 4px; top: 3px; width: 208px; height: 11px; overflow: hidden; border-radius: 3px; }
+	.pcast .sp { position: absolute; top: 0; bottom: 0; left: var(--v); width: 1px; background: rgba(255,255,255,.85); }
+	.pcast .tx { position: absolute; top: 20px; left: 0; right: 0; text-align: center; font-size: 11px; color: #fff; }
+	.pcast .tm { position: absolute; top: 20px; right: 4px; font: 11px var(--font-num); color: #fff; }
+	/* barras de golpe (Blizzard_SwingTimer, só Camelot): tamanho aproximado */
+	.swing { position: relative; width: 168px; height: 18px; flex: none; }
+	.swing .rimbox { inset: 0; }
+	.swing .br { position: absolute; left: 4px; top: 3px; right: 4px; bottom: 3px; overflow: hidden; border-radius: 3px; }
+	.swing .lb { position: absolute; left: 8px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 10px; color: #fff; }
+	.swing .tm { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; font: 13px var(--font-num); color: #fff; }
+
+	/* Blizzard/Auras.lua: OUTSET 2, CROP 0.08, DURATION_SIZE 10; botão do jogo 30 × 30 */
+	.paur { display: flex; flex-direction: column; gap: 14px; align-items: flex-end; position: relative; }
+	.arow { display: flex; flex-direction: row-reverse; gap: 7px; align-items: flex-start; }
+	.pa { position: relative; width: 30px; height: 42px; flex: none; }
+	.pa .bx { position: absolute; left: -2px; top: -2px; width: 34px; height: 34px; border-radius: 6px; background: var(--control); }
+	.pa .ic { position: absolute; left: 0; top: 0; width: 30px; height: 30px; overflow: hidden; border-radius: 2px; }
+	.pa .ic img { width: 100%; height: 100%; transform: scale(1.19); display: block; }
+	.pa .bx::after { content: ""; position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid var(--ac, var(--rimSoft)); z-index: 2; }
+	.pa .d { position: absolute; top: 33px; left: -8px; right: -8px; text-align: center; font-size: 10px; color: var(--title); }
+	.pa .d.w { color: #fff; }
+	.pa .n { position: absolute; right: 1px; bottom: 13px; z-index: 3; font: 12px var(--font-num); color: #fff; }
+	.arrow { width: 16px; height: 30px; display: grid; place-items: center; color: var(--textMuted); flex: none; }
+
+	/* Blizzard/TimerBars.lua: mirror timer 195 × 13, OUT 2; MUTE 0.82, TOP_LIFT 0.12, BOTTOM_DIM 0.3, faísca ciano 1 px */
+	.mt { position: relative; width: 199px; height: 17px; flex: none; }
+	.mt .rimbox { inset: 0; }
+	.mt .f { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(195px * var(--v)); border-radius: 4px;
+		background: linear-gradient(to bottom, color-mix(in srgb, var(--cc), #fff 12%), var(--cc) 50%, color-mix(in srgb, var(--cc), #000 30%)); }
+	.mt .f::before { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 1px; background: rgba(255,255,255,.1); }
+	.mt .sk { position: absolute; top: 2px; bottom: 2px; left: calc(2px + 195px * var(--v)); width: 1px; background: rgba(79,195,247,.85); }
+	.mt .lb { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #EBEBEB; }
+	/* Gerenciador de Recargas: barras de bônus rastreados (barra de 19, BUFF_LEFT 2) — ícone aproximado em 24 */
+	.bb { position: relative; width: 230px; height: 24px; flex: none; }
+	.bb .ibx { position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 5px; background: var(--control); overflow: hidden; }
+	.bb .ibx::after { content: ""; position: absolute; inset: 0; border-radius: 5px; border: 1.5px solid var(--rimSoft); }
+	.bb .ibx img { position: absolute; inset: 2px; width: 20px; height: 20px; transform: scale(1.19); clip-path: inset(8%); }
+	.bb .bar { position: absolute; left: 28px; right: 0; top: 2.5px; height: 19px; }
+	.bb .rimbox { left: 2px; right: -2px; top: -2px; bottom: -2px; }
+	.bb .f { position: absolute; left: 4px; top: 0; bottom: 0; width: calc((100% - 4px) * var(--v)); border-radius: 4px;
+		background: linear-gradient(to bottom, color-mix(in srgb, var(--cc), #fff 12%), var(--cc) 50%, color-mix(in srgb, var(--cc), #000 30%)); }
+	.bb .sk { position: absolute; top: 0; bottom: 0; left: calc(4px + (100% - 4px) * var(--v)); width: 1px; background: rgba(79,195,247,.85); }
+	.bb .nm, .bb .du { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; color: #EBEBEB; }
+	.bb .nm { left: 9px; } .bb .du { right: 5px; font-family: var(--font-num); }
+
+	/* Blizzard/ObjectiveTracker.lua: cabeçalhos 32 / 26 com filete a 5 / 2 do pé, + / − de 10 numa caixa de 16, selo 20, faixa de mouse 30 à esquerda */
+	.otk { position: relative; width: 260px; padding-left: 30px; flex: none; }
+	.otk .oh { position: relative; display: flex; align-items: center; justify-content: space-between; color: var(--title); font-size: 14px; }
+	.otk .oh.top { height: 32px; } .otk .oh.mod { height: 26px; font-size: 13px; margin-top: 4px; }
+	.otk .oh::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: var(--rim); }
+	.otk .oh.top::after { bottom: 5px; } .otk .oh.mod::after { bottom: 2px; }
+	.otk .tg { width: 16px; height: 16px; display: grid; place-items: center; color: var(--gold); border-radius: 4px; }
+	.otk .tg .glyph { width: 10px; height: 10px; }
+	.otk .qb { position: relative; padding: 6px 0 4px; }
+	.otk .qb.hov::before { content: ""; position: absolute; left: -30px; right: -3px; top: 3px; bottom: 1px;
+		background: linear-gradient(to right, rgba(255,209,97,.10), rgba(255,209,97,0)); border-left: 2px solid rgba(255,209,97,.7); }
+	.otk .qt { position: relative; font-size: 12px; }
+	.otk .poi { position: absolute; left: -26px; top: 4px; width: 20px; height: 20px; }
+	.otk .ln { position: relative; display: flex; gap: 4px; font-size: 12px; color: #D1D1D6; padding: 2px 0 0 8px; }
+	.otk .ln .ds { color: var(--textMuted); width: 8px; flex: none; }
+	.otk .ln.ok { color: var(--success); }
+	.otk .ln.ok .ds { color: var(--success); }
+	.otk .qi { position: absolute; right: -2px; top: 8px; width: 26px; height: 26px; border-radius: 5px; background: var(--control); overflow: hidden; }
+	.otk .qi::after { content: ""; position: absolute; inset: 0; border-radius: 5px; border: 1.5px solid var(--rimSoft); }
+	.otk .qi img { position: absolute; inset: 2px; width: 22px; height: 22px; transform: scale(1.19); clip-path: inset(8%); }
+	.otk .qi .n { position: absolute; right: 2px; bottom: 0; font: 11px var(--font-num); color: #fff; }
+
+	/* Blizzard/DamageMeter.lua: TITLE_H 30, SQUARE 18, corpo a 60% (opção), FILL_ALPHA 0.7, sombra 0.55 → 0.25 */
+	.dm { position: relative; width: 300px; height: 228px; flex: none; border-radius: 6px;
+		background: linear-gradient(to top, rgba(14,15,17,.58), rgba(26,26,29,.58)); border: 1.5px solid rgba(199,161,87,.36); box-shadow: 0 0 20px 4px rgba(0,0,0,.5); }
+	.dm .hd { position: relative; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+	.dm .hd::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.dm .sq { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 5px; background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--textMuted); }
+	.dm .sq .glyph { width: 10px; height: 10px; }
+	.dm .ty { font-size: 13px; color: var(--title); }
+	.dm .tm { font-size: 13px; color: var(--textMuted); margin-left: auto; margin-right: 4px; font-family: var(--font-num); }
+	.dm .rows { position: absolute; left: 6px; right: 16px; top: 36px; display: flex; flex-direction: column; gap: 3px; }
+	.dm .rw { position: relative; height: 22px; display: flex; gap: 3px; }
+	.dm .rw .ic { width: 22px; height: 22px; flex: none; border-radius: 5px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
+	.dm .rw .ic img { width: 16px; height: 16px; }
+	.dm .rw .bar { position: relative; flex: 1; border-radius: 5px; background: rgba(11,12,14,.92); overflow: hidden; }
+	.dm .rw .bar::after { content: ""; position: absolute; inset: 0; border-radius: 5px; border: 1.5px solid var(--edge); }
+	.dm .rw .f { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 5px; background: var(--cc); opacity: .7; }
+	.dm .rw .s { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 5px; background: linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,.25)); }
+	.dm .rw .s::before { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 1px; background: rgba(255,255,255,.1); }
+	.dm .rw .nm, .dm .rw .vl { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; color: var(--text); }
+	.dm .rw .nm { left: 6px; } .dm .rw .vl { right: 6px; }
+	.dm .fscroll { top: 36px; bottom: 6px; }
+
+	.cell { display: flex; flex-direction: column; gap: 10px; position: relative; }
+	.cell .cap { max-width: 240px; }
+	.worldbg { background: linear-gradient(160deg, #5d6b3a 0%, #8a8f4a 40%, #b9a76a 70%, #6f7a4c 100%); border-radius: 8px; padding: 14px 14px 14px 10px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>HUD de combate</h1>
+	</div>
+	<div class="meta">
+		<span>Peças do jogo com o visual do ForeverUI; cada uma liga em <code>/foui</code> › Visual do jogo</span>
+		<span>Código <code>Blizzard/CastBars.lua</code> · <code>Auras.lua</code> · <code>TimerBars.lua</code> · <code>ObjectiveTracker.lua</code> · <code>DamageMeter.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Cinco peças do HUD do jogo que continuam funcionando como no jogo (quando aparecem, onde, tempos, cliques, dicas), só que vestidas com o tema: caixa escura arredondada com filete fino, preenchimento arredondado nas cores do tema e textos nítidos. As cores de lançamento são as mesmas em todo lugar (<code>T.castColor</code>).</p>
+
+<section class="scene">
+	<h2>Barra de lançamento do personagem e barras de golpe <small>os quatro estados; as barras de golpe só existem no cliente Camelot</small></h2>
+	<div class="stage">
+		<div class="cell ui">
+			<div class="pcast" style="--v:62%">
+				<div class="rimbox"></div><div class="br"><i class="rfill" style="--cc:var(--gold)"></i><b class="sp"></b></div>
+				<span class="tx ol">Seta Mira</span><span class="tm ol">1.6</span>
+				<span class="mk" style="left:-8px;top:8px">1</span>
+				<span class="mk" style="left:139px;top:8px">2</span>
+				<span class="mk" style="left:108px;top:40px">3</span>
+			</div>
+			<span class="cap">Lançando: dourado, com a faísca fina na ponta.</span>
+		</div>
+		<div class="cell ui">
+			<div class="pcast" style="--v:40%">
+				<div class="rimbox"></div><div class="br"><i class="rfill" style="--cc:var(--accent)"></i><b class="sp"></b></div>
+				<span class="tx ol">Tiro Rápido</span><span class="tm ol">1.9</span>
+			</div>
+			<span class="cap">Canalizando: ciano, esvaziando.</span>
+		</div>
+		<div class="cell ui">
+			<div class="pcast" style="--v:30%">
+				<div class="rimbox"></div><div class="br"><i class="rfill" style="--cc:var(--textMuted)"></i><b class="sp"></b></div>
+				<span class="tx ol">Pedra de Regresso</span><span class="tm ol">7.1</span>
+			</div>
+			<span class="cap">Não pode ser interrompido: cinza.</span>
+		</div>
+		<div class="cell ui">
+			<div class="pcast" style="--v:100%">
+				<div class="rimbox"></div><div class="br"><i class="rfill" style="--cc:var(--danger)"></i></div>
+				<span class="tx ol">Interrompido</span>
+			</div>
+			<span class="cap">Interrompido ou falhou: vermelho; o lampejo final na cor do estado.</span>
+		</div>
+		<div class="cell ui">
+			<div class="swing"><div class="rimbox"></div><div class="br"><i class="rfill" style="--v:72%;--cc:#73A8D1"></i><b class="sp" style="position:absolute;top:0;bottom:0;left:72%;width:1px;background:rgba(255,255,255,.85)"></b></div><span class="lb ol">Mão principal</span><span class="tm ol">0.8</span>
+				<span class="mk" style="left:176px;top:9px">4</span></div>
+			<div class="swing"><div class="rimbox"></div><div class="br"><i class="rfill" style="--v:35%;--cc:#6BB89E"></i></div><span class="lb ol">Mão secundária</span><span class="tm ol">1.6</span></div>
+			<div class="swing"><div class="rimbox"></div><div class="br"><i class="rfill" style="--v:55%;--cc:#9E94D6"></i></div><span class="lb ol">À distância</span><span class="tm ol">1.3</span></div>
+			<span class="cap">Golpes: azul-aço, sálvia e lavanda, uma cor por mão.</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Caixa</b> — trilho escuro e filete suave 4 × 3 px além da barra do jogo (208 × 11); a arte do jogo fica apagada.<span class="src">CastBars.lua:65, 97 Box, 82 CAST_ART</span></div></li>
+		<li><span class="n">2</span><div><b>Preenchimento e faísca</b> — nosso preenchimento arredondado na cor do estado (<code>T.castColor</code>); a faísca fina aparece junto com a do jogo. O estado “fortalecido” fica com o preenchimento do jogo.<span class="src">CastBars.lua:129-165 Look</span></div></li>
+		<li><span class="n">3</span><div><b>Textos</b> — nome da magia na fonte do tema e o tempo na fonte de números, contornados (ficam sobre o mundo).<span class="src">CastBars.lua:109 Font, 190 FontCast</span></div></li>
+		<li><span class="n">4</span><div><b>Barras de golpe</b> — mesma caixa; a faísca acompanha o marcador do jogo; o tempo 3 px maior. Fora de alcance o jogo apaga a barra (a caixa vai junto).<span class="src">CastBars.lua:72-79, 224 DressSwing</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Bônus e penalidades do personagem <small>canto superior direito da tela, 1:1</small></h2>
+	<div class="stage">
+		<div class="paur ui">
+			<div class="arow">
+				<span class="arrow"><i class="glyph g-chevron g-left"></i></span>
+				<div class="pa" style="--ac:rgba(173,117,240,.8)"><span class="bx"></span><span class="ic"><img src="img/game/inv_stone_sharpeningstone_05.png" alt=""></span><span class="d">28m</span></div>
+				<div class="pa"><span class="bx"></span><span class="ic"><img src="img/game/spell_holy_wordfortitude.png" alt=""></span><span class="d">52m</span></div>
+				<div class="pa"><span class="bx"></span><span class="ic"><img src="img/game/spell_nature_regeneration.png" alt=""></span><span class="d">41m</span></div>
+				<div class="pa"><span class="bx"></span><span class="ic"><img src="img/game/spell_misc_food.png" alt=""></span><span class="d">12m</span></div>
+				<div class="pa"><span class="bx"></span><span class="ic"><img src="img/game/ability_trueshot.png" alt=""></span></div>
+				<div class="pa"><span class="bx"></span><span class="ic"><img src="img/game/spell_nature_ravenform.png" alt=""></span></div>
+				<div class="pa"><span class="bx"></span><span class="ic"><img src="img/game/spell_holy_renew.png" alt=""></span><span class="d w">9s</span></div>
+			</div>
+			<div class="arow" style="margin-right:23px">
+				<div class="pa" style="--ac:rgba(153,0,255,.9)"><span class="bx"></span><span class="ic"><img src="img/game/spell_shadow_curseofsargeras.png" alt=""></span><span class="d w">18s</span></div>
+				<div class="pa" style="--ac:rgba(0,153,0,.9)"><span class="bx"></span><span class="ic"><img src="img/game/spell_nature_corrosivebreath.png" alt=""></span><span class="n ol">3</span><span class="d w">9s</span></div>
+				<div class="pa" style="--ac:rgba(153,102,0,.9)"><span class="bx"></span><span class="ic"><img src="img/game/ability_creature_disease_02.png" alt=""></span><span class="d">4m</span></div>
+				<div class="pa" style="--ac:rgba(51,153,255,.9)"><span class="bx"></span><span class="ic"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><span class="d w">6s</span></div>
+				<div class="pa" style="--ac:rgba(204,0,0,.9)"><span class="bx"></span><span class="ic"><img src="img/game/ability_warrior_sunder.png" alt=""></span><span class="n ol">2</span><span class="d w">24s</span></div>
+			</div>
+			<span class="mk" style="left:auto;right:14px;top:4px">1</span>
+			<span class="mk" style="left:auto;right:48px;top:-6px">2</span>
+			<span class="mk" style="left:auto;right:78px;top:-6px">3</span>
+			<span class="mk" style="left:auto;right:290px;top:40px">4</span>
+			<span class="mk" style="left:auto;right:40px;top:52px">5</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Recolher / expandir</b> — a seta do jogo vira o nosso chevron, girado como ela.<span class="src">Auras.lua:305-329</span></div></li>
+		<li><span class="n">2</span><div><b>Encantamento de arma</b> — filete roxo suave.<span class="src">Auras.lua:69 ENCHANT</span></div></li>
+		<li><span class="n">3</span><div><b>Bônus</b> — ícone recortado 8% na caixa escura com filete dourado suave.<span class="src">Auras.lua:94 F.AuraLook, 258 Dress</span></div></li>
+		<li><span class="n">4</span><div><b>Duração curta</b> — “52m”, “2h”, “9s” num texto nosso de 10 px sob o ícone (o “52 min” do jogo encostava no vizinho); branco abaixo de 1 minuto, dourado acima.<span class="src">Auras.lua:197 ShortDuration</span></div></li>
+		<li><span class="n">5</span><div><b>Penalidades</b> — filete na cor do tipo (Maldição, Veneno, Doença, Magia; sem tipo: vermelho); contagem na fonte de números dos botões de ação.<span class="src">Auras.lua:87 TypeRGB, 152 PaintRim</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Barras de duração <small>fôlego, fadiga e fingir de morto; bônus rastreados do Gerenciador de Recargas</small></h2>
+	<div class="stage">
+		<div class="cell ui">
+			<div class="mt" style="--v:.64;--cc:#387DD1"><div class="rimbox"></div><i class="f"></i><b class="sk"></b><span class="lb sh">Fôlego</span><span class="mk" style="left:-8px;top:8px">1</span></div>
+			<div class="mt" style="--v:.38;--cc:#D19626"><div class="rimbox"></div><i class="f"></i><b class="sk"></b><span class="lb sh">Fadiga</span></div>
+			<div class="mt" style="--v:.82;--cc:#4BA758"><div class="rimbox"></div><i class="f"></i><b class="sk"></b><span class="lb sh">Fingir de Morto</span></div>
+			<span class="cap">Os três temporizadores do jogo (195 × 13), rótulo no meio da barra.</span>
+		</div>
+		<div class="cell ui">
+			<div class="bb" style="--v:.7;--cc:#D16934"><span class="ibx"><img src="img/game/ability_hunter_runningshot.png" alt=""></span><div class="bar"><div class="rimbox"></div><i class="f"></i><b class="sk"></b><span class="nm sh">Tiro Rápido</span><span class="du sh">10.5</span></div><span class="mk" style="left:-8px;top:12px">2</span><span class="mk" style="left:236px;top:12px">3</span></div>
+			<div class="bb" style="--v:.35;--cc:#D16934"><span class="ibx"><img src="img/game/ability_warrior_battleshout.png" alt=""></span><div class="bar"><div class="rimbox"></div><i class="f"></i><b class="sk"></b><span class="nm sh">Brado de Batalha</span><span class="du sh">42.1</span></div></div>
+			<span class="cap">Barras de bônus rastreados (onde o cliente tem o Gerenciador de Recargas).</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Temporizador</b> — caixa 2 px além da barra, preenchimento com degradê suave na cor do tipo (um pouco apagada), linha de brilho no topo e faísca ciano; o rótulo do jogo some e o nosso fica centrado na barra.<span class="src">TimerBars.lua:68 MIRROR_COLOURS, 110 BarBox, 185</span></div></li>
+		<li><span class="n">2</span><div><b>Ícone</b> — sem a máscara redonda e o anel do jogo, recortado na nossa caixa.<span class="src">TimerBars.lua:239 DressBuffIcon</span></div></li>
+		<li><span class="n">3</span><div><b>Barra de bônus</b> — mesma caixa (2 px depois do ícone), cor do jogo, nome e tempo em texto nítido.<span class="src">TimerBars.lua:271 DressBuffBar</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Rastreador de objetivos e medidor de dano <small>rastreador sem fundo (opacidade 0, o padrão), sobre um chão claro; medidor com o fundo a 60%</small></h2>
+	<div class="stage">
+		<div class="worldbg">
+			<div class="otk ui">
+				<div class="oh top"><span class="ol">Todos os objetivos</span><span class="tg"><i class="glyph g-minus"></i></span></div>
+				<div class="oh mod"><span class="ol">Missões</span><span class="tg"><i class="glyph g-minus"></i></span></div>
+				<div class="qb hov">
+					<img class="poi" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
+					<div class="qt ol" style="color:#FFD100">Saqueadores Defias</div>
+					<div class="ln ol"><span class="ds">-</span><span>Saqueador Defias morto: 6/10</span></div>
+					<div class="ln ol"><span class="ds">-</span><span>Página do Diário Defias: 2/3</span></div>
+				</div>
+				<div class="qb">
+					<img class="poi" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
+					<div class="qt ol" style="color:#FF8040">A Ameaça dos Gnolls</div>
+					<div class="ln ok ol"><span class="ds">-</span><span>Gnoll Ladrapedra morto: 15/15</span></div>
+					<div class="ln ol"><span class="ds">-</span><span>Batedor Ladrapedra morto: 4/5</span></div>
+				</div>
+				<div class="qb">
+					<img class="poi" src="img/Map/Media/Pins/quest_poi_complete.png" alt="">
+					<div class="qt ol" style="color:#40BF40">Ensopado de Westfall</div>
+					<div class="ln ok ol"><span class="ds">-</span><span>Pronta para entregar</span></div>
+				</div>
+				<div class="qb" style="padding-right:30px">
+					<img class="poi" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
+					<div class="qt ol" style="color:#FFD100">O Sinal no Farol</div>
+					<div class="ln ol"><span class="ds">-</span><span>Use a Pedra de Sinalização no farol</span></div>
+					<span class="qi"><img src="img/game/inv_misc_orb_01.png" alt=""><span class="n ol">1</span></span>
+				</div>
+				<span class="mk" style="left:8px;top:14px">1</span>
+				<span class="mk" style="left:252px;top:46px">2</span>
+				<span class="mk" style="left:2px;top:80px">3</span>
+				<span class="mk" style="left:2px;top:122px">4</span>
+				<span class="mk" style="left:220px;top:148px">5</span>
+				<span class="mk" style="left:252px;top:262px">6</span>
+			</div>
+		</div>
+		<div class="cell">
+			<div class="dm ui">
+				<div class="hd">
+					<span class="sq" style="color:var(--accent);font-size:12px">A</span>
+					<span class="ty sh">Dano causado</span>
+					<span class="sq"><i class="glyph g-chevron"></i></span>
+					<span class="tm">1:42</span>
+					<span class="sq"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#A3A6B0" stroke-width="2"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2M3.4 3.4l1.6 1.6M11 11l1.6 1.6M3.4 12.6L5 11M11 5l1.6-1.6"/></svg></span>
+					<span class="sq"><i class="glyph g-minus"></i></span>
+				</div>
+				<div class="rows">
+					<div class="rw" style="--v:100%;--cc:var(--c-mage)"><span class="ic"><img src="img/Media/Classes/class_mage.png" alt=""></span><span class="bar"><i class="f"></i><i class="s"></i><span class="nm sh">Elyndra</span><span class="vl sh">52,8K (517,6)</span></span></div>
+					<div class="rw" style="--v:91%;--cc:var(--c-hunter)"><span class="ic"><img src="img/Media/Classes/class_hunter.png" alt=""></span><span class="bar"><i class="f"></i><i class="s"></i><span class="nm sh">Varkas</span><span class="vl sh">48,2K (472,5)</span></span></div>
+					<div class="rw" style="--v:78%;--cc:var(--c-rogue)"><span class="ic"><img src="img/Media/Classes/class_rogue.png" alt=""></span><span class="bar"><i class="f"></i><i class="s"></i><span class="nm sh">Sombravel</span><span class="vl sh">41,1K (402,9)</span></span></div>
+					<div class="rw" style="--v:64%;--cc:var(--c-warlock)"><span class="ic"><img src="img/Media/Classes/class_warlock.png" alt=""></span><span class="bar"><i class="f"></i><i class="s"></i><span class="nm sh">Morvenna</span><span class="vl sh">33,9K (332,4)</span></span></div>
+					<div class="rw" style="--v:47%;--cc:var(--c-warrior)"><span class="ic"><img src="img/Media/Classes/class_warrior.png" alt=""></span><span class="bar"><i class="f"></i><i class="s"></i><span class="nm sh">Thoren</span><span class="vl sh">24,7K (242,2)</span></span></div>
+					<div class="rw" style="--v:22%;--cc:var(--c-paladin)"><span class="ic"><img src="img/Media/Classes/class_paladin.png" alt=""></span><span class="bar"><i class="f"></i><i class="s"></i><span class="nm sh">Aurelian</span><span class="vl sh">11,5K (112,8)</span></span></div>
+					<div class="rw" style="--v:9%;--cc:var(--c-priest)"><span class="ic"><img src="img/Media/Classes/class_priest.png" alt=""></span><span class="bar"><i class="f"></i><i class="s"></i><span class="nm sh">Mirabel</span><span class="vl sh">4,6K (45,1)</span></span></div>
+				</div>
+				<div class="fscroll" style="--top:0%;--h:70%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				<span class="mk" style="left:15px;top:-4px">7</span>
+				<span class="mk" style="left:76px;top:-4px">8</span>
+				<span class="mk" style="left:250px;top:-4px">9</span>
+				<span class="mk" style="left:16px;top:58px">10</span>
+				<span class="mk" style="left:150px;top:58px">11</span>
+			</div>
+			<span class="cap">Medidor de dano do jogo, uma janela (até três). Tamanho aproximado: cada janela tem o tamanho que o jogador deu.</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Cabeçalho do rastreador</b> — “Todos os objetivos” na fonte de cabeçalho em dourado, filete dourado de 1 px 5 px acima do pé.<span class="src">ObjectiveTracker.lua:130 DressHeader · RULE_LIFT 5 / 2</span></div></li>
+		<li><span class="n">2</span><div><b>Recolher</b> — o nosso + / − dourado (10 px) no lugar do botão vermelho; fundo dourado suave com o mouse.<span class="src">ObjectiveTracker.lua:117 PaintToggle, 146-155</span></div></li>
+		<li><span class="n">3</span><div><b>Selo da missão</b> — os marcadores de missão do mapa (Map/Media/Pins), 20 × 20.<span class="src">ObjectiveTracker.lua:219 PaintPoi · Kit.QuestBadge</span></div></li>
+		<li><span class="n">4</span><div><b>Missão sob o mouse</b> — faixa dourada suave que some para a direita, filete dourado de 2 px à esquerda; o título vira um botão sobre a missão inteira.<span class="src">ObjectiveTracker.lua:197 HoverBand, 350</span></div></li>
+		<li><span class="n">5</span><div><b>Títulos e objetivos</b> — título na cor de dificuldade do jogo; objetivos cinza-claro, concluídos em verde; tudo com contorno fino e sombra para ler sobre chão claro.<span class="src">ObjectiveTracker.lua:72 OBJECTIVE, 95 Font, 309 PaintLine</span></div></li>
+		<li><span class="n">6</span><div><b>Item da missão</b> — o botão do jogo (usa o item no clique) com o ícone recortado na nossa caixa.<span class="src">ObjectiveTracker.lua:244 DressItem</span></div></li>
+		<li><span class="n">7</span><div><b>Sessão</b> — a letra da sessão em ciano numa caixa quadrada de 18 (A = atual).<span class="src">DamageMeter.lua:292 DressSession</span></div></li>
+		<li><span class="n">8</span><div><b>Tipo do medidor</b> — nome na fonte de cabeçalho em dourado e o chevron numa caixa; o tempo da sessão em cinza.<span class="src">DamageMeter.lua:309 DressType, 375</span></div></li>
+		<li><span class="n">9</span><div><b>Opções e minimizar</b> — engrenagem simples e o nosso − / + em caixas quadradas, alinhadas no meio da faixa (30 px).<span class="src">DamageMeter.lua:77-82, 258-289</span></div></li>
+		<li><span class="n">10</span><div><b>Ícone da linha</b> — o ícone de classe do addon numa caixa pequena (a linha de magia, nos detalhes, mantém a magia).<span class="src">DamageMeter.lua:240-249</span></div></li>
+		<li><span class="n">11</span><div><b>Barra da linha</b> — trilho escuro, preenchimento na cor do jogo a 70% sob uma sombra vertical, linha de brilho, filete neutro; nome e valor em texto nítido de 12 px.<span class="src">DamageMeter.lua:195 DressEntry · FILL_ALPHA 0.7</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Posição e tamanho de cada peça são os do jogo (Modo de Edição). A posição dos textos da barra de lançamento e o tamanho das barras de golpe, dos ícones das barras de bônus e das linhas do medidor foram aproximados.</li>
+		<li>A barra de lançamento anda com o cronômetro do jogo e termina com um lampejo tingido (60%); o estado “fortalecido” mantém a arte do jogo.</li>
+		<li>As durações dos bônus contam a cada quadro (o texto só muda quando o número muda); no Modo de Edição as auras de exemplo usam o texto do jogo.</li>
+		<li>O fundo do rastreador segue a opacidade dele no Modo de Edição (0 por padrão): com opacidade, vira a nossa caixa com o degradê da janela e filete dourado suave.</li>
+		<li>O medidor de dano: a opacidade do fundo é uma opção (padrão 60%) multiplicada pela do jogo; minimizado fica só a faixa do título. A janela de detalhes (magias de uma fonte) tem o mesmo corpo, as mesmas linhas e o nosso botão de fechar; não foi desenhada.</li>
+		<li>Os valores secretos (em instâncias e combate) não são lidos: textos e cores vêm direto do jogo.</li>
+	</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Quadros de unidade</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* UnitFrames/Layout.lua — UF.SIZES
+	   big   D 64, H 38, inset 3, gap 2, power 10, name 13, value 11, powerText 10; width (opção) 196 → 260 × 64
+	   small D 40, H 24, inset 2, gap 1, power 6, name 11, value 10, width 104 → 144 × 40
+	   placa começa a D × 0.6 da ponta do aro; barras começam em 56 (big) / 34 (small); textos 10 / 8 px depois */
+	.uf { position: relative; width: 260px; height: 64px; flex: none; }
+	.uf.sm { width: 144px; height: 40px; }
+	.uf .plate { position: absolute; top: 13px; height: 38px; left: 38px; right: 0; border-radius: 6px;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); border: 1.5px solid var(--rim); box-shadow: 0 0 12px 2px rgba(0,0,0,.55); }
+	.uf.r .plate { left: 0; right: 38px; }
+	.uf.sm .plate { top: 8px; height: 24px; left: 24px; }
+	.uf.sm.r .plate { left: 0; right: 24px; }
+
+	.uf .bar { position: absolute; background: var(--track); border-radius: 4px; overflow: hidden; }
+	.uf .hp { top: 16px; height: 20px; left: 56px; right: 3px; }
+	.uf .pw { top: 38px; height: 10px; left: 56px; right: 3px; border-radius: 3px; }
+	.uf.r .hp, .uf.r .pw { left: 3px; right: 56px; }
+	.uf.sm .hp { top: 10px; height: 13px; left: 34px; right: 2px; border-radius: 3px; }
+	.uf.sm .pw { top: 24px; height: 6px; left: 34px; right: 2px; border-radius: 2px; }
+	.uf.sm.r .hp, .uf.sm.r .pw { left: 2px; right: 34px; }
+	.bar > .fill, .cbar > .fill { position: absolute; top: 0; bottom: 0; left: 0; width: var(--v, 100%); border-radius: inherit;
+		background: linear-gradient(to bottom, rgba(255,255,255,.20), rgba(255,255,255,0) 45%, rgba(0,0,0,.20)), var(--c); }
+	.bar > .heal { position: absolute; top: 0; bottom: 0; left: var(--v); width: var(--h); background: rgba(89, 255, 140, .45); }
+	.bar > .cost { position: absolute; top: 0; bottom: 0; left: calc(var(--v) - var(--k)); width: var(--k); background: rgba(0, 0, 0, .5); }
+	.bar .tx { position: absolute; inset: 0; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; white-space: nowrap;
+		text-shadow: 1px -1px 0 #000, 1px 1px 0 #000; color: var(--text); line-height: 1; }
+	.uf.r .bar .tx { flex-direction: row-reverse; padding: 0 10px 0 4px; }
+	.uf.sm .bar .tx { padding-left: 8px; } .uf.sm.r .bar .tx { padding: 0 8px 0 4px; }
+	.bar .tx b { font-weight: normal; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; }
+	.uf.r .bar .tx b { text-align: right; }
+	.bar .tx em { font-style: normal; font-size: 11px; color: var(--gold); flex: none; }
+	.bar .tx em.w { color: var(--text); }
+	.uf.sm .bar .tx b { font-size: 11px; } .uf.sm .bar .tx em { font-size: 10px; }
+	.bar .pt { position: absolute; right: 4px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 10px; line-height: 1; text-shadow: 1px -1px 0 #000, 1px 1px 0 #000; }
+	.uf.r .bar .pt { right: auto; left: 4px; }
+
+	/* aro de bronze (atlas UI-HUD-UnitFrame-Target-PortraitOn, recortado em círculo): aqui desenhado em CSS */
+	.uf .ring { position: absolute; top: 0; left: 0; width: 64px; height: 64px; --rw: 7px; }
+	.uf.r .ring { left: auto; right: 0; }
+	.uf.sm .ring { width: 40px; height: 40px; --rw: 5px; }
+	.ring .back { position: absolute; inset: 2px; border-radius: 50%; background: #000; }
+	.ring .face { position: absolute; inset: 4.5px; border-radius: 50%; overflow: hidden; }
+	.uf.sm .ring .back { inset: 1.2px; } .uf.sm .ring .face { inset: 2.8px; }
+	.ring .face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+	.ring .face img.game { transform: scale(1.12); }
+	.ring .art { position: absolute; inset: -3px; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.6);
+		background: radial-gradient(closest-side, transparent calc(100% - var(--rw)), #1d1408 calc(100% - var(--rw) + .5px), #a87b38 calc(100% - var(--rw) * .72),
+			#f3d58e calc(100% - var(--rw) * .48), #7d5620 calc(100% - var(--rw) * .22), rgba(0,0,0,.6) calc(100% - 1px), transparent 100%); }
+	.uf.sm .ring .art { inset: -2px; }
+	.ring .tint { position: absolute; inset: -5px; border-radius: 50%; opacity: var(--ta, .55);
+		background: radial-gradient(closest-side, transparent calc(100% - 10px), var(--t) calc(100% - 6px), transparent 100%); }
+
+	/* disco de nível (UI-HUD-UnitFrame-SmallCircle), centro no canto de baixo, por fora do aro */
+	.uf .disc { position: absolute; width: 28px; height: 28px; transform: translate(-50%, -50%); left: 4px; top: 63px; border-radius: 50%;
+		background: radial-gradient(circle at 50% 40%, #262626, #050505 70%); box-shadow: 0 0 0 1.5px #6e5226, 0 0 0 2.5px #000;
+		display: grid; place-items: center; font-size: 14px; color: #fff; text-shadow: 1px -1px 0 #000; }
+	.uf.r .disc { left: 256px; }
+	.uf.sm .disc { width: 17px; height: 17px; left: 2.6px; top: 39.4px; font-size: 9px; }
+	.uf.sm.r .disc { left: 141.4px; }
+
+	.at { position: absolute; transform: translate(-50%, -50%); }
+	.spr { position: absolute; transform: translate(-50%, -50%); background-repeat: no-repeat; }
+	.swords { width: 15.5px; height: 15.5px; background-image: url(img/game/ui-stateicon.png); background-size: 31px 32px; background-position: -15.5px 0; position: static; transform: none; }
+	.zzz { width: 22px; height: 22px; background-image: url(img/game/ui-stateicon.png); background-size: 44px 52px; background-position: 0 0; }
+	.raid { width: 22px; height: 22px; background-image: url(img/game/ui-raidtargetingicons.png); background-size: 88px 88px; }
+	.raid.skull { background-position: -66px -22px; } .raid.star { background-position: 0 0; }
+	.pvp-a { width: 19px; height: 19px; background-image: url(img/game/ui-pvp-alliance.png); background-size: 30px 30px; }
+	.pvp-h { width: 19px; height: 19px; background-image: url(img/game/ui-pvp-horde.png); background-size: 30px 30px; }
+	.happy { width: 18px; height: 18px; background-image: url(img/game/ui-pethappiness.png); background-size: 96px 48px; background-position: 0 0; transform: translateY(-50%); }
+	.skull { }
+	.disc .sk { width: 18px; height: 18px; }
+
+	/* arte de elite (atlas do jogo por GetBossPortraitFrameData): aproximada com um arco dourado */
+	.elite { position: absolute; width: 84px; height: 84px; left: 228px; top: 30px; transform: translate(-50%, -50%) rotate(-18deg); border-radius: 50%;
+		border: 4px solid transparent; border-top-color: #e3bd5c; border-right-color: #c9973a; filter: drop-shadow(0 1px 1px #000); }
+	.elite::after { content: ""; position: absolute; right: -10px; top: 4px; width: 16px; height: 22px; background: linear-gradient(135deg, #f2d27a, #9a6c22);
+		clip-path: polygon(0 100%, 30% 0, 100% 20%, 60% 55%, 100% 80%); }
+
+	/* pontos de combo (Extras.lua COMBO): raio 0.648 D, de -10° em passos de 21°, 0.19 D */
+	.pip { position: absolute; width: 12px; height: 12px; transform: translate(-50%, -50%); border-radius: 50%;
+		background: rgba(0,0,0,.75); box-shadow: inset 0 0 0 1.5px var(--rim); }
+	.pip.on { background: radial-gradient(circle at 40% 35%, #fff4c8, var(--gold) 55%, #b4862a); }
+
+	/* barra de lançamento do alvo / foco (CastBar.lua): HEIGHT 12, GAP 6, ícone na ponta de fora */
+	.ucast { position: absolute; left: 1px; top: 55px; width: 199px; height: 16px; }
+	.ucast.up { top: -11px; }
+	.ucast::before { content: ""; position: absolute; inset: 0; background: var(--window); border: 1.5px solid var(--rimSoft); border-radius: 6px; }
+	.ucast .cico { position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; overflow: hidden; border-radius: 1px; }
+	.ucast .cico img { width: 100%; height: 100%; transform: scale(1.19); display: block; }
+	.ucast .cbar { position: absolute; left: 17px; top: 2px; width: 180px; height: 12px; background: var(--track); border-radius: 4px; overflow: hidden; }
+	.ucast .cbar span, .ucast .cbar b { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 10px; line-height: 1; font-weight: normal; text-shadow: 1px -1px 0 #000, 1px 1px 0 #000; }
+	.ucast .cbar span { left: 3px; } .ucast .cbar b { right: 3px; font-family: var(--font-num); }
+
+	/* porcentagem de ameaça (Extras.lua): H×1.1 × H×0.5, 3 px fora da placa */
+	.threat { position: absolute; left: -45px; top: 22.5px; width: 42px; height: 19px; border-radius: 6px; background: var(--window);
+		border: 1.5px solid var(--tc); color: var(--tc); display: grid; place-items: center; font-size: 11px; text-shadow: 1px -1px 0 #000; box-shadow: 0 0 8px rgba(0,0,0,.5); }
+
+	/* bônus e penalidades (Auras.lua): 21 os seus, 17 os outros, 3 de espaço, 4 da placa */
+	.auras { position: absolute; left: 3px; bottom: 55px; display: flex; flex-direction: column-reverse; gap: 3px; }
+	.auras.below { bottom: auto; top: 55px; flex-direction: column; }
+	.aline { display: flex; gap: 3px; }
+	.ab { width: 21px; height: 21px; position: relative; flex: none; }
+	.ab.s { width: 17px; height: 17px; }
+	.ab::before { content: ""; position: absolute; inset: -1px; background: var(--control); border-radius: 5px; }
+	.ab::after { content: ""; position: absolute; inset: -1px; border: 1.5px solid var(--rc, var(--rimSoft)); border-radius: 5px; }
+	.ab .ic { position: absolute; inset: 1px; overflow: hidden; border-radius: 2px; }
+	.ab .ic img { width: 100%; height: 100%; transform: scale(1.19); display: block; }
+	.ab .cd { position: absolute; inset: 1px; background: conic-gradient(rgba(0,0,0,.62) 0 var(--p), transparent 0); border-radius: 2px; }
+	.ab .n { position: absolute; right: -1px; bottom: -2px; z-index: 1; font: 11px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+
+	/* estados */
+	.plate.aggro2 { border-color: #ff2020; box-shadow: inset 0 0 0 1px rgba(255,32,32,1), 0 0 16px 6px rgba(255,40,40,.45); }
+	.uf.tapped .face img { filter: grayscale(1) brightness(.5); }
+	.uf.oor > .plate, .uf.oor > .bar, .uf.oor > .auras, .uf.oor > .ucast { opacity: .45; }
+	.uf.oor .face::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.5); border-radius: 50%; }
+	.manastrip { position: absolute; left: 56px; right: 3px; top: 54px; height: 4px; background: var(--track); border-radius: 2px; overflow: hidden; }
+
+	.screen { position: relative; width: 1150px; height: 470px; flex: none; }
+	.screen > .uf { position: absolute; }
+	.cell { display: flex; flex-direction: column; gap: 12px; padding: 22px 8px 0 48px; position: relative; }
+	.cell .cap { max-width: 270px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Quadros de unidade</h1>
+	</div>
+	<div class="meta">
+		<span>Sempre na tela; opções em <code>/foui</code> › Quadros de unidade; mover no Modo de Edição ou <code>/foui hud</code></span>
+		<span>Código <code>UnitFrames/Core.lua</code> · <code>Layout.lua</code> · <code>Elements.lua</code> · <code>Extras.lua</code> · <code>Auras.lua</code> · <code>CastBar.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Os quadros do jogo de personagem, ajudante, alvo, alvo do alvo, foco e alvo do foco são guardados e trocados pelos do ForeverUI: retrato redondo no aro de bronze do jogo, um disco de nível embaixo e, ao lado, uma placa escura com filete dourado com a barra de vida (nome e porcentagem) e a barra de poder. O personagem tem o aro à esquerda; alvo e foco são espelhados; ajudante, alvo do alvo e alvo do foco são versões menores (144 × 40 contra 260 × 64).</p>
+
+<section class="scene">
+	<h2>Na tela, nas posições padrão <small>caçador em combate, alvo lançando, foco curando (centro da tela = centro do palco, em pixels)</small></h2>
+	<div class="stage free">
+		<div class="screen ui">
+			<!-- foco (-520, 60): sacerdotisa amiga lançando Cura -->
+			<div class="uf r" style="left:70px;top:58px">
+				<div class="auras"><div class="aline">
+					<span class="ab s"><span class="ic"><img src="img/game/spell_holy_wordfortitude.png" alt=""></span></span>
+					<span class="ab s"><span class="ic"><img src="img/game/spell_holy_renew.png" alt=""></span><span class="cd" style="--p:40%"></span></span>
+					<span class="ab s"><span class="ic"><img src="img/game/spell_holy_powerwordshield.png" alt=""></span></span>
+				</div></div>
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--c-priest);--v:91%"><i class="fill"></i><span class="tx"><b>Mirabel</b><em>91%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:45%"><i class="fill"></i><span class="pt">702</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img src="img/Media/Classes/class_priest.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">24</div>
+				<div class="ucast" style="--c:var(--gold)"><span class="cico"><img src="img/game/spell_holy_heal.png" alt=""></span><span class="cbar"><i class="fill" style="--v:30%;--c:var(--gold);position:absolute;inset:0 auto 0 0;width:30%;border-radius:4px;background:linear-gradient(to bottom,rgba(255,255,255,.2),rgba(255,255,255,0) 45%,rgba(0,0,0,.2)),var(--gold)"></i><span>Cura</span><b>2.1</b></span></div>
+			</div>
+			<!-- alvo do foco (-462, -2) -->
+			<div class="uf sm r" style="left:186px;top:132px">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:100%"><i class="fill"></i><span class="tx"><b>Saqueador Defias</b><em>100%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:100%"><i class="fill"></i></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">22</div>
+			</div>
+
+			<!-- personagem (-280, -200): caçador em combate, líder do grupo -->
+			<div class="uf" style="left:310px;top:318px">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--c-hunter);--v:88%"><i class="fill"></i><span class="tx"><b>Varkas</b><em>88%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:64%"><i class="fill"></i><span class="pt">1024</span></div>
+				<div class="ring" style="--t:#FF382E"><i class="back"></i><span class="face"><img src="img/Media/Classes/class_hunter.png" alt=""></span><i class="art"></i><i class="tint"></i></div>
+				<div class="disc"><i class="swords"></i></div>
+				<img class="at" src="img/game/ui-group-leadericon.png" alt="" style="left:54px;top:4px;width:17px;height:17px">
+			</div>
+			<!-- ajudante (-318, -262) -->
+			<div class="uf sm" style="left:330px;top:392px">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--friendly);--v:54%"><i class="fill"></i><span class="tx"><b>Presa</b><em>54%</em></span></div>
+				<div class="bar pw" style="--c:#FF8040;--v:80%"><i class="fill"></i></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/ability_hunter_pet_wolf.png" alt=""></span><i class="art"></i></div>
+				<div class="disc">23</div>
+				<i class="spr happy" style="left:146px;top:20px"></i>
+			</div>
+
+			<!-- alvo (280, -200): Mago Defias lançando Bola de Fogo, marca caveira, sua ameaça 62% -->
+			<div class="uf r" style="left:870px;top:318px">
+				<div class="auras">
+					<div class="aline">
+						<span class="ab"><span class="ic"><img src="img/game/ability_hunter_quickshot.png" alt=""></span><span class="cd" style="--p:35%"></span></span>
+						<span class="ab"><span class="ic"><img src="img/game/ability_hunter_snipershot.png" alt=""></span></span>
+					</div>
+					<div class="aline">
+						<span class="ab s"><span class="ic"><img src="img/game/spell_frost_frostarmor02.png" alt=""></span></span>
+					</div>
+				</div>
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:64%"><i class="fill"></i><span class="tx"><b>Mago Defias</b><em>64%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:70%"><i class="fill"></i><span class="pt">651</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">23</div>
+				<i class="spr raid skull" style="left:222px;top:-1px"></i>
+				<div class="threat" style="--tc:#fff">62%</div>
+				<div class="ucast"><span class="cico"><img src="img/game/spell_fire_flamebolt.png" alt=""></span><span class="cbar"><i class="fill" style="--v:55%;--c:var(--gold)"></i><span>Bola de Fogo</span><b>1.2</b></span></div>
+			</div>
+			<!-- alvo do alvo (338, -282): o ajudante -->
+			<div class="uf sm r" style="left:986px;top:412px">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--friendly);--v:54%"><i class="fill"></i><span class="tx"><b>Presa</b><em>54%</em></span></div>
+				<div class="bar pw" style="--c:#FF8040;--v:80%"><i class="fill"></i></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/ability_hunter_pet_wolf.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">23</div>
+			</div>
+
+			<span class="mk" style="left:316px;top:322px">1</span>
+			<span class="mk" style="left:292px;top:394px">2</span>
+			<span class="mk" style="left:578px;top:330px">3</span>
+			<span class="mk" style="left:500px;top:326px">4</span>
+			<span class="mk" style="left:500px;top:362px">5</span>
+			<span class="mk" style="left:384px;top:306px">6</span>
+			<span class="mk" style="left:298px;top:352px">7</span>
+			<span class="mk" style="left:936px;top:296px">8</span>
+			<span class="mk" style="left:1082px;top:381px">9</span>
+			<span class="mk" style="left:846px;top:332px">10</span>
+			<span class="mk" style="left:508px;top:400px">11</span>
+			<span class="mk" style="left:992px;top:412px">12</span>
+			<span class="mk" style="left:72px;top:66px">13</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Retrato no aro de bronze</b> — a foto do modelo da unidade num círculo sobre um disco preto, dentro do aro do quadro de alvo do jogo (recortado e espelhado para o lado esquerdo). Cinza quando a criatura foi marcada por outro.<span class="src">Layout.lua:316 LayoutRing · Elements.lua:302</span></div></li>
+		<li><span class="n">2</span><div><b>Disco de nível</b> — no canto de baixo, por fora do aro. Cor de dificuldade nos inimigos, dourado nos amigos, branco em você e no ajudante; em combate o seu mostra as espadas no lugar do número.<span class="src">Layout.lua:366 LayoutDisc · Elements.lua:173, 416</span></div></li>
+		<li><span class="n">3</span><div><b>Placa</b> — a caixa escura do tema com filete dourado (mais claro com o mouse em cima), começando por baixo do aro (0,6 do aro).<span class="src">Layout.lua:183, 403 · PLATE_STYLE</span></div></li>
+		<li><span class="n">4</span><div><b>Barra de vida</b> — 20 px; nome do lado do aro e a porcentagem em dourado do outro. Jogadores na cor da classe, criaturas na cor da reação.<span class="src">Elements.lua:133 HealthColor, 212</span></div></li>
+		<li><span class="n">5</span><div><b>Barra de poder</b> — 10 px, cores de poder do jogo (mana um pouco mais clara); o valor no lado de fora, só nos quadros grandes.<span class="src">Elements.lua:153, 267 · SIZES.powerText</span></div></li>
+		<li><span class="n">6</span><div><b>Ícones em volta do aro</b> — líder ou assistente, marca de raide (no alto), JxJ (embaixo), missão; posição por ângulo e distância, espelhada com o aro.<span class="src">Layout.lua:66 SPOTS · Elements.lua:344-413</span></div></li>
+		<li><span class="n">7</span><div><b>Brilho do aro</b> — pulsa vermelho em combate e dourado descansando (só o personagem); fica fixo na cor de ameaça quando você tem ameaça.<span class="src">Elements.lua:436 UpdateTint</span></div></li>
+		<li><span class="n">8</span><div><b>Bônus e penalidades</b> — acima da placa, da ponta de fora para o aro, cada grupo na sua linha: suas penalidades (21 px), as dos outros (17), seus bônus (21), os dos outros (17). Borda na cor do tipo nas penalidades.<span class="src">Auras.lua:120 GROUPS, 187</span></div></li>
+		<li><span class="n">9</span><div><b>Barra de lançamento</b> — 12 px no lado que as auras não usam, ícone na ponta de fora, tempo restante à direita.<span class="src">CastBar.lua:73, 135</span></div></li>
+		<li><span class="n">10</span><div><b>Sua porcentagem de ameaça</b> — só em grupo ou com ajudante; branco abaixo do tanque, amarelo, laranja e vermelho conforme sobe.<span class="src">Extras.lua:266-301, 313</span></div></li>
+		<li><span class="n">11</span><div><b>Felicidade do ajudante</b> — o indicador do jogo na ponta da placa (só caçador).<span class="src">Extras.lua:163, 307</span></div></li>
+		<li><span class="n">12</span><div><b>Quadros pequenos</b> — alvo do alvo, ajudante e alvo do foco: aro de 40, barras de 13 e 6, sem valor de poder. Lidos 5 vezes por segundo (o jogo não manda eventos deles).<span class="src">Layout.lua:62 · Core.lua:581 Poll</span></div></li>
+		<li><span class="n">13</span><div><b>Foco</b> — igual ao alvo (bônus, lançamento, alcance, ameaça); fica à esquerda, alto, com o alvo do foco embaixo.<span class="src">Core.lua:237 UNITS.focus</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Alvo: reação, marcas e estados <small>cores de <code>T.reaction</code>; pontos de combo vistos por um ladino</small></h2>
+	<div class="stage">
+		<div class="cell ui">
+			<div class="uf r">
+				<i class="elite"></i>
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:47%"><i class="fill"></i><span class="tx"><b>Capataz Defias</b><em>47%</em></span></div>
+				<div class="bar pw" style="--c:#FF0000;--v:30%"><i class="fill"></i><span class="pt">30</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FF8040">27</div>
+				<i class="spr raid star" style="left:222px;top:-1px"></i>
+				<i class="pip" style="left:271px;top:37px"></i><i class="pip" style="left:271px;top:22px"></i><i class="pip on" style="left:265px;top:8px"></i><i class="pip on" style="left:255px;top:-3px"></i><i class="pip on" style="left:241.5px;top:-10px"></i>
+				<span class="mk" style="left:286px;top:0">1</span>
+				<span class="mk" style="left:180px;top:-2px">2</span>
+			</div>
+			<span class="cap">Hostil, elite, marca estrela, 3 pontos de combo (o de cima acende primeiro).</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--neutral);--v:100%"><i class="fill"></i><span class="tx"><b>Javali Montanhês</b><em>100%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:0%"><i class="fill"></i></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/ability_hunter_pet_boar.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#40BF40">19</div>
+				<img class="at" src="img/Map/Media/Pins/quest_poi_complete.png" alt="" style="left:206px;top:4px;width:19px;height:19px">
+				<span class="mk" style="left:186px;top:-4px">3</span>
+			</div>
+			<span class="cap">Neutro (amarelo: pode ser atacado, mas não ataca à vista) e alvo de missão (o “?” do mapa).</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--friendly);--v:100%"><i class="fill"></i><span class="tx"><b>Guarda de Ventobravo</b><em>100%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:100%"><i class="fill"></i><span class="pt">1580</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_dwarf_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">30</div>
+			</div>
+			<span class="cap">Amigável: vida verde, nível dourado.</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--c-warrior);--v:76%"><i class="fill"></i><span class="tx"><b>Grukmar</b><em>76%</em></span></div>
+				<div class="bar pw" style="--c:#FF0000;--v:42%"><i class="fill"></i><span class="pt">42</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img src="img/Media/Classes/class_warrior.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">25</div>
+				<i class="spr pvp-h" style="left:209px;top:59px"></i>
+				<img class="at" src="img/game/ui-group-leadericon.png" alt="" style="left:206px;top:4px;width:17px;height:17px">
+				<span class="mk" style="left:196px;top:72px">4</span>
+			</div>
+			<span class="cap">Jogador inimigo: vida na cor da classe (opção), selo JxJ da Horda, líder do grupo dele.</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r tapped">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--grey);--v:58%"><i class="fill"></i><span class="tx"><b>Lobo Cinzento</b><em>58%</em></span></div>
+				<div class="bar pw" style="--c:#FF8040;--v:100%"><i class="fill"></i><span class="pt">100</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/ability_hunter_pet_wolf.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#40BF40">20</div>
+			</div>
+			<span class="cap">Marcado por outro jogador: vida e retrato cinza.</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:0%"><i class="fill"></i><span class="tx"><b>Lobo Cinzento</b><em class="w">Morto</em></span></div>
+				<div class="bar pw" style="--c:#FF8040;--v:0%"><i class="fill"></i></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/ability_hunter_pet_wolf.png" alt=""></span><i class="art"></i></div>
+				<div class="disc"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""></div>
+				<span class="mk" style="left:276px;top:66px">5</span>
+			</div>
+			<span class="cap">Morto: “Morto” no lugar da vida (Fantasma / Desconectado nos outros casos), caveira no disco, sem valor de poder.</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r oor">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:82%"><i class="fill"></i><span class="tx"><b>Mago Defias</b><em>82%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:90%"><i class="fill"></i><span class="pt">836</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">23</div>
+				<span class="mk" style="left:110px;top:6px">6</span>
+			</div>
+			<span class="cap">Fora de alcance: placa e barras a 45%; aro, retrato e disco ficam inteiros, com sombra no retrato.</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Pontos de combo</b> — cinco bolinhas num arco por fora do aro, onde o jogo põe as dele; douradas acesas. Só para ladino e druida em forma de felino, num alvo atacável.<span class="src">Extras.lua:72 COMBO, 83-152</span></div></li>
+		<li><span class="n">2</span><div><b>Arte de elite / raro / chefe</b> — a do jogo, pendurada onde ele a pendura no quadro de alvo e escalada para o aro.<span class="src">Elements.lua:387 UpdateElite</span></div></li>
+		<li><span class="n">3</span><div><b>Alvo de missão</b> — o selo “?” do mapa (o mesmo das placas de nome).<span class="src">Elements.lua:53, 405</span></div></li>
+		<li><span class="n">4</span><div><b>JxJ e líder</b> — selo da facção (ou JxJ livre) embaixo, coroa de líder em cima.<span class="src">Elements.lua:344-381</span></div></li>
+		<li><span class="n">5</span><div><b>Morto, fantasma, desconectado</b> — o texto do jogo no lugar da porcentagem; a caveira do jogo no disco (cadáver ou nível “??”).<span class="src">Elements.lua:183, 222-225</span></div></li>
+		<li><span class="n">6</span><div><b>Apagar fora de alcance</b> — medido com as magias da sua classe (ou UnitInRange em grupo), 5 vezes por segundo.<span class="src">Extras.lua:480-545 · RANGE_ALPHA 0.45</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Personagem: estados <small>descansando, tanqueando, lançando, druida em forma</small></h2>
+	<div class="stage">
+		<div class="cell ui" style="padding-left:20px">
+			<div class="uf">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--c-hunter);--v:100%"><i class="fill"></i><span class="tx"><b>Varkas</b><em>100%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:100%"><i class="fill"></i><span class="pt">1600</span></div>
+				<div class="ring" style="--t:#FFD159;--ta:.5"><i class="back"></i><span class="face"><img src="img/Media/Classes/class_hunter.png" alt=""></span><i class="art"></i><i class="tint"></i></div>
+				<div class="disc">24</div>
+				<i class="spr zzz" style="left:7.6px;top:0.7px"></i>
+				<span class="mk" style="left:-8px;top:-12px">1</span>
+			</div>
+			<span class="cap">Descansando (estalagem, cidade): “zzz” animado e brilho dourado pulsando.</span>
+		</div>
+		<div class="cell ui" style="padding-left:20px">
+			<div class="uf">
+				<div class="plate aggro2"></div>
+				<div class="bar hp" style="--c:var(--c-warrior);--v:61%"><i class="fill"></i><span class="tx"><b>Thoren</b><em>61%</em></span></div>
+				<div class="bar pw" style="--c:#FF0000;--v:55%"><i class="fill"></i><span class="pt">55</span></div>
+				<div class="ring" style="--t:#FF0000;--ta:.9"><i class="back"></i><span class="face"><img src="img/Media/Classes/class_warrior.png" alt=""></span><i class="art"></i><i class="tint"></i></div>
+				<div class="disc"><i class="swords"></i></div>
+				<span class="mk" style="left:262px;top:14px">2</span>
+			</div>
+			<span class="cap">Com a atenção do inimigo (tanqueando): filete duplo e halo na cor de ameaça na placa, brilho fixo no aro.</span>
+		</div>
+		<div class="cell ui" style="padding-left:20px">
+			<div class="uf">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--c-mage);--v:70%;--h:14%"><i class="fill"></i><i class="heal"></i><span class="tx"><b>Elyndra</b><em>70%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:62%;--k:9%"><i class="fill"></i><i class="cost"></i><span class="pt">1302</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img src="img/Media/Classes/class_mage.png" alt=""></span><i class="art"></i></div>
+				<div class="disc">24</div>
+				<span class="mk" style="left:206px;top:18px">3</span>
+				<span class="mk" style="left:160px;top:56px">4</span>
+			</div>
+			<span class="cap">Maga lançando Bola de Fogo enquanto recebe uma cura.</span>
+		</div>
+		<div class="cell ui" style="padding-left:20px">
+			<div class="uf">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--c-druid);--v:93%"><i class="fill"></i><span class="tx"><b>Faelor</b><em>93%</em></span></div>
+				<div class="bar pw" style="--c:#FFF569;--v:72%"><i class="fill"></i><span class="pt">72</span></div>
+				<div class="manastrip"><i style="position:absolute;inset:0 auto 0 0;width:48%;background:#2E7AFF;border-radius:2px"></i></div>
+				<div class="ring"><i class="back"></i><span class="face"><img src="img/Media/Classes/class_druid.png" alt=""></span><i class="art"></i></div>
+				<div class="disc">24</div>
+				<span class="mk" style="left:270px;top:56px">5</span>
+			</div>
+			<span class="cap">Druida em forma de felino: energia na barra, a mana numa faixa de 4 px embaixo da placa.</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Descansando</b> — o “zzz” do jogo (animação em quadros) no alto, por fora do aro; some em combate.<span class="src">Extras.lua:181-202 · Elements.lua:416</span></div></li>
+		<li><span class="n">2</span><div><b>Ameaça no personagem</b> — tanqueando: dois filetes e halo forte; ameaça alta sem tanquear: um filete e halo mais calmo.<span class="src">Extras.lua:70 AGGRO, 234 SetAggro</span></div></li>
+		<li><span class="n">3</span><div><b>Curas a caminho</b> — trecho verde translúcido depois do fim da vida (suas e de todos).<span class="src">Layout.lua:75 HEAL_COLOR · Elements.lua:240</span></div></li>
+		<li><span class="n">4</span><div><b>Custo do feitiço</b> — enquanto você lança, a mana que ele vai gastar fica escurecida no fim da barra.<span class="src">Layout.lua:76 COST_COLOR · Extras.lua:551-577</span></div></li>
+		<li><span class="n">5</span><div><b>Mana do druida em forma</b> — faixa fina 6 px abaixo da barra de poder.<span class="src">Extras.lua:226, 252, 325</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Barra de lançamento e ameaça no alvo <small><code>T.castColor</code>: dourado lançando, ciano canalizando, cinza sem interrupção, vermelho interrompido</small></h2>
+	<div class="stage">
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:70%"><i class="fill"></i><span class="tx"><b>Bruxo Defias</b><em>70%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:80%"><i class="fill"></i><span class="pt">744</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">24</div>
+				<div class="threat" style="--tc:#FFFF78">85%</div>
+				<div class="ucast"><span class="cico"><img src="img/game/spell_shadow_shadowbolt.png" alt=""></span><span class="cbar"><i class="fill" style="--v:40%;--c:var(--gold)"></i><span>Seta Sombria</span><b>1.8</b></span></div>
+			</div>
+			<span class="cap">Lançando (dourado). Ameaça alta sem tanquear: 85% em amarelo.</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:52%"><i class="fill"></i><span class="tx"><b>Bruxo Defias</b><em>52%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:60%"><i class="fill"></i><span class="pt">558</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">24</div>
+				<div class="threat" style="--tc:#FF9900">98%</div>
+				<div class="ucast"><span class="cico"><img src="img/game/spell_shadow_lifedrain02.png" alt=""></span><span class="cbar"><i class="fill" style="--v:68%;--c:var(--accent)"></i><span>Drenar Vida</span><b>3.4</b></span></div>
+			</div>
+			<span class="cap">Canalizando (ciano, esvazia). Tanqueando sem segurança: laranja.</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:38%"><i class="fill"></i><span class="tx"><b>Bruxo Defias</b><em>38%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:41%"><i class="fill"></i><span class="pt">381</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">24</div>
+				<div class="threat" style="--tc:#FF0000">100%</div>
+				<div class="ucast"><span class="cico"><img src="img/game/spell_shadow_deathscream.png" alt=""></span><span class="cbar"><i class="fill" style="--v:25%;--c:var(--textMuted)"></i><span>Medo</span><b>1.1</b></span></div>
+			</div>
+			<span class="cap">Não pode ser interrompido (cinza). Ele está em você: 100% em vermelho.</span>
+		</div>
+		<div class="cell ui">
+			<div class="uf r">
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:38%"><i class="fill"></i><span class="tx"><b>Bruxo Defias</b><em>38%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:41%"><i class="fill"></i><span class="pt">381</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">24</div>
+				<div class="ucast"><span class="cico"><img src="img/game/spell_shadow_shadowbolt.png" alt=""></span><span class="cbar"><i class="fill" style="--v:100%;--c:var(--danger)"></i><span>Interrompido</span></span></div>
+				<span class="mk" style="left:110px;top:70px">1</span>
+			</div>
+			<span class="cap">Interrompido: vermelho cheio com “Interrompido” por 0,7 s.</span>
+		</div>
+		<div class="cell ui" style="padding-top:40px">
+			<div class="uf r">
+				<div class="ucast up"><span class="cico"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><span class="cbar"><i class="fill" style="--v:62%;--c:var(--gold)"></i><span>Seta de Gelo</span><b>0.9</b></span></div>
+				<div class="plate"></div>
+				<div class="bar hp" style="--c:var(--hostile);--v:90%"><i class="fill"></i><span class="tx"><b>Mago Defias</b><em>90%</em></span></div>
+				<div class="bar pw" style="--c:#2E7AFF;--v:85%"><i class="fill"></i><span class="pt">790</span></div>
+				<div class="ring"><i class="back"></i><span class="face"><img class="game" src="img/game/inv_misc_head_human_01.png" alt=""></span><i class="art"></i></div>
+				<div class="disc" style="color:#FFD100">23</div>
+				<div class="auras below">
+					<div class="aline">
+						<span class="ab" style="--rc:rgba(204,0,0,.9)"><span class="ic"><img src="img/game/ability_hunter_quickshot.png" alt=""></span></span>
+					</div>
+					<div class="aline">
+						<span class="ab s" style="--rc:rgba(51,153,255,.9)"><span class="ic"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span></span>
+						<span class="ab s" style="--rc:rgba(0,153,0,.9)"><span class="ic"><img src="img/game/spell_nature_corrosivebreath.png" alt=""></span><span class="n">3</span></span>
+					</div>
+				</div>
+				<span class="mk" style="left:206px;top:-4px">2</span>
+			</div>
+			<span class="cap" style="margin-top:56px">Opção “Bônus e penalidades abaixo do quadro”: a barra de lançamento passa para cima.</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Interrompido</b> — desenhado numa camada por cima (o preenchimento do jogo segue por baixo, a 0); some depois de HOLD.<span class="src">CastBar.lua:41 HOLD 0.7, 208 Flash</span></div></li>
+		<li><span class="n">2</span><div><b>Lado trocado</b> — auras embaixo, lançamento em cima. Penalidades com a borda na cor do tipo (Magia azul, Veneno verde, sem tipo vermelho).<span class="src">CastBar.lua:141 · Auras.lua:43 DebuffRim, 190</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li><b>Retratos:</b> no jogo são a foto 3D do modelo da unidade (<code>SetPortraitTexture</code>). Aqui os jogadores usam o ícone de classe do addon (<code>Media/Classes</code>) e as criaturas um ícone do jogo como substituto.</li>
+		<li><b>Aro, disco e arte de elite</b> são atlas do jogo (<code>UI-HUD-UnitFrame-Target-PortraitOn</code>, <code>UI-HUD-UnitFrame-SmallCircle</code>, o de <code>GetBossPortraitFrameData</code>) desenhados na hora; aqui são aproximações em CSS (o arco dourado da elite é só indicativo). O tamanho do disco usa o reserva de 28 px.</li>
+		<li>O brilho do aro pulsa (1,2 s, de 15% a 60%); o “zzz” é uma animação de 42 quadros; a barra de lançamento anda com o cronômetro do jogo.</li>
+		<li>O preenchimento arredondado (<code>Kit.RoundFill</code>) tem brilho e cantos da arte do tema; aqui é um degradê com cantos de 4 px.</li>
+		<li>No Modo de Edição os quadros sem unidade mostram valores de exemplo (75% de vida, 60% de poder, “Feitiço de exemplo”) e as auras de exemplo do jogo.</li>
+		<li>Clique esquerdo seleciona, direito abre o menu da unidade; o mouse mostra a dica da unidade e clareia o filete da placa.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) vem de <code>assets/fonts</code>; sem ela aparece a reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

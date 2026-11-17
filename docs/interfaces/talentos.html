@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Talentos</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Blizzard/Talents.lua: janela 1218 x 708 (talentsWidth / talentsHeight, Camelot), TITLE_H 25;
+	   TalentsFrame 1212 x 681 em BOTTOM 0,4; arte da classe de 73 a 668 do topo (70 abaixo do
+	   Background, 36 acima da base dele); faixa das abas e da busca BAND_Y 24 acima da arte. */
+	.tw { width: 1218px; height: 708px; display: block; }
+	.a { position: absolute; }
+	.tb { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; place-items: center; }
+	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.tb .t-title { text-shadow: 1px -1px 0 #000; }
+	.tb .fib { position: absolute; right: 5px; top: 1.5px; width: 22px; height: 22px; }
+
+	/* arte: nossa pintura da classe esticada, sombra preta 30%, filete dourado suave, linhas entre as árvores */
+	.art { position: absolute; left: 12px; top: 73px; width: 1194px; height: 595px; border-radius: 6px; overflow: hidden;
+		background: url("img/Media/Talents/bg_mage.png") center / 100% 100%; }
+	.art::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.3); }
+	.art::after { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--rimSoft); border-radius: 6px; }
+	.art .vl { position: absolute; top: 8px; bottom: 8px; width: 1px; background: var(--rimSoft); }
+
+	/* abas Principal / Secundária: caixa TAB_H 22, TAB_INSET 2 de cada lado */
+	.ttab { position: absolute; top: 38px; height: 22px; border-radius: 6px; background: var(--control); border: 1.5px solid var(--rimSoft);
+		display: grid; place-items: center; font-size: 12px; color: var(--title); }
+	.ttab.on { border-color: var(--accent); color: #fff; }
+	.optb { position: absolute; width: 20px; height: 20px; border-radius: 4px; background: #2a2418; box-shadow: inset 0 0 0 1px #6b5a35; display: grid; place-items: center; color: #c9b27a; }
+	.optb .glyph { width: 10px; height: 10px; }
+
+	/* pontos não gastos */
+	.cur { position: absolute; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-radius: 6px; }
+	.cur .lbl { font-size: 12px; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.cur .amt { font-size: 22px; color: var(--success); text-shadow: 1px -1px 0 #000; font-family: var(--font-num); }
+
+	/* cabeçalho de árvore: ícone pintado da especialização (máscara redonda do jogo), nome na fonte Title em dourado, pontos em Heading */
+	.hd { position: absolute; display: flex; align-items: center; gap: 10px; }
+	.hd img { width: 40px; height: 40px; border-radius: 50%; }
+	.hd .nm { font-size: 18px; color: var(--title); text-shadow: 1px -1px 0 #000, 0 0 2px #000; }
+	.hd .pt { font-size: 13px; color: var(--title); text-shadow: 1px -1px 0 #000; }
+
+	/* nó: ícone 36 recortado, nossa caixa 1 px além, filete na cor do estado; posto em caixinha escura */
+	.nd { position: absolute; width: 38px; height: 38px; border-radius: 5px; background: var(--control); border: 1.5px solid var(--rimSoft); }
+	.nd img { position: absolute; left: 0; top: 0; width: 35px; height: 35px; clip-path: inset(8%); transform: scale(1.18); }
+	.nd.gold { border-color: var(--gold); }
+	.nd.max { border-color: var(--success); }
+	.nd.lock { border-color: var(--edge); }
+	.nd.lock img { filter: grayscale(1); opacity: .45; }
+	.nd b { position: absolute; right: -8px; bottom: -8px; font: 400 13px var(--font-num); color: #fff; padding: 0 3px; line-height: 15px;
+		background: rgba(14,15,17,.9); border: 1px solid var(--rimSoft); border-radius: 4px; text-shadow: 1px -1px 0 #000; }
+	.nd.max b { color: var(--q2); } .nd.gold b, .nd.avail b { color: var(--q2); }
+	.nd.avail b { color: var(--text); }
+	.nd.hv { border-color: var(--rimStrong); }
+	/* setas do jogo entre nós (douradas ativas, cinza não) */
+	.ar { position: absolute; width: 6px; background: #6d6d6d; border-radius: 2px; }
+	.ar::after { content: ""; position: absolute; left: -4px; bottom: -2px; border: 7px solid transparent; border-top: 8px solid #6d6d6d; border-bottom: 0; }
+	.ar.on { background: #e8b938; } .ar.on::after { border-top-color: #e8b938; }
+
+	.apply { position: absolute; width: 164px; height: 22px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; font-size: 12px; color: var(--text);
+		box-shadow: 0 0 10px rgba(255,209,0,.45); }
+	.ftip { position: absolute; }
+	/* medalhão (Kit.MedallionArt, Window.lua:93-106): 50 px no canto da janela (as bordas na dela,
+	   os dois filetes viram um), cantos superior direito e inferior esquerdo retos; ícone pintado de 40 */
+	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; }
+	.fw > .medal img { width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
+		<h1>Talentos</h1>
+	</div>
+	<div class="meta">
+		<span>Abre com <code>N</code> (Talentos) ou o botão do menu</span>
+		<span>Código <code>Blizzard/Talents.lua</code> · peças em <code>Blizzard/Window.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">A janela de talentos do próprio jogo (a mesma do grimório, 1218 × 708) vestida no tema: some a moldura de pedra, fica a arte da classe (a nossa pintura, um pouco mais escura, no filete dourado suave e com linhas entre as três árvores). Cada talento ganha a nossa caixa com o filete na cor do estado; as setas entre os talentos e o que tudo faz continuam do jogo.</p>
+
+<section class="scene">
+	<h2>Maga 10 / 0 / 37 <small>nível 58, 2 pontos para gastar, mudança pendente</small></h2>
+	<div class="stage">
+		<div class="ui fw tw">
+			<span class="medal"><img src="img/Media/Micro/micro_talents.png" alt=""></span>
+			<div class="tb"><span class="t-title">Talentos</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<span class="mk" style="left:690px;top:12px">1</span>
+
+			<span class="ttab on" style="left:72px;width:156px">✓ Principal</span>
+			<span class="ttab" style="left:231px;width:156px">Secundária</span>
+			<span class="mk" style="left:72px;top:38px">2</span>
+			<span class="mk" style="left:46px;top:46px">13</span>
+
+			<span class="fi a" style="left:958px;top:38px;width:213px;height:22px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="optb" style="left:1174px;top:39px"><i class="glyph g-chevron"></i></span>
+			<span class="mk" style="left:958px;top:38px">3</span>
+
+			<div class="art">
+				<span class="vl" style="left:398px"></span><span class="vl" style="left:796px"></span>
+			</div>
+			<span class="mk" style="left:30px;top:640px">4</span>
+
+			<div class="cur" style="right:24px;top:85px"><span class="lbl">Pontos não gastos</span><span class="amt">2</span></div>
+			<span class="mk" style="left:1028px;top:86px">5</span>
+
+			<div class="hd" style="left:28px;top:88px"><img src="img/Media/Specs/mage_arcane.png" alt=""><div><div class="nm">Arcano</div><div class="pt">10</div></div></div>
+			<div class="hd" style="left:426px;top:88px"><img src="img/Media/Specs/mage_fire.png" alt=""><div><div class="nm">Fogo</div><div class="pt">0</div></div></div>
+			<div class="hd" style="left:824px;top:88px"><img src="img/Media/Specs/mage_frost.png" alt=""><div><div class="nm">Gelo</div><div class="pt">37</div></div></div>
+			<span class="mk" style="left:28px;top:88px">6</span>
+
+			<span class="nd max" style="left:87px;top:150px"><img src="img/game/spell_holy_dispelmagic.png" alt=""><b>2/2</b></span>
+			<span class="nd gold" style="left:157px;top:150px"><img src="img/game/spell_holy_devotion.png" alt=""><b>3/5</b></span>
+			<span class="nd avail" style="left:227px;top:150px"><img src="img/game/spell_nature_starfall.png" alt=""><b>0/5</b></span>
+			<span class="nd avail" style="left:87px;top:218px"><img src="img/game/inv_wand_01.png" alt=""><b>0/2</b></span>
+			<span class="nd avail" style="left:157px;top:218px"><img src="img/game/spell_nature_astralrecalgroup.png" alt=""><b>0/5</b></span>
+			<span class="nd max" style="left:227px;top:218px"><img src="img/game/spell_shadow_manaburn.png" alt=""><b>5/5</b></span>
+			<span class="nd avail" style="left:87px;top:286px"><img src="img/game/spell_nature_abolishmagic.png" alt=""><b>0/2</b></span>
+			<span class="nd avail" style="left:157px;top:286px"><img src="img/game/spell_nature_wispsplode.png" alt=""><b>0/3</b></span>
+			<span class="nd avail" style="left:227px;top:286px"><img src="img/game/spell_arcane_arcaneresilience.png" alt=""><b>0/1</b></span>
+			<span class="nd lock" style="left:87px;top:354px"><img src="img/game/spell_shadow_detectlesserinvisibility.png" alt=""></span>
+			<span class="nd lock" style="left:157px;top:354px"><img src="img/game/spell_frost_iceshock.png" alt=""></span>
+			<span class="nd lock" style="left:297px;top:354px"><img src="img/game/spell_shadow_siphonmana.png" alt=""></span>
+			<span class="nd lock" style="left:157px;top:422px"><img src="img/game/spell_nature_enchantarmor.png" alt=""></span>
+			<span class="nd lock" style="left:227px;top:422px"><img src="img/game/spell_shadow_charm.png" alt=""></span>
+			<span class="nd lock" style="left:157px;top:490px"><img src="img/game/spell_shadow_teleport.png" alt=""></span>
+			<span class="nd lock" style="left:157px;top:558px"><img src="img/game/spell_nature_lightning.png" alt=""></span>
+			<span class="nd avail" style="left:555px;top:150px"><img src="img/game/spell_fire_flamebolt.png" alt=""><b>0/5</b></span>
+			<span class="nd avail" style="left:625px;top:150px"><img src="img/game/spell_fire_meteorstorm.png" alt=""><b>0/5</b></span>
+			<span class="nd lock" style="left:485px;top:218px"><img src="img/game/spell_fire_incinerate.png" alt=""></span>
+			<span class="nd lock" style="left:555px;top:218px"><img src="img/game/spell_fire_flare.png" alt=""></span>
+			<span class="nd lock" style="left:625px;top:218px"><img src="img/game/spell_fire_fireball.png" alt=""></span>
+			<span class="nd lock" style="left:485px;top:286px"><img src="img/game/spell_fire_flameshock.png" alt=""></span>
+			<span class="nd lock" style="left:555px;top:286px"><img src="img/game/spell_fire_selfdestruct.png" alt=""></span>
+			<span class="nd lock" style="left:625px;top:286px"><img src="img/game/spell_fire_fireball02.png" alt=""></span>
+			<span class="nd lock" style="left:695px;top:286px"><img src="img/game/spell_fire_fire.png" alt=""></span>
+			<span class="nd lock" style="left:485px;top:354px"><img src="img/game/spell_fire_soulburn.png" alt=""></span>
+			<span class="nd lock" style="left:555px;top:354px"><img src="img/game/spell_fire_firearmor.png" alt=""></span>
+			<span class="nd lock" style="left:695px;top:354px"><img src="img/game/spell_fire_masterofelements.png" alt=""></span>
+			<span class="nd lock" style="left:555px;top:422px"><img src="img/game/spell_nature_wispheal.png" alt=""></span>
+			<span class="nd lock" style="left:625px;top:422px"><img src="img/game/spell_holy_excorcism_02.png" alt=""></span>
+			<span class="nd lock" style="left:625px;top:490px"><img src="img/game/spell_fire_immolation.png" alt=""></span>
+			<span class="nd lock" style="left:555px;top:558px"><img src="img/game/spell_fire_sealoffire.png" alt=""></span>
+			<span class="nd avail" style="left:883px;top:150px"><img src="img/game/spell_frost_frostward.png" alt=""><b>0/2</b></span>
+			<span class="nd max" style="left:953px;top:150px"><img src="img/game/spell_frost_frostbolt02.png" alt=""><b>5/5</b></span>
+			<span class="nd max" style="left:1023px;top:150px"><img src="img/game/spell_ice_magicdamage.png" alt=""><b>3/3</b></span>
+			<span class="nd max" style="left:883px;top:218px"><img src="img/game/spell_frost_iceshard.png" alt=""><b>5/5</b></span>
+			<span class="nd avail" style="left:953px;top:218px"><img src="img/game/spell_frost_frostarmor.png" alt=""><b>0/3</b></span>
+			<span class="nd max" style="left:1023px;top:218px"><img src="img/game/spell_frost_freezingbreath.png" alt=""><b>2/2</b></span>
+			<span class="nd avail" style="left:1093px;top:218px"><img src="img/game/spell_frost_wisp.png" alt=""><b>0/3</b></span>
+			<span class="nd max" style="left:883px;top:286px"><img src="img/game/spell_frost_frostbolt.png" alt=""><b>3/3</b></span>
+			<span class="nd max" style="left:953px;top:286px"><img src="img/game/spell_frost_wizardmark.png" alt=""><b>1/1</b></span>
+			<span class="nd avail" style="left:1093px;top:286px"><img src="img/game/spell_frost_icestorm.png" alt=""><b>0/3</b></span>
+			<span class="nd avail" style="left:883px;top:354px"><img src="img/game/spell_shadow_darkritual.png" alt=""><b>0/2</b></span>
+			<span class="nd max" style="left:953px;top:354px"><img src="img/game/spell_frost_stun.png" alt=""><b>3/3</b></span>
+			<span class="nd max" style="left:1023px;top:354px"><img src="img/game/spell_frost_frostshock.png" alt=""><b>5/5</b></span>
+			<span class="nd max" style="left:953px;top:422px"><img src="img/game/spell_frost_frost.png" alt=""><b>1/1</b></span>
+			<span class="nd max" style="left:1023px;top:422px"><img src="img/game/spell_frost_glacier.png" alt=""><b>3/3</b></span>
+			<span class="nd max" style="left:1023px;top:490px"><img src="img/game/spell_frost_chillingblast.png" alt=""><b>5/5</b></span>
+			<span class="nd max" style="left:953px;top:558px"><img src="img/game/spell_ice_lament.png" alt=""><b>1/1</b></span>
+			<span class="ar" style="left:173px;top:460px;height:30px"></span>
+			<span class="ar" style="left:173px;top:528px;height:30px"></span>
+			<span class="ar" style="left:641px;top:324px;height:98px"></span>
+			<span class="ar on" style="left:1039px;top:256px;height:98px"></span>
+			<span class="ar on" style="left:969px;top:460px;height:98px"></span>
+			<span class="mk" style="left:87px;top:150px">7</span>
+			<span class="mk" style="left:157px;top:150px">8</span>
+			<span class="mk" style="left:87px;top:286px">9</span>
+			<span class="mk" style="left:87px;top:354px">10</span>
+			<span class="mk" style="left:555px;top:510px">11</span>
+
+			<span class="apply" style="left:527px;top:674px">Aplicar alterações</span>
+			<span class="mk" style="left:527px;top:674px">12</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Janela</b> — corpo escuro, título “Talentos” na fonte Title, linha suave 25 px abaixo do topo, nosso fechar. A moldura de pedra (<code>Background</code>, <code>BackgroundBorder</code>) e as divisórias somem.<span class="src">Setup · Talents.lua:527-545 · DressArt (145)</span></div></li>
+		<li><span class="n">2</span><div><b>Abas Principal / Secundária</b> — caixas separadas (22 de altura, 2 px para dentro da aba do jogo) na faixa acima da arte, a primeira depois do medalhão: borda esquerda da arte + 50 + 12; a escolhida em ciano. O texto (dourado; branco na escolhida; marca ou cadeado) é do jogo.<span class="src">DressTab · PlaceTabs · MEDAL_ROOM · ROW_MARGIN 12 · TAB_H 22 · BAND_Y 24</span></div></li>
+		<li><span class="n">3</span><div><b>Busca</b> — a busca do jogo na nossa caixa (22) no meio da faixa, o botão de opções (visual do jogo) com a borda direita na da arte.<span class="src">Kit.SearchBox · PlaceSearch (Talents.lua:305) · SEARCH_GAP 3</span></div></li>
+		<li><span class="n">4</span><div><b>Arte da classe</b> — a nossa pintura <code>Media/Talents/bg_mage</code> (as três árvores lado a lado) sob uma sombra preta de 30%, no filete dourado suave, e uma linha dourada suave onde ficavam as divisórias do jogo.<span class="src">PaintClassArt (178) · SHADE_ALPHA 0.3</span></div></li>
+		<li><span class="n">5</span><div><b>Pontos não gastos</b> — nossa caixa escura do rótulo até a caixa do jogo, 12 px para dentro do canto da arte; o número na fonte Title (verde ou cinza, do jogo).<span class="src">DressCurrency · PlaceCurrency · Talents.lua:237-263 · LABEL_PAD 10</span></div></li>
+		<li><span class="n">6</span><div><b>Cabeçalho da árvore</b> — nosso ícone pintado da especialização (<code>Media/Specs/mage_*</code>) na máscara redonda do jogo, o nome na fonte Title em dourado com contorno e os pontos gastos em Heading.<span class="src">DressHeader · PaintHeaderIcon · Talents.lua:426-505</span></div></li>
+		<li><span class="n">7</span><div><b>Talento no máximo</b> — filete verde (<code>success</code>).<span class="src">NodeColour · Talents.lua:327-339</span></div></li>
+		<li><span class="n">8</span><div><b>Talento com pontos</b> — filete dourado; o posto na fonte de números (13) numa caixinha escura com filete.<span class="src">SPEND_SIZE 13 · SPEND_PAD 3 × 2</span></div></li>
+		<li><span class="n">9</span><div><b>Talento disponível</b> — filete dourado suave (<code>rimSoft</code>).<span class="src">NodeColour → "rimSoft"</span></div></li>
+		<li><span class="n">10</span><div><b>Talento travado</b> — filete neutro (<code>edge</code>); o ícone cinza e escurecido é do jogo.<span class="src">NodeColour → "edge" · DisabledOverlay (do jogo)</span></div></li>
+		<li><span class="n">11</span><div><b>Setas entre talentos</b> — as do jogo (douradas quando ativas, cinza quando não), sem mudança.<span class="src">ClassTalentEdgeArrowTemplate (do jogo)</span></div></li>
+		<li><span class="n">12</span><div><b>Aplicar alterações</b> — botão do jogo (164 × 22) na nossa caixa; o brilho amarelo de mudança pendente é o do jogo.<span class="src">DressButton · PaintButton</span></div></li>
+		<li><span class="n">13</span><div><b>Medalhão</b> — nosso quadrado de 50 no canto com o ícone pintado dos talentos (o mesmo medalhão do grimório, que troca de ícone).<span class="src">DressMedallion · PaintMedallion · TALENTS_ICON (Talents.lua:140, 246-262)</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>A posição horizontal da arte (12 px de cada lado) e o desenho da grade (4 colunas a cada 70, fileiras a cada 68) são aproximados: o XML de Camelot não está no código extraído. A ordem e os ícones seguem as árvores clássicas do mago.</li>
+		<li>Nuvens, partículas e o brilho de ativação sobre a arte, o pulso verde dos talentos disponíveis e o brilho do botão Aplicar são animações do jogo.</li>
+		<li>As caixinhas com número dourado no canto de um talento são do addon Talents Forever (o plano), não nossas.</li>
+		<li>Os textos “Principal”, “Secundária”, “Pontos não gastos” e “Aplicar alterações” são do cliente; a grafia exata em ptBR pode variar.</li>
+	</ul>
+</div>
+</body>
+</html>
