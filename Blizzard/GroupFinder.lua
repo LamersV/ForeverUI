@@ -473,7 +473,7 @@ local function Setup()
 		and IsFrame(_G.LFGListingFrame) and IsFrame(_G.LFGBrowseFrame) and IsFrame(_G.LFGWhoListFrame)) then
 		return
 	end
-	if InCombatLockdown() then
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -494,7 +494,7 @@ local function Setup()
 end
 
 function GroupFinder.Apply()
-	Kit.WhenLoaded("Blizzard_GroupFinder_VanillaStyle", function() Kit.OutOfCombat(Setup) end)
+	Kit.WhenLoaded("Blizzard_GroupFinder_VanillaStyle", function() F.Call(Setup) end)
 end
 
 F.Skins:Register("groupfinder", GroupFinder)

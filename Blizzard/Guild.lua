@@ -732,7 +732,7 @@ local function Setup()
 		and IsFrame(frame.Chat) and IsFrame(frame.MemberList) and frame.TitleContainer) then
 		return
 	end
-	if InCombatLockdown() then
+	if Kit.MustWait(frame) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -755,7 +755,7 @@ local function Setup()
 end
 
 function Guild.Apply()
-	Kit.WhenLoaded("Blizzard_Communities", function() Kit.OutOfCombat(Setup) end)
+	Kit.WhenLoaded("Blizzard_Communities", function() F.Call(Setup) end)
 end
 
 F.Skins:Register("guild", Guild)

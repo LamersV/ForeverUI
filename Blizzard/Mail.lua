@@ -464,7 +464,7 @@ local function Setup()
 		and IsFrame(_G.OpenMailFrame) and IsFrame(_G.MailItem1)) then
 		return
 	end
-	if InCombatLockdown() then
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -479,7 +479,7 @@ local function Setup()
 end
 
 function Mail.Apply()
-	Kit.WhenLoaded("Blizzard_MailFrame", function() Kit.OutOfCombat(Setup) end)
+	Kit.WhenLoaded("Blizzard_MailFrame", function() F.Call(Setup) end)
 end
 
 F.Skins:Register("mail", Mail)

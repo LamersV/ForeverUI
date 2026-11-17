@@ -16,6 +16,9 @@
 		  the game's frames, never anything protected; hooksecurefunc to follow redraws
 		- turning a skin off takes effect after a reload (a frame already dressed is not
 		  undressed), so those options say so
+		- a skin stands down when an addon that remakes the same frames is enabled (CONFLICTS,
+		  as FlareUI does for bags and nameplates): two addons dressing one frame fight at every
+		  redraw; the chat says which one was left to which addon
 --]]
 
 local _, F = ...
@@ -26,11 +29,37 @@ F.AddStrings({
 	SEC_SKIN_HUD = "Action bars and HUD",
 	OPT_SKIN_BUTTON_ALPHA = "Opacity of the buttons' background",
 	OPT_SKIN_BUTTON_ALPHA_TIP = "The dark box behind the action buttons, the bags and the menu buttons. Lower lets the game show through empty slots.",
+	SKIN_CONFLICT = "look of %s left to %s (it remakes the same frames).",
 }, {
 	SEC_SKIN_HUD = "Barras de ação e HUD",
 	OPT_SKIN_BUTTON_ALPHA = "Opacidade do fundo dos botões",
 	OPT_SKIN_BUTTON_ALPHA_TIP = "A caixa escura atrás dos botões de ação, das bolsas e dos botões de menu. Mais baixo deixa o jogo aparecer nos espaços vazios.",
+	SKIN_CONFLICT = "visual de %s deixado para o %s (ele refaz os mesmos frames).",
 })
+
+-- Addons that remake the frames a skin dresses (by the skin's key). Only addons known to replace
+-- or restyle those very frames; one that merely adds to them is not listed.
+local CONFLICTS = {
+	actionbars = {"Bartender4", "Dominos", "ElvUI", "FlareUI"},
+	bagbar = {"Bartender4", "Dominos", "ElvUI", "FlareUI"},
+	micromenu = {"Bartender4", "Dominos", "ElvUI", "FlareUI"},
+	auras = {"ElvUI", "FlareUI"},
+	castbars = {"Quartz", "ElvUI"},
+	groupframes = {"Grid2", "VuhDo", "Cell", "ElvUI", "FlareUI"},
+	nameplates = {"Plater", "Kui_Nameplates", "TidyPlates_ThreatPlates", "NeatPlates", "ElvUI"},
+	tooltips = {"TipTac", "TinyTooltip", "ElvUI", "FlareUI"},
+	tracker = {"ElvUI", "FlareUI"},
+	worldmap = {"Leatrix_Maps", "ElvUI"},
+}
+
+-- The enabled addon that remakes this skin's frames, or nil.
+local function Conflict(key)
+	local list = CONFLICTS[key]
+	if not (list and C_AddOns and C_AddOns.IsAddOnLoaded) then return end
+	for _, addon in ipairs(list) do
+		if C_AddOns.IsAddOnLoaded(addon) then return addon end
+	end
+end
 
 local Skins = {modules = {}, applied = {}}
 F.Skins = Skins
@@ -107,8 +136,13 @@ F:RegisterEventOnce("PLAYER_LOGIN", function()
 	local db = Skins:DB()
 	for key, module in pairs(Skins.modules) do
 		if db[key] and module.Apply then
-			Skins.applied[key] = true
-			F.Call(module.Apply, module, db)
+			local other = Conflict(key)
+			if other then
+				F:Print(L.SKIN_CONFLICT:format(key, other))
+			else
+				Skins.applied[key] = true
+				F.Call(module.Apply, module, db)
+			end
 		end
 	end
 end)

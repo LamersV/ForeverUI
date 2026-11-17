@@ -66,7 +66,7 @@ local function Setup()
 	local frame = _G.LootFrame
 	-- not the frame we know: nothing is touched
 	if not (IsFrame(frame) and IsFrame(frame.ScrollBox) and frame.TitleContainer) then return end
-	if InCombatLockdown() then
+	if Kit.MustWait(frame) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end

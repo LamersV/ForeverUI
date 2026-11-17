@@ -247,7 +247,7 @@ local function Setup()
 	window = _G.DressUpFrame
 	-- not the frames we know: nothing is touched
 	if not (IsFrame(window) and IsFrame(window.ModelScene) and IsFrame(window.CustomSetDetailsPanel)) then return end
-	if InCombatLockdown() then
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -259,7 +259,7 @@ local function Setup()
 end
 
 function DressUp.Apply()
-	Kit.OutOfCombat(Setup)
+	F.Call(Setup) -- (Setup waits out combat itself when it must)
 end
 
 F.Skins:Register("dressup", DressUp)

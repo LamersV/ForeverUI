@@ -70,6 +70,8 @@
 		Kit.EachElement(scrollBox, fn)  fn(frame) for every frame the box shows, now and after each Update
 		Kit.WhenLoaded(addon, fn)       fn now when addon is loaded, else when it loads
 		Kit.OutOfCombat(fn)             fn now, or once combat ends
+		Kit.MustWait(frame)             true in combat for a protected window only: the skins' Setup
+		                                waits out combat then; any other window is dressed at once
 
 	Taint: as every skin, only looks; our textures are made on the game's frames but kept in Kit.parts;
 	hooks are hooksecurefunc (the global SetItemButtonQuality, each scroll box's Update) and
@@ -1546,6 +1548,16 @@ function Kit.WhenLoaded(addon, fn)
 	elseif EventUtil and EventUtil.ContinueOnAddOnLoaded then
 		EventUtil.ContinueOnAddOnLoaded(addon, function() F.Call(fn) end)
 	end
+end
+
+-- True when a window must wait out combat before it is dressed: only a protected one (a frame with
+-- a protected frame inside it counts as protected too: the game blocks moving or sizing anything of
+-- it in combat). Any other is dressed at once, in combat as well: a /reload or a first opening in
+-- combat no longer leaves it in the game's look until the fight ends (FlareUI's rule, per frame).
+-- Parts that move or size a protected child keep their own checks (Kit.EachElement, the tabs...).
+function Kit.MustWait(frame)
+	if not InCombatLockdown() then return false end
+	return not IsFrame(frame) or frame:IsProtected() and true or false
 end
 
 -- (the core's combat queue, keyed by the function: asked twice in combat, it runs once)

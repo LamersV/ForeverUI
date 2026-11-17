@@ -644,7 +644,7 @@ local function Setup()
 	book = window and window.SpellBookFrame
 	-- not the frame we know: nothing is touched
 	if not (IsFrame(window) and IsFrame(book)) then return end
-	if InCombatLockdown() then
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end

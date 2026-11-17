@@ -656,7 +656,7 @@ local function Setup()
 	window = _G.CharacterFrame
 	-- not the frame we know (Camelot's side tabs): nothing is touched
 	if not (IsFrame(window) and IsFrame(window.ModeTabs) and IsFrame(window.LeftPaneHost)) then return end
-	if InCombatLockdown() then
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end

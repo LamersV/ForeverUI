@@ -444,7 +444,7 @@ local function Setup()
 		and type(_G.ClassTrainerFrame_Update) == "function") then
 		return
 	end
-	if InCombatLockdown() then
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -472,7 +472,7 @@ local function Setup()
 end
 
 function Trainer.Apply()
-	Kit.WhenLoaded("Blizzard_TrainerUI", function() Kit.OutOfCombat(Setup) end)
+	Kit.WhenLoaded("Blizzard_TrainerUI", function() F.Call(Setup) end)
 end
 
 F.Skins:Register("trainer", Trainer)

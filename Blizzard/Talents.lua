@@ -564,6 +564,10 @@ local function Setup()
 	talents = window and window.TalentsFrame
 	-- not the frame we know (Camelot's talents in PlayerSpellsFrame): nothing is touched
 	if not (IsFrame(window) and IsFrame(talents) and IsFrame(talents.ClassBackground)) then return end
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
+		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
+		return
+	end
 	dressed = true
 
 	-- (each part on its own: one that fails leaves the others dressed; the window's pieces are
@@ -625,7 +629,7 @@ end
 
 -- (load on demand; the first pass after combat: it makes textures and frames on the game's)
 function Talents.Apply()
-	Kit.WhenLoaded("Blizzard_PlayerSpells", function() Kit.OutOfCombat(Setup) end)
+	Kit.WhenLoaded("Blizzard_PlayerSpells", function() F.Call(Setup) end)
 end
 
 F.Skins:Register("talents", Talents)

@@ -413,7 +413,7 @@ local function Setup()
 		and IsFrame(_G["CalendarDayButton" .. DAYS])) then
 		return
 	end
-	if InCombatLockdown() then
+	if Kit.MustWait(frame) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -432,7 +432,7 @@ local function Setup()
 end
 
 function Calendar.Apply()
-	Kit.WhenLoaded("Blizzard_Calendar", function() Kit.OutOfCombat(Setup) end)
+	Kit.WhenLoaded("Blizzard_Calendar", function() F.Call(Setup) end)
 end
 
 F.Skins:Register("calendar", Calendar)

@@ -829,7 +829,7 @@ local function Setup()
 	local content = IsFrame(book) and book.ProfessionsContentFrame
 	-- not the frame we know (Camelot's book page and side tabs): nothing is touched
 	if not (IsFrame(content) and IsFrame(frame.ProfessionsOverviewTab) and frame.TitleContainer) then return end
-	if InCombatLockdown() then
+	if Kit.MustWait(frame) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -844,7 +844,7 @@ local function Setup()
 end
 
 function Professions.Apply()
-	Kit.WhenLoaded("Blizzard_Professions", function() Kit.OutOfCombat(Setup) end)
+	Kit.WhenLoaded("Blizzard_Professions", function() F.Call(Setup) end)
 end
 
 F.Skins:Register("professions", Professions)

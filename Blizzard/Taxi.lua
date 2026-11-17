@@ -196,7 +196,7 @@ local function Setup()
 		and type(TaxiNodeGetType) == "function" and type(NumTaxiNodes) == "function") then
 		return
 	end
-	if InCombatLockdown() then
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
 		return
 	end
@@ -229,7 +229,7 @@ local function Setup()
 end
 
 function Taxi.Apply()
-	Kit.OutOfCombat(Setup)
+	F.Call(Setup) -- (Setup waits out combat itself when it must)
 end
 
 F.Skins:Register("taxi", Taxi)
