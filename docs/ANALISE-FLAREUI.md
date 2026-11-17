@@ -71,6 +71,57 @@ A correção certa depende de dois resultados no jogo: `/foui map areas test` e 
 
 Correção ao relatório de interfaces: ele sugeria um registro salvo de erros. **Já existe.** O módulo de erros grava `errorLog` nos SavedVariables, foi de lá que saíram os erros lidos hoje.
 
+## 5. Funcionalidades que o FlareUI tem e o ForeverUI não
+
+**Em espera (decisão do usuário, 17/11): só documentado, nada será implementado por enquanto.** Levantamento de 17/11. Primeiro cada página de opções do FlareUI foi comparada com o nosso código. Algo só entrou como "falta" depois de não aparecer numa busca por vários nomes no ForeverUI. O que fazemos de outro jeito não entra. **"Confirmar no jogo"** quer dizer que a premissa vem do código do FlareUI e não foi testada neste cliente.
+
+### 5.1 Recomendadas (bom valor no Forever, esforço pequeno ou médio)
+
+| # | Funcionalidade | FlareUI | Hoje no ForeverUI | Esf. |
+|---|---|---|---|---|
+| 5.1.1 | **Missões sozinhas**: aceita e entrega sem clique. Shift segura. Para quando há recompensa para escolher, custo em ouro ou missão repetível | `Modules/Tweaks.lua:2145` | A janela de conversa (`Blizzard/Dialogue/Quest.lua`) só mostra | M |
+| 5.1.2 | **Pular a conversa de serviço**: banqueiro, vendedor, treinador, estalajadeiro, mestre de voo | `Tweaks.lua:2211` | Só o atalho do jogo para opção única (`Blizzard/Dialogue/Gossip.lua:650`) | P |
+| 5.1.3 | **Alertas com o jogo em segundo plano**: pisca a barra de tarefas e toca som em prontidão, invocação, ressurreição, convite e fila | `Tweaks.lua:2942` | Falta (`Hub/Automation.lua` só aceita a ressurreição) | P |
+| 5.1.4 | **Pacote de confirmações**: pula "vincula ao pegar" e Necessidade/Ganância; preenche "DELETE" ao destruir item bom | `Tweaks.lua:3008`, `:2121` | Falta | P |
+| 5.1.5 | **Ícone vermelho fora de alcance** (o jogo só pinta a tecla) e **teclas abreviadas/escondidas** | `Modules/ActionBars.lua:968-1093`, `:773`, `:849` | Azul (sem mana) e cinza (inutilizável) já são do jogo; o alcance só pinta a tecla (`Blizzard/ActionBars.lua:287`) | P |
+| 5.1.6 | **Brilho de reação** (Sobrepujar, Executar, Revanche, Martelo da Cólera…) | `Modules/ProcGlow.lua:42-47` | Só o alerta do jogo. **Confirmar no jogo** se o cliente já acende algum | M |
+| 5.1.7 | **Lembretes de raide**: comida, frasco/elixires, óleo/pedra, suprimento de reagente (pó, velas, símbolos, ankh), berloque da Aurora Argêntea/cenoura equipado em instância, som no ready check | `Modules/BuffReminders.lua:132`, `:888`, `:2573`; `Settings/Pages/BuffReminders.lua:33-53` | Só seus buffs, armas do xamã, venenos, munição e fragmentos (`Hub/Reminders.lua`, `Hub/BagExtras.lua:103`) | M |
+| 5.1.8 | **Rastreador**: minimiza sozinho em instância/combate, tecla de minimizar, etiquetas `+`/`g3`/`d`/`r` | `Settings/Pages/QuestTracker.lua:56`, `:92-107` | Só `[nível]` colorido (`Hub/Quests.lua:45`) | P |
+| 5.1.9 | **Clássicos pequenos**: regra dos 5 s na mana, selo do paladino com tempo, rank novo trocando o antigo nas barras, desligar "pôr magia nova na barra" | `UnitFrames.lua:2764`; `ResourceBars.lua:6`; `ActionBars.lua:1456`, `:1659` | Falta | P–M |
+| 5.1.10 | **Vendedor**: receitas/itens já conhecidos em cinza; Shift+clique compra várias pilhas | `Tweaks.lua:2673`, `:2697` | Só o vermelho do jogo (`Blizzard/Merchant.lua`) | P |
+| 5.1.11 | **Clique na aba do canal passa a digitar nele** (combina com as nossas abas por canal) | `Settings/Pages/Chat.lua:58` | Abre a aba, mas não troca o canal (`Hub/ChatTabs.lua:288`) | P |
+| 5.1.12 | **Escala da interface pronta** (pixel perfect, 1080p, 1440p, 4K) | `Tweaks.lua:3066` | Falta | P |
+| 5.1.13 | **Bolsas**: caixas e mariscos abrem sozinhos fora de combate (**confirmar no jogo** que o cliente permite abrir sem clique); marca de pata na comida do ajudante do caçador | `Modules/Bags.lua:595`; `Tweaks.lua:2963` | Botão no rodapé, um clique por item (`Hub/BagExtras.lua:70`) | P |
+
+### 5.2 Valem, mas são grandes (planejar à parte)
+
+| # | Funcionalidade | FlareUI | Hoje no ForeverUI | Esf. |
+|---|---|---|---|---|
+| 5.2.1 | **Janela de ameaça**: valor e %, linha de "puxa o aggro", aviso com som | `Modules/DamageMeter.lua:884`, `:1265` | % no alvo/foco (`UnitFrames/Extras.lua:286`) e borda nas placas | G |
+| 5.2.2 | **Visibilidade por condição**: barras, bolsas, micromenu, XP e buffs esmaecem fora de combate, sem alvo etc. | `Modules/Visibility.lua` | Só o "visível" do Modo de Edição | G |
+| 5.2.3 | **Rastreador ordenado** por zona, distância, nível ou progresso, com títulos recolhíveis | `Settings/Pages/QuestTracker.lua:31-80` | Reskin do rastreador do jogo | G |
+| 5.2.4 | **Dispel em grupo**: destaque do debuff que você remove; aviso dos buffs que você pode dar | `Modules/PartyFrames.lua:1356`; `RaidFrames.lua` | Os debuffs que o jogo mostra (`Blizzard/GroupFrames.lua`) | M |
+| 5.2.5 | **Buffs do grupo**: quem está sem o seu buff | `BuffReminders.lua:1409` | Só olha você | M |
+| 5.2.6 | **XP das missões na barra** (dourado, prontas mais fortes) | `Modules/XPBar.lua:125` | Só na dica (`Hub/Experience.lua:85`) | M |
+| 5.2.7 | **Atributos curtos nas dicas** ("+12 Poder Mágico" no lugar de "Equipar: Aumenta…") | `Modules/ItemStats.lua` | Falta | M |
+| 5.2.8 | **Pesca**: dois cliques direitos lançam; som da boia alto | `Modules/Fishing.lua` | Só o brilho na boia (`Hub/Glow/Glow.lua:32`) | M |
+| 5.2.9 | **Saque em grupo**: janela própria de rolagens; apagar o cinza mais barato com a bolsa cheia | `Modules/LootRolls.lua`; `Modules/JunkDelete.lua` | Rolagens nem estão no nosso visual | G / M |
+| 5.2.10 | **Esconder dicas** por categoria ou em combate (Shift mostra) | `Modules/Tooltips.lua:527` | Falta | M |
+| 5.2.11 | **Ordenar buffs** e tempo amarelo/vermelho no fim | `Settings/Pages/Auras.lua:29-38` | Ordem e cor do jogo | M |
+
+### 5.3 Ajustes finos (só se o usuário pedir)
+
+Opções de chat (opacidade, borda, posição da caixa, espaço entre linhas, sem balões em instância, esconder botões um a um, volume). Dicas (escala, opacidade, barra de vida, borda por classe, linha de guilda/facção, comparar só com Shift). Unidade (tamanho por quadro, formatos de texto, fontes, paleta). Vendedor com 20 itens. Velocidade do zoom. Esconder texto de zona e tutoriais. Menu de painéis no clique do meio do minimapa. Ícone pequeno da fila. Gaveta de botões de addons. Bolsas abrem com o personagem / organizam ao abrir / espaços vazios juntos / filtros de um clique. Olho nas aparências não coletadas. Zerar o medidor ao entrar na masmorra. Totens em quadro próprio. Quadros de chefe e de portador da bandeira. Mover rolagens e avisos. Copiar opções da Blizzard entre personagens. Perfis com renomear. Tour de boas-vindas.
+
+### 5.4 Descartadas
+
+- **`/rl`**: no FlareUI ela só chama `ReloadUI` dentro de `pcall` e, como o cliente bloqueia, imprime "digite /reload" (`Core.lua:1985-1991`). O nosso `Core/Reload.lua` já resolve com botão seguro.
+- **Prévia visual de cada opção** (`Settings/Preview.lua`): custo alto para pouco ganho.
+- **Modo controle** (vibração, painel navegável pelo controle): só se o usuário jogar de controle.
+- **"Fake CM"** (barras viram painel de recargas), **medidor como aba do chat**, **integração com DoesItDie**: nicho.
+- **Barras de recurso próprias perto do personagem**: o quadro do jogador já mostra.
+- **Nome completo nos quadros**: `UnitName` só dá o primeiro nome, e o FlareUI lê o sobrenome de um jeito que não conferimos. Reabrir se o usuário quiser.
+
 ## O que o ForeverUI já faz melhor (manter)
 
 - Estado em tabelas fracas. O FlareUI grava campos `FlareUI_*` nos frames da Blizzard.
