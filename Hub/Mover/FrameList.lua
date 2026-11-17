@@ -2,9 +2,14 @@
 	Mover - frames that can be moved, grouped by the Blizzard addon that creates them.
 	"" holds frames that exist at login.
 
+	Mover.lua's EXCLUDED wins over this list (the game's system windows, Edit Mode's frames).
+
 	Each entry: frameName = true, or a list of child paths that also act as drag handles.
 	Paths may use dots to reach keyed children ("QuestMapFrame.DetailsFrame").
 	Frames that do not exist in this client are skipped silently.
+
+	A window missing here is still taken when the game opens it as a panel (ShowUIPanel, in
+	Mover.lua), dragged by itself only: list it here when it needs drag handles.
 --]]
 
 local _, F = ...
@@ -103,6 +108,9 @@ ns.MoverFrames = {
 	},
 	Blizzard_ItemUpgradeUI = {
 		ItemUpgradeFrame = true,
+	},
+	Blizzard_LegacySystem = {
+		LegacySystemFrame = true,
 	},
 	Blizzard_MacroUI = {
 		MacroFrame = true,

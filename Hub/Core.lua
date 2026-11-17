@@ -28,6 +28,7 @@ ns.defaults = {
 		save = "session", -- "off" | "session" | "always"
 		modifier = "NONE", -- modifier key required to drag
 		scaling = true,
+		hold = true, -- an open window keeps its place and size while others open and close
 		positions = {},
 	},
 	bags = {

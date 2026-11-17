@@ -3,6 +3,20 @@
 
 	Positions are re-applied from a SetPoint hook, so they survive the UI panel
 	manager (and anything else) repositioning a window, with no polling.
+
+	Held while open (option "hold"): the game's panel manager places a window when it opens and
+	then pushes it aside, or scales it to fit (checkFit), whenever another panel opens or closes
+	(the Legacy window moved while the world map was open and came back when it closed; the
+	spellbook changed size). A window not moved by the player keeps the place and scale it had
+	once opened, until it closes; the next opening is the game's again.
+
+	Windows not in FrameList.lua are taken when the game opens them as a panel (ShowUIPanel):
+	named, mouse-enabled and not full screen; they are dragged by themselves.
+
+	Ctrl+wheel: a window takes the mouse wheel only while Ctrl is held (MODIFIER_STATE_CHANGED),
+	as FlareUI does: a wheel always on over a window ate the camera zoom over every open one.
+	Gamepad UI: off while it is on (FlareUI: the mover tripped it, taint and client freezes); the
+	hooks stay, they just do nothing until the keyboard UI is back.
 --]]
 
 local _, F = ...
@@ -22,7 +36,32 @@ local settings
 -- Frames owned by the bags module while it is active.
 local bagFrames = {BankFrame = true, ContainerFrameCombinedBags = true}
 
+-- Never moved (FlareUI's list, Modules/Tweaks.lua MOVE_EXCLUDED, tried on this client): the game's
+-- system windows, and Edit Mode's own (its manager and the frames it places: moving one from an
+-- addon taints Edit Mode). Any frame Edit Mode places (a .system) is left alone as well.
+local EXCLUDED = {
+	EditModeManagerFrame = true, GameMenuFrame = true, SettingsPanel = true, HelpFrame = true,
+	ChatConfigFrame = true, StaticPopup1 = true, LootFrame = true,
+}
+
 local InCombatLockdown = InCombatLockdown
+
+-- The gamepad UI is on: the mover does nothing meanwhile (see above).
+local suspended = false
+local function GamepadUI()
+	return C_InputInterfaceStyle ~= nil and Enum.InputDeviceInterfaceType ~= nil
+		and C_InputInterfaceStyle.GetCurrentStyle() == Enum.InputDeviceInterfaceType.Gamepad
+end
+
+-- Frames that take the mouse wheel only while Ctrl is held (those that had none of their own).
+local wheelOnCtrl = {}
+local function UpdateWheels()
+	local on = IsControlKeyDown() and not suspended
+	local combat = InCombatLockdown()
+	for frame in pairs(wheelOnCtrl) do
+		if not (combat and frame:IsProtected()) then frame:EnableMouseWheel(on) end
+	end
+end
 
 local function Resolve(path)
 	local object
@@ -103,6 +142,37 @@ local function Save(frame)
 	Positions()[data.name] = pos
 end
 
+-- Held while open: where (left, top) and how big the window was once the game had opened it.
+local function Hold(frame)
+	local data = registry[frame]
+	local held = data.held
+	if not (held and settings.hold and frame:IsShown()) then return end
+	if IsLocked(frame) then
+		return ns:RunOutOfCombat("mover-hold:" .. data.name, function() Hold(frame) end)
+	end
+	data.applying = true
+	if math.abs(frame:GetScale() - held[3]) > 0.001 then frame:SetScale(held[3]) end
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", held[1], held[2])
+	data.applying = false
+end
+
+-- Taken a frame after it opened (the panel manager has placed and scaled it by then).
+local function Capture(frame)
+	local data = registry[frame]
+	data.held = nil
+	-- (a window moved by the player keeps its own place; the world map places itself, maximized or not)
+	if not (settings.hold and frame:IsShown()) or Positions()[data.name] or frame == WorldMapFrame then return end
+	local left, top = frame:GetLeft(), frame:GetTop()
+	if left and top then data.held = {left, top, frame:GetScale()} end
+end
+
+local function CaptureSoon(frame)
+	C_Timer.After(0, function()
+		if registry[frame] and frame:IsShown() and moving ~= frame then Capture(frame) end
+	end)
+end
+
 local function Reset(frame)
 	local data = registry[frame]
 	if IsLocked(frame) then return end
@@ -118,6 +188,8 @@ local function Reset(frame)
 	end
 	data.applying = false
 	data.original = nil
+	data.held = nil
+	if frame:IsShown() then CaptureSoon(frame) end -- (held where the game had it)
 end
 
 
@@ -125,10 +197,11 @@ end
 
 local function OnMouseDown(self, button)
 	local frame = handleOwner[self] or self
-	if IsLocked(frame) then return end
+	if suspended or IsLocked(frame) then return end
 
 	if button == "LeftButton" and ModifierDown() then
 		RememberOriginal(frame, registry[frame])
+		registry[frame].held = nil -- (its place is the player's from now on)
 		frame:StartMoving()
 		moving = frame
 	elseif button == "RightButton" and IsShiftKeyDown() then
@@ -147,13 +220,14 @@ local function OnMouseUp()
 end
 
 local function OnMouseWheel(self, delta)
-	if not (settings.scaling and IsControlKeyDown()) then return end
+	if suspended or not (settings.scaling and IsControlKeyDown()) then return end
 	local frame = handleOwner[self] or self
 	if IsLocked(frame) then return end
 
 	local old = frame:GetScale()
 	local new = math.max(MIN_SCALE, math.min(MAX_SCALE, old + delta * SCALE_STEP))
 	if new == old then return end
+	registry[frame].held = nil
 
 	-- scale around the top-left corner so the window does not jump
 	local left, top = frame:GetLeft(), frame:GetTop()
@@ -168,10 +242,17 @@ local function OnMouseWheel(self, delta)
 	Save(frame)
 end
 
+local function OnShow(frame)
+	if suspended then return end
+	Apply(frame)
+	CaptureSoon(frame)
+end
+
 local function OnHide(frame)
 	if moving == frame then
 		OnMouseUp()
 	end
+	registry[frame].held = nil
 	if settings.save == "off" then
 		local data = registry[frame]
 		if Positions()[data.name] then
@@ -182,8 +263,11 @@ end
 
 local OnSetPoint = ns:Track("mover:setpoint", function(frame) -- /foui mem
 	local data = registry[frame]
-	if not data.applying and moving ~= frame then
+	if suspended or data.applying or moving == frame then return end
+	if Positions()[data.name] then
 		Apply(frame)
+	elseif data.held then
+		Hold(frame) -- (pushed aside by the panel manager while open: back where it was)
 	end
 end)
 
@@ -200,10 +284,14 @@ local function Setup(frame, data, handles)
 	frame:HookScript("OnMouseDown", OnMouseDown)
 	frame:HookScript("OnMouseUp", OnMouseUp)
 	frame:HookScript("OnHide", OnHide)
-	frame:HookScript("OnShow", Apply) -- for windows that Blizzard positions only once
+	frame:HookScript("OnShow", OnShow) -- for windows that Blizzard positions only once; held from then
 	if settings.scaling then
-		frame:EnableMouseWheel(true)
 		frame:HookScript("OnMouseWheel", OnMouseWheel)
+		-- (a window with a wheel of its own keeps it; any other takes it only while Ctrl is held)
+		if not frame:IsMouseWheelEnabled() then
+			wheelOnCtrl[frame] = true
+			frame:EnableMouseWheel(IsControlKeyDown())
+		end
 	end
 	hooksecurefunc(frame, "SetPoint", OnSetPoint)
 
@@ -219,14 +307,16 @@ local function Setup(frame, data, handles)
 	end
 
 	if frame:IsShown() then
-		Apply(frame)
+		OnShow(frame)
 	end
 end
 
-local function Register(name, handles)
-	local frame = Resolve(name)
+local function Register(name, handles, found)
+	if EXCLUDED[name] then return end
+	local frame = found or Resolve(name)
 	if not frame or registry[frame] or handleOwner[frame] then return end
 	if frame.IsForbidden and frame:IsForbidden() then return end
+	if frame.system ~= nil then return end -- (an Edit Mode system)
 
 	local data = {name = name}
 	registry[frame] = data
@@ -251,6 +341,23 @@ local function RegisterAddon(addon)
 	ns.MoverFrames[addon] = nil -- processed
 end
 
+-- A window the game opens as a panel and FrameList.lua does not list (the Legacy window was one):
+-- taken as it opens. Only a named one that already takes the mouse (a frame that did not would
+-- start eating clicks) and is not full screen (the "full" area: cinematics, the maximized map).
+local function TakePanel(frame)
+	if type(frame) ~= "table" or not frame.GetName or registry[frame] or handleOwner[frame] then return end
+	if frame.IsForbidden and frame:IsForbidden() then return end
+	local name = frame:GetName()
+	if not name or _G[name] ~= frame or not frame:IsMouseEnabled() then return end
+	if bagFrames[name] and ns:IsModuleActive("bags") then return end
+	local info = UIPanelWindows and UIPanelWindows[name]
+	local area = (info and info.area) or (frame.GetAttribute and frame:GetAttribute("UIPanelLayout-area"))
+	if area == "full" then return end
+	local width, screen = frame:GetWidth(), UIParent:GetWidth()
+	if width and screen and width >= screen * 0.95 then return end
+	Register(name, nil, frame)
+end
+
 
 --[[ Module ]]--
 
@@ -269,6 +376,22 @@ function Mover:OnLogin()
 	end
 	ns:RegisterEvent("ADDON_LOADED", function(_, addon)
 		RegisterAddon(addon)
+	end)
+	if type(ShowUIPanel) == "function" then
+		hooksecurefunc("ShowUIPanel", function(frame) TakePanel(frame) end)
+	end
+
+	ns:RegisterEvent("MODIFIER_STATE_CHANGED", function(_, key)
+		if key == "LCTRL" or key == "RCTRL" then UpdateWheels() end
+	end)
+	suspended = GamepadUI()
+	ns:RegisterEvent("INPUT_DEVICE_INTERFACE_TRANSITION", function()
+		suspended = GamepadUI()
+		for frame, data in pairs(registry) do
+			data.held = nil
+			if not suspended and frame:IsShown() then OnShow(frame) end
+		end
+		UpdateWheels()
 	end)
 
 	ns:RegisterCommand("reset", function() Mover:ResetAll() end, L.CMD_RESET)

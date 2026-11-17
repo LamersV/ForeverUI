@@ -147,6 +147,8 @@ local L = {
 	OPT_MOVER_SAVE_ALWAYS = "Always",
 	OPT_MOVER_MODIFIER = "Modifier to drag",
 	OPT_MOVER_SCALING = "Ctrl + mouse wheel scales windows",
+	OPT_MOVER_HOLD = "Open windows stay put",
+	OPT_MOVER_HOLD_TIP = "The game pushes an open window aside (or shrinks it) when another one opens, and puts it back when that one closes. With this on, a window stays where and how big it opened until you close it.",
 	OPT_MOVER_RESET = "Reset all positions",
 	MOD_NONE = "None",
 
@@ -781,6 +783,8 @@ if GetLocale() == "ptBR" then
 		OPT_MOVER_SAVE_ALWAYS = "Sempre",
 		OPT_MOVER_MODIFIER = "Tecla para arrastar",
 		OPT_MOVER_SCALING = "Ctrl + roda do mouse muda a escala",
+		OPT_MOVER_HOLD = "Janelas abertas ficam onde estão",
+		OPT_MOVER_HOLD_TIP = "O jogo empurra uma janela aberta para o lado (ou a encolhe) quando outra abre, e a devolve quando essa fecha. Ligado, a janela fica onde e do tamanho que abriu até você fechá-la.",
 		OPT_MOVER_RESET = "Restaurar todas as posições",
 		MOD_NONE = "Nenhuma",
 

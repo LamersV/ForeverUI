@@ -114,7 +114,7 @@ read_globals = {
 	"TabSystemOwnerMixin", "TakeInboxItem", "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "tContains",
 	"tDeleteItem", "time", "TIMEMANAGER_TITLE", "TimeManager_Toggle", "TimeManagerClockButton", "tIndexOf",
 	"tinsert", "ToggleCalendar", "ToggleCharacter", "TokenFrame", "TooltipDataProcessor", "TradeFrame",
-	"TreeDataProviderConstants", "tremove", "UIErrorsFrame", "UiMapPoint", "UIParent", "UISpecialFrames",
+	"TreeDataProviderConstants", "tremove", "UIErrorsFrame", "UiMapPoint", "UIParent", "UIPanelWindows", "UISpecialFrames", "ShowUIPanel",
 	"UNIT_SKINNABLE_LEATHER", "UnitAffectingCombat", "UnitBuff", "UnitCanAttack", "UnitChannelInfo",
 	"UnitClass", "UnitClassification", "UnitCreatureType", "UnitExists", "UnitFactionGroup", "UnitGUID",
 	"UnitInVehicle", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGameObject", "UnitIsGhost",

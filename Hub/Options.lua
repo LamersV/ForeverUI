@@ -258,6 +258,7 @@ S:AddPage(Page("windows", L.PAGE_WINDOWS, "INV_Misc_Spyglass_02", 70), function(
 	}, parent = mover, apply = function(value) ns.Mover:SetSaveMode(value) end}
 	P:Choice{"mover.modifier", L.OPT_MOVER_MODIFIER, Modifiers(L.MOD_NONE), parent = mover}
 	P:Check{"mover.scaling", L.OPT_MOVER_SCALING, reload = true, parent = mover}
+	P:Check{"mover.hold", L.OPT_MOVER_HOLD, tip = L.OPT_MOVER_HOLD_TIP, parent = mover}
 	P:Button{L.OPT_MOVER_RESET, parent = mover, onClick = function()
 		if ns.Mover.active then ns.Mover:ResetAll() end
 	end}
