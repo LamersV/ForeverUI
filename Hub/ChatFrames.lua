@@ -286,8 +286,12 @@ end
 
 --[[ Look ]]--
 
+-- The buttons beside the chat that the option hides. Not the social button (QuickJoinToastButton:
+-- the friends list, the friends online and the quick join toasts): it stays where the game puts
+-- it (ChatAlertFrame, anchored over the main chat's button column, which keeps its place while
+-- hidden).
 local SIDE_BUTTONS = {"ChatFrameMenuButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton",
-	"ChatFrameToggleVoiceMuteButton", "QuickJoinToastButton"}
+	"ChatFrameToggleVoiceMuteButton"}
 
 local function HideSideButtons(frame)
 	local buttonFrame = frame.buttonFrame or _G[frame:GetName() .. "ButtonFrame"]
