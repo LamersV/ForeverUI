@@ -399,6 +399,14 @@ local function Install()
 	local tracker = _G.ObjectiveTrackerFrame
 	if installed or not IsFrame(tracker) then return end
 	installed = true
+	-- a quest button new to the tracker's pool: its AddAnim made a fade only before it first plays
+	-- (Kit.FlattenAddAnim: its scale drew the quest icon larger than the screen). The pool makes its
+	-- buttons from the mixin as it is then: hooked here, before the first one is needed; one made
+	-- earlier is flattened when the badge first paints it.
+	local mixin = _G.POIButtonMixin
+	if type(mixin) == "table" and type(mixin.OnShow) == "function" then
+		hooksecurefunc(mixin, "OnShow", function(button) F.Call(F.SkinKit.FlattenAddAnim, button) end)
+	end
 	DressHeader(tracker.Header, RULE_LIFT_TRACKER)
 	DressBackground(tracker)
 	for _, name in ipairs(MODULES) do

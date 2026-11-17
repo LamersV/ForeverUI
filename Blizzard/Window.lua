@@ -1361,11 +1361,38 @@ local function AfterAddAnim(refs)
 	refs.icon:SetAlpha(1)
 end
 
+-- Hiding ours was not enough: the player still saw the quest icon grow past the screen's size as a
+-- quest was accepted (the transform goes wrong on the button's drawing while it is scaled, whatever
+-- texture shows). So the scale steps of that animation are made flat (1 -> 1), once per pooled
+-- button: the quest's button only fades in (Blizzard_ObjectiveTrackerQuestPOIBlock.xml,
+-- ObjectiveTrackerPOIButtonTemplate's AddAnim). An animation's steps are widgets, not Lua values
+-- of the game's: nothing tainted.
+local flattened = setmetatable({}, {__mode = "k"})
+local function FlattenScale(anim)
+	if flattened[anim] or type(anim.GetAnimations) ~= "function" then return end
+	flattened[anim] = true
+	for _, step in ipairs({anim:GetAnimations()}) do
+		if step:IsObjectType("Scale") and type(step.SetScaleFrom) == "function" then
+			step:SetScaleFrom(1, 1)
+			step:SetScaleTo(1, 1)
+		end
+	end
+end
+
+-- For a quest button of the tracker's pool from its first show: a new one (a quest just accepted)
+-- plays its AddAnim in the same layout, before the tracker's skin dresses it (Blizzard/ObjectiveTracker.lua
+-- hooks POIButtonMixin.OnShow, copied into each button the pool makes from then on).
+function Kit.FlattenAddAnim(button)
+	local anim = IsFrame(button) and button.AddAnim
+	if type(anim) == "table" then FlattenScale(anim) end
+end
+
 local function WatchAddAnim(button, refs)
 	local anim = button.AddAnim
 	if not (type(anim) == "table" and type(anim.HookScript) == "function") then return end
 	if not refs.animHooked then
 		refs.animHooked = true
+		F.Call(FlattenScale, anim)
 		anim:HookScript("OnPlay", function() F.Call(BeforeAddAnim, refs) end)
 		anim:HookScript("OnFinished", function() F.Call(AfterAddAnim, refs) end)
 		anim:HookScript("OnStop", function() F.Call(AfterAddAnim, refs) end)
