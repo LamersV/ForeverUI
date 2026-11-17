@@ -88,6 +88,7 @@ Blizzard\Talents.lua
 Blizzard\Professions.lua
 Blizzard\GroupFinder.lua
 Blizzard\Guild.lua
+Blizzard\Social.lua
 Blizzard\Collections.lua
 Blizzard\Legacy.lua
 Blizzard\Mail.lua

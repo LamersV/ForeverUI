@@ -141,6 +141,10 @@ SPECS_C = folder("../Media/Specs", ["mage_arcane", "mage_fire", "mage_frost",
     "warlock_affliction", "warlock_demonology", "warlock_destruction",
     "druid_balance", "druid_feral", "druid_restoration"])
 
+# the social window's side tabs (temp/prompts/icons/63-social-icons.md)
+SOCIAL = folder("../Media/Tabs", ["social_friends", "social_allies", "social_requests", "social_raid",
+    "social_quickjoin", "social_raf"]) + [None] * 10
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("arte/icones/42-ui-a.png", 4, 4, UI_A),
@@ -170,6 +174,7 @@ SHEETS = [
     ("arte/icones/59-specs-a.png", 3, 3, SPECS_A),
     ("arte/icones/59-specs-b.png", 3, 3, SPECS_B),
     ("arte/icones/59-specs-c.png", 3, 3, SPECS_C),
+    ("arte/icones/63-social.png", 4, 4, SOCIAL),
 ]
 
 

@@ -90,6 +90,7 @@ Skins.defaults = {
 	professions = true, -- the professions window in our look (Blizzard/Professions.lua)
 	groupfinder = true, -- the game's group finder window in our look (Blizzard/GroupFinder.lua)
 	guild = true, -- the guild & communities window in our look (Blizzard/Guild.lua)
+	social = true, -- the social window (friends, recent allies, requests, raid) in our look (Blizzard/Social.lua)
 	collections = true, -- the collections window in our look (Blizzard/Collections.lua)
 	legacy = true, -- the legacy window (progress track, tree, challenges) in our look (Blizzard/Legacy.lua)
 	mail = true, -- the mailbox window (inbox, send, open mail) in our look (Blizzard/Mail.lua)
@@ -195,6 +196,9 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.guild then
 			P:Check{"guild", L.OPT_SKIN_GUILD, tip = L.OPT_SKIN_GUILD_TIP, reload = true}
+		end
+		if Skins.modules.social then
+			P:Check{"social", L.OPT_SKIN_SOCIAL, tip = L.OPT_SKIN_SOCIAL_TIP, reload = true}
 		end
 		if Skins.modules.collections then
 			P:Check{"collections", L.OPT_SKIN_COLLECTIONS, tip = L.OPT_SKIN_COLLECTIONS_TIP, reload = true}

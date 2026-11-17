@@ -109,6 +109,7 @@ Kit.MEDAL_X, Kit.MEDAL_Y, Kit.MEDALLION, Kit.MEDAL_ICON = MEDAL_X, MEDAL_Y, MEDA
 -- the side tabs' column: the first SIDE_TAB_TOP under the window's top right corner, each
 -- SIDE_TAB_GAP under the one above
 local SIDE_TAB_TOP, SIDE_TAB_GAP = -36, 2
+Kit.SIDE_TAB_TOP, Kit.SIDE_TAB_GAP = SIDE_TAB_TOP, SIDE_TAB_GAP -- (a window placing its own: Social.lua)
 
 local parts = setmetatable({}, {__mode = "k"})
 Kit.parts = parts
