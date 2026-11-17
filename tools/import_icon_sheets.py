@@ -26,7 +26,7 @@ def folder(path, names):
 
 
 # Every set is drawn in one simple style with thick outlines, to read at 14-30 px.
-# (The first, more detailed sheets are kept in temp/old; nothing reads them any more.)
+# (The first, more detailed sheets were dropped.)
 
 # tracking menu, minimap buttons, the addons' own icons and the player's arrow
 UI_A = folder("Media/Tracking", [
@@ -127,7 +127,7 @@ DIALOGUE = folder("../Media/Dialogue", [
     "tag_new", "tag_elite", "tag_group", "tag_pvp", "tag_daily", "tag_weekly", "tag_legendary",
     "gossip_talk", "gossip_tabard", "book", "letter", "plaque"]) + [None] * 4
 
-# the group finder's roles and its "new players" button (temp/prompts/icons/60-groupfinder-icons.md)
+# the group finder's roles and its "new players" button (temp/prompts/icons/62-groupfinder-roles.md)
 GROUPFINDER = folder("../Media/GroupFinder", ["role_tank", "role_healer", "role_dps", "new_players"])
 
 # the talent trees' spec icons, one class per row (temp/prompts/icons/59-spec-icons.md)
@@ -143,33 +143,33 @@ SPECS_C = folder("../Media/Specs", ["mage_arcane", "mage_fire", "mage_frost",
 
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
-    ("novos/map-ui-42-sheet-a.png", 4, 4, UI_A),
-    ("novos/map-ui-42-sheet-b.png", 4, 4, UI_B),
-    ("novos/map-ui-42-sheet-c.png", 4, 4, UI_C),
-    ("novos/tiny-map-icons-sheet-a.png", 4, 4, TINY_A),
-    ("novos/tiny-map-icons-sheet-b.png", 4, 4, TINY_B),
-    ("novos/hud-icons-sheet.png", 4, 4, HUD),
-    ("novos/glow-category-icons-sheet.png", 4, 4, GLOW),
-    ("novos/character-window-tabs-sheet.png", 4, 4, CHARACTER),
-    ("novos/window-tabs-sheet-a.png", 4, 4, TABS_A),
-    ("novos/window-tabs-sheet-b.png", 4, 4, TABS_B),
-    ("novos/window-tabs-sheet-c.png", 4, 4, TABS_C),
-    ("novos/micro-menu-icons-sheet.png", 4, 4, MICRO),
-    ("novos/profession-spells-sheet.png", 4, 4, PROF_SPELLS),
-    ("novos/equipment-slots-sheet.png", 4, 4, SLOTS),
-    ("novos/class-icons-sheet.png", 4, 4, CLASSES),
-    ("novos/bag-bar-icons-sheet.png", 4, 4, BAGS),
-    ("novos/merchant-icons-sheet.png", 4, 4, MERCHANT),
-    ("novos/auction-icons-sheet.png", 4, 4, AUCTION),
-    ("novos/equipment-slots-sheet-b.png", 4, 4, SLOTS_B),
-    ("novos/training-icon-sheet.png", 4, 4, TRAINING),
-    ("novos/dialogue-icons-sheet.png", 4, 4, DIALOGUE),
-    ("novos/quest-icons-sheet.png", 4, 4, QUESTS),
-    ("novos/death-pins-sheet.png", 4, 4, DEATH),
-    ("novos/groupfinder-icons-sheet.png", 2, 2, GROUPFINDER),
-    ("novos/spec-icons-sheet-a.png", 3, 3, SPECS_A),
-    ("novos/spec-icons-sheet-b.png", 3, 3, SPECS_B),
-    ("novos/spec-icons-sheet-c.png", 3, 3, SPECS_C),
+    ("arte/icones/42-ui-a.png", 4, 4, UI_A),
+    ("arte/icones/42-ui-b.png", 4, 4, UI_B),
+    ("arte/icones/42-ui-c.png", 4, 4, UI_C),
+    ("arte/icones/24-map-pins-a.png", 4, 4, TINY_A),
+    ("arte/icones/24-map-pins-b.png", 4, 4, TINY_B),
+    ("arte/icones/04-hud.png", 4, 4, HUD),
+    ("arte/icones/43-glow-categories.png", 4, 4, GLOW),
+    ("arte/icones/44-character-tabs.png", 4, 4, CHARACTER),
+    ("arte/icones/45-window-tabs-a.png", 4, 4, TABS_A),
+    ("arte/icones/45-window-tabs-b.png", 4, 4, TABS_B),
+    ("arte/icones/45-window-tabs-c.png", 4, 4, TABS_C),
+    ("arte/icones/46-micro-menu.png", 4, 4, MICRO),
+    ("arte/icones/47-profession-spells.png", 4, 4, PROF_SPELLS),
+    ("arte/icones/48-equipment-slots.png", 4, 4, SLOTS),
+    ("arte/icones/49-classes.png", 4, 4, CLASSES),
+    ("arte/icones/50-bag-bar.png", 4, 4, BAGS),
+    ("arte/icones/52-merchant.png", 4, 4, MERCHANT),
+    ("arte/icones/54-auction.png", 4, 4, AUCTION),
+    ("arte/icones/55-equipment-slots-b.png", 4, 4, SLOTS_B),
+    ("arte/icones/56-training.png", 4, 4, TRAINING),
+    ("arte/icones/57-dialogue.png", 4, 4, DIALOGUE),
+    ("arte/icones/53-quests.png", 4, 4, QUESTS),
+    ("arte/icones/51-death-pins.png", 4, 4, DEATH),
+    ("arte/icones/62-groupfinder-roles.png", 2, 2, GROUPFINDER),
+    ("arte/icones/59-specs-a.png", 3, 3, SPECS_A),
+    ("arte/icones/59-specs-b.png", 3, 3, SPECS_B),
+    ("arte/icones/59-specs-c.png", 3, 3, SPECS_C),
 ]
 
 

@@ -25,13 +25,13 @@ LFG = {"aspect": 7.4}
 TALENTS = {"dim": 0.7}
 ART = [
     # the group finder's category buttons (temp/prompts/art/61-groupfinder-categories.md)
-    ("novos/lfg-cat-dungeons.png", "Media/GroupFinder/cat_dungeons", 1024, 128, dict(LFG, focus=0.55)),
-    ("novos/lfg-cat-quests.png", "Media/GroupFinder/cat_quests", 1024, 128, LFG),
-    ("novos/lfg-cat-battlegrounds.png", "Media/GroupFinder/cat_battlegrounds", 1024, 128, dict(LFG, focus=0.42)),
-    ("novos/lfg-cat-custom.png", "Media/GroupFinder/cat_custom", 1024, 128, LFG),
+    ("arte/fundos/61-lfg-dungeons.png", "Media/GroupFinder/cat_dungeons", 1024, 128, dict(LFG, focus=0.55)),
+    ("arte/fundos/61-lfg-quests.png", "Media/GroupFinder/cat_quests", 1024, 128, LFG),
+    ("arte/fundos/61-lfg-battlegrounds.png", "Media/GroupFinder/cat_battlegrounds", 1024, 128, dict(LFG, focus=0.42)),
+    ("arte/fundos/61-lfg-custom.png", "Media/GroupFinder/cat_custom", 1024, 128, LFG),
 ] + [
     # the talent window, one picture per class (temp/prompts/art/58-talent-backgrounds.md)
-    ("novos/talent-bg-%s.png" % c, "Media/Talents/bg_%s" % c, 2048, 1024, TALENTS)
+    ("arte/fundos/58-talent-%s.png" % c, "Media/Talents/bg_%s" % c, 2048, 1024, TALENTS)
     for c in ("warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid")
 ]
 

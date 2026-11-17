@@ -21,7 +21,7 @@ Passos (nesta pasta):
 ```
 curl -sSL https://github.com/wowdev/wow-listfile/releases/latest/download/community-listfile.csv | grep -i -E ";interface/(worldmap|minimap)/" > listfile-maps.csv
 python -I present.py
-python -I extract.py ../../temp/game
+python -I extract.py ../../temp/jogo/mapas
 ```
 
-O resultado fica em `temp/game` (fora do git).
+O resultado fica em `temp/jogo/mapas` (fora do git).

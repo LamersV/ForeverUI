@@ -4,12 +4,12 @@
 
 - assets/icons/sheets/NN-<scope>.png: one sheet per scope (the sections of make_catalog.py),
   every one 1024 x 1024, an 8 x 8 grid of 128 x 128 cells filled left to right, top to bottom;
-  icons cut again from the source sheets in temp/novos at twice the game's size.
+  icons cut again from the source sheets in temp/arte at twice the game's size.
 - assets/backgrounds/talents/bg_<class>.png (2048 x 1024) and
   assets/backgrounds/groupfinder/cat_<category>.png (1024 x 128): the game's files as PNG.
 - a README.md in each folder with the order of the files and cells.
 
-Needs the source sheets of temp/novos (not in git) for the icons. Plain Python, no Pillow.
+Needs the source sheets of temp/arte (not in git) for the icons. Plain Python, no Pillow.
 """
 
 import os
@@ -120,7 +120,7 @@ def export_icons(source):
         "ficam vazias. Cada ícone ocupa a célula com 4 px de margem.",
         "",
         "Geradas por `python -I tools/export_assets.py temp`, a partir das folhas-fonte em",
-        "`temp/novos/` (fora do git). A grade com nomes e números está em [../icons.png](../icons.png).",
+        "`temp/arte/` (fora do git). A grade com nomes e números está em [../icons.png](../icons.png).",
         "",
     ]
     upscaled = []

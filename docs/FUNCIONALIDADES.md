@@ -734,7 +734,7 @@ Pedidos de 15/11/2026 (capturas do banco, do minimapa em casa e do botão de sai
 | R7-04 | Minimapa dentro de casas | Entrar numa estalagem, banco ou caverna: os serviços (estalajadeiro, banqueiro, leiloeiro, correio, ferreiro, instrutores...) aparecem com os nossos ícones, do tamanho dos mestres de voo, sem os do jogo. No menu de rastreamento, ligar/desligar um serviço mostra/esconde o nosso; desligar a opção (Minimapa) devolve os do jogo como estavam marcados. Ervas, minérios e peixes continuam com o ícone do jogo | ⬜ |
 | R7-05 | Coordenadas no mapa | Abrir o mapa: caixa do tema embaixo, no meio, com "Jogador x, y"; com o mouse sobre o mapa também "Cursor x, y" em ciano. A linha de níveis da zona fica logo acima. Opção em Mapa-múndi | ⬜ |
 
-Ícones: vassoura (ordenar), bolsa com "+" (comprar espaço), baú (banco) e seta sobre a pedra (sair do voo), gerados pelo prompt `temp/prompts/icons/04-hud-icons.md` e importados com `python -I tools/import_icon_sheets.py temp novos/hud-icons-sheet.png`.
+Ícones: vassoura (ordenar), bolsa com "+" (comprar espaço), baú (banco) e seta sobre a pedra (sair do voo), gerados pelo prompt `temp/prompts/icons/04-hud-icons.md` e importados com `python -I tools/import_icon_sheets.py temp arte/icones/04-hud.png`.
 
 ## Ajustes da terceira rodada de testes (o que testar além das linhas acima)
 

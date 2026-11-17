@@ -6,7 +6,7 @@ As células são preenchidas da esquerda para a direita e de cima para baixo; as
 ficam vazias. Cada ícone ocupa a célula com 4 px de margem.
 
 Geradas por `python -I tools/export_assets.py temp`, a partir das folhas-fonte em
-`temp/novos/` (fora do git). A grade com nomes e números está em [../icons.png](../icons.png).
+`temp/arte/` (fora do git). A grade com nomes e números está em [../icons.png](../icons.png).
 
 ## [Rastreamento, minimapa e addons](01-rastreamento-minimapa-e-addons.png)
 

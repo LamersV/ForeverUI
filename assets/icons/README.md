@@ -5,9 +5,9 @@ cada célula (`#n`) é o da tabela abaixo. Este catálogo é só referência: o 
 `assets/`.
 
 - Os arquivos que o jogo carrega são os `.tga` (64 x 64, 32 bits) nos caminhos da tabela.
-- Eles vêm de folhas PNG geradas por IA (em `temp/novos/`, fora do git), cortadas por
+- Eles vêm de folhas PNG geradas por IA (em `temp/arte/`, fora do git), cortadas por
   `tools/import_icon_sheets.py`; os prompts ficam em `temp/prompts/icons/`.
-- Para trocar um ícone: gere a folha de novo, salve em `temp/novos/` com o mesmo nome, rode
+- Para trocar um ícone: gere a folha de novo, salve em `temp/arte/` com o mesmo nome, rode
   `python -I tools/import_icon_sheets.py temp` e depois `python -I tools/make_catalog.py`
   para atualizar este catálogo.
 - Arquivo novo de mídia pede reiniciar o jogo; arquivo trocado, só `/reload`.

@@ -21,5 +21,5 @@ desktop.ini
 tools/bin/
 __pycache__/
 
-# Imagens-fonte dos ícones (folhas PNG geradas por IA, convertidas por tools/import_icon_sheets.py)
+# Arquivos de trabalho: fontes da arte (IA), prompts e extrações do jogo (ver temp/README.md)
 temp/
