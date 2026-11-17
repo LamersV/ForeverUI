@@ -412,23 +412,32 @@ local function PaintSidebarTabs()
 end
 
 -- Our painted icon for a sidebar (Media/Character, temp/prompts/icons/44-character-tab-icons.md),
--- told by the pane it opens (PAPERDOLL_SIDEBARS[i].frame), else by its place; nil: the game's.
-local SIDEBAR_ICON = {stats = "tab_stats", titles = "tab_titles", equipment = "tab_equipment"}
-local SIDEBAR_ORDER = {"stats", "titles", "equipment"}
-local function SidebarIcon(i)
+-- told by the game's entry for the tab (PAPERDOLL_SIDEBARS[tab:GetID()], one of the
+-- PAPERDOLL_SIDEBARTAB_* tables, else its name); nil: the game's icon (the pet's, or unknown).
+-- Never by place: this client orders them stats, equipment manager, titles (mainline: stats,
+-- titles, equipment manager), and the entries have no pane field.
+local SIDEBAR_KINDS = {
+	{"stats", "PAPERDOLL_SIDEBARTAB_STATS", "PAPERDOLL_SIDEBAR_STATS", "tab_stats"},
+	{"titles", "PAPERDOLL_SIDEBARTAB_TITLES", "PAPERDOLL_SIDEBAR_TITLES", "tab_titles"},
+	{"equipment", "PAPERDOLL_SIDEBARTAB_EQUIPMENTMANAGER", "PAPERDOLL_EQUIPMENTMANAGER", "tab_equipment"},
+}
+local function SidebarIcon(tab)
 	local sidebars = _G.PAPERDOLL_SIDEBARS
-	local info = type(sidebars) == "table" and sidebars[i]
-	local pane = type(info) == "table" and type(info.frame) == "string" and info.frame:lower() or ""
-	local kind = pane:find("stat") and "stats" or pane:find("title") and "titles"
-		or pane:find("equipment") and "equipment" or (pane == "" and SIDEBAR_ORDER[i])
-	return kind and F.media .. "Media\\Character\\" .. SIDEBAR_ICON[kind]
+	local info = type(sidebars) == "table" and sidebars[tab:GetID()]
+	if type(info) ~= "table" then return nil end
+	for _, kind in ipairs(SIDEBAR_KINDS) do
+		local name = _G[kind[3]]
+		if info == _G[kind[2]] or (name ~= nil and info.name == name) then
+			return F.media .. "Media\\Character\\" .. kind[4]
+		end
+	end
 end
 
 local function DressSidebarTabs()
 	for i = 1, 4 do
 		local tab = _G["PaperDollSidebarTab" .. i]
 		if IsFrame(tab) and not parts[tab] then
-			local file = SidebarIcon(i)
+			local file = SidebarIcon(tab)
 			for _, region in ipairs({tab:GetRegions()}) do
 				-- frame, checked (and the game's icon when ours replaces it)
 				if (region ~= tab.Icon or file) and region:IsObjectType("Texture") then region:SetAlpha(0) end
