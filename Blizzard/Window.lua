@@ -1291,25 +1291,32 @@ local function BadgeArt(button, shown)
 	if IsFrame(button.Display) then button.Display:SetAlpha(alpha) end
 end
 
--- A quest button new to its list may play the game's AddAnim (a scale 1 -> 1.2 -> 1 and an
--- alpha 0 -> 1, 0.3 s): a texture made while that scale plays is drawn with a wrong transform
--- (huge, then shrinking into place). Ours made then stays out of sight until it ends.
+-- A quest button new to its list plays the game's AddAnim (a scale 1 -> 1.2 -> 1 and an alpha
+-- 0 -> 1, 0.3 s): our texture on it is drawn with a wrong transform meanwhile (huge, then
+-- shrinking into place). Ours stays out of sight while it plays: every time it plays (the
+-- button is pooled, a quest accepted later plays it again on a button already dressed), also
+-- when it starts after we painted the button.
+local function BeforeAddAnim(refs)
+	refs.waiting = true
+	refs.icon:SetAlpha(0)
+end
+
 local function AfterAddAnim(refs)
 	if not refs.waiting then return end
 	refs.waiting = false
 	refs.icon:SetAlpha(1)
 end
 
-local function HideDuringAdd(button, refs)
+local function WatchAddAnim(button, refs)
 	local anim = button.AddAnim
-	if not (type(anim) == "table" and type(anim.IsPlaying) == "function" and anim:IsPlaying()) then return end
-	refs.waiting = true
-	refs.icon:SetAlpha(0)
+	if not (type(anim) == "table" and type(anim.HookScript) == "function") then return end
 	if not refs.animHooked then
 		refs.animHooked = true
+		anim:HookScript("OnPlay", function() F.Call(BeforeAddAnim, refs) end)
 		anim:HookScript("OnFinished", function() F.Call(AfterAddAnim, refs) end)
 		anim:HookScript("OnStop", function() F.Call(AfterAddAnim, refs) end)
 	end
+	if type(anim.IsPlaying) == "function" and anim:IsPlaying() then BeforeAddAnim(refs) end
 end
 
 -- A quest button (pooled: its style and selection change) painted as our map's quest pin: our
@@ -1318,7 +1325,6 @@ end
 function Kit.QuestBadge(button, size)
 	if not IsFrame(button) then return false end
 	local refs = badges[button]
-	local fresh = not refs
 	if not refs then
 		local icon = button:CreateTexture(nil, "OVERLAY", nil, 7)
 		if icon.SetSnapToPixelGrid then
@@ -1342,7 +1348,7 @@ function Kit.QuestBadge(button, size)
 	local selected = type(button.IsSelected) == "function" and button:IsSelected()
 	refs.icon:SetTexture(selected and selectedFile or file)
 	refs.icon:Show()
-	if fresh then HideDuringAdd(button, refs) end
+	WatchAddAnim(button, refs)
 	return true
 end
 
