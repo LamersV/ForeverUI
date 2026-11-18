@@ -2,8 +2,9 @@
 	Chat names: the class icon and the level of who speaks, before their name.
 	  * the class comes from the GUID of each chat line (read once per player);
 	  * the level from what the game already tells without asking: group, guild,
-	    friends, /who results, target, mouseover and nameplates. Players seen nowhere
-	    show only the icon until then.
+	    friends, /who results, target, mouseover and nameplates (these by GUID: their
+	    UnitName lacks the surname the chat shows). Players seen nowhere show only the
+	    icon until then.
 	Cost per line: one plain find in ChatFrames' AddMessage wrapper, a table lookup
 	and a prefix string built once per player (rebuilt only when it changes).
 	Secret lines and the history restored after /reload are left untouched.
@@ -22,6 +23,12 @@ local levelOf = {} -- "Name" -> level
 local prefixOf = {} -- "Name" -> icon and level ready to insert; false = nothing known
 local seenGUID = {} -- GUIDs whose class is already read
 local iconOf = {} -- class file -> texture string
+-- On Forever a character is "Name Surname" and the chat says so, but UnitName gives only the
+-- first name (Core/Character.lua): a level read from a unit (group, target, mouseover,
+-- nameplate) is kept by GUID, and the chat's name finds it through the GUID of its lines.
+local levelByGUID = {} -- GUID -> level
+local guidOf = {} -- "Name Surname" as the chat writes it -> GUID
+local nameOfGUID = {} -- GUID -> that name (its prefix is rebuilt when the level changes)
 
 local function Short(name)
 	return name:match("^[^%-]+") or name
@@ -48,7 +55,8 @@ end
 local function Prefix(name)
 	local prefix = prefixOf[name]
 	if prefix == nil then
-		local class, level = classOf[name], levelOf[name]
+		local guid = guidOf[name]
+		local class, level = classOf[name], levelOf[name] or (guid and levelByGUID[guid])
 		prefix = false
 		if class or level then
 			prefix = (class and Icon(class) or "") .. (level and Level(level) or "") .. " "
@@ -94,10 +102,29 @@ local function SetLevel(name, level)
 	end
 end
 
--- A chat line: its GUID gives the class (arg12, the 10th after the author).
+-- A unit's level by its GUID (the chat's full name finds it: see levelByGUID).
+local function SetGUIDLevel(guid, level)
+	if type(guid) ~= "string" or issecretvalue(guid) or type(level) ~= "number" or level <= 0 then return end
+	if levelByGUID[guid] == level then return end
+	levelByGUID[guid] = level
+	local name = nameOfGUID[guid]
+	if name then prefixOf[name] = nil end
+end
+
+-- A chat line: its GUID gives the class (arg12, the 10th after the author) and ties the
+-- author's name, as the chat writes it, to the GUID (a level read from a unit is kept by it).
 local function LearnFromLine(_, _, _, author, ...)
 	local guid = select(10, ...)
-	if type(guid) ~= "string" or issecretvalue(guid) or seenGUID[guid] then return false end
+	if type(guid) ~= "string" or issecretvalue(guid) then return false end
+	if type(author) == "string" and not issecretvalue(author) and author ~= "" then
+		local short = Short(author)
+		if guidOf[short] ~= guid then
+			guidOf[short] = guid
+			nameOfGUID[guid] = short
+			prefixOf[short] = nil
+		end
+	end
+	if seenGUID[guid] then return false end
 	local _, class, _, _, _, name = GetPlayerInfoByGUID(guid)
 	if class and not issecretvalue(class) then
 		seenGUID[guid] = true
@@ -120,6 +147,7 @@ local function LearnUnit(unit)
 		SetClass(name, class)
 	end
 	SetLevel(name, level)
+	SetGUIDLevel(UnitGUID(unit), level)
 end
 
 local function LearnGroup()
