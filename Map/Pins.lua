@@ -586,6 +586,23 @@ local function ShownPins()
 			if pin:IsVisible() then list[#list + 1] = {pin = pin, template = pin.pinTemplate} end
 		end
 	end
+	-- our own pins (on our map the game's are hidden): "ForeverUI" and the entry's name
+	for i = 1, shownCount do
+		local pin = pins[i]
+		local entry = pin and pin.list and pin.list[1]
+		if entry and pin:IsVisible() then
+			list[#list + 1] = {pin = pin, template = "ForeverUI " .. tostring(entry.name or entry.questID or "")}
+		end
+	end
+	-- other addons' frames our own map took onto itself (OwnMap.lua): named "addon: <its name>"
+	local foreign = ns.OwnMap and ns.OwnMap.ForeignFrames and ns.OwnMap:ForeignFrames()
+	if type(foreign) == "table" then
+		for frame in pairs(foreign) do
+			if frame:IsVisible() then
+				list[#list + 1] = {pin = frame, template = "addon: " .. tostring(frame:GetName() or frame:GetDebugName())}
+			end
+		end
+	end
 	return list
 end
 

@@ -504,15 +504,34 @@ local childCount = 0
 local function OnOurMap(x, y)
 	local gameID = map:GetMapID()
 	if gameID == mapID then return x, y end
-	if not (type(gameID) == "number" and C_Map.GetWorldPosFromMapPos and C_Map.GetMapPosFromWorldPos
-		and CreateVector2D) then return end
-	local ok, continent, world = pcall(C_Map.GetWorldPosFromMapPos, gameID, CreateVector2D(x, y))
-	if not (ok and continent and world) then return end
-	local found, _, pos = pcall(C_Map.GetMapPosFromWorldPos, continent, world, mapID)
-	if not (found and pos) then return end
-	local px, py = pos:GetXY()
-	if issecret(px) or issecret(py) or px < 0 or px > 1 or py < 0 or py > 1 then return end
-	return px, py
+	-- Only the game's map or a map inside ours (a zone on the continent we show): the maps' own
+	-- rectangles (ns.ChildRect, as our pins and the player's arrow use), not the world positions,
+	-- whose continent rectangles do not match this client's art (a Dungeon Journal pin landed out
+	-- in the sea). Never from a larger map into ours: with the game on the world map and ours on a
+	-- zone, the world's pins (other addons' quests and places) landed all over the zone.
+	if type(gameID) ~= "number" or type(mapID) ~= "number" then return end
+	local rect = ns.ChildRect(gameID, mapID)
+	if not rect then return end
+	return rect[1] + x * (rect[2] - rect[1]), rect[3] + y * (rect[4] - rect[3])
+end
+
+-- A Dungeon Journal map marker (Systems/MapMarkers.lua: dungeonIcon and dungeonGlow, both the
+-- game's "Dungeon" atlas, a small grey house on this client, set once when the marker is made;
+-- the addon only shows or hides them after): our painted dungeon icon, as our own dungeon pins,
+-- and no glow copy behind it. Looks only, once per marker.
+local DUNGEON_ICON = ns.PIN_MEDIA .. "dungeon"
+local dressed = setmetatable({}, {__mode = "k"})
+
+local function DressForeign(frame)
+	if dressed[frame] then return end
+	dressed[frame] = true
+	local icon, glow = frame.dungeonIcon, frame.dungeonGlow
+	if type(icon) == "table" and icon.SetTexture and icon.IsObjectType and icon:IsObjectType("Texture") then
+		icon:SetTexture(DUNGEON_ICON)
+		icon:SetTexCoord(0, 1, 0, 1)
+		icon:SetSize(22, 22)
+	end
+	if type(glow) == "table" and glow.SetAlpha then glow:SetAlpha(0) end
 end
 
 local function Move(frame, point, scale, x, y)
@@ -540,11 +559,23 @@ local function Adopt(frame, point, relative, relativePoint, x, y)
 	local gw, gh = gameCanvas:GetSize()
 	if not (gw and gw > 0 and gh and gh > 0) then return end
 	local px, py = OnOurMap(x / gw, -y / gh)
-	if not px then return end
+	if not px then
+		-- (not on our map now: one taken before goes back to the game's hidden canvas, at its own
+		-- scale, anchored where its owner just put it; else it stayed where it was last moved)
+		local own = foreign[frame]
+		if own and frame:GetParent() == canvas then
+			adopting = true
+			pcall(frame.SetParent, frame, gameCanvas)
+			pcall(frame.SetScale, frame, own)
+			adopting = false
+		end
+		return
+	end
 	local own = foreign[frame]
 	if not own then
 		own = frame:GetScale()
 		foreign[frame] = own
+		F.Call(DressForeign, frame)
 	end
 	local ours = canvas:GetEffectiveScale()
 	local scale = ours > 0 and own * gameCanvas:GetEffectiveScale() / ours or own
@@ -568,6 +599,11 @@ local function FindForeign()
 			if child:GetNumPoints() == 1 then F.Call(Adopt, child, child:GetPoint(1)) end
 		end
 	end
+end
+
+-- the other addons' frames moved onto our map (frame -> its own scale), for /foui map pinos
+function OwnMap:ForeignFrames()
+	return foreign
 end
 
 local function ReleaseForeign()
@@ -1009,6 +1045,87 @@ end
 function OwnMap:ShowMap(id)
 	LoadMap(false, id)
 end
+
+--[[ Our breadcrumb ]]--
+
+-- The game's breadcrumb (map.NavBar, dressed by Blizzard/WorldMap.lua) follows the game's map,
+-- and ours moves by itself (Core.lua, ShownMapID): opened into a zone from ours, the game's
+-- still said "World" and gave no way back. While ours is on, a breadcrumb of ours lies over the
+-- game's (faded, its clicks caught by ours): the shown map and the maps above it, each a theme
+-- button that opens it on our map; the shown one disabled, as the game's last crumb.
+local COSMIC = Enum.UIMapType and Enum.UIMapType.Cosmic or 0
+local CRUMB_H, CRUMB_GAP, CRUMB_MAX = 22, 16, 6
+local crumbBar
+local crumbs, chevrons = {}, {}
+
+local function Crumb(index)
+	local button = crumbs[index]
+	if button then return button end
+	button = F.UI.Button(crumbBar, {height = CRUMB_H, onClick = function(self)
+		if self.crumbMap then OwnMap:ShowMap(self.crumbMap) end
+	end})
+	crumbs[index] = button
+	if index > 1 then
+		local chevron = crumbBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		chevron:SetText(">")
+		chevron:SetTextColor(F.Theme.RGBA("textMuted"))
+		chevrons[index] = chevron
+	end
+	return button
+end
+
+local function UpdateCrumbs()
+	local nav = map and map.NavBar
+	if not nav then return end
+	if not active then
+		if crumbBar then crumbBar:Hide() end
+		nav:SetAlpha(1)
+		return
+	end
+	if not crumbBar then
+		-- (on the window, not on the faded bar: a child would fade with it)
+		crumbBar = CreateFrame("Frame", nil, map)
+		crumbBar:SetAllPoints(nav)
+		crumbBar:EnableMouse(true) -- (the game's crumbs, faded under it, take no click)
+	end
+	crumbBar:SetFrameStrata(nav:GetFrameStrata())
+	crumbBar:SetFrameLevel(nav:GetFrameLevel() + 60)
+	nav:SetAlpha(0)
+	-- the shown map and the maps above it (the cosmic one is not shown, as by the game's)
+	local chain, id = {}, mapID
+	while type(id) == "number" and id > 0 and #chain < CRUMB_MAX do
+		local info = C_Map.GetMapInfo(id)
+		if not info or info.mapType == COSMIC then break end
+		table.insert(chain, 1, {id = id, name = info.name})
+		id = info.parentMapID
+	end
+	local x = 0
+	for index, item in ipairs(chain) do
+		local button = Crumb(index)
+		button.crumbMap = item.id
+		button:SetText(item.name or "")
+		button:ClearAllPoints()
+		if index > 1 then
+			chevrons[index]:ClearAllPoints()
+			chevrons[index]:SetPoint("CENTER", crumbBar, "LEFT", x + CRUMB_GAP / 2, 0)
+			chevrons[index]:Show()
+			x = x + CRUMB_GAP
+		end
+		button:SetPoint("LEFT", crumbBar, "LEFT", x, 0)
+		x = x + button:GetWidth()
+		button:SetEnabled(index < #chain)
+		F.UI.Refresh(button)
+		button:Show()
+	end
+	for index = #chain + 1, #crumbs do
+		crumbs[index]:Hide()
+		if chevrons[index] then chevrons[index]:Hide() end
+	end
+	crumbBar:Show()
+end
+
+ns:On("ShownMapChanged", function() F.Call(UpdateCrumbs) end)
+
 
 -- The game's canvas is hidden and shown again only while the map is closed: with the map
 -- open, hiding or showing it runs the scripts of every pin on it from our code, which marks
