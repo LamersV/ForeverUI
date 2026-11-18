@@ -137,6 +137,8 @@ local function NewOverlay(bar, after, color)
 	clip:Hide()
 	return over
 end
+UF.NewOverlay = NewOverlay
+UF.HEAL_COLOR = HEAL_COLOR
 
 local function Shadowed(text)
 	-- a font from the start: a text the layout leaves hidden (the small frames' power text)

@@ -76,6 +76,13 @@ F.AddStrings({
 	UF_SEC_FRAMES = "Frames",
 	UF_PLAYER = "Player",
 	UF_PET = "Pet",
+	UF_PARTY = "Party",
+	UF_OPT_PARTY_COLOR = "Party health colour",
+	UF_OPT_PARTY_COLOR_TIP = "The party frames' health bar: as the other frames (the class colour option above), always the member's class colour, or always green.",
+	UF_PARTY_COLOR_SAME = "As the other frames",
+	UF_PARTY_COLOR_CLASS = "Class colour",
+	UF_PARTY_COLOR_GREEN = "Green",
+	UF_PARTY_TIP = "Our party frames: a square portrait, health and power bars the frame's full height, the class icon, name and role over the health bar. They replace the game's old-style party frames (not the raid-style ones); hidden in a raid. Takes a reload.",
 	UF_TARGET = "Target",
 	UF_TARGETTARGET = "Target of target",
 	UF_FOCUS = "Focus",
@@ -93,6 +100,8 @@ F.AddStrings({
 	UF_TEXT_BOTH = "Value and percent",
 	UF_TEXT_NONE = "None",
 	UF_OPT_POWER_TEXT = "Mana, rage or energy value on its bar",
+	UF_OPT_SHORT_NUMBERS = "Shortened numbers (2.1K)",
+	UF_OPT_SHORT_NUMBERS_TIP = "Health and power values shortened the game's way (2.1K). Off: the whole number (2,140).",
 	UF_SEC_TARGET = "Target and focus",
 	UF_OPT_AURAS = "Buffs and debuffs",
 	UF_OPT_AURAS_TIP = "Yours are larger. Debuffs have a border in their type's colour; the mouse shows the tooltip.",
@@ -142,6 +151,13 @@ F.AddStrings({
 	UF_SEC_FRAMES = "Quadros",
 	UF_PLAYER = "Personagem",
 	UF_PET = "Ajudante",
+	UF_PARTY = "Grupo",
+	UF_OPT_PARTY_COLOR = "Cor da vida no grupo",
+	UF_OPT_PARTY_COLOR_TIP = "A barra de vida dos quadros de grupo: igual aos outros quadros (a opção de cor da classe acima), sempre na cor da classe do membro, ou sempre verde.",
+	UF_PARTY_COLOR_SAME = "Igual aos outros quadros",
+	UF_PARTY_COLOR_CLASS = "Cor da classe",
+	UF_PARTY_COLOR_GREEN = "Verde",
+	UF_PARTY_TIP = "Os nossos quadros de grupo: retrato quadrado, barras de vida e poder na altura toda do quadro, ícone de classe, nome e função sobre a barra de vida. Substituem os quadros de grupo antigos do jogo (não os de estilo de raide); somem numa raide. Pede /reload.",
 	UF_TARGET = "Alvo",
 	UF_TARGETTARGET = "Alvo do alvo",
 	UF_FOCUS = "Foco",
@@ -159,6 +175,8 @@ F.AddStrings({
 	UF_TEXT_BOTH = "Valor e porcentagem",
 	UF_TEXT_NONE = "Nenhum",
 	UF_OPT_POWER_TEXT = "Valor da mana, raiva ou energia na barra",
+	UF_OPT_SHORT_NUMBERS = "Números resumidos (2.1K)",
+	UF_OPT_SHORT_NUMBERS_TIP = "Os valores de vida e de poder resumidos como o jogo faz (2.1K). Desligado: o número inteiro (2.140).",
 	UF_SEC_TARGET = "Alvo e foco",
 	UF_OPT_AURAS = "Bônus e penalidades",
 	UF_OPT_AURAS_TIP = "Os seus aparecem maiores. As penalidades têm a borda na cor do tipo; o mouse mostra a dica.",
@@ -229,14 +247,16 @@ UF.defaults = {
 	scale = 1,
 	width = 196, -- the big frames' bars, from the ring to the plate's end
 	classColor = true,
+	partyHealthColor = "same", -- same (classColor) | class | green
 	healthText = "percent", -- percent | value | both | none
 	powerText = true,
+	shortNumbers = true, -- health / power values shortened (2.1K); off: whole (2.140)
 	rangeFade = true,
 	combo = true,
 	healPrediction = true,
 	powerCost = true,
 	threatPercent = true,
-	units = {pet = true, targettarget = true, focus = true, focustarget = true},
+	units = {pet = true, targettarget = true, focus = true, focustarget = true, party = true},
 	positions = {}, -- unit -> {point, relPoint, x, y} on UIParent
 	focusOwn = false, -- the focus frame reads UF.TARGET_DEFAULTS' keys from focus = {...} (UF.Opt)
 }
@@ -399,6 +419,8 @@ local function Park(name)
 		end)
 	end)
 end
+
+UF.Park = Park -- (Party.lua parks the game's party frames the same way)
 
 -- Gamepad interface: the game opens the target's menu on TargetFrame and closes it when that
 -- frame hides, so TargetFrame stays shown, silent, invisible and deaf to the mouse, pinned over
@@ -858,6 +880,7 @@ local function Start()
 		F:RegisterEvent("PLAYER_TARGET_CHANGED", TargetSounds)
 	end
 	F.Call(UF.StartExtras) -- Extras.lua: the player's cast bar, range fading
+	if UF.StartParty then F.Call(UF.StartParty) end -- Party.lua: our party frames
 	UF.started = true
 	F.Call(UF.UpdateAllFrames)
 	F:RegisterEvent("PORTRAITS_UPDATED", function()

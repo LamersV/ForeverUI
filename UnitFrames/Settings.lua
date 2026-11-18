@@ -66,14 +66,20 @@ S:AddPage({key = "unitframes", title = L.UF_PAGE, icon = "Interface\\Icons\\INV_
 				reload = true, half = true, parent = module}
 		end
 
+		P:Check{"units.party", L.UF_PARTY, tip = L.UF_PARTY_TIP, reload = true, half = true, parent = module}
+
 		P:Section(L.UF_SEC_LOOK)
 		P:Slider{"scale", L.UF_OPT_SCALE, 0.6, 1.6, 0.05, percent = true, half = true, parent = module, apply = Relayout}
 		P:Slider{"width", L.UF_OPT_WIDTH, 140, 280, 4, half = true, parent = module, apply = Relayout}
 		P:Check{"classColor", L.UF_OPT_CLASS, tip = L.UF_OPT_CLASS_TIP, parent = module, apply = Redraw}
+		P:Choice{"partyHealthColor", L.UF_OPT_PARTY_COLOR, {
+			{"same", L.UF_PARTY_COLOR_SAME}, {"class", L.UF_PARTY_COLOR_CLASS}, {"green", L.UF_PARTY_COLOR_GREEN},
+		}, tip = L.UF_OPT_PARTY_COLOR_TIP, parent = module, apply = Redraw}
 		P:Choice{"healthText", L.UF_OPT_HEALTH_TEXT, {
 			{"percent", L.UF_TEXT_PERCENT}, {"value", L.UF_TEXT_VALUE}, {"both", L.UF_TEXT_BOTH}, {"none", L.UF_TEXT_NONE},
 		}, parent = module, apply = Redraw}
 		P:Check{"powerText", L.UF_OPT_POWER_TEXT, parent = module, apply = Redraw}
+		P:Check{"shortNumbers", L.UF_OPT_SHORT_NUMBERS, tip = L.UF_OPT_SHORT_NUMBERS_TIP, parent = module, apply = Redraw}
 		P:Check{"healPrediction", L.UF_OPT_HEAL, tip = L.UF_OPT_HEAL_TIP, parent = module, apply = Redraw}
 		P:Check{"powerCost", L.UF_OPT_COST, tip = L.UF_OPT_COST_TIP, parent = module, apply = Redraw}
 

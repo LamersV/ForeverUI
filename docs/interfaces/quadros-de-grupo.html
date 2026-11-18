@@ -37,6 +37,23 @@
 	.gc .gaura img { width: 100%; height: 100%; display: block; }
 	.gc .gaura.deb { box-shadow: 0 0 0 1px var(--dc); }
 
+	/* UnitFrames/Party.lua: PARTY_W 214, PARTY_H 46, PARTY_GAP 8, INSET 2, BAR_GAP 3, POWER_H 12, ICON 14 */
+	.pm { position: relative; width: 214px; height: 52px; border-radius: 6px; background: var(--window); border: 1.5px solid var(--rc, var(--rimSoft)); box-sizing: border-box; margin-bottom: 8px; }
+	.pm.tgt { --rc: var(--accent); } .pm.aggro { --rc: var(--danger); } .pm.oor { opacity: .45; }
+	.pm .pt { position: absolute; left: 2px; top: 2px; width: 46px; height: 46px; border-radius: 4px; border: 1px solid var(--edge); background: linear-gradient(135deg, #5a4a3a, #2a2018); display: grid; place-items: center; color: var(--textMuted); font-size: 9px; }
+	.pm.dead .pt { filter: grayscale(1); }
+	.pm .hb2, .pm .pb2 { position: absolute; left: 53px; right: 3px; border-radius: 4px; overflow: hidden; background: var(--track); }
+	.pm .hb2 { top: 2px; bottom: 16px; } .pm .pb2 { bottom: 2px; height: 12px; }
+	.pm .hb2 i, .pm .pb2 i { position: absolute; inset: 0 auto 0 0; width: var(--v, 100%); background: var(--c); border-radius: inherit; }
+	.pm .pb2 i { width: var(--pv, 100%); background: var(--pc, #2E7AFF); }
+	.pm .hb2 b { position: absolute; top: 0; bottom: 0; left: var(--v); width: var(--h, 0); background: rgba(89, 255, 140, .45); }
+	.pm .l1 { position: absolute; left: 56px; right: 6px; top: 6px; height: 14px; display: flex; align-items: center; gap: 3px; z-index: 2; }
+	.pm .l1 img { width: 14px; height: 14px; } .pm .l1 .nm { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px -1px 0 #000; }
+	.pm .l2 { position: absolute; left: 57px; right: 7px; bottom: 20px; display: flex; justify-content: space-between; font-size: 11px; z-index: 2; text-shadow: 1px -1px 0 #000; }
+	.pm .l2 .pc { color: var(--gold); } .pm .l2 .st { flex: 1; text-align: center; color: var(--textMuted); }
+	.pm .pv { position: absolute; right: 7px; bottom: 2px; font-size: 10px; line-height: 12px; z-index: 2; text-shadow: 1px -1px 0 #000; }
+	.pm .lv { position: absolute; left: -1px; top: 37px; width: 22px; height: 15px; border-radius: 4px; background: var(--window); border: 1px solid var(--rim); font-size: 10px; line-height: 15px; text-align: center; z-index: 3; text-shadow: 1px -1px 0 #000; }
+	.pm .crown { position: absolute; left: -6px; top: -7px; width: 16px; height: 16px; z-index: 3; }
 	.party { display: flex; flex-direction: column; position: relative; }
 	.party .pet { height: 18px; margin-top: 0; }
 	.raid { display: flex; gap: 10px; position: relative; align-items: flex-start; }
@@ -59,7 +76,32 @@
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">Os quadros de grupo e raide continuam sendo os do jogo (quem aparece, onde, tamanho, auras, cliques); o ForeverUI só troca o visual de cada membro por uma célula plana: caixa escura arredondada com filete dourado suave, uma linha com o ícone de classe, o nome e o ícone de função, barra de vida nas cores de classe e, quando ligada, a barra de poder fina. Os quadros de grupo antigos (estilo de retrato) ficam como no jogo.</p>
+<p class="intro">Os quadros de grupo e raide continuam sendo os do jogo (quem aparece, onde, tamanho, auras, cliques); o ForeverUI só troca o visual de cada membro por uma célula plana: caixa escura arredondada com filete dourado suave, uma linha com o ícone de classe, o nome e o ícone de função, barra de vida nas cores de classe e, quando ligada, a barra de poder fina. Os quadros de grupo antigos (estilo de retrato) dão lugar aos nossos quadros de grupo (primeira cena), quando ligados.</p>
+
+<section class="scene">
+	<h2>Quadros de grupo do ForeverUI <small>UnitFrames/Party.lua: retrato quadrado, vida e poder na altura toda, classe, nome e função sobre a vida</small></h2>
+	<div class="stage" style="padding-top:20px">
+		<div class="ui">
+			<div class="pm aggro" style="--c:var(--c-warrior);--v:78%;--h:14%"><img class="crown" src="img/Media/Classes/group_leader.png" alt=""><span class="lv" style="color:#FFFF00">41</span><span class="pt">retrato</span><span class="hb2"><i></i><b></b></span><span class="pb2" style="--pv:10%;--pc:#FF0000"><i></i></span>
+				<span class="l1"><img src="img/Media/Classes/class_warrior.png" alt=""><span class="nm">Tono Moose</span><img src="img/Media/Classes/role_tank.png" alt=""></span>
+				<span class="l2"><span class="pc">78%</span><span>2.750</span></span><span class="pv">3</span></div>
+			<div class="pm tgt" style="--c:var(--c-priest);--v:100%"><span class="lv" style="color:#FFFF00">40</span><span class="pt">retrato</span><span class="hb2"><i></i></span><span class="pb2" style="--pv:89%"><i></i></span>
+				<span class="l1"><img src="img/Media/Classes/class_priest.png" alt=""><span class="nm">Moerna Mcfly</span><img src="img/Media/Classes/role_healer.png" alt=""></span>
+				<span class="l2"><span class="pc">100%</span><span>2.037</span></span><span class="pv">2.621</span></div>
+			<div class="pm oor" style="--c:var(--c-paladin);--v:96%"><span class="lv" style="color:#40C040">37</span><span class="pt">retrato</span><span class="hb2"><i></i></span><span class="pb2" style="--pv:100%"><i></i></span>
+				<span class="l1"><img src="img/Media/Classes/class_paladin.png" alt=""><span class="nm">Val Jordan</span><img src="img/Media/Classes/role_damage.png" alt=""></span>
+				<span class="l2"><span class="pc">96%</span><span>1.850</span></span><span class="pv">3.702</span></div>
+			<div class="pm dead" style="--c:var(--c-shaman);--v:0%"><span class="lv" style="color:#FFFF00">39</span><span class="pt">retrato</span><span class="hb2"><i></i></span><span class="pb2" style="--pv:0%"><i></i></span>
+				<span class="l1"><img src="img/Media/Classes/class_shaman.png" alt=""><span class="nm">Atomos Darkwood</span><img src="img/Media/Classes/role_damage.png" alt=""></span>
+				<span class="l2"><span class="st">Morto</span></span></div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div>Borda: vermelha com a atenção do inimigo, ciano no seu alvo, dourado suave nos outros; longe do alcance o quadro fica apagado; morto ou desconectado, retrato cinza e o estado escrito.</div></li>
+		<li><span class="n">2</span><div>Cura chegando: trecho verde-claro logo depois do fim da vida (no 1º membro). Coroa do líder (nossa, pintada; prata no assistente) no canto do retrato; marca de raide no topo do retrato.</div></li>
+		<li><span class="n">3</span><div>Clique seleciona, clique direito abre o menu do jogo. Mover pelo Modo de Edição ou <code>/foui hud</code>; somem numa raide.</div></li>
+	</ol>
+</section>
 
 <section class="scene">
 	<h2>Grupo de cinco <small>barras de poder ligadas; o tanque com a atenção do inimigo, a sacerdotisa no seu alvo</small></h2>

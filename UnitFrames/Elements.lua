@@ -86,6 +86,75 @@ local function Short(value)
 end
 UF.Short = Short
 
+-- A health or power value as the option says: shortened (Short), else whole with a thousands
+-- separator (the game's LARGE_NUMBER_SEPERATOR, "." when it has none: 2.130). Ours, not the
+-- game's BreakUpLargeNumbers, which left 2130 whole on this client.
+local SEPARATOR = type(LARGE_NUMBER_SEPERATOR) == "string" and LARGE_NUMBER_SEPERATOR ~= ""
+	and LARGE_NUMBER_SEPERATOR or "."
+
+local function Grouped(value)
+	local digits = tostring(math.floor(math.abs(value) + 0.5))
+	local grouped = digits:reverse():gsub("(%d%d%d)", "%1\001"):reverse():gsub("^\001", "")
+	grouped = grouped:gsub("\001", SEPARATOR)
+	return (value < 0 and "-" or "") .. grouped
+end
+
+-- A secret value (the player's and the party's health and power on this client) can't be read
+-- here, but the game's C formatters take it from addon code (AbbreviateNumbers and
+-- BreakUpLargeNumbers: SecretArguments AllowedWhenTainted) and hand back a secret text the font
+-- strings show. AbbreviateNumbers with one breakpoint at 1,000 whose fraction is 1/1000 and whose
+-- abbreviation is empty writes 2059 as "2" + separator + "059". Which of these the client formats
+-- exactly as Grouped is found once, on plain numbers (SAMPLES); none: the secret goes in as it is.
+local SAMPLES = {7, 999, 1000, 2005, 2059, 2130, 10050, 12345, 999999}
+local secretGrouped -- nil: not looked for yet; false: none found
+
+local function Candidates()
+	local data = {{breakpoint = 1000, abbreviation = "", significandDivisor = 1, fractionDivisor = 1000,
+		abbreviationIsGlobal = false}}
+	local list = {}
+	if CreateAbbreviateConfig then
+		local ok, config = pcall(CreateAbbreviateConfig, data)
+		if ok and config then
+			local options = {config = config}
+			list[#list + 1] = function(value) return AbbreviateNumbers(value, options) end
+		end
+	end
+	local options = {breakpointData = data}
+	list[#list + 1] = function(value) return AbbreviateNumbers(value, options) end
+	list[#list + 1] = function(value) return BreakUpLargeNumbers(value) end
+	list[#list + 1] = function(value) return BreakUpLargeNumbers(value, true) end
+	return list
+end
+
+local function FindSecretGrouped()
+	for _, format in ipairs(Candidates()) do
+		local good = true
+		for _, sample in ipairs(SAMPLES) do
+			local ok, text = pcall(format, sample)
+			if not ok or text ~= Grouped(sample) then
+				good = false
+				break
+			end
+		end
+		if good then return format end
+	end
+	return false
+end
+
+local function Value(value)
+	if UF:DB().shortNumbers ~= false then return Short(value) end
+	if canaccess(value) then
+		return type(value) == "number" and Grouped(value) or ""
+	end
+	if secretGrouped == nil then secretGrouped = FindSecretGrouped() end
+	if secretGrouped then
+		local ok, text = pcall(secretGrouped, value)
+		if ok then return text end
+	end
+	return value
+end
+UF.Value = Value
+
 -- 0..100 for "%.0f%%" (the game's curve takes a secret health)
 local function HealthPercent(unit)
 	if UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
@@ -130,10 +199,12 @@ function UF.ReactionColor(unit)
 	if Yes(UnitCanAttack("player", unit)) then return NEUTRAL end
 end
 
-local function HealthColor(unit)
+-- classColor: true / false to override the classColor option (the party frames' own choice)
+local function HealthColor(unit, classColor)
 	if not Yes(UnitIsConnected(unit)) then return GREY[1], GREY[2], GREY[3] end
 	if Yes(UnitIsPlayer(unit)) then
-		if UF:DB().classColor then
+		if classColor == nil then classColor = UF:DB().classColor end
+		if classColor then
 			local _, class = UnitClass(unit)
 			if not canaccess(class) then
 				local ok, r, g, b = pcall(SecretClassRGB, class)
@@ -150,6 +221,9 @@ local function HealthColor(unit)
 	return c[1], c[2], c[3]
 end
 
+UF.HealthColor = HealthColor
+UF.HealthPercent = HealthPercent
+
 local function PowerColor(unit)
 	local powerType, token = UnitPowerType(unit)
 	token = Readable(token)
@@ -160,6 +234,7 @@ local function PowerColor(unit)
 	if c and c.r then return c.r, c.g, c.b end
 	return MANA[1], MANA[2], MANA[3]
 end
+UF.PowerColor = PowerColor
 
 
 --[[ Updaters ]]--
@@ -226,9 +301,9 @@ function UF.UpdateHealth(f)
 	elseif mode == "none" then
 		text:SetText("")
 	elseif mode == "value" or (mode == "both" and f.info.size == "small") then
-		text:SetText(Short(UnitHealth(unit)))
+		text:SetText(Value(UnitHealth(unit)))
 	elseif mode == "both" then
-		text:SetFormattedText(BOTH_FORMAT, Short(UnitHealth(unit)), HealthPercent(unit))
+		text:SetFormattedText(BOTH_FORMAT, Value(UnitHealth(unit)), HealthPercent(unit))
 	else
 		text:SetFormattedText(PERCENT_FORMAT, HealthPercent(unit))
 	end
@@ -279,7 +354,7 @@ function UF.UpdatePower(f)
 	if not UF:DB().powerText or empty or UF.IsDead(unit) or not Yes(UnitIsConnected(unit)) then
 		text:SetText("")
 	else
-		text:SetText(Short(UnitPower(unit, powerType)))
+		text:SetText(Value(UnitPower(unit, powerType)))
 	end
 	if f.CostBar then UF.UpdatePowerCost(f) end
 end

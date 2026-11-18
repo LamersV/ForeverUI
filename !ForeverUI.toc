@@ -115,6 +115,7 @@ UnitFrames\Elements.lua
 UnitFrames\Auras.lua
 UnitFrames\CastBar.lua
 UnitFrames\Extras.lua
+UnitFrames\Party.lua
 UnitFrames\Settings.lua
 
 # Hub (was ForeverHub): bags, chat, errors, mover, glow and comforts
