@@ -3,8 +3,8 @@
 	in our look (see Blizzard/Core.lua for the rules)
 
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
-	our close button, the portrait in our medallion; the side tabs as one column of bookmarks on
-	our body's right edge (Kit.LargeSideTab: the selected one cyan, a copy of the game's icon);
+	our close button, our medallion with the window's own painted icon (it has no portrait of
+	its own); the side tabs as one column of bookmarks on our body's right edge (Kit.LargeSideTab: the selected one cyan, a copy of the game's icon);
 	the Battle.net bar's art faded (our boxes on the status dropdown, the menu button and the
 	BattleTag), the search box, the filter button and the bottom button in our boxes, the lists'
 	headers and cards in our row boxes (a Battle.net friend's card with a cyan wash, an offline
@@ -153,6 +153,10 @@ local function DressBar(bar)
 	end
 end
 
+-- the medallion's fixed icon, the window's own (it has no portrait): temp/prompts/icons/
+-- 65-social-window.md
+local MEDALLION_ICON = "social_window"
+
 local function DressWindow()
 	Kit.Body(window, TITLE_H)
 	Kit.FadePortraitFrame(window)
@@ -161,6 +165,7 @@ local function DressWindow()
 	Kit.Title(window)
 	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
 	F.Call(Kit.Medallion, window)
+	F.Call(Kit.PaintMedallion, window, MEDALLION_ICON)
 	F.Call(DressBar, window.BattleNetBar)
 end
 
