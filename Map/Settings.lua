@@ -64,6 +64,14 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 		ns.Pins:MarkDirty()
 		ns.MapZoom:RefreshButtons() -- (only the markers button: no rebuild of the game's map)
 	end}
+	-- the account's list or each character's own (the clear button then counts the one in use)
+	local clearButton
+	P:Choice{"markersScope", L.OPT_MARKERS_SCOPE, {
+		{"account", L.MARKERS_SCOPE_ACCOUNT}, {"character", L.MARKERS_SCOPE_CHARACTER},
+	}, tip = L.OPT_MARKERS_SCOPE_TIP, parent = markers, apply = function()
+		ns.Pins:MarkDirty()
+		if clearButton then clearButton:Refresh() end
+	end}
 	-- the button says how many there are
 	P:Custom{label = L.MARKERS_CLEAR:format(0), parent = markers, build = function(parent)
 		local button
@@ -76,6 +84,7 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 			self:SetWidth(math.max(80, math.ceil(self.fuiLabel:GetUnboundedStringWidth()) + 2 * F.Theme.space.lg))
 		end
 		button:Refresh()
+		clearButton = button
 		return button
 	end}
 

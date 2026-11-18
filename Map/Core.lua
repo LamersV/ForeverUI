@@ -83,6 +83,7 @@ ns.defaults = {
 	mapFilterButton = true, -- the button with the menu of what the map shows (MapFilter.lua)
 	markersShown = true, -- markers of your own (Markers.lua)
 	markers = {}, -- {m = mapID, x, y, i = icon number, n = name}, shared by the account's characters
+	markersScope = "account", -- "account": the list above for every character; "character": each its own (charDefaults.markers)
 	-- minimap
 	miniSquare = true,
 	miniScale = 1,
@@ -108,6 +109,7 @@ ns.defaults = {
 ns.charDefaults = {
 	flights = {}, -- taxi nodeID -> true: known by this character
 	flightMaps = {}, -- continent mapID -> true: known nodes were read there
+	markers = {}, -- this character's own markers (markersScope "character"), as the account's
 	-- (also, not defaulted: miniFlightsTurnedOff; miniServices = {kind -> wanted on/off}, while
 	-- the game's town services tracking is off for ours, Minimap\Zoom.lua)
 }

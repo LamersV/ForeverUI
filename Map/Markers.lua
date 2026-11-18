@@ -2,7 +2,7 @@
 	ForeverMap: markers of your own on the world map, with an icon and an optional name.
 
 	The game's map pin is a single waypoint; these are as many as you want, kept for every
-	character of the account. They show on the world map (and on the continent above) and on
+	character of the account, or each character its own (the option markersScope). They show on the world map (and on the continent above) and on
 	the minimap, like the other pins: left-click sets the game's waypoint on one.
 
 	Placing: the markers button by the zoom buttons opens the icons; pick one and click the map
@@ -58,6 +58,16 @@ local function Inline(index, size)
 	return ("|T%s:%d|t"):format(IconFile(index), size or 16)
 end
 
+-- The markers in use: the account's (every character sees them) or this character's own, as the
+-- option says (markersScope; both lists are kept, switching back shows the other again).
+local function List()
+	if ns.db.markersScope == "character" then
+		if type(ns.char.markers) ~= "table" then ns.char.markers = {} end
+		return ns.char.markers
+	end
+	return ns.db.markers
+end
+
 local function Changed()
 	Pins:MarkDirty()
 end
@@ -75,7 +85,7 @@ end
 
 function Provider:Collect(mapID, info, add)
 	local continent = info.mapType == CONTINENT
-	for _, marker in ipairs(ns.db.markers) do
+	for _, marker in ipairs(List()) do
 		local x, y
 		if marker.m == mapID then
 			x, y = marker.x, marker.y
@@ -108,9 +118,9 @@ end
 local menuMarker -- what the menu acts on
 
 local function Remove(marker)
-	for index, item in ipairs(ns.db.markers) do
+	for index, item in ipairs(List()) do
 		if item == marker then
-			table.remove(ns.db.markers, index)
+			table.remove(List(), index)
 			break
 		end
 	end
@@ -143,12 +153,12 @@ end
 Pins:Register(Provider)
 
 function Markers:RemoveAll()
-	wipe(ns.db.markers)
+	wipe(List())
 	Changed()
 end
 
 function Markers:Count()
-	return #ns.db.markers
+	return #List()
 end
 
 
@@ -245,7 +255,7 @@ local function Place(keep)
 	end
 	x, y = math.floor(x * 10000 + 0.5) / 10000, math.floor(y * 10000 + 0.5) / 10000
 	local marker = {m = mapID, x = x, y = y, i = placing or 1}
-	table.insert(ns.db.markers, marker)
+	table.insert(List(), marker)
 	Changed()
 	if not keep then
 		StopPlacing()
