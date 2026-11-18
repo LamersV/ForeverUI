@@ -95,6 +95,7 @@ Skins.defaults = {
 	legacy = true, -- the legacy window (progress track, tree, challenges) in our look (Blizzard/Legacy.lua)
 	mail = true, -- the mailbox window (inbox, send, open mail) in our look (Blizzard/Mail.lua)
 	merchant = true, -- the vendor window (buy, buy back, repair) in our look (Blizzard/Merchant.lua)
+	inspect = true, -- the inspect window (another player's equipment) in our look (Blizzard/Inspect.lua)
 	trainer = true, -- the class, profession and pet trainers' window in our look (Blizzard/Trainer.lua)
 	taxi = true, -- the flight master's map with our wings (Blizzard/Taxi.lua)
 	auction = true, -- the auction house window in our look (Blizzard/AuctionHouse.lua)
@@ -211,6 +212,9 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 		end
 		if Skins.modules.merchant then
 			P:Check{"merchant", L.OPT_SKIN_MERCHANT, tip = L.OPT_SKIN_MERCHANT_TIP, reload = true}
+		end
+		if Skins.modules.inspect then
+			P:Check{"inspect", L.OPT_SKIN_INSPECT, tip = L.OPT_SKIN_INSPECT_TIP, reload = true}
 		end
 		if Skins.modules.trainer then
 			P:Check{"trainer", L.OPT_SKIN_TRAINER, tip = L.OPT_SKIN_TRAINER_TIP, reload = true}

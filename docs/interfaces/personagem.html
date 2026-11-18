@@ -335,6 +335,56 @@
 	</ol>
 </section>
 
+<section class="scene">
+	<h2>Inspecionar outro jogador <small>janela do jogo (Blizzard_InspectUI), aumentada para 420 × 490 (a do jogo: 338 × 424); código <code>Blizzard/Inspect.lua</code></small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw" style="width:420px;height:490px;display:block">
+			<span class="medal"><img src="img/Media/Classes/class_druid.png" alt=""></span>
+			<div class="tb" style="height:22px"><span class="t-title" style="color:#fff">La Farsa</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<span class="mk" style="left:52px;top:4px">1</span>
+			<div class="bm on" style="top:30px"><img src="img/game/inv_misc_head_orc_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/guild_info.png" alt=""></div>
+			<span class="mk" style="left:470px;top:52px">2</span>
+			<div class="a t-body" style="left:0;right:0;top:36px;text-align:center"><span style="color:var(--c-druid)">Druida</span> Nível 41</div>
+			<div class="model" style="left:63px;top:70px;width:294px;height:352px">
+				<div class="halo"></div><div class="floor"></div>
+				<svg class="fig" width="100" height="250" viewBox="0 0 120 300"><g fill="#cfd8e3"><circle cx="60" cy="30" r="20"/><path d="M28 58q32-12 64 0l10 98-14 4-6-62-4 72 6 120h-22l-2-110-2 110H36l6-120-4-72-6 62-14-4z"/></g></svg>
+				<div class="cap">modelo 3D do jogo</div>
+			</div>
+			<span class="mk" style="left:200px;top:84px">3</span>
+			<span class="slot q2" style="left:14px;top:70px"><img src="img/game/inv_helmet_03.png" alt=""></span>
+			<span class="slot q2" style="left:14px;top:115px"><img src="img/game/inv_jewelry_necklace_07.png" alt=""></span>
+			<span class="slot q2" style="left:14px;top:160px"><img src="img/game/inv_shoulder_10.png" alt=""></span>
+			<span class="slot q3" style="left:14px;top:205px"><img src="img/game/inv_misc_cape_06.png" alt=""></span>
+			<span class="slot q2" style="left:14px;top:250px"><img src="img/game/inv_chest_plate16.png" alt=""></span>
+			<span class="slot empty" style="left:14px;top:295px"><img src="img/Media/Slots/slot_shirt.png" alt=""></span>
+			<span class="slot empty" style="left:14px;top:340px"><img src="img/Media/Slots/slot_tabard.png" alt=""></span>
+			<span class="slot q2" style="left:14px;top:385px"><img src="img/game/inv_bracer_07.png" alt=""></span>
+			<span class="mk" style="left:58px;top:295px">4</span>
+			<span class="slot q2" style="left:369px;top:70px"><img src="img/game/inv_gauntlets_10.png" alt=""></span>
+			<span class="slot q2" style="left:369px;top:115px"><img src="img/game/inv_belt_13.png" alt=""></span>
+			<span class="slot q3" style="left:369px;top:160px"><img src="img/game/inv_pants_04.png" alt=""></span>
+			<span class="slot q2" style="left:369px;top:205px"><img src="img/game/inv_boots_plate_03.png" alt=""></span>
+			<span class="slot q2" style="left:369px;top:250px"><img src="img/game/inv_jewelry_ring_15.png" alt=""></span>
+			<span class="slot q3" style="left:369px;top:295px"><img src="img/game/inv_jewelry_ring_03.png" alt=""></span>
+			<span class="slot q2" style="left:369px;top:340px"><img src="img/game/inv_jewelry_talisman_01.png" alt=""></span>
+			<span class="slot q2" style="left:369px;top:385px"><img src="img/game/inv_misc_rune_08.png" alt=""></span>
+			<span class="slot q3" style="left:146px;top:436px"><img src="img/game/inv_sword_50.png" alt=""></span>
+			<span class="slot empty" style="left:191px;top:436px"><img src="img/Media/Slots/slot_offhand.png" alt=""></span>
+			<span class="slot empty" style="left:236px;top:436px"><img src="img/Media/Slots/slot_ranged.png" alt=""></span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Janela e medalhão</b> — corpo escuro com filete dourado, linha sob o título (o nome do jogador), nosso botão de fechar; o medalhão mostra a classe do jogador inspecionado (<code>Media/Classes</code>), como o medalhão do personagem.<span class="src">DressWindow · PaintMedallion · Inspect.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Abas como marcadores</b> — Personagem (o retrato do jogador), JxJ (<code>char_pvp</code>) e Guilda (<code>guild_info</code>, só quando ele tem guilda), na mesma coluna das outras janelas; a escolhida em ciano.<span class="src">DressTabs · PlaceTabs · Kit.LargeSideTab</span></div></li>
+		<li><span class="n">3</span><div><b>Modelo</b> — o fundo de raça e a moldura do jogo dão lugar ao nosso fundo (gradiente escuro, halo ciano, sombra no chão); o modelo 3D é do jogo.<span class="src">DressModel · Kit.ModelBackdrop</span></div></li>
+		<li><span class="n">4</span><div><b>Espaços de item</b> — 8 px entre eles (o jogo: 4, as caixas se tocavam); nossa caixa com o filete na cor da qualidade; vazio, o nosso ícone pintado em cinza a 50%.<span class="src">DressSlots · PaintSlot · Kit.ItemButton</span></div></li>
+	</ol>
+</section>
+
 <div class="notes">
 	<h3>O que o HTML não mostra</h3>
 	<ul>

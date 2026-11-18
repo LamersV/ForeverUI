@@ -83,6 +83,7 @@ Blizzard\Training\Data\TrainerFactions.lua
 Blizzard\Training\Tab.lua
 Blizzard\SpellBook.lua
 Blizzard\Character.lua
+Blizzard\Inspect.lua
 Blizzard\Loot.lua
 Blizzard\Talents.lua
 Blizzard\Professions.lua
