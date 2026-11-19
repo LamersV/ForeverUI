@@ -82,10 +82,7 @@ local parts = setmetatable({}, {__mode = "k"}) -- a game bar / item / viewer -> 
 local Kit = F.SkinKit
 
 local IsFrame = Kit.IsFrame
-
-local function Readable(value)
-	return type(value) == "number" and not (F.IsSecret and F.IsSecret(value))
-end
+local ReadableNumber = F.ReadableNumber
 
 -- the fill's gradient in colour (r, g, b), muted, the alpha in the colour
 local function PaintFill(fill, r, g, b)
@@ -101,7 +98,7 @@ end
 local function SizeOf(text, fallback)
 	if not (IsFrame(text) and text.GetFont) then return fallback end
 	local _, size = text:GetFont()
-	if not Readable(size) or size <= 0 then return fallback end
+	if not ReadableNumber(size) or size <= 0 then return fallback end
 	return math.floor(size + 0.5)
 end
 
@@ -231,7 +228,7 @@ end
 local function BuffColour(bar)
 	if not bar.GetStatusBarColor then return BUFF_DEFAULT end
 	local r, g, b = bar:GetStatusBarColor()
-	if Readable(r) and Readable(g) and Readable(b) then return {r, g, b} end
+	if ReadableNumber(r) and ReadableNumber(g) and ReadableNumber(b) then return {r, g, b} end
 	return BUFF_DEFAULT
 end
 

@@ -153,27 +153,23 @@ end
 -- Read from the quest log when a tooltip needs it after the log changed.
 local itemQuests, itemsDirty = {}, true
 
-local function Readable(value)
-	return type(value) == "string" and not issecretvalue(value) and value ~= ""
-end
-
 local function BuildItemQuests()
 	itemsDirty = false
 	wipe(itemQuests)
 	if not C_QuestLog.GetQuestObjectives then return end
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
-		if info and not info.isHeader and info.questID and Readable(info.title) then
+		if info and not info.isHeader and info.questID and F.ReadableText(info.title) then
 			local ok, objectives = pcall(C_QuestLog.GetQuestObjectives, info.questID)
 			for _, objective in ipairs(ok and type(objectives) == "table" and objectives or {}) do
 				local text = objective.text
-				if objective.type == "item" and Readable(text) then
+				if objective.type == "item" and F.ReadableText(text) then
 					-- "Linen Cloth: 3/8" (some clients write "3/8 Linen Cloth")
 					local name, have, need = text:match("^%s*(.-)%s*:%s*(%d+)%s*/%s*(%d+)")
 					if not name then
 						have, need, name = text:match("^%s*(%d+)%s*/%s*(%d+)%s+(.-)%s*$")
 					end
-					if Readable(name) then
+					if F.ReadableText(name) then
 						local key = name:lower()
 						itemQuests[key] = itemQuests[key] or {}
 						-- the counts the game gives, else those of the text
@@ -195,7 +191,7 @@ local function AddItemQuests(tooltip, data)
 	local id = data and data.id
 	if not id or issecretvalue(id) then return end
 	local name = GetItemInfo(id)
-	if not Readable(name) then return end
+	if not F.ReadableText(name) then return end
 	if itemsDirty then BuildItemQuests() end
 	local list = itemQuests[name:lower()]
 	if not list then return end

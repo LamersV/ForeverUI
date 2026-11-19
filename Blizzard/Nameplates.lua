@@ -133,12 +133,10 @@ end
 
 --[[ Pieces ]]--
 
-local function Usable(value)
-	return F.SkinKit.IsFrame(value)
-end
+local IsFrame = F.IsFrame
 
 local function Fade(region, vertex)
-	if Usable(region) and region.SetAlpha then F.SkinKit.Fade(region, vertex) end
+	if IsFrame(region) and region.SetAlpha then F.SkinKit.Fade(region, vertex) end
 end
 
 -- a plain boolean, or false for a value the game keeps secret
@@ -172,7 +170,7 @@ end
 -- text in the game's nameplate font (slug, outlined) at size (the text's own when none is
 -- given), with a full shadow; a plain SetFont would drop the slug rendering (see the header)
 local function Font(text, size)
-	if not (Usable(text) and text.SetFontObject) then return end
+	if not (IsFrame(text) and text.SetFontObject) then return end
 	if type(size) ~= "number" or size <= 0 then
 		local _, own = text:GetFont()
 		size = Readable(own)
@@ -272,7 +270,7 @@ local function StyleCast(bar)
 end
 
 local function DressCast(bar)
-	if parts[bar] or not (Usable(bar) and type(bar.UpdateBarFillTexture) == "function") then return end
+	if parts[bar] or not (IsFrame(bar) and type(bar.UpdateBarFillTexture) == "function") then return end
 	local spark = F.CastBarLook.Spark(bar)
 	if not spark then return end
 	parts[bar] = {rim = Box(bar, bar, OUT_X, OUT_Y), spark = spark, round = F.SkinKit.RoundFill(bar, "ARTWORK", 1)}
@@ -330,7 +328,7 @@ local function PaintAura(item, aura)
 end
 
 local function DressAura(item, aurasFrame)
-	if auras[item] or not (Usable(item) and Usable(item.Icon)) then return end
+	if auras[item] or not (IsFrame(item) and IsFrame(item.Icon)) then return end
 	local look = F.AuraLook
 	local _, rim = look.Box(item, item.Icon)
 	auras[item] = rim
@@ -341,7 +339,7 @@ local function DressAura(item, aurasFrame)
 		end
 	end
 	local countFrame = item.CountFrame
-	if Usable(countFrame) then Font(countFrame.Count) end
+	if IsFrame(countFrame) then Font(countFrame.Count) end
 	auraOwners[item] = aurasFrame -- (the pool's items stay with their plate's auras frame)
 	if type(item.SetAura) == "function" then hooksecurefunc(item, "SetAura", Safe(PaintAura)) end
 end
@@ -425,7 +423,7 @@ end
 -- after CompactUnitFrame_UpdateName(frame): an NPC's name in a light tint of its colour
 local function RecolorName(frame)
 	local refs = parts[frame]
-	if not refs or not Usable(frame.name) then return end
+	if not refs or not IsFrame(frame.name) then return end
 	local unit = FrameUnit(frame)
 	if not unit then return end
 	local options = frame.optionTable
@@ -450,7 +448,7 @@ local function MirrorLevel(frame)
 	local refs = parts[frame]
 	if not (refs and refs.levelText) then return end
 	local source = frame.PlayerLevelDiffFrame.playerLevelDiffText
-	if not Usable(source) then return end
+	if not IsFrame(source) then return end
 	refs.levelText:SetText(source:GetText()) -- a colour code and the level; may be secret
 	refs.levelText:SetShown(source:IsShown())
 end
@@ -460,7 +458,7 @@ local function MirrorValue(healthBar)
 	local refs = parts[healthBar]
 	if not refs then return end
 	local source = healthBar.RightText
-	if not (refs.split and Usable(source)) then
+	if not (refs.split and IsFrame(source)) then
 		refs.value:Hide()
 		return
 	end
@@ -479,7 +477,7 @@ local function LiftName(frame)
 	local name, container = frame.name, frame.HealthBarsContainer
 	local options, constants = _G.NamePlateSetupOptions, _G.NamePlateConstants
 	local styles = type(constants) == "table" and constants.NAME_ANCHOR_STYLES
-	if not (Usable(name) and Usable(container) and type(options) == "table" and type(styles) == "table") then return end
+	if not (IsFrame(name) and IsFrame(container) and type(options) == "table" and type(styles) == "table") then return end
 	if type(frame.IsShowOnlyName) == "function" then
 		local ok, only = pcall(frame.IsShowOnlyName, frame)
 		if not ok or (canaccessvalue and not canaccessvalue(only)) or only then return end
@@ -513,16 +511,16 @@ local function Paint(frame)
 	Font(healthBar.LeftText, size)
 	Font(healthBar.RightText, size)
 	Font(refs.value, size)
-	if Usable(healthBar.LeftText) then healthBar.LeftText:SetTextColor(T.RGBA("gold")) end
+	if IsFrame(healthBar.LeftText) then healthBar.LeftText:SetTextColor(T.RGBA("gold")) end
 	refs.value:SetTextColor(T.RGBA("text"))
 	refs.split = SplitHealthText()
-	if Usable(healthBar.RightText) then healthBar.RightText:SetAlpha(refs.split and 0 or 1) end
+	if IsFrame(healthBar.RightText) then healthBar.RightText:SetAlpha(refs.split and 0 or 1) end
 	MirrorValue(healthBar)
 
 	-- the level as large as the health texts (the game's level font is smaller)
 	local levelSize = size or Option("levelFontHeight")
 	local level = frame.PlayerLevelDiffFrame
-	if Usable(level) and refs.levelText then
+	if IsFrame(level) and refs.levelText then
 		Fade(level.playerLevelDiffIcon)
 		Fade(level.selectedBorder)
 		Fade(level.playerLevelDiffText)
@@ -533,16 +531,16 @@ local function Paint(frame)
 		refs.levelRim:SetWidth(width)
 		MirrorLevel(frame)
 	end
-	if Usable(frame.LevelFrame) then Font(frame.LevelFrame.LevelText, levelSize) end
+	if IsFrame(frame.LevelFrame) then Font(frame.LevelFrame.LevelText, levelSize) end
 
 	if refs.castBar then StyleCast(refs.castBar) end
 end
 
 local function Dress(frame)
-	if parts[frame] or not Usable(frame) then return end
+	if parts[frame] or not IsFrame(frame) then return end
 	local container = frame.HealthBarsContainer
-	local healthBar = Usable(container) and container.healthBar
-	if not (Usable(healthBar) and type(frame.UpdateAnchors) == "function") then return end
+	local healthBar = IsFrame(container) and container.healthBar
+	if not (IsFrame(healthBar) and type(frame.UpdateAnchors) == "function") then return end
 
 	local refs = {healthBar = healthBar, rim = Box(healthBar, healthBar, OUT_X, OUT_Y)}
 	refs.round = F.SkinKit.RoundFill(healthBar, "ARTWORK", 1)
@@ -555,7 +553,7 @@ local function Dress(frame)
 	value:Hide()
 	refs.value = value
 	local level = frame.PlayerLevelDiffFrame
-	if Usable(level) then
+	if IsFrame(level) then
 		refs.levelBox, refs.levelRim = LevelBox(level, healthBar)
 		local levelText = level:CreateFontString(nil, "OVERLAY", nil, 7)
 		levelText:SetFontObject(T.font.Body) -- a font from the start; Paint gives the plate's
@@ -567,8 +565,8 @@ local function Dress(frame)
 	parts[healthBar] = refs
 
 	local castContainer = frame.CastBarsContainer
-	local castBar = Usable(castContainer) and castContainer.castBar
-	if Usable(castBar) then
+	local castBar = IsFrame(castContainer) and castContainer.castBar
+	if IsFrame(castBar) then
 		DressCast(castBar)
 		if parts[castBar] then refs.castBar = castBar end
 	end
@@ -584,7 +582,7 @@ local function Dress(frame)
 		hooksecurefunc(healthBar, "UpdateTextStringWithValues", Safe(MirrorValue))
 	end
 	local aurasFrame = frame.AurasFrame
-	if Usable(aurasFrame) and type(aurasFrame.RefreshList) == "function" then
+	if IsFrame(aurasFrame) and type(aurasFrame.RefreshList) == "function" then
 		hooksecurefunc(aurasFrame, "RefreshList", Safe(DressAuras))
 		DressAuras(aurasFrame)
 	end
@@ -592,9 +590,9 @@ end
 
 -- a plate (not forbidden: C_NamePlate gives those to the game's code only)
 local function DressPlate(plate)
-	if not Usable(plate) then return end
+	if not IsFrame(plate) then return end
 	local frame = plate.UnitFrame
-	if not Usable(frame) then return end
+	if not IsFrame(frame) then return end
 	if parts[frame] then
 		PaintState(frame)
 		Recolor(frame) -- (a recycled frame: maybe another unit under the same token)
@@ -614,7 +612,7 @@ end
 
 -- the rims; with recolor, the reaction colour read again too
 local function PaintPlate(plate, recolor)
-	if not (Usable(plate) and Usable(plate.UnitFrame)) then return end
+	if not (IsFrame(plate) and IsFrame(plate.UnitFrame)) then return end
 	PaintState(plate.UnitFrame)
 	if recolor then Recolor(plate.UnitFrame) end
 end
@@ -636,7 +634,7 @@ end
 
 local function Hook()
 	local driver = _G.NamePlateDriverFrame
-	if not (Usable(driver) and type(driver.OnNamePlateAdded) == "function") then return end
+	if not (IsFrame(driver) and type(driver.OnNamePlateAdded) == "function") then return end
 	hooksecurefunc(driver, "OnNamePlateAdded", Safe(OnAdded))
 	if type(_G.CompactUnitFrame_UpdateHealthColor) == "function" then
 		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", Safe(RecolorHealth))

@@ -92,9 +92,7 @@ local installed = false
 
 --[[ Pieces ]]--
 
-local function IsFrame(value)
-	return F.SkinKit.IsFrame(value)
-end
+local IsFrame = F.IsFrame
 
 -- Text in one of our fonts at the game's size (the game measured it in its own), with a thin
 -- outline and a soft shadow: it floats over the world, often with no background.

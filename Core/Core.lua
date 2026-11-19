@@ -48,6 +48,16 @@ function F.Readable(value, fallback)
 	return value
 end
 
+-- A number that can be read (not secret), else nil.
+function F.ReadableNumber(value)
+	if type(value) == "number" and not issecretvalue(value) then return value end
+end
+
+-- A text that can be read and is not empty, else nil.
+function F.ReadableText(value)
+	if type(value) == "string" and not issecretvalue(value) and value ~= "" then return value end
+end
+
 -- A usable widget: a frame, texture or font string that is not forbidden (the game's frames we
 -- dress may be missing, renamed or forbidden on this client). The one check every part uses.
 function F.IsFrame(value)

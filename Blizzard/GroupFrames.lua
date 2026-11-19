@@ -94,19 +94,17 @@ local MEMBER_NAMES = {"^CompactPartyFrameMember%d+$", "^CompactPartyFramePet%d+$
 
 --[[ Pieces ]]--
 
-local function Usable(value)
-	return Kit.IsFrame(value)
-end
+local IsFrame = F.IsFrame
 
 local function Fade(region)
-	if Usable(region) and region.SetAlpha then region:SetAlpha(0) end
+	if IsFrame(region) and region.SetAlpha then region:SetAlpha(0) end
 end
 
 local Readable = F.Readable -- (value when it can be read, else nil)
 
 -- a raid-style party or raid member (never a nameplate)
 local function IsMember(frame)
-	if not (Usable(frame) and Usable(frame.healthBar)) then return false end
+	if not (IsFrame(frame) and IsFrame(frame.healthBar)) then return false end
 	local unit = Readable(frame.unit)
 	if type(unit) == "string" and unit:sub(1, 9) == "nameplate" then return false end
 	local name = frame.GetName and Readable(frame:GetName())
@@ -119,7 +117,7 @@ end
 
 -- our font at the text's own size: no outline, a full shadow, whole pixels
 local function Sharp(text, fallback)
-	if not (Usable(text) and text.SetFont and BODY_FONT) then return end
+	if not (IsFrame(text) and text.SetFont and BODY_FONT) then return end
 	local _, size = text:GetFont()
 	size = Readable(size)
 	if type(size) ~= "number" or size <= 0 then size = fallback or NAME_SIZE end
@@ -128,7 +126,7 @@ end
 
 -- our rounded fill in a bar's colour as the game left it (setters only: safe in combat)
 local function PaintFill(bar, round)
-	if round and Usable(bar) then Kit.PaintRoundFill(round, bar:GetStatusBarColor()) end
+	if round and IsFrame(bar) then Kit.PaintRoundFill(round, bar:GetStatusBarColor()) end
 end
 
 
@@ -139,9 +137,9 @@ local function PaintRim(frame)
 	local refs = parts[frame]
 	if not refs then return end
 	local selection, aggro = frame.selectionHighlight, frame.aggroHighlight
-	if Usable(selection) and selection:IsShown() then
+	if IsFrame(selection) and selection:IsShown() then
 		refs.rim:SetVertexColor(T.RGBA("accent"))
-	elseif Usable(aggro) and aggro:IsShown() then
+	elseif IsFrame(aggro) and aggro:IsShown() then
 		local r, g, b = aggro:GetVertexColor()
 		r, g, b = Readable(r), Readable(g), Readable(b)
 		if type(r) == "number" and type(g) == "number" and type(b) == "number" then
@@ -160,7 +158,7 @@ local function Paint(frame)
 	if not refs then return end
 	PaintFill(frame.healthBar, refs.health)
 	local power = frame.powerBar
-	if Usable(power) then
+	if IsFrame(power) then
 		PaintFill(power, refs.power)
 		Fade(power.background)
 	end
@@ -168,7 +166,7 @@ local function Paint(frame)
 	Fade(frame.selectionHighlight)
 	Fade(frame.name) -- (ours mirrors it)
 	Sharp(frame.statusText)
-	if Usable(frame.statusText) then frame.statusText:SetTextColor(T.RGBA("textMuted")) end
+	if IsFrame(frame.statusText) then frame.statusText:SetTextColor(T.RGBA("textMuted")) end
 	PaintRim(frame)
 end
 
@@ -176,7 +174,7 @@ end
 -- changed; a secret one is passed on as it is (shown, never compared).
 local function MirrorName(frame, refs)
 	local game, ours = frame.name, refs.name
-	if not (ours and Usable(game)) then return end
+	if not (ours and IsFrame(game)) then return end
 	if Readable(game:IsShown()) == false then
 		ours:Hide()
 		return
@@ -276,7 +274,7 @@ local function UpdateClass(frame, refs)
 	local show = file ~= nil
 	if show and refs.roleLeft then
 		local game = frame.roleIcon
-		if Usable(game) and Readable(game:IsShown()) == true and not (refs.role and refs.role:IsShown()) then
+		if IsFrame(game) and Readable(game:IsShown()) == true and not (refs.role and refs.role:IsShown()) then
 			show = false
 		end
 	end
@@ -285,7 +283,7 @@ end
 
 -- a group's (or the container's) border art faded, once
 local function DressGroup(group)
-	if not Usable(group) or parts[group] then return end
+	if not IsFrame(group) or parts[group] then return end
 	parts[group] = true
 	Kit.FadeRegions(group.borderFrame)
 end
@@ -308,7 +306,7 @@ local function Dress(frame)
 	refs.health = Kit.RoundFill(healthBar, "BORDER", 1)
 	Kit.RoundFillOn(refs.health, healthBar:GetStatusBarTexture())
 	local power = frame.powerBar
-	if Usable(power) and power.GetStatusBarTexture then
+	if IsFrame(power) and power.GetStatusBarTexture then
 		refs.power = Kit.RoundFill(power, "BORDER", 1)
 		Kit.RoundFillOn(refs.power, power:GetStatusBarTexture())
 	end
@@ -317,7 +315,7 @@ local function Dress(frame)
 	refs.icon:Hide()
 	local name = frame:CreateFontString(nil, "OVERLAY")
 	name:SetDrawLayer("OVERLAY", 2)
-	local size = Usable(frame.name) and Readable((select(2, frame.name:GetFont())))
+	local size = IsFrame(frame.name) and Readable((select(2, frame.name:GetFont())))
 	if type(size) ~= "number" or size <= 0 then size = NAME_SIZE end
 	T.SharpText(name, BODY_FONT, size)
 	name:SetTextColor(T.RGBA("text"))
@@ -329,7 +327,7 @@ local function Dress(frame)
 	-- the role icon: ours while the game shows a tank / healer / damage atlas (synced after
 	-- CompactUnitFrame_UpdateRoleIcon: the game sets it through the metatable, no hook on it),
 	-- placed at the row's right end
-	if Usable(frame.roleIcon) then refs.role = Kit.SwapIcon(frame.roleIcon, true) end
+	if IsFrame(frame.roleIcon) then refs.role = Kit.SwapIcon(frame.roleIcon, true) end
 	parts[frame] = refs
 	UpdateClass(frame, refs)
 	MirrorName(frame, refs)
@@ -411,7 +409,7 @@ end
 
 local function DressManager()
 	local manager = _G.CompactRaidFrameManager
-	if not Usable(manager) or parts[manager] then return end
+	if not IsFrame(manager) or parts[manager] then return end
 	parts[manager] = true
 	Fade(manager.Background)
 	Kit.Sliced(manager, "fill", "BACKGROUND", -8, "window"):SetAllPoints(manager)
@@ -434,13 +432,13 @@ end
 -- the members already set up before our hook
 local function DressExisting()
 	local party = _G.CompactPartyFrame
-	if Usable(party) then
+	if IsFrame(party) then
 		EachArray(party.memberUnitFrames)
 		EachArray(party.petUnitFrames)
 	end
 	for i = 1, 8 do
 		local group = _G["CompactRaidGroup" .. i]
-		if Usable(group) then EachArray(group.memberUnitFrames) end
+		if IsFrame(group) then EachArray(group.memberUnitFrames) end
 	end
 	local i = 1
 	while _G["CompactRaidFrame" .. i] do

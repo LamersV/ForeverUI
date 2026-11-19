@@ -46,9 +46,9 @@ local Menus = {}
 
 local boxes = setmetatable({}, {__mode = "k"}) -- menu frame -> our box frame
 
+-- (a usable frame, not a texture: the menus' boxes are frames)
 local function IsFrame(value)
-	return type(value) == "table" and type(value.IsObjectType) == "function"
-		and not (value.IsForbidden and value:IsForbidden()) and value:IsObjectType("Frame")
+	return F.IsFrame(value) and value:IsObjectType("Frame")
 end
 
 -- The style's art to alpha 0: the textures it attached to the menu itself (the entries are

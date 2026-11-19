@@ -108,9 +108,7 @@ ns.defaults.glow = {
 local DEFAULT_COLORS = ns.defaults.glow.colors
 
 local db
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value)
-end
+local IsSecret = F.IsSecret
 
 -- Unit calls can error or answer with secret values in instances: both mean "unknown".
 local function Ask(func, ...)

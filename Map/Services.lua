@@ -29,7 +29,6 @@ local LABELS = {
 }
 
 local parsed = {} -- uiMapID -> {{kind, x, y, faction, npc, class}, ...}
-local issecret = ns.issecret
 
 
 --[[ Names in the game's language ]]--
@@ -65,17 +64,13 @@ local function TooltipLines(npc)
 	return name, title
 end
 
-local function Usable(text)
-	return type(text) == "string" and not issecret(text) and text ~= ""
-end
-
 -- Asks for one NPC; true when its name is known now.
 local function Ask(npc)
 	if ns.db.npcNames[npc] then return true end
 	local ok, name, title = pcall(TooltipLines, npc)
-	if not (ok and Usable(name)) then return false end
+	if not (ok and F.ReadableText(name)) then return false end
 	-- the second line is the title (<Innkeeper>), unless the NPC has none and it is the level line
-	if not Usable(title) or title:find(LEVEL or "Level", 1, true) then
+	if not F.ReadableText(title) or title:find(LEVEL or "Level", 1, true) then
 		title = ""
 	end
 	ns.db.npcNames[npc] = name .. "\n" .. title
