@@ -86,7 +86,7 @@ local tintOf = {} -- button -> the wash texture
 local function Tint(button)
 	local tint = tintOf[button]
 	if tint then return tint end
-	tint = F.SkinKit.Sliced(button, "fill", "OVERLAY", -8) -- (the Kit's rounded fill)
+	tint = Skin.Sliced(button, "fill", "OVERLAY", -8)
 	tint:SetPoint("TOPLEFT", 1, -1)
 	tint:SetPoint("BOTTOMRIGHT", -1, 1)
 	tint:SetBlendMode("ADD")

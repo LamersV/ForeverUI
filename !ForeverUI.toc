@@ -28,6 +28,8 @@ Core\Taint.lua
 Theme\Tokens.lua
 Theme\Fonts.lua
 Theme\Skin.lua
+Theme\Medallion.lua
+Theme\Bars.lua
 Widgets\Base.lua
 Widgets\Button.lua
 Widgets\Check.lua

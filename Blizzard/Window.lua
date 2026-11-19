@@ -5,15 +5,17 @@
 	DefaultPanelTemplate and their kin) in our look, so SpellBook.lua, Character.lua and Loot.lua
 	draw the same body, title, title buttons, boxes, scroll bars and check boxes:
 
+		Re-exported from the theme (the same functions; see those files):
+		Kit.IsFrame (F.IsFrame); Kit.Slice, Kit.Sliced, Kit.Around, Kit.Glyph, Kit.IconBox,
+		Kit.RowHover, Kit.OUTSET (Theme/Skin.lua); Kit.MedallionArt, Kit.MedallionIcon,
+		Kit.MedallionMask, Kit.MedallionPicture, Kit.MedallionHolder, Kit.MEDAL_X / MEDAL_Y /
+		MEDALLION / MEDAL_ICON (Theme/Medallion.lua); Kit.GradientFill, Kit.RoundFill,
+		Kit.RoundFillOn / Off, Kit.PaintRoundFill, Kit.FillSpark, Kit.BAR_* / SPARK_* (Theme/Bars.lua)
+
 		Kit.parts                       weak table: a game frame -> what we drew on it (never a field on it)
 		Kit.Safe(fn)                    fn for a hook on a hot path: its errors reported, never thrown into the game's call
-		Kit.IsFrame(v)                  a usable (not forbidden) frame or region
 		Kit.Fade(region, vertex)        alpha 0 (vertex: also its vertex alpha, for one whose alpha the game sets)
 		Kit.FadeRegions(frame)          every texture region of frame (not of its children) to alpha 0
-		Kit.Sliced(frame, file, layer, sublevel, color)   a theme texture, nine-sliced
-		Kit.Slice(texture)              the theme's nine-slice margins on a texture
-		Kit.Around(texture, region, outset)               texture over region, outset past its edges
-		Kit.Glyph(frame, file, size, layer, sublevel, color)  a theme icon
 		Kit.PointChevron(icon, direction)                 the chevron turned "up", "left", "right" or back down
 		Kit.Hold(region)                alpha 0, held there by a hook on its SetAlpha
 		Kit.FadePool(pool)              the regions of a pool's frames (dividers) at alpha 0
@@ -22,14 +24,12 @@
 		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
+		Kit.CollapseButton(button)      a list header's collapse button as our +/- glyph (Skin.HoverGlyph)
+		Kit.Window(window, titleH, opts)  the usual dress of a game window: body, faded portrait frame,
+		                                title and close box (opts.portrait / opts.title false: left out)
 		Kit.Medallion(frame, lift)      a portrait frame's portrait as our medallion (a gold-rimmed rounded
 		                                square) in its corner; Kit.PaintMedallion(frame, name): our painted
 		                                icon in it, or the portrait
-		Kit.MedallionArt(under, over, anchor, x, y)   the medallion's plate, rim and (hidden) icon, for a
-		                                window that dresses its own (at Kit.MEDAL_X / MEDAL_Y, MEDALLION px);
-		                                Kit.MedallionMask(owner, picture, plate) our rounded-square mask on a
-		                                picture in it; Kit.MedallionPicture(owner, picture, plate, gameMask)
-		                                a game picture placed and masked in it
 		Kit.SideTabs(window, prefix, icons)   the window's bottom tabs (prefix .. 1..n, or a list) as a
 		                                column of side bookmarks with our icons; returns paint(selectedID)
 		Kit.FadeInset(inset)            an InsetFrameTemplate's art out of sight
@@ -40,15 +40,8 @@
 		Kit.ModelControls(control)      a model's zoom / rotate / reset buttons in our boxes and glyphs
 		Kit.QuestBadge(button, size)    a quest button (POIButtonTemplate) as our map's quest pin
 		Kit.Coins(amount)               copper as gold / silver / copper with the coin icons
-		Kit.IconBox(owner, region)      our box around an icon: fill, rim (returned), gold rim on hover
-		Kit.RowHover(owner, fill)       a row's hover: a soft gold wash and a gold rim over our row box
 		Kit.CoverRect(button, area, out)   a button's click area grown over a whole row (hit rect insets)
 		Kit.LargeSideTab(tab, iconName, paint)   a large side tab (its art faded) as that bookmark
-		Kit.MedallionIcon(icon, name, portrait)  our painted icon on a medallion, or the game's portrait
-		Kit.GradientFill(fill, r, g, b, lift, dim)  a bar fill's soft vertical gradient
-		Kit.RoundFill(owner, layer, sublevel)     our rounded fill (every bar's look); Kit.RoundFillOn(refs,
-		                                gameFill) over the game's (held at alpha 0), Kit.RoundFillOff(refs),
-		                                Kit.PaintRoundFill(refs, r, g, b); Kit.FillSpark(owner, gameFill)
 		Kit.SideTabBox(tab, edge, withIcon)   a side tab as a square bookmark on the window's right
 		                                edge (the tab made as high: the column closes up)
 		Kit.TabBox(tab, size, point, x, y, withIcon)   a tab's box, a square of size (default
@@ -82,30 +75,29 @@ local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 
+local Medal = T.Medallion
+
 local Kit = {}
 F.SkinKit = Kit
 
-Kit.OUTSET = 2 -- our box past an icon (Blizzard/ActionBars.lua)
-Kit.CROP = 0.08
+-- The theme's primitives (Theme/Skin.lua, Theme/Medallion.lua, Theme/Bars.lua), here too so a
+-- skin reads everything it draws with from the Kit. One implementation: these are the same
+-- functions, not copies.
+Kit.IsFrame = F.IsFrame
+Kit.Slice, Kit.Sliced, Kit.Around, Kit.Glyph = Skin.Slice, Skin.Sliced, Skin.Around, Skin.Glyph
+Kit.IconBox, Kit.RowHover = Skin.IconBox, Skin.RowHover
+Kit.OUTSET = Skin.OUTSET -- our box past an icon (Blizzard/ActionBars.lua)
+Kit.MEDAL_X, Kit.MEDAL_Y, Kit.MEDALLION, Kit.MEDAL_ICON = Medal.X, Medal.Y, Medal.SIZE, Medal.ICON
+Kit.MedallionArt, Kit.MedallionIcon = Medal.Art, Medal.Icon
+Kit.MedallionMask, Kit.MedallionPicture = Medal.Mask, Medal.Picture
+Kit.MedallionHolder = Medal.Holder
+
+Kit.CROP = Skin.CROP
 Kit.TITLE_RIGHT = 5 -- the close box from the close button's right edge (Camelot: 28 x 28 at TOPRIGHT 0, +3)
 local TITLE_BUTTON, TITLE_ICON = 22, 14 -- Widgets/Window.lua's close button
 local CHECK_SIZE = T.size.check
 local THUMB_WIDTH = 4
 local CHEVRON = 10 -- a dropdown's chevron
--- the portrait as a medallion: a rounded square of MEDALLION px in the window's top left corner
--- (MEDAL_X / MEDAL_Y: its edges on the window's, so the two rims are one), drawn like a window:
--- the window's sliced fill and rim (same width and colour; Media/Window/medal_fill, medal_rim,
--- tools/make_medallion.py) with the top right and bottom left corners square, where it meets
--- the window's border and runs on into it (the top left follows the window's own). The game's
--- portrait gets our mask (Media/Window/medal_mask.tga, tools/make_medallion.py: 2 px in, its
--- corners inside the rim's). Our painted icon MEDAL_ICON px in the middle. The game's
--- portrait PORTRAIT px at PORTRAIT_X / PORTRAIT_Y from the medallion's top left: 1 px past
--- the mask's sides and its top on the mask's, 2 px past its bottom (the game's own mask also
--- left more of the picture's bottom out). Even sizes and whole offsets: on the pixel grid.
-local MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON = 0, 0, 50, 40
-local PORTRAIT, PORTRAIT_X, PORTRAIT_Y = 48, 1, -2
-local MEDAL_MEDIA = F.media .. "Media\\Window\\"
-Kit.MEDAL_X, Kit.MEDAL_Y, Kit.MEDALLION, Kit.MEDAL_ICON = MEDAL_X, MEDAL_Y, MEDALLION, MEDAL_ICON
 -- the side tabs' column: the first SIDE_TAB_TOP under the window's top right corner, each
 -- SIDE_TAB_GAP under the one above
 local SIDE_TAB_TOP, SIDE_TAB_GAP = -36, 2
@@ -131,11 +123,8 @@ function Kit.Safe(fn)
 	return wrapped
 end
 
-function Kit.IsFrame(value)
-	return type(value) == "table" and type(value.GetObjectType) == "function"
-		and not (value.IsForbidden and value:IsForbidden())
-end
 local IsFrame = Kit.IsFrame
+local Sliced, Glyph = Kit.Sliced, Kit.Glyph
 
 function Kit.Fade(region, vertex)
 	if not (IsFrame(region) and region.SetAlpha) then return end
@@ -149,46 +138,6 @@ function Kit.FadeRegions(frame)
 		if region:IsObjectType("Texture") then region:SetAlpha(0) end
 	end
 end
-
--- the theme's nine-slice margins on a texture (its corners kept, the rest stretched; margin: the
--- art's own, the box's by default); false on a client without nine-slice
-function Kit.Slice(texture, margin)
-	if not texture.SetTextureSliceMargins then return false end
-	margin = margin or T.slice.box
-	texture:SetTextureSliceMargins(margin, margin, margin, margin)
-	if Enum.UITextureSliceMode then
-		texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
-	end
-	return true
-end
-
-function Kit.Sliced(frame, file, layer, sublevel, color)
-	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	if not Kit.Slice(texture) and file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
-	if color then texture:SetVertexColor(T.RGBA(color)) end
-	return texture
-end
-local Sliced = Kit.Sliced
-
-function Kit.Around(texture, region, outset)
-	outset = outset or Kit.OUTSET
-	texture:SetPoint("TOPLEFT", region, "TOPLEFT", -outset, outset)
-	texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", outset, -outset)
-	return texture
-end
-local Around = Kit.Around
-
-function Kit.Glyph(frame, file, size, layer, sublevel, color)
-	local icon = frame:CreateTexture(nil, layer or "OVERLAY", nil, sublevel)
-	icon:SetTexture(T.Texture(file))
-	icon:SetSize(size, size)
-	if color then icon:SetVertexColor(T.RGBA(color)) end
-	return icon
-end
-local Glyph = Kit.Glyph
 
 -- the chevron art points down: turned to point up, left or right, or back down (texture
 -- corners UL, LL, UR, LR)
@@ -311,56 +260,20 @@ function Kit.TitleButton(button, right, glyph)
 	parts[button] = hover
 end
 
--- Our medallion's art, a rounded square of MEDALLION px whose top left corner is x, y from
--- anchor's (default MEDAL_X / MEDAL_Y: the window's corner): our sliced fill on under
--- (BACKGROUND), the window's rim on over (OVERLAY, the window's rim colour) and our painted icon on over,
--- under the rim (ARTWORK, hidden: Kit.MedallionIcon shows it). Returns plate, rim, icon. For a
--- window that dresses its own medallion (the group finder's eye, the legacy window's shield).
-function Kit.MedallionArt(under, over, anchor, x, y)
-	local plate = under:CreateTexture(nil, "BACKGROUND")
-	plate:SetTexture(MEDAL_MEDIA .. "medal_fill")
-	Kit.Slice(plate)
-	plate:SetVertexColor(T.RGBA("control"))
-	plate:SetSize(MEDALLION, MEDALLION)
-	plate:SetPoint("TOPLEFT", anchor, "TOPLEFT", x or MEDAL_X, y or MEDAL_Y)
-	local rim = over:CreateTexture(nil, "OVERLAY")
-	rim:SetTexture(MEDAL_MEDIA .. "medal_rim")
-	Kit.Slice(rim)
-	rim:SetVertexColor(T.RGBA("rim"))
-	rim:SetAllPoints(plate)
-	local inset = (MEDALLION - MEDAL_ICON) / 2
-	local icon = over:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(MEDAL_ICON, MEDAL_ICON)
-	icon:SetPoint("TOPLEFT", plate, "TOPLEFT", inset, -inset)
-	icon:SetTexCoord(0, 1, 0, 1)
-	icon:Hide()
-	return plate, rim, icon
-end
-
--- Our rounded-square mask (made on owner, over plate) on a picture shown in the medallion; nil
--- on a client without masks.
-function Kit.MedallionMask(owner, picture, plate)
-	if type(owner.CreateMaskTexture) ~= "function" or type(picture.AddMaskTexture) ~= "function" then return end
-	local mask = owner:CreateMaskTexture()
-	mask:SetTexture(MEDAL_MEDIA .. "medal_mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	mask:SetAllPoints(plate)
-	picture:AddMaskTexture(mask)
-	return mask
-end
-
--- A game's picture (a texture of owner: a portrait, an avatar, a tabard's background) in the
--- medallion: PORTRAIT px at PORTRAIT_X / PORTRAIT_Y from plate's top left, the game's own mask
--- (gameMask, when given: its round CircleMask) taken off and our rounded square put on. For
--- pictures the game never anchors again (it only sets their texture).
-function Kit.MedallionPicture(owner, picture, plate, gameMask)
-	if not (IsFrame(picture) and picture:IsObjectType("Texture")) then return end
-	picture:ClearAllPoints()
-	picture:SetSize(PORTRAIT, PORTRAIT)
-	picture:SetPoint("TOPLEFT", plate, "TOPLEFT", PORTRAIT_X, PORTRAIT_Y)
-	if IsFrame(gameMask) and type(picture.RemoveMaskTexture) == "function" then
-		picture:RemoveMaskTexture(gameMask)
-	end
-	return Kit.MedallionMask(owner, picture, plate)
+-- The usual dress of a game window (PortraitFrameTemplate and its kin), the same on every one: our
+-- body with the line under the title (titleH down), the portrait frame's art faded, the title in
+-- our font and our close box. Returns the body.
+--	opts.portrait   false: the portrait frame's art left to the caller (a window that keeps its
+--	                portrait container)
+--	opts.title      false: the title left to the caller; a table: Kit.Title's opts
+--	opts.close      the close button (default window.CloseButton)
+function Kit.Window(window, titleH, opts)
+	opts = opts or {}
+	local body = Kit.Body(window, titleH)
+	if opts.portrait ~= false then Kit.FadePortraitFrame(window) end
+	if opts.title ~= false then Kit.Title(window, type(opts.title) == "table" and opts.title or nil) end
+	Kit.TitleButton(opts.close or window.CloseButton, Kit.TITLE_RIGHT, "close")
+	return body
 end
 
 -- The portrait (PortraitContainer.portrait: a texture of a frame at level 400) made smaller in
@@ -398,28 +311,7 @@ function Kit.PaintMedallion(frame, name)
 end
 
 
---[[ Boxes ]]--
-
--- Our box around an icon (as the action buttons): the fill under it, the rim (returned) and a
--- gold rim on hover (HIGHLIGHT: shown by the game under the mouse); outset past the icon
--- (default Kit.OUTSET).
-function Kit.IconBox(owner, region, outset)
-	Around(Sliced(owner, "fill", "BACKGROUND", -8, "control"), region, outset)
-	local rim = Around(Sliced(owner, "rim", "BORDER", -8, "rimSoft"), region, outset)
-	Around(Sliced(owner, "rim", "HIGHLIGHT", 0, "rimStrong"), region, outset)
-	return rim
-end
-
--- A row's hover (one look for every row of ours): a soft gold wash and a gold rim over fill (our
--- row box), on owner's HIGHLIGHT layer (owner: the button that takes the mouse; the game shows
--- that layer while the mouse is over its click area, Kit.CoverRect's included).
-function Kit.RowHover(owner, fill)
-	local wash = Sliced(owner, "fill", "HIGHLIGHT", 0, "goldSoft")
-	wash:SetAllPoints(fill)
-	local rim = Sliced(owner, "rim", "HIGHLIGHT", 1, "rimStrong")
-	rim:SetAllPoints(fill)
-	return wash, rim
-end
+--[[ Boxes (Skin.IconBox, Skin.RowHover: re-exported above) ]]--
 
 -- A button that is only part of its row (an item's icon beside its name and price) made to take
 -- the mouse over the whole row: its click area (SetHitRectInsets: negative insets grow it) over
@@ -526,153 +418,92 @@ function Kit.SideTabBox(tab, edge, withIcon)
 	return box
 end
 
--- A bar fill's soft vertical gradient: (r, g, b) darkened by dim at the bottom, lifted toward
--- white by lift at the top (flat on a client without gradients). The status, timer and
--- profession bars' fills.
-local function Lift(c, lift)
-	return math.min(c + (1 - c) * lift, 1)
-end
-function Kit.GradientFill(fill, r, g, b, lift, dim)
-	local low = 1 - dim
-	if fill.SetGradient and CreateColor then
-		fill:SetGradient("VERTICAL", CreateColor(r * low, g * low, b * low, 1),
-			CreateColor(Lift(r, lift), Lift(g, lift), Lift(b, lift), 1))
-	else
-		fill:SetVertexColor(r, g, b, 1)
-	end
+-- Rounded bars: Theme/Bars.lua (the one look of every bar), for the skins.
+do
+	local Bars = T.Bars
+	Kit.BAR_LIFT, Kit.BAR_DIM, Kit.BAR_GLOSS = Bars.BAR_LIFT, Bars.BAR_DIM, Bars.BAR_GLOSS
+	Kit.SPARK_WIDTH, Kit.SPARK_ALPHA = Bars.SPARK_WIDTH, Bars.SPARK_ALPHA
+	Kit.GradientFill, Kit.RoundFill, Kit.RoundFillOn = Bars.GradientFill, Bars.RoundFill, Bars.RoundFillOn
+	Kit.RoundFillOff, Kit.PaintRoundFill, Kit.FillSpark = Bars.RoundFillOff, Bars.PaintRoundFill, Bars.FillSpark
 end
 
---[[ Rounded bars: the one look of every bar (a dark track, a rounded fill with a soft gradient
-	and a faint highlight line along its top) ]]--
 
-Kit.BAR_LIFT, Kit.BAR_DIM, Kit.BAR_GLOSS = 0.12, 0.3, 0.1 -- the fill's gradient and highlight line
-Kit.SPARK_WIDTH, Kit.SPARK_ALPHA = 1, 0.85 -- a spark on the fill's end: thin, in the accent
-
-local fillRefs = setmetatable({}, {__mode = "k"}) -- a game fill region -> our fill over it
-local holdFill = setmetatable({}, {__mode = "k"}) -- ... -> true while ours stands in for it
-local followed = setmetatable({}, {__mode = "k"}) -- ... -> its SetAlpha and Show / Hide followed
-
-local function HoldFill(region, alpha)
-	if holdFill[region] and alpha ~= 0 then region:SetAlpha(0) end
+-- Whether a game tab is the selected one, whatever its template says it with: a tab system's
+-- (TabSystemButtonTemplate: IsSelected), a side tab's (its SelectedTexture shown) or a check
+-- button's (GetChecked).
+function Kit.TabSelected(tab)
+	local checked = type(tab.GetChecked) == "function" and tab:GetChecked() and true or false
+	local selected = tab.SelectedTexture
+	if IsFrame(selected) then return selected:IsShown() or checked end -- (a side tab)
+	if type(tab.IsSelected) == "function" then return tab:IsSelected() and true or false end
+	return checked
 end
 
--- ours shown with the game's region (the game hides its fill at 0: a texture at width 0 would
--- show at its full size)
-local function SyncFillShown(region)
-	local refs = fillRefs[region]
-	if not (refs and refs.region == region) then return end
-	local shown = refs.ours and region:IsShown() and true or false
-	refs.fill:SetShown(shown)
-	refs.gloss:SetShown(shown)
+-- The usual paint of a large side tab's bookmark (Kit.LargeSideTab): the game's icon copied in
+-- (unless ours was set), cyan when selected. A skin's own paint calls it, then adds its part.
+function Kit.PaintSideTab(tab)
+	local box = parts[tab]
+	if type(box) ~= "table" or not box.side then return end
+	Kit.CopyIcon(box.icon, tab.Icon)
+	Kit.PaintTabBox(box, Kit.TabSelected(tab))
 end
 
--- ours (true) or the game's (false) fill on show
-local function Stand(refs, ours)
-	refs.ours = ours
-	local region = refs.region
-	if not region then
-		refs.fill:Hide()
-		refs.gloss:Hide()
-		return
-	end
-	holdFill[region] = ours or nil
-	region:SetAlpha(ours and 0 or 1)
-	SyncFillShown(region)
+local function PaintStripTab(tab)
+	Kit.PaintTabBox(parts[tab], Kit.TabSelected(tab))
 end
 
--- Our rounded fill and its highlight line on owner (layer, sublevel: under the bar's texts and
--- rim); placed over a game fill region with Kit.RoundFillOn, painted with Kit.PaintRoundFill.
-function Kit.RoundFill(owner, layer, sublevel)
-	layer, sublevel = layer or "ARTWORK", sublevel or 1
-	local fill = Sliced(owner, "fill", layer, sublevel)
-	fill:Hide()
-	local gloss = owner:CreateTexture(nil, layer, nil, sublevel + 1)
-	gloss:SetColorTexture(1, 1, 1, Kit.BAR_GLOSS)
-	gloss:SetHeight(1)
-	gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 3, -1)
-	gloss:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -3, -1)
-	gloss:Hide()
-	return {fill = fill, gloss = gloss}
+-- A tab of a tab system (TabSystemButtonTemplate: Left / Middle / Right art, SetTabSelected) as
+-- one box of a row: as wide as the tab less inset on each side, height high, y from the tab's
+-- centre (the tab's text sits off it). Its art faded (extra: more of its regions to fade); cyan
+-- after each SetTabSelected while selected. parts[tab] = the box.
+function Kit.StripTab(tab, inset, y, height, extra)
+	if not IsFrame(tab) or parts[tab] then return end
+	Kit.FadeRegions(tab) -- the tab art, active art and highlight (shown / hidden by SetTabSelected)
+	if extra then Kit.Fade(extra) end
+	local box = Kit.TabBox(tab)
+	box.fill:ClearAllPoints()
+	box.fill:SetPoint("LEFT", tab, "LEFT", inset, y)
+	box.fill:SetPoint("RIGHT", tab, "RIGHT", -inset, y)
+	box.fill:SetHeight(height)
+	parts[tab] = box
+	if type(tab.SetTabSelected) == "function" then hooksecurefunc(tab, "SetTabSelected", PaintStripTab) end
+	PaintStripTab(tab)
+	return box
 end
 
--- Ours over region: the game's fill now (a StatusBar's fill texture, a progress bar's Fill),
--- held at alpha 0 under it. Ours takes its rect by anchors, so the bar's value is never read
--- (it may be secret); a reversed fill comes along. Again after the game may have made a new one.
-function Kit.RoundFillOn(refs, region)
-	local old = refs.region
-	if old and old ~= region then
-		holdFill[old] = nil
-		old:SetAlpha(1)
-	end
-	if not IsFrame(region) then
-		refs.region = nil
-		Stand(refs, false)
-		return
-	end
-	refs.region = region
-	fillRefs[region] = refs
-	if not followed[region] then
-		followed[region] = true
-		hooksecurefunc(region, "SetAlpha", HoldFill)
-		for _, method in ipairs({"Show", "Hide", "SetShown"}) do
-			if type(region[method]) == "function" then hooksecurefunc(region, method, SyncFillShown) end
-		end
-	end
-	refs.fill:ClearAllPoints()
-	refs.fill:SetAllPoints(region)
-	Stand(refs, not refs.secret) -- (a secret colour last: the game's stays)
+--[[ Collapse buttons ]]--
+
+-- our +/- glyph in the button's state (button.collapsed); the game's icon and highlight (set
+-- again with each state: their alpha holds) faded again to be sure
+local function PaintCollapse(button)
+	local glyphs = parts[button]
+	if type(glyphs) ~= "table" or not glyphs.collapse then return end
+	Kit.Fade(button.Icon)
+	Kit.Fade(type(button.GetHighlightTexture) == "function" and button:GetHighlightTexture() or nil)
+	local file = T.Texture(button.collapsed and "plus" or "minus")
+	glyphs[1]:SetTexture(file)
+	glyphs[2]:SetTexture(file)
 end
 
--- the game's fill back and ours hidden (a state the game draws itself: the empowered cast)
-function Kit.RoundFillOff(refs)
-	Stand(refs, false)
+-- A list header's collapse button (an Icon, a collapsed flag, UpdateCollapsedState: the
+-- professions', legacy challenges' and social lists') as our +/- glyph in the title colour,
+-- brighter under the mouse, on the game's icon; followed at each UpdateCollapsedState. Once.
+function Kit.CollapseButton(button)
+	if not (IsFrame(button) and IsFrame(button.Icon) and type(button.UpdateCollapsedState) == "function")
+		or parts[button] then return end
+	local glyph, bright = Skin.HoverGlyph(button, "minus", 10, "title", "text", button.Icon)
+	parts[button] = {collapse = true, glyph, bright}
+	hooksecurefunc(button, "UpdateCollapsedState", PaintCollapse)
+	PaintCollapse(button)
 end
 
--- Our fill in (r, g, b) with the soft gradient, painted again only when the colour changes. A
--- secret colour is never handled: the game's fill shows (flat, in its colour) until a readable one.
-function Kit.PaintRoundFill(refs, r, g, b)
-	if F.IsSecret(r) or F.IsSecret(g) or F.IsSecret(b) or type(r) ~= "number" then
-		refs.r, refs.secret = nil, true
-		if refs.region then Stand(refs, false) end
-		return
-	end
-	refs.secret = false
-	if refs.region and not refs.ours then Stand(refs, true) end
-	if refs.r == r and refs.g == g and refs.b == b then return end
-	refs.r, refs.g, refs.b = r, g, b
-	Kit.GradientFill(refs.fill, r, g, b, Kit.BAR_LIFT, Kit.BAR_DIM)
-end
-
--- A thin spark of ours on the right end of a game fill region (shown by the caller).
-function Kit.FillSpark(owner, region, sublevel)
-	local spark = owner:CreateTexture(nil, "OVERLAY", nil, sublevel or 6)
-	spark:SetColorTexture(T.RGBA("accent", Kit.SPARK_ALPHA))
-	spark:SetWidth(Kit.SPARK_WIDTH)
-	spark:SetPoint("TOP", region, "TOPRIGHT", 0, 0)
-	spark:SetPoint("BOTTOM", region, "BOTTOMRIGHT", 0, 0)
-	spark:Hide()
-	return spark
-end
-
--- A medallion's icon: our painted icon shown, the game's portrait (when given) held at alpha 0
--- under it; without a name ours hidden and the portrait back. name: a tab icon of Media/Tabs,
--- or a path from the addon's folder holding a slash ("Media/Micro/micro_guild", "Hub/Media/icon").
-function Kit.MedallionIcon(icon, name, portrait)
-	if name then
-		local path = name:find("[/\\]") and name:gsub("/", "\\") or ("Media\\Tabs\\" .. name)
-		icon:SetTexture(F.media .. path, nil, nil, "TRILINEAR")
-		icon:Show()
-	else
-		icon:Hide()
-	end
-	if IsFrame(portrait) then portrait:SetAlpha(name and 0 or 1) end
-end
 
 -- A large side tab (LargeSideTabButtonTemplate: Background, SelectedTexture, TabGlow,
 -- HighlightTexture, Icon) as our bookmark at the window's right edge (Kit.SideTabBox), with our
--- painted icon iconName when given; paint(tab) paints it now and after each SetChecked (the
--- game shows SelectedTexture there: read it, faded). parts[tab] = the box.
+-- painted icon iconName when given; paint(tab) (default Kit.PaintSideTab) paints it now and
+-- after each SetChecked (the game shows SelectedTexture there: read it, faded). parts[tab] = the box.
 function Kit.LargeSideTab(tab, iconName, paint)
+	paint = paint or Kit.PaintSideTab
 	Kit.Fade(tab.Background)
 	Kit.Fade(tab.SelectedTexture)
 	Kit.Fade(tab.TabGlow, true) -- (its alpha is animated)

@@ -21,10 +21,10 @@
 	window:SetMedallion(name)   another icon in the medallion (a window made with opts.medallion)
 	window.fuiTitleX   the title's left in the title bar; window.fuiBarHeight the bar's height
 
-	UI.Medallion(frame, name)   our medallion (Blizzard/Window.lua: Kit.MedallionArt) on any frame of
-	                            ours, in its top left corner, painted icon name in it (nil: none);
-	                            again on the same frame: only the icon changes. UI.MedallionSize()
-	                            its side (the frame leaves that corner free)
+	UI.Medallion(frame, name)   our medallion (Theme/Medallion.lua) on any frame of ours, in its top
+	                            left corner, painted icon name in it (nil: none); again on the same
+	                            frame: only the icon changes. UI.MedallionSize() its side (the frame
+	                            leaves that corner free)
 
 	It opens where it was left, stays inside the screen and closes with Escape.
 --]]
@@ -35,35 +35,25 @@ local Skin = T.Skin
 local UI = F.UI
 
 local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
-local MEDALLION = 50 -- Blizzard/Window.lua's Kit.MEDALLION (that file loads after this one)
+local Medal = T.Medallion
 
 
 --[[ Medallion ]]--
 
 function UI.MedallionSize()
-	local Kit = F.SkinKit
-	return Kit and Kit.MEDALLION or MEDALLION
+	return Medal.SIZE
 end
 
--- The game windows' medallion (Blizzard/Window.lua) on a frame of ours: a holder over the frame
--- (two levels up: over its title bar; no mouse, so the bar under it still drags) with the Kit's
--- plate, rim and our painted icon. The Kit is made after this file: a call before it exists
--- does nothing (our windows are built when first opened, long after).
+-- The medallion on a frame of ours: a holder two levels over the frame (over its title bar; no
+-- mouse, so the bar under it still drags) with the plate, rim and our painted icon.
 function UI.Medallion(frame, name)
-	local Kit = F.SkinKit
-	if not Kit then return end
 	local refs = frame.fuiMedallion
 	if not refs then
-		local holder = CreateFrame("Frame", nil, frame)
-		holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-		holder:SetPoint("TOPLEFT", frame, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
-		holder:SetFrameLevel(frame:GetFrameLevel() + 2)
-		holder:EnableMouse(false)
-		local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+		local holder, icon = Medal.Holder(frame, {lift = 2})
 		refs = {holder = holder, icon = icon}
 		frame.fuiMedallion = refs
 	end
-	Kit.MedallionIcon(refs.icon, name)
+	Medal.Icon(refs.icon, name)
 	return refs
 end
 
@@ -157,7 +147,6 @@ function UI.Window(opts)
 	local x = T.space.md
 	if opts.medallion then
 		x = medal + T.space.sm
-		window.fuiMedalName = opts.medallion
 	elseif opts.icon then
 		local icon = bar:CreateTexture(nil, "ARTWORK")
 		icon:SetSize(18, 18)
@@ -208,10 +197,7 @@ function UI.Window(opts)
 	end)
 
 	function window:SetTitle(text) self.fuiTitle:SetText(text or "") end
-	function window:SetMedallion(name)
-		self.fuiMedalName = name
-		UI.Medallion(self, name)
-	end
+	function window:SetMedallion(name) UI.Medallion(self, name) end
 	function window:Toggle() self:SetShown(not self:IsShown()) end
 	function window:ResetPosition()
 		if self.fuiStore then self.fuiStore[self.fuiKey] = nil end
@@ -219,15 +205,7 @@ function UI.Window(opts)
 		RestorePosition(self)
 	end
 
-	if opts.medallion then
-		if F.SkinKit then
-			UI.Medallion(window, opts.medallion)
-		else -- (made before Blizzard/Window.lua ran: drawn when first shown)
-			window:HookScript("OnShow", function(self)
-				if not self.fuiMedallion then UI.Medallion(self, self.fuiMedalName) end
-			end)
-		end
-	end
+	if opts.medallion then UI.Medallion(window, opts.medallion) end
 
 	RestorePosition(window)
 	return window

@@ -52,7 +52,7 @@ end
 local function SkinStepper(stepper, up)
 	if not stepper then return end
 	HideArt(stepper)
-	local icon = Skin.Icon(stepper, "chevron", 10, "textMuted", "OVERLAY")
+	local icon = Skin.Glyph(stepper, "chevron", 10, "OVERLAY", nil, "textMuted")
 	icon:SetPoint("CENTER")
 	if up then icon:SetTexCoord(0, 1, 1, 0) end -- (the chevron points down; flipped, it points up)
 	stepper.fuiIcon = icon

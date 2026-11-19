@@ -13,6 +13,7 @@
 local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
+local Bars = T.Bars
 local UI = F.UI
 
 
@@ -93,15 +94,13 @@ function UI.ProgressBar(parent, opts)
 	bar:SetPoint("BOTTOMRIGHT", -2, 2)
 	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
 	bar:SetMinMaxValues(opts.min or 0, opts.max or 1)
-	-- every bar's look: our rounded fill over the bar's own (Blizzard/Window.lua's Kit, loaded
-	-- after this file: read when a bar is made)
-	local Kit = F.SkinKit
-	local round = Kit.RoundFill(bar, "ARTWORK", 1)
-	Kit.RoundFillOn(round, bar:GetStatusBarTexture())
+	-- every bar's look (Theme/Bars.lua): our rounded fill over the bar's own
+	local round = Bars.RoundFill(bar, "ARTWORK", 1)
+	Bars.RoundFillOn(round, bar:GetStatusBarTexture())
 	frame.fuiBar = bar
 	frame.SetValue, frame.GetValue = BarSetValue, function(self) return self.fuiValue end
 	frame.SetMinMax = function(self, min, max) self.fuiBar:SetMinMaxValues(min, max) end
-	frame.SetColor = function(self, token) Kit.PaintRoundFill(round, T.RGBA(token)) end
+	frame.SetColor = function(self, token) Bars.PaintRoundFill(round, T.RGBA(token)) end
 	frame:SetColor(opts.color or "accent")
 	frame:SetValue(opts.value or 0)
 	return frame

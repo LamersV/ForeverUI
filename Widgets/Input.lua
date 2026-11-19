@@ -58,7 +58,7 @@ function UI.Input(parent, opts)
 
 	local left, right = INSET, INSET
 	if opts.search then
-		local icon = Skin.Icon(input, "search", 14, "textMuted", "ARTWORK")
+		local icon = Skin.Glyph(input, "search", 14, "ARTWORK", nil, "textMuted")
 		icon:SetPoint("LEFT", 6, 0)
 		left = 6 + 14 + 4
 		local clear = UI.IconButton(input, {icon = "close", size = 18, iconSize = 12, sound = false,

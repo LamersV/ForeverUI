@@ -163,7 +163,7 @@ end
 -- A rounded theme texture (Theme/Media "fill", nine-sliced) as a region of a game's frame:
 -- Skin.Box would write its fields on that frame, so the texture is made here.
 local function Rounded(frame, layer, color)
-	return F.SkinKit.Sliced(frame, "fill", layer, nil, color) -- (the Kit's rounded fill)
+	return Skin.Sliced(frame, "fill", layer, nil, color)
 end
 
 local function Empty(texture)

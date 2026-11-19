@@ -197,7 +197,7 @@ function Container:GetKeyringHeader()
 	if not header then
 		header = CreateFrame("Button", nil, self.Content)
 		header:SetHeight(GROUP_LABEL)
-		header.Chevron = Skin.Icon(header, "chevron", 10, "textMuted", "ARTWORK")
+		header.Chevron = Skin.Glyph(header, "chevron", 10, "ARTWORK", nil, "textMuted")
 		header.Chevron:SetPoint("LEFT", 1, 0)
 		header.Text = T.Text(header, "Small", "ARTWORK")
 		header.Text:SetPoint("LEFT", header.Chevron, "RIGHT", 4, 0)

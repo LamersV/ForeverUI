@@ -345,7 +345,7 @@ local function SetUpDivider(frame)
 	Skin.Box(frame, "row")
 	frame:SetScript("OnEnter", function(self) Skin.SetState(self, "hover") end)
 	frame:SetScript("OnLeave", function(self) Skin.SetState(self, "normal") end)
-	local icon = Skin.Icon(frame, "minus", 12, "title", "OVERLAY")
+	local icon = Skin.Glyph(frame, "minus", 12, "OVERLAY", nil, "title")
 	icon:SetPoint("LEFT", T.space.sm, 0)
 	frame.FGIcon = icon
 	local label = frame.CategoryLabel

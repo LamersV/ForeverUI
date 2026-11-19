@@ -77,7 +77,7 @@ function UI.Dropdown(parent, opts)
 	end
 	text = dropdown.Text or text
 	Skin.Box(dropdown, "control")
-	local chevron = Skin.Icon(dropdown, "chevron", 14, "textMuted", "OVERLAY")
+	local chevron = Skin.Glyph(dropdown, "chevron", 14, "OVERLAY", nil, "textMuted")
 	chevron:SetPoint("RIGHT", -6, 0)
 	dropdown.fuiChevron = chevron
 	if text then

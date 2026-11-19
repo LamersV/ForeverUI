@@ -315,7 +315,7 @@ local function CreateRow(parent)
 	row.chip = D.NewChip(row)
 	row.chip:EnableMouse(false) -- (the row takes the clicks)
 
-	row.check = Skin.Icon(row, "check", CHECK, "success")
+	row.check = Skin.Glyph(row, "check", CHECK, "ARTWORK", nil, "success")
 
 	row.tagTex = {}
 	for i = 1, 3 do

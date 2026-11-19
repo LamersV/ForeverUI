@@ -48,6 +48,13 @@ function F.Readable(value, fallback)
 	return value
 end
 
+-- A usable widget: a frame, texture or font string that is not forbidden (the game's frames we
+-- dress may be missing, renamed or forbidden on this client). The one check every part uses.
+function F.IsFrame(value)
+	return type(value) == "table" and type(value.GetObjectType) == "function"
+		and not (value.IsForbidden and value:IsForbidden())
+end
+
 
 --[[ Our painted class and role icons (Media/Classes) ]]--
 

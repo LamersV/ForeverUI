@@ -736,15 +736,7 @@ local ICON_CROP = 0.08
 
 -- a theme texture on frame, nine-sliced, in a color token
 local function Sliced(frame, file, layer, sublevel, color, alpha)
-	local texture = frame:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(T.Texture(file))
-	local margin = T.slice.box
-	if texture.SetTextureSliceMargins then
-		texture:SetTextureSliceMargins(margin, margin, margin, margin)
-		if Enum.UITextureSliceMode then texture:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched) end
-	elseif file == "fill" then
-		texture:SetColorTexture(1, 1, 1, 1) -- (no nine-slice on this client: square corners)
-	end
+	local texture = T.Skin.Sliced(frame, file, layer, sublevel)
 	texture:SetVertexColor(T.RGBA(color, alpha))
 	texture:SetAllPoints()
 	return texture

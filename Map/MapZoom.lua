@@ -110,7 +110,7 @@ end
 
 -- the theme's + or - in the text colour
 local function Glyph(button, name)
-	local icon = Skin.Icon(button, name, GLYPH, "text")
+	local icon = Skin.Glyph(button, name, GLYPH, "ARTWORK", nil, "text")
 	icon:SetPoint("CENTER")
 	return icon
 end
