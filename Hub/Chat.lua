@@ -12,7 +12,7 @@
 
 local _, F = ...
 local ns = F.Hub
-local L, W = ns.L, ns.Widgets
+local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -28,10 +28,9 @@ local buttons = {}
 --[[ Copy window ]]--
 
 local function CreateCopy()
-	copy = W.CreateWindow("ForeverHubCopyFrame", UIParent, ns.db.positions, true, "Media/Tabs/guild_chat")
-	copy:SetSize(600, 420 + W.MEDAL_EXTRA)
-	copy:RestorePosition("CENTER", 0, 40)
-	local pad, gap = W.PAD, T.space.sm
+	copy = UI.Window({name = "ForeverHubCopyFrame", store = ns.db.positions, medallion = "Media/Tabs/guild_chat",
+		width = 600, height = 420})
+	local pad, gap = T.space.md, T.space.sm
 
 	-- the text on a card under the title bar
 	local card = CreateFrame("Frame", nil, copy)
@@ -39,7 +38,7 @@ local function CreateCopy()
 	card:SetPoint("BOTTOMRIGHT", -pad, pad)
 	Skin.Box(card, "card")
 
-	local scroll = W.CreateScrollFrame(card)
+	local scroll = UI.ScrollArea(card)
 	scroll:SetPoint("TOPLEFT", gap, -gap)
 	scroll:SetPoint("BOTTOMRIGHT", -(gap + T.size.scrollBar + 6), gap) -- (the bar sits 6 px right of it)
 
@@ -74,7 +73,7 @@ function Chat:OpenCopy(title, text, height, toBottom)
 	if not copy then
 		CreateCopy()
 	end
-	W.SetTitle(copy, title)
+	copy:SetTitle(title)
 	copy:SetHeight(height or 420)
 	copy.text = text
 	copy:Show()

@@ -264,7 +264,7 @@ local function GetButton(index)
 	button:SetScript("OnDragStop", function()
 		holder:StopMovingOrSizing()
 		holder:SetUserPlaced(false)
-		ns:SavePosition(ns.db.positions, "ForeverHubReminders", holder)
+		F.SavePoint(ns.db.positions, "ForeverHubReminders", holder)
 	end)
 	buttons[index] = button
 	return button
@@ -388,7 +388,7 @@ function Reminders:OnLogin()
 	holder:SetSize(SIZE, SIZE)
 	holder:SetMovable(true)
 	holder:SetClampedToScreen(true)
-	if not ns:ApplyPosition(ns.db.positions, "ForeverHubReminders", holder) then
+	if not F.ApplyPoint(ns.db.positions, "ForeverHubReminders", holder) then
 		holder:SetPoint("CENTER", UIParent, "CENTER", 0, 170)
 	end
 	holder:Hide()
@@ -397,7 +397,7 @@ function Reminders:OnLogin()
 	-- are secure buttons): same key and save; the box shows for a class with something to remind
 	if F.HUD then
 		F.HUD:Register(holder, {key = "ForeverHubReminders", label = L.SEC_REMINDERS,
-			save = function(self) ns:SavePosition(ns.db.positions, "ForeverHubReminders", self) end,
+			save = function(self) F.SavePoint(ns.db.positions, "ForeverHubReminders", self) end,
 			reset = function()
 				ns.db.positions.ForeverHubReminders = nil
 				holder:ClearAllPoints()

@@ -198,7 +198,7 @@ local function Create()
 	frame:RegisterForDrag("LeftButton")
 	Skin.Box(frame, "card")
 	frame:SetWidth(WIDTH)
-	if not ns:ApplyPosition(ns.db.positions, POSITION, frame) then
+	if not F.ApplyPoint(ns.db.positions, POSITION, frame) then
 		DefaultPoint()
 	end
 	frame:SetScript("OnDragStart", function(self)
@@ -208,7 +208,7 @@ local function Create()
 	frame:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		self:SetUserPlaced(false)
-		ns:SavePosition(ns.db.positions, POSITION, self)
+		F.SavePoint(ns.db.positions, POSITION, self)
 	end)
 
 	-- the title row's gold line
@@ -343,20 +343,20 @@ function Shopping:UpdateBuyButton()
 		return
 	end
 	if not buyButton then
-		buyButton = ns.Widgets.CreateButton(MerchantFrame, "", 200, function(button)
+		buyButton = F.UI.Button(MerchantFrame, {text = "", width = 200, style = "primary", onClick = function(button)
 			-- what is missing is counted from the bags: no second purchase before they update
 			awaitingBags = true
-			button:Disable()
+			button:SetEnabled(false)
 			local bought = ns.Merchant:Buy(Missing)
 			if #bought > 0 then
 				ns:Print(L.PROF_LIST_BOUGHT:format(table.concat(bought, ", ")))
 			else
 				-- nothing bought: no bag update will come to turn it back on
 				awaitingBags = false
-				button:Enable()
+				button:SetEnabled(true)
 				ns:Print(ERR_NOT_ENOUGH_MONEY or L.PROF_LIST_BUY)
 			end
-		end, "primary")
+		end})
 		buyButton:SetPoint("BOTTOMRIGHT", MerchantFrame, "TOPRIGHT", 0, 2)
 		-- (hooked: the button's own scripts keep its hover look)
 		buyButton:HookScript("OnEnter", function(button)
@@ -376,9 +376,9 @@ function Shopping:UpdateBuyButton()
 	buyButton.fuiLabelColor = GetMoney() >= total and "title" or "danger"
 	buyButton:SetEnabled(not awaitingBags) -- (repaints the label too)
 	buyButton:SetText(L.PROF_LIST_BUY_COST:format(GetMoneyString(total, true)))
-	local width = math.max(160, math.ceil(buyButton:GetFontString():GetUnboundedStringWidth()) + 24)
+	local width = math.max(160, math.ceil(buyButton.fuiLabel:GetUnboundedStringWidth()) + 24)
 	buyButton:SetWidth(width)
-	buyButton:GetFontString():SetWidth(width - 12)
+	buyButton.fuiLabel:SetWidth(width - 12)
 	buyButton:Show()
 end
 

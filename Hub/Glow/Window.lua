@@ -16,7 +16,7 @@
 
 local _, F = ...
 local ns = F.Hub
-local L, W = ns.L, ns.Widgets
+local L = ns.L
 local FX = ns.GlowFX
 local T = F.Theme
 local Skin = T.Skin
@@ -25,10 +25,10 @@ local UI = F.UI
 local Window = {}
 ns.GlowWindow = Window
 
-local WIDTH, HEIGHT = 860, 662 + W.MEDAL_EXTRA -- (the medallion's taller title bar)
-local PAD = W.PAD -- side margin of the window
+local WIDTH, BODY = 860, 662 -- (UI.Window makes a medallion window taller by its title bar's extra)
+local PAD = T.space.md -- side margin of the window (its padding)
 local GAP = T.space.sm -- between cards
-local TABS_TOP = W.MEDAL_TOP
+local TABS_TOP = UI.WindowContentTop(true)
 local PAGE_TOP = TABS_TOP - T.size.tab - T.space.sm
 local FOOT = PAD + T.size.control + T.space.sm -- room for the footer
 local STRIP = 72 -- height of the band of object kinds
@@ -491,10 +491,9 @@ function Open(name, newScope)
 end
 
 local function Build()
-	frame = W.CreateWindow("ForeverHubGlowWindow", UIParent, ns.db.positions, true, "Hub/Glow/Media/icon")
-	frame:SetSize(WIDTH, HEIGHT)
-	W.SetTitle(frame, L.GLOW_TITLE)
-	frame:RestorePosition("LEFT", 30, 20)
+	frame = UI.Window({name = "ForeverHubGlowWindow", store = ns.db.positions, medallion = "Hub/Glow/Media/icon",
+		title = L.GLOW_TITLE, width = WIDTH, height = BODY, point = {"LEFT", 30, 20}})
+	local HEIGHT = frame:GetHeight()
 
 	-- the two pages, picked by tabs
 	local tabs = UI.Tabs(frame, {tabs = {{"look", L.GLOW_TAB_LOOK}, {"settings", L.GLOW_SETTINGS}}, selected = openPage,

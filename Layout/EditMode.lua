@@ -21,7 +21,7 @@
 		label    text on the box
 		reset    function: the frame back to its default place
 		save     function(frame): the frame's own save path; without it the position is
-		         written to store[key] as {point, relPoint, x, y} (ns:SavePosition's format)
+		         written to store[key] as {point, relPoint, x, y} (F.SavePoint's format)
 		store    table, or a function returning it, for the default save
 		shown    function(frame) -> whether the box shows (default: always)
 --]]

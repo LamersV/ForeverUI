@@ -12,7 +12,6 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
-local W = ns.Widgets
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -24,7 +23,7 @@ local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
 local GetItemIcon = C_Item and C_Item.GetItemIconByID or GetItemIcon
 
 local ROW_HEIGHT, WIDTH, HEIGHT = T.size.row, 360, 440
-local PAD = W.PAD
+local PAD = T.space.md -- (the window's padding)
 local DROP_SIZE = 40
 local AMOUNT_WIDTH, HAVE_WIDTH, REMOVE_SIZE = 56, 44, 20
 local LIST_INSET = 4 -- the list's rows inside its card
@@ -131,7 +130,7 @@ local function GetRow(index)
 			Apply(row)
 		end
 	end)
-	W.AttachTooltip(row.Amount, L.RESTOCK_AMOUNT_TIP)
+	UI.AttachTooltip(row.Amount, L.RESTOCK_AMOUNT_TIP, "ANCHOR_TOP")
 
 	row.Name = T.Text(row, "Body", "ARTWORK")
 	row.Name:SetPoint("LEFT", row.Icon, "RIGHT", T.space.sm, 0)
@@ -214,10 +213,9 @@ end
 	  a line, the automatic restock check box and "Buy now" (the window's main action)
 --]]
 local function Build()
-	frame = W.CreateWindow("ForeverHubRestock", UIParent, ns.db.positions, true, "Media/Bags/bag_reagent")
-	frame:SetSize(WIDTH, HEIGHT + W.MEDAL_EXTRA)
-	frame:RestorePosition("CENTER", 260, 40)
-	W.SetTitle(frame, ("%s%s|r %s"):format(ns.color, ns.name, L.RESTOCK_TITLE))
+	frame = UI.Window({name = "ForeverHubRestock", store = ns.db.positions, medallion = "Media/Bags/bag_reagent",
+		title = ("%s%s|r %s"):format(ns.color, ns.name, L.RESTOCK_TITLE),
+		width = WIDTH, height = HEIGHT, point = {"CENTER", 260, 40}})
 
 	-- the drop slot: a well with a plus; an item dropped (or clicked while held) is added
 	local drop = UI.IconButton(frame, {icon = "plus", size = DROP_SIZE, iconSize = 18, style = "control", sound = false,
@@ -233,13 +231,13 @@ local function Build()
 	hint:SetWordWrap(true)
 
 	-- the list: a card with the rows, scrolling when they do not fit
-	local footerTop = PAD + 22 + T.space.sm + 20 + T.space.md -- Buy, gap, check, gap
+	local footerTop = PAD + T.size.control + T.space.sm + 20 + T.space.md -- Buy, gap, check, gap
 	local list = CreateFrame("Frame", nil, frame)
 	list:SetPoint("TOPLEFT", PAD, frame.contentTop - DROP_SIZE - T.space.lg - 16)
 	list:SetPoint("BOTTOMRIGHT", -PAD, footerTop)
 	Skin.Box(list, "card")
 
-	local scroll, content = W.CreateScrollFrame(list)
+	local scroll, content = UI.ScrollArea(list)
 	scroll:SetPoint("TOPLEFT", LIST_INSET, -LIST_INSET)
 	scroll:SetPoint("BOTTOMRIGHT", -(LIST_INSET + BAR_SPACE), LIST_INSET)
 	frame.Content = content
@@ -263,12 +261,12 @@ local function Build()
 	line:SetPoint("BOTTOMLEFT", PAD, footerTop - T.space.md / 2)
 	line:SetPoint("BOTTOMRIGHT", -PAD, footerTop - T.space.md / 2)
 
-	local auto = W.CreateCheck(frame, L.OPT_RESTOCK,
-		function() return ns.db.merchant.restockEnabled end,
-		function(value) ns.db.merchant.restockEnabled = value end)
-	auto:SetPoint("BOTTOMLEFT", PAD, PAD + 22 + T.space.sm)
+	local auto = UI.Check(frame, {label = L.OPT_RESTOCK,
+		get = function() return ns.db.merchant.restockEnabled end,
+		onChange = function(value) ns.db.merchant.restockEnabled = value end})
+	auto:SetPoint("BOTTOMLEFT", PAD, PAD + T.size.control + T.space.sm)
 
-	frame.Buy = W.CreateButton(frame, L.RESTOCK_BUY, 120, function()
+	frame.Buy = UI.Button(frame, {text = L.RESTOCK_BUY, width = 120, style = "primary", onClick = function()
 		-- what is missing is counted from the bags: no second purchase before they update
 		if Merchant():RestockNow() == 0 then
 			ns:Print(L.RESTOCK_NOTHING)
@@ -276,9 +274,9 @@ local function Build()
 			awaitingBags = true
 		end
 		Restock:Refresh()
-	end, "primary")
+	end})
 	frame.Buy:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-	W.AttachTooltip(frame.Buy, L.RESTOCK_BUY_TIP)
+	UI.AttachTooltip(frame.Buy, L.RESTOCK_BUY_TIP, "ANCHOR_TOP")
 
 	-- (hooked: the window's own open sound stays)
 	frame:HookScript("OnShow", function() Restock:Refresh() end)

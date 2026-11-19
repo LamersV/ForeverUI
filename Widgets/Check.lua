@@ -3,6 +3,8 @@
 
 	UI.Check(parent, opts)        a box and its label; the whole row clicks
 		opts.label, opts.value (boolean), opts.onChange(checked), opts.tooltip, opts.width
+		opts.get()    the value read again each time the box shows (a setting that may change
+		              elsewhere); opts.value then defaults to it
 
 	UI.RadioGroup(parent, opts)   one choice among a few, side by side or stacked
 		opts.options = {{value, text}, ...}, opts.value, opts.onChange(value)
@@ -85,7 +87,11 @@ function UI.Check(parent, opts)
 		self:SetValue(value)
 	end)
 	UI.AttachTooltip(check, opts.tooltip)
-	check:SetValue(opts.value, true)
+	local get = opts.get
+	if get then
+		check:HookScript("OnShow", function(self) self:SetValue(get(), true) end)
+	end
+	if opts.value ~= nil then check:SetValue(opts.value, true) else check:SetValue(get and get(), true) end
 	return check
 end
 

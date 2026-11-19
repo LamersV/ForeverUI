@@ -14,9 +14,14 @@
 		opts.resizable, opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight
 		opts.strata ("HIGH"), opts.onClose(), opts.onResize(width, height), opts.onMove()
 		opts.padding (12): the space between the rim and window.content
+		opts.point       its place until moved: {point, x, y} on the screen (default CENTER, 0, 40)
 
 	window.content     the area under the title bar, inside the padding
+	window.contentTop  the y of window.content's top from the window's top (for a layout anchored
+	                   on the window itself); UI.WindowContentTop(medallion, padding) the same
+	                   before the window exists (a file's layout constants)
 	window.titleBar    the strip that drags the window (add buttons to it at its right)
+	window.fuiTitle, window.fuiClose   the title text and the close button
 	window:SetTitle(text), window:Toggle(), window:ResetPosition()
 	window:SetMedallion(name)   another icon in the medallion (a window made with opts.medallion)
 	window.fuiTitleX   the title's left in the title bar; window.fuiBarHeight the bar's height
@@ -58,29 +63,26 @@ function UI.Medallion(frame, name)
 end
 
 
+-- (the core's saved places: F.SavePoint / F.ApplyPoint)
 local function SavePosition(window)
-	local store = window.fuiStore
-	if not store then return end
-	local point, _, relPoint, x, y = window:GetPoint(1)
-	if type(point) ~= "string" or type(x) ~= "number" then return end
-	local entry = {point, relPoint, x, y}
-	if window.fuiResizable then
-		entry[5], entry[6] = window:GetWidth(), window:GetHeight()
-	end
-	store[window.fuiKey] = entry
+	if window.fuiStore then F.SavePoint(window.fuiStore, window.fuiKey, window, window.fuiResizable) end
 end
 
 local function RestorePosition(window)
-	local entry = window.fuiStore and window.fuiStore[window.fuiKey]
 	window:ClearAllPoints()
-	if type(entry) == "table" and type(entry[1]) == "string" and type(entry[3]) == "number" and type(entry[4]) == "number" then
-		window:SetPoint(entry[1], UIParent, entry[2] or entry[1], entry[3], entry[4])
-		if window.fuiResizable and type(entry[5]) == "number" and type(entry[6]) == "number" then
-			window:SetSize(entry[5], entry[6])
-		end
-	else
-		window:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+	if not F.ApplyPoint(window.fuiStore, window.fuiKey, window, window.fuiResizable) then
+		local point = window.fuiPoint
+		window:SetPoint(point[1], UIParent, point[1], point[2], point[3])
 	end
+end
+
+-- The title bar's height: the medallion's when the window has one.
+local function BarHeight(medallion)
+	return math.max(T.size.titleBar, medallion and Medal.SIZE or 0)
+end
+
+function UI.WindowContentTop(medallion, padding)
+	return -(BarHeight(medallion) + (padding or T.space.md))
 end
 
 local function AddGrip(window, opts)
@@ -112,7 +114,7 @@ function UI.Window(opts)
 	local window = CreateFrame("Frame", opts.name, opts.parent or UIParent)
 	-- the medallion: the title bar as high as it, the window higher by as much
 	local medal = opts.medallion and UI.MedallionSize() or 0
-	local barHeight = math.max(T.size.titleBar, medal)
+	local barHeight = BarHeight(opts.medallion)
 	local extra = barHeight - T.size.titleBar
 	window.fuiExtra, window.fuiBarHeight = extra, barHeight
 	window:SetSize(opts.width or 480, (opts.height or 360) + extra)
@@ -128,6 +130,7 @@ function UI.Window(opts)
 	Skin.Window(window)
 	window.fuiStore, window.fuiKey = opts.store, opts.key or opts.name or "window"
 	window.fuiResizable = opts.resizable
+	window.fuiPoint = opts.point or {"CENTER", 0, 40}
 
 	-- title bar: drags the window
 	local bar = CreateFrame("Frame", nil, window)
@@ -175,6 +178,7 @@ function UI.Window(opts)
 	line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -T.space.sm, 0)
 
 	local pad = opts.padding or T.space.md
+	window.contentTop = UI.WindowContentTop(opts.medallion, pad)
 	local content = CreateFrame("Frame", nil, window)
 	content:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", pad, -pad)
 	content:SetPoint("BOTTOMRIGHT", -pad, pad)

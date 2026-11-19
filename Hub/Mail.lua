@@ -105,7 +105,7 @@ local function CreateRecipients()
 		end)
 	end})
 	button:SetPoint("LEFT", box, "RIGHT", 2, 0)
-	ns.Widgets.AttachTooltip(button, L.MAIL_PICK_TIP, L.MAIL_PICK)
+	F.UI.AttachTooltip(button, {L.MAIL_PICK, L.MAIL_PICK_TIP}, "ANCHOR_TOP")
 	Mail.recipientButton = button
 	button:SetShown(settings.mailRecipients)
 

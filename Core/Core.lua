@@ -387,6 +387,36 @@ do
 end
 
 
+--[[ Saved places of frames ]]--
+
+-- A frame's place is saved as {point, relPoint, x, y} on UIParent (and its width and height
+-- after them with withSize): our windows (UI.Window), the Hub's movable pieces and the HUD
+-- (Layout/EditMode.lua). Only a complete entry is saved and applied: a bad one (saved while the
+-- frame had no anchor) used to break the frame's creation, so it is dropped and the caller's
+-- default place is used instead.
+function F.SavePoint(store, key, frame, withSize)
+	local point, _, relPoint, x, y = frame:GetPoint(1)
+	if type(point) ~= "string" or type(relPoint) ~= "string" or type(x) ~= "number" or type(y) ~= "number" then return end
+	local entry = {point, relPoint, x, y}
+	if withSize then entry[5], entry[6] = frame:GetWidth(), frame:GetHeight() end
+	store[key] = entry
+end
+
+-- The saved place applied (not cleared first: the caller decides); false when there is none.
+function F.ApplyPoint(store, key, frame, withSize)
+	local entry = store and store[key]
+	if type(entry) == "table" and type(entry[1]) == "string" and type(entry[3]) == "number" and type(entry[4]) == "number" then
+		frame:SetPoint(entry[1], UIParent, type(entry[2]) == "string" and entry[2] or entry[1], entry[3], entry[4])
+		if withSize and type(entry[5]) == "number" and type(entry[6]) == "number" then
+			frame:SetSize(entry[5], entry[6])
+		end
+		return true
+	end
+	if store then store[key] = nil end
+	return false
+end
+
+
 --[[ Domains ]]--
 
 -- Missing keys are filled from defaults; a table in the defaults replaces a non-table value.

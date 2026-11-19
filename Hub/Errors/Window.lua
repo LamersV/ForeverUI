@@ -6,7 +6,6 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
-local W = ns.Widgets
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -92,7 +91,7 @@ local function Refresh()
 		or addonFilter == false and L.ERR_ADDON_GAME or addonFilter), true)
 	frame.Ignore:SetEnabled(err ~= nil)
 	local counts = ns:Plural("ERRORS_COUNT", Errors:CountSession()) .. " · " .. L.ERRORS_TOTAL:format(Errors:CountAll())
-	W.SetTitle(frame, ("%s  %s"):format(L.ERRORS_TITLE, T.Paint("textMuted", "(" .. counts .. ")")))
+	frame:SetTitle(("%s  %s"):format(L.ERRORS_TITLE, T.Paint("textMuted", "(" .. counts .. ")")))
 end
 
 local function Reload(jumpToEnd)
@@ -134,10 +133,9 @@ local function AddonMenu(root)
 end
 
 local function Build()
-	frame = W.CreateWindow("ForeverHubErrorFrame", UIParent, ns.db.positions, true, "Hub/Media/bug")
-	frame:SetSize(620, 440 + W.MEDAL_EXTRA)
-	frame:RestorePosition("CENTER", 0, 60)
-	local pad, gap = W.PAD, T.space.sm
+	frame = UI.Window({name = "ForeverHubErrorFrame", store = ns.db.positions, medallion = "Hub/Media/bug",
+		width = 620, height = 440, point = {"CENTER", 0, 60}})
+	local pad, gap = T.space.md, T.space.sm
 
 	-- top: the session tabs, with the addon filter and the locals at their right
 	frame.Tabs = UI.Tabs(frame, {
@@ -151,9 +149,9 @@ local function Build()
 	frame.Tabs:SetPoint("TOPLEFT", pad, frame.contentTop)
 	frame.Tabs:SetPoint("TOPRIGHT", -pad, frame.contentTop)
 
-	local locals = W.CreateCheck(frame, L.LOCALS,
-		function() return ns.db.errors.showLocals end,
-		function(value) ns.db.errors.showLocals = value; Refresh() end)
+	local locals = UI.Check(frame, {label = L.LOCALS,
+		get = function() return ns.db.errors.showLocals end,
+		onChange = function(value) ns.db.errors.showLocals = value; Refresh() end})
 	locals:SetPoint("RIGHT", frame.Tabs, "RIGHT", 0, 2)
 
 	frame.Addon = UI.Dropdown(frame, {width = 180, menu = function(root) AddonMenu(root) end})
@@ -180,15 +178,15 @@ local function Build()
 	frame.Index:SetPoint("LEFT", frame.Next, "RIGHT", T.space.md, 0)
 
 	-- copy as plain text in a separate window, already selected for Ctrl+C
-	local copy = W.CreateButton(frame, L.ERR_COPY, 90, function()
+	local copy = UI.Button(frame, {text = L.ERR_COPY, width = 90, style = "primary", onClick = function()
 		local err = list[index]
 		if err then
 			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", 1), Format(err, false))
 		end
-	end, "primary")
+	end})
 	copy:SetPoint("BOTTOMRIGHT", -pad, pad)
 
-	local copyAll = W.CreateButton(frame, L.ERR_COPY_ALL, 110, function()
+	local copyAll = UI.Button(frame, {text = L.ERR_COPY_ALL, width = 110, onClick = function()
 		local texts = {}
 		for i, err in ipairs(list) do
 			texts[i] = Format(err, false)
@@ -196,17 +194,17 @@ local function Build()
 		if #texts > 0 then
 			ns.Chat:OpenCopy(ns:Plural("ERR_COPY_TITLE", #texts), table.concat(texts, "\n\n----------\n\n"))
 		end
-	end)
+	end})
 	copyAll:SetPoint("RIGHT", copy, "LEFT", -gap, 0)
 
 	-- a known error that is not worth seeing again
-	frame.Ignore = W.CreateButton(frame, L.ERR_IGNORE, 90, function()
+	frame.Ignore = UI.Button(frame, {text = L.ERR_IGNORE, width = 90, onClick = function()
 		local err = list[index]
 		if err then
 			Errors:Ignore(err)
 			ns:Print(L.ERR_IGNORED)
 		end
-	end)
+	end})
 	frame.Ignore:SetPoint("RIGHT", copyAll, "LEFT", -T.space.lg, 0)
 	-- (hooked: the button's own scripts keep its hover look)
 	frame.Ignore:HookScript("OnEnter", function(self)
@@ -214,10 +212,10 @@ local function Build()
 	end)
 	frame.Ignore:HookScript("OnLeave", UI.HideTooltip)
 
-	local clear = W.CreateButton(frame, L.CLEAR, 90, function()
+	local clear = UI.Button(frame, {text = L.CLEAR, width = 90, onClick = function()
 		Errors:Clear()
 		ns:Print(L.ERRORS_CLEARED)
-	end)
+	end})
 	clear:SetPoint("RIGHT", frame.Ignore, "LEFT", -gap, 0)
 
 	-- middle: the error's text on a card. The edit box itself is the scroll child, with an
@@ -227,7 +225,7 @@ local function Build()
 	card:SetPoint("BOTTOMRIGHT", -pad, pad + copy:GetHeight() + gap)
 	Skin.Box(card, "card")
 
-	local scroll = W.CreateScrollFrame(card)
+	local scroll = UI.ScrollArea(card)
 	scroll:SetPoint("TOPLEFT", gap, -gap)
 	scroll:SetPoint("BOTTOMRIGHT", -(gap + T.size.scrollBar + 6), gap) -- (the bar sits 6 px right of it)
 	frame.Scroll = scroll

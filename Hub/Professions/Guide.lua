@@ -340,14 +340,14 @@ end
 
 local function CreateAddButton()
 	local page = ProfessionsFrame.CraftingPage
-	addButton = ns.Widgets.CreateButton(page, L.PROF_ADD_LIST, 130, function()
+	addButton = F.UI.Button(page, {text = L.PROF_ADD_LIST, width = 130, onClick = function()
 		local recipeID = SelectedRecipe()
 		if not recipeID then return end
 		if not Prof:GetRecipe(recipeID) then
 			Prof:Scan()
 		end
 		ns.Shopping:Add(recipeID, Quantity())
-	end)
+	end})
 	-- inside the recipe details, bottom left (the line of "Track recipe")
 	local form = page.SchematicForm
 	if form then
@@ -355,7 +355,7 @@ local function CreateAddButton()
 	else
 		addButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -320, 40)
 	end
-	ns.Widgets.AttachTooltip(addButton, L.PROF_ADD_LIST_TIP, L.PROF_ADD_LIST)
+	F.UI.AttachTooltip(addButton, {L.PROF_ADD_LIST, L.PROF_ADD_LIST_TIP}, "ANCHOR_TOP")
 	addButton:Hide()
 end
 

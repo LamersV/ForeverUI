@@ -125,7 +125,6 @@ UnitFrames\Settings.lua
 Hub\Core.lua
 Hub\Locale.lua
 Hub\Errors\Grabber.lua
-Hub\Widgets.lua
 Hub\Errors\Window.lua
 Hub\Mover\FrameList.lua
 Hub\Mover\Mover.lua

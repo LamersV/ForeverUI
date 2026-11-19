@@ -135,7 +135,7 @@ local function Create()
 	frame.Text = T.Text(frame, "SmallText")
 	frame.Text:SetPoint("CENTER")
 
-	if not ns:ApplyPosition(ns.db.positions, "ForeverHubExperience", frame) then
+	if not F.ApplyPoint(ns.db.positions, "ForeverHubExperience", frame) then
 		frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 130)
 	end
 
@@ -143,7 +143,7 @@ local function Create()
 	frame:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		self:SetUserPlaced(false)
-		ns:SavePosition(ns.db.positions, "ForeverHubExperience", self)
+		F.SavePoint(ns.db.positions, "ForeverHubExperience", self)
 	end)
 	frame:SetScript("OnMouseUp", function(self, mouse)
 		if mouse == "RightButton" then
@@ -155,7 +155,7 @@ local function Create()
 	-- also moved in the game's Edit Mode (Layout/EditMode.lua): same key, save and reset
 	if F.HUD then
 		F.HUD:Register(frame, {key = "ForeverHubExperience", label = L.XP_TITLE,
-			save = function(self) ns:SavePosition(ns.db.positions, "ForeverHubExperience", self) end,
+			save = function(self) F.SavePoint(ns.db.positions, "ForeverHubExperience", self) end,
 			reset = function() Experience:ResetPosition() end,
 			shown = function(self) return self:IsShown() end})
 	end

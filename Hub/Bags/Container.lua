@@ -10,7 +10,7 @@
 
 local _, F = ...
 local ns = F.Hub
-local L, W = ns.L, ns.Widgets
+local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -21,7 +21,7 @@ Bags.frames = {}
 Bags.searchText = ""
 
 --[[
-	Window geometry (the design system's: title bar, then the content W.PAD from the sides):
+	Window geometry (UI.Window's: title bar, then the content PADDING from the sides):
 	  title bar     our medallion (the backpack / the bank bag), portrait (the character
 	                selector) and title
 	  toolbar       search box, then the icon buttons (options, deposit, sort, bag bar)
@@ -29,9 +29,9 @@ Bags.searchText = ""
 	  grid          the slots
 	  footer        a line, then free slots, junk, currencies and money (or the bank's buttons)
 --]]
-local PADDING = W.PAD
+local PADDING = T.space.md -- (the window's padding)
 local TOOLBAR = T.size.control
-local HEADER = -W.MEDAL_TOP + TOOLBAR + T.space.sm -- from the top to the bag bar / grid (a medallion window)
+local HEADER = -UI.WindowContentTop(true) + TOOLBAR + T.space.sm -- from the top to the bag bar / grid (a medallion window)
 local BAG_SIZE = 28
 local BAGBAR = BAG_SIZE + T.space.sm
 local FOOTER_ROW = 30 -- the footer's row, under its line
@@ -796,14 +796,14 @@ function Container:UpdateTitle()
 	local base = self.kind == "bank" and L.BANK or L.INVENTORY
 	local char = self:GetCharacter()
 	if self.owner then
-		W.SetTitle(self, ColoredLabel(self.owner) .. " - " .. base)
+		self:SetTitle(ColoredLabel(self.owner) .. " - " .. base)
 	elseif self.kind == "bank" and not Data.atBank then
-		W.SetTitle(self, L.OFFLINE:format(base))
+		self:SetTitle(L.OFFLINE:format(base))
 	else
-		W.SetTitle(self, base)
+		self:SetTitle(base)
 	end
 
-	local portrait = self.PortraitContainer and self.PortraitContainer.portrait or self.portrait
+	local portrait = self.portrait
 	if portrait then
 		local file = self.owner and char and F.ClassIcon(char.class) -- our painted class icon
 		if file then
@@ -1062,20 +1062,18 @@ end
 --[[ Construction ]]--
 
 
--- The portrait at the left of the title bar opens the character menu: it sits on a button
--- that lights up under the mouse.
+-- The portrait between the medallion and the title opens the character menu: it sits on a
+-- button that lights up under the mouse; the title starts after it.
 local function CreateSelector(frame)
 	local selector = CreateFrame("Button", nil, frame.titleBar)
 	selector:SetSize(26, 26)
-	selector:SetPoint("LEFT", frame.titleBar, "LEFT", frame.titleLeft - 3, 0)
+	selector:SetPoint("LEFT", frame.titleBar, "LEFT", frame.fuiTitleX - 3, 0)
 	Skin.Box(selector, "ghost")
-	local portrait = frame.portrait
-	if portrait then
-		portrait:SetParent(selector)
-		portrait:SetDrawLayer("ARTWORK")
-		portrait:ClearAllPoints()
-		portrait:SetPoint("CENTER", selector)
-	end
+	local portrait = selector:CreateTexture(nil, "ARTWORK")
+	portrait:SetSize(20, 20)
+	portrait:SetPoint("CENTER", selector)
+	frame.portrait = portrait
+	frame.fuiTitle:SetPoint("LEFT", selector, "RIGHT", T.space.sm - 3, 0)
 	selector.container = frame
 	selector:SetScript("OnClick", OpenCharacterMenu)
 	UI.Interactive(selector)
@@ -1085,18 +1083,14 @@ end
 
 local function CreateContainer(kind)
 	local name = kind == "bank" and "ForeverHubBank" or "ForeverHubInventory"
-	local frame = W.CreateWindow(name, UIParent, settings.positions, false,
-		kind == "bank" and "Media/Bags/bag_bank" or "Media/Bags/bag_backpack")
+	local frame = UI.Window({name = name, store = settings.positions,
+		medallion = kind == "bank" and "Media/Bags/bag_bank" or "Media/Bags/bag_backpack",
+		point = kind == "bank" and {"TOPLEFT", 40, -110} or {"BOTTOMRIGHT", -70, 110}})
 	Mixin(frame, Container)
 
 	frame.kind = kind
 	frame.holders, frame.byBag, frame.buttons, frame.labels = {}, {}, {}, {}
 	frame:SetScale(settings.itemScale)
-	if kind == "bank" then
-		frame:RestorePosition("TOPLEFT", 40, -110)
-	else
-		frame:RestorePosition("BOTTOMRIGHT", -70, 110)
-	end
 
 	frame.Content = CreateFrame("Frame", nil, frame)
 	frame.Content:SetSize(1, 1)
@@ -1104,7 +1098,7 @@ local function CreateContainer(kind)
 
 	-- title bar: the character selector on the portrait; the title runs up to the close button
 	frame.Selector = CreateSelector(frame)
-	frame.TitleText:SetPoint("RIGHT", frame.CloseButton, "LEFT", -T.space.sm, 0)
+	frame.fuiTitle:SetPoint("RIGHT", frame.fuiClose, "LEFT", -T.space.sm, 0)
 
 	-- toolbar, from the right: bag bar, sort, (deposit), options; the search box takes the rest
 	local top = frame.contentTop
@@ -1135,7 +1129,7 @@ local function CreateContainer(kind)
 		self:SetValue("")
 		self:ClearFocus()
 	end)
-	W.AttachTooltip(search, L.SEARCH_HELP, L.SEARCH)
+	UI.AttachTooltip(search, {L.SEARCH, L.SEARCH_HELP}, "ANCHOR_TOP")
 	frame.Search = search
 
 	frame.BagBar = CreateFrame("Frame", nil, frame)
