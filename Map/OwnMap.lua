@@ -45,6 +45,7 @@ local arrow
 local areas, areasScale, areasDirty -- quest areas (QuestAreas.lua), the scale they were drawn at, a redraw due
 local areasSettle -- drawn while the scale changed: once more at the next frame, laid out by then
 local laidScale -- the canvas' scale the pins were last laid out for
+local rescaled -- the pins kept for a gliding zoom's scale since (Pins:Rescale): laid out once it settles
 local exploredDirty -- something was explored while the map was closed
 local members = {}
 local active = false
@@ -108,10 +109,20 @@ local function Place()
 	-- (offsets in the canvas' own units)
 	canvas:SetPoint("TOPLEFT", view, "TOPLEFT", vw / 2 / scale - x * w, -(vh / 2 / scale - y * h))
 	-- the pins, the character and the group are on the canvas and move with it: laid out
-	-- again only when its scale changes (zoom, a new map, the window's size)
-	if scale ~= laidScale then
-		laidScale = scale
-		ns.Pins:Layout()
+	-- again only when its scale changes (zoom, a new map, the window's size). While the zoom
+	-- glides, only kept at their size on screen (Pins:Rescale: no clusters, no selection), laid
+	-- out once it settles (this same call, with zoom == target)
+	if scale ~= laidScale or (rescaled and zoom == target) then
+		if zoom ~= target then
+			rescaled = true
+			ns.Pins:Rescale()
+		else
+			-- (also when the glide came back to the scale laid out before: the pins were kept for
+			-- the frames in between)
+			rescaled = false
+			laidScale = scale
+			ns.Pins:Layout()
+		end
 		OwnMap:UpdateUnits()
 	end
 	-- the areas are drawn for a size on screen (the frame's scale does not scale what it drew):
@@ -489,17 +500,28 @@ end
 -- the canvas' top left at (width * x, -height * y) (the Dungeon Journal does, every 0.05 s:
 -- WorldMapFrame:SetPinPosition fails on a frame that is not a game pin). With the game's
 -- canvas hidden they would vanish. So each such frame (a child of that canvas that is not a
--- pin of the game's pools, which have owningMap) is hooked once, and each time its owner
+-- pin of the game's map system: IsMapPin) is hooked once, and each time its owner
 -- anchors it there while ours is on, it is moved onto ours, in the same call (no frame drawn
--- in between): the same spot on the game's map (on ours when the two maps differ, through the
--- world position, else it stays unseen on the hidden canvas), at the size it has on the game's
--- map, kept on screen as ours zooms. New frames are looked for when the canvas' number of
--- children changes. Once ours is off, it is given back its scale and the game's canvas (its
+-- in between): the same spot on the game's map (when ours shows another map, only a map inside
+-- ours, through the maps' rectangles: OnOurMap; else it stays unseen on the hidden canvas, and a
+-- line on our map says where they are: UpdateForeignHint), at the size it has on the game's map,
+-- kept on screen as ours zooms. New frames are looked for when the canvas' number of children
+-- changes (FindForeign). Once ours is off, it is given back its scale and the game's canvas (its
 -- owner anchors it again). Its click, tooltip and look stay its owner's.
 local foreign = setmetatable({}, {__mode = "k"}) -- frame -> its own scale
 local hooked = setmetatable({}, {__mode = "k"})
 local adopting = false
 local childCount = 0
+
+-- A pin of the game's map system (MapCanvasPinMixin: the game's pools' pins, and other addons' made
+-- the same way): the game places and draws it on its own canvas, never ours to move. Told by the
+-- mixin's method, which a pin keeps for good, not by owningMap alone: the game clears owningMap when
+-- a pin goes back to its pool (OnPinReleased, Blizzard_MapCanvas.lua), and a pin seen then was taken
+-- for another addon's frame and moved onto our map each time the game used it again (18/11: the
+-- game's own quest button beside each of our badges, at the game's rounded spot).
+local function IsMapPin(frame)
+	return frame.owningMap ~= nil or frame.SetOwningMap ~= nil
+end
 
 local function OnOurMap(x, y)
 	local gameID = map:GetMapID()
@@ -518,8 +540,10 @@ end
 -- A Dungeon Journal map marker (Systems/MapMarkers.lua: dungeonIcon and dungeonGlow, both the
 -- game's "Dungeon" atlas, a small grey house on this client, set once when the marker is made;
 -- the addon only shows or hides them after): our painted dungeon icon, as our own dungeon pins,
--- and no glow copy behind it. Looks only, once per marker.
+-- and no glow copy behind it; its quest turn-in marker, our complete-quest badge. Looks only,
+-- once per marker.
 local DUNGEON_ICON = ns.PIN_MEDIA .. "dungeon"
+local TURN_IN_ICON, TURN_IN_SIZE = ns.PIN_MEDIA .. "quest_poi_complete", 26
 local dressed = setmetatable({}, {__mode = "k"})
 
 local function DressForeign(frame)
@@ -532,13 +556,33 @@ local function DressForeign(frame)
 		icon:SetSize(22, 22)
 	end
 	if type(glow) == "table" and glow.SetAlpha then glow:SetAlpha(0) end
+	-- its quest turn-in marker (turnInButton: the game's quest POI ring, its inner glow on hover
+	-- and the turn-in "?" atlas, or the addon's own picture; set once when made): our painted
+	-- complete-quest badge, as our own quest POIs, the ring and glow out of sight
+	local turnIn = frame.turnInButton
+	if type(turnIn) == "table" and type(turnIn.icon) == "table" and turnIn.icon.SetTexture then
+		for _, key in ipairs({"ring", "lit"}) do
+			local region = turnIn[key]
+			if type(region) == "table" and region.SetAlpha then region:SetAlpha(0) end
+		end
+		turnIn.icon:SetTexture(TURN_IN_ICON)
+		turnIn.icon:SetTexCoord(0, 1, 0, 1)
+		turnIn.icon:SetSize(TURN_IN_SIZE, TURN_IN_SIZE)
+	end
 end
 
+-- (its owner anchors it again every 0.05 s: the parent and scale set again only when they changed,
+-- each a new layout of the frame and its children)
 local function Move(frame, point, scale, x, y)
-	local level = frame:GetFrameLevel()
-	frame:SetParent(canvas)
-	frame:SetFrameLevel(level) -- (its owner's: the Dungeon Journal's are over everything)
-	frame:SetScale(scale)
+	local parent = frame:GetParent()
+	if parent ~= canvas then
+		local level = frame:GetFrameLevel()
+		-- (one child less on the game's canvas, not one more frame of its own: FindForeign)
+		if parent == gameCanvas then childCount = childCount - 1 end
+		frame:SetParent(canvas)
+		frame:SetFrameLevel(level) -- (its owner's: the Dungeon Journal's are over everything)
+	end
+	if abs(frame:GetScale() - scale) > 1e-4 then frame:SetScale(scale) end
 	frame:ClearAllPoints()
 	frame:SetPoint(point, canvas, "TOPLEFT", x, y)
 end
@@ -549,7 +593,7 @@ local function Adopt(frame, point, relative, relativePoint, x, y)
 	if adopting or not (active and mapID and canvas) or relative ~= gameCanvas or point ~= "CENTER"
 		or relativePoint ~= "TOPLEFT" then return end
 	if type(x) ~= "number" or type(y) ~= "number" or issecret(x) or issecret(y) then return end
-	if frame:IsProtected() then return end
+	if frame:IsProtected() or IsMapPin(frame) then return end
 	-- MapUtils' pins (its quests, quest givers, dungeons, piers, markers: MapUtils:SetCanvasPinScale
 	-- marks each one with canvasMapID / rescaleFactor before placing it) stay on the game's
 	-- canvas: our map draws the same things itself (Data\ from MapUtils, the quest log's quests),
@@ -565,7 +609,7 @@ local function Adopt(frame, point, relative, relativePoint, x, y)
 		local own = foreign[frame]
 		if own and frame:GetParent() == canvas then
 			adopting = true
-			pcall(frame.SetParent, frame, gameCanvas)
+			if pcall(frame.SetParent, frame, gameCanvas) then childCount = childCount + 1 end
 			pcall(frame.SetScale, frame, own)
 			adopting = false
 		end
@@ -585,13 +629,14 @@ local function Adopt(frame, point, relative, relativePoint, x, y)
 	adopting = false
 end
 
--- Hooks the frames not seen yet, and moves those already anchored on the game's canvas.
+-- Hooks the frames not seen yet, and moves those already anchored on the game's canvas. The count
+-- kept follows the frames we move off and back onto the game's canvas (Move, Adopt) and is taken
+-- again after the look: it changes only when frames come or go by their owners' doing (else a
+-- frame born as another was moved here would leave it where it was: never seen).
 local function FindForeign()
-	local count = gameCanvas:GetNumChildren()
-	if count == childCount then return end
-	childCount = count
+	if gameCanvas:GetNumChildren() == childCount then return end
 	for _, child in ipairs({gameCanvas:GetChildren()}) do
-		if not hooked[child] and child.owningMap == nil and not child:IsProtected() then
+		if not hooked[child] and not IsMapPin(child) and not child:IsProtected() then
 			hooked[child] = true
 			hooksecurefunc(child, "SetPoint", function(frame, ...)
 				if active then F.Call(Adopt, frame, ...) end
@@ -599,11 +644,45 @@ local function FindForeign()
 			if child:GetNumPoints() == 1 then F.Call(Adopt, child, child:GetPoint(1)) end
 		end
 	end
+	childCount = gameCanvas:GetNumChildren()
 end
 
 -- the other addons' frames moved onto our map (frame -> its own scale), for /foui map pinos
 function OwnMap:ForeignFrames()
 	return foreign
+end
+
+-- Other addons draw their markers for the game's map only, and ours never changes the game's (it
+-- would bring back the blocked actions in a fight): browsed to another map, a marker the game's map
+-- holds is not on ours. Then a line at the bottom says where they are. A marker: a shown frame left
+-- on the game's canvas, anchored by its center as Adopt takes them (not MapUtils', drawn by us).
+local FOREIGN_EVERY = 0.5
+local foreignHint, foreignWait = nil, 0
+
+local function Unseen(frame)
+	if frame:GetParent() ~= gameCanvas or not frame:IsShown() or IsMapPin(frame) or frame.canvasMapID ~= nil
+		or frame.rescaleFactor ~= nil or frame:GetNumPoints() ~= 1 then return false end
+	local point, relative, relativePoint = frame:GetPoint(1)
+	return point == "CENTER" and relative == gameCanvas and relativePoint == "TOPLEFT"
+end
+
+local function UpdateForeignHint()
+	if not foreignHint then return end
+	local gameID = map:GetMapID()
+	local away = false
+	if type(gameID) == "number" and gameID ~= mapID then
+		for frame in pairs(hooked) do
+			if Unseen(frame) then
+				away = true
+				break
+			end
+		end
+	end
+	if away then
+		local info = C_Map.GetMapInfo(gameID)
+		foreignHint:SetFormattedText(L.OWN_MAP_FOREIGN_AWAY, info and info.name or "?")
+	end
+	foreignHint:SetShown(away)
 end
 
 local function ReleaseForeign()
@@ -680,6 +759,11 @@ local function OnUpdate(_, elapsed)
 		OwnMap:UpdateUnits() -- (the character and the group move by themselves)
 		FindForeign()
 	end
+	foreignWait = foreignWait - elapsed
+	if foreignWait <= 0 then
+		foreignWait = FOREIGN_EVERY
+		UpdateForeignHint()
+	end
 end
 
 
@@ -705,26 +789,77 @@ function Quests:IsEnabled()
 	return active
 end
 
-function Quests:Collect(id, _, add)
-	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, id)
-	if not ok or type(list) ~= "table" then return end
-	for _, quest in ipairs(list) do
-		local questID, x, y = quest.questID, quest.x, quest.y
-		if type(questID) == "number" and type(x) == "number" and type(y) == "number"
-			and not issecret(questID) and not issecret(x) and not issecret(y) then
-			local complete = C_QuestLog.IsComplete(questID)
-			local icon = complete and "quest_poi_complete" or "quest_poi_progress"
-			local iconSelected = complete and "quest_poi_complete_selected" or "quest_poi_progress_selected"
-			add({x = x, y = y, questID = questID, complete = complete, level = 4, cluster = true,
-				icon = ns.PIN_MEDIA .. icon, iconSelected = ns.PIN_MEDIA .. iconSelected})
+-- The quests the game shows on map id: how many, into shownIDs / shownX / shownY (positions on id).
+-- The game keeps its quest data for one map at a time (C_QuestLog.GetMapForQuestPOIs: the game's
+-- map while it is open; ours may browse elsewhere) and its own map reads only the map held
+-- (QuestLogMixin syncs the data to its map, then QuestDataProvider reads GetQuestsOnMap of that
+-- map). Asked for another map, the quests of the map held come back at that map's own positions
+-- (18/11: a zone's badges out in the sea of its continent). So only the map held is read, and on
+-- another map shown its quests are put in place through the maps' rectangles (ns.ChildRect, as our
+-- pins and the player's arrow): the held map inside the one shown (a zone on its continent), or the
+-- one shown inside the held one (a zone of the continent held); none else. A position off the map
+-- shown is left out. Entries the game leaves off its own map are left out too (isMapIndicatorQuest:
+-- QuestDataProviderMixin:ShouldShowQuest).
+local shownIDs, shownX, shownY = {}, {}, {}
+local function QuestsShown(id)
+	local source, scaleX, scaleY, offsetX, offsetY = id, 1, 1, 0, 0
+	local held = ns.QuestAreas and ns.QuestAreas.HeldMap and ns.QuestAreas.HeldMap()
+	if held and held ~= id then
+		local rect = ns.ChildRect(held, id)
+		if rect then -- x on id = left + x on held * width
+			scaleX, scaleY, offsetX, offsetY = rect[2] - rect[1], rect[4] - rect[3], rect[1], rect[3]
+		else
+			rect = ns.ChildRect(id, held)
+			if not rect then return 0 end
+			-- x on id = (x on held - left) / width
+			scaleX, scaleY = 1 / (rect[2] - rect[1]), 1 / (rect[4] - rect[3])
+			offsetX, offsetY = -rect[1] * scaleX, -rect[3] * scaleY
 		end
+		source = held
+	end
+	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, source)
+	if not ok or type(list) ~= "table" then return 0 end
+	local count = 0
+	for _, quest in ipairs(list) do
+		local questID, x, y, indicator = quest.questID, quest.x, quest.y, quest.isMapIndicatorQuest
+		if type(questID) == "number" and type(x) == "number" and type(y) == "number"
+			and not issecret(questID) and not issecret(x) and not issecret(y)
+			and not (indicator ~= nil and not issecret(indicator) and indicator) then
+			x, y = offsetX + x * scaleX, offsetY + y * scaleY
+			if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+				count = count + 1
+				shownIDs[count], shownX[count], shownY[count] = questID, x, y
+			end
+		end
+	end
+	return count
+end
+
+function Quests:Collect(id, _, add)
+	for i = 1, QuestsShown(id) do
+		local questID = shownIDs[i]
+		local complete = C_QuestLog.IsComplete(questID)
+		local icon = complete and "quest_poi_complete" or "quest_poi_progress"
+		local iconSelected = complete and "quest_poi_complete_selected" or "quest_poi_progress_selected"
+		add({x = shownX[i], y = shownY[i], questID = questID, complete = complete, level = 4, cluster = true,
+			icon = ns.PIN_MEDIA .. icon, iconSelected = ns.PIN_MEDIA .. iconSelected})
 	end
 end
 
 -- Selected, or pointed at in the quest log (under the mouse there, or its details open).
-function Quests:IsTracked(entry)
+-- (context: Pins' table for one pass over every entry of every pin, the selected and the pointed
+-- quest read once for all of them)
+function Quests:IsTracked(entry, context)
 	local questID = entry.questID
-	return ns.SuperTrackedQuest() == questID or (ns.QuestLog and ns.QuestLog:PointedQuest() == questID)
+	if not context then
+		return ns.SuperTrackedQuest() == questID or (ns.QuestLog and ns.QuestLog:PointedQuest() == questID)
+	end
+	if not context.quests then
+		context.quests = true
+		context.selected = ns.SuperTrackedQuest()
+		context.pointed = ns.QuestLog and ns.QuestLog:PointedQuest()
+	end
+	return questID ~= nil and (questID == context.selected or questID == context.pointed)
 end
 
 -- Each quest of the pin: "[31] Title" in the color of its difficulty (as in the quest log),
@@ -866,8 +1001,7 @@ local function SelectedMoved()
 	if ns.Minimap and ns.Minimap.RefreshPins then ns.Minimap:RefreshPins() end
 end
 
-ns:RegisterEvent("SUPER_TRACKING_CHANGED", SelectedMoved)
-ns:RegisterEvent("QUEST_LOG_UPDATE", SelectedMoved)
+ns:RegisterEvent("SUPER_TRACKING_CHANGED", SelectedMoved) -- (and after the quest log's bursts: QuestLogSettled)
 
 -- Points of interest (capitals and the like); the towns' and cities' art becomes our house.
 local POIs = {worldOnly = true}
@@ -1005,6 +1139,13 @@ local function Create()
 	label = top:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 	label:SetPoint("TOP", 0, -14)
 	label:SetShadowOffset(1, -1)
+	-- other addons' markers left on the game's map (UpdateForeignHint)
+	-- (over the coordinates' box at the bottom middle, Coords.lua: 22 px from 6 up)
+	foreignHint = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	foreignHint:SetPoint("BOTTOM", 0, 36)
+	foreignHint:SetTextColor(0.85, 0.82, 0.7)
+	foreignHint:SetShadowOffset(1, -1)
+	foreignHint:Hide()
 
 	view:SetScript("OnMouseDown", OnMouseDown)
 	view:SetScript("OnMouseUp", OnMouseUp)
@@ -1211,27 +1352,42 @@ local function Setup()
 	OwnMap:Apply()
 end
 
--- The quest log changes often (each kill of an objective): the pins are rebuilt only when
--- the quests the game shows on the map, or which of them are complete, change.
-local questKey
-ns:RegisterEvent("QUEST_LOG_UPDATE", function()
+-- The quest log changes often, in bursts (each kill of an objective, each loot, several times a
+-- second in a fight): looked at once, QUESTS_SETTLE after the first of a burst (the later ones do
+-- not put it off: a fight's steady stream would put it off for good). Then:
+--   * the minimap's pins collected again when the selected quest's spot moved (SelectedMoved);
+--   * our map's pins rebuilt only when the quests the game shows on it, or which of them are
+--     complete, change. Closed, nothing is looked at: the pins are only marked to be collected again
+--     when it opens (Pins' own OnShow), and the key is taken again then.
+local QUESTS_SETTLE = 0.2
+local questKey, questsQueued
+
+local function QuestLogSettled()
+	questsQueued = false
+	SelectedMoved()
 	if not (active and mapID) then return end
-	local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, mapID)
-	local key = ""
-	if ok and type(quests) == "table" then
-		local parts = {}
-		for i, quest in ipairs(quests) do
-			local questID = quest.questID
-			if type(questID) == "number" and not issecret(questID) then
-				parts[i] = questID .. (C_QuestLog.IsComplete(questID) and "c" or "")
-			end
-		end
-		key = table.concat(parts, ",")
+	if not map:IsShown() then
+		questKey = nil
+		ns.Pins:Refresh() -- (closed: only marks the pins to be collected when it opens)
+		return
 	end
+	-- (the quests our badges show, read as Quests:Collect reads them)
+	local parts = {}
+	for i = 1, QuestsShown(mapID) do
+		local questID = shownIDs[i]
+		parts[i] = questID .. (C_QuestLog.IsComplete(questID) and "c" or "")
+	end
+	local key = table.concat(parts, ",")
 	if key ~= questKey then
 		questKey = key
 		Refresh()
 	end
+end
+
+ns:RegisterEvent("QUEST_LOG_UPDATE", function()
+	if questsQueued then return end
+	questsQueued = true
+	ns:Defer("ownMapQuests", QuestLogSettled, QUESTS_SETTLE)
 end)
 ns:RegisterEvent("AREA_POIS_UPDATED", Refresh)
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()

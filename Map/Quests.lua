@@ -496,9 +496,14 @@ end
 
 Pins:Register(Quests)
 
--- The quest log changes often (every objective): only a change in what is in it, or in what is
--- complete, redraws, and only a change in what is in it reads availability again.
-ns:RegisterEvent("QUEST_LOG_UPDATE", function()
+-- The quest log changes often, in bursts (every objective, every loot): read once, LOG_SETTLE after
+-- the first update of a burst (the later ones do not put it off). Only a change in what is in it, or
+-- in what is complete, redraws, and only a change in what is in it reads availability again.
+local LOG_SETTLE = 0.2
+local logQueued = false
+
+local function LogSettled()
+	logQueued = false
 	if not GIVERS or not logRead then return end
 	local changed, setChanged = ReadLog()
 	if setChanged then
@@ -507,6 +512,12 @@ ns:RegisterEvent("QUEST_LOG_UPDATE", function()
 	if changed then
 		Pins:MarkDirty()
 	end
+end
+
+ns:RegisterEvent("QUEST_LOG_UPDATE", function()
+	if logQueued or not GIVERS or not logRead then return end
+	logQueued = true
+	ns:Defer("questsLog", LogSettled, LOG_SETTLE)
 end)
 
 -- These change what can be taken: availability is read again.

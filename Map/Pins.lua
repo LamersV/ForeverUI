@@ -10,7 +10,8 @@
 	  provider:Collect(mapID, mapInfo, add)   add(entry)
 	  provider:Tooltip(pin, entries)          entries of this pin (a cluster has several)
 	  provider:OnClick(pin, button, entry)    optional; return true when handled
-	  provider:IsTracked(entry)               optional; true: selected like the waypoint
+	  provider:IsTracked(entry, [context])    optional; true: selected like the waypoint (context: a
+	                                          table wiped once per pass, for state read once)
 	  provider.worldOnly                      not on the minimap
 	  provider.miniOnly                       only on the minimap
 	Entry: x, y (on the shown map), icon, [scale] (times the pin's size), [clusterKey] (clusters
@@ -407,7 +408,8 @@ local function ShowPin(index, list, x, y, count, width, height, scale)
 	pin.Icon:SetVertexColor(1, 1, 1, entry.desaturate and 0.75 or 1)
 	pin.Count:SetText(count > 1 and count or "")
 	pin:SetFrameLevel(baseLevel + (entry.level or 0))
-	scale = scale * (entry.scale or 1)
+	pin.mapX, pin.mapY, pin.entryScale = x, y, entry.scale or 1 -- (for Pins:Rescale)
+	scale = scale * pin.entryScale
 	pin:SetScale(scale)
 	pin:ClearAllPoints()
 	pin:SetPoint("CENTER", canvas, "TOPLEFT", x * width / scale, -y * height / scale)
@@ -456,9 +458,29 @@ function Pins:Layout()
 	self:UpdateWaypoint()
 end
 
+-- The pins shown kept at their size on screen for the canvas' new scale, each where it was laid out:
+-- what our map does at each frame of a gliding zoom (no clusters made again, no selection looked at:
+-- Pins:Layout once the zoom settles).
+function Pins:Rescale()
+	if not canvas or not WorldMapFrame:IsShown() then return end
+	local canvasScale = canvas:GetScale()
+	local width, height = canvas:GetSize()
+	if not canvasScale or canvasScale <= 0 or width <= 0 or height <= 0 then return end
+	local base = ns.db.pinScale / canvasScale
+	for i = 1, shownCount do
+		local pin = pins[i]
+		local scale = base * pin.entryScale
+		pin:SetScale(scale)
+		pin:ClearAllPoints()
+		pin:SetPoint("CENTER", canvas, "TOPLEFT", pin.mapX * width / scale, -pin.mapY * height / scale)
+	end
+end
+
 -- Marks the pin(s) holding the current waypoint: their selected icon, else a ring.
+local trackContext = {} -- (what IsTracked reads once per call: see Quests:IsTracked)
 function Pins:UpdateWaypoint()
 	local wmap, wx, wy = ns:GetWaypoint()
+	wipe(trackContext)
 	for i = 1, shownCount do
 		local pin = pins[i]
 		local tracked = false
@@ -474,7 +496,7 @@ function Pins:UpdateWaypoint()
 		if not tracked then
 			for _, entry in ipairs(pin.list) do
 				local provider = entry.provider
-				if provider.IsTracked and provider:IsTracked(entry) then
+				if provider.IsTracked and provider:IsTracked(entry, trackContext) then
 					tracked = true
 					break
 				end

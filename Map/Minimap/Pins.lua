@@ -118,6 +118,7 @@ local worldCache = {} -- mapID -> {[x, y key] = {x, y, continent} or false}; map
 local pins = {}
 local shown = 0
 local rotate = false
+local trackContext = {} -- (IsTracked's state for one pass: see Pins.lua's providers)
 local near = {} -- candidates near the player (array) and where they were picked (x, y, reach, instance)
 local numNear = 0
 local NEAR_MARGIN = 50 -- yards
@@ -232,6 +233,7 @@ function MiniMap:UpdatePins(force)
 	end
 
 	local count = 0
+	wipe(trackContext) -- (the selection read once for this pass: Quests:IsTracked)
 	for i = 1, numNear do
 		local candidate = near[i]
 		-- world x grows to the north and world y to the west
@@ -248,7 +250,7 @@ function MiniMap:UpdatePins(force)
 			local entry = candidate.entry
 			-- selected like on the map (the selected quest: its light badge), for providers that say
 			local provider = entry.provider
-			local tracked = provider and provider.IsTracked and provider:IsTracked(entry) and true or false
+			local tracked = provider and provider.IsTracked and provider:IsTracked(entry, trackContext) and true or false
 			-- its look only when the pin now shows another entry or selection: walking, it only moves
 			if force or pin.list[1] ~= entry or pin.tracked ~= tracked then
 				pin.list[1] = entry
