@@ -95,13 +95,7 @@ end
 
 -- Our box (fill and rim) around a bar, on owner.
 local function Box(owner, bar)
-	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "track")
-	local rim = Kit.Sliced(owner, "rim", "OVERLAY", 7, "rimSoft")
-	for _, texture in ipairs({box, rim}) do
-		texture:SetPoint("TOPLEFT", bar, "TOPLEFT", -CAST_OUT_X, CAST_OUT_Y)
-		texture:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", CAST_OUT_X, -CAST_OUT_Y)
-	end
-	return box, rim
+	return T.Bars.Track(owner, bar, CAST_OUT_X, CAST_OUT_Y)
 end
 
 -- text in one of our fonts at the game's size (plus bonus px), outlined (it sits on the fill or

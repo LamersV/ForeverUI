@@ -12,6 +12,8 @@
 		Bars.RoundFillOff(refs)                       the region's own fill back, ours hidden
 		Bars.PaintRoundFill(refs, r, g, b)            ours in a colour (a secret one: the game's shows)
 		Bars.FillSpark(owner, region, sublevel)       a thin accent spark on the fill's end
+		Bars.Track(owner, region, outX, outY, rimLayer, rimSublevel)   the dark track and its
+		                                              soft gold rim around a bar
 
 	Ours takes the region's rect by anchors, so a bar's value is never read (it may be secret).
 --]]
@@ -149,4 +151,20 @@ function Bars.FillSpark(owner, region, sublevel)
 	spark:SetPoint("BOTTOM", region, "BOTTOMRIGHT", 0, 0)
 	spark:Hide()
 	return spark
+end
+
+
+-- A bar's track: our dark rounded box (opaque: it hides the game's art) and its soft gold rim
+-- (every bar's, the same colour), region's rect grown by outX at the sides and outY (default
+-- outX) at the top and bottom. The rim on rimLayer / rimSublevel (default OVERLAY 7: over the
+-- fill; a bar with texts over the fill passes a lower one). Returns track, rim.
+function Bars.Track(owner, region, outX, outY, rimLayer, rimSublevel)
+	outY = outY or outX
+	local track = Skin.Sliced(owner, "fill", "BACKGROUND", -8, "track")
+	local rim = Skin.Sliced(owner, "rim", rimLayer or "OVERLAY", rimSublevel or 7, "rimSoft")
+	for _, texture in ipairs({track, rim}) do
+		texture:SetPoint("TOPLEFT", region, "TOPLEFT", -outX, outY)
+		texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", outX, -outY)
+	end
+	return track, rim
 end

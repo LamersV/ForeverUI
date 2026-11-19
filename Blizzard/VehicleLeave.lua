@@ -31,7 +31,6 @@
 --]]
 
 local _, F = ...
-local T = F.Theme
 local Kit = F.SkinKit
 
 F.AddStrings({
@@ -47,17 +46,9 @@ local PUSHED_SHADE = 0.75 -- the arrow while the button is held down
 
 local Skin = {}
 local buttons = setmetatable({}, {__mode = "k"}) -- button -> {fill, rim}
-local fillAlpha = F.Skins.defaults.buttonAlpha
 
 
 --[[ Pieces ]]--
-
--- A theme texture on button, nine-sliced, over its rect.
-local function SlicedTexture(button, file, layer, sublevel)
-	local texture = Kit.Sliced(button, file, layer, sublevel)
-	texture:SetAllPoints(button)
-	return texture
-end
 
 -- One of the game's state textures showing our arrow, uncropped.
 local function Arrow(texture, shade)
@@ -82,13 +73,7 @@ local function Dress()
 	if buttons[button] or type(button) ~= "table" or type(button.IsObjectType) ~= "function" then return end
 	if (button.IsForbidden and button:IsForbidden()) or not button:IsObjectType("Button") then return end
 
-	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8)
-	fill:SetVertexColor(T.RGBA("control", fillAlpha))
-	local rim = SlicedTexture(button, "rim", "BORDER", -8)
-	rim:SetVertexColor(T.RGBA("rimSoft"))
-	local hover = SlicedTexture(button, "rim", "HIGHLIGHT", 7)
-	hover:SetVertexColor(T.RGBA("rimStrong"))
-	buttons[button] = {fill = fill, rim = rim}
+	buttons[button] = Kit.GlassBox(button, 0) -- (the glass and rims: Blizzard/Window.lua)
 
 	Arrow(button:GetNormalTexture(), 1)
 	Arrow(button:GetPushedTexture(), PUSHED_SHADE)
@@ -100,19 +85,12 @@ end
 
 --[[ Module ]]--
 
-function Skin.Apply(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
+function Skin.Apply()
 	if InCombatLockdown() then
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Dress) end)
 	else
 		Dress()
 	end
-end
-
--- buttonAlpha changed (live)
-function Skin.Refresh(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
-	for _, refs in pairs(buttons) do refs.fill:SetVertexColor(T.RGBA("control", fillAlpha)) end
 end
 
 F.Skins:Register("vehicleleave", Skin, {section = "hud"})

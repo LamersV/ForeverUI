@@ -131,9 +131,7 @@ local OVERRIDE_ART = {
 
 local ActionBars = {}
 local dressed = setmetatable({}, {__mode = "k"}) -- button -> {fill, rim, hotkey, chevron, tint}
-local fills = setmetatable({}, {__mode = "k"}) -- every box fill painted with buttonAlpha -> true
 local panels = setmetatable({}, {__mode = "k"}) -- frame -> true (our panel made)
-local fillAlpha = F.Skins.defaults.buttonAlpha -- the box's opacity (the skins page's buttonAlpha)
 local passes = {} -- other files' dress passes (Blizzard/TotemBar.lua), run with ours
 
 
@@ -151,17 +149,11 @@ local function SlicedTexture(button, file, layer, sublevel, outset, around)
 	return texture
 end
 
--- Our box on a small button that is not an action button: the glass fill (buttonAlpha), the
--- soft rim and the gold rim the game shows on mouse-over (HIGHLIGHT layer).
+-- Our box on a small button that is not an action button (Kit.GlassBox), outset (default
+-- OUTSET) past its edges.
 local function Box(frame, outset)
-	local fill = SlicedTexture(frame, "fill", "BACKGROUND", -8, outset)
-	fill:SetVertexColor(T.RGBA("control", fillAlpha))
-	fills[fill] = true
-	local rim = SlicedTexture(frame, "rim", "BORDER", -8, outset)
-	rim:SetVertexColor(T.RGBA("rimSoft"))
-	local hover = SlicedTexture(frame, "rim", "HIGHLIGHT", 7, outset)
-	hover:SetVertexColor(T.RGBA("rimStrong"))
-	return fill, rim
+	local refs = Kit.GlassBox(frame, outset or OUTSET)
+	return refs.fill, refs.rim
 end
 
 -- Our panel behind a bar or a popup (in the place of the game's art), once per frame.
@@ -352,9 +344,7 @@ local function Dress(button)
 	if type(width) == "number" and width > 0 and width < SMALL_ICON then
 		inset = math.max(0, inset - SMALL_GROW)
 	end
-	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, -inset, icon)
-	fill:SetVertexColor(T.RGBA("control", fillAlpha))
-	fills[fill] = true
+	local fill = Kit.Glass(SlicedTexture(button, "fill", "BACKGROUND", -8, -inset, icon))
 	local rim = SlicedTexture(button, "rim", "OVERLAY", -8, -inset, icon)
 
 	-- our mask on the icon (the game's IconMask stays: the icon shows where both let it)
@@ -516,8 +506,7 @@ F.ActionButtons = {
 
 --[[ Module ]]--
 
-function ActionBars.Apply(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
+function ActionBars.Apply()
 	if type(_G.ActionButton_UpdateRangeIndicator) == "function" then
 		hooksecurefunc("ActionButton_UpdateRangeIndicator", Safe(AfterRange))
 	end
@@ -525,14 +514,6 @@ function ActionBars.Apply(_, db)
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", DressAll) -- (a reload in combat)
 	else
 		DressAll()
-	end
-end
-
--- buttonAlpha changed (live): every box repainted now.
-function ActionBars.Refresh(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
-	for fill in pairs(fills) do
-		fill:SetVertexColor(T.RGBA("control", fillAlpha))
 	end
 end
 

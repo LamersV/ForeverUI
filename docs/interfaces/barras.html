@@ -45,8 +45,8 @@
 	/* painel atrás de uma lista (Panel): window a 0.9 + rimSoft */
 	.panel { border-radius: 6px; background: rgba(14, 15, 17, .9); border: 1.5px solid var(--rimSoft); }
 
-	/* ---- barras de XP e reputação (Blizzard/StatusBars.lua): trilho opaco, filete edgeHover, recorte 2 px ---- */
-	.sb { position: absolute; height: 14px; background: var(--track); border: 1.5px solid var(--edgeHover); border-radius: 6px; }
+	/* ---- barras de XP e reputação (Blizzard/StatusBars.lua): trilho opaco, filete rimSoft (o de toda barra), recorte 2 px ---- */
+	.sb { position: absolute; height: 14px; background: var(--track); border: 1.5px solid var(--rimSoft); border-radius: 6px; }
 	.sb .clip { position: absolute; inset: 2px; overflow: hidden; border-radius: 4px; }
 	.sb .band { position: absolute; left: 0; top: 0; bottom: 0; width: var(--r); background: rgba(69, 148, 255, .3); }
 	.sb .fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 4px; background: linear-gradient(var(--top), var(--bot)); }

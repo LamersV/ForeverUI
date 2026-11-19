@@ -151,13 +151,7 @@ local Readable = F.Readable -- (value when it can be read, else nil)
 
 -- our box (fill and rim) over region, outset past its edges; returns the rim
 local function Box(owner, region, outX, outY)
-	local Kit = F.SkinKit
-	local box = Kit.Sliced(owner, "fill", "BACKGROUND", -8, "track")
-	local rim = Kit.Sliced(owner, "rim", "OVERLAY", 7, "rimSoft")
-	for _, texture in ipairs({box, rim}) do
-		texture:SetPoint("TOPLEFT", region, "TOPLEFT", -outX, outY)
-		texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", outX, -outY)
-	end
+	local _, rim = T.Bars.Track(owner, region, outX, outY)
 	return rim
 end
 

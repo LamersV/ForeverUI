@@ -162,9 +162,8 @@ S:AddPage({key = "skins", title = L.PAGE_SKINS, icon = "Interface\\Icons\\INV_Mi
 			for _, key in ipairs(Skins.order[section]) do SkinRow(P, key) end
 		end
 		P:Slider{"buttonAlpha", L.OPT_SKIN_BUTTON_ALPHA, 0.1, 1, 0.05, percent = true, live = true,
-			tip = L.OPT_SKIN_BUTTON_ALPHA_TIP, disabled = ButtonAlphaOff, apply = function()
-				for _, key in ipairs(BUTTON_SKINS) do Skins:Refresh(key) end
-			end}
+			tip = L.OPT_SKIN_BUTTON_ALPHA_TIP, disabled = ButtonAlphaOff,
+			apply = function() F.SkinKit.PaintGlass() end} -- (every HUD button's glass, Blizzard/Window.lua)
 
 		P:Section(L.SEC_SKIN_ELSEWHERE)
 		P:Note(L.SKINS_ELSEWHERE)

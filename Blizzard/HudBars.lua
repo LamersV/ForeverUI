@@ -121,30 +121,13 @@ local MICRO_BUTTONS = {
 local BagSkin, MicroSkin = {}, {}
 local bagButtons = setmetatable({}, {__mode = "k"}) -- button -> {fill, rim}
 local microButtons = setmetatable({}, {__mode = "k"}) -- button -> {fill, rim}
-local fillAlpha = F.Skins.defaults.buttonAlpha
 
 
 --[[ Pieces ]]--
 
 
--- A theme texture on button, nine-sliced, over its rect grown by dx, dy px (shrunk if negative).
-local function SlicedTexture(button, file, layer, sublevel, dx, dy)
-	local texture = Kit.Sliced(button, file, layer, sublevel)
-	texture:SetPoint("TOPLEFT", button, "TOPLEFT", -dx, dy)
-	texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", dx, -dy)
-	return texture
-end
-
--- Our box on a button: the fill, the rim at rest and the gold rim the game shows on mouse-over.
-local function Box(button, dx, dy)
-	local fill = SlicedTexture(button, "fill", "BACKGROUND", -8, dx, dy)
-	fill:SetVertexColor(T.RGBA("control", fillAlpha))
-	local rim = SlicedTexture(button, "rim", "BORDER", -8, dx, dy)
-	rim:SetVertexColor(T.RGBA("rimSoft"))
-	local hover = SlicedTexture(button, "rim", "HIGHLIGHT", 7, dx, dy)
-	hover:SetVertexColor(T.RGBA("rimStrong"))
-	return {fill = fill, rim = rim}
-end
+-- Our box on a button (Kit.GlassBox): its rect grown by dx, dy px (shrunk if negative).
+local Box = Kit.GlassBox
 
 -- A text in the number font, at the game's size, outlined (it sits on the icon).
 local function NumberFont(text)
@@ -311,25 +294,9 @@ local function Run(func)
 	end
 end
 
--- buttonAlpha changed (live): every box of that skin repainted now.
-local function Repaint(boxes, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
-	for _, refs in pairs(boxes) do refs.fill:SetVertexColor(T.RGBA("control", fillAlpha)) end
-end
+function BagSkin.Apply() Run(DressBags) end
 
-function BagSkin.Apply(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
-	Run(DressBags)
-end
-
-function BagSkin.Refresh(_, db) Repaint(bagButtons, db) end
-
-function MicroSkin.Apply(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
-	Run(DressMicroMenu)
-end
-
-function MicroSkin.Refresh(_, db) Repaint(microButtons, db) end
+function MicroSkin.Apply() Run(DressMicroMenu) end
 
 F.Skins:Register("bagbar", BagSkin, {section = "hud"})
 F.Skins:Register("micromenu", MicroSkin, {section = "hud"})

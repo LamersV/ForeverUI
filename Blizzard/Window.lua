@@ -26,6 +26,8 @@
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.CollapseButton(button)      a list header's collapse button as our +/- glyph (Skin.HoverGlyph)
 		Kit.ListHeader(header, ruleY)   a list's section header: gold wash on hover, soft gold rule
+		Kit.GlassBox(owner, dx, dy, region)   a HUD button's box (the glass at the buttons' opacity,
+		                                rims); Kit.Glass(fill), Kit.PaintGlass() when the opacity changes
 		Kit.SelectBox(owner, opts)      a selectable row / card: fill, cyan wash and rim when selected,
 		                                hover; Kit.PaintSelect(refs, selected)
 		Kit.HeadingFont(button)         our heading font on a button's normal and highlight states
@@ -475,6 +477,50 @@ function Kit.StripTab(tab, inset, y, height, extra)
 	PaintStripTab(tab)
 	return box
 end
+
+--[[ The HUD's glass: the dark box behind the action, bag, menu and leave buttons ]]--
+
+-- One opacity for all of them (the skins page's "buttons' background", buttonAlpha), every
+-- fill painted with it now and again when it changes (Kit.PaintGlass).
+local glass = setmetatable({}, {__mode = "k"}) -- fill -> true
+
+function Kit.GlassAlpha()
+	local saved = F.saved and F.saved.skins
+	return tonumber(saved and saved.buttonAlpha) or F.Skins.defaults.buttonAlpha
+end
+
+-- fill (a theme fill texture) as glass: painted now and at each Kit.PaintGlass.
+function Kit.Glass(fill)
+	glass[fill] = true
+	fill:SetVertexColor(T.RGBA("control", Kit.GlassAlpha()))
+	return fill
+end
+
+function Kit.PaintGlass()
+	local alpha = Kit.GlassAlpha()
+	for fill in pairs(glass) do fill:SetVertexColor(T.RGBA("control", alpha)) end
+end
+
+-- A HUD button's box: the glass, the soft rim and the gold rim the game shows on mouse-over
+-- (HIGHLIGHT), over region (default owner) grown by dx, dy px (dy default dx; negative shrinks).
+-- Kept out of a layout frame's size (SpellFlyout's ResizeLayoutFrame counts its regions).
+-- Returns {fill, rim}.
+function Kit.GlassBox(owner, dx, dy, region)
+	region, dy = region or owner, dy or dx
+	local function Texture(file, layer, sublevel)
+		local texture = Sliced(owner, file, layer, sublevel)
+		texture:SetPoint("TOPLEFT", region, "TOPLEFT", -dx, dy)
+		texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", dx, -dy)
+		texture.ignoreInLayout = true
+		return texture
+	end
+	local fill = Kit.Glass(Texture("fill", "BACKGROUND", -8))
+	local rim = Texture("rim", "BORDER", -8)
+	rim:SetVertexColor(T.RGBA("rimSoft"))
+	Texture("rim", "HIGHLIGHT", 7):SetVertexColor(T.RGBA("rimStrong"))
+	return {fill = fill, rim = rim}
+end
+
 
 --[[ Selectable boxes ]]--
 

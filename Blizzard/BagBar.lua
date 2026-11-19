@@ -121,7 +121,6 @@ local fx, icon, track, fill, freeText, freeTag, flash, alert, bounce, flashAnim,
 local keyring, keyIcon, keyFill
 local built, on = false, false
 local held, collapsedHeld = false, false -- the game's art held at alpha 0 (on / on and folded)
-local fillAlpha = F.Skins.defaults.buttonAlpha
 local hooked = setmetatable({}, {__mode = "k"}) -- regions whose SetAlpha we follow
 
 local counts = {}
@@ -338,7 +337,6 @@ local function PaintKeyring()
 	local keys = HasKeys()
 	keyIcon:SetDesaturated(not keys)
 	keyring:SetAlpha(keys and 1 or KEYRING_FAINT)
-	keyFill:SetVertexColor(T.RGBA("control", fillAlpha))
 end
 
 -- our key ring next to the backpack, on the side the bags open to (over the arrow's place)
@@ -528,7 +526,7 @@ end
 local function BuildKeyring()
 	keyring = CreateFrame("Button", nil, backpack)
 	keyring:RegisterForClicks("LeftButtonUp")
-	keyFill = Kit.Sliced(keyring, "fill", "BACKGROUND", -8)
+	keyFill = Kit.Glass(Kit.Sliced(keyring, "fill", "BACKGROUND", -8))
 	keyFill:SetAllPoints()
 	local rim = Kit.Sliced(keyring, "rim", "BORDER", -8, "rimSoft")
 	rim:SetAllPoints()
@@ -716,12 +714,10 @@ end
 --[[ Module ]]--
 
 function BagBar.Apply(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
 	SetOn(db.bagcompact)
 end
 
 function BagBar.Refresh(_, db)
-	fillAlpha = tonumber(db.buttonAlpha) or fillAlpha
 	SetOn(db.bagcompact)
 	PaintKeyring()
 end

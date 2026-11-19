@@ -321,7 +321,7 @@ local function Cover(container)
 	track:SetVertexColor(T.RGBA("track")) -- (opaque: it hides the game's art)
 	local rim = Sliced(cover, "rim", "BORDER", 0)
 	rim:SetAllPoints(cover)
-	rim:SetVertexColor(T.RGBA("edgeHover"))
+	rim:SetVertexColor(T.RGBA("rimSoft")) -- (every bar's rim: Theme/Bars.lua)
 
 	-- the clip inside the rim: the band, the fill, its highlight, the marks
 	local clip = CreateFrame("Frame", nil, cover)

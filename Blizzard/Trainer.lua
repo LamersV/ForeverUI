@@ -173,9 +173,7 @@ local function DressStatusBar(bar)
 	if name then
 		for _, key in ipairs({"Left", "Right", "Middle", "Background"}) do Fade(_G[name .. key]) end
 	end
-	local track = Kit.Around(Sliced(bar, "fill", "BACKGROUND", -8), bar, BAR_OUT)
-	track:SetVertexColor(T.RGBA("track"))
-	Kit.Around(Sliced(bar, "rim", "OVERLAY", 6, "edgeHover"), bar, BAR_OUT)
+	T.Bars.Track(bar, bar, BAR_OUT, BAR_OUT, "OVERLAY", 6)
 	-- (BORDER: under the rank's text, in ARTWORK)
 	local refs = Kit.RoundFill(bar, "BORDER", 1)
 	Kit.RoundFillOn(refs, bar:GetStatusBarTexture())
