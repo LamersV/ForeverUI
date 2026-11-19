@@ -32,7 +32,11 @@
 	    NormalTexture, a BorderFrame child with the gear-slot atlas), each set by
 	    InspectPaperDollItemSlotButton_Update (an item's icon, or the slot's background file),
 	    InspectFaction (the faction logo when the model can't be drawn: kept)
-	  * InspectGuildFrame: InspectGuildFrameBG (the parchment), the banner, the tabard and texts
+	  * InspectGuildFrame: InspectGuildFrameBG (the parchment), the banner (at InspectFrameInset's
+	    TOPLEFT 104, -4: the old window's centre), the tabard's halves anchored to it, the name
+	    (TOP at the page's CENTER, -18), the faction line under it and the member count 110
+	    lower (SetText by InspectGuildFrame_Update; anchored only in the XML): laid out by
+	    GuildLayout as one block centred in our window
 	  * InspectPVPFrame: kept the game's
 
 	Layout: roomier than the game's (Layout: WIDTH x HEIGHT, the slots SLOT_GAP apart, the model
@@ -267,6 +271,32 @@ local function Layout()
 	end
 end
 
+-- The guild page as one block centred in our window (the game's banner sits at a fixed place for
+-- its 338-wide window, the texts at the centre, the member count 110 under them): the banner
+-- (its border and the tabard's two halves are anchored to it), GUILD_NAME_GAP under it the name
+-- and the faction line, GUILD_COUNT_GAP under those the member count. GUILD_BLOCK_H: the block's
+-- height, to centre it under the title.
+local GUILD_NAME_GAP, GUILD_COUNT_GAP, GUILD_BLOCK_H = 22, 18, 236
+
+local function GuildLayout()
+	local page, banner = _G.InspectGuildFrame, _G.InspectGuildFrameBanner
+	if not (IsFrame(page) and IsFrame(banner)) then return end
+	local name, faction, count = page.guildName, page.guildLevel, page.guildNumMembers
+	banner:ClearAllPoints()
+	banner:SetPoint("TOP", page, "TOP", 0, -(TITLE_H + (HEIGHT - TITLE_H - GUILD_BLOCK_H) / 2))
+	if IsFrame(name) then
+		name:ClearAllPoints()
+		name:SetPoint("TOP", banner, "BOTTOM", 0, -GUILD_NAME_GAP)
+		Kit.Shadowed(Kit.Font(name, "Title", "title") or name)
+	end
+	if IsFrame(faction) then Kit.Shadowed(Kit.Font(faction, "Body", "textMuted") or faction) end
+	if IsFrame(count) and IsFrame(faction) then
+		count:ClearAllPoints()
+		count:SetPoint("TOP", faction, "BOTTOM", 0, -GUILD_COUNT_GAP)
+		Kit.Shadowed(Kit.Font(count, "Body", "gold") or count)
+	end
+end
+
 local MODEL_BACKGROUNDS = {"BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight"}
 local MODEL_BORDERS = {"TopLeft", "TopRight", "BottomLeft", "BottomRight", "Left", "Right", "Top", "Bottom", "Bottom2"}
 
@@ -320,6 +350,7 @@ local function Setup()
 	F.Call(DressModel)
 	F.Call(Layout)
 	F.Call(Fade, _G.InspectGuildFrameBG) -- the guild page's parchment (its banner and tabard stay)
+	F.Call(GuildLayout)
 	-- (a tab shown later, a page that came in combat: placed when the window shows)
 	window:HookScript("OnShow", function()
 		F.Call(PlaceTabs)
