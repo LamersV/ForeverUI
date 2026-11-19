@@ -162,66 +162,19 @@ function Markers:Count()
 end
 
 
---[[ Name box ]]--
+--[[ Name ]]--
 
-local nameBox
-
-local NAME_W = 340 -- (the medallion at the left of the form)
-local TITLE_H = 18 -- the title's line
-local HINT_H = 12 -- the small font's line
-
-local function CreateNameBox()
-	local pad, gap = T.space.md, T.space.sm
-	-- our medallion with the marker's icon (Markers:Rename) in the corner, the form right of it
-	local medal = UI.MedallionSize()
-	local left = medal + T.space.lg
-	local box = CreateFrame("Frame", nil, WorldMapFrame)
-	box:SetSize(NAME_W, math.max(medal + pad, pad + TITLE_H + gap + T.size.control + T.space.xs + HINT_H + pad))
-	box:SetPoint("CENTER", WorldMapFrame.ScrollContainer, "CENTER")
-	box:SetFrameLevel(math.min(WorldMapFrame.ScrollContainer:GetFrameLevel() + 9600, 9995))
-	Skin.Window(box)
-	box:EnableMouse(true)
-	box.Title = UI.Label(box, nil, "Heading")
-	box.Title:SetPoint("TOPLEFT", left, -pad)
-	box.Title:SetPoint("RIGHT", -pad, 0)
-	box.Title:SetJustifyH("LEFT")
-	box.Title:SetHeight(TITLE_H)
-	-- the theme's input; Enter and Escape are this box's own (set below): clicking away keeps
-	-- the box open and saves nothing, as before
-	box.Edit = UI.Input(box, {width = NAME_W - left - T.space.lg, maxLetters = 60})
-	box.Edit:SetPoint("TOPLEFT", box.Title, "BOTTOMLEFT", 0, -gap)
-	box.Hint = UI.Label(box, L.MARKER_NAME_HINT, "Small")
-	box.Hint:SetPoint("TOPLEFT", box.Edit, "BOTTOMLEFT", 0, -T.space.xs)
-	local function Close()
-		box.Edit:ClearFocus()
-		box:Hide()
-	end
-	box.Edit:SetScript("OnEnterPressed", function(self)
-		local marker = box.marker
-		if marker then
-			local text = strtrim(self:GetText() or "")
-			marker.n = text ~= "" and text or nil
-			Changed()
-		end
-		Close()
-	end)
-	box.Edit:SetScript("OnEscapePressed", Close)
-	box:SetScript("OnHide", function() box.marker = nil end)
-	box:Hide()
-	return box
-end
-
+-- The theme's dialog with a text field, the marker's icon in its medallion (the icon's path
+-- from the addon's folder, as the medallion takes it). Enter or OK saves; an empty name clears it.
 function Markers:Rename(marker)
 	if not marker then return end
-	nameBox = nameBox or CreateNameBox()
-	nameBox.marker = marker
-	nameBox.Title:SetText(L.MARKER_NAME)
-	-- (the icon's path from the addon's folder, as the medallion takes it)
-	UI.Medallion(nameBox, IconFile(marker.i):sub(#F.media + 1))
-	nameBox.Edit:SetValue(marker.n or "", true)
-	nameBox:Show()
-	nameBox.Edit:SetFocus()
-	nameBox.Edit:HighlightText()
+	UI.Confirm({title = L.MARKER_NAME, text = L.MARKER_NAME_HINT, medallion = IconFile(marker.i):sub(#F.media + 1),
+		input = true, value = marker.n or "", maxLetters = 60, select = true,
+		onAccept = function(text)
+			text = strtrim(text or "")
+			marker.n = text ~= "" and text or nil
+			Changed()
+		end})
 end
 
 

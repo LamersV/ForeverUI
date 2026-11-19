@@ -8,6 +8,8 @@
 		opts.input = true: a text field (opts.value, opts.placeholder, opts.maxLetters (255; 0: no
 		limit), opts.select: its text comes selected, ready for Ctrl+C); onAccept(text)
 		opts.danger = true: the main button says so in red (deleting something)
+		opts.medallion: our medallion in the box's corner with this painted icon (what the
+		question is about: a map marker), the texts right of it
 
 	Our own frame, not the game's StaticPopup: those hang the client in the gamepad
 	interface, and their slots are shared with every other addon. It cannot run protected
@@ -113,21 +115,35 @@ function UI.Confirm(opts)
 	if dialog.opts then dialog:Finish(false) end
 	dialog.opts = opts
 
+	-- the medallion in the corner: the texts start right of it
+	local left = T.space.lg
+	if opts.medallion then
+		UI.Medallion(dialog.box, opts.medallion)
+		left = UI.MedallionSize() + T.space.lg
+	end
+	if dialog.box.fuiMedallion then dialog.box.fuiMedallion.holder:SetShown(opts.medallion ~= nil) end
+	local width = WIDTH - left - T.space.lg
+
 	local y = T.space.lg
 	dialog.title:SetShown(opts.title ~= nil)
+	dialog.title:ClearAllPoints()
+	dialog.title:SetPoint("TOPLEFT", left, -y)
+	dialog.title:SetPoint("RIGHT", -T.space.lg, 0)
 	if opts.title then
 		dialog.title:SetText(opts.title)
 		y = y + 20 + T.space.sm
 	end
 	dialog.text:ClearAllPoints()
-	dialog.text:SetPoint("TOPLEFT", T.space.lg, -y)
+	dialog.text:SetPoint("TOPLEFT", left, -y)
+	dialog.text:SetWidth(width)
 	dialog.text:SetText(opts.text or "")
 	y = y + math.ceil(dialog.text:GetStringHeight()) + T.space.md
 
 	dialog.input:SetShown(opts.input and true or false)
 	if opts.input then
 		dialog.input:ClearAllPoints()
-		dialog.input:SetPoint("TOPLEFT", T.space.lg, -y)
+		dialog.input:SetPoint("TOPLEFT", left, -y)
+		dialog.input:SetWidth(width)
 		dialog.input:SetMaxLetters(opts.maxLetters or 255)
 		dialog.input:SetValue(opts.value or "", true)
 		dialog.input:SetPlaceholder(opts.placeholder)
@@ -149,7 +165,7 @@ function UI.Confirm(opts)
 		dialog.accept:SetPoint("TOPRIGHT", dialog.box, "TOP", -T.space.xs, -y)
 		dialog.cancel:SetPoint("TOPLEFT", dialog.box, "TOP", T.space.xs, -y)
 	end
-	dialog.box:SetHeight(y + T.size.control + T.space.lg)
+	dialog.box:SetHeight(math.max(y + T.size.control + T.space.lg, opts.medallion and UI.MedallionSize() + T.space.lg or 0))
 
 	dialog:Show()
 	if opts.input then

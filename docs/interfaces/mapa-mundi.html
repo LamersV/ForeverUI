@@ -120,11 +120,12 @@
 	.fmenu .mi .sub { margin-left: auto; width: 10px; height: 10px; color: var(--textMuted); }
 	.fmenu .mh { justify-content: center; }
 
-	.namebox { width: 300px; padding: 12px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-	.namebox .t-heading { display: flex; align-items: center; gap: 6px; height: 18px; }
-	.namebox .t-heading img { width: 18px; height: 18px; }
-	.namebox .fi { width: 268px; }
-	.namebox .t-small { margin-top: -4px; }
+	/* the marker's name: the theme's dialog (UI.Confirm, Widgets/Dialog.lua) with the marker in its medallion */
+	.namebox { position: relative; width: 360px; padding: 16px 16px 16px 66px; display: flex; flex-direction: column; gap: 8px; }
+	.namebox .medal { position: absolute; left: 0; top: 0; }
+	.namebox .fi { width: 278px; }
+	.namebox .btns { display: flex; justify-content: center; gap: 4px; margin: 4px 0 0 -50px; }
+	.namebox .btns .fb { width: 120px; }
 	.hintcard { height: 24px; display: inline-flex; align-items: center; padding: 0 12px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); font-size: 12px; white-space: nowrap; }
 </style>
 </head>
@@ -436,9 +437,11 @@
 		<div class="col" style="gap:28px">
 			<div class="col has-mk">
 				<div class="ui fw namebox">
-					<span class="t-heading"><img src="img/Map/Media/Markers/herb.png" alt="">Nome do marcador</span>
+					<span class="medal"><img src="img/Map/Media/Markers/herb.png" alt=""></span>
+					<span class="t-title">Nome do marcador</span>
+					<span class="t-body">Deixe em branco para ficar sem nome.</span>
 					<span class="fi focus">Mata-rei perto do lago<span style="width:1px;height:14px;background:var(--text)"></span></span>
-					<span class="t-small">Enter: salvar  ·  Esc: sem nome</span>
+					<div class="btns"><span class="fb primary">Okay</span><span class="fb">Cancelar</span></div>
 				</div>
 				<span class="mk" style="left:8px;top:10px">4</span>
 			</div>
@@ -461,7 +464,7 @@
 		<li><span class="n">1</span><div><b>Mostrar no mapa</b> — o menu do jogo com a nossa caixa; as mesmas chaves da página de opções do mapa, uma mudança aparece na hora e o menu fica aberto.<span class="src">MapFilter.lua:20-36, 57-84</span></div></li>
 		<li><span class="n">2</span><div><b>Sub-opção desligada</b> — “Onde entregar missões ainda em andamento” e “Missões repetíveis” ficam cinzas quando a opção de que dependem está desligada (aqui ligadas). No fim, “Mais opções...” abre a página Mapa-múndi.<span class="src">MapFilter.lua:66-69, 81-82</span></div></li>
 		<li><span class="n">3</span><div><b>Serviços das cidades</b> — liga todos e escolhe por tipo, cada um com o nosso ícone pintado.<span class="src">MapFilter.lua:72-78 · Map/Services.lua:24-29</span></div></li>
-		<li><span class="n">4</span><div><b>Nome do marcador</b> — janelinha de 300 px no centro do mapa: ícone de 18 px e título, campo do tema (268 px) e a dica. Abre sozinha depois de colocar um marcador.<span class="src">Markers.lua:159-208</span></div></li>
+		<li><span class="n">4</span><div><b>Nome do marcador</b> — o diálogo do tema (o mesmo de toda pergunta, sobre a tela escurecida): o ícone do marcador no medalhão, título, a dica, o campo (Enter salva, Esc cancela) e os botões. Abre sozinho depois de colocar um marcador.<span class="src">Markers.lua:Rename · Widgets/Dialog.lua</span></div></li>
 		<li><span class="n">5</span><div><b>Aviso ao colocar</b> — cartão de 24 px no topo da vista, sem mouse (os cliques chegam ao mapa).<span class="src">Markers.lua:260-277</span></div></li>
 		<li><span class="n">6</span><div><b>Dica do marcador</b> — o nome e a linha de ajuda (o clique direito abre o menu de renomear, trocar ícone ou remover).<span class="src">Markers.lua:70 · L.MARKER_HINT</span></div></li>
 	</ol>
