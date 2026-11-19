@@ -183,13 +183,7 @@ end
 local function DressMedallion()
 	local container = window.PortraitContainer
 	if IsFrame(container) and parts[container] then return end
-	local top = window:GetFrameLevel()
-	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
-	local holder = CreateFrame("Frame", nil, window)
-	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X - EDGE, Kit.MEDAL_Y)
-	holder:SetFrameLevel(top + 1)
-	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	local holder, icon = Kit.MedallionHolder(window, {above = "children", x = -EDGE})
 	medallion = icon
 	parts[holder] = icon
 	if IsFrame(container) then parts[container] = {icon = icon} end
@@ -575,11 +569,7 @@ end
 
 local function DressCollapse(button)
 	FadeRegions(button) -- normal, pushed and highlight art (set again by the game: alpha holds)
-	local glyph = Glyph(button, "minus", 10, "OVERLAY", 0, "textMuted")
-	glyph:SetPoint("CENTER")
-	local hover = Glyph(button, "minus", 10, "HIGHLIGHT", 1, "text")
-	hover:SetPoint("CENTER")
-	parts[button] = {glyph, hover}
+	parts[button] = {Skin.HoverGlyph(button, "minus", 10)}
 end
 
 local function DressListElement(frame)

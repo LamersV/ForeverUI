@@ -158,12 +158,9 @@ end
 local MEDALLION_ICON = "social_window"
 
 local function DressWindow()
-	Kit.Body(window, TITLE_H)
-	Kit.FadePortraitFrame(window)
+	Kit.Window(window, TITLE_H)
 	Fade(window.TopFade)
 	Fade(window.BottomFade)
-	Kit.Title(window)
-	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
 	F.Call(Kit.Medallion, window)
 	F.Call(Kit.PaintMedallion, window, MEDALLION_ICON)
 	F.Call(DressBar, window.BattleNetBar)
@@ -206,8 +203,7 @@ local function PaintTab(tab)
 		Kit.ClearTabIcon(box)
 		Kit.CopyIcon(box.icon, tab.Icon)
 	end
-	local checked = type(tab.GetChecked) == "function" and tab:GetChecked()
-	Kit.PaintTabBox(box, (tab.SelectedTexture:IsShown() or checked) and true or false)
+	Kit.PaintTabBox(box, Kit.TabSelected(tab))
 end
 
 local function DressTab(tab)
@@ -254,16 +250,6 @@ end
 
 --[[ Lists: headers and cards ]]--
 
-local function PaintCollapse(button)
-	local glyphs = parts[button]
-	if type(glyphs) ~= "table" or not glyphs.collapse then return end
-	Fade(button.Icon)
-	Fade(button.GetHighlightTexture and button:GetHighlightTexture())
-	local file = T.Texture(button.collapsed and "plus" or "minus")
-	glyphs[1]:SetTexture(file)
-	glyphs[2]:SetTexture(file)
-end
-
 -- A header (ListHeaderVisualTemplate: its art faded, set again on each state: alpha holds): our
 -- raised strip with a gold rim under the mouse, the title in our heading font, our +/- glyph.
 local function DressHeader(row)
@@ -280,17 +266,7 @@ local function DressHeader(row)
 		row:SetNormalFontObject(T.font.Heading)
 		row:SetHighlightFontObject(T.font.Heading)
 	end
-	local collapse = row.CollapseButton
-	if IsFrame(collapse) and IsFrame(collapse.Icon) and type(collapse.UpdateCollapsedState) == "function"
-		and not parts[collapse] then
-		local glyph = Kit.Glyph(collapse, "minus", 10, "OVERLAY", 0, "title")
-		glyph:SetPoint("CENTER", collapse.Icon, "CENTER")
-		local bright = Kit.Glyph(collapse, "minus", 10, "HIGHLIGHT", 1, "text")
-		bright:SetPoint("CENTER", collapse.Icon, "CENTER")
-		parts[collapse] = {collapse = true, glyph, bright}
-		hooksecurefunc(collapse, "UpdateCollapsedState", PaintCollapse)
-		PaintCollapse(collapse)
-	end
+	Kit.CollapseButton(row.CollapseButton)
 end
 
 -- the game's card atlas -> our look: a Battle.net friend's card with a cyan wash, a disabled

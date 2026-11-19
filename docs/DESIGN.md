@@ -89,13 +89,24 @@ São objetos de fonte próprios, feitos com a fonte do jogo no idioma do cliente
 | `dot`, `ring` | círculo cheio e contorno | botão de opção, polegar do controle deslizante |
 | `glow` | luz redonda suave | halos de foco e destaque |
 
-## Primitivas (`Theme/Skin.lua`)
+## Primitivas (`Theme/Skin.lua`, `Theme/Medallion.lua`, `Theme/Bars.lua`)
 
-- `Skin.Box(frame, estilo)`: fundo arredondado mais filete, pintados pelo estado.
-- `Skin.SetState(frame, estado)` e `Skin.SetStyle(frame, estilo)`.
+Uma implementação só de cada superfície, para os nossos frames e para os do jogo. Nada aqui grava campo no frame em que desenha (os do jogo também são vestidos): o que é feito é devolvido. A exceção é `Skin.Box`, só para os nossos widgets. O Kit das skins (`F.SkinKit`, `Blizzard/Window.lua`) reexporta estas mesmas funções, e uma skin lê tudo pelo Kit.
+
+- `Skin.Sliced(dono, arquivo, camada, subnível, cor)`: textura do tema com nine-slice; `Skin.Slice(textura)` só aplica as margens.
+- `Skin.Around(textura, região, folga)`: a textura sobre a região, com folga além das bordas.
+- `Skin.Glyph(dono, arquivo, tamanho, camada, subnível, cor)`: ícone de traço do tema (check, close, chevron...).
+- `Skin.HoverGlyph(dono, arquivo, tamanho, cor, corHover, âncora)`: o glifo apagado e uma cópia clara sob o mouse (sinal de recolher, setas).
+- `Skin.Panel(dono, opts)`: fundo arredondado mais filete, um cartão (`opts.fill`, `opts.rim`, `opts.region`, `opts.outset` ou `opts.insets`). Devolve fill, rim.
+- `Skin.IconBox(dono, ícone)`: a caixa em volta de um ícone, com filete dourado sob o mouse.
+- `Skin.RowHover(dono, fill)`: o realce de linha (lavagem e filete dourados).
+- `Skin.Box(frame, estilo)`: fundo e filete de um widget nosso, pintados pelo estado; `Skin.SetState(frame, estado)` e `Skin.SetStyle(frame, estilo)`.
 - `Skin.Window(frame)`: sombra, degradê escuro e filete dourado.
 - `Skin.Line(pai, cor, vertical)`: linha de 1 pixel real (nítida em qualquer escala).
-- `Skin.Icon(pai, arquivo, tamanho, cor)` e `Skin.Glow(frame, cor)`.
+- `Skin.Glow(frame, cor)`: halo suave.
+- `Skin.CROP` (0,08): o recorte da borda dos ícones do jogo; `Skin.OUTSET` (2): a folga da caixa de ícone.
+- Medalhão (`T.Medallion`): `Art`, `Holder(janela, opts)`, `Icon(ícone, nome)`, `Mask`, `Picture`. É o mesmo nas nossas janelas (`UI.Medallion`) e nas do jogo.
+- Barras (`T.Bars`): `RoundFill`, `RoundFillOn/Off`, `PaintRoundFill`, `GradientFill`, `FillSpark`. É o visual de toda barra, nossa ou do jogo.
 
 Estilos (`Skin.styles`):
 - `button`, `primary`, `ghost`: botões.

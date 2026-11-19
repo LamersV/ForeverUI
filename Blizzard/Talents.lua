@@ -105,7 +105,7 @@ local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 local Kit = F.SkinKit
-local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced
+local IsFrame, Fade, Sliced = Kit.IsFrame, Kit.Fade, Kit.Sliced
 
 F.AddStrings({
 	OPT_SKIN_TALENTS = "Talents window in ForeverUI's look",
@@ -198,31 +198,12 @@ end
 
 --[[ Tabs: Primary / Secondary ]]--
 
-local function PaintTab(tab)
-	local box = parts[tab]
-	if not box then return end
-	Kit.PaintTabBox(box, type(tab.IsSelected) == "function" and tab:IsSelected())
-end
-
--- One row of separate boxes (Kit.TabBox, not square: as wide as the tab less TAB_INSET on each
--- side); the game's text (gold, white when selected, its check mark or lock) stays.
-local function DressTab(tab)
-	if not IsFrame(tab) or parts[tab] then return end
-	FadeRegions(tab) -- the tab art, active art and highlight (shown / hidden by SetTabSelected)
-	local box = Kit.TabBox(tab)
-	box.fill:ClearAllPoints()
-	box.fill:SetPoint("LEFT", tab, "LEFT", TAB_INSET, TAB_Y)
-	box.fill:SetPoint("RIGHT", tab, "RIGHT", -TAB_INSET, TAB_Y)
-	box.fill:SetHeight(TAB_H)
-	parts[tab] = box
-	if type(tab.SetTabSelected) == "function" then hooksecurefunc(tab, "SetTabSelected", PaintTab) end
-	PaintTab(tab)
-end
-
+-- One row of separate boxes (Kit.StripTab: as wide as the tab less TAB_INSET on each side); the
+-- game's text (gold, white when selected, its check mark or lock) stays.
 local function DressTabs(system)
 	if type(system.tabs) ~= "table" then return end
 	for _, tab in ipairs(system.tabs) do
-		if not parts[tab] then F.Call(DressTab, tab) end
+		if not parts[tab] then F.Call(Kit.StripTab, tab, TAB_INSET, TAB_Y, TAB_H) end
 	end
 end
 
@@ -246,13 +227,7 @@ end
 local function DressMedallion()
 	local container = window.PortraitContainer
 	if not IsFrame(container) or parts[container] then return end
-	local top = window:GetFrameLevel()
-	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
-	local holder = CreateFrame("Frame", nil, window)
-	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
-	holder:SetFrameLevel(top + 1)
-	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	local holder, icon = Kit.MedallionHolder(window, {above = "children"})
 	parts[holder] = icon
 	parts[container] = {icon = icon}
 end

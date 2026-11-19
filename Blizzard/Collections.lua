@@ -123,20 +123,13 @@ local SLOT_ICON = 0.8
 
 --[[ Boxes ]]--
 
--- a card of ours over a frame (insets, the icons' and models' backgrounds)
-local function Card(frame)
-	local fill = Sliced(frame, "fill", "BACKGROUND", -8, "surface")
-	fill:SetAllPoints(frame)
-	Sliced(frame, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-end
-
 -- InsetFrameTemplate: its marble and frame faded, our card
 local function DressInset(inset)
 	if not IsFrame(inset) or parts[inset] then return end
 	parts[inset] = true
 	Fade(inset.Bg)
 	Fade(inset.NineSlice)
-	Card(inset)
+	Skin.Panel(inset)
 end
 
 -- CollectionsBackgroundTemplate: its tile, shadows and corner flourishes (all its own
@@ -146,7 +139,7 @@ local function DressBackground(frame)
 	parts[frame] = true
 	FadeRegions(frame)
 	Fade(frame.NineSlice)
-	Card(frame)
+	Skin.Panel(frame)
 end
 
 -- UIPanelButtonTemplate (MagicButtonTemplate): its three pieces faded (given files only), our box
@@ -242,12 +235,11 @@ local function DressPortrait()
 end
 
 local function DressWindow()
-	Kit.Body(window, TITLE_H)
+	-- (its portrait container stays: DressPortrait makes it our medallion)
+	Kit.Window(window, TITLE_H, {portrait = false})
 	Fade(window.NineSlice) -- (the portrait ring is part of it)
 	Fade(window.Bg)
 	Fade(window.TopTileStreaks)
-	Kit.Title(window)
-	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
 	F.Call(DressPortrait)
 end
 
@@ -277,10 +269,7 @@ local function PaintPortrait()
 end
 
 local function PaintTab(tab)
-	local box = parts[tab]
-	if type(box) ~= "table" or not box.side then return end
-	Kit.CopyIcon(box.icon, tab.Icon)
-	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
+	Kit.PaintSideTab(tab)
 	F.Call(PaintPortrait)
 end
 

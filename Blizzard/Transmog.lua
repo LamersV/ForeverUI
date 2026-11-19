@@ -163,14 +163,6 @@ local SLOT_ICONS = {
 
 --[[ Pieces ]]--
 
--- a card of ours over a frame (the wardrobe's content, the situations' box)
-local function Card(frame)
-	local fill = Sliced(frame, "fill", "BACKGROUND", -8, "surface")
-	fill:SetAllPoints(frame)
-	Sliced(frame, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	return fill
-end
-
 local function Crop(icon)
 	if IsFrame(icon) and icon.SetTexCoord then icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP) end
 end
@@ -529,23 +521,9 @@ end
 
 --[[ Right: wardrobe ]]--
 
-local function PaintTab(tab)
-	Kit.PaintTabBox(parts[tab], type(tab.IsSelected) == "function" and tab:IsSelected())
-end
-
--- one row of separate boxes (as Blizzard/Talents.lua's); the game's text stays
+-- one row of separate boxes (Kit.StripTab, as Blizzard/Talents.lua's); the game's text stays
 local function DressTab(tab)
-	if not IsFrame(tab) or parts[tab] then return end
-	FadeRegions(tab) -- the tab art, active art and highlight (shown / hidden by SetTabSelected)
-	Fade(tab.SelectedHighlight)
-	local box = Kit.TabBox(tab)
-	box.fill:ClearAllPoints()
-	box.fill:SetPoint("LEFT", tab, "LEFT", TAB_INSET, TAB_Y)
-	box.fill:SetPoint("RIGHT", tab, "RIGHT", -TAB_INSET, TAB_Y)
-	box.fill:SetHeight(TAB_H)
-	parts[tab] = box
-	if type(tab.SetTabSelected) == "function" then hooksecurefunc(tab, "SetTabSelected", PaintTab) end
-	PaintTab(tab)
+	Kit.StripTab(tab, TAB_INSET, TAB_Y, TAB_H, IsFrame(tab) and tab.SelectedHighlight)
 end
 
 -- The tab row above the card (see TAB_GAP). TabHeaders' only anchor is its XML one (no code, the
@@ -687,7 +665,7 @@ local function DressSituations(situations)
 	local box = situations.Situations
 	if IsFrame(box) and not parts[box] then
 		Fade(box.Background)
-		parts[box] = Card(box)
+		parts[box] = Skin.Panel(box)
 	end
 	F.Call(DressSituationRows, situations)
 	if type(situations.Init) == "function" then
@@ -709,7 +687,7 @@ local function DressWardrobe(wardrobe)
 	Fade(content.Border)
 	if not parts[content] then
 		-- (CARD_GAP right of the model's backdrop, EDGE inside the window's right and bottom)
-		local fill = Card(content)
+		local fill = Skin.Panel(content)
 		fill:ClearAllPoints()
 		fill:SetPoint("TOPLEFT", content, "TOPLEFT", CARD_GAP, 0)
 		fill:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -EDGE, EDGE)

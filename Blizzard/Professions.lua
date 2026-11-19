@@ -188,13 +188,7 @@ end
 local function DressMedallion()
 	local container = window.PortraitContainer
 	if medallion or (IsFrame(container) and parts[container]) then return end
-	local top = window:GetFrameLevel()
-	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
-	local holder = CreateFrame("Frame", nil, window)
-	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
-	holder:SetFrameLevel(top + 1)
-	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	local holder, icon = Kit.MedallionHolder(window, {above = "children"})
 	medallion = icon
 	parts[holder] = icon
 	if IsFrame(container) then parts[container] = {icon = icon} end
@@ -202,11 +196,9 @@ local function DressMedallion()
 end
 
 local function DressWindow()
-	Kit.Body(window, TITLE_H)
-	Kit.FadePortraitFrame(window)
+	Kit.Window(window, TITLE_H, {title = false}) -- (its own title: DressTitle)
 	F.Call(DressMedallion)
 	F.Call(DressTitle)
-	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
 end
 
 
@@ -274,7 +266,7 @@ local function PaintTab(tab)
 	local box = parts[tab]
 	if not box then return end
 	SyncTabIcon(tab)
-	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
+	Kit.PaintTabBox(box, Kit.TabSelected(tab))
 	F.Call(PaintMedallion)
 end
 
@@ -542,13 +534,6 @@ end
 
 --[[ Crafting page: boxes ]]--
 
--- a card of ours over a frame (the recipe list, the schematic panel)
-local function Card(frame)
-	local fill = Sliced(frame, "fill", "BACKGROUND", -8, "surface")
-	fill:SetAllPoints(frame)
-	Sliced(frame, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-end
-
 -- our button box (raised fill, soft gold rim, gold rim on hover) over a button's own rect
 local ButtonBox = Kit.ButtonBox
 
@@ -612,16 +597,6 @@ end
 
 --[[ Crafting page: the recipe list's rows ]]--
 
-local function PaintCollapse(button)
-	local glyphs = parts[button]
-	if type(glyphs) ~= "table" or not glyphs[1] then return end
-	Fade(button.Icon) -- (its atlas set again: alpha holds; faded again to be sure)
-	Fade(button:GetHighlightTexture()) -- (SetHighlightAtlas with each state)
-	local file = T.Texture(button.collapsed and "plus" or "minus")
-	glyphs[1]:SetTexture(file)
-	glyphs[2]:SetTexture(file)
-end
-
 local function DressHeader(header)
 	parts[header] = true
 	Fade(header:GetNormalTexture())
@@ -636,16 +611,7 @@ local function DressHeader(header)
 	-- stays the game's, gold, grey when unlearned, white under the mouse)
 	header:SetNormalFontObject(T.font.Heading)
 	header:SetHighlightFontObject(T.font.Heading)
-	local collapse = header.CollapseButton
-	if IsFrame(collapse) and IsFrame(collapse.Icon) and type(collapse.UpdateCollapsedState) == "function" then
-		local glyph = Glyph(collapse, "minus", 10, "OVERLAY", 0, "title")
-		glyph:SetPoint("CENTER", collapse.Icon, "CENTER")
-		local bright = Glyph(collapse, "minus", 10, "HIGHLIGHT", 1, "text")
-		bright:SetPoint("CENTER", collapse.Icon, "CENTER")
-		parts[collapse] = {glyph, bright}
-		hooksecurefunc(collapse, "UpdateCollapsedState", PaintCollapse)
-		PaintCollapse(collapse)
-	end
+	Kit.CollapseButton(header.CollapseButton)
 end
 
 local function PaintRecipe(row)
@@ -687,7 +653,7 @@ local function DressRecipeList(list)
 	if not IsFrame(list) or parts[list] then return end
 	parts[list] = true
 	Fade(list.Background)
-	Card(list)
+	Skin.Panel(list)
 	Kit.ScrollBar(list.ScrollBar)
 	F.Call(DressSearch, list.SearchBox)
 	F.Call(DressFilter, list.FilterDropdown)
@@ -751,7 +717,7 @@ local function DressSchematic(form)
 	if not IsFrame(form) or parts[form] then return end
 	parts[form] = true
 	FadeRegions(form) -- the inside frame and the profession's background (shown by the page)
-	Card(form)
+	Skin.Panel(form)
 	F.Call(DressOutput, form.OutputIcon)
 	F.Call(Kit.Check, form.TrackRecipeCheckbox)
 	F.Call(Kit.Check, form.AllocateBestQualityCheckbox)

@@ -200,12 +200,6 @@ local function IsSideTab(tab)
 		and type(tab.SetChecked) == "function" and type(tab.SetCustomOnMouseUpHandler) == "function"
 end
 
-local function PaintTab(tab)
-	local box = parts[tab]
-	if type(box) ~= "table" or not box.side then return end
-	Kit.CopyIcon(box.icon, tab.Icon)
-	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
-end
 
 -- Our painted icon per tab (Kit.SetTabIcon): the window's three (keys of LFGParentFrame) and
 -- ForeverGroups' (by its name); another addon's tab keeps a copy of the game's.
@@ -219,7 +213,7 @@ local function TabIcon(tab)
 end
 
 local function DressTab(tab)
-	Kit.LargeSideTab(tab, TabIcon(tab), PaintTab)
+	Kit.LargeSideTab(tab, TabIcon(tab))
 end
 
 -- every side tab of the window not dressed yet (ours and another addon's come later)

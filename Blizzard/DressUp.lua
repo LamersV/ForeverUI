@@ -79,14 +79,6 @@ local SCENE_BACKGROUNDS = {"BGTopLeft", "BGTopRight", "BGBottomLeft", "BGBottomR
 
 --[[ Pieces ]]--
 
--- Our card on frame over region's rect.
-local function Card(frame, region)
-	local fill = Sliced(frame, "fill", "BACKGROUND", -8, "surface")
-	fill:SetAllPoints(region or frame)
-	Sliced(frame, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	return fill
-end
-
 local function Crop(icon)
 	if IsFrame(icon) and icon.SetTexCoord then icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP) end
 end
@@ -144,7 +136,7 @@ local function DressDetailsPanel(panel)
 	if not IsFrame(panel) or parts[panel] then return end
 	FadeRegions(panel) -- the black background, the frame art
 	Kit.Hold(panel.ClassBackground) -- (its alpha set on each show)
-	parts[panel] = Card(panel, IsFrame(panel.BlackBackground) and panel.BlackBackground or panel)
+	parts[panel] = Skin.Panel(panel, {region = IsFrame(panel.BlackBackground) and panel.BlackBackground or panel})
 	if type(panel.Refresh) == "function" then
 		hooksecurefunc(panel, "Refresh", function() F.Call(DressSlots, panel) end)
 	end
@@ -185,7 +177,7 @@ local function DressSetPanel(panel)
 	if not IsFrame(panel) or parts[panel] then return end
 	Fade(panel.BlackBackground)
 	Fade(panel.Border)
-	parts[panel] = Card(panel, IsFrame(panel.BlackBackground) and panel.BlackBackground or panel)
+	parts[panel] = Skin.Panel(panel, {region = IsFrame(panel.BlackBackground) and panel.BlackBackground or panel})
 	F.Call(Kit.ScrollBar, panel.ScrollBar)
 	Kit.EachElement(panel.ScrollBox, function(row) F.Call(DressSetRow, row) end)
 end

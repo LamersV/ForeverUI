@@ -69,7 +69,7 @@ local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 local Kit = F.SkinKit
-local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced
 
 F.AddStrings({
 	OPT_SKIN_TRAINER = "Trainer window in ForeverUI's look",
@@ -128,11 +128,9 @@ local function FadeInset(inset)
 	Fade(inset.NineSlice)
 end
 
--- Our dark card on the body over region's rect (fill above the body's, soft rim).
+-- Our card on region (an inset), drawn on body (under the list); {fill, rim} to show / hide.
 local function Card(body, region)
-	local fill = Kit.Around(Sliced(body, "fill", "BACKGROUND", -4, "surface"), region, CARD_OUT)
-	local rim = Sliced(body, "rim", "BORDER", 0, "edge")
-	rim:SetAllPoints(fill)
+	local fill, rim = Skin.Panel(body, {region = region, outset = CARD_OUT, sublevel = -4, rimSublevel = 0})
 	return {fill = fill, rim = rim}
 end
 
@@ -294,9 +292,8 @@ local function DressCategory(button)
 	local rule = Skin.Line(button, "rimSoft", false, "BORDER")
 	rule:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", T.space.xs, 2)
 	rule:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -T.space.xs, 2)
-	local glyph = Glyph(button, "minus", 10, "OVERLAY", 0, "title")
+	local glyph, bright = Skin.HoverGlyph(button, "minus", 10, "title", nil, false)
 	glyph:SetPoint("CENTER", button, "RIGHT", COLLAPSE_X, 2)
-	local bright = Glyph(button, "minus", 10, "HIGHLIGHT", 1, "text")
 	bright:SetPoint("CENTER", glyph, "CENTER")
 	parts[button] = {glyph, bright}
 	local icon = button.CollapseIcon

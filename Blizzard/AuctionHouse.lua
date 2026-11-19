@@ -78,6 +78,7 @@
 
 local _, F = ...
 local T = F.Theme
+local Skin = T.Skin
 local Kit = F.SkinKit
 local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced
 
@@ -115,15 +116,6 @@ local TAB_ICONS = {"auction_buy", "auction_sell", "auction_auctions"}
 
 --[[ Pieces ]]--
 
--- Our card on frame over region's rect (default the frame's).
-local function Card(frame, region, fillColor, rimColor)
-	local fill = Sliced(frame, "fill", "BACKGROUND", -8, fillColor or "surface")
-	fill:SetAllPoints(region or frame)
-	local rim = Sliced(frame, "rim", "BORDER", -8, rimColor or "edge")
-	rim:SetAllPoints(fill)
-	return fill, rim
-end
-
 -- A pane of AuctionHouseBackgroundTemplate: its art faded, our card where its nine-slice was
 -- (a list's starts under its headers, as the game's).
 local function Panel(frame, fillColor, rimColor)
@@ -131,7 +123,7 @@ local function Panel(frame, fillColor, rimColor)
 	Fade(frame.Background)
 	local slice = frame.NineSlice
 	Fade(slice)
-	parts[frame] = Card(frame, IsFrame(slice) and slice or frame, fillColor, rimColor)
+	parts[frame] = Skin.Panel(frame, {region = IsFrame(slice) and slice or frame, fill = fillColor, rim = rimColor})
 end
 
 local Follow = Kit.FollowShown -- fn(shown) after each change of a texture's shown state
@@ -179,7 +171,7 @@ local function DressItemDisplay(display)
 	if not IsFrame(display) or parts[display] then return end
 	FadeRegions(display) -- the background and the header frame art
 	Fade(display.NineSlice)
-	parts[display] = Card(display, IsFrame(display.NineSlice) and display.NineSlice or display, "control", "rimSoft")
+	parts[display] = Skin.Panel(display, {region = IsFrame(display.NineSlice) and display.NineSlice or display, fill = "control", rim = "rimSoft"})
 	local button = display.ItemButton
 	if IsFrame(button) then
 		local icon = button.Icon
@@ -523,7 +515,7 @@ end
 local function DressDialog(dialog)
 	if not IsFrame(dialog) or parts[dialog] then return end
 	Fade(dialog.Border)
-	parts[dialog] = Card(dialog, dialog, "window", "rim")
+	parts[dialog] = Skin.Panel(dialog, {fill = "window", rim = "rim"})
 	for _, key in ipairs({"BuyNowButton", "CancelButton", "OkayButton"}) do F.Call(Kit.PanelButton, dialog[key]) end
 end
 

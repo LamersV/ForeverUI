@@ -140,14 +140,6 @@ local CROP = Kit.CROP
 
 --[[ Pieces ]]--
 
--- a card of ours over a frame (a list, a pane): surface fill, neutral rim
-local function Card(frame)
-	local fill = Sliced(frame, "fill", "BACKGROUND", -8, "surface")
-	fill:SetAllPoints(frame)
-	Sliced(frame, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	return fill
-end
-
 -- our box around an icon on a frame that is not a button (no HIGHLIGHT layer): fill and rim
 local function IconRim(owner, region, outset)
 	Kit.Around(Sliced(owner, "fill", "BACKGROUND", -6, "control"), region, outset)
@@ -171,9 +163,8 @@ end
 -- atlas at its own proportions, and our painted icon (shown in the shield's place by
 -- PaintMedallion); the ring frame takes no mouse.
 local function DressMedallion()
-	local holder = CreateFrame("Frame", nil, window)
-	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
+	local holder, icon, plate = Kit.MedallionHolder(window)
+	-- (over the pages, which sit high: frame level 100)
 	local top = window:GetFrameLevel()
 	if type(window.Pages) == "table" then
 		for _, page in ipairs(window.Pages) do
@@ -181,7 +172,6 @@ local function DressMedallion()
 		end
 	end
 	holder:SetFrameLevel(top + 10)
-	local plate, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
 	icon:SetDrawLayer("ARTWORK", 1)
 	medallion = {disc = plate, icon = icon}
 	-- the shield: the portrait's atlas (its own proportions), else nothing
@@ -201,10 +191,7 @@ local function DressMedallion()
 end
 
 local function DressWindow()
-	Kit.Body(window, TITLE_H)
-	Kit.FadePortraitFrame(window)
-	Kit.Title(window)
-	Kit.TitleButton(window.CloseButton or _G.LegacySystemFrameCloseButton, Kit.TITLE_RIGHT, "close")
+	Kit.Window(window, TITLE_H, {close = window.CloseButton or _G.LegacySystemFrameCloseButton})
 	F.Call(DressMedallion)
 end
 
@@ -243,10 +230,7 @@ local function PaintMedallion()
 end
 
 local function PaintTab(tab)
-	local box = parts[tab]
-	if type(box) ~= "table" or not box.side then return end
-	Kit.CopyIcon(box.icon, tab.Icon)
-	Kit.PaintTabBox(box, tab.SelectedTexture:IsShown())
+	Kit.PaintSideTab(tab)
 	F.Call(PaintMedallion)
 end
 
@@ -702,16 +686,6 @@ end
 
 --[[ Challenges: the category list ]]--
 
-local function PaintCollapse(button)
-	local glyphs = parts[button]
-	if type(glyphs) ~= "table" or not glyphs.collapse then return end
-	Fade(button.Icon) -- (its atlas set again: alpha holds; faded again to be sure)
-	Fade(button:GetHighlightTexture())
-	local file = T.Texture(button.collapsed and "plus" or "minus")
-	glyphs[1]:SetTexture(file)
-	glyphs[2]:SetTexture(file)
-end
-
 local function PaintCategory(row)
 	local box = parts[row]
 	if type(box) ~= "table" or not box.category then return end
@@ -743,23 +717,14 @@ local function DressCategory(row)
 		row:SetNormalFontObject(T.font.Heading)
 		row:SetHighlightFontObject(T.font.Heading)
 	end
-	local collapse = row.CollapseButton
-	if IsFrame(collapse.Icon) and type(collapse.UpdateCollapsedState) == "function" and not parts[collapse] then
-		local glyph = Glyph(collapse, "minus", 10, "OVERLAY", 0, "title")
-		glyph:SetPoint("CENTER", collapse.Icon, "CENTER")
-		local bright = Glyph(collapse, "minus", 10, "HIGHLIGHT", 1, "text")
-		bright:SetPoint("CENTER", collapse.Icon, "CENTER")
-		parts[collapse] = {collapse = true, glyph, bright}
-		hooksecurefunc(collapse, "UpdateCollapsedState", PaintCollapse)
-		PaintCollapse(collapse)
-	end
+	Kit.CollapseButton(row.CollapseButton)
 	if type(row.SetSelected) == "function" then hooksecurefunc(row, "SetSelected", PaintCategory) end
 	PaintCategory(row)
 end
 
 local function DressCategoryList(list)
 	if not IsFrame(list) or parts[list] then return end
-	parts[list] = Card(list)
+	parts[list] = Skin.Panel(list)
 	F.Call(DressSearch, list.SearchBox)
 	F.Call(DressFilter, list.FilterDropdown)
 	F.Call(Kit.ScrollBar, list.ScrollBar)
@@ -829,7 +794,7 @@ end
 
 local function DressDetailPane(pane)
 	if not IsFrame(pane) or parts[pane] then return end
-	parts[pane] = Card(pane)
+	parts[pane] = Skin.Panel(pane)
 	F.Call(Kit.ScrollBar, pane.ScrollBar)
 	Kit.EachElement(pane.ScrollBox, DressChallenge)
 end

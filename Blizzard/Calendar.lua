@@ -179,13 +179,7 @@ end
 -- no mouse (the window has no portrait of its own).
 local function DressMedallion()
 	if medallion then return end
-	local top = window:GetFrameLevel()
-	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
-	local holder = CreateFrame("Frame", nil, window)
-	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
-	holder:SetFrameLevel(top + 1)
-	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	local holder, icon = Kit.MedallionHolder(window, {above = "children"})
 	Kit.MedallionIcon(icon, MEDAL_ICON)
 	medallion = icon
 	parts[holder] = icon

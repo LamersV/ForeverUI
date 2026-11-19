@@ -191,13 +191,7 @@ local dressed = false
 local function DressMedallion()
 	local container = window.PortraitContainer
 	if not IsFrame(container) or parts[container] then return end
-	local top = window:GetFrameLevel()
-	for _, child in ipairs({window:GetChildren()}) do top = math.max(top, child:GetFrameLevel()) end
-	local holder = CreateFrame("Frame", nil, window)
-	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-	holder:SetPoint("TOPLEFT", window, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
-	holder:SetFrameLevel(top + 1)
-	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	local holder, icon = Kit.MedallionHolder(window, {above = "children"})
 	parts[holder] = icon
 	parts[container] = {icon = icon}
 end
@@ -403,9 +397,7 @@ local function DressSettings(button, search)
 	local rim = Sliced(button, "rim", "BORDER", -8, "edge")
 	rim:SetAllPoints(fill)
 	Sliced(button, "rim", "HIGHLIGHT", 0, "edgeHover"):SetAllPoints(fill)
-	local glyph = Glyph(button, "chevron", 10, "OVERLAY", 0, "textMuted")
-	glyph:SetPoint("CENTER", fill)
-	Glyph(button, "chevron", 10, "HIGHLIGHT", 1, "text"):SetPoint("CENTER", fill)
+	Skin.HoverGlyph(button, "chevron", 10, nil, nil, fill)
 	parts[button] = fill
 end
 
