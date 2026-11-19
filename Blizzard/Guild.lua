@@ -67,6 +67,10 @@
 	  * the list's SetAddCommunity entry (Init: Icon atlas "communities-icon-addgroupplus", green
 	    name): the atlas faded while the entry shows it, our disc, ring and plus in its place
 
+	Size: the whole window scaled by the guildScale option (ApplyScale; default 115%): the game sets
+	its size and its parts' points again on every maximize / display mode, and the roster's
+	columns have fixed widths, so a scale grows everything together without fighting that.
+
 	Geometry (out of combat only, never on a protected frame): Kit.SideTabBox makes each side tab
 	44 high, and each shown tab after the first is anchored 2 under the shown one above it (the
 	game chains them 20 apart), again after every UpdateCommunitiesTabs (which may anchor
@@ -91,9 +95,13 @@ local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegion
 F.AddStrings({
 	OPT_SKIN_GUILD = "Guild & Communities window in ForeverUI's look",
 	OPT_SKIN_GUILD_TIP = "The game's Guild & Communities window like ForeverUI's windows: dark body, side tabs as bookmarks, the community list, chat, member list and guild info in our boxes, the buttons, dropdowns and scroll bars like ours. The guild emblem and the dialogs stay the game's.",
+	OPT_SKIN_GUILD_SCALE = "Guild window size",
+	OPT_SKIN_GUILD_SCALE_TIP = "The whole window, its texts, rows and spacing, larger or smaller (the game's: 100%). Applied out of combat.",
 }, {
 	OPT_SKIN_GUILD = "Guilda e comunidades no visual do ForeverUI",
 	OPT_SKIN_GUILD_TIP = "A janela de guilda e comunidades do jogo como as janelas do ForeverUI: fundo escuro, abas laterais como marcadores, a lista de comunidades, o chat, a lista de membros e as informações da guilda nas nossas caixas, os botões, menus e barras de rolagem como os nossos. O brasão da guilda e as caixas de diálogo continuam do jogo.",
+	OPT_SKIN_GUILD_SCALE = "Tamanho da janela da guilda",
+	OPT_SKIN_GUILD_SCALE_TIP = "A janela inteira, com os textos, as linhas e os espaços, maior ou menor (a do jogo: 100%). Aplicado fora de combate.",
 })
 
 local Guild = {}
@@ -710,7 +718,21 @@ local function Layout()
 	chat:SetPoint("BOTTOMRIGHT", members, "BOTTOMLEFT", CHAT_RIGHT, CHAT_BOTTOM)
 end
 
+-- The whole window scaled (the guildScale option, Blizzard/Core.lua): its texts, rows and
+-- spacing grow together, so the game's own layout (sizes set again on every maximize and display
+-- mode, the roster's fixed columns) stays whole. Out of combat.
+local function ApplyScale()
+	if F:InCombat() then
+		F:RunOutOfCombat("guild-scale", ApplyScale)
+		return
+	end
+	if window:IsProtected() then return end
+	local scale = tonumber(F.Skins:DB().guildScale) or 1
+	window:SetScale(math.max(0.5, math.min(scale, 2)))
+end
+
 local function SetupLayout()
+	ApplyScale()
 	Layout()
 	local sizer = window.MaximizeMinimizeFrame
 	if IsFrame(sizer) and type(sizer.Maximize) == "function" then
@@ -752,6 +774,10 @@ local function Setup()
 	F.Call(DressNote, frame.GuildFinderFrame)
 	F.Call(DressNote, frame.CommunityFinderFrame)
 	F.Call(SetupLayout)
+end
+
+function Guild.Refresh()
+	if window then F.Call(ApplyScale) end
 end
 
 function Guild.Apply()
