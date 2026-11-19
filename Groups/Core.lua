@@ -127,6 +127,26 @@ function ns.PaintActionButton(button)
 	PaintLock(button)
 end
 
+-- A small square action button on a row (invite, ask to join), behind the shared cooldown; the
+-- row sets button.action. icon: a theme icon name ("plus"), or an atlas with atlas = true.
+function ns.ActionButton(parent, icon, tooltip, atlas)
+	local button = F.UI.IconButton(parent, {icon = icon, atlas = atlas, size = 22, iconSize = 14,
+		style = "button", color = "text", sound = false, tooltip = tooltip,
+		onClick = function(self) ns.RunAction(self.action) end})
+	button:RegisterForClicks("LeftButtonUp")
+	button.Icon = button.fuiIcon
+	ns.RegisterActionButton(button)
+	button:Hide()
+	return button
+end
+
+-- A text link behind the shared cooldown (its click sound is RunAction's).
+function ns.ActionLink(parent, label)
+	local link = F.UI.Link(parent, {text = label, sound = false, onClick = function(self) ns.RunAction(self.action) end})
+	ns.RegisterActionButton(link)
+	return link
+end
+
 -- func returns false when nothing was sent, which skips the cooldown.
 function ns.RunAction(func)
 	if locked or not func then return end

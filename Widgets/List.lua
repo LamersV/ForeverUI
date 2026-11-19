@@ -9,6 +9,12 @@
 		opts.empty                 text shown while the list is empty
 		list:SetData(items)        an array; list:Refresh() redraws the shown rows
 
+	UI.ScrollBox(parent, empty)    the pieces of a list for a view of one's own (a tree, rows of
+	                               several templates): the game's ScrollBox and our bar inside
+	                               parent, and a notice for an empty list (text empty); returns
+	                               box, bar, notice. UI.SetScrollView(box, bar, view) binds the
+	                               view (the bar shows only while there is something to scroll)
+
 	UI.ScrollArea(parent)          free content that scrolls: returns the area and its
 	                               content frame (set the content's height to what it holds)
 
@@ -98,23 +104,37 @@ end
 
 --[[ List ]]--
 
+function UI.ScrollBox(parent, emptyText)
+	local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+	box:SetPoint("TOPLEFT", 4, -4)
+	box:SetPoint("BOTTOMRIGHT", -(4 + T.size.scrollBar + BAR_GAP), 4)
+	local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", BAR_GAP, -2)
+	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", BAR_GAP, 2)
+	UI.SkinScrollBar(bar)
+	local notice = UI.Label(parent, emptyText, "Small")
+	notice:SetPoint("LEFT", box, T.space.sm, 0)
+	notice:SetPoint("RIGHT", box, -T.space.sm, 0)
+	notice:SetJustifyH("CENTER")
+	notice:SetWordWrap(true)
+	notice:Hide()
+	return box, bar, notice
+end
+
+function UI.SetScrollView(box, bar, view)
+	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+	if ScrollUtil.AddManagedScrollBarVisibilityBehavior then
+		ScrollUtil.AddManagedScrollBarVisibilityBehavior(box, bar)
+	end
+end
+
 function UI.List(parent, opts)
 	opts = opts or {}
 	local list = CreateFrame("Frame", nil, parent)
 	Skin.Box(list, "card")
 
-	local box = CreateFrame("Frame", nil, list, "WowScrollBoxList")
-	box:SetPoint("TOPLEFT", 4, -4)
-	box:SetPoint("BOTTOMRIGHT", -(4 + T.size.scrollBar + BAR_GAP), 4)
-	local bar = CreateFrame("EventFrame", nil, list, "MinimalScrollBar")
-	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", BAR_GAP, -2)
-	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", BAR_GAP, 2)
-	UI.SkinScrollBar(bar)
+	local box, bar, empty = UI.ScrollBox(list, opts.empty)
 	list.ScrollBox, list.ScrollBar = box, bar
-
-	local empty = UI.Label(list, opts.empty, "Small")
-	empty:SetPoint("CENTER", box)
-	empty:Hide()
 	list.fuiEmpty = empty
 
 	local view = CreateScrollBoxListLinearView(0, 0, 0, 0, opts.spacing or 2)
@@ -134,11 +154,7 @@ function UI.List(parent, opts)
 		row.fuiData = data
 		if opts.update then opts.update(row, data) end
 	end)
-	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
-	-- the bar only while there is something to scroll
-	if ScrollUtil.AddManagedScrollBarVisibilityBehavior then
-		ScrollUtil.AddManagedScrollBarVisibilityBehavior(box, bar)
-	end
+	UI.SetScrollView(box, bar, view)
 
 	function list:SetData(items)
 		self.fuiItems = items or {}

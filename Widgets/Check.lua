@@ -5,6 +5,8 @@
 		opts.label, opts.value (boolean), opts.onChange(checked), opts.tooltip, opts.width
 		opts.get()    the value read again each time the box shows (a setting that may change
 		              elsewhere); opts.value then defaults to it
+		opts.icon     an icon between the box and the label (a file path or an atlas): roles,
+		              classes; check.fuiIcon
 
 	UI.RadioGroup(parent, opts)   one choice among a few, side by side or stacked
 		opts.options = {{value, text}, ...}, opts.value, opts.onChange(value)
@@ -20,6 +22,7 @@ local UI = F.UI
 
 local BOX = T.size.check
 local GAP = T.space.sm
+local ICON = 18 -- opts.icon
 
 
 --[[ Check box ]]--
@@ -42,7 +45,7 @@ end
 local function SetLabel(self, text)
 	self.fuiLabel:SetText(text or "")
 	if not self.fuiFixedWidth then
-		self:SetWidth(BOX + GAP + math.ceil(self.fuiLabel:GetUnboundedStringWidth()) + 2)
+		self:SetWidth(BOX + GAP + (self.fuiLead or 0) + math.ceil(self.fuiLabel:GetUnboundedStringWidth()) + 2)
 	end
 end
 
@@ -64,6 +67,15 @@ function UI.Check(parent, opts)
 	local label = UI.Label(check, nil, "Body")
 	label:SetPoint("LEFT", box, "RIGHT", GAP, 0)
 	check.fuiLabel = label
+	if opts.icon then
+		local art = check:CreateTexture(nil, "ARTWORK")
+		art:SetSize(ICON, ICON)
+		art:SetPoint("LEFT", box, "RIGHT", T.space.xs, 0)
+		if opts.icon:find("\\", 1, true) then art:SetTexture(opts.icon) else art:SetAtlas(opts.icon, false) end
+		check.fuiIcon = art
+		check.fuiLead = ICON + 2 * T.space.xs - GAP -- (the label starts after it)
+		label:SetPoint("LEFT", art, "RIGHT", T.space.xs, 0)
+	end
 	if opts.width then
 		check.fuiFixedWidth = true
 		check:SetWidth(opts.width)

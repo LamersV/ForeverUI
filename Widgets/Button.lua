@@ -10,6 +10,10 @@
 	UI.IconButton(parent, opts)   square button with a theme icon (Theme/Media) or any texture
 		opts.icon ("close", "plus", "search"... or a file path / atlas with opts.atlas = true)
 		opts.size (24), opts.iconSize (16), opts.color (icon token, "textMuted"), opts.onClick
+
+	UI.Link(parent, opts)         a small text link ("Reset", "Select all"): a ghost button in the
+		small font, grey, white under the mouse; its width follows the text
+		opts.text, opts.onClick(link, mouseButton), opts.height (16), opts.sound (false: silent)
 --]]
 
 local _, F = ...
@@ -130,4 +134,35 @@ function UI.IconButton(parent, opts)
 	UI.AttachTooltip(button, opts.tooltip, opts.tooltipAnchor)
 	UI.Refresh(button)
 	return button
+end
+
+
+--[[ Text link ]]--
+
+local LINK_HEIGHT = 16
+
+local function LinkOnState(self, state)
+	local token = state == "disabled" and "textDisabled"
+		or ((state == "hover" or state == "pressed") and "text" or self.fuiLabelColor)
+	self.fuiLabel:SetTextColor(T.RGBA(token))
+end
+
+-- the width follows the text
+local function LinkSetText(self, text)
+	self.fuiLabel:SetText(text or "")
+	self:SetWidth(math.ceil(self.fuiLabel:GetUnboundedStringWidth()) + T.space.sm * 2)
+end
+
+function UI.Link(parent, opts)
+	opts = opts or {}
+	local link = UI.Button(parent, {style = "ghost", height = opts.height or LINK_HEIGHT, onClick = opts.onClick,
+		sound = opts.sound})
+	link.fuiAutoWidth = false
+	link.fuiLabel:SetFontObject(T.font.Small)
+	link.fuiLabelColor = "textMuted"
+	link.fuiOnState = LinkOnState
+	link.SetText, link.SetLabel = LinkSetText, LinkSetText
+	link:SetText(opts.text)
+	UI.Refresh(link)
+	return link
 end

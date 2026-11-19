@@ -16,6 +16,8 @@ local G = {
 	buttons = "Buttons", default = "Default", primary = "Main action", ghost = "Discreet", disabled = "Disabled",
 	icons = "Icon buttons", checks = "Check boxes", checkOn = "Option on", checkOff = "Option off",
 	checkDisabled = "Disabled (fixed)", checkChild = "Sub-option (follows the one above)",
+	checkIcon = "With an icon", link = "Text link", section = "Collapsible section",
+	sectionChanged = "Folded with changes: they still apply",
 	radio = "Radio group", small = "Small", medium = "Medium", large = "Large",
 	values = "Values", scale = "Scale", columns = "Columns", opacity = "Opacity (disabled)",
 	text = "Text", namePlaceholder = "Type a name...", numberPlaceholder = "Digits only",
@@ -37,6 +39,8 @@ if GetLocale() == "ptBR" then
 		buttons = "Botões", default = "Padrão", primary = "Ação principal", ghost = "Discreto", disabled = "Desligado",
 		icons = "Botões de ícone", checks = "Caixas de marcar", checkOn = "Opção ligada", checkOff = "Opção desligada",
 		checkDisabled = "Desligada (fixa)", checkChild = "Sub-opção (segue a de cima)",
+		checkIcon = "Com ícone", link = "Link de texto", section = "Seção recolhível",
+		sectionChanged = "Recolhida com mudanças: elas continuam valendo",
 		radio = "Grupo de opções", small = "Pequeno", medium = "Médio", large = "Grande",
 		values = "Valores", scale = "Escala", columns = "Colunas", opacity = "Opacidade (desligado)",
 		text = "Texto", namePlaceholder = "Digite um nome...", numberPlaceholder = "Só números",
@@ -110,6 +114,16 @@ local function BuildControls(page)
 	local fixed = UI.Check(page, {label = G.checkDisabled, value = true})
 	fixed:SetEnabled(false)
 	left:Add(fixed)
+	left:Add(UI.Check(page, {label = G.checkIcon, icon = F.RoleIcon("tank"), value = true,
+		onChange = function(value) Report(G.checkIcon, value) end}))
+	local section = UI.Section(page, {title = G.section, height = 20, changedTip = G.sectionChanged,
+		onToggle = function(self) Report(G.section, self.collapsed and "-" or "+") end})
+	section:SetWidth(COL)
+	section.IsChanged = function() return true end
+	local link = UI.Link(section.Header, {text = G.link, onClick = function() Report(G.link, true) end})
+	link:SetPoint("RIGHT", section.Header, "RIGHT")
+	UI.Label(section.Content, G.sectionChanged, "Small"):SetPoint("TOPLEFT")
+	left:Add(section)
 	left:Add(UI.RadioGroup(page, {value = "m", onChange = function(value) Report(G.radio, value) end,
 		options = {{"s", G.small}, {"m", G.medium}, {"l", G.large}}}), T.space.md)
 

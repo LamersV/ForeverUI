@@ -14,7 +14,7 @@ local ns = F.Groups
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
-local L, W, Data
+local L, Data
 
 local Filters = {}
 ns.Filters = Filters
@@ -331,10 +331,11 @@ function RefreshSections()
 end
 
 local function NewSection(key, title, rows)
-	local section = W.Section(panel, title, rows * ROW + 2, function(self)
-		ns.db.collapsed[key] = self.collapsed or nil
-		LayOutSections()
-	end)
+	local section = UI.Section(panel, {title = title, height = rows * ROW + 2, changedTip = L.SECTION_CHANGED,
+		onToggle = function(self)
+			ns.db.collapsed[key] = self.collapsed or nil
+			LayOutSections()
+		end})
 	section.key = key
 	table.insert(panel.sections, section)
 	return section
@@ -350,7 +351,7 @@ local function HeaderLinks(section, links)
 	for index = #links, 1, -1 do
 		local link = links[index]
 		if right then
-			local separator = W.Separator(section.Header)
+			local separator = UI.Divider(section.Header)
 			separator:SetPoint("RIGHT", right, "LEFT", -4, 0)
 			link:SetPoint("RIGHT", separator, "LEFT", -4, 0)
 			link.Separator = separator
@@ -437,9 +438,9 @@ end
 --[[ Build ]]--
 
 local function BuildSearchRow()
-	panel.Category = W.Dropdown(panel, 128, L.CATEGORY)
+	panel.Category = UI.Dropdown(panel, {width = 128, placeholder = L.CATEGORY})
 	panel.Category:SetPoint("TOPLEFT", PADDING, -PADDING)
-	panel.Activity = W.Dropdown(panel, 180, L.ALL_ACTIVITIES)
+	panel.Activity = UI.Dropdown(panel, {width = 180, placeholder = L.ALL_ACTIVITIES})
 	panel.Activity:SetPoint("LEFT", panel.Category, "RIGHT", 6, 0)
 
 	-- the window's main action
@@ -502,13 +503,13 @@ local function BuildGroupSection()
 		{"hasHealer", "healer", L.GROUP_HAS_HEALER, 2, 2},
 	}
 	for _, cell in ipairs(cells) do
-		local check = W.IconCheck(content, ROLE_ICON[cell[2]], cell[3], function() section:Refresh() end, COLUMN - 6)
+		local check = UI.Check(content, {icon = ROLE_ICON[cell[2]], label = cell[3], width = COLUMN - 6, onChange = function() section:Refresh() end})
 		check:SetPoint("TOPLEFT", Cell(section, cell[4], cell[5]))
 		panel.groupChecks[cell[1]] = check
 	end
 	local label = UI.Label(content, L.HIDE_GROUPS_WITH, "Body")
 	label:SetPoint("TOPLEFT", 4, -2 * ROW - 6)
-	panel.HideClasses = W.Dropdown(content, 170)
+	panel.HideClasses = UI.Dropdown(content, {width = 170})
 	panel.HideClasses:SetPoint("LEFT", label, "RIGHT", 8, 0)
 
 	section.IsChanged = function()
@@ -533,8 +534,8 @@ local function BuildGroupSection()
 	my:HookScript("OnLeave", function() PaintMy(false) end)
 	PaintMy(false)
 	panel.MyFilters = my
-	panel.SaveFilter = W.Link(section.Header, L.SAVE_FILTER, function() AskFilterName() end)
-	local reset = W.Link(section.Header, L.RESET, function() Filters:Reset() end)
+	panel.SaveFilter = UI.Link(section.Header, {text = L.SAVE_FILTER, onClick = function() AskFilterName() end})
+	local reset = UI.Link(section.Header, {text = L.RESET, onClick = function() Filters:Reset() end})
 	HeaderLinks(section, {panel.MyFilters, panel.SaveFilter, reset})
 end
 
@@ -579,7 +580,7 @@ local function BuildPlayerSection()
 	panel.roleChecks = {}
 	local roles = {{"tank", L.ROLE_TANK}, {"healer", L.ROLE_HEALER}, {"dps", L.ROLE_DAMAGE}}
 	for index, role in ipairs(roles) do
-		local check = W.IconCheck(content, ROLE_ICON[role[1]], role[2], function() section:Refresh() end, COLUMN - 6)
+		local check = UI.Check(content, {icon = ROLE_ICON[role[1]], label = role[2], width = COLUMN - 6, onChange = function() section:Refresh() end})
 		check:SetPoint("TOPLEFT", Cell(section, index, 1))
 		panel.roleChecks[role[1]] = check
 	end
@@ -602,8 +603,8 @@ local function BuildClassSection()
 	panel.classChecks = {}
 	for index, class in ipairs(ns.classes) do
 		local color = RAID_CLASS_COLORS[class]
-		local check = W.IconCheck(content, ns.ClassIcon(class), ns.ClassName(class), function() section:Refresh() end, COLUMN - 6)
-		if color then check.Text:SetTextColor(color.r, color.g, color.b) end
+		local check = UI.Check(content, {icon = ns.ClassIcon(class), label = ns.ClassName(class), width = COLUMN - 6, onChange = function() section:Refresh() end})
+		if color then check.fuiLabel:SetTextColor(color.r, color.g, color.b) end
 		check:SetPoint("TOPLEFT", Cell(section, (index - 1) % 3 + 1, math.floor((index - 1) / 3) + 1))
 		panel.classChecks[class] = check
 	end
@@ -612,8 +613,8 @@ local function BuildClassSection()
 		section:Refresh()
 	end
 	HeaderLinks(section, {
-		W.Link(section.Header, L.SELECT_ALL, function() SetAll(true) end),
-		W.Link(section.Header, L.UNSELECT_ALL, function() SetAll(false) end),
+		UI.Link(section.Header, {text = L.SELECT_ALL, onClick = function() SetAll(true) end}),
+		UI.Link(section.Header, {text = L.UNSELECT_ALL, onClick = function() SetAll(false) end}),
 	})
 	section.IsChanged = function()
 		return ChecksChanged(panel.classChecks, function() return true end)
@@ -628,7 +629,7 @@ local function BuildMoreSection()
 		label:SetPoint("TOPLEFT", 4, -(index - 1) * ROW - 6)
 		label:SetWidth(90)
 		label:SetJustifyH("LEFT")
-		local dropdown = W.Dropdown(content, width)
+		local dropdown = UI.Dropdown(content, {width = width})
 		dropdown:SetPoint("LEFT", label, "RIGHT", 4, 0)
 		return dropdown
 	end
@@ -663,10 +664,10 @@ local function BuildTabs(log)
 	top:SetSize(1, 1)
 	panel.SectionsTop = top
 
-	local whispers = W.Section(panel, L.WHISPERS, 0, nil, true)
+	local whispers = UI.Section(panel, {title = L.WHISPERS, static = true})
 	whispers:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
 	whispers:SetPoint("RIGHT", panel, "RIGHT", -PADDING, 0)
-	HeaderLinks(whispers, {W.Link(whispers.Header, L.CLEAR, function() ns.Whispers:Clear() end)})
+	HeaderLinks(whispers, {UI.Link(whispers.Header, {text = L.CLEAR, onClick = function() ns.Whispers:Clear() end})})
 	log:SetPoint("TOPLEFT", whispers.Rule, "BOTTOMLEFT", 0, -6)
 	log:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PADDING + 4, PADDING)
 	panel.WhispersHeader, panel.Log = whispers, log
@@ -689,7 +690,7 @@ function Filters:UpdateBadge()
 end
 
 function Filters:Create(parent)
-	L, W, Data = ns.L, ns.Widgets, ns.Data
+	L, Data = ns.L, ns.Data
 	panel = CreateFrame("Frame", nil, parent)
 	Skin.Box(panel, "card")
 	panel:SetWidth(PANEL_WIDTH)

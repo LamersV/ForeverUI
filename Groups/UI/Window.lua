@@ -104,7 +104,7 @@ end
 
 local function LanguageLink(parent)
 	-- language of the whispers sent by "Invite" and "Ask to join"
-	local language = ns.Widgets.Link(parent, "", function(self)
+	local language = UI.Link(parent, {text = "", onClick = function(self)
 		MenuUtil.CreateContextMenu(self, function(_, root)
 			root:SetTag("MENU_FOREVERGROUPS_MESSAGE_LANGUAGE")
 			for _, code in ipairs(ns.Messages.order) do
@@ -113,7 +113,7 @@ local function LanguageLink(parent)
 					function(key) ns.Data:SetMessageLanguage(key) end, code)
 			end
 		end)
-	end)
+	end})
 	local function ShowLanguage()
 		local code = ns.Data:MessageLanguage()
 		language:SetText(L.MESSAGE_LANGUAGE:format(ns.Messages.languages[code].name))

@@ -3,6 +3,13 @@
 
 	UI.Header(parent, text, width)     section title in gold with a thin gold line after it
 	UI.Separator(parent, width)        a neutral 1-pixel line
+	UI.Divider(parent, height)         a short vertical line between items of a row (links)
+	UI.Section(parent, opts)           a collapsible section: a gold title with +/- and a gold rule,
+	                                   section.Content (opts.height high); opts.title, opts.height,
+	                                   opts.onToggle(section), opts.static (no folding),
+	                                   opts.changedTip (a folded section whose section.IsChanged()
+	                                   is true shows a warning dot with this tip);
+	                                   section:SetCollapsed(b), section:Refresh(), section.Header
 	UI.Note(parent, text, width)       grey wrapped text (descriptions, hints)
 	UI.Card(parent, opts)              a dark box that groups controls; opts.width/height,
 	                                   opts.title (a header inside), card.content (inside area)
@@ -37,6 +44,12 @@ function UI.Separator(parent, width)
 	line:SetPoint("LEFT")
 	line:SetPoint("RIGHT")
 	return holder
+end
+
+function UI.Divider(parent, height)
+	local line = Skin.Line(parent, "edgeHover", true, "OVERLAY")
+	line:SetHeight(height or 10)
+	return line
 end
 
 function UI.Note(parent, text, width)
@@ -104,4 +117,91 @@ function UI.ProgressBar(parent, opts)
 	frame:SetColor(opts.color or "accent")
 	frame:SetValue(opts.value or 0)
 	return frame
+end
+
+
+--[[ Collapsible section ]]--
+
+local SECTION_HEADER, SECTION_RULE_GAP, SECTION_CONTENT_GAP = 18, 4, 4
+
+local function PaintSectionHeader(header)
+	local token = header.fuiHover and "text" or "title"
+	header.Text:SetTextColor(T.RGBA(token))
+	header.Icon:SetVertexColor(T.RGBA(token))
+end
+
+local function SectionRefresh(self)
+	local collapsed = self.collapsed
+	self.Header.Icon:SetTexture(T.Texture(collapsed and "plus" or "minus"))
+	self.Content:SetShown(not collapsed)
+	self.Warning:SetShown(collapsed and self:IsChanged() or false)
+	self:SetHeight(SECTION_HEADER + SECTION_RULE_GAP + 1
+		+ (collapsed and 0 or (SECTION_CONTENT_GAP + self.contentHeight)))
+end
+
+local function SectionSetCollapsed(self, collapsed)
+	self.collapsed = collapsed and true or false
+	self:Refresh()
+end
+
+function UI.Section(parent, opts)
+	opts = opts or {}
+	local section = CreateFrame("Frame", nil, parent)
+	section.contentHeight = opts.height or 0
+
+	local header = CreateFrame("Button", nil, section)
+	header:SetPoint("TOPLEFT")
+	header:SetPoint("TOPRIGHT")
+	header:SetHeight(SECTION_HEADER)
+	local icon = Skin.Glyph(header, "minus", 12, "ARTWORK", nil, "title")
+	icon:SetPoint("LEFT")
+	header.Icon = icon
+	local text = UI.Label(header, opts.title, "Heading")
+	if opts.static then
+		icon:Hide()
+		text:SetPoint("LEFT")
+	else
+		text:SetPoint("LEFT", icon, "RIGHT", T.space.xs + 2, 0)
+	end
+	header.Text = text
+	section.Header = header
+
+	local warning = CreateFrame("Frame", nil, header)
+	warning:SetSize(14, 14)
+	warning:SetPoint("LEFT", text, "RIGHT", T.space.xs, 0)
+	Skin.Glyph(warning, "dot", 8, "ARTWORK", nil, "warning"):SetPoint("CENTER")
+	if opts.changedTip then
+		warning:SetScript("OnEnter", function(self) UI.ShowTooltip(self, opts.changedTip) end)
+		warning:SetScript("OnLeave", UI.HideTooltip)
+	end
+	warning:Hide()
+	section.Warning = warning
+
+	local rule = Skin.Line(section, "rimSoft")
+	rule:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -SECTION_RULE_GAP)
+	rule:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -SECTION_RULE_GAP)
+	section.Rule = rule
+
+	local content = CreateFrame("Frame", nil, section)
+	content:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -SECTION_CONTENT_GAP)
+	content:SetPoint("TOPRIGHT", rule, "BOTTOMRIGHT", 0, -SECTION_CONTENT_GAP)
+	content:SetHeight(section.contentHeight)
+	section.Content = content
+
+	-- true when what the section holds differs from its defaults (set by the caller)
+	section.IsChanged = function() return false end
+	section.Refresh, section.SetCollapsed = SectionRefresh, SectionSetCollapsed
+
+	if not opts.static then
+		header:SetScript("OnEnter", function(self) self.fuiHover = true; PaintSectionHeader(self) end)
+		header:SetScript("OnLeave", function(self) self.fuiHover = false; PaintSectionHeader(self) end)
+		header:SetScript("OnClick", function()
+			T.Play("click")
+			section:SetCollapsed(not section.collapsed)
+			if opts.onToggle then opts.onToggle(section) end
+		end)
+	end
+
+	section:SetCollapsed(false)
+	return section
 end

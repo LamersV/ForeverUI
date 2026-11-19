@@ -218,7 +218,6 @@ Groups\Locale.lua
 Groups\Messages.lua
 Groups\Data.lua
 Groups\Whispers.lua
-Groups\UI\Widgets.lua
 Groups\UI\List.lua
 Groups\UI\WhisperLog.lua
 Groups\UI\Filters.lua

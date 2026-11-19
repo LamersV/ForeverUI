@@ -15,7 +15,7 @@ local ns = F.Groups
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
-local L, W, Data
+local L, Data
 local Readable, canaccess = ns.Readable, ns.canaccess
 -- the parts of the game's data display (LFGBrowseGroupDataDisplayTemplate) one of them shows
 local DISPLAY_PARTS = {"Solo", "RoleCount", "Enumerate", "PlayerCount", "Comment", "DelistButton"}
@@ -301,9 +301,9 @@ local function SetUpRow(row)
 	row.Level:SetFontObject(T.font.Small)
 	row.ActivityName:SetFontObject(T.font.Small)
 
-	row.FGInvite = W.ActionButton(row, INVITE_ICON, L.INVITE)
+	row.FGInvite = ns.ActionButton(row, INVITE_ICON, L.INVITE)
 	row.FGInvite:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-	row.FGAsk = W.ActionButton(row, ASK_ATLAS, L.ASK_TO_JOIN, true)
+	row.FGAsk = ns.ActionButton(row, ASK_ATLAS, L.ASK_TO_JOIN, true)
 
 	local relation = CreateFrame("Frame", nil, row)
 	relation:SetSize(16, 16)
@@ -442,10 +442,10 @@ function List:SetQuery(text)
 end
 
 function List:Create(parent)
-	L, W, Data = ns.L, ns.Widgets, ns.Data
+	L, Data = ns.L, ns.Data
 	panel = CreateFrame("Frame", nil, parent)
 	Skin.Box(panel, "card")
-	local box, bar, notice = W.ScrollList(panel)
+	local box, bar, notice = UI.ScrollBox(panel)
 	panel.ScrollBox, panel.ScrollBar, panel.Notice = box, bar, notice
 
 	local spinner = CreateFrame("Frame", nil, panel, "LoadingSpinnerTemplate")
@@ -477,8 +477,7 @@ function List:Create(parent)
 			end)
 		end
 	end)
-	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
-	W.ManageScrollBar(box, bar)
+	UI.SetScrollView(box, bar, view)
 
 	panel:HookScript("OnShow", function()
 		if Data.searching then return end

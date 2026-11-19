@@ -10,8 +10,9 @@
 local _, F = ...
 local ns = F.Groups
 local T = F.Theme
+local UI = F.UI
 local Skin = T.Skin
-local L, W, Data
+local L, Data
 local Readable = ns.Readable
 
 local WhisperLog = {}
@@ -83,15 +84,15 @@ local function BuildRow(row)
 	actions:SetPoint("BOTTOMLEFT", 8, 2)
 	actions:SetPoint("BOTTOMRIGHT", -8, 2)
 	actions:SetHeight(ACTION_HEIGHT)
-	row.Remove = W.Link(actions, L.REMOVE, function()
+	row.Remove = UI.Link(actions, {text = L.REMOVE, onClick = function()
 		if row.entry then ns.Whispers:Remove(row.entry) end
-	end)
-	row.Reply = W.Link(actions, L.REPLY, function()
+	end})
+	row.Reply = UI.Link(actions, {text = L.REPLY, onClick = function()
 		if row.entry and row.entry.actionName then ChatFrameUtil.SendTell(row.entry.actionName) end
-	end)
-	row.Where = W.ActionLink(actions, L.WHERE)
-	row.Invite = W.ActionLink(actions, L.INVITE)
-	row.Separators = {W.Separator(actions), W.Separator(actions), W.Separator(actions)}
+	end})
+	row.Where = ns.ActionLink(actions, L.WHERE)
+	row.Invite = ns.ActionLink(actions, L.INVITE)
+	row.Separators = {UI.Divider(actions), UI.Divider(actions), UI.Divider(actions)}
 
 	row:RegisterForClicks("RightButtonUp")
 	row:SetScript("OnClick", function(self)
@@ -209,18 +210,17 @@ function WhisperLog:Refresh()
 end
 
 function WhisperLog:Create(parent)
-	L, W, Data = ns.L, ns.Widgets, ns.Data
+	L, Data = ns.L, ns.Data
 	ModifyMenu()
 	log = CreateFrame("Frame", nil, parent)
-	local box, bar, notice = W.ScrollList(log)
+	local box, bar, notice = UI.ScrollBox(log)
 	log.ScrollBox, log.Notice = box, notice
 	notice:SetText(L.NO_WHISPERS)
 
 	local view = CreateScrollBoxListLinearView(0, 0, 0, 0, 0)
 	view:SetElementExtent(ROW_HEIGHT + ACTION_HEIGHT + 2)
 	view:SetElementInitializer("Button", FillRow)
-	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
-	W.ManageScrollBar(box, bar)
+	UI.SetScrollView(box, bar, view)
 
 	log:SetScript("OnShow", function() WhisperLog:Refresh() end)
 	ns:On("WhisperReceived", function() WhisperLog:Refresh() end)
