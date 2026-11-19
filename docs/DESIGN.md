@@ -126,10 +126,10 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 
 | Widget | Opções principais | Observações |
 |---|---|---|
-| `UI.Window(opts)` | `name`, `title`, `icon`, `width`, `height`, `store`+`key`, `resizable`, `minWidth/minHeight`, `strata`, `onClose`, `onResize` | Arrasta pela barra de título, fecha com Esc (precisa de `name`), lembra posição e tamanho; `window.content`, `window.titleBar`, `:SetTitle`, `:Toggle`, `:ResetPosition` |
+| `UI.Window(opts)` | `name`, `title`, `icon`, `medallion`, `width`, `height`, `store`+`key`, `point` (lugar padrão `{ponto, x, y}`), `resizable`, `minWidth/minHeight`, `strata`, `onClose`, `onResize` | A única janela própria do addon. Arrasta pela barra de título, fecha com Esc (precisa de `name`), lembra posição e tamanho (`F.SavePoint`); `window.content`, `window.contentTop` (`UI.WindowContentTop(medalhão)` antes de existir), `window.titleBar`, `window.fuiTitle`, `window.fuiClose`, `:SetTitle`, `:SetMedallion`, `:Toggle`, `:ResetPosition` |
 | `UI.Button(pai, opts)` | `text`, `style` (`button`, `primary`, `ghost`), `width`, `onClick`, `rightClick` | Sem `width`, a largura acompanha o texto (mínimo 80); só um `primary` por janela |
 | `UI.IconButton(pai, opts)` | `icon` (nome da arte ou arquivo; `atlas = true`), `size`, `iconSize`, `color`, `onClick` | |
-| `UI.Check(pai, opts)` | `label`, `value`, `onChange`, `width` | A linha inteira clica |
+| `UI.Check(pai, opts)` | `label`, `value`, `get` (relido ao mostrar), `icon` (função, classe), `onChange`, `width` | A linha inteira clica |
 | `UI.RadioGroup(pai, opts)` | `options = {{valor, texto}}`, `value`, `vertical`, `onChange` | |
 | `UI.Slider(pai, opts)` | `label`, `min`, `max`, `step`, `value`, `format`, `parse` (texto digitado → valor), `onChange` (ao arrastar), `onCommit` (ao soltar ou digitar), `wheel` | A caixa aceita qualquer número (vírgula ou ponto), limitado e arredondado ao passo |
 | `UI.Input(pai, opts)` / `UI.SearchBox` | `value`, `placeholder`, `numeric`, `maxLetters`, `onChange`, `onCommit`, `search` | Enter confirma; Esc volta ao texto de antes |
@@ -138,13 +138,17 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.Tabs(pai, opts)` | `tabs = {{chave, texto}}`, `selected`, `onSelect` | `:Select(chave)` |
 | `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}` ou `{heading = texto}`, `width`, `selected`, `onSelect` | Navegação lateral das janelas com seções; `heading` é um título cinza de grupo |
 | `UI.List(pai, opts)` | `rowHeight`, `build(row)`, `update(row, dado)`, `onClick`, `empty` | Linhas recicladas (ScrollBox do jogo); `:SetData(lista)`, `:Refresh()` |
+| `UI.ScrollBox(pai, vazio)` / `UI.SetScrollView(box, barra, view)` | | As peças do `UI.List` para uma visão própria (árvore, linhas de vários modelos): caixa, barra e aviso de lista vazia |
+| `UI.Link(pai, opts)` | `text`, `onClick`, `height`, `sound` | Link de texto pequeno ("Redefinir", "Marcar todos"): cinza, branco com o mouse |
+| `UI.Divider(pai, altura)` | | Linha vertical curta entre itens de uma fileira (links) |
+| `UI.Section(pai, opts)` | `title`, `height`, `onToggle`, `static`, `changedTip` | Seção recolhível: título dourado com +/−, filete, `section.Content`; ponto de aviso quando recolhida com `section.IsChanged()` |
 | `UI.ScrollArea(pai)` | | Conteúdo livre com rolagem; devolve a área e o conteúdo |
 | `UI.SkinScrollBar(barra)` | | A barra fina do jogo (`MinimalScrollBar`) com o nosso visual: trilho neutro, polegar cinza (ciano ao arrastar), setas em chevron. Lista e área com rolagem já usam |
 | `UI.Header(pai, texto, largura)` | | Cabeçalho de seção (dourado com filete) |
 | `UI.Separator`, `UI.Note`, `UI.Label` | | Linha, texto cinza com quebra, texto numa fonte do tema |
 | `UI.Card(pai, opts)` | `width`, `height`, `title` | `card.content` |
 | `UI.ProgressBar(pai, opts)` | `width`, `height`, `color`, `min`, `max`, `value` | |
-| `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input` (`value`, `placeholder`, `maxLetters`, `select`), `danger` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas |
+| `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input` (`value`, `placeholder`, `maxLetters`, `select`), `danger`, `medallion` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas |
 | `UI.Stack(pai, x, y, espaço)` | | Empilha widgets: `:Add(w, espaço, recuo)`, `:Space(n)`, `:Height()` |
 | `UI.ShowTooltip`, `UI.AttachTooltip` | | Dica com título dourado e texto |
 

@@ -1,6 +1,6 @@
 # Arquitetura e componentização do ForeverUI
 
-Análise de 18/11/2026: como o addon está organizado, onde estão as duplicações, a arquitetura-alvo e o plano para chegar lá em etapas. As etapas 1 e 2 foram feitas nesta rodada e aguardam teste no jogo (roteiro R9 no fim).
+Análise de 18/11/2026: como o addon está organizado, onde estavam as duplicações, a arquitetura-alvo e o plano em etapas. As 8 etapas foram feitas e commitadas em 18/11 (commits 454f97a a cba0f95) e aguardam teste no jogo (roteiro R9 no fim).
 
 ## 1. Resumo
 
@@ -82,113 +82,134 @@ Hub/ Map/ Groups/ UnitFrames/ Settings/ Launcher/   funcionalidades: UI.* e Skin
 | uma janela do jogo inteira | `Kit.Window(janela, titleH, opts)` | repetir corpo, título e fechar |
 | abas do jogo | `Kit.StripTab`, `Kit.LargeSideTab`, `Kit.TabSelected` | ler `SelectedTexture`/`IsSelected` à mão |
 | o medalhão | `UI.Medallion` (janela nossa), `Kit.Medallion` (retrato do jogo), `Kit.MedallionHolder` (skin com medalhão próprio) | montar o holder à mão |
-| uma barra | `T.Bars` (`RoundFill`, `PaintRoundFill`) | barra lisa ou gradiente próprio |
+| uma barra | `T.Bars` (`RoundFill`, `PaintRoundFill`, `Track`) | barra lisa, gradiente ou filete próprio |
+| uma linha ou cartão selecionável do jogo | `Kit.SelectBox` + `Kit.PaintSelect` | fundo, lavagem e filete à mão |
+| a caixa de um botão do HUD | `Kit.GlassBox` (`Kit.Glass` para outro preenchimento) | opacidade guardada no arquivo |
+| link de texto, seção recolhível, divisória | `UI.Link`, `UI.Section`, `UI.Divider` | widget local de um módulo |
+| uma pergunta ou um nome a digitar | `UI.Confirm` (`input`, `medallion`) | caixa montada à mão |
+| guardar o lugar de um frame | `F.SavePoint` / `F.ApplyPoint` | formato próprio |
+| uma skin nova e a sua opção | `F.Skins:Register(chave, módulo, spec)` | linha escrita na página de opções |
 | cor, espaço, tamanho, fonte | `T.color`/`T.RGBA`, `T.space`, `T.size`, `T.font` | número literal |
 | saber se um valor serve | `F.IsFrame`, `F.Readable`, `F.IsSecret` | cópia local |
 
 **Kit e Theme:** o Kit reexporta as primitivas do Theme (`Kit.Sliced = Skin.Sliced`...). São as mesmas funções, não cópias. Assim, uma skin lê tudo pelo Kit, e um módulo de funcionalidade lê tudo por `Skin`/`UI`.
 
-## 3. Plano em etapas
+## 3. Etapas (todas feitas em 18/11/2026)
 
-Cada etapa é pequena, deixa o luacheck em zero e é conferida no jogo antes da próxima.
+Cada etapa deixou o luacheck em zero e virou um commit próprio. Nenhuma foi testada no jogo ainda: o roteiro R9 cobre todas.
 
-### Etapa 1: fundação (feita)
+### Etapa 1: fundação
 
-- Primitivas movidas para o Theme:
-  - `Skin.Slice`, `Skin.Sliced`, `Skin.Around`, `Skin.Glyph` e `Skin.HoverGlyph`;
-  - `Skin.Panel` (novo), `Skin.IconBox` e `Skin.RowHover`;
-  - `Skin.CROP` e `Skin.OUTSET`.
-- Arquivos novos:
-  - `Theme/Medallion.lua`: arte, `Holder`, ícone, máscara e retrato;
-  - `Theme/Bars.lua`: preenchimento arredondado, degradê e faísca.
-- `F.IsFrame` no núcleo.
-- `Blizzard/Window.lua` reexporta essas peças, em vez de ter as suas.
-- `Widgets/Window.lua` e `Widgets/Layout.lua` não leem mais o Kit. Saíram a constante copiada e o gancho tardio do medalhão.
-- `Skin.Icon` saiu; os 14 usos agora chamam `Skin.Glyph`.
-- A cópia de `Sliced` em `Hub/Glow/Glow.lua` usa a primitiva.
-- `Hub/ChatSkin`, `Hub/Bags/Item` e `Hub/Reminders` usam `Skin` (frames próprios), não o Kit.
+- As primitivas de desenho moram no Theme:
+  - em `Theme/Skin.lua`: `Skin.Slice`, `Skin.Sliced`, `Skin.Around`, `Skin.Glyph`, `Skin.HoverGlyph`, `Skin.Panel`, `Skin.IconBox`, `Skin.RowHover`, `Skin.CROP` e `Skin.OUTSET`;
+  - em `Theme/Medallion.lua`: arte, `Holder`, ícone, máscara e retrato do medalhão;
+  - em `Theme/Bars.lua`: preenchimento arredondado, degradê, faísca e `Bars.Track`.
+- O Kit de `Blizzard/Window.lua` reexporta essas funções, em vez de ter cópias.
+- Os widgets não leem mais o Kit; saíram a constante copiada e o gancho tardio do medalhão.
+- `F.IsFrame` foi para o núcleo. `Skin.Icon` foi unido a `Skin.Glyph`.
 
-### Etapa 2: receitas das skins (feita nos arquivos sem alterações pendentes)
+### Etapa 2: receitas das skins
 
-- `Card` local virou `Skin.Panel` em Collections, DressUp, Legacy, Professions, Transmog, AuctionHouse e Trainer.
-- O holder do medalhão virou `Kit.MedallionHolder` em Calendar, Character, Legacy, Professions, SpellBook, Talents e `UI.Medallion`.
-- Abas:
-  - `Kit.TabSelected` passa a ser a única forma de saber qual aba está selecionada;
-  - `Kit.PaintSideTab` é a pintura padrão de `Kit.LargeSideTab`. Saiu o `PaintTab` de GroupFinder, e o de Collections e Legacy ficou com 2 linhas;
-  - `Kit.StripTab` substitui os `DressTab` idênticos de Talents e Transmog.
-- `Kit.Window(janela, titleH, opts)`: corpo, arte do retrato apagada, título e fechar. Aplicado em Collections, Legacy, Professions e Social.
-- `Kit.CollapseButton`: o sinal +/− das listas recolhíveis.
-  - Substitui três `PaintCollapse` idênticos (Legacy, Professions e Social).
-  - Character e Trainer passam a usar `Skin.HoverGlyph`.
+| Receita | O que substitui |
+|---|---|
+| `Skin.Panel` | os `Card` locais |
+| `Kit.MedallionHolder` | o holder do medalhão montado à mão |
+| `Kit.TabSelected`, `Kit.PaintSideTab`, `Kit.StripTab` | as três formas de ler e pintar a aba selecionada |
+| `Kit.Window(janela, titleH, opts)` | corpo, arte do retrato apagada, título e fechar |
+| `Kit.CollapseButton` | os sinais +/− das listas |
+| `Kit.SearchBox(caixa, altura, {keepFont, flush})` | os `DressSearch` |
+| `Kit.ListHeader`, `Kit.HeadingFont` | cabeçalhos de seção das listas |
+| `Kit.SelectBox` / `Kit.PaintSelect` | linhas e cartões selecionáveis (fundo, lavagem ciano, filete), em 10 skins |
 
-**Pendente nesta etapa:**
-- `Guild.lua` e `Inspect.lua` têm as mesmas cópias (`Card`, `DressWindow`, `PaintTab`, medalhão). Ficaram de fora porque têm alterações suas ainda não commitadas.
-- `Durability.lua` usa um cartão com degradê; avaliar `Skin.Panel` com degradê.
-- Faltam `DressSearch` (9 cópias, quase todas já delegam a `Kit.SearchBox`), `DressHeader` (8) e `PaintCategory`/`DressCategory` (4).
+Guild e Inspect entraram depois que as alterações deles foram commitadas.
 
 ### Etapa 3: uma janela só
 
-- Migrar as 5 janelas do Hub de `W.CreateWindow` para `UI.Window`.
-  - `UI.Window` ganha `opts.point` (posição padrão).
-  - O formato da posição salva é o mesmo (`{ponto, ponto relativo, x, y}`), então nada se perde.
-- Apagar de `Hub/Widgets.lua` a janela e os wrappers legados. Os poucos usos (Guide, Shopping, Mail) passam a chamar `UI.*`.
-- **Diferença visível:** o conteúdo das janelas do Hub desce 4 px (fica igual ao das outras janelas). É o efeito esperado da padronização.
+- As 5 janelas do Hub passaram a ser `UI.Window`.
+- `UI.Window` ganhou `opts.point` (lugar padrão), `window.contentTop` e `UI.WindowContentTop(medalhão)`.
+- `Hub/Widgets.lua` saiu. Os poucos usos chamam `UI.*`, e `UI.Check` ganhou `opts.get` (relido ao mostrar).
+- As posições salvas seguem uma regra só, `F.SavePoint` / `F.ApplyPoint`, para as janelas e para as peças móveis do Hub.
 
 ### Etapa 4: widgets do Groups viram widgets do sistema
 
-- `W.Link`, `W.Section` (cabeçalho recolhível) e `W.IconCheck` vão para `Widgets/` como `UI.Link`, `UI.Section` e `UI.IconCheck`, com página na galeria (`/foui ui`).
-- O resto (`Dropdown`, `ScrollList`, `ManageScrollBar`, `ActionButton`) vira chamada direta a `UI.*`.
+- Entraram em `Widgets/`:
+  - `UI.Link`, `UI.Divider` e `UI.Section`;
+  - `opts.icon` no `UI.Check`;
+  - `UI.ScrollBox` / `UI.SetScrollView`, sobre os quais o `UI.List` passou a ser feito.
+- `Groups/UI/Widgets.lua` saiu. Os botões e links de convite, que ficam atrás da espera compartilhada, foram para `Groups/Core.lua`.
+- A galeria (`/foui ui`) mostra as peças novas.
 
 ### Etapa 5: opções das skins declarativas
 
-- `Skins:Register(key, module, {label, tip, section, default, options})`. A página itera os módulos registrados.
-- Saem os 25 blocos `if` e a tabela de padrões central de `Blizzard/Core.lua`. Uma skin nova passa a ser um arquivo só.
-- Depende de `Blizzard/Core.lua` estar commitado.
+- `F.Skins:Register(chave, módulo, spec)` declara a seção, o padrão, se é ao vivo, os valores próprios e as linhas de opção da skin.
+- A página e os padrões são montados a partir das skins registradas. Uma skin nova é um arquivo só.
 
 ### Etapa 6: caixas e barras do HUD
 
-- As `SlicedTexture`/`Box` locais (fill + rim + realce) de ActionBars, HudBars, VehicleLeave, Tooltips e WorldMap passam a usar `Skin.Panel`/`Skin.IconBox`.
-- As caixas de trilho de CastBars e Nameplates viram `Bars.Track(dono, região, folgaX, folgaY)`.
+- `Kit.GlassBox` / `Kit.Glass` / `Kit.PaintGlass`: a caixa escura atrás dos botões do HUD, com uma opacidade e uma lista de preenchimentos só. Saíram quatro cópias e as funções `Refresh` delas.
+- `Bars.Track`: o trilho e o filete de uma barra.
 
 ### Etapa 7: inconsistências visuais (M-21 da revisão de 15/11)
 
-- Números sobre ícones em cinco estilos → `T.IconText`/`T.IconTextFixed`.
-- Cores da barra de lançamento do alvo (`UnitFrames/CastBar.lua`) → `T.castColor`.
-- Título das dicas do Groups em branco → `UI.ShowTooltip`.
-- Caixa de renomear do mapa → `UI.Confirm{input}`.
-- Fontes de `Map/ZoneLevels.lua` → tema.
+- O filete de toda barra é o dourado suave (`rimSoft`). A barra de XP e a do instrutor usavam o neutro.
+- O nome do marcador do mapa usa o diálogo do tema, que ganhou `opts.medallion`.
+- Os outros itens do M-21 já estavam resolvidos:
+  - números sobre ícones com `T.IconText`;
+  - cores da barra de lançamento com `T.castColor`;
+  - dicas do Groups com `UI.ShowTooltip`;
+  - fontes de `ZoneLevels` no tema.
 
 ### Etapa 8: utilitários e desempenho
 
-- Os `Readable` locais com outra semântica (TimerBars: "número legível"; Hub/Quests: "texto não vazio") ganham nomes pela intenção no núcleo.
-- O `IsFrame` de `Menus.lua` (exige um Frame) vira `F.IsFrame(v) and v:IsObjectType("Frame")`.
-- Auditar os 24 `OnUpdate`: cada um precisa ser ligado só enquanto há trabalho (no `OnShow` ou ao começar uma animação).
+- `F.ReadableNumber` e `F.ReadableText` no núcleo, no lugar dos `Readable` / `Usable` locais que tinham outro sentido.
+- As verificações de frame e de valor secreto locais usam `F.IsFrame` / `F.IsSecret`.
+- **Auditoria dos 24 `OnUpdate`:** nenhum roda sem trabalho. Cada um fica oculto até ser preciso e se esconde depois (cursor, chat, glow, minimapa, temporizadores do núcleo) ou é espaçado (alcance do grupo, barra de XP a cada 3 s, glow ocioso/ativo).
 
-## 4. O que não mudou de propósito
+### O que ficou
 
-- Nenhum comportamento: as receitas fazem exatamente o que as cópias faziam (mesmas camadas, subníveis, cores e âncoras).
-- As skins continuam sem gravar campos nos frames do jogo (tudo em `Kit.parts`).
-- Os arquivos com alterações não commitadas (Guild, Inspect, `Blizzard/Core.lua`, `Theme/Fonts.lua`, UnitFrames, Map, `Hub/ChatNames.lua`) não foram tocados.
+- **Cada skin continua com o seu `DressWindow`/`DressTabs`.** É o roteiro daquela janela, que chama as receitas; não é uma cópia.
+- **Exceções de propósito:**
+  - o cartão com degradê de `Durability.lua`;
+  - o trilho deslocado de `TimerBars.lua`;
+  - a capa da barra de XP (`StatusBars.lua`).
+  Têm âncoras e camadas próprias.
+- **Quadros de unidade** (`UnitFrames/`): usam `Theme/Bars.lua`, mas guardam a posição em unidades do UIParent. É uma regra deles, e não foi mexida.
+
+## 4. Mudanças visíveis (esperadas)
+
+- O conteúdo das janelas do Hub (bolsas, reabastecer, cópia do chat, erros, brilho) desce 4 px, igual ao de toda janela. Elas passam a ser arrastadas só pela barra de título.
+- Os botões dessas janelas e do Hub têm 24 px de altura (antes 22), a altura padrão.
+- **Opções › Visual do jogo:** as linhas seguem a ordem de carga dos arquivos. Por exemplo, Inspecionar aparece depois de Personagem e Calendário depois de Diálogo.
+- O filete da barra de XP/reputação e da barra de nível do instrutor é dourado suave.
+- O aviso de lista vazia do Procurar grupo usa a fonte pequena.
+- O nome do marcador abre o diálogo do tema (tela escurecida, OK/Cancelar). Esc cancela; o campo vazio tira o nome.
+
+Fora isso, nenhum comportamento muda: as receitas usam as mesmas camadas, subníveis, cores e âncoras das cópias que substituíram. As skins continuam sem gravar campos nos frames do jogo (tudo fica em `Kit.parts`).
 
 ## 5. Roteiro de teste no jogo (R9)
 
-Esperado em tudo: **visual idêntico ao de antes**. Qualquer diferença é regressão.
+Esperado: o visual de antes, salvo as mudanças da seção 4. Qualquer outra diferença é regressão.
 
 | # | Onde | O que conferir |
 |---|---|---|
-| R9-01 | `/foui ui` (galeria) | caixas de marcar, rádio, menu, busca, barras de progresso, lista com setas |
-| R9-02 | Opções, Procurar grupo, Diálogo de missão | medalhão no canto aparece já na primeira abertura (antes dependia de `OnShow`) |
-| R9-03 | Bolsas, Erros, Brilho, Reabastecer, cópia do chat | medalhão e título no lugar |
-| R9-04 | Personagem (C) | medalhão, sinais de recolher das listas, abas |
-| R9-05 | Grimório e Talentos | medalhão troca grimório/talentos; abas Primária/Secundária em caixas, ciano na selecionada; setas do grimório |
-| R9-06 | Profissões | medalhão, abas laterais (ícone por profissão, ciano na selecionada), +/− das categorias abrindo e fechando várias vezes, cartões da lista e da receita |
-| R9-07 | Legado | escudo no medalhão, abas laterais, +/− dos desafios, cartões |
-| R9-08 | Coleções | título, fechar, abas laterais, retrato, cartões |
-| R9-09 | Social | título, fechar, abas (inclusive as desligadas, em cinza), +/− dos grupos |
-| R9-10 | Procurar grupo do jogo (I) | abas laterais com ícones, seleção em ciano |
-| R9-11 | Transmogrificação | abas do guarda-roupa em caixas, cartões |
-| R9-12 | Casa de leilões | painéis, caixa de exibição do item, diálogo de compra |
-| R9-13 | Instrutor | cartões de cima e de baixo (lista dividida), +/− das categorias |
-| R9-14 | Provador, Calendário | cartão do provador; medalhão do calendário |
-| R9-15 | Lembretes, chat, bolsas, mapa | botões com ícone dos lembretes; abas do chat; tinta dos itens nas bolsas; + e − do zoom do mapa |
-| R9-16 | Procurar grupo (nosso) | filtros (setas), lista (sinal −), aviso com ponto |
+| R9-01 | `/foui ui` (galeria) | caixas de marcar (a com ícone de tanque), rádio, menu, busca, barras, lista com setas; a seção recolhível com o link à direita e o ponto de aviso quando recolhida |
+| R9-02 | Opções, Procurar grupo, Diálogo de missão | medalhão no canto já na primeira abertura |
+| R9-03 | Bolsas | medalhão, retrato (menu de personagens ao clicar) e título no lugar; arrastar pela barra de título; posição lembrada depois de /reload; banco igual |
+| R9-04 | Erros, Brilho, Reabastecer, cópia do chat | medalhão, título, conteúdo e botões; "Mostrar variáveis locais" reflete a opção ao reabrir; botão Comprar do reabastecer liga e desliga |
+| R9-05 | Personagem (C) | medalhão, sinais de recolher das listas, cabeçalhos com realce dourado, abas |
+| R9-06 | Grimório e Talentos | medalhão; abas Primária/Secundária em caixas (ciano na selecionada); busca; setas do grimório |
+| R9-07 | Profissões | medalhão, abas laterais, +/− das categorias, cabeçalhos, busca, cartões |
+| R9-08 | Legado | escudo no medalhão, abas laterais, +/− e linhas de categoria (ciano na selecionada), cartões de recompensa, botões da árvore, desafios |
+| R9-09 | Coleções | título, fechar, abas laterais, retrato, linhas das listas (ciano na selecionada), buscas, cartões |
+| R9-10 | Social | título, fechar, abas (as desligadas em cinza), +/− dos grupos, cartões de amigos, busca |
+| R9-11 | Guilda | título, fechar, maximizar/restaurar, abas laterais, linhas (ciano na selecionada), cartões de informação e notícias |
+| R9-12 | Inspecionar | título, fechar, medalhão da classe, abas laterais |
+| R9-13 | Procurar grupo do jogo (I) | abas laterais com ícones, linhas da lista, busca "Quem" |
+| R9-14 | Transmogrificação | abas do guarda-roupa, cartões de conjuntos (ciano no escolhido), espaços, buscas |
+| R9-15 | Casa de leilões, Instrutor, Correio, Provador, Calendário | painéis, linhas selecionáveis, categorias, busca do leilão, medalhão do calendário, barra de nível do instrutor com filete dourado |
+| R9-16 | Barras de ação, bolsas do micromenu, botão de sair do veículo | a caixa escura atrás dos botões; mude "Opacidade do fundo dos botões" com tudo à vista: muda na hora em todos, inclusive no chaveiro ao lado da mochila |
+| R9-17 | Barras | lançamento do jogador, placas de nome, barra de XP (filete dourado suave), temporizadores |
+| R9-18 | Opções › Visual do jogo | todas as linhas presentes nas três seções, com as sub-opções (dicas: qualidade e classe; guilda: tamanho; diálogo: as cinco; barras de XP: marcas; medidor: opacidade); desligar uma pede /reload; "Só a mochila" liga e desliga na hora |
+| R9-19 | Procurar grupo (nosso) | filtros: seções recolhíveis (ponto de aviso quando recolhida com mudanças), checagens com ícone de função e de classe (nome na cor da classe), links "Salvar filtro", "Redefinir", "Marcar todos" com divisórias; lista e registro de sussurros (Remover, Responder, Onde, Convidar); idioma da mensagem |
+| R9-20 | Mapa: marcadores | clique direito num marcador › Renomear: o diálogo com o ícone do marcador no medalhão; Enter salva, Esc cancela, vazio tira o nome |
+| R9-21 | Lembretes, chat, mapa | botões com ícone dos lembretes; abas do chat; + e − do zoom do mapa |
