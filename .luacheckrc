@@ -63,7 +63,7 @@ read_globals = {
 	"GetDetailedItemLevelInfo", "GetErrorCallstackHeight", "geterrorhandler", "GetFileIDFromPath",
 	"GetFramerate", "GetGameTime", "GetGeneralPlaystyleString", "GetGuildBankWithdrawMoney",
 	"GetGuildRosterInfo", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems",
-	"GetInstanceInfo", "GetUnitName", "UnitGroupRolesAssigned", "GetInventoryAlertStatus", "GetInventoryItemCount", "GetInventoryItemDurability", "GetInventoryItemID",
+	"GetInstanceInfo", "UnitTokenFromGUID", "GetUnitName", "UnitGroupRolesAssigned", "GetInventoryAlertStatus", "GetInventoryItemCount", "GetInventoryItemDurability", "GetInventoryItemID",
 	"GetInventoryItemLink", "GetInventoryItemTexture", "GetInventorySlotInfo", "GetItemCount", "GetItemIcon",
 	"GetItemInfo", "GetItemInfoInstant", "GetItemSpell", "GetItemStats", "GetLFGDungeonInfo", "GetLocale",
 	"GetLootSlotInfo", "GetLootSlotLink", "GetLootSlotType", "GetLootSourceInfo", "GetMacroSpell",

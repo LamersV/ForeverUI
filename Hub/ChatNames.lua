@@ -2,8 +2,11 @@
 	Chat names: the class icon and the level of who speaks, before their name.
 	  * the class comes from the GUID of each chat line (read once per player);
 	  * the level from what the game already tells without asking: group, guild,
-	    friends, /who results, target, mouseover and nameplates (these by GUID: their
-	    UnitName lacks the surname the chat shows). Players seen nowhere show only the
+	    friends, /who results, target, focus, mouseover and nameplates, and the speaker
+	    themselves when the game has a unit for them as the line comes (UnitTokenFromGUID).
+	    By GUID too: on Forever UnitName and the guild roster can lack the surname the chat
+	    shows. A guild member with no level known asks for the roster again (once a minute
+	    at most). Players seen nowhere (far away, friendly nameplates off) show only the
 	    icon until then.
 	Cost per line: one plain find in ChatFrames' AddMessage wrapper, a table lookup
 	and a prefix string built once per player (rebuilt only when it changes).
@@ -111,9 +114,33 @@ local function SetGUIDLevel(guid, level)
 	if name then prefixOf[name] = nil end
 end
 
+local function LearnUnit(unit)
+	if not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then return end
+	local name = UnitName(unit)
+	local level = UnitLevel(unit)
+	if not name or issecretvalue(name) or issecretvalue(level) then return end
+	local _, class = UnitClass(unit)
+	if class and not issecretvalue(class) then
+		SetClass(name, class)
+	end
+	SetLevel(name, level)
+	SetGUIDLevel(UnitGUID(unit), level)
+end
+
+-- A guild member with no level known yet asks for the guild roster again (it carries every
+-- member's level and GUID), at most every ROSTER_ASK seconds.
+local ROSTER_ASK = 60
+local rosterAskedAt = -ROSTER_ASK
+
+local function AskRoster()
+	if GetTime() - rosterAskedAt < ROSTER_ASK or not IsInGuild() then return end
+	rosterAskedAt = GetTime()
+	if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end
+end
+
 -- A chat line: its GUID gives the class (arg12, the 10th after the author) and ties the
 -- author's name, as the chat writes it, to the GUID (a level read from a unit is kept by it).
-local function LearnFromLine(_, _, _, author, ...)
+local function LearnFromLine(_, event, _, author, ...)
 	local guid = select(10, ...)
 	if type(guid) ~= "string" or issecretvalue(guid) then return false end
 	if type(author) == "string" and not issecretvalue(author) and author ~= "" then
@@ -123,6 +150,14 @@ local function LearnFromLine(_, _, _, author, ...)
 			nameOfGUID[guid] = short
 			prefixOf[short] = nil
 		end
+	end
+	-- (after the name is tied to the GUID: a level found now rebuilds its prefix)
+	if not levelByGUID[guid] then
+		-- who speaks may be at hand right now (target, focus, mouseover, a group member, a shown
+		-- nameplate): its level read at once, before the line is written
+		local unit = UnitTokenFromGUID and UnitTokenFromGUID(guid)
+		if unit and not issecretvalue(unit) then LearnUnit(unit) end
+		if not levelByGUID[guid] and (event == "CHAT_MSG_GUILD" or event == "CHAT_MSG_OFFICER") then AskRoster() end
 	end
 	if seenGUID[guid] then return false end
 	local _, class, _, _, _, name = GetPlayerInfoByGUID(guid)
@@ -135,19 +170,6 @@ local function LearnFromLine(_, _, _, author, ...)
 		end
 	end
 	return false
-end
-
-local function LearnUnit(unit)
-	if not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then return end
-	local name = UnitName(unit)
-	local level = UnitLevel(unit)
-	if not name or issecretvalue(name) or issecretvalue(level) then return end
-	local _, class = UnitClass(unit)
-	if class and not issecretvalue(class) then
-		SetClass(name, class)
-	end
-	SetLevel(name, level)
-	SetGUIDLevel(UnitGUID(unit), level)
 end
 
 local function LearnGroup()
@@ -171,12 +193,14 @@ local function LearnGuild()
 	guildReadAt = GetTime()
 	if not IsInGuild() then return end
 	for i = 1, GetNumGuildMembers() do
-		local name, _, _, level, _, _, _, _, _, _, class = GetGuildRosterInfo(i)
+		local name, _, _, level, _, _, _, _, _, _, class, _, _, _, _, _, guid = GetGuildRosterInfo(i)
 		if name then
 			name = Short(name)
 			SetLevel(name, level)
 			if class then SetClass(name, class) end
 		end
+		-- (the roster's name may lack the surname the chat writes: the GUID ties them)
+		SetGUIDLevel(guid, level)
 	end
 end
 
@@ -192,6 +216,7 @@ local function LearnFriends()
 		local info = C_FriendList.GetFriendInfoByIndex(i)
 		if info and info.name and info.connected then
 			SetLevel(Short(info.name), info.level)
+			SetGUIDLevel(info.guid, info.level)
 		end
 	end
 end
@@ -213,7 +238,7 @@ end
 --[[ Module ]]--
 
 local EVENTS = {
-	"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM",
+	"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM",
 	"CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
 	"CHAT_MSG_RAID_WARNING", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL",
 	"CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER",
@@ -234,6 +259,7 @@ function ChatNames:OnLogin()
 	end
 
 	ns:RegisterEvent("PLAYER_TARGET_CHANGED", function() LearnUnit("target") end)
+	ns:RegisterEvent("PLAYER_FOCUS_CHANGED", function() LearnUnit("focus") end)
 	ns:RegisterEvent("UPDATE_MOUSEOVER_UNIT", function() LearnUnit("mouseover") end)
 	ns:RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit) LearnUnit(unit) end)
 	ns:RegisterEvent("UNIT_LEVEL", function(_, unit) LearnUnit(unit) end)
