@@ -433,4 +433,11 @@ function DamageMeter.Refresh(_, db)
 	for body in pairs(bodies) do PaintBody(body) end
 end
 
-F.Skins:Register("damagemeter", DamageMeter)
+F.Skins:Register("damagemeter", DamageMeter, {section = "hud",
+	defaults = {damageMeterAlpha = 0.6}, -- its background's and rim's opacity (live)
+	options = function(P, row, Skins)
+		P:Slider{"damageMeterAlpha", F.L.OPT_SKIN_DAMAGEMETER_ALPHA, 0, 1, 0.05, percent = true, live = true,
+			parent = row, tip = F.L.OPT_SKIN_DAMAGEMETER_ALPHA_TIP,
+			disabled = function() return not Skins.applied.damagemeter end,
+			apply = function() Skins:Refresh("damagemeter") end}
+	end})

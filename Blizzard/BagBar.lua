@@ -726,4 +726,4 @@ function BagBar.Refresh(_, db)
 	PaintKeyring()
 end
 
-F.Skins:Register("bagcompact", BagBar)
+F.Skins:Register("bagcompact", BagBar, {section = "hud", live = true})

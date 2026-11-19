@@ -1183,4 +1183,20 @@ function D.Apply()
 	F:RegisterEvent("ZONE_CHANGED_NEW_AREA", Update)
 end
 
-F.Skins:Register("dialogue", {Apply = D.Apply, Refresh = Update})
+F.Skins:Register("dialogue", {Apply = D.Apply, Refresh = Update}, {
+	defaults = {
+		dialogueInstance = true, -- the game's own windows inside dungeons and raids (live)
+		dialogueMotion = true, -- a short fade when a page opens (live)
+		dialogueCompactCoins = true, -- currency rewards as icon + amount, no name (live)
+		dialogueForeverIcon = true, -- the "new to Forever" tag on quests (live)
+		dialogueBook = true, -- our window for books, letters and plaques (Blizzard/Dialogue/Book.lua)
+	},
+	options = function(P, row, Skins)
+		local L = F.L
+		P:Check{"dialogueInstance", L.OPT_DIALOGUE_INSTANCE, parent = row,
+			apply = function() Skins:Refresh("dialogue") end}
+		P:Check{"dialogueMotion", L.OPT_DIALOGUE_MOTION, parent = row}
+		P:Check{"dialogueCompactCoins", L.OPT_DIALOGUE_COINS, tip = L.OPT_DIALOGUE_COINS_TIP, parent = row}
+		P:Check{"dialogueForeverIcon", L.OPT_DIALOGUE_FOREVER, parent = row}
+		P:Check{"dialogueBook", L.OPT_DIALOGUE_BOOK, parent = row, reload = true}
+	end})

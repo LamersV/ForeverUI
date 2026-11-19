@@ -115,4 +115,4 @@ function Skin.Refresh(_, db)
 	for _, refs in pairs(buttons) do refs.fill:SetVertexColor(T.RGBA("control", fillAlpha)) end
 end
 
-F.Skins:Register("vehicleleave", Skin)
+F.Skins:Register("vehicleleave", Skin, {section = "hud"})

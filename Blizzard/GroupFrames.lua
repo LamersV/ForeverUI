@@ -487,4 +487,4 @@ function GroupFrames.Apply()
 	end)
 end
 
-F.Skins:Register("groupframes", GroupFrames)
+F.Skins:Register("groupframes", GroupFrames, {section = "hud"})

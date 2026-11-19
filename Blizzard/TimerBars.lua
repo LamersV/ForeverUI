@@ -334,4 +334,4 @@ function TimerBars.Apply()
 	end)
 end
 
-F.Skins:Register("timerbars", TimerBars)
+F.Skins:Register("timerbars", TimerBars, {section = "hud"})

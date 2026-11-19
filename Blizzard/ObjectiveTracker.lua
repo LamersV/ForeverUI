@@ -450,4 +450,4 @@ function Tracker.Apply()
 	F.SkinKit.WhenLoaded("Blizzard_ObjectiveTracker", Install)
 end
 
-F.Skins:Register("tracker", Tracker)
+F.Skins:Register("tracker", Tracker, {section = "hud"})

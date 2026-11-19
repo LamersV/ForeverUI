@@ -419,4 +419,10 @@ function StatusBars.Refresh(_, db)
 	end
 end
 
-F.Skins:Register("statusbars", StatusBars)
+F.Skins:Register("statusbars", StatusBars, {section = "hud",
+	defaults = {statusbarTicks = true}, -- faint segment marks on the bars (live)
+	options = function(P, row, Skins)
+		P:Check{"statusbarTicks", F.L.OPT_SKIN_STATUSBAR_TICKS, parent = row,
+			disabled = function() return not Skins.applied.statusbars end, -- (live once dressed)
+			apply = function() Skins:Refresh("statusbars") end}
+	end})

@@ -536,4 +536,4 @@ function ActionBars.Refresh(_, db)
 	end
 end
 
-F.Skins:Register("actionbars", ActionBars)
+F.Skins:Register("actionbars", ActionBars, {section = "hud"})

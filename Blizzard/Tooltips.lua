@@ -239,4 +239,14 @@ function Tooltips.Refresh(_, saved)
 	for _, box in pairs(boxes) do PaintRim(box) end
 end
 
-F.Skins:Register("tooltips", Tooltips)
+F.Skins:Register("tooltips", Tooltips, {section = "tooltips",
+	defaults = {
+		tooltipQuality = true, -- an item tooltip's rim in the item's quality colour
+		tooltipClass = true, -- a player's name in the class colour
+	},
+	options = function(P, row, Skins)
+		P:Check{"tooltipQuality", F.L.OPT_SKIN_TOOLTIP_QUALITY, parent = row,
+			apply = function() Skins:Refresh("tooltips") end}
+		P:Check{"tooltipClass", F.L.OPT_SKIN_TOOLTIP_CLASS, parent = row,
+			apply = function() Skins:Refresh("tooltips") end}
+	end})

@@ -765,4 +765,11 @@ function Guild.Apply()
 	Kit.WhenLoaded("Blizzard_Communities", function() F.Call(Setup) end)
 end
 
-F.Skins:Register("guild", Guild)
+F.Skins:Register("guild", Guild, {
+	defaults = {guildScale = 1.15}, -- its size (the game's window, everything in it, scaled)
+	options = function(P, row, Skins)
+		P:Slider{"guildScale", F.L.OPT_SKIN_GUILD_SCALE, 0.8, 1.5, 0.05, percent = true, live = true,
+			parent = row, tip = F.L.OPT_SKIN_GUILD_SCALE_TIP,
+			disabled = function() return not Skins.applied.guild end,
+			apply = function() Skins:Refresh("guild") end}
+	end})

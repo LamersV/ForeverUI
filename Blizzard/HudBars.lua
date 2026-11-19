@@ -331,5 +331,5 @@ end
 
 function MicroSkin.Refresh(_, db) Repaint(microButtons, db) end
 
-F.Skins:Register("bagbar", BagSkin)
-F.Skins:Register("micromenu", MicroSkin)
+F.Skins:Register("bagbar", BagSkin, {section = "hud"})
+F.Skins:Register("micromenu", MicroSkin, {section = "hud"})

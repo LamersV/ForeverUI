@@ -259,4 +259,4 @@ function CastBars.Apply()
 	end)
 end
 
-F.Skins:Register("castbars", CastBars)
+F.Skins:Register("castbars", CastBars, {section = "hud"})

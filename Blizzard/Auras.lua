@@ -355,4 +355,4 @@ function Auras.Apply()
 	end
 end
 
-F.Skins:Register("auras", Auras)
+F.Skins:Register("auras", Auras, {section = "hud"})

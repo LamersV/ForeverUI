@@ -210,4 +210,4 @@ function Skin.Apply()
 	F:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED", OnHover)
 end
 
-F.Skins:Register("cursor", Skin)
+F.Skins:Register("cursor", Skin, {section = "hud"})

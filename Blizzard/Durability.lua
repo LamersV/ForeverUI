@@ -101,4 +101,4 @@ function Durability.Apply()
 	F.SkinKit.WhenLoaded("Blizzard_DurabilityFrame", Install)
 end
 
-F.Skins:Register("durability", Durability)
+F.Skins:Register("durability", Durability, {section = "hud"})

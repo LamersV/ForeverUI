@@ -670,4 +670,4 @@ function Nameplates.Apply()
 	F.SkinKit.WhenLoaded("Blizzard_NamePlates", Hook)
 end
 
-F.Skins:Register("nameplates", Nameplates)
+F.Skins:Register("nameplates", Nameplates, {section = "hud"})
