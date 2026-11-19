@@ -160,14 +160,6 @@ local RESTORE = {
 --[[ Pieces ]]--
 
 -- our card (surface fill, neutral rim) as textures on frame, inset from its edges
-local function Card(frame, left, top, right, bottom)
-	local fill = Sliced(frame, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", frame, "TOPLEFT", left or 0, -(top or 0))
-	fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(right or 0), bottom or 0)
-	Sliced(frame, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	return fill
-end
-
 -- Our card on a frame of ours (child of parent, at level, over region's rect): for the panes
 -- whose own level is the window's (a texture of theirs would tie with our body) or whose inset
 -- frame lies over their rows. A child under its parent's level is fine for a plain frame.
@@ -176,7 +168,7 @@ local function CardBehind(parent, region, level)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetAllPoints(region)
 	holder:SetFrameLevel(math.max(0, level))
-	Card(holder)
+	Skin.Panel(holder)
 	parts[region] = holder
 	return holder
 end
@@ -217,7 +209,6 @@ end
 --[[ Window: body, title, title buttons, portrait ]]--
 
 local function DressTitleButtons()
-	Kit.TitleButton(window.CloseButton or _G.CommunitiesFrameCloseButton, Kit.TITLE_RIGHT, "close")
 	local sizer = window.MaximizeMinimizeFrame
 	if IsFrame(sizer) then
 		-- (the frame sits right against the close button, whose box starts 1 in: ours 4 apart)
@@ -252,10 +243,8 @@ local function DressPortrait()
 end
 
 local function DressWindow()
-	Kit.Body(window, TITLE_H)
-	Kit.FadePortraitFrame(window)
+	Kit.Window(window, TITLE_H, {close = window.CloseButton or _G.CommunitiesFrameCloseButton})
 	FadeInset(window.Inset or _G.CommunitiesFrameInset)
-	Kit.Title(window)
 	F.Call(DressTitleButtons)
 	F.Call(DressPortrait)
 end
@@ -289,7 +278,7 @@ end
 local function PaintTab(tab)
 	local box = parts[tab]
 	if not (type(box) == "table" and box.side) then return end
-	Kit.PaintTabBox(box, tab:GetChecked() and true or false)
+	Kit.PaintTabBox(box, Kit.TabSelected(tab))
 end
 
 local function DressTab(tab)
@@ -358,8 +347,7 @@ local function PaintEntry(row)
 	Fade(row.Background) -- (its file or atlas set again by Init: faded again to be sure)
 	Fade(row.Selection)
 	local selected = IsFrame(row.Selection) and row.Selection:IsShown() and true or false
-	box.wash:SetShown(selected)
-	box.rim:SetVertexColor(T.RGBA(selected and "accent" or "edge"))
+	Kit.PaintSelect(box, selected)
 	-- the "join or create a community" entry: our plus in our disc over the game's (a reused
 	-- entry that now shows an avatar gets its icon back)
 	local icon = row.Icon
@@ -397,16 +385,9 @@ local function DressEntry(row)
 	if parts[row] then PaintEntry(row) return end
 	if not (IsFrame(row.Background) and IsFrame(row.Selection)) then return end
 	Fade(row:GetHighlightTexture())
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", ROW_INSET_X, -ROW_INSET_Y)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -ROW_INSET_X, ROW_INSET_Y)
-	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[row] = {wash = wash, rim = rim, add = AddPieces(row)}
+	local selectBox = Kit.SelectBox(row, {insets = {ROW_INSET_X, ROW_INSET_Y, ROW_INSET_X, ROW_INSET_Y}})
+	selectBox.add = AddPieces(row)
+	parts[row] = selectBox
 	if type(row.Init) == "function" then hooksecurefunc(row, "Init", PaintEntry) end
 	PaintEntry(row)
 end
@@ -546,7 +527,7 @@ local function DressInfo(info)
 	FadeRegions(info) -- the background, the header strips, the bars, the challenges' back
 	-- (where the game's background was, 1 in, to 14 past its right; PAD more on the top and the
 	-- sides, so the headers and the text are not glued to our rim)
-	Card(info, 1 - PAD, -PAD, -12 - PAD, -1)
+	Skin.Panel(info, {insets = {1 - PAD, -PAD, -12 - PAD, -1}})
 	LineUnder(info, info.Header1)
 	LineUnder(info, info.Header2)
 	local name = info.GetName and info:GetName()
@@ -560,7 +541,7 @@ local function DressNews(news)
 	if not IsFrame(news) or parts[news] then return end
 	parts[news] = true
 	FadeRegions(news) -- the background and the header strip
-	Card(news, 4 - PAD, -PAD, 12 - PAD, -1)
+	Skin.Panel(news, {insets = {4 - PAD, -PAD, 12 - PAD, -1}})
 	LineUnder(news, news.Header)
 	-- the filters link (right of the header, as long as the language makes it: in Portuguese it
 	-- ran over the header's own text) a size smaller
@@ -587,7 +568,7 @@ local function DressBenefits(benefits)
 		if IsFrame(pane) and not parts[pane] then
 			parts[pane] = true
 			FadeRegions(pane) -- its background
-			Card(pane)
+			Skin.Panel(pane)
 			F.Call(Kit.ScrollBar, pane.ScrollBar)
 		end
 	end
@@ -596,7 +577,7 @@ end
 local function DressPlaySettings(settings)
 	if not IsFrame(settings) or parts[settings] then return end
 	parts[settings] = true
-	Card(settings)
+	Skin.Panel(settings)
 	F.Call(DressDropdown, settings.LocaleDropdown)
 	F.Call(DressDropdown, settings.DatacenterDropdown)
 	F.Call(DressPanelButton, settings.LocaleApplyButton)

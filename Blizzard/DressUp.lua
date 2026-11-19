@@ -51,7 +51,7 @@ local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 local Kit = F.SkinKit
-local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+local IsFrame, Fade, FadeRegions, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Glyph
 
 F.AddStrings({
 	OPT_SKIN_DRESSUP = "Dressing room in ForeverUI's look",
@@ -152,25 +152,14 @@ local function DressSetRow(row)
 	Fade(row.BackgroundTexture)
 	Fade(row.HighlightTexture)
 	Fade(row.SelectedTexture)
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	Kit.RowHover(row, fill)
-	local function Paint(shown)
-		wash:SetShown(shown)
-		rim:SetVertexColor(T.RGBA(shown and "accent" or "edge"))
-	end
+	local selectBox = Kit.SelectBox(row, {insets = {0, 1, 0, 1}, hover = "row"})
+	local function Paint(shown) Kit.PaintSelect(selectBox, shown) end
 	if IsFrame(row.SelectedTexture) then
 		Kit.FollowShown(row.SelectedTexture, Paint)
 		Paint(row.SelectedTexture:IsShown())
 	end
 	Crop(row.Icon)
-	parts[row] = fill
+	parts[row] = selectBox.fill
 end
 
 local function DressSetPanel(panel)

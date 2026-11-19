@@ -104,23 +104,6 @@ local function DressThreeSlice(button)
 	parts[button] = Kit.ButtonBox(button)
 end
 
--- SearchBoxNineSliceTemplate: Kit.SearchBox's box over the box's own rect (the game's art
--- filled it), the glyph where the game's icon was
-local function DressSearch(box)
-	if not IsFrame(box) or parts[box] then return end
-	Kit.SearchBox(box, SEARCH_H, true)
-	Fade(box.Background)
-	Fade(box.NineSlice)
-	local refs = parts[box]
-	if type(refs) ~= "table" then return end
-	refs.fill:ClearAllPoints()
-	refs.fill:SetPoint("LEFT", box, "LEFT", 0, 0)
-	refs.fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-	refs.fill:SetHeight(SEARCH_H)
-	refs.searchGlyph:ClearAllPoints()
-	refs.searchGlyph:SetPoint("LEFT", box, "LEFT", 6, 0)
-end
-
 
 --[[ Window ]]--
 
@@ -263,8 +246,7 @@ local function DressHeader(row)
 	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
 	parts[row] = {header = true}
 	if T.font.Heading then
-		row:SetNormalFontObject(T.font.Heading)
-		row:SetHighlightFontObject(T.font.Heading)
+		Kit.HeadingFont(row)
 	end
 	Kit.CollapseButton(row.CollapseButton)
 end
@@ -285,16 +267,9 @@ end
 local function DressCard(row)
 	Fade(row.Background)
 	Fade(row:GetHighlightTexture())
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -CARD_INSET)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, CARD_INSET)
-	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[row] = {card = true, fill = fill, wash = wash, rim = rim}
+	local selectBox = Kit.SelectBox(row, {insets = {0, CARD_INSET, 0, CARD_INSET}})
+	selectBox.card = true
+	parts[row] = selectBox
 	-- (the atlas is set again each time the pooled card shows another friend)
 	hooksecurefunc(row.Background, "SetAtlas", function() F.Call(PaintCard, row) end)
 	F.Call(DressSquare, row.PartyButton, SQUARE)
@@ -328,7 +303,7 @@ local function DressContacts(view)
 	parts[view] = true
 	local bar = view.FilterBar
 	if IsFrame(bar) then
-		F.Call(DressSearch, bar.SearchBar)
+		F.Call(Kit.SearchBox, bar.SearchBar, SEARCH_H, {keepFont = true, flush = true})
 		F.Call(Kit.FilterDropdown, bar.SearchFilterDropdown)
 	end
 	for _, key in ipairs({"TopDivider", "BottomDivider"}) do

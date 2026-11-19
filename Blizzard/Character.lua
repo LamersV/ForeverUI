@@ -545,12 +545,7 @@ end
 
 local function DressHeader(header)
 	FadeRegions(header) -- its bar, its hover copy and the +/- (StateIcon)
-	local hover = Sliced(header, "fill", "HIGHLIGHT", 0, "goldSoft")
-	hover:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -2)
-	hover:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 2)
-	local rule = Skin.Line(header, "rimSoft", false, "BORDER")
-	rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", T.space.xs, 2)
-	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -T.space.xs, 2)
+	Kit.ListHeader(header)
 	local glyph = Glyph(header, "minus", 12, "OVERLAY", 0, "title")
 	glyph:SetPoint("CENTER", header.StateIcon, "CENTER")
 	Kit.Font(header.Name, "Heading", "title")

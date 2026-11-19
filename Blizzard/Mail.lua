@@ -234,18 +234,11 @@ local function DressRow(row)
 	local button = row.Button
 	if not IsFrame(button) or parts[row] then return end
 	FadeRegions(row) -- the two border textures and the line under the row
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -ROW_GAP)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, ROW_GAP)
-	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Kit.RowHover(button, fill)
+	local selectBox = Kit.SelectBox(row, {insets = {0, ROW_GAP, 0, ROW_GAP}, hover = "row", hoverOwner = button})
 	Fade(button:GetCheckedTexture()) -- (the open letter is our cyan row)
 	DressSlot(button, button.Icon, 1)
-	parts[row] = {wash = wash, rim = rim, button = button}
+	selectBox.button = button
+	parts[row] = selectBox
 end
 
 local function EachRow(fn)
@@ -273,8 +266,7 @@ local function PaintRows()
 		if type(box) ~= "table" or not box.rim then return end
 		local button = box.button
 		local open = button:IsShown() and button:GetChecked() and true or false
-		box.wash:SetShown(open)
-		box.rim:SetVertexColor(T.RGBA(open and "accent" or "edge"))
+		Kit.PaintSelect(box, open)
 		PaintSlot(button)
 		-- (the whole letter takes the mouse: its sender and subject open it too)
 		if button:IsShown() then Kit.CoverRect(button, row, 0) end

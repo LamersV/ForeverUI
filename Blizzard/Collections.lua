@@ -169,12 +169,6 @@ end
 --[[ Search boxes (as Blizzard/Professions.lua's) ]]--
 
 
-
-local function DressSearch(box)
-	Kit.SearchBox(box, SEARCH_H, true)
-end
-
-
 --[[ Paging (CollectionsPagingFrameTemplate; as Blizzard/SpellBook.lua's) ]]--
 
 local function PaintPaging(paging)
@@ -289,8 +283,7 @@ local function PaintListRow(row)
 	local box = parts[row]
 	if type(box) ~= "table" or not box.wash then return end
 	local selected = row.selectedTexture:IsShown() and true or false
-	box.wash:SetShown(selected)
-	box.rim:SetVertexColor(T.RGBA(selected and "accent" or "edge"))
+	Kit.PaintSelect(box, selected)
 	-- the game tints its (faded) background red for a mount or pet it can never use
 	local r, g = row.background:GetVertexColor()
 	local red = type(r) == "number" and type(g) == "number" and r > 0.9 and g < 0.1
@@ -316,15 +309,7 @@ local function DressListRow(row)
 	Fade(row.selectedTexture)
 	Fade(row.GetHighlightTexture and row:GetHighlightTexture())
 	Fade(row.iconBorder)
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -ROW_GAP)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, ROW_GAP)
-	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	local selectBox = Kit.SelectBox(row, {insets = {0, ROW_GAP, 0, ROW_GAP}})
 	icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
 	local iconRim = Kit.IconBox(row, icon, ICON_OUTSET)
 	local drag = row.DragButton or row.dragButton
@@ -332,7 +317,8 @@ local function DressListRow(row)
 		Fade(drag:GetHighlightTexture())
 		Kit.Around(Sliced(drag, "rim", "HIGHLIGHT", 0, "rimStrong"), icon, ICON_OUTSET)
 	end
-	parts[row] = {fill = fill, wash = wash, rim = rim, iconRim = iconRim}
+	selectBox.iconRim = iconRim
+	parts[row] = selectBox
 	PaintListRow(row)
 end
 
@@ -367,7 +353,7 @@ local function DressMounts(journal)
 	F.Call(DressInset, journal.LeftInset)
 	F.Call(DressInset, journal.RightInset)
 	F.Call(DressInset, journal.BottomLeftInset)
-	F.Call(DressSearch, journal.searchBox)
+	F.Call(Kit.SearchBox, journal.searchBox, SEARCH_H, {keepFont = true})
 	F.Call(DressFilter, journal.FilterDropdown)
 	F.Call(DressCount, journal.MountCount)
 	F.Call(DressPanelButton, journal.MountButton)
@@ -387,7 +373,7 @@ local function DressPets(journal)
 	if not IsFrame(journal) then return end
 	F.Call(DressInset, journal.LeftInset)
 	F.Call(DressInset, journal.RightInset)
-	F.Call(DressSearch, journal.searchBox)
+	F.Call(Kit.SearchBox, journal.searchBox, SEARCH_H, {keepFont = true})
 	F.Call(DressFilter, journal.FilterDropdown)
 	F.Call(DressCount, journal.PetCount)
 	F.Call(DressPanelButton, journal.SummonButton)
@@ -425,7 +411,7 @@ local function DressToys(toys)
 	if IsFrame(icons) then
 		for i = 1, 18 do F.Call(DressSpellButton, icons["spellButton" .. i]) end
 	end
-	F.Call(DressSearch, toys.searchBox)
+	F.Call(Kit.SearchBox, toys.searchBox, SEARCH_H, {keepFont = true})
 	F.Call(DressFilter, toys.FilterDropdown)
 	F.Call(DressCount, toys.ProgressTracker)
 	F.Call(DressPaging, toys.PagingFrame)
@@ -440,7 +426,7 @@ end
 local function DressHeirlooms(heirlooms)
 	if not IsFrame(heirlooms) then return end
 	F.Call(DressBackground, heirlooms.iconsFrame)
-	F.Call(DressSearch, heirlooms.SearchBox)
+	F.Call(Kit.SearchBox, heirlooms.SearchBox, SEARCH_H, {keepFont = true})
 	F.Call(DressFilter, heirlooms.FilterDropdown)
 	F.Call(DressDropdown, heirlooms.ClassDropdown)
 	F.Call(DressPaging, heirlooms.PagingFrame)
@@ -641,7 +627,7 @@ end
 local function DressWardrobe(wardrobe)
 	if not IsFrame(wardrobe) then return end
 	F.Call(DressTopTabs, wardrobe)
-	F.Call(DressSearch, wardrobe.SearchBox)
+	F.Call(Kit.SearchBox, wardrobe.SearchBox, SEARCH_H, {keepFont = true})
 	F.Call(DressFilter, wardrobe.FilterButton)
 	F.Call(DressDropdown, wardrobe.ClassDropdown)
 	F.Call(DressItems, wardrobe.ItemsCollectionFrame)

@@ -396,14 +396,8 @@ end
 local function DressCard(card)
 	if not (IsFrame(card) and IsFrame(card.RewardCardBG) and IsFrame(card.Icon)) or parts[card] then return end
 	FadeCardArt(card)
-	local fill = Sliced(card, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_X, -CARD_TOP)
-	fill:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -CARD_X, CARD_BOTTOM)
-	local wash = Sliced(card, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(card, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
+	local selectBox = Kit.SelectBox(card, {insets = {CARD_X, CARD_TOP, CARD_X, CARD_BOTTOM}, hover = false})
+	local fill, wash, rim = selectBox.fill, selectBox.wash, selectBox.rim
 	-- the reward's icon in our box (no hover: the card is not a button)
 	local iconFill = Kit.Around(Sliced(card, "fill", "BACKGROUND", -6, "control"), card.Icon, ICON_OUTSET)
 	local iconRim = Kit.Around(Sliced(card, "rim", "BORDER", -6, "rimSoft"), card.Icon, ICON_OUTSET)
@@ -476,11 +470,6 @@ local function DressButton(button)
 	hooksecurefunc(button, "SetEnabled", PaintButton)
 end
 
-
-
-local function DressSearch(box)
-	Kit.SearchBox(box, SEARCH_H)
-end
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
 local DressFilter = Kit.FilterDropdown
@@ -605,8 +594,7 @@ local function PaintTreeButton(button)
 	if type(box) ~= "table" or not box.tree then return end
 	Fade(button.SelectedGlow)
 	local checked = button:GetChecked() and true or false
-	box.wash:SetShown(checked)
-	box.rim:SetVertexColor(T.RGBA(checked and "accent" or "rimSoft"))
+	Kit.PaintSelect(box, checked)
 end
 
 -- The card art behind a tree's ring in our box (cyan when it is the tree shown, gold rim under
@@ -616,16 +604,9 @@ local function DressTreeButton(button)
 	if not IsFrame(art) or parts[button] or type(button.GetChecked) ~= "function" then return end
 	Fade(art)
 	Fade(button.SelectedGlow)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", art, "TOPLEFT", TREE_CARD_X, -TREE_CARD_Y)
-	fill:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", -TREE_CARD_X, TREE_CARD_Y)
-	local wash = Sliced(button, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(button, "rim", "BORDER", -8, "rimSoft")
-	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[button] = {tree = true, wash = wash, rim = rim}
+	local selectBox = Kit.SelectBox(button, {region = art, insets = {TREE_CARD_X, TREE_CARD_Y, TREE_CARD_X, TREE_CARD_Y}, rim = "rimSoft"})
+	selectBox.tree = true
+	parts[button] = selectBox
 	for _, method in ipairs({"RefreshSelectionVisuals", "SetChecked"}) do
 		if type(button[method]) == "function" then hooksecurefunc(button, method, PaintTreeButton) end
 	end
@@ -659,7 +640,7 @@ local function DressTraitPanel(panel)
 		Kit.Shadowed(icon.SelectedTreeLabel)
 	end
 	F.Call(DressButton, panel.ApplyButton)
-	F.Call(DressSearch, panel.SearchBox)
+	F.Call(Kit.SearchBox, panel.SearchBox, SEARCH_H)
 	F.Call(DressNodes, panel)
 	if type(panel.OnButtonNodeIDSet) == "function" then
 		hooksecurefunc(panel, "OnButtonNodeIDSet", function(_, button)
@@ -690,8 +671,7 @@ local function PaintCategory(row)
 	local box = parts[row]
 	if type(box) ~= "table" or not box.category then return end
 	local selected = row.selected and true or false
-	box.wash:SetShown(selected)
-	box.rim:SetVertexColor(T.RGBA(selected and "accent" or "edge"))
+	Kit.PaintSelect(box, selected)
 end
 
 -- A category row: the game's card art faded (set again by RefreshCardArt: alpha holds), our
@@ -701,21 +681,13 @@ local function DressCategory(row)
 	if not (IsFrame(row.CollapseButton) and type(row.GetNormalTexture) == "function") then return end
 	Fade(row:GetNormalTexture())
 	Fade(row:GetHighlightTexture())
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[row] = {category = true, wash = wash, rim = rim}
+	local selectBox = Kit.SelectBox(row, {insets = {0, 1, 0, 1}})
+	selectBox.category = true
+	parts[row] = selectBox
 	-- (the button applies its normal / highlight font on each state: both ours; the colour, gold
 	-- or white when selected, stays the game's)
 	if T.font.Heading then
-		row:SetNormalFontObject(T.font.Heading)
-		row:SetHighlightFontObject(T.font.Heading)
+		Kit.HeadingFont(row)
 	end
 	Kit.CollapseButton(row.CollapseButton)
 	if type(row.SetSelected) == "function" then hooksecurefunc(row, "SetSelected", PaintCategory) end
@@ -725,7 +697,7 @@ end
 local function DressCategoryList(list)
 	if not IsFrame(list) or parts[list] then return end
 	parts[list] = Skin.Panel(list)
-	F.Call(DressSearch, list.SearchBox)
+	F.Call(Kit.SearchBox, list.SearchBox, SEARCH_H)
 	F.Call(DressFilter, list.FilterDropdown)
 	F.Call(Kit.ScrollBar, list.ScrollBar)
 	Kit.Font(list.NoResultsText, "Body", "textMuted", true)
@@ -763,16 +735,8 @@ local function DressChallenge(button)
 	Fade(button.BackgroundMiddle)
 	Fade(button.BackgroundBottom)
 	Fade(button.SelectedOverlay) -- (SetShown by RefreshStateArt: our rim follows it)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
-	fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
-	local wash = Sliced(button, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(button, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	local box = {challenge = true, wash = wash, rim = rim}
+	local box = Kit.SelectBox(button, {insets = {2, 2, 2, 2}})
+	box.challenge = true
 	local icon = button.Icon
 	if IsFrame(icon) and IsFrame(icon.texture) then
 		Fade(icon.frame)

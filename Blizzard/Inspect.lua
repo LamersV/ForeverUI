@@ -105,12 +105,9 @@ local function PaintMedallion()
 end
 
 local function DressWindow()
-	Kit.Body(window, TITLE_H)
-	Kit.FadePortraitFrame(window)
+	Kit.Window(window, TITLE_H)
 	Kit.FadeInset(window.Inset or _G.InspectFrameInset)
 	F.Call(Kit.Medallion, window)
-	Kit.Title(window)
-	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
 	if type(window.UpdateInspectHeaderForUnit) == "function" then
 		hooksecurefunc(window, "UpdateInspectHeaderForUnit", function() F.Call(PaintMedallion) end)
 	end
@@ -132,7 +129,7 @@ local function PaintTab(tab)
 		if window.unit then SetPortraitTexture(box.icon, window.unit) end
 		box.icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
 	end
-	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown() and true or false)
+	Kit.PaintTabBox(box, Kit.TabSelected(tab))
 end
 
 -- the column the other windows' bookmarks use, the shown tabs in the game's order (out of combat)

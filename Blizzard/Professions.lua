@@ -590,27 +590,15 @@ end
 --[[ Crafting page: search box (as Blizzard/SpellBook.lua's) ]]--
 
 
-local function DressSearch(box)
-	Kit.SearchBox(box, SEARCH_H)
-end
-
-
 --[[ Crafting page: the recipe list's rows ]]--
 
 local function DressHeader(header)
 	parts[header] = true
 	Fade(header:GetNormalTexture())
 	Fade(header:GetHighlightTexture())
-	local hover = Sliced(header, "fill", "HIGHLIGHT", 0, "goldSoft")
-	hover:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -2)
-	hover:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 2)
-	local rule = Skin.Line(header, "rimSoft", false, "BORDER")
-	rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", T.space.xs, 1)
-	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -T.space.xs, 1)
-	-- (the button applies its normal / highlight font on each state: both ours; its colour
-	-- stays the game's, gold, grey when unlearned, white under the mouse)
-	header:SetNormalFontObject(T.font.Heading)
-	header:SetHighlightFontObject(T.font.Heading)
+	Kit.ListHeader(header, 1)
+	-- (its colour stays the game's: gold, grey when unlearned, white under the mouse)
+	Kit.HeadingFont(header)
 	Kit.CollapseButton(header.CollapseButton)
 end
 
@@ -655,7 +643,7 @@ local function DressRecipeList(list)
 	Fade(list.Background)
 	Skin.Panel(list)
 	Kit.ScrollBar(list.ScrollBar)
-	F.Call(DressSearch, list.SearchBox)
+	F.Call(Kit.SearchBox, list.SearchBox, SEARCH_H)
 	F.Call(DressFilter, list.FilterDropdown)
 	Kit.EachElement(list.ScrollBox, DressListElement)
 end

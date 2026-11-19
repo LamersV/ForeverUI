@@ -378,11 +378,6 @@ end
 --[[ Search box and settings ]]--
 
 
-local function DressSearch(box)
-	Kit.SearchBox(box, ROW_H)
-end
-
-
 local function DressSettings(button, search)
 	if not IsFrame(button) or parts[button] then return end
 	FadeRegions(button) -- the arrow and its highlight copy
@@ -680,7 +675,7 @@ local function Setup()
 	-- our "what to train" tab and page (Blizzard/Training/Tab.lua), on our card
 	if F.Training and F.Training.Attach then F.Call(F.Training.Attach, book, parts[book], RepaintTabs) end
 
-	F.Call(DressSearch, book.SearchBox)
+	F.Call(Kit.SearchBox, book.SearchBox, ROW_H)
 	F.Call(DressSettings, book.SettingsDropdown, book.SearchBox)
 
 	local paged = book.PagedSpellsFrame

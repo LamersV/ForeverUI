@@ -233,23 +233,15 @@ local function DressLine(line)
 	end
 	local normal = line:GetNormalTexture()
 	Fade(normal) -- (the stripe: its atlas swapped, the alpha holds)
-	local fill = Sliced(line, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -ROW_GAP)
-	fill:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", 0, ROW_GAP)
-	local rim = Sliced(line, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	local wash = Sliced(line, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
+	local selectBox = Kit.SelectBox(line, {insets = {0, ROW_GAP, 0, ROW_GAP}, hover = false})
+	local fill = selectBox.fill
 	local selected = line.SelectedHighlight
 	if IsFrame(selected) then
 		Kit.Hold(selected) -- (the list sets its alpha with each pass)
 		Follow(selected, function(shown)
-			wash:SetShown(shown)
-			rim:SetVertexColor(T.RGBA(shown and "accent" or "edge"))
+			Kit.PaintSelect(selectBox, shown)
 		end)
-		wash:SetShown(selected:IsShown())
-		rim:SetVertexColor(T.RGBA(selected:IsShown() and "accent" or "edge"))
+		Kit.PaintSelect(selectBox, selected:IsShown())
 	end
 	local highlight = line.HighlightTexture
 	if IsFrame(highlight) and highlight ~= line:GetHighlightTexture() then
@@ -386,7 +378,7 @@ end
 local function DressSearchBar(bar)
 	if not IsFrame(bar) then return end
 	F.Call(DressSquare, bar.FavoritesSearchButton)
-	F.Call(Kit.SearchBox, bar.SearchBox, 22, true)
+	F.Call(Kit.SearchBox, bar.SearchBox, 22, {keepFont = true})
 	F.Call(Kit.FilterDropdown, bar.FilterButton)
 	F.Call(Kit.PanelButton, bar.SearchButton)
 end

@@ -126,16 +126,7 @@ end
 -- A list row's box: fill, rim, a cyan wash when selected (ours, shown by PaintRow) and a gold
 -- rim under the mouse (HIGHLIGHT: the rows are buttons).
 local function RowBox(row, left, top, right, bottom)
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", left, -top)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -right, bottom)
-	local wash = Sliced(row, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(row, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	return {wash = wash, rim = rim}
+	return Kit.SelectBox(row, {insets = {left, top, right, bottom}})
 end
 
 -- the row's box in the game's selection (its Selected texture, faded, shown or hidden by the game)
@@ -143,8 +134,7 @@ local function PaintRow(row)
 	local box = parts[row]
 	if type(box) ~= "table" or not box.rim then return end
 	local selected = IsFrame(row.Selected) and row.Selected:IsShown() and true or false
-	box.wash:SetShown(selected)
-	box.rim:SetVertexColor(T.RGBA(selected and "accent" or "edge"))
+	Kit.PaintSelect(box, selected)
 end
 
 

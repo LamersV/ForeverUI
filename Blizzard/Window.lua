@@ -25,6 +25,10 @@
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.CollapseButton(button)      a list header's collapse button as our +/- glyph (Skin.HoverGlyph)
+		Kit.ListHeader(header, ruleY)   a list's section header: gold wash on hover, soft gold rule
+		Kit.SelectBox(owner, opts)      a selectable row / card: fill, cyan wash and rim when selected,
+		                                hover; Kit.PaintSelect(refs, selected)
+		Kit.HeadingFont(button)         our heading font on a button's normal and highlight states
 		Kit.Window(window, titleH, opts)  the usual dress of a game window: body, faded portrait frame,
 		                                title and close box (opts.portrait / opts.title false: left out)
 		Kit.Medallion(frame, lift)      a portrait frame's portrait as our medallion (a gold-rimmed rounded
@@ -59,7 +63,8 @@
 		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
 		                                writing fields or scripts on the game's bar)
 		Kit.Check(button)               a check box with our box, the game's check mark in the accent
-		Kit.SearchBox(box, height, keepFont)   a search box in our box, repainted on focus and text
+		Kit.SearchBox(box, height, opts)   a search box in our box, repainted on focus and text
+		                                (opts.keepFont, opts.flush)
 		Kit.EachElement(scrollBox, fn)  fn(frame) for every frame the box shows, now and after each Update
 		Kit.WhenLoaded(addon, fn)       fn now when addon is loaded, else when it loads
 		Kit.OutOfCombat(fn)             fn now, or once combat ends
@@ -470,6 +475,59 @@ function Kit.StripTab(tab, inset, y, height, extra)
 	PaintStripTab(tab)
 	return box
 end
+
+--[[ Selectable boxes ]]--
+
+-- A selectable row or card of a game list, in one look: our fill and rim (Skin.Panel), a cyan
+-- wash shown while selected and the rim cyan then (Kit.PaintSelect), a hover. Returns
+-- {fill, wash, rim}.
+--	opts.region, opts.insets, opts.outset   where the box lies (Skin.Panel's; default the owner)
+--	opts.fill ("surface"), opts.rim ("edge": the rim at rest)
+--	opts.hover   "rim" (default: a gold rim under the mouse), "row" (Kit.RowHover: a gold wash
+--	             and rim, on opts.hoverOwner when the mouse is on another button), false: none
+function Kit.SelectBox(owner, opts)
+	opts = opts or {}
+	local fill, rim = Skin.Panel(owner, opts)
+	local wash = Sliced(owner, "fill", "BACKGROUND", -7, "accentSoft")
+	wash:SetAllPoints(fill)
+	wash:Hide()
+	if opts.hover == "row" then
+		Kit.RowHover(opts.hoverOwner or owner, fill)
+	elseif opts.hover ~= false then
+		Sliced(owner, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	end
+	return {fill = fill, wash = wash, rim = rim, rest = opts.rim or "edge"}
+end
+
+-- A Kit.SelectBox selected (cyan wash and rim) or not (its rim at rest).
+function Kit.PaintSelect(refs, selected)
+	refs.wash:SetShown(selected and true or false)
+	refs.rim:SetVertexColor(T.RGBA(selected and "accent" or refs.rest))
+end
+
+
+--[[ List headers ]]--
+
+-- A list's section header (a category of the professions, the trainer, the character's
+-- reputations) in one look: a soft gold wash under the mouse (2 in from its top and bottom) and a
+-- soft gold rule ruleY over its bottom edge, a small space in from its sides. Returns hover, rule.
+function Kit.ListHeader(header, ruleY)
+	local hover = Sliced(header, "fill", "HIGHLIGHT", 0, "goldSoft")
+	hover:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -2)
+	hover:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 2)
+	local rule = Skin.Line(header, "rimSoft", false, "BORDER")
+	rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", T.space.xs, ruleY or 2)
+	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -T.space.xs, ruleY or 2)
+	return hover, rule
+end
+
+-- Our heading font on a button in both states (a button applies its normal / highlight font on
+-- each state: the game's came back under the mouse otherwise); its colour stays the game's.
+function Kit.HeadingFont(button)
+	button:SetNormalFontObject(T.font.Heading)
+	button:SetHighlightFontObject(T.font.Heading)
+end
+
 
 --[[ Collapse buttons ]]--
 
@@ -1344,28 +1402,37 @@ local function RepaintSearch(box)
 	F.Call(PaintSearch, box)
 end
 
--- Our box over a search box, height high; its text in our small font unless keepFont. Repainted
--- from the box's own scripts: the template binds the SearchBoxTemplate_* globals into them by
--- value, so a hook on those globals misses the focus changes.
-function Kit.SearchBox(box, height, keepFont)
+-- Our box over a search box, height high. Repainted from the box's own scripts: the template
+-- binds the SearchBoxTemplate_* globals into them by value, so a hook on those globals misses the
+-- focus changes.
+--	opts.keepFont   the box's text keeps its font (default: our small font)
+--	opts.flush      our box on the box's own rect (a search bar with its own background and
+--	                nine-slice, faded), not where SearchBoxTemplate's art was (5 left of it)
+function Kit.SearchBox(box, height, opts)
 	if not IsFrame(box) or parts[box] then return end
+	opts = opts or {}
 	Kit.Fade(box.Left)
 	Kit.Fade(box.Right)
 	Kit.Fade(box.Middle)
 	Kit.Fade(box.searchIcon) -- (the game sets its vertex colour, never its alpha)
+	if opts.flush then
+		Kit.Fade(box.Background)
+		Kit.Fade(box.NineSlice)
+	end
 	local fill = Sliced(box, "fill", "BACKGROUND", -8)
-	fill:SetPoint("LEFT", box, "LEFT", -5, 0) -- (where the game's art was: LEFT -5 to RIGHT 0)
+	-- (where the game's art was: LEFT -5 to RIGHT 0)
+	fill:SetPoint("LEFT", box, "LEFT", opts.flush and 0 or -5, 0)
 	fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
 	fill:SetHeight(height)
 	local rim = Sliced(box, "rim", "BORDER", -8)
 	rim:SetAllPoints(fill)
 	local glyph = Kit.Glyph(box, "search", 10)
-	glyph:SetPoint("LEFT", box, "LEFT", 2, 0) -- (the text starts 16 in)
+	glyph:SetPoint("LEFT", box, "LEFT", opts.flush and 6 or 2, 0) -- (the text starts 16 in)
 	if IsFrame(box.Instructions) then
 		box.Instructions:SetFontObject(T.font.Small)
 		box.Instructions:SetTextColor(T.RGBA("textMuted"))
 	end
-	if not keepFont then box:SetFontObject(T.font.SmallText) end
+	if not opts.keepFont then box:SetFontObject(T.font.SmallText) end
 	parts[box] = {fill = fill, rim = rim, searchGlyph = glyph}
 	box:HookScript("OnEditFocusGained", RepaintSearch)
 	box:HookScript("OnEditFocusLost", RepaintSearch)

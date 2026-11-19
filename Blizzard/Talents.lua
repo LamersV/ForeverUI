@@ -301,11 +301,6 @@ end
 --[[ Search box (as Blizzard/SpellBook.lua's: the same template) ]]--
 
 
-local function DressSearch(box)
-	Kit.SearchBox(box, ROW_H)
-end
-
-
 -- The search box on the band's middle, its options button's right edge on the art's right edge
 -- (the button hangs SEARCH_GAP right of the box: SetSearchBoxDefaultPosition). The game anchors
 -- the box again in code (SetSearchBoxDefaultPosition from UpdateInspecting; BOTTOMLEFT while
@@ -570,7 +565,7 @@ local function Setup()
 		end)
 	end
 
-	F.Call(DressSearch, talents.SearchBox)
+	F.Call(Kit.SearchBox, talents.SearchBox, ROW_H)
 	F.Call(PlaceSearch)
 	if type(talents.SetSearchBoxDefaultPosition) == "function" then
 		hooksecurefunc(talents, "SetSearchBoxDefaultPosition", QueuePlaceSearch)

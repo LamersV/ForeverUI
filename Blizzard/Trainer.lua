@@ -226,15 +226,7 @@ local function DressSkill(button)
 	Fade(button:GetNormalTexture())
 	Fade(button:GetHighlightTexture())
 	Fade(button.selectedTex)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", button, "TOPLEFT", ROW_GAP, -ROW_GAP)
-	fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -ROW_GAP, ROW_GAP)
-	local wash = Sliced(button, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(button, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Kit.RowHover(button, fill)
+	local selectBox = Kit.SelectBox(button, {insets = {ROW_GAP, ROW_GAP, ROW_GAP, ROW_GAP}, hover = "row"})
 	local icon = button.icon
 	if IsFrame(icon) then
 		-- (one sublevel over the row's box: both are in the same layers)
@@ -245,15 +237,14 @@ local function DressSkill(button)
 	Kit.Font(button.name, "Body", "text", true)
 	Kit.Font(button.subText, "Small", "textMuted", true)
 	Kit.Font(button.nameSubText, "Small", "textMuted", true)
-	parts[button] = {wash = wash, rim = rim}
+	parts[button] = selectBox
 end
 
 local function PaintSkill(button)
 	local refs = parts[button]
 	if type(refs) ~= "table" then return end
 	local selected = IsFrame(button.selectedTex) and button.selectedTex:IsShown() and true or false
-	refs.wash:SetShown(selected)
-	refs.rim:SetVertexColor(T.RGBA(selected and "accent" or "edge"))
+	Kit.PaintSelect(refs, selected)
 end
 
 local function AfterInitService(button)
@@ -286,12 +277,7 @@ local function DressCategory(button)
 	Fade(button.RightPiece)
 	Fade(button.CollapseIcon) -- (its atlas set again with each toggle: the alpha holds)
 	Fade(button.CollapseIconAlphaAdd)
-	local hover = Sliced(button, "fill", "HIGHLIGHT", 0, "goldSoft")
-	hover:SetPoint("TOPLEFT", button, "TOPLEFT", 0, -2)
-	hover:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 2)
-	local rule = Skin.Line(button, "rimSoft", false, "BORDER")
-	rule:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", T.space.xs, 2)
-	rule:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -T.space.xs, 2)
+	Kit.ListHeader(button)
 	local glyph, bright = Skin.HoverGlyph(button, "minus", 10, "title", nil, false)
 	glyph:SetPoint("CENTER", button, "RIGHT", COLLAPSE_X, 2)
 	bright:SetPoint("CENTER", glyph, "CENTER")

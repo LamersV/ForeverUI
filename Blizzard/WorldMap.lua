@@ -701,8 +701,7 @@ local function DressHeader(header)
 	part.box.fill:SetPoint("TOPLEFT", header, "TOPLEFT", -3, 0)
 	part.box.fill:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
 	-- our heading font in both states (the game's 15 px font came back on hover otherwise)
-	header:SetNormalFontObject(T.font.Heading)
-	header:SetHighlightFontObject(T.font.Heading)
+	Kit.HeadingFont(header)
 	local collapse = header.CollapseButton
 	if IsFrame(collapse) then
 		part.sign = Glyph(collapse, "plus", 12)

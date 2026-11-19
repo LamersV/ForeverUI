@@ -198,22 +198,6 @@ local function DressToggle(toggle)
 	Kit.Font(toggle.Text, "Body", nil, true)
 end
 
--- a search box (SearchBoxNineSliceTemplate): Kit.SearchBox's box over the box's own rect (the
--- game's art filled it), the glyph where the game's icon was
-local function DressSearch(box)
-	if not IsFrame(box) or parts[box] then return end
-	Kit.SearchBox(box, SEARCH_H, true)
-	Fade(box.Background)
-	local refs = parts[box]
-	if type(refs) ~= "table" then return end
-	refs.fill:ClearAllPoints()
-	refs.fill:SetPoint("LEFT", box, "LEFT", 0, 0)
-	refs.fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-	refs.fill:SetHeight(SEARCH_H)
-	refs.searchGlyph:ClearAllPoints()
-	refs.searchGlyph:SetPoint("LEFT", box, "LEFT", 6, 0)
-end
-
 
 --[[ Paging (PagingControlsHorizontalTemplate) and paged cards ]]--
 
@@ -329,19 +313,8 @@ local function DressOutfitRow(row)
 	Fade(card.NormalTexture) -- (its atlas set again by Init: alpha holds)
 	Fade(card.HighlightTexture)
 	Fade(card.Selected, true) -- (AnimSaved animates its alpha: the vertex alpha holds)
-	local fill = Sliced(card, "fill", "BACKGROUND", -8, "surface")
-	fill:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -ROW_GAP)
-	fill:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, ROW_GAP)
-	local wash = Sliced(card, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(card, "rim", "BORDER", -8, "edge")
-	rim:SetAllPoints(fill)
-	Kit.RowHover(card, fill)
-	local function Paint(shown)
-		wash:SetShown(shown)
-		rim:SetVertexColor(T.RGBA(shown and "accent" or "edge"))
-	end
+	local selectBox = Kit.SelectBox(card, {insets = {0, ROW_GAP, 0, ROW_GAP}, hover = "row"})
+	local function Paint(shown) Kit.PaintSelect(selectBox, shown) end
 	Kit.FollowShown(card.Selected, Paint)
 	Paint(card.Selected:IsShown())
 	local icon = row.OutfitIcon
@@ -551,8 +524,7 @@ local function PaintDisplayButton(button)
 	-- (SetNormalAtlas on each refresh: faded again)
 	Fade(button:GetNormalTexture())
 	local chosen = IsFrame(button.StateTexture) and button.StateTexture:IsShown()
-	refs.wash:SetShown(chosen)
-	refs.rim:SetVertexColor(T.RGBA(chosen and "accent" or "rimSoft"))
+	Kit.PaintSelect(refs, chosen)
 	refs.ring:SetVertexColor(T.RGBA(chosen and "accent" or "rimSoft"))
 end
 
@@ -564,15 +536,7 @@ local function DressDisplayButton(button)
 	Fade(button:GetPushedTexture())
 	Fade(button:GetHighlightTexture())
 	Fade(button.StateTexture) -- (its atlas set again and shown on the chosen one)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	local wash = Sliced(button, "fill", "BACKGROUND", -7, "accentSoft")
-	wash:SetAllPoints(fill)
-	wash:Hide()
-	local rim = Sliced(button, "rim", "BORDER", -8, "rimSoft")
-	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	local refs = {wash = wash, rim = rim}
+	local refs = Kit.SelectBox(button, {fill = "raised", rim = "rimSoft"})
 	local frame = button.IconFrame
 	if IsFrame(frame) then
 		Fade(frame.Border) -- (its atlas set again by each refresh: alpha holds)
@@ -593,7 +557,7 @@ local function DressDisplayButton(button)
 			ours:SetSize(DISPLAY_ICON, DISPLAY_ICON)
 		end
 	else
-		refs.ring = rim -- (no icon frame: the rim takes both colours)
+		refs.ring = refs.rim -- (no icon frame: the rim takes both colours)
 	end
 	parts[button] = refs
 	PaintDisplayButton(button)
@@ -609,7 +573,7 @@ end
 local function DressItems(items)
 	if not IsFrame(items) then return end
 	F.Call(Kit.FilterDropdown, items.FilterButton)
-	F.Call(DressSearch, items.SearchBox)
+	F.Call(Kit.SearchBox, items.SearchBox, SEARCH_H, {keepFont = true, flush = true})
 	F.Call(Kit.Dropdown, items.WeaponDropdown)
 	F.Call(Kit.Dropdown, items.WeaponSheatheDropdown)
 	F.Call(DressToggle, items.SecondaryAppearanceToggle)
@@ -635,7 +599,7 @@ end
 local function DressSets(sets, newButton)
 	if not IsFrame(sets) then return end
 	F.Call(Kit.FilterDropdown, sets.FilterButton)
-	F.Call(DressSearch, sets.SearchBox)
+	F.Call(Kit.SearchBox, sets.SearchBox, SEARCH_H, {keepFont = true, flush = true})
 	F.Call(DressThreeSlice, newButton and sets.NewCustomSetButton)
 	local paged = sets.PagedContent
 	if IsFrame(paged) then Kit.Font(paged.NoEntriesText, "Body", "textMuted", true) end
