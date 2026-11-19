@@ -58,7 +58,8 @@ local COMBAT_SHARE = 0.56 -- the combat swords, of the level disc's size: inside
 local BLIZZ = {D = 61.1, target = {176.9, -47.9}, frameW = 232, player = {55.1, -47.9}, disc = {14.5, -91.5}}
 
 UF.SIZES = {
-	big = {D = 64, H = 38, inset = 3, gap = 2, power = 10, name = 13, value = 11, powerText = 10},
+	-- (the texts as the party frames': the values at 12, the name a size over theirs)
+	big = {D = 64, H = 38, inset = 3, gap = 2, power = 10, name = 12, value = 12, powerText = 10},
 	small = {D = 40, H = 24, inset = 2, gap = 1, power = 6, name = 11, value = 10, width = 104},
 }
 
@@ -111,6 +112,51 @@ UF.NewBar = NewBar
 -- fill's end (the spell's cost), holding a status bar as long as the whole bar that starts at
 -- the fill's end (filling away from it, or back towards the start). Fed the raw values, the clip
 -- cuts whatever runs past the bar. Its width is set with the frame's layout (LayoutBars).
+-- The overlay's outer corners rounded as the bar's track (its nine-slice "fill", corners of
+-- T.slice.box px): a mask per corner, cut from that same art (Theme/Media/corner_*), anchored on the
+-- bar's own corners and white outside itself (CLAMPTOWHITE: the rest of the overlay untouched). The
+-- clip alone cut a heal that reaches the bar's end square, over the track's round end.
+-- (art: tools/make_bar_corners.py, from Theme/Media/fill.tga)
+local CORNER_SIZE = T.slice.box
+local function RoundCorners(owner, texture, bar, corners)
+	if not (texture and texture.AddMaskTexture and owner.CreateMaskTexture) then return end
+	for _, corner in ipairs(corners) do
+		local mask = owner:CreateMaskTexture()
+		mask:SetTexture(T.Texture("corner_" .. corner[1]), "CLAMPTOWHITE", "CLAMPTOWHITE")
+		mask:SetSize(CORNER_SIZE, CORNER_SIZE)
+		mask:SetPoint(corner[2], bar, corner[2])
+		texture:AddMaskTexture(mask)
+	end
+end
+local RIGHT_CORNERS = {{"tr", "TOPRIGHT"}, {"br", "BOTTOMRIGHT"}}
+local LEFT_CORNERS = {{"tl", "TOPLEFT"}, {"bl", "BOTTOMLEFT"}}
+
+-- The seam of the heal with the health: the health's fill ends rounded (the same nine-slice), so
+-- its two right corners leave bits of bare track between it and the heal (18/11: two dark notches
+-- at every heal). Filled in the heal's colour by the notch art (the opposite of the fill's corner:
+-- only where the fill is not), over the fill's last CORNER_SIZE px. Shown only as far as the heal
+-- goes, never compared (secret amounts): a clip frame from the fill's end, CORNER_SIZE back, to
+-- the heal's end, CORNER_SIZE back (the heal's status texture, the width the game gives it: none
+-- with no heal), so its width is min(heal, CORNER_SIZE). At the bar's end the notches take its
+-- rounded corners too (where the fill reaches the bar's end, nothing of them is left).
+local function Seam(bar, fill, over, color)
+	local seam = CreateFrame("Frame", nil, bar)
+	seam:SetFrameLevel(bar:GetFrameLevel() + 1)
+	seam:SetClipsChildren(true)
+	local healEnd = over:GetStatusBarTexture()
+	seam:SetPoint("TOPLEFT", fill, "TOPRIGHT", -CORNER_SIZE, 0)
+	seam:SetPoint("BOTTOMRIGHT", healEnd, "BOTTOMRIGHT", -CORNER_SIZE, 0)
+	for _, corner in ipairs(RIGHT_CORNERS) do
+		local notch = seam:CreateTexture(nil, "ARTWORK")
+		notch:SetTexture(T.Texture("notch_" .. corner[1]))
+		notch:SetVertexColor(color[1], color[2], color[3], color[4])
+		notch:SetSize(CORNER_SIZE, CORNER_SIZE)
+		notch:SetPoint(corner[2], fill, corner[2])
+		RoundCorners(seam, notch, bar, RIGHT_CORNERS)
+	end
+	return seam
+end
+
 local function NewOverlay(bar, after, color)
 	local clip = CreateFrame("Frame", nil, bar)
 	clip:SetFrameLevel(bar:GetFrameLevel() + 1)
@@ -133,7 +179,16 @@ local function NewOverlay(bar, after, color)
 		over:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
 		over:SetReverseFill(true)
 	end
+	-- (the heal runs to the bar's end, the cost from its start)
+	RoundCorners(over, over:GetStatusBarTexture(), bar, after and RIGHT_CORNERS or LEFT_CORNERS)
 	over.clip = clip
+	if after then
+		-- (shown and hidden with the overlay: the healPrediction option)
+		local seam = Seam(bar, fill, over, color)
+		seam:SetShown(false)
+		clip:HookScript("OnShow", function() seam:Show() end)
+		clip:HookScript("OnHide", function() seam:Hide() end)
+	end
 	clip:Hide()
 	return over
 end
@@ -143,13 +198,15 @@ UF.HEAL_COLOR = HEAL_COLOR
 local function Shadowed(text)
 	-- a font from the start: a text the layout leaves hidden (the small frames' power text)
 	-- still gets SetText from the updaters and Edit Mode's samples ("Font not set" otherwise)
-	text:SetFontObject("GameFontHighlightSmall")
+	-- (our font file as its first write, as the party frames' texts: T.SharpText)
+	text:SetFont(BODY_FONT, 12, "")
 	text:SetShadowColor(0, 0, 0, 1)
 	text:SetShadowOffset(1, -1)
 	text:SetWordWrap(false)
 	-- whole screen pixels where the client can (no smearing at fractional positions)
 	if text.SetSnapToPixelGrid then
 		text:SetSnapToPixelGrid(true)
+		if text.SetTexelSnappingBias then text:SetTexelSnappingBias(0) end
 	end
 	return text
 end
@@ -434,8 +491,9 @@ local function LayoutBars(f, s, width)
 
 	-- texts: the name on the ring's side, the health text on the other, the power value outside
 	local name, value, powerText = f.Name, f.HealthText, f.PowerText
-	name:SetFont(BODY_FONT, s.name, "")
-	value:SetFont(BODY_FONT, s.value, "")
+	-- (the theme's sharp small text: T.SharpText, as the party frames')
+	T.SharpText(name, BODY_FONT, s.name)
+	T.SharpText(value, BODY_FONT, s.value)
 	name:ClearAllPoints()
 	value:ClearAllPoints()
 	powerText:ClearAllPoints()
@@ -453,7 +511,7 @@ local function LayoutBars(f, s, width)
 		name:SetJustifyH("RIGHT")
 	end
 	if s.powerText then
-		powerText:SetFont(BODY_FONT, s.powerText, "")
+		T.SharpText(powerText, BODY_FONT, s.powerText)
 		if left then
 			powerText:SetPoint("RIGHT", power, "RIGHT", -4, 0)
 		else
@@ -488,3 +546,32 @@ function UF.Layout(f)
 	UF.LayoutCombo(f)
 	UF.LayoutExtras(f)
 end
+
+-- /foui uffont: the font each text really shows (file, size, flags, font object, shadow), the
+-- player's and target's beside the first party member's, to compare their looks. (english: a
+-- diagnostic)
+local function FontLine(label, text)
+	if not text then
+		print("  " .. label .. ": (none)")
+		return
+	end
+	local file, size, flags = text:GetFont()
+	local object = text:GetFontObject()
+	local r, g, b, a = text:GetShadowColor()
+	local dx, dy = text:GetShadowOffset()
+	print(("  %s: %s %s [%s] object=%s shadow=(%.1f,%.1f,%.1f,%.1f) offset=(%s,%s)"):format(label,
+		tostring(file), tostring(size), tostring(flags), object and object.GetName and tostring(object:GetName()) or "-",
+		r or 0, g or 0, b or 0, a or 0, tostring(dx), tostring(dy)))
+end
+
+F:RegisterCommand("uffont", function()
+	F:Print("uffont: the texts' fonts")
+	for _, unit in ipairs({"player", "target"}) do
+		local f = UF.frames[unit]
+		FontLine(unit .. " name", f and f.Name)
+		FontLine(unit .. " health", f and f.HealthText)
+	end
+	local party = _G.ForeverUIParty1Frame
+	FontLine("party1 name", party and party.name)
+	FontLine("party1 value", party and party.value)
+end, "unit frames: the font each text shows (player, target, first party member)")

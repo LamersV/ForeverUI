@@ -122,8 +122,31 @@ end
 -- auras' and the meters' small texts. As a family where the client has them: these texts carry
 -- other players' names (group frames, meters). A font object brings its own colour and
 -- justification, so the text's are kept across the change.
+-- The face and size are written with SetFont first, then the family: the order of the party
+-- frames, whose texts show the font file with its shadow. A text given the family alone (the
+-- player and target frames' texts, made from GameFontHighlightSmall) showed another, plain face
+-- with no shadow (18/11). (FlareUI notes the same: a string's first font write fixes its face.)
+-- Once per text and look: a text given the same file and size again (the unit frames' layout runs
+-- at every Size option, Edit Mode and login pass) is left as it is while it still shows what it
+-- was given (its font and shadow as we left them: a game's text whose owner set another font is
+-- given ours again), as the party frames' texts, made once; the player and target frames' texts,
+-- given it at each pass, lost their shadow (18/11).
+local sharpOf = setmetatable({}, {__mode = "k"}) -- text -> "path|size" it was given
+
+local function StillSharp(text, key, path, size)
+	if sharpOf[text] ~= key then return false end
+	local file, height = text:GetFont()
+	local dx, dy = text:GetShadowOffset()
+	return file == path and type(height) == "number" and math.abs(height - size) < 0.5
+		and dx == 1 and dy == -1
+end
+
 function T.SharpText(text, path, size)
 	if not (text and text.SetFont and path) then return end
+	local key = path .. "|" .. tostring(size)
+	if type(size) == "number" and StillSharp(text, key, path, size) then return text end
+	sharpOf[text] = key
+	if type(size) == "number" then text:SetFont(path, size, "") end
 	local family = CreateFontFamily and text.SetFontObject and type(size) == "number" and SharpFont(path, size)
 	if family then
 		local r, g, b, a = text:GetTextColor()

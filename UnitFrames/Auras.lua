@@ -16,7 +16,9 @@
 	new line when anything was placed before it, so the two sizes never share a line):
 		your debuffs, the others' debuffs, your buffs, the others' buffs
 	"Yours" is the PLAYER filter (cast by you, your pet or your vehicle); the others are
-	"!PLAYER" (the negation is accepted by this client's AuraUtil.IsValidFilterString).
+	"!PLAYER" (the negation is accepted by this client's AuraUtil.IsValidFilterString). Every
+	aura change has the container read the whole list again (UF.WatchAuras: its one-by-one
+	sorting is suspected of putting each aura in both).
 	Options (UF.Opt: the focus may have its own): the sizes of yours and of the others' (21 and
 	17 at first, as the game's target frame), icons per line, the most in each group (debuffs,
 	buffs) and the others' groups on or off. They change the container made at login through its
@@ -188,6 +190,7 @@ function UF.PrepareAuras()
 			containers[unit] = NewContainer(unit)
 		end
 	end
+	if UF.WatchAuras then UF.WatchAuras() end -- (defined below)
 end
 
 -- the frame takes its container's holder (when it is built, out of combat)
@@ -317,6 +320,99 @@ function UF.RefreshAuras(f)
 	if container and container:IsShown() then pcall(container.UpdateAllAuras, container) end
 	if resizeDue[f.fuiUnit] then ResizeButtons(f) end
 end
+
+-- Every aura change rebuilds the groups from the whole list. The container sorts an aura into a
+-- group two ways (Blizzard_AuraContainer): when it reads the whole list, by the game's list for
+-- each group's filter (C_UnitAuras.GetUnitAuraInstanceIDs: "HELPFUL|PLAYER", "HELPFUL|!PLAYER"...);
+-- when an aura comes or changes (UNIT_AURA), by C_UnitAuras.IsAuraFilteredOutByInstanceID against
+-- the same filter. Ours tell yours from the others' by PLAYER / !PLAYER. Seen 18/11, a party
+-- member as the target, "at times": each buff and debuff in both groups, once at each size. "At
+-- times" points at the one-by-one way (a new target reads the whole list); to be confirmed in
+-- game: /foui ufauras compares the two. Here the whole list decides:
+-- marked dirty after each UNIT_AURA, the container reads the whole list at its next
+-- update, in the same frame as the one-by-one pass, which it overrides (nothing drawn in between).
+local auraWatch = CreateFrame("Frame")
+auraWatch:SetScript("OnEvent", function(_, _, unit)
+	local f = UF.frames[unit]
+	local container = f and f.Auras
+	if container and container:IsShown() then pcall(container.UpdateAllAuras, container) end
+end)
+
+function UF.WatchAuras()
+	local units = {}
+	for unit, container in pairs(containers) do
+		if container then units[#units + 1] = unit end
+	end
+	auraWatch:UnregisterAllEvents()
+	if #units > 0 then pcall(auraWatch.RegisterUnitEvent, auraWatch, "UNIT_AURA", unpack(units)) end
+end
+
+-- /foui ufauras [target|focus]: for each aura of the unit, whether the game's list for each of our
+-- filters has it (the whole-list way) and whether IsAuraFilteredOutByInstanceID passes it (the
+-- one-by-one way). Where they differ, the line is marked "<<". (english: a diagnostic)
+local DIAG_FILTERS = {"PLAYER", "!PLAYER"}
+
+local function InList(unit, filter)
+	local set = {}
+	local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, unit, filter)
+	if ok and type(ids) == "table" then
+		for _, id in ipairs(ids) do
+			if not F.IsSecret(id) then set[id] = true end
+		end
+	end
+	return set
+end
+
+-- one aura's line; true when the two ways differ for it
+local function DiagnoseAura(unit, kind, id, lists)
+	local data = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
+	local name = data and data.name
+	if name == nil or F.IsSecret(name) then name = "(secret)" end
+	local parts, mismatch = {}, false
+	for i, filter in ipairs(DIAG_FILTERS) do
+		local fine, out = pcall(C_UnitAuras.IsAuraFilteredOutByInstanceID, unit, id, kind .. "|" .. filter)
+		local pass
+		if not fine then pass = "error"
+		elseif F.IsSecret(out) then pass = "secret"
+		else pass = tostring(not out) end
+		local listed = lists[i][id] and true or false
+		if pass ~= tostring(listed) then mismatch = true end
+		parts[#parts + 1] = ("%s list=%s pass=%s"):format(filter, tostring(listed), pass)
+	end
+	print(("  %s %s: %s%s"):format(kind, name, table.concat(parts, ", "), mismatch and "  <<" or ""))
+	return mismatch
+end
+
+local function Diagnose(unit)
+	if not (C_UnitAuras and C_UnitAuras.GetUnitAuraInstanceIDs and C_UnitAuras.IsAuraFilteredOutByInstanceID) then
+		F:Print("ufauras: this client lacks the aura APIs")
+		return
+	end
+	if not UnitExists(unit) then
+		F:Print("ufauras: no " .. unit)
+		return
+	end
+	F:Print("ufauras " .. unit .. ": list = in GetUnitAuraInstanceIDs, pass = not IsAuraFilteredOutByInstanceID")
+	local differ = 0
+	for _, kind in ipairs({"HELPFUL", "HARMFUL"}) do
+		local lists = {}
+		for i, filter in ipairs(DIAG_FILTERS) do lists[i] = InList(unit, kind .. "|" .. filter) end
+		local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, unit, kind)
+		for _, id in ipairs(ok and type(ids) == "table" and ids or {}) do
+			if F.IsSecret(id) then
+				print("  " .. kind .. ": an aura with a secret id (not compared)")
+			elseif DiagnoseAura(unit, kind, id, lists) then
+				differ = differ + 1
+			end
+		end
+	end
+	F:Print(("ufauras: %d aura(s) where the two ways differ"):format(differ))
+end
+
+F:RegisterCommand("ufauras", function(rest)
+	local unit = (rest or ""):lower():match("%a+") or "target"
+	Diagnose(unit == "focus" and "focus" or "target")
+end, "unit frames: how the target's (or focus') auras sort into yours and the others'")
 
 -- Edit Mode: the container shows the game's sample auras
 function UF.SetAuraPreview(f, on)

@@ -9,14 +9,15 @@
 	  * on the right the health bar and the power bar together the frame's full height, in every
 	    bar's look (UF.NewBar), coloured as the target frame's (UF.HealthColor / UF.PowerColor);
 	    incoming heals as a light green stretch after the health's end (the healPrediction option)
-	  * over the health bar: the class icon (ours, Media/Classes), the name and the role icon
-	    (ours, Media/Classes: F.RoleIcon) on its top line; the percent (gold) and the value on its bottom
-	    line, as the healthText option says; the power value on the power bar
+	  * over the health bar: the role icon (our round badge with a gold rim, Media/GroupFinder)
+	    and the name on its top line (no class icon: the bar's colour and the portrait tell the
+	    class; 18/11, a narrower frame); the percent (gold) and the value on its bottom line, as
+	    the healthText option says; the power value on the power bar
 	  * the level in a small rounded square on the portrait's bottom left corner, in the
 	    difficulty colour for you; the leader's crown (ours, Media/Classes: group_leader, or the
 	    assistant's group_assist) on the portrait's top corner, the raid mark over it
 	  * the frame's rim tells the state: cyan on your target, red while the member has aggro,
-	    else soft gold; a member out of range is faded; dead or offline: a grey portrait and
+	    else gold (the plates' rim); a member out of range is faded; dead or offline: a grey portrait and
 	    the state written over the health bar
 	The four sit in one column (PARTY_GAP apart) in a holder moved with the HUD boxes (Edit Mode,
 	/foui hud) and saved as the other frames (positions.party, UIParent units); the frames'
@@ -36,15 +37,19 @@ local UF = F.UnitFrames
 local Yes = UF.Yes
 local canaccess = canaccessvalue or function() return true end
 
-local PARTY_W, PARTY_H, PARTY_GAP = 214, 52, 8
+local PARTY_W, PARTY_H, PARTY_GAP = 196, 52, 8
 local INSET = 2 -- the portrait and the bars from the frame's edge
 local BAR_GAP = 3 -- portrait to bars, health to power
 local POWER_H = 12
-local ICON = 14 -- class and role icons
+local ICON = 14 -- the raid mark (2 px more)
 local MARK = 16 -- the leader's / assistant's mark
-local TEXT_PAD = 4 -- the texts and icons from the health bar's top and bottom edges
-local NAME_SIZE, VALUE_SIZE = 12, 11
-local LEVEL_W, LEVEL_H, LEVEL_SIZE = 22, 15, 10 -- the level's rounded square
+local ROLE = 14 -- the role's round badge, before the name
+-- the top line (badge, name) and the bottom one (percent, value) from the health bar's edges: the
+-- bar is 34 px high, so 2 + 14 on top and 3 + the text below leave a few px between the lines
+-- (18/11: with a 16 px badge 3 px down and the texts 4 px up, the badge touched the percent)
+local TOP_PAD, TEXT_PAD = 2, 3
+local NAME_SIZE, VALUE_SIZE = 11, 12
+local LEVEL_W, LEVEL_H, LEVEL_SIZE = 22, 16, 11 -- the level's rounded square (even: its center on a pixel)
 local FAR_ALPHA = 0.45 -- a member out of range
 local RANGE_EVERY = 0.5
 local PERCENT_FORMAT = T.Hex("gold") .. "%.0f%%|r"
@@ -57,14 +62,15 @@ local members = {}
 
 --[[ Pieces ]]--
 
+-- The theme's sharp small text (T.SharpText: a font family, no outline, a full shadow, whole screen
+-- pixels with no texel bias): with the snapping alone, a text between two pixels was still drawn
+-- smeared, and the names of other alphabets need the family.
 local function Text(parent, size, justify)
 	local text = parent:CreateFontString(nil, "OVERLAY")
-	text:SetFont(BODY_FONT, size, "")
-	text:SetShadowColor(0, 0, 0, 1)
-	text:SetShadowOffset(1, -1)
+	text:SetFont(BODY_FONT, size, "") -- (a font from the start: SetText before the family is set)
 	text:SetWordWrap(false)
 	text:SetJustifyH(justify or "LEFT")
-	if text.SetSnapToPixelGrid then text:SetSnapToPixelGrid(true) end
+	T.SharpText(text, BODY_FONT, size)
 	return text
 end
 
@@ -75,10 +81,12 @@ end
 local function Build(f)
 	local Kit = F.SkinKit
 	f:SetSize(PARTY_W, PARTY_H)
-	-- the frame's box: dark body, thin rim (its colour: the state)
+	-- the frame's box as the player and target frames' plate (Layout.lua: Skin.Box "card" and a
+	-- soft shadow): dark body, the gold rim (its colour: the state), the shadow around it
+	T.Skin.Shadow(f, 0.55) -- (made first: under the body)
 	local fill = Kit.Sliced(f, "fill", "BACKGROUND", -8, "window")
 	fill:SetAllPoints()
-	f.rim = Kit.Sliced(f, "rim", "BORDER", -8, "rimSoft")
+	f.rim = Kit.Sliced(f, "rim", "BORDER", -8, "rim")
 	f.rim:SetAllPoints()
 	f.hover = Kit.Sliced(f, "rim", "HIGHLIGHT", 0, "rimStrong")
 	f.hover:SetAllPoints()
@@ -110,15 +118,13 @@ local function Build(f)
 	over:SetAllPoints()
 	over:SetFrameLevel(f:GetFrameLevel() + 6)
 	f.over = over
-	f.classIcon = over:CreateTexture(nil, "OVERLAY")
-	f.classIcon:SetSize(ICON, ICON)
-	f.classIcon:SetPoint("TOPLEFT", f.Health, "TOPLEFT", 3, -TEXT_PAD)
 	f.roleIcon = over:CreateTexture(nil, "OVERLAY")
-	f.roleIcon:SetSize(ICON, ICON)
-	f.roleIcon:SetPoint("TOPRIGHT", f.Health, "TOPRIGHT", -3, -TEXT_PAD)
-	f.name = Text(over, NAME_SIZE)
-	f.name:SetPoint("LEFT", f.classIcon, "RIGHT", 3, 0)
-	f.name:SetPoint("RIGHT", f.roleIcon, "LEFT", -3, 0)
+	f.roleIcon:SetSize(ROLE, ROLE)
+	f.roleIcon:SetPoint("TOPLEFT", f.Health, "TOPLEFT", 3, -TOP_PAD)
+	f.name = Text(over, NAME_SIZE) -- (its left: after the role, or the bar's start: UpdateRole)
+	f.name:SetPoint("TOP", f.roleIcon, "TOP", 0, 0)
+	f.name:SetPoint("BOTTOM", f.roleIcon, "BOTTOM", 0, 0)
+	f.name:SetPoint("RIGHT", f.Health, "RIGHT", -4, 0)
 	f.percent = Text(over, VALUE_SIZE)
 	f.percent:SetPoint("BOTTOMLEFT", f.Health, "BOTTOMLEFT", 4, TEXT_PAD)
 	f.value = Text(over, VALUE_SIZE, "RIGHT")
@@ -181,19 +187,18 @@ local function UpdateLevel(f)
 	f.level:SetTextColor(T.RGBA("text"))
 end
 
-local function UpdateClass(f)
-	local _, class = UnitClass(f.fuiUnit)
-	local file = canaccess(class) and class and F.ClassIcon(class)
-	f.classIcon:SetTexture(file or nil)
-	f.classIcon:SetShown(file and true or false)
-end
+-- our painted round role badges with a gold rim (Media/GroupFinder: the group finder's own); the
+-- bare pictures of F.RoleIcon (Media/Classes) stay the raid cells'
+local ROLE_BADGES = {TANK = "role_tank", HEALER = "role_healer", DAMAGER = "role_dps"}
 
 local function UpdateRole(f)
-	-- our painted role icons (Media/Classes, F.RoleIcon: the group cells' own)
 	local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(f.fuiUnit)
-	local file = F.RoleIcon(role)
-	if file then f.roleIcon:SetTexture(file) end
+	local name = canaccess(role) and ROLE_BADGES[role]
+	local file = name and F.media .. "Media\\GroupFinder\\" .. name
+	if file then f.roleIcon:SetTexture(file, nil, nil, "TRILINEAR") end
 	f.roleIcon:SetShown(file and true or false)
+	-- the name right after the badge, or from the bar's start with no role
+	f.name:SetPoint("LEFT", file and f.roleIcon or f.Health, file and "RIGHT" or "LEFT", file and 3 or 4, 0)
 end
 
 -- our painted marks (Media/Classes: group_leader, group_assist)
@@ -279,7 +284,7 @@ local function UpdatePower(f)
 	end
 end
 
--- the rim: cyan on your target, red while the member has aggro, else soft gold
+-- the rim: cyan on your target, red while the member has aggro, else the plates' gold
 local function UpdateRim(f)
 	local unit = f.fuiUnit
 	if Yes(UnitIsUnit(unit, "target")) then
@@ -290,7 +295,7 @@ local function UpdateRim(f)
 	if canaccess(threat) and threat and threat >= 2 then
 		Rim(f, "danger")
 	else
-		Rim(f, "rimSoft")
+		Rim(f, "rim")
 	end
 end
 
@@ -304,7 +309,6 @@ local function UpdateAll(f)
 	if not Exists(f.fuiUnit) then return end
 	UpdateName(f)
 	UpdateLevel(f)
-	UpdateClass(f)
 	UpdateRole(f)
 	UpdateLeader(f)
 	UpdateRaidIcon(f)
