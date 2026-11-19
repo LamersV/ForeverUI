@@ -27,8 +27,11 @@
 	    pointed there at once, and again right after each of the game's own pointings (a post-hook
 	    on its sync: the game's rebuild that follows is then for our zone too). Never a tug of war:
 	    when the game takes it back at once again and again, it is left to the game for a while;
-	  * while the world map is open the data is the game's (its map shows that map): the minimap's
-	    areas are out of sight meanwhile and come back when it closes;
+	  * while the world map is open the data is kept on the map ours shows (QuestAreas:SetBrowsed):
+	    ours browses by itself and never moves the game's map, so the game would keep the data on
+	    the map it opened at, and a zone browsed to had no badges nor areas (18/11). Shown the
+	    game's own map, that is what the game holds anyway. The minimap's areas are out of sight
+	    meanwhile and come back when it closes;
 	  * a frame is given its quests (DrawBlob) only from data held for its map, and not given them
 	    again while the data misses a quest it had (the game rebuilding after a kill or a loot):
 	    what it was given shows again by itself when the data is whole.
@@ -172,6 +175,17 @@ end
 
 QuestAreas.HeldMap = HeldMap -- (OwnMap's quest badges: the data's positions are for that map)
 
+-- The quests the game's data has on mapID (C_QuestLog.GetQuestsOnMap), or nil when the data is held
+-- for another map: asked for another map, the game answers with the held map's quests at that
+-- map's own positions (18/11). The one way every part reads the quests on a map (our map's badges
+-- read the held map themselves and place them through the maps' rectangles: OwnMap.lua).
+function QuestAreas.QuestsOn(mapID)
+	local held = HeldMap()
+	if held ~= nil and held ~= mapID then return end
+	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+	if ok and type(list) == "table" then return list end
+end
+
 local function Rebuild()
 	if type(QuestMapUpdateAllQuests) == "function" then QuestMapUpdateAllQuests() end
 end
@@ -182,21 +196,30 @@ end
 
 local stamp, rebuilt = 0, -1 -- quest events seen; the one the data was last rebuilt after
 local home -- the map our minimap draws (QuestAreas:SetHome): the data is kept on it, map closed
+local browsed -- the map our world map shows (QuestAreas:SetBrowsed): the data is kept on it, map open
 local pointedAt = -math.huge -- our last pointing (a QUEST_POI_UPDATE right after it is its echo)
 local burstAt, burst, restUntil = 0, 0, 0
 local pointings, rests = 0, 0 -- (for /foui map areas)
 local countingSince = GetTime() -- (the pointings per minute: how hard the game pulls its data back)
 
--- Points the game's data at home while the world map is closed. If the game takes it back at once,
--- again and again (more than BURST times in a second: each pointing answered by its own), it is
--- left to the game for REST seconds: never a tug of war every frame. True when held on home now.
+-- The map the data is kept on: with the world map open, the map ours shows (else the game's: it
+-- holds its own); closed, our minimap's zone (nil: none, left to the game).
+local function Target()
+	if WorldMapOpen() then return browsed or GameMap() end
+	return home
+end
+
+-- Points the game's data at the target (Target). If the game takes it back at once, again and
+-- again (more than BURST times in a second: each pointing answered by its own), it is left to the
+-- game for REST seconds: never a tug of war every frame. True when held on the target now.
 -- afterSync: called right after the game's own pointing (the post-hook below), whose callers all
 -- rebuild the data next (QuestLogMixin:Refresh and :UpdatePOIs, QuestMapUpdateAllQuests right after
 -- the sync): then for our zone, so no rebuild of ours before it (twice per quest event, else).
 local BURST, REST = 4, 15
 local function KeepHome(afterSync)
-	if not (home and C_QuestLog.SetMapForQuestPOIs) or WorldMapOpen() then return false end
-	if HeldMap() == home then return true end
+	local target = Target()
+	if not (target and C_QuestLog.SetMapForQuestPOIs) then return false end
+	if HeldMap() == target then return true end
 	local now = GetTime()
 	if now < restUntil then return false end
 	if now - burstAt > 1 then burstAt, burst = now, 0 end
@@ -207,11 +230,11 @@ local function KeepHome(afterSync)
 		return false
 	end
 	pointedAt, pointings = now, pointings + 1
-	C_QuestLog.SetMapForQuestPOIs(home)
+	C_QuestLog.SetMapForQuestPOIs(target)
 	if not afterSync then Rebuild() end
 	rebuilt = stamp
-	Log("data pointed at our zone " .. home)
-	return not C_QuestLog.GetMapForQuestPOIs or HeldMap() == home
+	Log("data pointed at " .. (target == home and "our zone " or "our map's ") .. target)
+	return not C_QuestLog.GetMapForQuestPOIs or HeldMap() == target
 end
 
 -- The map our minimap draws (nil: none, the game's minimap shows): the data is kept on it.
@@ -222,6 +245,15 @@ function QuestAreas:SetHome(mapID)
 	if mapID then KeepHome() end
 end
 
+-- The map our world map shows (nil: ours is off): the data is kept on it while the world map is
+-- open, so a zone browsed to has its quests' badges and areas, as on the game's map.
+function QuestAreas:SetBrowsed(mapID)
+	if mapID == browsed then return end
+	browsed = mapID
+	Log("our map shows: " .. tostring(mapID))
+	if WorldMapOpen() and KeepHome() then Redraw() end
+end
+
 -- True when the data held is for mapID (pointed at it first when it is home), rebuilt when a quest
 -- event came since (what the game's map does when it opens).
 local function DataFor(mapID)
@@ -229,7 +261,7 @@ local function DataFor(mapID)
 	local held = HeldMap()
 	if held == nil and not C_QuestLog.GetMapForQuestPOIs then held = GameMap() end
 	if held ~= mapID then
-		return mapID == home and KeepHome()
+		return mapID == Target() and KeepHome()
 	end
 	if rebuilt ~= stamp then
 		rebuilt = stamp
@@ -534,15 +566,22 @@ ns:On("Login", function()
 			loggedHeld = held
 			Log("the game points its data at " .. tostring(held))
 		end
-		if home and held ~= home then KeepHome(true) end
+		local target = Target()
+		if target and held ~= target then KeepHome(true) end
 		ns:Defer("questAreasSync", Redraw, 0.2)
 	end)
 	-- the world map closed: its own sync may run while it still counts as open, so the data goes
 	-- back to our zone once it is hidden (a moment later: after the game's own closing work)
 	if WorldMapFrame then
 		WorldMapFrame:HookScript("OnHide", function()
+			-- (opened again, the game opens at its own map and ours follows it: SetBrowsed then)
+			browsed = nil
 			ns:Defer("questAreasMapClosed", function()
-				if home and KeepHome() then Redraw() end
+				if home and KeepHome() then
+					Redraw()
+					-- (the minimap's quest pins read the data: left out while it was on our map's)
+					if ns.Minimap and ns.Minimap.RefreshPins then ns.Minimap:RefreshPins() end
+				end
 			end, 0.1)
 		end)
 	end
@@ -622,6 +661,7 @@ function QuestAreas:Report(rest)
 	ns:Print("  where you are: " .. MapLabel(C_Map.GetBestMapForUnit("player")))
 	ns:Print("  data held for: " .. (C_QuestLog.GetMapForQuestPOIs and MapLabel(HeldMap()) or "(not told)")
 		.. "  ·  game's map: " .. MapLabel(GameMap()))
+	ns:Print("  kept on: " .. MapLabel(Target()) .. "  ·  our map shows: " .. MapLabel(browsed))
 	local minutes = math.max(1 / 60, (GetTime() - countingSince) / 60)
 	ns:Print(("  our zone %s; data pointed there %d times, %.1f a minute (last %s); left to the game %d times%s"):format(
 		MapLabel(home), pointings, pointings / minutes,

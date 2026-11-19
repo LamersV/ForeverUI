@@ -954,8 +954,8 @@ function MiniQuests:IsEnabled()
 end
 
 function MiniQuests:Collect(id, _, add)
-	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, id)
-	if not ok or type(list) ~= "table" then return end
+	local list = ns.QuestAreas.QuestsOn(id)
+	if not list then return end
 	local covering = ns.OwnMinimap and ns.OwnMinimap:IsCovering()
 	local selected = ns.SuperTrackedQuest()
 	for _, quest in ipairs(list) do
@@ -983,8 +983,8 @@ local function SelectedSpot()
 	local questID = ns.SuperTrackedQuest()
 	local zone = ns.Minimap and ns.Minimap.ZoneMap and ns.Minimap.ZoneMap()
 	if not (questID and zone) then return tostring(questID) end
-	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, zone.mapID)
-	if ok and type(list) == "table" then
+	local list = ns.QuestAreas.QuestsOn(zone.mapID)
+	if list then
 		for _, quest in ipairs(list) do
 			if quest.questID == questID and not issecret(quest.x) and not issecret(quest.y) then
 				return questID .. ":" .. tostring(quest.x) .. ":" .. tostring(quest.y)
@@ -1168,6 +1168,8 @@ local function LoadMap(force, wanted)
 			follow.paused = false -- another map: not taken over yet
 		end
 		mapID = id
+		-- the game's quest data on this map (QuestAreas.lua): before the pins and areas read it
+		ns.QuestAreas:SetBrowsed(mapID)
 		laidScale = nil -- another canvas: the pins are laid out again
 		exploredDirty = false
 		LoadArt()
@@ -1300,6 +1302,7 @@ local function Switch(on)
 		gameCanvas:Show()
 		ns.Pins:SetHost(gameCanvas)
 		ns.GamePins:Apply() -- the game's pins in our look again (left alone while ours was on)
+		ns.QuestAreas:SetBrowsed(nil) -- (the quest data the game's again)
 		ns:Fire("ShownMapChanged", map:GetMapID())
 	end
 	laidScale = nil
@@ -1403,7 +1406,14 @@ ns:RegisterEvent("MAP_EXPLORATION_UPDATED", function()
 end)
 ns:On("WaypointChanged", Refresh)
 ns:On("QuestAreasChanged", function()
-	if active and map:IsShown() then OwnMap.DrawAreas() end
+	if active and map:IsShown() then
+		OwnMap.DrawAreas()
+		-- (the quest data may have come since the map was shown: the badges looked at again)
+		if not questsQueued then
+			questsQueued = true
+			ns:Defer("ownMapQuests", QuestLogSettled, QUESTS_SETTLE)
+		end
+	end
 end)
 
 ns:On("Login", function()

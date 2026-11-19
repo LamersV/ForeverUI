@@ -378,8 +378,8 @@ end
 local shown = {}
 local function ShownByGame(mapID)
 	wipe(shown)
-	local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, mapID)
-	if ok and type(quests) == "table" then
+	local quests = ns.QuestAreas.QuestsOn(mapID)
+	if quests then
 		for _, quest in ipairs(quests) do
 			if quest.questID then
 				shown[quest.questID] = true

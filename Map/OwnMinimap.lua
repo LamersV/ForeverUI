@@ -457,8 +457,8 @@ local function QuestWorld(questID)
 	local x, y, onMap
 	local id = mapID
 	while id and not x do
-		local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, id)
-		if ok and type(quests) == "table" then
+		local quests = ns.QuestAreas.QuestsOn(id)
+		if quests then
 			for _, quest in ipairs(quests) do
 				if quest.questID == questID and quest.x and quest.y then
 					x, y, onMap = quest.x, quest.y, id
