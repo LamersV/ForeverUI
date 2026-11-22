@@ -128,6 +128,7 @@ ns.defaults = {
 		openBoxes = true, -- button that opens the next container in the bags
 		ammo = true, ammoWarn = true, ammoLow = 200, -- ammo and soul shards: footer counter, warning
 		slotLevels = true, -- item level on the character and inspect slots
+		avgItemLevel = true, -- average item level under the level line of the same windows
 		buffReminders = true, petReminders = true,
 	},
 	cvars = {}, -- console variable -> value chosen in the options (only these are managed)

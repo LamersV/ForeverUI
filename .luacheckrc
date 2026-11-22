@@ -81,7 +81,7 @@ read_globals = {
 	"GetSpellTexture", "GetTalentTabInfo", "GetTime", "GetWeaponEnchantInfo", "GetXPExhaustion",
 	"GRAY_FONT_COLOR", "GroupFinderVanillaStyle_LoadUI", "HandleModifiedItemClick", "HasKey", "HideUIPanel",
 	"hooksecurefunc", "InboxFrame", "InCombatLockdown", "InitiateRolePoll", "InspectFrame",
-	"InspectPaperDollItemSlotButton_Update", "InviteUnit", "INVSLOT_LAST_EQUIPPED", "IsAltKeyDown",
+	"InspectPaperDollItemSlotButton_Update", "InviteUnit", "INVSLOT_LAST_EQUIPPED", "INVSLOT_MAINHAND", "INVSLOT_OFFHAND", "INVSLOT_RANGED", "GetAverageItemLevel", "C_PaperDollInfo", "IsAltKeyDown",
 	"IsBuiltinChatWindow", "IsControlKeyDown", "IsEquippableItem", "IsGuildMember", "IsIndoors", "IsInGroup",
 	"IsInGuild", "IsInInstance", "IsInRaid", "IsModifiedClick", "IsMounted", "IsMouseButtonDown",
 	"IsPlayerMoving", "IsPlayerSpell", "issecretvalue", "issecurevariable", "IsShiftKeyDown", "IsSpellKnown", "IsXPUserDisabled",

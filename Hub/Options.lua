@@ -121,6 +121,7 @@ end)
 S:AddPage(Page("character", L.PAGE_CHARACTER, "INV_Chest_Plate01", 30), function(P)
 	P:Section(L.SECTION_EQUIPMENT)
 	P:Check{"qol.slotLevels", L.OPT_SLOT_LEVELS, apply = function() ns.ItemSlots:Refresh() end}
+	P:Check{"qol.avgItemLevel", L.OPT_AVG_ITEM_LEVEL, apply = function() ns.ItemSlots:Refresh() end}
 	local function Durability() ns.Durability:Refresh() end
 	P:Check{"durability.show", L.OPT_DURABILITY_SHOW, apply = Durability}
 	local warn = P:Check{"durability.warn", L.OPT_DURABILITY_WARN, apply = Durability}
