@@ -187,12 +187,40 @@ end
 
 --[[ Group, waypoint, pings ]]--
 
+-- The member's name in a tooltip while the mouse is over its mark.
+local function MemberEnter(self)
+	if not self.unit then return end
+	local name = UnitName(self.unit)
+	if not name or issecret(name) then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	local _, class = UnitClass(self.unit)
+	local color = class and not issecret(class) and RAID_CLASS_COLORS[class]
+	if color then
+		GameTooltip:SetText(name, color.r, color.g, color.b)
+	else
+		GameTooltip:SetText(name, 1, 1, 1)
+	end
+	GameTooltip:Show()
+end
+
+local function MemberLeave(self)
+	if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+end
+
+-- A mark for a member: a frame (for the tooltip) that only takes the hover, so clicks
+-- still reach the minimap under it (pings).
 local function Member(index)
 	local member = members[index]
 	if member then return member end
-	member = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY"))
-	member:SetTexture(ns.PARTY_ICON)
+	member = CreateFrame("Frame", nil, marks)
 	member:SetSize(MEMBER_SIZE, MEMBER_SIZE)
+	member.Icon = ns.NoSnap(member:CreateTexture(nil, "OVERLAY"))
+	member.Icon:SetAllPoints()
+	member.Icon:SetTexture(ns.PARTY_ICON)
+	member:EnableMouse(true)
+	if member.SetMouseClickEnabled then member:SetMouseClickEnabled(false) end
+	member:SetScript("OnEnter", MemberEnter)
+	member:SetScript("OnLeave", MemberLeave)
 	members[index] = member
 	return member
 end
@@ -227,12 +255,13 @@ local function UpdateUnits(px, py, instance, perYard, s, c, turned)
 				if Inside(dx, dy, half - MEMBER_SIZE / 2) then
 					count = count + 1
 					local member = Member(count)
+					member.unit = unit
 					local _, class = UnitClass(unit)
 					local color = class and not issecret(class) and RAID_CLASS_COLORS[class]
 					if color then
-						member:SetVertexColor(color.r, color.g, color.b)
+						member.Icon:SetVertexColor(color.r, color.g, color.b)
 					else
-						member:SetVertexColor(1, 1, 1)
+						member.Icon:SetVertexColor(1, 1, 1)
 					end
 					member:ClearAllPoints()
 					member:SetPoint("CENTER", view, "CENTER", dx, dy)
@@ -242,7 +271,9 @@ local function UpdateUnits(px, py, instance, perYard, s, c, turned)
 		end
 	end
 	for i = count + 1, #members do
+		MemberLeave(members[i])
 		members[i]:Hide()
+		members[i].unit = nil
 	end
 
 	-- What the game tracks (the waypoint or a quest), out of sight: an arrow on the edge
