@@ -1,0 +1,748 @@
+--[[
+	ForeverMap: the map of the dungeon you are in, when you open the map inside it.
+
+	WoW Forever's client has no map of any dungeon (its UiMap tables: none of that type), and inside
+	one the position is not given (UnitPosition: nil, tested in Uldaman on 22/11/2026): no addon can
+	show where you are in there (the game's minimap does, in its corner). So, with the map opened
+	inside a dungeon, over the map's view, two views of it, floor by floor, with the wheel zoom and
+	drag of our map:
+	  * the drawn map (Data\DungeonMaps.lua): the game's art of the classic dungeons, the
+	    DungeonJournal's of WoW Forever's own (copied into Media\Dungeons), with the bosses on it,
+	    numbered (a right-click on one marks it defeated, or not);
+	  * the "3D" map (Data\DungeonReal.lua): the dungeon from above as the game's minimap draws it
+	    (its rooms' pictures laid out, tools\game\dungeon_real.py), where the game's files allow it.
+	The list of bosses (a click opens the boss on the drawn map) checks the defeated ones
+	(ENCOUNTER_END). The drawn map's floor follows the sub-zone you are in once known: the floor left
+	open when the map is closed is kept for that sub-zone (the floors' names are English, the
+	sub-zones the client's). Until 22/11 the game's minimap was borrowed into a box here: the user
+	wanted it left in its place.
+	On and off by the option "dungeonMap"; "Mapa do mundo" puts it away until the map opens again.
+--]]
+
+local _, F = ...
+local ns = F.Map
+local L = ns.L
+local T = F.Theme
+local UI = F.UI
+
+local DungeonMap = {}
+ns.DungeonMap = DungeonMap
+
+local ART_W, ART_H = 1002, 668 -- the dungeon maps' picture (4 x 3 tiles of 256 px, cut)
+local TILE = 256
+local MAX_ZOOM = 4
+local STEP = ns.ZOOM_STEP or 1.35
+local DRAG_PIXELS = ns.DRAG_PIXELS or 4
+local PIN_SIZE = 26
+local CHECK_SIZE = 14
+local MARGIN = 10
+local RIGHT_GAP = 48 -- the header's buttons clear of our map's zoom buttons, down its right edge
+local HEADER_H = 46
+local LIST_W, ROW_H = 210, 17
+local RUN_KEEP = 4 * 3600 -- a run's defeated bosses are kept this long after the last change
+-- Over everything on the map's view: our map, its coordinates line (Coords.lua: +500), and other
+-- addons' buttons in its corner (Mastercraft's "Nodes", +2000: it covered our title, 22/11; it
+-- shows nothing inside an instance anyway).
+local LEVEL = 2500
+
+local DRAWN_PATH = ns.MEDIA .. "Dungeons\\"
+local REAL_PATH = ns.MEDIA .. "DungeonsReal\\"
+local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
+local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local ENTRANCE_ICON = ns.PIN_MEDIA .. "dungeon"
+local CHECK_TAG = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
+
+local min, max, abs = math.min, math.max, math.abs
+local issecret = ns.issecret or function() return false end
+local PORTUGUESE = GetLocale() == "ptBR"
+
+local map, scroll
+local view, stage, canvas, pinLayer, artTexture, entrancePin
+local tiles, pins, rows = {}, {}, {}
+local title, where, floorLabel, prevButton, nextButton, worldButton, modeButton, backButton, credit
+local missing -- the card shown where there is no map to show
+local list, listHeader
+local entry, real, entryKey, chosen -- the dungeon's drawn map and its 3D one
+local floorIndex, realIndex = 1, 1 -- the floor shown of each
+local zoom, wantX, wantY = 1, 0.5, 0.5
+local drag
+local dismissed -- "Mapa do mundo": put away until the map opens again
+
+local function BossName(boss)
+	return PORTUGUESE and boss.pt or boss.n
+end
+
+
+--[[ The dungeon you are in ]]--
+
+-- Its key in DungeonMaps (its map ID, or a name for one with no known ID), its data, its name.
+local function Current()
+	if not (IsInInstance and IsInInstance()) then return end
+	local name, kind, _, _, _, _, _, id = GetInstanceInfo()
+	if issecret(kind) or issecret(id) or (kind ~= "party" and kind ~= "raid") then return end
+	if issecret(name) then name = nil end
+	local data = ns.DungeonMaps[id]
+	if data then return id, data, name end
+	for key, d in pairs(ns.DungeonMaps) do
+		for _, known in ipairs(d.names or {}) do
+			if known == name then return key, d, name end
+		end
+	end
+	return id, nil, name
+end
+
+local function HasDrawn()
+	return entry and #entry.floors > 0 or false
+end
+
+local function HasReal()
+	return real and #real > 0 or false
+end
+
+-- The 3D view shown: chosen (a card says so when the dungeon has none), or the only one there is.
+local function IsReal()
+	if not HasDrawn() then return HasReal() end
+	return ns.db.dungeonMapReal and true or false
+end
+
+
+--[[ Defeated bosses: this run's, per character ]]--
+
+local function RunKey(key)
+	return tostring(key)
+end
+
+local function StartRun(key)
+	local run, now = ns.char.dungeonRun, time()
+	if not run or run.key ~= RunKey(key) or now - (run.at or 0) > RUN_KEEP then
+		ns.char.dungeonRun = {key = RunKey(key), at = now, dead = {}}
+	end
+end
+
+local function IsDead(boss)
+	local run = ns.char.dungeonRun
+	return run and run.key == RunKey(entryKey) and run.dead[boss.n] or false
+end
+
+local function SetDead(key, boss, dead)
+	StartRun(key)
+	local run = ns.char.dungeonRun
+	run.dead[boss.n] = dead or nil
+	run.at = time()
+end
+
+
+--[[ Geometry: the art in the stage, as our map's (OwnMap.lua) ]]--
+
+local function Fit()
+	local vw, vh = stage:GetSize()
+	if not (vw and vw > 0 and vh and vh > 0) then return end
+	return min(vw / ART_W, vh / ART_H)
+end
+
+local function Place()
+	local fit = Fit()
+	if not fit then return end
+	local scale = fit * zoom
+	local vw, vh = stage:GetSize()
+	local halfX = min(0.5, vw / (ART_W * scale) / 2)
+	local halfY = min(0.5, vh / (ART_H * scale) / 2)
+	wantX = max(halfX, min(1 - halfX, wantX))
+	wantY = max(halfY, min(1 - halfY, wantY))
+	canvas:SetScale(scale)
+	canvas:ClearAllPoints()
+	-- (offsets in the canvas' own units)
+	canvas:SetPoint("TOPLEFT", stage, "TOPLEFT", vw / 2 / scale - wantX * ART_W, -(vh / 2 / scale - wantY * ART_H))
+	-- the pins keep their size on screen: placed on the stage
+	local left, top = vw / 2 - wantX * ART_W * scale, vh / 2 - wantY * ART_H * scale
+	for _, pin in ipairs(pins) do
+		if pin:IsShown() then
+			pin:ClearAllPoints()
+			pin:SetPoint("CENTER", stage, "TOPLEFT", left + pin.x * ART_W * scale, -(top + pin.y * ART_H * scale))
+		end
+	end
+	if entrancePin:IsShown() then
+		entrancePin:ClearAllPoints()
+		entrancePin:SetPoint("CENTER", stage, "TOPLEFT", left + entrancePin.x * ART_W * scale,
+			-(top + entrancePin.y * ART_H * scale))
+	end
+end
+
+-- The cursor on the art (0-1).
+local function CursorOnArt()
+	local x, y = GetCursorPosition()
+	local scale = canvas:GetEffectiveScale()
+	local left, top = canvas:GetLeft(), canvas:GetTop()
+	if not (left and top) then return end
+	return (x / scale - left) / ART_W, (top - y / scale) / ART_H
+end
+
+local function Zoom(direction)
+	local new = max(1, min(MAX_ZOOM, zoom * (direction > 0 and STEP or 1 / STEP)))
+	if new == zoom then return end
+	local cx, cy = CursorOnArt()
+	if cx then
+		-- the point under the cursor stays under it
+		wantX = cx - (cx - wantX) * zoom / new
+		wantY = cy - (cy - wantY) * zoom / new
+	end
+	zoom = new
+	Place()
+end
+
+-- Shows a point of the art in the middle, at least at a zoom.
+local function Focus(x, y, atLeast)
+	zoom = max(zoom, atLeast or 1)
+	wantX, wantY = x, y
+	Place()
+end
+
+
+--[[ Pins and the list of bosses ]]--
+
+local UpdateList
+
+local function PinEnter(self)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	if self.boss then
+		GameTooltip:SetText(self.number .. ". " .. BossName(self.boss), T.RGBA("title"))
+		local dead = IsDead(self.boss)
+		GameTooltip:AddLine(dead and L.DUNGEON_DEAD or L.DUNGEON_ALIVE, T.RGBA(dead and "success" or "textMuted"))
+		GameTooltip:AddLine(L.DUNGEON_PIN_HINT, T.RGBA("textMuted"))
+	else
+		GameTooltip:SetText(L.DUNGEON_ENTRANCE, T.RGBA("title"))
+	end
+	GameTooltip:Show()
+end
+
+local function PaintPin(pin)
+	local dead = IsDead(pin.boss)
+	pin.icon:SetDesaturated(dead)
+	pin.icon:SetAlpha(dead and 0.55 or 1)
+	pin.check:SetShown(dead)
+end
+
+local function PinClick(self, button)
+	if button ~= "RightButton" or not self.boss then return end
+	SetDead(entryKey, self.boss, not IsDead(self.boss))
+	PaintPin(self)
+	UpdateList()
+	if GameTooltip:IsOwned(self) then PinEnter(self) end
+end
+
+local function Pin(index)
+	local pin = pins[index]
+	if pin then return pin end
+	pin = CreateFrame("Button", nil, pinLayer)
+	pin:SetSize(PIN_SIZE, PIN_SIZE)
+	pin:RegisterForClicks("RightButtonUp")
+	local back = pin:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetTexture(ROUND)
+	back:SetVertexColor(0, 0, 0, 0.75)
+	pin.icon = pin:CreateTexture(nil, "ARTWORK")
+	pin.icon:SetPoint("CENTER")
+	pin.icon:SetSize(PIN_SIZE - 8, PIN_SIZE - 8)
+	pin.icon:SetTexture(SKULL)
+	pin.label = T.Text(pin, "Number", "OVERLAY")
+	pin.label:SetPoint("CENTER", pin, "BOTTOMLEFT", 3, 3)
+	pin.label:SetShadowOffset(1, -1)
+	pin.check = pin:CreateTexture(nil, "OVERLAY", nil, 2)
+	pin.check:SetSize(CHECK_SIZE, CHECK_SIZE)
+	pin.check:SetPoint("CENTER", pin, "BOTTOMRIGHT", -3, 3)
+	pin.check:SetTexture(CHECK)
+	pin:SetScript("OnEnter", PinEnter)
+	pin:SetScript("OnLeave", GameTooltip_Hide)
+	pin:SetScript("OnClick", PinClick)
+	pins[index] = pin
+	return pin
+end
+
+-- The bosses of the drawn floor shown (none on the 3D map: their places are the drawing's).
+local function UpdatePins()
+	local shown = 0
+	local drawn = HasDrawn() and not IsReal()
+	for number, boss in ipairs(drawn and entry.bosses or {}) do
+		if boss.f == floorIndex then
+			shown = shown + 1
+			local pin = Pin(shown)
+			pin.boss, pin.number, pin.x, pin.y = boss, number, boss.x, boss.y
+			pin.label:SetText(number)
+			PaintPin(pin)
+			pin:Show()
+		end
+	end
+	for index = shown + 1, #pins do
+		pins[index]:Hide()
+	end
+	local door = drawn and entry.entrance
+	entrancePin:SetShown(door and door.f == floorIndex or false)
+	if door then entrancePin.x, entrancePin.y = door.x, door.y end
+end
+
+local ShowFloor
+
+local function RowClick(self)
+	local boss = self.boss
+	if not (boss and HasDrawn()) then return end
+	if IsReal() then -- (the boss's place is on the drawn map)
+		ns.db.dungeonMapReal = false
+		ShowFloor(boss.f, true)
+		modeButton:SetText(L.DUNGEON_REAL)
+	elseif boss.f ~= floorIndex then
+		ShowFloor(boss.f, true)
+	end
+	Focus(boss.x, boss.y, 2)
+end
+
+local function Row(index)
+	local row = rows[index]
+	if row then return row end
+	row = CreateFrame("Button", nil, list)
+	row:SetHeight(ROW_H)
+	row:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -26 - (index - 1) * ROW_H)
+	row:SetPoint("RIGHT", list, "RIGHT", -8, 0)
+	row.text = T.Text(row, "SmallText")
+	row.text:SetPoint("LEFT")
+	row.text:SetPoint("RIGHT")
+	row.text:SetJustifyH("LEFT")
+	local hover = row:CreateTexture(nil, "HIGHLIGHT")
+	hover:SetAllPoints()
+	hover:SetColorTexture(1, 1, 1, 0.08)
+	row:SetScript("OnClick", RowClick)
+	rows[index] = row
+	return row
+end
+
+UpdateList = function()
+	local bosses = entry and entry.bosses or {}
+	local open = ns.db.dungeonList ~= false
+	list:SetShown(#bosses > 0)
+	listHeader:SetText((open and "- " or "+ ") .. L.DUNGEON_BOSSES .. " (" .. #bosses .. ")")
+	local floors = HasDrawn() and #entry.floors or 0
+	for index, boss in ipairs(bosses) do
+		local row = Row(index)
+		row.boss = boss
+		local dead = IsDead(boss)
+		local text = index .. ". " .. BossName(boss)
+		if floors > 1 then text = text .. "  (" .. boss.f .. ")" end
+		row.text:SetText((dead and CHECK_TAG or "") .. text)
+		local here = not IsReal() and boss.f == floorIndex
+		row.text:SetTextColor(T.RGBA(dead and "textDisabled" or (here and "text" or "textMuted")))
+		row:SetShown(open)
+	end
+	for index = #bosses + 1, #rows do
+		rows[index]:Hide()
+	end
+	list:SetHeight(open and 30 + #bosses * ROW_H or 26)
+end
+
+
+--[[ Floors ]]--
+
+local function Learned()
+	local key = RunKey(entryKey)
+	ns.db.dungeonFloors[key] = ns.db.dungeonFloors[key] or {}
+	return ns.db.dungeonFloors[key]
+end
+
+local function SubZone()
+	local sub = GetSubZoneText()
+	if not sub or issecret(sub) or sub == "" then return end
+	return sub
+end
+
+-- The drawn floor of the sub-zone you are in, once known (or named as it, on an English client).
+local function FloorHere()
+	local sub = HasDrawn() and SubZone()
+	if not sub then return end
+	local floor = Learned()[sub]
+	if floor and entry.floors[floor] then return floor end
+	for index, f in ipairs(entry.floors) do
+		if f.name == sub then return index end
+	end
+end
+
+-- No map in the view: a card that says why, with the way to the drawn map when there is one.
+local function ShowMissing(text)
+	for i = 1, 12 do
+		tiles[i]:Hide()
+	end
+	artTexture:Hide()
+	floorLabel:SetText("")
+	prevButton:Hide()
+	nextButton:Hide()
+	credit:Hide()
+	missing.text:SetText(text)
+	missing.button:SetShown(IsReal() and HasDrawn())
+	missing:SetHeight(missing.text:GetStringHeight() + (missing.button:IsShown() and 104 or 70))
+	missing:Show()
+	UpdatePins()
+	UpdateList()
+end
+
+-- Shows a floor of the view shown (the drawn or the 3D map); manual: chosen by the user.
+ShowFloor = function(index, manual)
+	local realView = IsReal()
+	local floors = realView and real or entry.floors
+	index = max(1, min(#floors, index or 1))
+	local changed
+	if realView then
+		changed, realIndex = index ~= realIndex, index
+	else
+		if manual then chosen = true end
+		changed, floorIndex = index ~= floorIndex, index
+	end
+	local f = floors[index]
+	-- (a picture the game cannot open answers false, and would be drawn green: the card instead.
+	-- Pictures added since the game started are not seen before it starts again.)
+	local failed = false
+	missing:Hide()
+	if f.tiles then
+		artTexture:Hide()
+		for i = 1, 12 do
+			local file = f.tiles[i]
+			-- (the 3D map's pictures are ours, by name; the game's art, by file ID)
+			if type(file) == "string" then file = REAL_PATH .. file end
+			if tiles[i]:SetTexture(file, nil, nil, "TRILINEAR") == false then failed = true end
+			tiles[i]:Show()
+		end
+	else
+		for i = 1, 12 do
+			tiles[i]:Hide()
+		end
+		if artTexture:SetTexture(DRAWN_PATH .. f.art, nil, nil, "TRILINEAR") == false then failed = true end
+		artTexture:SetTexCoord(0, f.right or 1, 0, f.bottom or 1)
+		artTexture:Show()
+	end
+	if failed then
+		ShowMissing(L.DUNGEON_MAP_FAILED)
+		return
+	end
+	local name = f.name or (realView and #floors > 1 and L.DUNGEON_PART_N or L.DUNGEON_FLOOR_N):format(index)
+	floorLabel:SetText(#floors > 1 and (name .. "  " .. T.Paint("textMuted", index .. "/" .. #floors)) or name)
+	prevButton:SetShown(#floors > 1)
+	nextButton:SetShown(#floors > 1)
+	prevButton:SetEnabled(index > 1)
+	nextButton:SetEnabled(index < #floors)
+	UI.Refresh(prevButton)
+	UI.Refresh(nextButton)
+	credit:SetShown(not realView and entry.credit ~= nil)
+	if changed then zoom, wantX, wantY = 1, 0.5, 0.5 end
+	UpdatePins()
+	UpdateList()
+	Place()
+end
+
+-- The view shown again from scratch (another dungeon, or the drawn and 3D maps switched).
+local function ShowView()
+	modeButton:SetShown(HasDrawn())
+	modeButton:SetText(IsReal() and L.DUNGEON_DRAWN or L.DUNGEON_REAL)
+	if not (HasDrawn() or HasReal()) then
+		ShowMissing(L.DUNGEON_NO_ART)
+		return
+	end
+	if IsReal() and not HasReal() then
+		ShowMissing(L.DUNGEON_REAL_NONE)
+		return
+	end
+	zoom, wantX, wantY = 1, 0.5, 0.5
+	if IsReal() then
+		ShowFloor(realIndex)
+	else
+		ShowFloor(FloorHere() or floorIndex)
+	end
+end
+
+local function UpdateWhere()
+	local sub = SubZone()
+	where:SetText(sub and L.DUNGEON_IN:format(sub) or "")
+end
+
+
+--[[ Frames ]]--
+
+local function OnMouseDown(_, button)
+	if button ~= "LeftButton" then return end
+	local x, y = GetCursorPosition()
+	drag = {x = x, y = y, wx = wantX, wy = wantY}
+end
+
+local function OnMouseUp(_, button)
+	if button == "LeftButton" then
+		drag = nil
+	elseif button == "RightButton" then
+		DungeonMap:Dismiss()
+	end
+end
+
+local function OnUpdate()
+	if not drag then return end
+	if not IsMouseButtonDown("LeftButton") then
+		drag = nil
+		return
+	end
+	local x, y = GetCursorPosition()
+	local dx, dy = x - drag.x, y - drag.y
+	if not drag.moved and abs(dx) + abs(dy) < DRAG_PIXELS then return end
+	drag.moved = true
+	local scale = canvas:GetEffectiveScale()
+	wantX = drag.wx - dx / scale / ART_W
+	wantY = drag.wy + dy / scale / ART_H
+	Place()
+	-- (the clamped middle: a drag past the edge does not pile up)
+	drag.wx, drag.wy = wantX + dx / scale / ART_W, wantY - dy / scale / ART_H
+end
+
+local function Create()
+	if view then return end
+	view = CreateFrame("Frame", nil, scroll)
+	view:SetAllPoints(scroll)
+	view:SetFrameLevel(scroll:GetFrameLevel() + LEVEL)
+	view:EnableMouse(true)
+	view:SetClipsChildren(true)
+	local background = view:CreateTexture(nil, "BACKGROUND", nil, -8)
+	background:SetAllPoints()
+	background:SetColorTexture(0.03, 0.03, 0.03, 1)
+
+	-- the map: the stage cuts it, the canvas is the picture at its scale
+	stage = CreateFrame("Frame", nil, view)
+	stage:SetAllPoints()
+	stage:SetClipsChildren(true)
+	stage:EnableMouse(true)
+	stage:EnableMouseWheel(true)
+	stage:SetScript("OnMouseDown", OnMouseDown)
+	stage:SetScript("OnMouseUp", OnMouseUp)
+	stage:SetScript("OnMouseWheel", function(_, delta) Zoom(delta) end)
+	stage:SetScript("OnUpdate", OnUpdate)
+	canvas = CreateFrame("Frame", nil, stage)
+	canvas:SetSize(ART_W, ART_H)
+	canvas:SetClipsChildren(true)
+	for i = 1, 12 do
+		local tile = canvas:CreateTexture(nil, "BACKGROUND")
+		tile:SetSize(TILE, TILE)
+		tile:SetPoint("TOPLEFT", canvas, "TOPLEFT", ((i - 1) % 4) * TILE, -math.floor((i - 1) / 4) * TILE)
+		tiles[i] = tile
+	end
+	artTexture = canvas:CreateTexture(nil, "BACKGROUND")
+	artTexture:SetAllPoints()
+	pinLayer = CreateFrame("Frame", nil, stage)
+	pinLayer:SetAllPoints()
+	pinLayer:SetFrameLevel(stage:GetFrameLevel() + 10)
+	entrancePin = CreateFrame("Button", nil, pinLayer)
+	entrancePin:SetSize(PIN_SIZE, PIN_SIZE)
+	local door = entrancePin:CreateTexture(nil, "ARTWORK")
+	door:SetAllPoints()
+	door:SetTexture(ENTRANCE_ICON)
+	entrancePin:SetScript("OnEnter", PinEnter)
+	entrancePin:SetScript("OnLeave", GameTooltip_Hide)
+	entrancePin:Hide()
+
+	-- the top: the dungeon and where in it, the floors, the buttons
+	local top = CreateFrame("Frame", nil, view)
+	top:SetPoint("TOPLEFT")
+	top:SetPoint("TOPRIGHT")
+	top:SetHeight(HEADER_H)
+	top:SetFrameLevel(view:GetFrameLevel() + 30)
+	local shade = top:CreateTexture(nil, "BACKGROUND")
+	shade:SetAllPoints()
+	shade:SetColorTexture(0, 0, 0, 0.55)
+	title = T.Text(top, "Title")
+	title:SetPoint("TOPLEFT", MARGIN, -7)
+	where = T.Text(top, "Small")
+	where:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+	floorLabel = T.Text(top, "Heading")
+	floorLabel:SetPoint("CENTER", top, "CENTER", 0, 0)
+	prevButton = UI.Button(top, {text = "<", width = 28, height = 22, onClick = function()
+		ShowFloor((IsReal() and realIndex or floorIndex) - 1, true)
+	end})
+	prevButton:SetPoint("RIGHT", floorLabel, "LEFT", -10, 0)
+	nextButton = UI.Button(top, {text = ">", width = 28, height = 22, onClick = function()
+		ShowFloor((IsReal() and realIndex or floorIndex) + 1, true)
+	end})
+	nextButton:SetPoint("LEFT", floorLabel, "RIGHT", 10, 0)
+	worldButton = UI.Button(top, {text = L.DUNGEON_WORLD_MAP, height = 24, onClick = function() DungeonMap:Dismiss() end})
+	worldButton:SetPoint("RIGHT", top, "RIGHT", -RIGHT_GAP, 0)
+	modeButton = UI.Button(top, {text = L.DUNGEON_REAL, height = 24, onClick = function()
+		ns.db.dungeonMapReal = not IsReal()
+		ShowView()
+	end})
+	modeButton:SetPoint("RIGHT", worldButton, "LEFT", -6, 0)
+
+	-- the bosses' list, top left
+	list = CreateFrame("Frame", nil, view)
+	list:SetWidth(LIST_W)
+	list:SetPoint("TOPLEFT", view, "TOPLEFT", MARGIN, -HEADER_H - MARGIN)
+	list:SetFrameLevel(view:GetFrameLevel() + 20)
+	T.Skin.Box(list, "card")
+	list.fuiFill:SetVertexColor(T.RGBA("window", 0.85))
+	local headerButton = CreateFrame("Button", nil, list)
+	headerButton:SetPoint("TOPLEFT", 8, -4)
+	headerButton:SetPoint("TOPRIGHT", -8, -4)
+	headerButton:SetHeight(20)
+	listHeader = T.Text(headerButton, "Heading")
+	listHeader:SetPoint("LEFT")
+	headerButton:SetScript("OnClick", function()
+		ns.db.dungeonList = ns.db.dungeonList == false
+		UpdateList()
+	end)
+
+	-- no map to show: a card in the middle
+	missing = CreateFrame("Frame", nil, view)
+	missing:SetSize(440, 150)
+	missing:SetPoint("CENTER", view, "CENTER", 0, -HEADER_H / 2)
+	missing:SetFrameLevel(view:GetFrameLevel() + 25)
+	T.Skin.Box(missing, "card")
+	local icon = missing:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(36, 36)
+	icon:SetPoint("TOP", 0, -14)
+	icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	missing.text = T.Text(missing, "Body")
+	missing.text:SetPoint("TOP", icon, "BOTTOM", 0, -10)
+	missing.text:SetWidth(400)
+	missing.text:SetWordWrap(true)
+	missing.button = UI.Button(missing, {text = L.DUNGEON_DRAWN, height = 24, onClick = function()
+		ns.db.dungeonMapReal = false
+		ShowView()
+	end})
+	missing.button:SetPoint("BOTTOM", 0, 14)
+	missing:Hide()
+	credit = T.Text(view, "Small")
+	credit:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", MARGIN, MARGIN)
+	credit:SetText(L.DUNGEON_CREDIT)
+
+	view:SetScript("OnSizeChanged", Place)
+	view:SetScript("OnHide", function()
+		drag = nil
+		-- the drawn floor left open, when chosen, is the sub-zone's (FloorHere)
+		local sub = HasDrawn() and chosen and SubZone()
+		if sub then Learned()[sub] = floorIndex end
+		chosen = nil
+	end)
+	view:Hide()
+
+	-- put away: the way back, at the map's top right
+	backButton = UI.Button(scroll, {text = L.DUNGEON_BACK, height = 24, onClick = function()
+		dismissed = false
+		DungeonMap:Refresh()
+	end})
+	backButton:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", -RIGHT_GAP, -MARGIN)
+	backButton:SetFrameLevel(scroll:GetFrameLevel() + LEVEL)
+	backButton:Hide()
+end
+
+
+--[[ Shown ]]--
+
+local function Open(key, data, name)
+	Create()
+	local another = key ~= entryKey
+	if another then -- another dungeon: whole, on the floor you are on
+		entryKey, entry, real = key, data, ns.DungeonReal and ns.DungeonReal[key]
+		floorIndex, realIndex, chosen = 1, 1, nil
+	end
+	StartRun(key)
+	title:SetText(name or "")
+	UpdateWhere()
+	backButton:Hide()
+	local shown = view:IsShown()
+	view:Show()
+	if another or not shown then
+		ShowView()
+	end
+end
+
+function DungeonMap:IsShown()
+	return view and view:IsShown() or false
+end
+
+-- The map opened, or the place changed with it open.
+function DungeonMap:Refresh()
+	if not (map and map:IsShown()) then return end
+	local key, data, name
+	-- (OpenMap, when loaded, has the map and its own dungeon maps)
+	if ns.db.dungeonMap and not ns.MapZoom:IsBlocked() then key, data, name = Current() end
+	if not key then
+		if view then
+			view:Hide()
+			backButton:Hide()
+		end
+		return
+	end
+	if dismissed then
+		Create()
+		view:Hide()
+		backButton:Show()
+		return
+	end
+	Open(key, data, name)
+end
+
+function DungeonMap:Dismiss()
+	dismissed = true
+	self:Refresh()
+end
+
+function DungeonMap:Apply()
+	self:Refresh()
+end
+
+
+--[[ Events ]]--
+
+local function Setup()
+	map = WorldMapFrame
+	scroll = map and map.ScrollContainer
+	if not scroll then return end
+	map:HookScript("OnShow", function() F.Call(DungeonMap.Refresh, DungeonMap) end)
+	map:HookScript("OnHide", function() dismissed = false end)
+end
+
+local function PlaceChanged()
+	if not DungeonMap:IsShown() then return end
+	UpdateWhere()
+	-- another sub-zone with a known floor: there (on the drawn map)
+	if not IsReal() and not drag then
+		local floor = FloorHere()
+		if floor and floor ~= floorIndex then ShowFloor(floor) end
+	end
+end
+
+ns:On("Login", function()
+	if WorldMapFrame then
+		Setup()
+	elseif EventUtil and EventUtil.ContinueOnAddOnLoaded then
+		EventUtil.ContinueOnAddOnLoaded("Blizzard_WorldMap", Setup)
+	end
+end)
+
+ns:RegisterEvent("ZONE_CHANGED", PlaceChanged)
+ns:RegisterEvent("ZONE_CHANGED_INDOORS", PlaceChanged)
+for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
+	ns:RegisterEvent(event, function() F.Call(DungeonMap.Refresh, DungeonMap) end)
+end
+
+-- A boss defeated: by its encounter ID (the same in every language), else its name.
+ns:RegisterEvent("ENCOUNTER_END", function(_, encounterID, encounterName, _, _, success)
+	if issecret(encounterID) or issecret(success) or (success ~= 1 and success ~= true) then return end
+	if issecret(encounterName) then encounterName = nil end
+	local key, data = Current()
+	if not data then return end
+	for _, boss in ipairs(data.bosses) do
+		local match = encounterName and (boss.n == encounterName or boss.pt == encounterName)
+		for _, id in ipairs(boss.e or {}) do
+			if id == encounterID then match = true end
+		end
+		if match then
+			SetDead(key, boss, true)
+			if DungeonMap:IsShown() and key == entryKey then
+				UpdatePins()
+				UpdateList()
+				Place()
+			end
+			return
+		end
+	end
+end)

@@ -791,6 +791,22 @@ Pedido de 21/11/2026, a partir do OpenMap (`Map/Close.lua`). Reiniciar o jogo: h
 | R12-03 | Opções | Opções > Mapa-múndi > Zoom e tamanho: "Detalhe do minimapa ao aproximar" desliga na hora; "Intensidade do detalhe" muda a mistura enquanto arrasta | ⬜ |
 | R12-04 | Botão "Mapa 3D" (22/11) | Na coluna de botões à direita do mapa, abaixo do de centralizar, o botão do olho de águia: clicar acende (borda colorida) e o mapa passa a mostrar as imagens do minimapa por inteiro em qualquer zoom, inclusive a zona inteira (Sertões também) e as capitais; clicar de novo volta ao normal (só ao aproximar). A escolha fica guardada. Mesma opção em Opções > Mapa-múndi > Zoom e tamanho, "Sempre o mapa 3D". Altaforja e Cidade Baixa: nunca. Com "Detalhe do minimapa ao aproximar" desligado, o botão some | ⬜ |
 
+## Mapa da masmorra (22/11/2026)
+
+Pedido de 22/11/2026; análise em `docs/ANALISE-MAPA-MASMORRA.md`. Dentro da masmorra o jogo não dá posição (`UnitPosition`: nil, testado em Uldaman): o mapa mostra a masmorra e os chefes, e o minimapa do jogo, no lugar dele, mostra onde você está. Reiniciar o jogo: há arquivos novos (`Map/DungeonMap.lua`, `Map/Data/DungeonMaps.lua`, `Map/Data/DungeonReal.lua`, `Map/Media/Dungeons`, `Map/Media/DungeonsReal`). Não aparece com o OpenMap carregado.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R13-01 | Mapa da masmorra ao abrir o mapa | Dentro de uma masmorra clássica (ex.: Uldaman), abrir o mapa: no lugar do mapa aparecem o nome da masmorra, "Em: <subzona>", o mapa desenhado do andar, os chefes numerados e a lista "Chefes" à esquerda. Fora de masmorra: o mapa normal | ⬜ |
+| R13-02 | Minimapa no lugar dele | Com o mapa da masmorra aberto, o minimapa continua no canto da tela, no tamanho e na moldura de sempre (até 22/11 ele ia para dentro do mapa; o usuário pediu que ficasse no lugar). Onde você está, só ele mostra | ⬜ |
+| R13-03 | Mapa 3D | Botão "Mapa 3D": a masmorra vista de cima como o minimapa do jogo a desenha (as salas montadas), com zoom e arrastar; "Mapa desenhado" volta. A escolha fica guardada. Masmorras de várias alas (Monastério Escarlate: 4) mostram "Parte 1/4" com `<` `>`. Sem chefes no 3D; clicar num chefe da lista volta ao desenhado nele. Sem 3D (arquivos do jogo criptografados: Cidade Afogada, Bastião Faucenegra, Terraço do Moldador, Krol'dok, Prisão de Alcaz): um quadro "Esta masmorra não tem mapa 3D" com o botão "Mapa desenhado", em vez do verde. Nunca verde: imagem que não carrega vira o mesmo quadro ("reinicie o jogo"). As imagens do 3D agora são TGA com RLE, como as da DungeonJournal (o BLP saía verde, 22/11) | ⬜ |
+| R13-04 | Andares | Masmorra com andares (Uldaman, Minas Mortas): "<" e ">" trocam o andar; clicar num chefe da lista abre o andar dele e aproxima nele. Deixar aberto o andar em que você está e fechar o mapa: na próxima vez, naquela subzona, o mapa já abre nesse andar | ⬜ |
+| R13-05 | Chefes | Passar o mouse num chefe: nome (em português quando conhecido) e se já foi derrotado. Matar um chefe: fica marcado (ícone cinza e um visto, na lista também). Clique direito no chefe marca ou desmarca à mão | ⬜ |
+| R13-06 | Zoom e arrastar | Roda aproxima onde está o cursor (até 4x), arrastar move; clique direito no mapa vai para o mapa do mundo | ⬜ |
+| R13-07 | Mapa do mundo | Botão "Mapa do mundo": volta o mapa normal e aparece o botão "Mapa da masmorra" no canto para voltar. Fechar e abrir o mapa: volta o da masmorra | ⬜ |
+| R13-08 | Masmorras do Forever | Salão dos Thanes, Ruínas de Lordaeron, Prisão de Alcaz, Cidade Afogada, Bastião Faucenegra etc.: o mapa desenhado (copiado da DungeonJournal para `Map/Media/Dungeons`, 22/11) e "Arte do mapa: DungeonJournal" no canto, também com a DungeonJournal desligada. Também: os botões do topo à direita não ficam mais embaixo dos botões de zoom do nosso mapa | ⬜ |
+| R13-09 | Opção | Opções > Mapa-múndi > Masmorras: "Mapa da masmorra ao abrir o mapa dentro dela" desligada: o mapa normal dentro da masmorra | ⬜ |
+
 ## Ajustes da sexta e sétima rodadas de testes (o que testar além das linhas acima)
 
 Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Nameplates.lua`, `ObjectiveTracker.lua`, `Auras.lua`).

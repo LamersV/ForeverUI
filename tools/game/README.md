@@ -9,6 +9,7 @@ Uso pessoal (como os dados do MapUtils).
 - `minimap_tiles.py`: lê nos arquivos WDT dos dois continentes (bloco MAID) a imagem de minimapa de cada
   quadrado e grava `Data\MinimapTiles.lua`, usado pelo minimapa próprio. Rodar de novo depois de uma
   atualização do jogo: `python -I minimap_tiles.py`.
+- `dungeon_real.py`: monta o "mapa 3D" de cada masmorra (as imagens do minimapa das salas, `WMOMinimapTexture`, e do terreno) em `Map\Media\DungeonsReal` e `Map\Data\DungeonReal.lua`. Tabelas `Map` e `WMOMinimapTexture` do wago.tools (públicas), guardadas em `temp\jogo\db2`. Precisa do Pillow: `python -m pip install --user pillow`; rodar com `python -P dungeon_real.py` (`--preview <pasta>` grava PNGs para conferir).
 - `db2.py`: leitor mínimo de tabelas DB2 (WDC5), usado para as tabelas de atlas.
 - `extract_ui_art.py <pasta>`: extrai a arte da janela de talentos (fundos e ícones de especialização) e
   do Procurando grupo (papéis, bandeira, faixas das categorias) para `talents/` e `groupfinder/`, com

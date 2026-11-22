@@ -131,6 +131,9 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	local resize = P:Check{"mapResize", L.OPT_MAP_RESIZE, tip = L.OPT_MAP_RESIZE_TIP, hidden = Blocked,
 		apply = function() ns.MapZoom:Apply() end}
 	P:Button{L.RESET_MAP_SIZE, parent = resize, hidden = Blocked, onClick = function() ns.MapZoom:ResetSize() end}
+
+	P:Section(L.SEC_DUNGEON_MAP)
+	P:Check{"dungeonMap", L.OPT_DUNGEON_MAP, tip = L.OPT_DUNGEON_MAP_TIP, apply = function() ns.DungeonMap:Apply() end}
 end)
 
 
