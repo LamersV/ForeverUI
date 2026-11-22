@@ -15,25 +15,28 @@
 	Groups, in order, each starting its own line (forceNewLine: a group that has auras starts a
 	new line when anything was placed before it, so the two sizes never share a line):
 		your debuffs, the others' debuffs, your buffs, the others' buffs
-	"Yours" is the PLAYER filter (cast by you, your pet or your vehicle); the others are
-	"!PLAYER" (the negation is accepted by this client's AuraUtil.IsValidFilterString). Every
-	aura change has the container read the whole list again (UF.WatchAuras: its one-by-one
-	sorting is suspected of putting each aura in both).
+	Every group takes the plain filter ("HELPFUL" / "HARMFUL"). Not the PLAYER filter string: the
+	whole-list way ignores it, and "!PLAYER" too (seen 21/11 with /foui ufauras on a party member:
+	both lists held their Ghost Wolf and an NPC's Warchief's Blessing), so each aura showed twice,
+	once at each size. Nor isFromPlayerOrPlayerPet: it is any player's aura (the game's target
+	frame reads it as "the caster is a player"), not only yours. So we read each aura's sourceUnit
+	(UF.SortAuras, at every aura change and new unit): the spells you, your pet or your vehicle
+	cast go to the candidate filters, includeSpellIDs on your groups and excludeSpellIDs on the
+	others', which never both pass an aura. While the auras are secret (dungeons, raids) the caster
+	can't be read: all of them go to the others' groups (one size, still once each). Another
+	player's aura of a spell you also cast on the unit counts as yours.
 	Options (UF.Opt: the focus may have its own): the sizes of yours and of the others' (21 and
 	17 at first, as the game's target frame), icons per line, the most in each group (debuffs,
 	buffs) and the others' groups on or off. They change the container made at login through its
 	own setters (SetAuraGroupLayout / MaxFrameCount / Enabled); the buttons made so far are
-	resized, those made later take the size of the moment. Like the game's target frame (TargetFrameAuraContainer
-	ShouldShowAuraAsDebuff), on a hostile creature the other players' debuffs are left out: the
-	others' debuffs group then takes the isFromPlayerOrPlayerPet = false candidate filter, set
-	again when the unit changes or turns hostile or friendly (UF.UpdateAuraSide).
+	resized, those made later take the size of the moment.
 
 	Place: above the plate (default) or below it (option), starting at the bars' outer end and
 	running towards the ring, at most the bars' width per line (or the option's icons). The cast
 	bar takes the other side, unless placed on theirs (CastBar.lua): then they go past it. Nothing is anchored to the container: once it has groups the game
 	forbids untrusted layout scripts on frames anchored to it. Turning them on or off waits for
 	the end of a fight (FlareUI only lays them out out of combat); rebuilding them for a new
-	unit and the hostile rule run any time (not protected). No field is written on the
+	unit and the candidate filters run any time (not protected). No field is written on the
 	containers or their buttons: our references live in local tables.
 --]]
 
@@ -43,8 +46,7 @@ local UF = F.UnitFrames
 local SPACING = 3
 local GAP = 4 -- from the plate (or from the cast bar, when it takes the same side)
 local TEMPLATE = "CustomAuraContainerTemplate"
-local NO_FILTER = {}
-local NOT_PLAYERS = {isFromPlayerOrPlayerPet = false}
+local NONE = 0 -- (no spell has it: an "include" set is never empty, which might read as no filter)
 
 -- A debuff's rim in the debuff type's colour, set by the game (also for a secret aura): our rim
 -- art with the PreserveAsset style (the game only colours it), or, on a client without that
@@ -130,13 +132,59 @@ local function InitButton(button, size, isDebuff, list)
 	end
 end
 
--- key, filter, debuff, size option, most option, option that shows it (nil: always)
+-- key, filter, debuff, size option, most option, option that shows it (nil: always);
+-- mine: yours (includeSpellIDs) or the others' (excludeSpellIDs)
 local GROUPS = {
-	{"debuffsMine", "HARMFUL|PLAYER", true, "auraSizeMine", "auraMaxDebuffs"},
-	{"debuffs", "HARMFUL|!PLAYER", true, "auraSizeOther", "auraMaxDebuffs", "auraOthersDebuffs"},
-	{"buffsMine", "HELPFUL|PLAYER", false, "auraSizeMine", "auraMaxBuffs"},
-	{"buffs", "HELPFUL|!PLAYER", false, "auraSizeOther", "auraMaxBuffs", "auraOthersBuffs"},
+	{"debuffsMine", "HARMFUL", true, "auraSizeMine", "auraMaxDebuffs", mine = true},
+	{"debuffs", "HARMFUL", true, "auraSizeOther", "auraMaxDebuffs", "auraOthersDebuffs", mine = false},
+	{"buffsMine", "HELPFUL", false, "auraSizeMine", "auraMaxBuffs", mine = true},
+	{"buffs", "HELPFUL", false, "auraSizeOther", "auraMaxBuffs", "auraOthersBuffs", mine = false},
 }
+
+-- A group's candidate filter for a set of your spells ({[spellID] = true}, NONE always in it)
+local function Candidates(group, set)
+	if group.mine then return {includeSpellIDs = set} end
+	return {excludeSpellIDs = set}
+end
+
+local function Hidden(value)
+	return F.IsSecret(value) or (canaccessvalue and not canaccessvalue(value)) or false
+end
+
+local function IsMe(source)
+	if source == "player" or source == "pet" or source == "vehicle" then return true end
+	return type(source) == "string" and UF.Yes(UnitIsUnit(source, "player")) or false
+end
+
+-- Your spells among the unit's auras of a kind ("HELPFUL" / "HARMFUL"): the set and its
+-- signature (the sorted spell IDs). Anything secret (the list, an aura's caster or spell), or an
+-- error: nil (then none of them is yours).
+local function ReadMine(unit, kind)
+	local list = C_UnitAuras.GetUnitAuraInstanceIDs(unit, kind)
+	if Hidden(list) or type(list) ~= "table" then return nil end
+	local set, ids = {[NONE] = true}, {}
+	for _, id in ipairs(list) do
+		if Hidden(id) then return nil end
+		local data = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
+		if data then
+			if Hidden(data) then return nil end
+			local source, spell = data.sourceUnit, data.spellId
+			if Hidden(source) or Hidden(spell) then return nil end
+			if spell and IsMe(source) and not set[spell] then
+				set[spell] = true
+				ids[#ids + 1] = spell
+			end
+		end
+	end
+	table.sort(ids)
+	return set, table.concat(ids, ",")
+end
+
+local function MySpells(unit, kind)
+	local ok, set, sig = pcall(ReadMine, unit, kind)
+	if ok and set then return set, sig end
+	return {[NONE] = true}, ""
+end
 
 local function GroupLayout(index, size)
 	return {
@@ -164,6 +212,7 @@ local function NewContainer(unit)
 		local size = UF.Opt(unit, sizeKey)
 		local added, err = pcall(container.AddAuraGroup, container, key, group[2], {
 			maxFrameCount = UF.Opt(unit, group[5]),
+			candidateFilters = Candidates(group, {[NONE] = true}), -- (UF.SortAuras fills it)
 			sortMethod = sortMethod,
 			-- (buttons made later, by a batch, take the size of the moment)
 			initializeFrame = function(button) InitButton(button, UF.Opt(unit, sizeKey), isDebuff, list) end,
@@ -283,6 +332,28 @@ local function ApplyGroups(f, container)
 	ResizeButtons(f)
 end
 
+-- Yours and the others' (header): your spells on the unit, read again, go to the groups'
+-- candidate filters when they changed (or always, with force). Not protected.
+local sortedBy = {} -- unit -> kind -> signature of the sets the groups hold
+
+function UF.SortAuras(f, force)
+	local container, unit = f.Auras, f.fuiUnit
+	if not container then return end
+	sortedBy[unit] = sortedBy[unit] or {}
+	local sets = {}
+	for _, kind in ipairs({"HELPFUL", "HARMFUL"}) do
+		local set, sig = MySpells(unit, kind)
+		if force or sortedBy[unit][kind] ~= sig then
+			sortedBy[unit][kind] = sig
+			sets[kind] = set
+		end
+	end
+	for _, group in ipairs(GROUPS) do
+		local set = sets[group[2]]
+		if set then pcall(container.SetAuraGroupCandidateFilters, container, group[1], Candidates(group, set)) end
+	end
+end
+
 -- on or off and the groups (the options), out of combat
 function UF.ShowAuras(f)
 	local container = f.Auras
@@ -293,49 +364,34 @@ function UF.ShowAuras(f)
 		container:SetShown(on)
 		if on then
 			ApplyGroups(f, container)
-			f.auraHostile = nil
-			UF.UpdateAuraSide(f)
+			UF.SortAuras(f, true)
 			pcall(container.UpdateAllAuras, container)
 		end
 	end)
-end
-
--- A hostile creature (not a player or a player's pet, not friendly): the other players' debuffs
--- are left out, as on the game's target frame. Anything secret reads as not hostile (all shown).
-function UF.UpdateAuraSide(f)
-	local container = f.Auras
-	if not container then return end
-	local unit = f.fuiUnit
-	local hostile = UF.Exists(unit) and not UF.Yes(UnitIsFriend("player", unit))
-		and UF.Readable(UnitPlayerControlled(unit)) == false or false
-	if f.auraHostile == hostile then return end
-	f.auraHostile = hostile
-	pcall(container.SetAuraGroupCandidateFilters, container, "debuffs", hostile and NOT_PLAYERS or NO_FILTER)
 end
 
 -- The unit behind the token changed: the container only follows UNIT_AURA, so it rebuilds (not
 -- protected: fine in combat; it only marks itself dirty)
 function UF.RefreshAuras(f)
 	local container = f.Auras
-	if container and container:IsShown() then pcall(container.UpdateAllAuras, container) end
+	if container and container:IsShown() then
+		UF.SortAuras(f)
+		pcall(container.UpdateAllAuras, container)
+	end
 	if resizeDue[f.fuiUnit] then ResizeButtons(f) end
 end
 
--- Every aura change rebuilds the groups from the whole list. The container sorts an aura into a
--- group two ways (Blizzard_AuraContainer): when it reads the whole list, by the game's list for
--- each group's filter (C_UnitAuras.GetUnitAuraInstanceIDs: "HELPFUL|PLAYER", "HELPFUL|!PLAYER"...);
--- when an aura comes or changes (UNIT_AURA), by C_UnitAuras.IsAuraFilteredOutByInstanceID against
--- the same filter. Ours tell yours from the others' by PLAYER / !PLAYER. Seen 18/11, a party
--- member as the target, "at times": each buff and debuff in both groups, once at each size. "At
--- times" points at the one-by-one way (a new target reads the whole list); to be confirmed in
--- game: /foui ufauras compares the two. Here the whole list decides:
--- marked dirty after each UNIT_AURA, the container reads the whole list at its next
--- update, in the same frame as the one-by-one pass, which it overrides (nothing drawn in between).
+-- Every aura change: your spells read again (UF.SortAuras), then the groups rebuilt from the
+-- whole list (marked dirty, the container reads it at its next update, in the same frame as its
+-- one-by-one pass), so an aura you just cast goes to your size, never to both.
 local auraWatch = CreateFrame("Frame")
 auraWatch:SetScript("OnEvent", function(_, _, unit)
 	local f = UF.frames[unit]
 	local container = f and f.Auras
-	if container and container:IsShown() then pcall(container.UpdateAllAuras, container) end
+	if container and container:IsShown() then
+		UF.SortAuras(f)
+		pcall(container.UpdateAllAuras, container)
+	end
 end)
 
 function UF.WatchAuras()
@@ -347,44 +403,16 @@ function UF.WatchAuras()
 	if #units > 0 then pcall(auraWatch.RegisterUnitEvent, auraWatch, "UNIT_AURA", unpack(units)) end
 end
 
--- /foui ufauras [target|focus]: for each aura of the unit, whether the game's list for each of our
--- filters has it (the whole-list way) and whether IsAuraFilteredOutByInstanceID passes it (the
--- one-by-one way). Where they differ, the line is marked "<<". (english: a diagnostic)
-local DIAG_FILTERS = {"PLAYER", "!PLAYER"}
-
-local function InList(unit, filter)
-	local set = {}
-	local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, unit, filter)
-	if ok and type(ids) == "table" then
-		for _, id in ipairs(ids) do
-			if not F.IsSecret(id) then set[id] = true end
-		end
-	end
-	return set
-end
-
--- one aura's line; true when the two ways differ for it
-local function DiagnoseAura(unit, kind, id, lists)
-	local data = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
-	local name = data and data.name
-	if name == nil or F.IsSecret(name) then name = "(secret)" end
-	local parts, mismatch = {}, false
-	for i, filter in ipairs(DIAG_FILTERS) do
-		local fine, out = pcall(C_UnitAuras.IsAuraFilteredOutByInstanceID, unit, id, kind .. "|" .. filter)
-		local pass
-		if not fine then pass = "error"
-		elseif F.IsSecret(out) then pass = "secret"
-		else pass = tostring(not out) end
-		local listed = lists[i][id] and true or false
-		if pass ~= tostring(listed) then mismatch = true end
-		parts[#parts + 1] = ("%s list=%s pass=%s"):format(filter, tostring(listed), pass)
-	end
-	print(("  %s %s: %s%s"):format(kind, name, table.concat(parts, ", "), mismatch and "  <<" or ""))
-	return mismatch
+-- /foui ufauras [target|focus]: for each aura of the unit, who cast it (sourceUnit, which puts
+-- it in yours or the others': UF.SortAuras) and its isFromPlayerOrPlayerPet. (english: a diagnostic)
+local function Shown(value)
+	if value == nil then return "nil" end
+	if F.IsSecret(value) then return "secret" end
+	return tostring(value)
 end
 
 local function Diagnose(unit)
-	if not (C_UnitAuras and C_UnitAuras.GetUnitAuraInstanceIDs and C_UnitAuras.IsAuraFilteredOutByInstanceID) then
+	if not (C_UnitAuras and C_UnitAuras.GetUnitAuraInstanceIDs and C_UnitAuras.GetAuraDataByAuraInstanceID) then
 		F:Print("ufauras: this client lacks the aura APIs")
 		return
 	end
@@ -392,27 +420,30 @@ local function Diagnose(unit)
 		F:Print("ufauras: no " .. unit)
 		return
 	end
-	F:Print("ufauras " .. unit .. ": list = in GetUnitAuraInstanceIDs, pass = not IsAuraFilteredOutByInstanceID")
-	local differ = 0
+	F:Print("ufauras " .. unit .. ": group = yours or the others' (by source), from = isFromPlayerOrPlayerPet")
 	for _, kind in ipairs({"HELPFUL", "HARMFUL"}) do
-		local lists = {}
-		for i, filter in ipairs(DIAG_FILTERS) do lists[i] = InList(unit, kind .. "|" .. filter) end
+		local mine = MySpells(unit, kind)
 		local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, unit, kind)
 		for _, id in ipairs(ok and type(ids) == "table" and ids or {}) do
 			if F.IsSecret(id) then
-				print("  " .. kind .. ": an aura with a secret id (not compared)")
-			elseif DiagnoseAura(unit, kind, id, lists) then
-				differ = differ + 1
+				print("  " .. kind .. ": an aura with a secret id (the others')")
+			else
+				local data = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
+				local name = data and data.name
+				if name == nil or F.IsSecret(name) then name = "(secret)" end
+				local spell = data and data.spellId
+				local yours = spell ~= nil and not F.IsSecret(spell) and mine[spell] or false
+				print(("  %s %s: group=%s source=%s from=%s"):format(kind, name, yours and "yours" or "others'",
+					Shown(data and data.sourceUnit), Shown(data and data.isFromPlayerOrPlayerPet)))
 			end
 		end
 	end
-	F:Print(("ufauras: %d aura(s) where the two ways differ"):format(differ))
 end
 
 F:RegisterCommand("ufauras", function(rest)
 	local unit = (rest or ""):lower():match("%a+") or "target"
 	Diagnose(unit == "focus" and "focus" or "target")
-end, "unit frames: how the target's (or focus') auras sort into yours and the others'")
+end, "unit frames: who cast the target's (or focus') auras, and in which group they go")
 
 -- Edit Mode: the container shows the game's sample auras
 function UF.SetAuraPreview(f, on)

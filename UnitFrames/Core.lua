@@ -596,7 +596,6 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 		UF.UpdateIndicators(f)
 		UF.UpdatePortrait(f) -- (the tint: tapped)
 		UF.UpdateCombo(f)
-		UF.UpdateAuraSide(f) -- a unit turning hostile or friendly
 	elseif event == "RAID_TARGET_UPDATE" then
 		UF.UpdateRaidIcon(f)
 	elseif event == "UNIT_PORTRAIT_UPDATE" then
@@ -607,7 +606,6 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 		-- the unit behind the token changed (target, focus, pet, a target's target) or a loading
 		-- screen ended: everything again, and the auras rebuilt for the new unit
 		UF.UpdateAll(f)
-		UF.UpdateAuraSide(f)
 		UF.RefreshAuras(f)
 	end
 end
@@ -735,7 +733,6 @@ local function CreateUnitFrame(unit)
 	f:HookScript("OnShow", function(self)
 		if not UF.started then return end
 		UF.UpdateAll(self)
-		UF.UpdateAuraSide(self)
 		UF.RefreshAuras(self)
 	end)
 	f:HookScript("OnHide", function(self) self:SetAlpha(1); if self.Portrait.Shade then self.Portrait.Shade:SetAlpha(0) end end)
