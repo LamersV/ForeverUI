@@ -1,7 +1,9 @@
 --[[
 	Chat names: the class icon and the level of who speaks, before their name.
 	  * the class comes from the GUID of each chat line (read once per player);
-	  * the level from what the game already tells without asking: group, guild,
+	  * the level from the line's GUID too: on this client GetPlayerInfoByGUID returns it (its
+	    8th value, nil when the client doesn't have it), whoever speaks and from wherever;
+	    else from what the game already tells without asking: group, guild,
 	    friends, /who results, target, focus, mouseover and nameplates, and the speaker
 	    themselves when the game has a unit for them as the line comes (UnitTokenFromGUID).
 	    By GUID too: on Forever UnitName and the guild roster can lack the surname the chat
@@ -59,7 +61,8 @@ local function Prefix(name)
 	local prefix = prefixOf[name]
 	if prefix == nil then
 		local guid = guidOf[name]
-		local class, level = classOf[name], levelOf[name] or (guid and levelByGUID[guid])
+		-- (the GUID's level first: a name's may be another character's of the same first name)
+		local class, level = classOf[name], (guid and levelByGUID[guid]) or levelOf[name]
 		prefix = false
 		if class or level then
 			prefix = (class and Icon(class) or "") .. (level and Level(level) or "") .. " "
@@ -152,6 +155,9 @@ local function LearnFromLine(_, event, _, author, ...)
 		end
 	end
 	-- (after the name is tied to the GUID: a level found now rebuilds its prefix)
+	-- the GUID's own level, on every line (a level up shows on the next line)
+	local _, class, _, _, _, name, _, level = GetPlayerInfoByGUID(guid)
+	if type(level) == "number" and not issecretvalue(level) then SetGUIDLevel(guid, level) end
 	if not levelByGUID[guid] then
 		-- who speaks may be at hand right now (target, focus, mouseover, a group member, a shown
 		-- nameplate): its level read at once, before the line is written
@@ -160,7 +166,6 @@ local function LearnFromLine(_, event, _, author, ...)
 		if not levelByGUID[guid] and (event == "CHAT_MSG_GUILD" or event == "CHAT_MSG_OFFICER") then AskRoster() end
 	end
 	if seenGUID[guid] then return false end
-	local _, class, _, _, _, name = GetPlayerInfoByGUID(guid)
 	if class and not issecretvalue(class) then
 		seenGUID[guid] = true
 		name = (name and not issecretvalue(name) and name ~= "") and name
