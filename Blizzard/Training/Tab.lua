@@ -31,7 +31,7 @@ local L = F.L
 
 F.AddStrings({
 	TRAINING_TAB = "What to train",
-	TRAINING_TITLE = "What your trainer teaches",
+	TRAINING_TITLE = "What to learn from your trainer",
 	TRAINING_AVAILABLE = "Available now",
 	TRAINING_MISSING = "A previous rank missing",
 	TRAINING_NEXT = "Next levels",
@@ -43,16 +43,16 @@ F.AddStrings({
 	TRAINING_QUEST_TIP = "Taught by a quest, not by the trainer.",
 	TRAINING_NEEDS = "Needs %s",
 	TRAINING_TALENT_NEEDS = "Talent: %s",
-	TRAINING_NOW = "Now: %s",
-	TRAINING_SOON = "Next levels: %s",
-	TRAINING_DISCOUNT = "%d%% off (Honored: %s)",
+	TRAINING_NOW = "To learn now: %s",
+	TRAINING_SOON = "In the next %d levels: %s",
+	TRAINING_DISCOUNT = "%d%% off for your reputation with %s",
 	TRAINING_NOTHING = "Nothing to train for now.",
 	TRAINING_LINK = "Shift-click: link in the chat.",
 	TRAINING_LOADING = "Loading spells...",
-	TRAINING_DATA = "Data: What's Training? (Sveng, MIT).",
+	TRAINING_DATA = "Data: What's Training? (Sveng, MIT)",
 }, {
 	TRAINING_TAB = "O que treinar",
-	TRAINING_TITLE = "O que o seu treinador ensina",
+	TRAINING_TITLE = "O que aprender no treinador",
 	TRAINING_AVAILABLE = "Disponível agora",
 	TRAINING_MISSING = "Falta um grau anterior",
 	TRAINING_NEXT = "Próximos níveis",
@@ -64,13 +64,13 @@ F.AddStrings({
 	TRAINING_QUEST_TIP = "Ensinada por uma missão, não pelo treinador.",
 	TRAINING_NEEDS = "Requer %s",
 	TRAINING_TALENT_NEEDS = "Talento: %s",
-	TRAINING_NOW = "Agora: %s",
-	TRAINING_SOON = "Próximos níveis: %s",
-	TRAINING_DISCOUNT = "%d%% de desconto (Honrado: %s)",
+	TRAINING_NOW = "Para aprender agora: %s",
+	TRAINING_SOON = "Nos próximos %d níveis: %s",
+	TRAINING_DISCOUNT = "%d%% de desconto pela reputação com %s",
 	TRAINING_NOTHING = "Nada para treinar por enquanto.",
 	TRAINING_LINK = "Shift+clique: link no chat.",
 	TRAINING_LOADING = "Carregando magias...",
-	TRAINING_DATA = "Dados: What's Training? (Sveng, MIT).",
+	TRAINING_DATA = "Dados: What's Training? (Sveng, MIT)",
 })
 
 local LABELS = {
@@ -85,7 +85,7 @@ local TAB_ICON = "spell_training" -- Media/Tabs (temp/prompts/icons/56-training-
 local TAB_W, TAB_H, TAB_GAP = 44, 32, 1 -- as the book's icon tabs, 1 apart as they are
 local SEARCH_ROOM, SEARCH_MIN = 10, 80 -- the search box kept clear of our tab (the game's 10)
 local PAD = 12 -- the page's padding
-local TOP_H = 40 -- the title and totals above the list
+local LINE_GAP, LIST_GAP = 4, 10 -- between the lines above the list; from them to the list
 local HEADER_H, ROW_H = 28, 40
 local ICON, ICON_LEFT = 28, 10
 local LEVEL_ABOVE = 50 -- the page over the book's pages and paging controls
@@ -279,9 +279,28 @@ local function Totals(groups, pct, where)
 	for _, entry in ipairs(groups.next) do soon = soon + entry.price end
 	local parts = {}
 	if now > 0 then parts[#parts + 1] = L.TRAINING_NOW:format(Kit.Coins(now)) end
-	if soon > 0 then parts[#parts + 1] = L.TRAINING_SOON:format(Kit.Coins(soon)) end
-	totals:SetText(table.concat(parts, "     "))
+	if soon > 0 then parts[#parts + 1] = L.TRAINING_SOON:format(Training.NEXT_LEVELS or 2, Kit.Coins(soon)) end
+	totals:SetText(table.concat(parts, "  |cff999999·|r  "))
 	note:SetText(pct > 0 and where and L.TRAINING_DISCOUNT:format(pct, where) or "")
+end
+
+-- The lines under the title (totals, discount) stacked one below the other, the empty ones left
+-- out, and the list right below the last: side by side they ran into the title on a narrow book.
+local function Stack()
+	local above = title
+	for _, line in ipairs({totals, note}) do
+		local shown = (line:GetText() or "") ~= ""
+		line:SetShown(shown)
+		if shown then
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -LINE_GAP)
+			line:SetPoint("RIGHT", page, "RIGHT", -PAD, 0)
+			above = line
+		end
+	end
+	scrollBox:ClearAllPoints()
+	scrollBox:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -LIST_GAP)
+	scrollBox:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -(PAD + 14), PAD)
 end
 
 function Refresh()
@@ -310,6 +329,7 @@ function Refresh()
 	if not any then
 		totals:SetText(waiting and L.TRAINING_LOADING or L.TRAINING_NOTHING)
 	end
+	Stack()
 end
 
 local function MakePage()
@@ -332,21 +352,21 @@ local function MakePage()
 	title:SetFontObject(T.font.Title)
 	title:SetTextColor(T.RGBA("title"))
 	title:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -PAD)
+	title:SetPoint("RIGHT", page, "RIGHT", -PAD, 0)
+	title:SetJustifyH("LEFT")
 	title:SetText(L.TRAINING_TITLE)
+	-- (placed by Stack, under the title)
 	totals = page:CreateFontString(nil, "OVERLAY")
 	totals:SetFontObject(T.font.Body)
-	totals:SetPoint("TOPRIGHT", page, "TOPRIGHT", -PAD, -PAD)
+	totals:SetJustifyH("LEFT")
 	note = page:CreateFontString(nil, "OVERLAY")
 	note:SetFontObject(T.font.Small)
-	note:SetPoint("TOPRIGHT", totals, "BOTTOMRIGHT", 0, -3)
-	local credit = page:CreateFontString(nil, "OVERLAY")
-	credit:SetFontObject(T.font.Small)
-	credit:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-	credit:SetText(L.TRAINING_DATA)
+	note:SetJustifyH("LEFT")
+	note:SetTextColor(T.RGBA("textMuted"))
+	-- the data's credit is in our tab's tooltip
 
 	scrollBox = CreateFrame("Frame", nil, page, "WowScrollBoxList")
-	scrollBox:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -(PAD + TOP_H))
-	scrollBox:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -(PAD + 14), PAD)
+	Stack()
 	local bar = CreateFrame("EventFrame", nil, page, "MinimalScrollBar")
 	bar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
 	bar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
@@ -397,6 +417,7 @@ local function MakeTab()
 	tabButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(L.TRAINING_TAB)
+		GameTooltip:AddLine(L.TRAINING_DATA, 0.6, 0.6, 0.6)
 		GameTooltip:Show()
 	end)
 	tabButton:SetScript("OnLeave", function() GameTooltip:Hide() end)

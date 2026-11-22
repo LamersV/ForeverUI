@@ -47,6 +47,7 @@ end
 Training.STATUS = {"available", "missing", "next", "talent", "future", "known"}
 local DISCOUNT_STANDING, DISCOUNT_PCT = 6, 10 -- Honored and up: 10% (Forever 1.60)
 local NEXT_LEVELS = 2
+Training.NEXT_LEVELS = NEXT_LEVELS -- (the page's totals say it)
 
 local listeners = {}
 function Training.OnChange(fn) listeners[#listeners + 1] = fn end
