@@ -1,5 +1,7 @@
 # Mapa contínuo: arrastar de uma zona para a outra
 
+> **Cancelado em 22/11/2026, a pedido do usuário.** As rotas A e B foram feitas (commit `777a464`) e desfeitas (reversão logo depois): o mapa volta a ser uma zona por vez, sem passar da borda. O que se aprendeu: montar as zonas ao vivo com as máscaras do OpenMap deixou blocos, molduras e emendas; as imagens do mundo já montado do OpenMap têm cortes retos, vãos preenchidos e saltos de cor que aparecem de perto (ele só as usa de longe); um piloto de repintura das emendas por IA de imagem funcionou numa peça (Floresta Gris / Sertões), mas acertar as cores do continente inteiro pela IA não deu certo. O plano abaixo fica como registro.
+
 Plano de 22/11/2026. Pedido: no nosso mapa, arrastar com o mouse de um mapa para o outro, com o continente sempre à mão, como faz o OpenMap. Decisão do usuário: seguir pela **rota A**; a rota B fica para depois, como acabamento.
 
 ## 1. Como é hoje
@@ -19,9 +21,7 @@ Plano de 22/11/2026. Pedido: no nosso mapa, arrastar com o mouse de um mapa para
 - Quando a vista para, o mapa "oficial" por baixo vira a zona que está na tela: as missões, as coordenadas e o nome da zona continuam batendo.
 - A arte de cada zona é recortada no contorno da terra por máscaras geradas da arte da Blizzard (`MapTerritory`, `MapCore`, `MapBand`: cerca de 17 MB), porque cada zona é pintada com bordas de pergaminho que se sobrepõem às vizinhas.
 
-## 3. Rota A: arrastar passando da borda (feita em 22/11/2026)
-
-Implementada em `Map/OwnMap.lua` (seção "Past the zone's edge"), com os testes R14-01 a R14-08 em `docs/FUNCIONALIDADES.md`. Diferenças do plano: o clique além da borda também abre a zona vizinha (R14-07); o zoom do continente fica limitado a 12 vezes o máximo da opção; o 3D fica numa camada própria por cima da arte (`detail`), cortada na borda só nos mapas que param nela.
+## 3. Rota A: arrastar passando da borda (próxima rodada)
 
 O que o jogador vê:
 
@@ -50,7 +50,7 @@ Cuidados:
 
 Testes (entram em `docs/FUNCIONALIDADES.md` ao implementar):
 
-1. Em Elwynn com zoom, arrastar para o sul: aparece a Floresta do Crepúsculo além da borda; ao soltar lá, o mapa vira a Floresta do Crepúsculo no mesmo ponto, com nome, coordenadas e missões dela.
+1. Em Elwynn com zoom, arrastar para o sul: aparece Vale Gris além da borda; ao soltar lá, o mapa vira Vale Gris no mesmo ponto, com nome, coordenadas e missões de Vale Gris.
 2. Com "Mapa 3D" ligado, o terreno atravessa a borda sem emenda.
 3. No continente, zoom até ver uma zona em detalhe e arrastar por várias zonas.
 4. Arrastar para o mar ou para fora do continente: para na margem.
@@ -58,12 +58,6 @@ Testes (entram em `docs/FUNCIONALIDADES.md` ao implementar):
 6. Seguir o personagem atravessando uma borda: a zona troca sozinha.
 
 ## 4. Rota B: costura completa (depois da A)
-
-**Quarta rodada (22/11/2026), a que vale:** em vez de montar as zonas ao vivo, o mapa usa o mundo que o OpenMap já traz costurado (`MapZones\ptBR`: 223 imagens do mundo inteiro, todas as zonas pintadas, cores acertadas, nomes em português; render.py --bake-zones dele) e a névoa dele (`MapFog`) sobre o que não foi explorado, em cinza. Quinta rodada, depois do print de Mulgore e Sertões: a zona aberta também vem do mundo costurado (a arte dela por cima, mais nítida e mais amarela, destoava e deixava uma faixa borrada), 10% da cor tirada como o padrão do OpenMap, e a névoa como um véu cinza claro de força ajustável (0%: o padrão do OpenMap, sem véu). De perto, o Mapa 3D assume os detalhes; no continente, o mundo costurado entra com o zoom. `Map/MapStitch.lua`, mídia em `Map/Media/Stitch` (101 MB), testes R14-09 a R14-18. As rodadas abaixo ficam como histórico.
-
-Emendas que ainda incomodarem depois do teste: recortar a área (o script exporta o pedaço do mundo e uma máscara da faixa da emenda), pintar de novo num gerador de imagens com "inpainting" só nessa faixa, e importar de volta para a imagem do mundo. Só nas emendas que o teste apontar.
-
-Primeira rodada feita em 22/11/2026 (`Map/MapNeighbors.lua`, testes R14-09 a R14-14). Cada zona do continente perto da vista é desenhada com a arte dela (camada de arte e áreas exploradas) duas vezes: por baixo da zona aberta, recortada no território (`MapTerritory`: a terra e um pouco além, nunca mar), e por cima dela, recortada no miolo (`MapCore`: a terra de dentro do contorno). A zona aberta continua inteira, com o mar e a terra dela. Máscaras: `tools/import_map_masks.py` (44 zonas, 2 MB em TGA com RLE). Segunda rodada no mesmo dia, depois do primeiro teste (Tirisfal: a zona aberta com a moldura e o corte reto por cima de Pinhaprata, o mar em blocos): a zona aberta também recortada no território dela; os níveis das camadas tirados do quadro do mapa a cada troca (o miolo das vizinhas estava ficando por baixo da zona aberta); o mar além da borda como o do OpenMap, um campo liso da cor dele (`MapSeaField`) com o papel do mar (`MapSeaDark`, `MapSeaLight`), e a arte do continente só na terra e na costa (`MapBackLand`); as áreas não exploradas das vizinhas pintadas (`MapReveal`), um pouco mais escuras. Terceira rodada, depois dos prints de Orgrimmar, Sertões e Vale Gris: nada além da borda nas capitais (o retângulo pequeno delas ampliava a Durotar em blocos por cima de Orgrimmar); a arte do continente ampliada saiu de vez, trocada pelos campos lisos de cor do OpenMap (`MapLand` para a terra, `MapSeaField` para o mar); as não exploradas na cor normal; o papel do mar mais leve; nada da rota B numa zona sem as máscaras dela (fica a rota A). Mídia em `Map/Media/Stitch` (5 MB). Fica para depois, se o teste pedir: o acerto de cores entre zonas (`MapBand` e a paleta `MapGrade` do OpenMap) e os traços das ondas na costa (`MapHatch`).
 
 - A pintura das zonas vizinhas também aparece além da borda, recortada no contorno da terra, com as cores casando entre zonas: igual ao OpenMap.
 - Usaria as máscaras do OpenMap (cerca de 17 MB: `MapTerritory`, `MapCore`, `MapBand`). O código dele é MIT; as máscaras vêm da arte da Blizzard, o que serve para o nosso uso interno (o addon não é comercializado).

@@ -128,10 +128,6 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 		apply = function() ns.MapDetail:Apply() end}
 	P:Check{"mapButtons", L.OPT_MAP_BUTTONS, hidden = Blocked, apply = function() ns.MapZoom:RefreshButtons() end}
 	P:Check{"mapFollow", L.OPT_MAP_FOLLOW, tip = L.OPT_MAP_FOLLOW_TIP, hidden = Blocked}
-	local stitch = P:Check{"mapNeighbors", L.OPT_MAP_NEIGHBORS, tip = L.OPT_MAP_NEIGHBORS_TIP, hidden = Blocked,
-		apply = function() ns.OwnMap:Reload() end}
-	P:Slider{"mapFogAlpha", L.OPT_MAP_FOG, 0, 1, 0.05, percent = true, live = true, parent = stitch, hidden = Blocked,
-		apply = function() ns.OwnMap:Replace() end}
 	local resize = P:Check{"mapResize", L.OPT_MAP_RESIZE, tip = L.OPT_MAP_RESIZE_TIP, hidden = Blocked,
 		apply = function() ns.MapZoom:Apply() end}
 	P:Button{L.RESET_MAP_SIZE, parent = resize, hidden = Blocked, onClick = function() ns.MapZoom:ResetSize() end}

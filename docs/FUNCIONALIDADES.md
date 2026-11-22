@@ -807,38 +807,6 @@ Pedido de 22/11/2026; análise em `docs/ANALISE-MAPA-MASMORRA.md`. Dentro da mas
 | R13-08 | Masmorras do Forever | Salão dos Thanes, Ruínas de Lordaeron, Prisão de Alcaz, Cidade Afogada, Bastião Faucenegra etc.: o mapa desenhado (copiado da DungeonJournal para `Map/Media/Dungeons`, 22/11) e "Arte do mapa: DungeonJournal" no canto, também com a DungeonJournal desligada. Também: os botões do topo à direita não ficam mais embaixo dos botões de zoom do nosso mapa | ⬜ |
 | R13-09 | Opção | Opções > Mapa-múndi > Masmorras: "Mapa da masmorra ao abrir o mapa dentro dela" desligada: o mapa normal dentro da masmorra | ⬜ |
 
-## Mapa contínuo, rota A (22/11/2026)
-
-Plano em `docs/PLANO-MAPA-CONTINUO.md`. No nosso mapa (`Map/OwnMap.lua`), numa zona de um continente, o arrasto passa da borda: fora dela aparece a arte do continente (ampliada, borrada e um pouco mais escura) e, por cima, as imagens do minimapa quando o "Mapa 3D" ou o zoom as mostram. Basta `/reload`: não há arquivos novos. Nada muda com o OpenMap carregado.
-
-| ID | O que mudou | Como testar no jogo | Status |
-|---|---|---|---|
-| R14-01 | Arrastar passando da borda | Em Floresta de Elwynn com zoom, arrastar para o sul: além da borda aparece o continente (Floresta do Crepúsculo); passar o mouse lá mostra "Floresta do Crepúsculo" no topo. Soltar com o meio da vista lá: o mapa vira Floresta do Crepúsculo no mesmo ponto e no mesmo tamanho na tela, com nome, barra de navegação, coordenadas, missões e pinos dela | ⬜ |
-| R14-02 | Mapa 3D sem emenda | Com o botão "Mapa 3D" ligado, arrastar por cima da borda entre duas zonas: as imagens do minimapa continuam sem emenda além da borda | ⬜ |
-| R14-03 | Zoom do continente | No mapa de Reinos do Leste, a roda aproxima bem mais que antes (até uma zona média encher a vista como no zoom máximo dela); arrastar passa por várias zonas e o mapa continua o continente. Clique esquerdo numa zona ainda abre a zona | ⬜ |
-| R14-04 | Margem | Arrastar para o mar ou para fora do continente: para a meio mapa da borda ou na borda do continente; soltar no mar não troca de zona | ⬜ |
-| R14-05 | Capitais | Passar arrastando por Ventobravo ou Orgrimmar não abre a capital; o clique ainda abre | ⬜ |
-| R14-06 | Seguir atravessando | Com zoom e o mapa seguindo você (botão de centralizar), andar para a zona vizinha: a vista atravessa a borda com você e a zona troca sozinha, sem voltar ao mapa inteiro | ⬜ |
-| R14-07 | Clique além da borda | Com zoom, clicar além da borda numa zona vizinha: ela abre inteira, como um clique no continente | ⬜ |
-| R14-08 | Sem atraso | Arrastar e dar zoom no continente bem de perto (com as áreas de missão ligadas) não pesa nem trava | ⬜ |
-
-## Mapa contínuo, rota B: o mundo costurado do OpenMap (22/11/2026)
-
-Rota B (`Map/MapStitch.lua`). Três rodadas montando as zonas ao vivo, recortadas por máscaras, deixaram blocos, molduras e emendas (prints de Tirisfal, Orgrimmar, Sertões, Vale Gris e Silithus). Agora o mapa usa o que o OpenMap usa: o mundo já costurado em imagens (todas as zonas pintadas, cores acertadas nas fronteiras, a terra sem zona preenchida, nomes em português), trazido por `tools/import_map_masks.py` para `Map/Media/Stitch` (101 MB), com um véu cinza claro sobre o que você não explorou. Quinta rodada, depois do print de Mulgore e Sertões: a zona aberta também vem do mundo costurado (a arte dela, mais nítida e amarela, destoava, com uma faixa borrada em volta); 10% da cor tirada, como o padrão do OpenMap; o véu cinza claro em vez da sombra escura, com a força em Opções (0%: como o OpenMap, sem véu). De perto, o Mapa 3D assume os detalhes. **Reiniciar o jogo**: há arquivos novos. Opções > Mapa-múndi > Zoom > "Mundo costurado como no OpenMap, além da borda" e "Cinza sobre a terra ainda não explorada".
-
-| ID | O que mudou | Como testar no jogo | Status |
-|---|---|---|---|
-| R14-09 | Vizinhas pintadas | Em Floresta de Elwynn com zoom, arrastar além da borda: as zonas vizinhas aparecem pintadas, sem moldura de pergaminho, sem blocos e sem retângulos | ⬜ |
-| R14-10 | Uma imagem só | No lugar do print de Mulgore e Sertões: a zona aberta e as vizinhas com o mesmo tom e a mesma nitidez, sem faixa borrada na fronteira e sem a zona aberta mais amarela que as outras | ⬜ |
-| R14-11 | Véu cinza | Áreas que você não explorou (na zona aberta e nas vizinhas) aparecem pintadas sob um cinza claro, não escuro; as exploradas sem véu. O controle "Cinza sobre a terra ainda não explorada" muda a força na hora; em 0% fica tudo como no OpenMap | ⬜ |
-| R14-12 | Explorar | Explorar uma área nova: a sombra dela some (na zona aberta e quando ela é vizinha) | ⬜ |
-| R14-13 | Opção | A opção desligada: a zona com a arte dela, como o jogo mostra (não exploradas em branco), e além da borda só o continente borrado (rota A); ligada de novo: volta sem reabrir o mapa | ⬜ |
-| R14-15 | Silithus e Cratera Un'Goro | No lugar do print de Silithus: sem amarelo liso nas emendas, as montanhas passam de uma zona para a outra | ⬜ |
-| R14-16 | Mar | Arrastar para o mar: o mar das zonas perto da costa e, longe, o mar liso com a textura leve do papel, sem blocos | ⬜ |
-| R14-17 | Continente com zoom | No mapa de Kalimdor, dar zoom: a partir de umas 2 vezes, as zonas pintadas do mundo costurado entram por cima da arte do continente, com a névoa | ⬜ |
-| R14-18 | Capitais | Orgrimmar, Ventobravo e as outras capitais: o mapa delas como sempre, sem nada por cima e sem passar da borda | ⬜ |
-| R14-14 | Sem atraso | Arrastar de uma ponta à outra de um continente e dar zoom no continente: só um soluço curto quando uma área aparece pela primeira vez | ⬜ |
-
 ## Ajustes da sexta e sétima rodadas de testes (o que testar além das linhas acima)
 
 Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Nameplates.lua`, `ObjectiveTracker.lua`, `Auras.lua`).
