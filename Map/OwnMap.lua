@@ -790,35 +790,26 @@ function Quests:IsEnabled()
 end
 
 -- The quests the game shows on map id: how many, into shownIDs / shownX / shownY (positions on id).
--- The game keeps its quest data for one map at a time (C_QuestLog.GetMapForQuestPOIs: the game's
--- map while it is open; ours may browse elsewhere) and its own map reads only the map held
--- (QuestLogMixin syncs the data to its map, then QuestDataProvider reads GetQuestsOnMap of that
--- map). Asked for another map, the quests of the map held come back at that map's own positions
--- (18/11: a zone's badges out in the sea of its continent). So only the map held is read, and on
--- another map shown its quests are put in place through the maps' rectangles (ns.ChildRect, as our
--- pins and the player's arrow): the held map inside the one shown (a zone on its continent), or the
--- one shown inside the held one (a zone of the continent held); none else. A position off the map
+-- Read for the map shown (QuestAreas.QuestsOn: the game's data is held for one map at a time, the
+-- game's own map's while it is open; another map is read by a snapshot of the data pointed there).
+-- When the map shown has none and the held one lies inside it (a zone on its continent: this client
+-- may keep a continent's quests empty), the held map's quests are put in place through the maps'
+-- rectangles (ns.ChildRect, as our pins and the player's arrow), as before. A position off the map
 -- shown is left out. Entries the game leaves off its own map are left out too (isMapIndicatorQuest:
 -- QuestDataProviderMixin:ShouldShowQuest).
 local shownIDs, shownX, shownY = {}, {}, {}
 local function QuestsShown(id)
-	local source, scaleX, scaleY, offsetX, offsetY = id, 1, 1, 0, 0
-	local held = ns.QuestAreas and ns.QuestAreas.HeldMap and ns.QuestAreas.HeldMap()
-	if held and held ~= id then
-		local rect = ns.ChildRect(held, id)
-		if rect then -- x on id = left + x on held * width
-			scaleX, scaleY, offsetX, offsetY = rect[2] - rect[1], rect[4] - rect[3], rect[1], rect[3]
-		else
-			rect = ns.ChildRect(id, held)
-			if not rect then return 0 end
-			-- x on id = (x on held - left) / width
-			scaleX, scaleY = 1 / (rect[2] - rect[1]), 1 / (rect[4] - rect[3])
-			offsetX, offsetY = -rect[1] * scaleX, -rect[3] * scaleY
-		end
-		source = held
+	local scaleX, scaleY, offsetX, offsetY = 1, 1, 0, 0
+	local list = ns.QuestAreas.QuestsOn(id)
+	if not list or #list == 0 then
+		local held = ns.QuestAreas.HeldMap()
+		local rect = held and held ~= id and ns.ChildRect(held, id)
+		if not rect then return 0 end
+		-- x on id = left + x on held * width
+		scaleX, scaleY, offsetX, offsetY = rect[2] - rect[1], rect[4] - rect[3], rect[1], rect[3]
+		list = ns.QuestAreas.QuestsOn(held)
+		if not list then return 0 end
 	end
-	local ok, list = pcall(C_QuestLog.GetQuestsOnMap, source)
-	if not ok or type(list) ~= "table" then return 0 end
 	local count = 0
 	for _, quest in ipairs(list) do
 		local questID, x, y, indicator = quest.questID, quest.x, quest.y, quest.isMapIndicatorQuest
@@ -1168,8 +1159,6 @@ local function LoadMap(force, wanted)
 			follow.paused = false -- another map: not taken over yet
 		end
 		mapID = id
-		-- the game's quest data on this map (QuestAreas.lua): before the pins and areas read it
-		ns.QuestAreas:SetBrowsed(mapID)
 		laidScale = nil -- another canvas: the pins are laid out again
 		exploredDirty = false
 		LoadArt()
@@ -1302,7 +1291,6 @@ local function Switch(on)
 		gameCanvas:Show()
 		ns.Pins:SetHost(gameCanvas)
 		ns.GamePins:Apply() -- the game's pins in our look again (left alone while ours was on)
-		ns.QuestAreas:SetBrowsed(nil) -- (the quest data the game's again)
 		ns:Fire("ShownMapChanged", map:GetMapID())
 	end
 	laidScale = nil
