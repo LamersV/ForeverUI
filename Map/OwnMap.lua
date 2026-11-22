@@ -9,8 +9,14 @@
 	  * the wheel (towards the cursor) and the buttons zoom smoothly up to the maximum zoom,
 	    dragging moves the map, and zoomed in on the map you are in the view follows you until
 	    you take the map over (see follow)
-	  * left-click a zone to open it, right-click goes back to the map above, Ctrl+click
-	    sets the waypoint there
+	  * on a zone, dragging goes on past its edge: over the world as OpenMap stitches it (every
+	    zone painted, the land not explored yet shaded: MapStitch.lua), or else its continent's
+	    art, the minimap's pictures there too; let go with the view's middle on the next zone,
+	    that one opens as it is on screen, and the view following you crosses the same way. On a
+	    continent the zoom goes on to a zone's scale, the stitched world coming in over its art
+	    (docs/PLANO-MAPA-CONTINUO.md, routes A and B)
+	  * left-click a zone to open it (past the edge too), right-click goes back to the map
+	    above, Ctrl+click sets the waypoint there
 	  * our pins (Pins.lua move onto this canvas) and, in our look, what the game's canvas
 	    showed: quests of the log, points of interest (capitals...), the waypoint, the
 	    character and the group
@@ -60,6 +66,16 @@ local anchor -- {x, y, dx, dy} while a wheel zoom glides: the map point kept und
 local drag -- {x, y, cx, cy, moved} while the left button is held on the map
 local hoverWait = 0
 local hoverGroup
+-- Past the zone's edge (docs/PLANO-MAPA-CONTINUO.md, route A): on a zone of a continent the view
+-- goes on past its edge, over the continent's art (and the minimap's pictures, MapDetail.lua);
+-- let go with the view's middle on another zone, that zone opens, as it is on screen.
+local beyond -- {continent, rect = the zone on it {left, right, top, bottom}, left, right, top, bottom = the continent on the zone}, or nil (stops at its edge)
+local backTiles = {}
+local cross -- a drag let go, a zoom or the view following you may have left the zone: looked at once the zoom settles
+local deep = 1 -- the maximum zoom, times the option's (a continent goes on to a zone's scale)
+local stitched -- the stitched world paints the shown zone (MapStitch.lua): its own art not drawn
+local detail -- the minimap's pictures (MapDetail.lua), over the art, cut at the map's edges only when it stops there
+local LoadMap, PlaceSea
 
 function OwnMap:IsActive()
 	return active
@@ -85,15 +101,32 @@ local function Fit()
 end
 
 local function MaxZoom()
-	return max(1, ns.db.mapMaxZoom or 4)
+	return max(1, ns.db.mapMaxZoom or 4) * deep
 end
 
--- A middle of the view kept where the map fills the view at a scale.
-local function Clamp(x, y, scale)
+-- Past a zone's edge, the view's middle goes at most MARGIN of the map out, and only over its
+-- continent; the zone's own middle is always allowed (a zone on the continent's edge, whole).
+local MARGIN = 0.5
+local function Between(value, low, high)
+	low = min(max(-MARGIN, low), 0.5)
+	high = max(min(1 + MARGIN, high), 0.5)
+	return max(low, min(high, value))
+end
+
+-- Half the view's size on the map (map units) at a scale.
+local function Half(scale)
 	local vw, vh = view:GetSize()
 	local w, h = Size()
-	local halfX = min(0.5, vw / (w * scale) / 2)
-	local halfY = min(0.5, vh / (h * scale) / 2)
+	return vw / (w * scale) / 2, vh / (h * scale) / 2
+end
+
+-- A middle of the view kept where the map fills the view at a scale (past the edge: see Between).
+local function Clamp(x, y, scale)
+	local halfX, halfY = Half(scale)
+	if beyond then
+		return Between(x, beyond.left + halfX, beyond.right - halfX), Between(y, beyond.top + halfY, beyond.bottom - halfY)
+	end
+	halfX, halfY = min(0.5, halfX), min(0.5, halfY)
 	return max(halfX, min(1 - halfX, x)), max(halfY, min(1 - halfY, y))
 end
 
@@ -108,8 +141,13 @@ local function Place()
 	canvas:ClearAllPoints()
 	-- (offsets in the canvas' own units)
 	canvas:SetPoint("TOPLEFT", view, "TOPLEFT", vw / 2 / scale - x * w, -(vh / 2 / scale - y * h))
-	-- the minimap's detail up close (MapDetail.lua): the squares in view, at the strength of this zoom
-	F.Call(ns.MapDetail.Update, ns.MapDetail, x, y, min(0.5, vw / (w * scale) / 2), min(0.5, vh / (h * scale) / 2), w, h, scale, zoom, MaxZoom())
+	-- the minimap's detail up close (MapDetail.lua): the squares in view, at the strength of this
+	-- zoom (past the edge too, when the view goes there)
+	local halfX, halfY = Half(scale)
+	F.Call(ns.MapStitch.Update, ns.MapStitch, x, y, halfX, halfY, zoom) -- (the world near the view)
+	PlaceSea(scale)
+	if not beyond then halfX, halfY = min(0.5, halfX), min(0.5, halfY) end
+	F.Call(ns.MapDetail.Update, ns.MapDetail, x, y, halfX, halfY, w, h, scale, zoom, MaxZoom())
 	-- the pins, the character and the group are on the canvas and move with it: laid out
 	-- again only when its scale changes (zoom, a new map, the window's size). While the zoom
 	-- glides, only kept at their size on screen (Pins:Rescale: no clusters, no selection), laid
@@ -195,6 +233,198 @@ local function LoadArt()
 			end
 		end
 	end
+end
+
+--[[ Past the zone's edge ]]--
+
+local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+-- the capitals: never opened by passing over them (a click opens them, as before)
+local CAPITALS = {[1453] = true, [1454] = true, [1455] = true, [1456] = true, [1457] = true, [1458] = true}
+local BEYOND_SHADE = 0.85 -- the continent's art past the edge, a little darker than the zone's own
+local MOST_DEPTH = 12 -- a continent's maximum zoom, at most this many times the option's
+
+-- The continent a zone lies on (up its parents), or nil: not a zone, or on none, or a capital (its
+-- small rectangle blew the land round it up into blocks over the city, 22/11: it stops at its edge).
+local function ContinentOf(id)
+	if CAPITALS[id] then return end
+	local info = C_Map.GetMapInfo(id)
+	if not info or info.mapType ~= ZONE then return end
+	local parent = info.parentMapID
+	for _ = 1, 6 do
+		if type(parent) ~= "number" or parent <= 0 then return end
+		local up = C_Map.GetMapInfo(parent)
+		if not up then return end
+		if up.mapType == CONTINENT then return parent end
+		parent = up.parentMapID
+	end
+end
+
+-- The continent's art laid out around the zone (on the canvas itself: under the zone's art, not
+-- cut at the zone's edges), placed by the zone's rectangle on the continent (ns.ChildRect, as our
+-- pins use). The continent's last tiles cut at its art's size (their files reach past it).
+-- With the stitched world drawn (MapStitch.lua: its tiles paint the land and the sea off the coasts):
+-- no continent art (blown up, it fell into blocks, 22/11) but the open sea, a smooth field of its
+-- colour (SeaField) mottled by the sea paper (its grain kept on screen by PlaceSea), as OpenMap's.
+local SEA_TILE = 512 -- the sea paper's tile, in pixels on screen (its file's own size)
+local SEA_SHIFT = {0, 0.37} -- (the two papers' offsets, in tiles: their grains do not line up)
+local SEA_PAPER_ALPHA = 0.6
+local seaField
+local seaPaper = {}
+
+function PlaceSea(scale)
+	local sea = beyond and beyond.sea
+	if not sea then return end
+	local tile = SEA_TILE / scale
+	for i, texture in ipairs(seaPaper) do
+		local shift = SEA_SHIFT[i]
+		texture:SetTexCoord(sea[1] / tile + shift, (sea[1] + sea[3]) / tile + shift,
+			sea[2] / tile + shift * 1.7, (sea[2] + sea[4]) / tile + shift * 1.7)
+	end
+end
+
+local function LoadBeyond()
+	beyond = nil
+	for _, tile in ipairs(backTiles) do
+		tile:Hide()
+	end
+	if seaField then seaField:Hide() end
+	for _, texture in ipairs(seaPaper) do
+		texture:Hide()
+	end
+	local continent = mapID and ContinentOf(mapID)
+	local rect = continent and ns.ChildRect(mapID, continent)
+	local layers = rect and C_Map.GetMapArtLayers(continent)
+	local layer = layers and layers[1]
+	if not layer then return end
+	local spanX, spanY = rect[2] - rect[1], rect[4] - rect[3]
+	beyond = {continent = continent, rect = rect, left = -rect[1] / spanX, right = (1 - rect[1]) / spanX,
+		top = -rect[3] / spanY, bottom = (1 - rect[3]) / spanY}
+	local w, h = Size()
+	local kx, ky = w / spanX / layer.layerWidth, h / spanY / layer.layerHeight -- a continent pixel in the zone's units
+	local x0, y0 = beyond.left * w, beyond.top * h
+	local contW, contH = layer.layerWidth * kx, layer.layerHeight * ky
+
+	local field, dark, light = ns.MapStitch:Sea(continent)
+	if field and ns.MapStitch:Covers(mapID) then
+		if not seaField then
+			seaField = canvas:CreateTexture(nil, "BACKGROUND", nil, -8)
+			for i, file in ipairs({dark, light}) do
+				local texture = canvas:CreateTexture(nil, "BACKGROUND", nil, -7)
+				texture:SetTexture(file, "REPEAT", "REPEAT")
+				texture:SetAlpha(SEA_PAPER_ALPHA)
+				seaPaper[i] = texture
+			end
+		end
+		seaField:SetTexture(field, nil, nil, "LINEAR")
+		for _, texture in ipairs({seaField, unpack(seaPaper)}) do
+			texture:ClearAllPoints()
+			texture:SetPoint("TOPLEFT", canvas, "TOPLEFT", x0, -y0)
+			texture:SetSize(contW, contH)
+			texture:Show()
+		end
+		beyond.sea = {x0, y0, contW, contH}
+		return
+	end
+
+	local cols = ceil(layer.layerWidth / layer.tileWidth)
+	local rows = ceil(layer.layerHeight / layer.tileHeight)
+	local textures = C_Map.GetMapArtLayerTextures(continent, 1) or {}
+	local index = 0
+	for row = 1, rows do
+		for col = 1, cols do
+			index = index + 1
+			local tile = backTiles[index]
+			if not tile then
+				tile = canvas:CreateTexture(nil, "BACKGROUND", nil, -6)
+				tile:SetVertexColor(BEYOND_SHADE, BEYOND_SHADE, BEYOND_SHADE)
+				backTiles[index] = tile
+			end
+			local file = textures[(row - 1) * cols + col]
+			if file then
+				local pw = min(layer.tileWidth, layer.layerWidth - (col - 1) * layer.tileWidth)
+				local ph = min(layer.tileHeight, layer.layerHeight - (row - 1) * layer.tileHeight)
+				tile:SetTexture(file, nil, nil, "TRILINEAR")
+				tile:SetTexCoord(0, pw / layer.tileWidth, 0, ph / layer.tileHeight)
+				tile:SetSize(pw * kx, ph * ky)
+				tile:ClearAllPoints()
+				tile:SetPoint("TOPLEFT", canvas, "TOPLEFT", x0 + (col - 1) * layer.tileWidth * kx, -(y0 + (row - 1) * layer.tileHeight * ky))
+				tile:Show()
+			end
+		end
+	end
+end
+
+-- On a continent the zoom goes on until a zone of middle size fills the view as at its own
+-- maximum zoom: the option's maximum over the middle zone's width on the continent (worked out
+-- once per continent). 1 on any other map.
+local depths = {}
+local function Depth(id)
+	local info = id and C_Map.GetMapInfo(id)
+	if not info or info.mapType ~= CONTINENT then return 1 end
+	if depths[id] then return depths[id] end
+	local widths = {}
+	local ok, children = pcall(C_Map.GetMapChildrenInfo, id, ZONE)
+	for _, child in ipairs(ok and type(children) == "table" and children or {}) do
+		local rect = not CAPITALS[child.mapID] and ns.ChildRect(child.mapID, id)
+		if rect then widths[#widths + 1] = rect[2] - rect[1] end
+	end
+	local depth = 1
+	if #widths > 0 then
+		table.sort(widths)
+		depth = max(1, min(MOST_DEPTH, 1 / widths[ceil(#widths / 2)]))
+	end
+	depths[id] = depth
+	return depth
+end
+
+-- The zone at x, y past the shown zone's edge (on its map's 0-1, out of it): its id, name and the
+-- spot on the continent; nil over the sea, the zone itself, a capital or a map that is no zone.
+local function ZoneAt(x, y)
+	if not beyond then return end
+	local rect = beyond.rect
+	local cx, cy = rect[1] + x * (rect[2] - rect[1]), rect[3] + y * (rect[4] - rect[3])
+	if cx < 0 or cx > 1 or cy < 0 or cy > 1 then return end
+	local info = C_Map.GetMapInfoAtPosition(beyond.continent, cx, cy)
+	local id = info and info.mapID
+	if type(id) ~= "number" or id == mapID or CAPITALS[id] or info.mapType ~= ZONE then return end
+	if not ns.ChildRect(id, beyond.continent) then return end
+	return id, info.name, cx, cy
+end
+
+-- The view as it is on screen, to be kept into another zone of the same continent: the spot on
+-- the continent for its middle (cx, cy) and the continent's width on screen.
+local function CarryAt(cx, cy)
+	local rect = beyond.rect
+	return {continent = beyond.continent, x = cx, y = cy, width = (Fit() or 1) * zoom * canvas:GetWidth() / (rect[2] - rect[1])}
+end
+
+-- The character on the shown zone's 0-1 even off it (by the continent), or nil.
+local function PlayerBeyond()
+	if not beyond then return end
+	local cx, cy = ns.PlayerPosition(beyond.continent)
+	if not cx then return end
+	local rect = beyond.rect
+	return (cx - rect[1]) / (rect[2] - rect[1]), (cy - rect[3]) / (rect[4] - rect[3])
+end
+
+-- The game moved its map while the view follows you on a zoom (you walked into the next zone):
+-- the view kept as it is, on you, instead of the new zone whole.
+local function FollowCarry(id)
+	if not (active and beyond and type(id) == "number" and id ~= mapID) then return end
+	if not (ns.db.mapFollow and not follow.paused and target > 1.01) then return end
+	local cx, cy = ns.PlayerPosition(beyond.continent)
+	if cx and ns.PlayerPosition(id) then return CarryAt(cx, cy) end
+end
+
+-- Let go with the view's middle past the zone's edge, over another zone: that zone opens, the view
+-- kept as it is on screen.
+local function CrossOver()
+	if not beyond then return end
+	local x, y = Clamp(wantX, wantY, (Fit() or 1) * zoom)
+	if x >= 0 and x <= 1 and y >= 0 and y <= 1 then return end
+	local id, _, cx, cy = ZoneAt(x, y)
+	if id then LoadMap(false, id, CarryAt(cx, cy)) end
 end
 
 -- The explored areas drawn over the tiles (as the game's exploration layer); those the
@@ -307,10 +537,13 @@ end
 
 local function UpdateHover()
 	local x, y = OwnMap:Cursor()
-	if (drag and drag.moved) or not x or x < 0 or x > 1 or y < 0 or y > 1 then
+	local name = ""
+	if (drag and drag.moved) or not x then
+		x, y = nil, nil
+	elseif x < 0 or x > 1 or y < 0 or y > 1 then
+		name = select(2, ZoneAt(x, y)) or "" -- past the edge: the zone there
 		x, y = nil, nil
 	end
-	local name = ""
 	if x then
 		local info = C_Map.GetMapInfoAtPosition(mapID, x, y)
 		if info and info.mapID and info.mapID ~= mapID and info.name then
@@ -446,6 +679,7 @@ function OwnMap:Zoom(direction, atCursor)
 	wantX, wantY = Clamp(wantX, wantY, CurrentScale())
 	anchor = atCursor and WheelAnchor() or nil
 	target = wanted
+	cross = true -- (towards a spot past the edge: that zone, once it settles)
 end
 
 -- Centers on the character (zooming in when the map is whole) and follows again. On another
@@ -470,7 +704,13 @@ end
 
 local function Click()
 	local x, y = OwnMap:Cursor()
-	if not (x and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
+	if not x then return end
+	if x < 0 or x > 1 or y < 0 or y > 1 then
+		-- past the edge: the zone there opens, as a zone clicked on its continent
+		local id = not IsControlKeyDown() and ZoneAt(x, y)
+		if id then OwnMap:ShowMap(id) end
+		return
+	end
 	if IsControlKeyDown() then
 		ns:ToggleWaypoint(mapID, x, y)
 		return
@@ -495,6 +735,8 @@ local function OnMouseUp(_, button)
 		if held and not held.moved then
 			follow.paused = true -- clicked somewhere (a zone opened follows again: LoadMap)
 			Click()
+		elseif held then
+			cross = true
 		end
 	elseif button == "RightButton" then
 		ns.ShowParentMap()
@@ -719,6 +961,7 @@ local function OnUpdate(_, elapsed)
 	end
 	if drag then
 		if not IsMouseButtonDown("LeftButton") then
+			cross = drag.moved or cross
 			drag = nil -- let go somewhere the map did not see
 		else
 			local x, y = GetCursorPosition()
@@ -741,13 +984,20 @@ local function OnUpdate(_, elapsed)
 		follow.wait = FOLLOW_EVERY
 		if ns.db.mapFollow and not follow.paused and not drag and not anchor and target > 1.01 then
 			local x, y = ns.PlayerPosition(mapID)
+			if not x then x, y = PlayerBeyond() end -- (off the zone: past its edge, into the next)
 			if x and (abs(x - wantX) > 0.0005 or abs(y - wantY) > 0.0005) then
 				wantX, wantY = x, y
 				moved = true
+				if x < 0 or x > 1 or y < 0 or y > 1 then cross = true end
 			end
 		end
 	end
 	if moved then Place() end
+	-- let go past the edge, once the zoom settles: the zone there opens (CrossOver)
+	if cross and not drag and zoom == target then
+		cross = false
+		CrossOver()
+	end
 	-- the areas after the map is placed: drawn for the scale shown in this frame. Drawn with the
 	-- scale still changing, once more at the next frame (the client may lay out the new scale
 	-- only by then): the last one is right.
@@ -1104,20 +1354,31 @@ local function Create()
 	canvas:SetSize(1002, 668)
 	canvas:SetFrameLevel(view:GetFrameLevel() + 1)
 
-	-- the art, cut at the map's edges (its tiles reach past them); the pins are not cut
+	-- the art, cut at the map's edges (its tiles reach past them); the pins are not cut. Past a
+	-- zone's edge, the continent's art on the canvas itself, under it (LoadBeyond)
 	art = CreateFrame("Frame", nil, canvas)
 	art:SetAllPoints()
+	art:SetFrameLevel(canvas:GetFrameLevel() + 2)
 	art:SetClipsChildren(true)
-	highlight = art:CreateTexture(nil, "OVERLAY")
+	-- the stitched world (MapStitch.lua): its tiles just under the art, its fog over the art and
+	-- the minimap's pictures
+	ns.MapStitch:Attach(canvas, 1, 4)
+	-- the minimap's squares, over the art (MapDetail.lua), past a zone's edge too; the zone's
+	-- highlight over them
+	detail = CreateFrame("Frame", nil, canvas)
+	detail:SetAllPoints()
+	detail:SetFrameLevel(canvas:GetFrameLevel() + 3)
+	detail:SetClipsChildren(true)
+	ns.MapDetail:Attach(detail)
+	highlight = detail:CreateTexture(nil, "OVERLAY")
 	highlight:SetBlendMode("ADD")
 	highlight:Hide()
-	ns.MapDetail:Attach(art) -- the minimap's squares, over the art (MapDetail.lua)
 
-	-- quest areas, over the art and under the pins (+5)
+	-- quest areas, over the art and under the pins (+6)
 	areas = ns.QuestAreas:Create(canvas)
 	if areas then
 		areas:SetAllPoints()
-		areas:SetFrameLevel(canvas:GetFrameLevel() + 2)
+		areas:SetFrameLevel(canvas:GetFrameLevel() + 5)
 	end
 
 	-- the character and the group, over the pins
@@ -1156,20 +1417,44 @@ end
 
 -- Builds the shown map (a new map starts whole): the one asked for, or the game's (it changed
 -- its map: opening, its navigation bar). Our map moves by itself: see Core.lua, ShownMapID.
-local function LoadMap(force, wanted)
+-- carry: the view kept as it was on screen (CarryAt: crossed into this zone from the one beside
+-- it), instead of the map whole.
+function LoadMap(force, wanted, carry)
 	if not active then return end
 	local id = wanted or map:GetMapID()
 	local changed = id ~= mapID
 	if changed or force then
 		if id ~= mapID then
 			zoom, target, wantX, wantY = 1, 1, 0.5, 0.5
-			drag, anchor = nil, nil
-			follow.paused = false -- another map: not taken over yet
+			drag, anchor, cross = nil, nil, false
+			if not carry then follow.paused = false end -- another map: not taken over yet
 		end
 		mapID = id
 		laidScale = nil -- another canvas: the pins are laid out again
 		exploredDirty = false
+		-- (the layers' levels from the canvas' again: the game may have moved the map's since)
+		local level = canvas:GetFrameLevel()
+		art:SetFrameLevel(level + 2)
+		detail:SetFrameLevel(level + 3)
+		if areas then areas:SetFrameLevel(level + 5) end
 		LoadArt()
+		LoadBeyond() -- (after LoadArt: the canvas has the map's size)
+		stitched = ns.MapStitch:Load(mapID, beyond)
+		art:SetShown(not stitched) -- (one painting: the zone's own art, brighter and sharper, stood out, 22/11)
+		deep = Depth(mapID)
+		detail:SetClipsChildren(not beyond)
+		if carry and changed and beyond and beyond.continent == carry.continent then
+			local fit = Fit()
+			if fit then
+				-- the same continent's width on screen, the same spot in the view's middle (the
+				-- zoom glides back within this map's limits from there)
+				local rect = beyond.rect
+				zoom = carry.width * (rect[2] - rect[1]) / canvas:GetWidth() / fit
+				target = max(1, min(MaxZoom(), zoom))
+				wantX = (carry.x - rect[1]) / (rect[2] - rect[1])
+				wantY = (carry.y - rect[3]) / (rect[4] - rect[3])
+			end
+		end
 		LoadExplored()
 		F.Call(ns.MapDetail.Load, ns.MapDetail, mapID) -- (after LoadArt: the canvas has the map's size)
 		OwnMap.DrawAreas()
@@ -1185,6 +1470,11 @@ end
 
 function OwnMap:ShowMap(id)
 	LoadMap(false, id)
+end
+
+-- The shown map built again where it is (an option of what it draws past the edge changed).
+function OwnMap:Reload()
+	if active then LoadMap(true) end
 end
 
 --[[ Our breadcrumb ]]--
@@ -1291,12 +1581,13 @@ local function Switch(on)
 		mapID = nil
 		gameCanvas:Hide()
 		view:Show()
-		ns.Pins:SetHost(canvas, canvas:GetFrameLevel() + 5)
+		ns.Pins:SetHost(canvas, canvas:GetFrameLevel() + 6)
 		LoadMap(true)
 	else
 		if view then view:Hide() end
 		drag = nil
 		ns.MapDetail:Clear()
+		ns.MapStitch:Clear()
 		F.Call(ReleaseForeign)
 		gameCanvas:Show()
 		ns.Pins:SetHost(gameCanvas)
@@ -1325,12 +1616,13 @@ local function Setup()
 	scroll = map and map.ScrollContainer
 	gameCanvas = map and map.GetCanvas and map:GetCanvas()
 	if not (scroll and gameCanvas) then return end
-	hooksecurefunc(map, "OnMapChanged", function() LoadMap() end)
+	-- (following you on a zoom into the next zone: the view kept as it is, FollowCarry)
+	hooksecurefunc(map, "OnMapChanged", function() LoadMap(false, nil, FollowCarry(map:GetMapID())) end)
 	-- every map the game is set to, the same one too: opening (back to the map you are in),
 	-- its navigation bar, the quest log. (OnMapChanged fires only for another map: ours, which
 	-- moves by itself, would stay where it was browsed.)
 	hooksecurefunc(map, "SetMapID", function(_, id)
-		if type(id) == "number" then LoadMap(false, id) end
+		if type(id) == "number" then LoadMap(false, id, FollowCarry(id)) end
 	end)
 	map:HookScript("OnShow", function()
 		if not active then return end
@@ -1396,6 +1688,7 @@ ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
 end)
 ns:RegisterEvent("MAP_EXPLORATION_UPDATED", function()
 	if not active then return end
+	ns.MapStitch:Explored() -- (the fog read again)
 	if map:IsShown() then
 		LoadExplored() -- (only the explored areas change, not the map's art)
 	else

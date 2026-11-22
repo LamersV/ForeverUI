@@ -185,6 +185,7 @@ Map\Data\Graveyards.lua
 Map\Data\QuestGivers.lua
 Map\Data\Convergences.lua
 Map\Data\MinimapTiles.lua
+Map\Data\StitchWorld.lua
 Map\Data\Services.lua
 Map\Waypoint.lua
 Map\Pins.lua
@@ -197,6 +198,7 @@ Map\Rares.lua
 Map\Markers.lua
 Map\QuestAreas.lua
 Map\MapDetail.lua
+Map\MapStitch.lua
 Map\OwnMap.lua
 Map\Quests.lua
 Map\Convergences.lua

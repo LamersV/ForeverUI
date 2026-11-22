@@ -45,7 +45,7 @@ local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
 
 local floor, min, max = math.floor, math.min, math.max
 
-local layer -- the frame the squares are drawn on (our map's art: cut at the map's edges)
+local layer -- the frame the squares are drawn on (over our map's art, its size; past a zone's edge too: OwnMap.lua)
 local rect, set, cityMost -- the shown map's world rectangle (ns.MapRect), its continent's squares, its cap
 local shown, spare, wanted = {}, {}, {} -- square key -> texture; free textures; keys in view
 local lastAlpha
@@ -69,7 +69,8 @@ local function DropAll()
 	lastAlpha = nil
 end
 
--- frame: our map's art frame (its size is the map's: 0-1 on the map is its width and height).
+-- frame: over our map's art, its size (0-1 on the map is its width and height). The squares are
+-- placed by the world, so past a zone's edge (where the view may go) they go on without a seam.
 function MapDetail:Attach(frame)
 	layer = frame
 end
@@ -134,7 +135,7 @@ function MapDetail:Update(x, y, halfX, halfY, w, h, scale, zoom, maxZoom)
 					if not texture then
 						texture = tremove(spare)
 						if not texture then
-							-- over the art and its explored areas (ARTWORK 0-2), under the highlight (OVERLAY)
+							-- over the art and its explored areas (their frame under this one), under the highlight (OVERLAY)
 							texture = layer:CreateTexture(nil, "ARTWORK", nil, 5)
 							texture:SetDesaturation(DESATURATION)
 							texture:SetVertexColor(TINT_R, TINT_G, TINT_B)
