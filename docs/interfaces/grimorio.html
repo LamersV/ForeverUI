@@ -53,13 +53,12 @@
 	.pgb .glyph { width: 10px; height: 10px; }
 	.pgb.dis { color: var(--textDisabled); border-color: var(--line); }
 
-	/* página "O que treinar" (Training/Tab.lua): PAD 12, TOP_H 40, HEADER_H 28, ROW_H 40, ICON 28 em 10 */
+	/* página "O que treinar" (Training/Tab.lua): PAD 12, linhas empilhadas (LINE_GAP 4, LIST_GAP 10), HEADER_H 28, ROW_H 40, ICON 28 em 10 */
 	.tr { position: absolute; background: var(--window); border: 1.5px solid var(--edge); border-radius: 6px; }
 	.tr .ttl { position: absolute; left: 12px; top: 12px; }
-	.tr .cred { position: absolute; left: 12px; top: 33px; }
-	.tr .tot { position: absolute; right: 12px; top: 12px; font-size: 12px; display: flex; gap: 22px; }
-	.tr .disc { position: absolute; right: 12px; top: 31px; }
-	.tl { position: absolute; left: 12px; right: 26px; top: 52px; bottom: 12px; overflow: hidden; }
+	.tr .tot { position: absolute; left: 12px; top: 33px; font-size: 12px; display: flex; gap: 10px; }
+	.tr .disc { position: absolute; left: 12px; top: 51px; color: var(--textMuted); }
+	.tl { position: absolute; left: 12px; right: 26px; top: 74px; bottom: 12px; overflow: hidden; }
 	.th { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; position: relative; font-size: 13px; color: var(--title); }
 	.th::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: var(--rimSoft); }
 	.th .glyph { width: 10px; height: 10px; color: var(--textMuted); }
@@ -196,12 +195,11 @@
 			<span class="setb" style="left:484px;top:45px"><i class="glyph g-chevron"></i></span>
 
 			<div class="tr" style="left:23px;top:84px;width:484px;height:616px">
-				<span class="t-title ttl">O que o seu treinador ensina</span>
-				<span class="t-small cred">Dados: What's Training? (Sveng, MIT).</span>
-				<span class="tot"><span>Agora: <span class="money"><span class="g">5<i></i></span><span class="s">94<i></i></span></span></span></span>
-				<span class="t-small disc">10% de desconto (Honrado: Ventobravo)</span>
+				<span class="t-title ttl">O que aprender no treinador</span>
+				<span class="tot"><span>Para aprender agora: <span class="money"><span class="g">5<i></i></span><span class="s">94<i></i></span></span></span></span>
+				<span class="t-small disc">10% de desconto pela reputação com Ventobravo</span>
 				<span class="mk" style="left:2px;top:2px">2</span>
-				<span class="mk" style="left:470px;top:20px">3</span>
+				<span class="mk" style="left:470px;top:38px">3</span>
 
 				<div class="tl">
 					<div class="th"><i class="glyph g-minus"></i>Disponível agora <span class="c">(2)</span><span class="money"><span class="g">5<i></i></span><span class="s">94<i></i></span></span></div>
@@ -241,8 +239,8 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Aba escolhida</b> — a nossa em ciano; as abas do livro pintadas sem seleção enquanto a página está aberta. Clicar numa aba do livro (ou digitar na busca) fecha a página.<span class="src">SetOpen · Training.IsOpen · SpellBook.lua PaintTab</span></div></li>
-		<li><span class="n">2</span><div><b>Título e crédito</b> — “O que o seu treinador ensina” (Title) e a fonte dos dados em Small; a página cobre o cartão das páginas, opaca.<span class="src">MakePage · Training/Tab.lua:315-360 · PAD 12</span></div></li>
-		<li><span class="n">3</span><div><b>Totais e desconto</b> — o que dá para aprender agora e nos próximos níveis (só aparece o que for maior que zero) e o desconto de reputação quando houver.<span class="src">Totals · TRAINING_NOW / TRAINING_SOON / TRAINING_DISCOUNT</span></div></li>
+		<li><span class="n">2</span><div><b>Título</b> — “O que aprender no treinador” (Title); o crédito dos dados (What's Training?) fica na dica da nossa aba. A página cobre o cartão das páginas, opaca.<span class="src">MakePage · Training/Tab.lua · PAD 12</span></div></li>
+		<li><span class="n">3</span><div><b>Totais e desconto</b> — empilhados sob o título, alinhados à esquerda: “Para aprender agora” e “Nos próximos 2 níveis” (só o que for maior que zero) e, abaixo, o desconto de reputação quando houver; a lista começa sob a última linha.<span class="src">Totals · Stack · TRAINING_NOW / TRAINING_SOON / TRAINING_DISCOUNT</span></div></li>
 		<li><span class="n">4</span><div><b>Cabeçalho do grupo</b> — sinal +/− (10, cinza), nome em Heading dourado, a contagem em cinza e o total do grupo à direita; filete dourado embaixo. Clique abre e fecha.<span class="src">Header · InitHeader · HEADER_H 28</span></div></li>
 		<li><span class="n">5</span><div><b>Linha de magia</b> — caixa de linha (surface, borda neutra), ícone de 28 na nossa caixa, nome e grau em cinza, o nível na cor da dificuldade; preço à direita. Dourada com o mouse em cima.<span class="src">Row · InitRow · ROW_H 40 · ICON 28 · ICON_LEFT 10</span></div></li>
 		<li><span class="n">6</span><div><b>O que ainda falta</b> — em vermelho: o grau anterior que falta ou o talento exigido.<span class="src">Needs · TRAINING_NEEDS / TRAINING_TALENT_NEEDS</span></div></li>
