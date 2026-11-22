@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.7.6 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.7.29 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
@@ -92,6 +92,6 @@ ns.dungeons = {
 		{n = "Ruins of Lordaeron", x = 0.722, y = 0.1147, min = 11, max = 24, lfg = 3272},
 	},
 	[2548] = {
-		{n = "Krol'dok Stronghold", x = 0.485, y = 0.261, min = 40, max = 45},
+		{n = "Krol'dok Stronghold", x = 0.375, y = 0.375, min = 40, max = 45},
 	},
 }
