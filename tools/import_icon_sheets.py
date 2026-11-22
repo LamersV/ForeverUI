@@ -151,6 +151,9 @@ GROUP_MARKS = folder("../Media/Classes", ["group_leader", "group_assist"]) + [No
 # the social window's medallion (temp/prompts/icons/65-social-window.md)
 SOCIAL_WINDOW = folder("../Media/Tabs", ["social_window"]) + [None] * 3
 
+# the world map's "3D map" button (temp/prompts/icons/66-map3d.md)
+MAP3D = ["Media/map3d"] + [None] * 3
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("arte/icones/42-ui-a.png", 4, 4, UI_A),
@@ -183,6 +186,7 @@ SHEETS = [
     ("arte/icones/63-social.png", 4, 4, SOCIAL),
     ("arte/icones/64-group-marks.png", 2, 2, GROUP_MARKS),
     ("arte/icones/65-social-window.png", 2, 2, SOCIAL_WINDOW),
+    ("arte/icones/66-map3d.png", 2, 2, MAP3D),
 ]
 
 

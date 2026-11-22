@@ -112,6 +112,7 @@ def read_tga(path):
 # (title, where the addon uses them, prompt, the importer's list)
 SECTIONS = [
     ("Rastreamento, minimapa e addons", "Menu de rastreamento do minimapa, botões do minimapa, ícones dos addons e a seta do jogador.", "42-ui-icons", sheets.UI_A + sheets.UI_B),
+    ("Mapa 3D", "Botão \"Mapa 3D\" na coluna de botões do mapa-múndi (as imagens do minimapa em qualquer zoom).", "66-map3d", sheets.MAP3D),
     ("Marcadores do mapa", "Marcadores que o jogador põe no mapa (Markers.lua guarda pelo número: a ordem é fixa).", "42-ui-icons", sheets.UI_C),
     ("Pinos do mapa", "Pinos do mapa-múndi e do minimapa: voos, masmorras, transportes, raros, convergências.", "24-original-icons", sheets.TINY_A + sheets.TINY_B),
     ("Missões", "Pinos de missão no mapa e no minimapa (disponível, entregar, diária, objetivos).", "53-quest-icons", sheets.QUESTS),

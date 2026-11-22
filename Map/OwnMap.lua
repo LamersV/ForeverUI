@@ -108,6 +108,8 @@ local function Place()
 	canvas:ClearAllPoints()
 	-- (offsets in the canvas' own units)
 	canvas:SetPoint("TOPLEFT", view, "TOPLEFT", vw / 2 / scale - x * w, -(vh / 2 / scale - y * h))
+	-- the minimap's detail up close (MapDetail.lua): the squares in view, at the strength of this zoom
+	F.Call(ns.MapDetail.Update, ns.MapDetail, x, y, min(0.5, vw / (w * scale) / 2), min(0.5, vh / (h * scale) / 2), w, h, scale, zoom, MaxZoom())
 	-- the pins, the character and the group are on the canvas and move with it: laid out
 	-- again only when its scale changes (zoom, a new map, the window's size). While the zoom
 	-- glides, only kept at their size on screen (Pins:Rescale: no clusters, no selection), laid
@@ -131,6 +133,11 @@ local function Place()
 	if areas and scale ~= areasScale then
 		areasDirty = true
 	end
+end
+
+-- The view placed again where it is (an option of what it draws changed).
+function OwnMap:Replace()
+	if active then Place() end
 end
 
 function OwnMap.DrawAreas()
@@ -1104,6 +1111,7 @@ local function Create()
 	highlight = art:CreateTexture(nil, "OVERLAY")
 	highlight:SetBlendMode("ADD")
 	highlight:Hide()
+	ns.MapDetail:Attach(art) -- the minimap's squares, over the art (MapDetail.lua)
 
 	-- quest areas, over the art and under the pins (+5)
 	areas = ns.QuestAreas:Create(canvas)
@@ -1163,6 +1171,7 @@ local function LoadMap(force, wanted)
 		exploredDirty = false
 		LoadArt()
 		LoadExplored()
+		F.Call(ns.MapDetail.Load, ns.MapDetail, mapID) -- (after LoadArt: the canvas has the map's size)
 		OwnMap.DrawAreas()
 		lastHighlight = nil
 		highlight:Hide()
@@ -1287,6 +1296,7 @@ local function Switch(on)
 	else
 		if view then view:Hide() end
 		drag = nil
+		ns.MapDetail:Clear()
 		F.Call(ReleaseForeign)
 		gameCanvas:Show()
 		ns.Pins:SetHost(gameCanvas)

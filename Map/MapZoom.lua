@@ -149,6 +149,7 @@ end
 
 local rail = {} -- our buttons, top to bottom: zoom in, zoom out, center, own map, filter, markers
 local ownButton
+local detailButton -- the minimap's pictures always (MapDetail.lua)
 local pinButton -- the game's, under ours
 local movingPin = false
 
@@ -190,7 +191,24 @@ local function CreateButtons()
 	Tip(center, L.ZOOM_CENTER, L.ZOOM_CENTER_TIP)
 	center.zoom = true
 
-	rail = {zoomIn, zoomOut, center}
+	-- the minimap's pictures (MapDetail.lua) always, at any zoom, or only up close: lit while always
+	local detail = MakeButton(holder, BUTTON, function() ns.MapDetail:ToggleAlways() end)
+	-- (its own icon: temp/prompts/icons/66-map3d.md, imported 22/11)
+	detail.Icon = Art(detail, ns.MEDIA .. "map3d")
+	detail:HookScript("OnEnter", function(self)
+		local on = ns.db.mapDetailAlways
+		UI.ShowTooltip(self, L.DETAIL_ALWAYS, nil, "ANCHOR_LEFT")
+		local r, g, b = T.RGBA(on and "accent" or "textMuted")
+		GameTooltip:AddLine(on and L.DETAIL_ALWAYS_ON or L.DETAIL_ALWAYS_OFF, r, g, b, true)
+		r, g, b = T.RGBA("text")
+		GameTooltip:AddLine(L.DETAIL_ALWAYS_TIP, r, g, b, true)
+		GameTooltip:Show()
+	end)
+	detail:HookScript("OnLeave", UI.HideTooltip)
+	detail.detail = true
+	detailButton = detail
+
+	rail = {zoomIn, zoomOut, center, detail}
 
 	-- our own map on and off (OwnMap.lua): lit (accent rim, icon in colour) while it is on
 	local own = MakeButton(holder, BUTTON, function() ns.OwnMap:Toggle() end)
@@ -243,8 +261,14 @@ local function UpdateButtons()
 		ownButton:SetActive(on)
 		ownButton.Icon:SetDesaturated(not on)
 	end
+	if detailButton then
+		local on = ns.db.mapDetailAlways and true or false
+		detailButton:SetActive(on)
+		detailButton.Icon:SetDesaturated(not on)
+	end
 	for _, item in ipairs(rail) do
-		local shown = (item.zoom and zoomShown) or (item.markers and ns.db.markersShown)
+		local shown = (item.zoom and zoomShown) or (item.detail and zoomShown and ns.db.mapDetail)
+			or (item.markers and ns.db.markersShown)
 			or (item.ownMap and ns.db.ownMapButton) or (item.filter and ns.db.mapFilterButton)
 		item:SetShown(shown and true or false)
 		if shown then

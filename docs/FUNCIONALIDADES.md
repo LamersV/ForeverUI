@@ -780,6 +780,17 @@ Pedidos de 15/11/2026. Reiniciar o jogo: há um arquivo novo (`Blizzard/CastBars
 | R10-08 | Barras de ataque da arma | Mão principal, secundária e à distância: caixa do tema, preenchimento calmo, faísca, rótulos do tema; fora de alcance esmaece | ⬜ |
 | R10-09 | Pontas das barras de XP e reputação | Preenchimento, faixa de descanso e divisões dentro das pontas arredondadas; ganhar XP anima; marcas de divisão ligam/desligam na hora | ⬜ |
 
+## Detalhe do minimapa no mapa (21/11/2026)
+
+Pedido de 21/11/2026, a partir do OpenMap (`Map/Close.lua`). Reiniciar o jogo: há um arquivo novo (`Map/MapDetail.lua`).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R12-01 | Detalhe do minimapa ao aproximar | No nosso mapa, numa zona (ex.: Floresta de Elwynn), dar zoom com a roda até o máximo: a partir de ~2x as imagens do minimapa (árvores, estradas, casas) aparecem misturadas ao mapa pintado, chegando à intensidade da opção e, da metade do zoom máximo em diante, crescendo até o minimapa dominar no zoom máximo (o desenho pintado quase some; ajustado em 21/11 porque ficava fraco), sem emendas entre os quadrados e no lugar certo (estradas e lagos batendo com o desenho). Afastar: somem aos poucos. Na vista inteira da zona: nada. Repetir numa zona grande (Sertões: antes não aparecia nada) e numa pequena: o detalhe entra no mesmo zoom nas duas | ⬜ |
+| R12-02 | Onde não aparece | Altaforja e Cidade Baixa: nunca; Ventobravo, Orgrimmar, Penhasco do Trovão, Darnassus: no máximo metade; cavernas, masmorras e o mapa-múndi: nunca. No mapa do continente com zoom máximo: só se os quadrados ficarem grandes | ⬜ |
+| R12-03 | Opções | Opções > Mapa-múndi > Zoom e tamanho: "Detalhe do minimapa ao aproximar" desliga na hora; "Intensidade do detalhe" muda a mistura enquanto arrasta | ⬜ |
+| R12-04 | Botão "Mapa 3D" (22/11) | Na coluna de botões à direita do mapa, abaixo do de centralizar, o botão do olho de águia: clicar acende (borda colorida) e o mapa passa a mostrar as imagens do minimapa por inteiro em qualquer zoom, inclusive a zona inteira (Sertões também) e as capitais; clicar de novo volta ao normal (só ao aproximar). A escolha fica guardada. Mesma opção em Opções > Mapa-múndi > Zoom e tamanho, "Sempre o mapa 3D". Altaforja e Cidade Baixa: nunca. Com "Detalhe do minimapa ao aproximar" desligado, o botão some | ⬜ |
+
 ## Ajustes da sexta e sétima rodadas de testes (o que testar além das linhas acima)
 
 Pedidos de 15/11/2026. Reiniciar o jogo: há arquivos novos (`Blizzard/Nameplates.lua`, `ObjectiveTracker.lua`, `Auras.lua`).

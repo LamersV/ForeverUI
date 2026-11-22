@@ -120,6 +120,12 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	P:Note{L.MAP_ZOOM_OPENMAP, hidden = Open}
 	P:Note{L.MAP_ZOOM_OWN, hidden = Blocked}
 	P:Slider{"mapMaxZoom", L.OPT_MAP_MAX_ZOOM, 2, 8, 1, format = "%dx", hidden = Blocked}
+	local detail = P:Check{"mapDetail", L.OPT_MAP_DETAIL, tip = L.OPT_MAP_DETAIL_TIP, hidden = Blocked,
+		apply = function() ns.MapDetail:Apply() end}
+	P:Slider{"mapDetailAlpha", L.OPT_MAP_DETAIL_ALPHA, 0.2, 1, 0.05, percent = true, live = true, parent = detail,
+		hidden = Blocked, apply = function() ns.MapDetail:Apply() end}
+	P:Check{"mapDetailAlways", L.OPT_MAP_DETAIL_ALWAYS, tip = L.DETAIL_ALWAYS_TIP, parent = detail, hidden = Blocked,
+		apply = function() ns.MapDetail:Apply() end}
 	P:Check{"mapButtons", L.OPT_MAP_BUTTONS, hidden = Blocked, apply = function() ns.MapZoom:RefreshButtons() end}
 	P:Check{"mapFollow", L.OPT_MAP_FOLLOW, tip = L.OPT_MAP_FOLLOW_TIP, hidden = Blocked}
 	local resize = P:Check{"mapResize", L.OPT_MAP_RESIZE, tip = L.OPT_MAP_RESIZE_TIP, hidden = Blocked,
