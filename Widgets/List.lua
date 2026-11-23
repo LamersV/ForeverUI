@@ -192,6 +192,7 @@ function UI.ScrollArea(parent)
 		-- the bar only while there is something to scroll
 		bar:Hide()
 		area:HookScript("OnScrollRangeChanged", function(_, _, yRange)
+			if F.IsSecret(yRange) then return end -- (a secret value inside the content: left as is)
 			bar:SetShown((yRange or 0) > 0.5)
 		end)
 	else
