@@ -229,5 +229,13 @@ Groups\UI\Window.lua
 Groups\BlizzardTab.lua
 Groups\Settings.lua
 
+# Bestiary: inspect an NPC (model, sheet, weaknesses) and what is learned about every NPC seen
+Bestiary\Core.lua
+Bestiary\Rules.lua
+Bestiary\Learn.lua
+Bestiary\Window.lua
+Bestiary\PlayerGear.lua
+Bestiary\Settings.lua
+
 # Last: publishes the options page to the game's list, once every part has logged in
 Core\Finish.lua

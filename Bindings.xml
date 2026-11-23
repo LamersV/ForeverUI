@@ -6,4 +6,7 @@
 	<Binding name="FOREVERGROUPS_TOGGLE" category="BINDING_HEADER_FOREVERUI">
 		ForeverGroups_Toggle()
 	</Binding>
+	<Binding name="FOREVERUI_INSPECT" category="BINDING_HEADER_FOREVERUI">
+		ForeverUI_Inspect()
+	</Binding>
 </Bindings>

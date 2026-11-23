@@ -73,6 +73,18 @@ T.reaction = {
 	grey = {0.5, 0.5, 0.5}, -- tapped by others, offline
 }
 
+-- A magic school's colour, by its bit (the game's combat log colours: data, as the reaction's):
+-- the bestiary's schools (Bestiary/Window.lua).
+T.school = {
+	[1] = {1, 1, 0}, -- physical
+	[2] = {1, 0.9, 0.5}, -- holy
+	[4] = {1, 0.5, 0}, -- fire
+	[8] = {0.3, 1, 0.3}, -- nature
+	[16] = {0.5, 1, 1}, -- frost
+	[32] = {0.5, 0.5, 1}, -- shadow
+	[64] = {1, 0.5, 1}, -- arcane
+}
+
 -- 4 px grid
 T.space = {xs = 4, sm = 8, md = 12, lg = 16, xl = 24, xxl = 32}
 

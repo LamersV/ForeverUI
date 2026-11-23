@@ -18,7 +18,7 @@ ignore = {
 globals = {
 	"BINDING_HEADER_FOREVERUI", "BINDING_NAME_FOREVERGROUPS_TOGGLE", "ForeverGroups_Toggle",
 	"ForeverUI_OnCompartmentClick", "ForeverUI_OnCompartmentEnter", "ForeverUI_OnCompartmentLeave",
-	"BINDING_NAME_FOREVERUI_OPTIONS", "ForeverUI_ToggleOptions",
+	"BINDING_NAME_FOREVERUI_OPTIONS", "ForeverUI_ToggleOptions", "BINDING_NAME_FOREVERUI_INSPECT", "ForeverUI_Inspect",
 	"ForeverUICharDB", "ForeverUIDB", "GetMinimapShape", "seterrorhandler", "SLASH_FOREVERMAPWAY1",
 	"SLASH_FOREVERUI1", "SLASH_FOREVERUI2", "SlashCmdList",
 }
@@ -116,7 +116,7 @@ read_globals = {
 	"tinsert", "ToggleCalendar", "ToggleCharacter", "TokenFrame", "TooltipDataProcessor", "TradeFrame",
 	"TreeDataProviderConstants", "tremove", "UIErrorsFrame", "UiMapPoint", "UIParent", "UIPanelWindows", "UISpecialFrames", "ShowUIPanel",
 	"UNIT_SKINNABLE_LEATHER", "UnitAffectingCombat", "UnitBuff", "UnitCanAttack", "UnitChannelInfo",
-	"UnitClass", "UnitClassification", "UnitCreatureType", "UnitExists", "UnitFactionGroup", "UnitGUID",
+	"UnitClass", "UnitClassification", "UnitCreatureFamily", "UnitCreatureType", "GetUnitSpeed", "UnitExists", "UnitFactionGroup", "UnitGUID",
 	"UnitInVehicle", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGameObject", "UnitIsGhost",
 	"UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsInInteractRange", "UnitIsInteractable", "UnitIsPlayer",
 	"UnitIsTapDenied", "UnitIsUnit", "UnitLevel", "UnitName", "UnitOnTaxi", "UnitPopup_OpenMenu",

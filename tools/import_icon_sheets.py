@@ -154,6 +154,13 @@ SOCIAL_WINDOW = folder("../Media/Tabs", ["social_window"]) + [None] * 3
 # the world map's "3D map" button (temp/prompts/icons/66-map3d.md)
 MAP3D = ["Media/map3d"] + [None] * 3
 
+# the Inspect window: creature types and the bestiary (temp/prompts/icons/67-bestiary-icons.md)
+BESTIARY = folder("../Media/Creatures", ["beast", "undead", "humanoid", "elemental", "demon", "dragonkin",
+    "giant", "mechanical", "critter", "totem", "unknown", "bestiary"]) + [None] * 4
+
+# the Inspect window's side tabs (temp/prompts/icons/68-bestiary-tabs.md)
+BESTIARY_TABS = folder("../Media/Tabs", ["bestiary_overview", "bestiary_weakness"]) + [None] * 2
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("arte/icones/42-ui-a.png", 4, 4, UI_A),
@@ -187,6 +194,8 @@ SHEETS = [
     ("arte/icones/64-group-marks.png", 2, 2, GROUP_MARKS),
     ("arte/icones/65-social-window.png", 2, 2, SOCIAL_WINDOW),
     ("arte/icones/66-map3d.png", 2, 2, MAP3D),
+    ("arte/icones/67-bestiary.png", 4, 4, BESTIARY),
+    ("arte/icones/68-bestiary-tabs.png", 2, 2, BESTIARY_TABS),
 ]
 
 

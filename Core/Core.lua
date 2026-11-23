@@ -568,6 +568,7 @@ local REQUIRED = {
 	function() return F.Hub and F.Hub.Options and F.Hub.ErrorWindow end,
 	function() return F.Map and F.Map.OwnMap and F.Map.OpenSettings end,
 	function() return F.Groups and F.Groups.ToggleWindow and F.Groups.OpenSettings end,
+	function() return F.Bestiary and F.Bestiary.Open and F.Bestiary.Rules and F.Bestiary.Learn end,
 }
 
 F:RegisterEventOnce("PLAYER_LOGIN", function()
