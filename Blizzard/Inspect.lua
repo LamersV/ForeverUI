@@ -232,23 +232,26 @@ local LEFT = {"Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "W
 local RIGHT = {"Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1"}
 local WEAPONS = {"MainHand", "SecondaryHand", "Ranged"}
 
+local extra = 0 -- room at the window's right for a panel of ours (Inspect.SetExtra)
+
 local function Layout()
 	local head = _G.InspectHeadSlot
 	if not IsFrame(head) then return end
 	local size = head:GetHeight()
 	if type(size) ~= "number" or size <= 0 then return end
-	window:SetSize(WIDTH, HEIGHT)
-	local function Column(names, point, x)
+	window:SetSize(WIDTH + extra, HEIGHT)
+	-- (both columns from the window's left: a wider window keeps them where they are)
+	local function Column(names, x)
 		for i, slot in ipairs(names) do
 			local button = _G["Inspect" .. slot .. "Slot"]
 			if IsFrame(button) then
 				button:ClearAllPoints()
-				button:SetPoint(point, window, point, x, -SLOTS_TOP - (i - 1) * (size + SLOT_GAP))
+				button:SetPoint("TOPLEFT", window, "TOPLEFT", x, -SLOTS_TOP - (i - 1) * (size + SLOT_GAP))
 			end
 		end
 	end
-	Column(LEFT, "TOPLEFT", SIDE)
-	Column(RIGHT, "TOPRIGHT", -SIDE)
+	Column(LEFT, SIDE)
+	Column(RIGHT, WIDTH - SIDE - size)
 	local columnsBottom = SLOTS_TOP + #LEFT * size + (#LEFT - 1) * SLOT_GAP
 	local row = #WEAPONS * size + (#WEAPONS - 1) * SLOT_GAP
 	for i, slot in ipairs(WEAPONS) do
@@ -355,6 +358,28 @@ local function Setup()
 	end)
 	-- (the level line under the title in our font, its class colour codes the game's)
 	Kit.Shadowed(Kit.Font(_G.InspectLevelText, "Body", nil, true) or _G.InspectLevelText)
+end
+
+-- Room for a panel of ours at the window's right (Bestiary/PlayerGear.lua: what the player's items
+-- add up to, beside the character page): the window width wider, the level line (the game's
+-- LevelTextWrapper, TOP of the page, 40 down in its XML) kept centred over the slots. False while
+-- the window is not dressed (the skin off or not loaded yet): the caller places its panel itself.
+Inspect.WIDTH, Inspect.TITLE_H = WIDTH, TITLE_H
+local LEVEL_Y = -40
+function Inspect.SetExtra(width)
+	if not dressed or not IsFrame(window) then return false end
+	width = width or 0
+	if width ~= extra then
+		extra = width
+		window:SetWidth(WIDTH + extra)
+		local page = _G.InspectPaperDollFrame
+		local wrapper = IsFrame(page) and page.LevelTextWrapper
+		if IsFrame(wrapper) then
+			wrapper:ClearAllPoints()
+			wrapper:SetPoint("TOP", page, "TOP", -extra / 2, LEVEL_Y)
+		end
+	end
+	return true
 end
 
 function Inspect.Apply()
