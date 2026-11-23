@@ -87,6 +87,21 @@
 	.fsc .rail { flex: 1; width: 4px; border-radius: 2px; background: var(--line); position: relative; }
 	.fsc .thumb { position: absolute; left: -1px; right: -1px; top: var(--top, 0%); height: var(--h, 30%); border-radius: 3px; background: var(--textMuted); }
 	.stage .wrapR { padding-right: 52px; }
+	/* painel "Equipamento" (Bestiary/PlayerGear.lua): dentro da janela, que fica 240 mais larga
+	   (Inspect.SetExtra: 660 x 490), à direita dos espaços, abaixo da barra de título (22), com uma
+	   linha separando; linhas de 18, número à direita */
+	.gear { position: absolute; left: 420px; top: 22px; bottom: 0; width: 240px; }
+	.gear::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: var(--rimSoft); }
+	.gear .gtitle { position: absolute; left: 12px; top: 8px; }
+	.gear .gline { position: absolute; left: 8px; right: 8px; top: 30px; height: 1px; background: var(--rimSoft); }
+	.gear .gbody { position: absolute; left: 12px; right: 28px; top: 38px; }
+	.gear .fhead { margin: 12px 0 4px; } .gear .fhead:first-child { margin-top: 0; }
+	.gear .gr { height: 18px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 12px; }
+	.gear .gr > span:first-child { color: var(--textMuted); display: flex; align-items: center; gap: 6px; }
+	.gear .gr b { font: 400 12px var(--font-num); color: var(--text); }
+	.gear .gr b.z { color: var(--textDisabled); }
+	.gear .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--s); }
+	.gear .gnote { position: absolute; left: 12px; right: 12px; bottom: 12px; font-size: 11px; color: var(--textMuted); line-height: 1.35; }
 	/* medalhão (Kit.MedallionArt, Window.lua:93-106): 50 px no canto da janela (as bordas na dela,
 	   os dois filetes viram um), cantos superior direito e inferior esquerdo retos; ícone pintado de 40 */
 	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
@@ -336,18 +351,18 @@
 </section>
 
 <section class="scene">
-	<h2>Inspecionar outro jogador <small>janela do jogo (Blizzard_InspectUI), aumentada para 420 × 490 (a do jogo: 338 × 424); código <code>Blizzard/Inspect.lua</code></small></h2>
+	<h2>Inspecionar outro jogador <small>janela do jogo (Blizzard_InspectUI), aumentada para 420 × 490 (a do jogo: 338 × 424); código <code>Blizzard/Inspect.lua</code>; com o painel “Equipamento” (<code>Bestiary/PlayerGear.lua</code>) a janela fica com 660</small></h2>
 	<div class="stage">
 		<div class="wrapR">
-		<div class="ui fw" style="width:420px;height:490px;display:block">
+		<div class="ui fw" style="width:660px;height:490px;display:block">
 			<span class="medal"><img src="img/Media/Classes/class_druid.png" alt=""></span>
 			<div class="tb" style="height:22px"><span class="t-title" style="color:#fff">La Farsa</span><span class="fib"><i class="glyph g-close"></i></span></div>
 			<span class="mk" style="left:52px;top:4px">1</span>
 			<div class="bm on" style="top:30px"><img src="img/game/inv_misc_head_orc_01.png" alt=""></div>
 			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
 			<div class="bm" style="top:122px"><img src="img/Media/Tabs/guild_info.png" alt=""></div>
-			<span class="mk" style="left:470px;top:52px">2</span>
-			<div class="a t-body" style="left:0;right:0;top:36px;text-align:center"><span style="color:var(--c-druid)">Druida</span> Nível 41</div>
+			<span class="mk" style="left:712px;top:52px">2</span>
+			<div class="a t-body" style="left:0;width:420px;top:36px;text-align:center"><span style="color:var(--c-druid)">Druida</span> Nível 41<br><span class="t-gold">Nível de item médio 38,4</span></div>
 			<div class="model" style="left:63px;top:70px;width:294px;height:352px">
 				<div class="halo"></div><div class="floor"></div>
 				<svg class="fig" width="100" height="250" viewBox="0 0 120 300"><g fill="#cfd8e3"><circle cx="60" cy="30" r="20"/><path d="M28 58q32-12 64 0l10 98-14 4-6-62-4 72 6 120h-22l-2-110-2 110H36l6-120-4-72-6 62-14-4z"/></g></svg>
@@ -374,6 +389,36 @@
 			<span class="slot q3" style="left:146px;top:436px"><img src="img/game/inv_sword_50.png" alt=""></span>
 			<span class="slot empty" style="left:191px;top:436px"><img src="img/Media/Slots/slot_offhand.png" alt=""></span>
 			<span class="slot empty" style="left:236px;top:436px"><img src="img/Media/Slots/slot_ranged.png" alt=""></span>
+			<div class="gear">
+				<span class="t-title gtitle">Equipamento</span><div class="gline"></div>
+				<div class="gbody">
+					<div class="fhead">Resumo</div>
+										<div class="gr"><span>Tipo de armadura</span><b>Couro</b></div>
+					<div class="gr"><span>Talentos</span><b>Feral (5/26/0)</b></div>
+					<div class="fhead">Atributos</div>
+					<div class="gr"><span>Força</span><b>+22</b></div>
+					<div class="gr"><span>Agilidade</span><b>+31</b></div>
+					<div class="gr"><span>Vigor</span><b>+45</b></div>
+					<div class="gr"><span>Intelecto</span><b>+18</b></div>
+					<div class="gr"><span>Espírito</span><b>+9</b></div>
+					<div class="gr"><span>Armadura</span><b>1240</b></div>
+					<div class="fhead">Resistências</div>
+					<div class="gr"><span><i class="dot" style="--s:#FF8000"></i>Fogo</span><b class="z">0</b></div>
+					<div class="gr"><span><i class="dot" style="--s:#4DFF4D"></i>Natureza</span><b>10</b></div>
+					<div class="gr"><span><i class="dot" style="--s:#80FFFF"></i>Gelo</span><b class="z">0</b></div>
+					<div class="gr"><span><i class="dot" style="--s:#8080FF"></i>Sombra</span><b class="z">0</b></div>
+					<div class="gr"><span><i class="dot" style="--s:#FF80FF"></i>Arcano</span><b class="z">0</b></div>
+					<div class="fhead">Outros bônus</div>
+					<div class="gr"><span>Poder de ataque</span><b>+40</b></div>
+					<div class="gr"><span>Chance de acerto crítico</span><b>+1</b></div>
+				</div>
+				<div class="gnote">A soma dos itens: sem os valores base, talentos, encantamentos e bônus.</div>
+				<span class="mk" style="left:110px;top:12px">5</span>
+				<span class="mk" style="left:150px;top:60px">6</span>
+				<span class="mk" style="left:150px;top:168px">7</span>
+				<span class="mk" style="left:150px;top:290px">8</span>
+				<span class="mk" style="left:150px;top:460px">9</span>
+			</div>
 		</div>
 		</div>
 	</div>
@@ -382,6 +427,11 @@
 		<li><span class="n">2</span><div><b>Abas como marcadores</b> — Personagem (o retrato do jogador), JxJ (<code>char_pvp</code>) e Guilda (<code>guild_info</code>, só quando ele tem guilda), na mesma coluna das outras janelas; a escolhida em ciano.<span class="src">DressTabs · PlaceTabs · Kit.LargeSideTab</span></div></li>
 		<li><span class="n">3</span><div><b>Modelo</b> — o fundo de raça e a moldura do jogo dão lugar ao nosso fundo (gradiente escuro, halo ciano, sombra no chão); o modelo 3D é do jogo.<span class="src">DressModel · Kit.ModelBackdrop</span></div></li>
 		<li><span class="n">4</span><div><b>Espaços de item</b> — 8 px entre eles (o jogo: 4, as caixas se tocavam); nossa caixa com o filete na cor da qualidade; vazio, o nosso ícone pintado em cinza a 50%.<span class="src">DressSlots · PaintSlot · Kit.ItemButton</span></div></li>
+		<li><span class="n">5</span><div><b>Painel “Equipamento”</b> — dentro da janela: a skin a deixa 240 mais larga só com a página do personagem aberta, a linha do nível continua centralizada sobre os espaços e os marcadores vão para a nova borda; uma linha separa o painel dos espaços. Com a janela no visual do jogo (skin desligada), vira uma gaveta à parte depois dos marcadores. Opção em Jogo &gt; Inspecionar e bestiário. Jogadores nunca entram no bestiário.<span class="src">Inspect.SetExtra · Inspect.lua · Place · Sync · PlayerGear.lua</span></div></li>
+		<li><span class="n">6</span><div><b>Resumo</b> — o tipo de armadura (o do peitoral; o nível médio de item já vem do jogo, sob o nome) e os pontos por árvore de talento com o nome da árvore mais cheia, quando o jogo responde a inspeção dos talentos.<span class="src">Collect · Trees · C_Item.GetItemInfoInstant · GetTalentTabInfo(tab, true)</span></div></li>
+		<li><span class="n">7</span><div><b>Atributos</b> — força, agilidade, vigor, intelecto e espírito somados dos itens, e a armadura; zero em cinza.<span class="src">GetItemStats · ITEM_MOD_*_SHORT · RESISTANCE0_NAME</span></div></li>
+		<li><span class="n">8</span><div><b>Resistências</b> — cada escola com o ponto da sua cor (as do bestiário); zero em cinza: é onde ele é fraco. Sagrado só quando algum item dá.<span class="src">RESISTANCE1..6_NAME · T.school</span></div></li>
+		<li><span class="n">9</span><div><b>Outros bônus e rodapé</b> — todo outro bônus dos itens pelo nome do jogo, em ordem alfabética (o DPS da arma fica de fora). O rodapé lembra que é só a soma dos itens; enquanto o jogo não carregou algum item, “Carregando N item(ns)...” e a soma refaz quando chegam.<span class="src">Refresh · GET_ITEM_INFO_RECEIVED · INSPECT_READY</span></div></li>
 	</ol>
 </section>
 

@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Inspecionar NPC</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* Bestiary/Window.lua: UI.Window 680 x 500 com medalhão (a barra de título fica com os 50 do
+	   medalhão: a janela tem 520); abas em contentTop (62) na largura toda; painel do modelo 236 x 410
+	   à esquerda a partir de 98, cartão de conteúdo 408 x 410 à direita (12 de margem e entre os dois). */
+	.iw { width: 680px; height: 520px; display: block; }
+	.iw .fw-titlebar { height: 50px; }
+	.iw .a { position: absolute; }
+	.iw > .medal { left: -1.5px; top: -1.5px; }
+	.iw .fw-titlebar .sub { font-size: 12px; color: var(--textMuted); white-space: nowrap; }
+	.iw .fw-titlebar .fc { min-height: 0; }
+	/* abas laterais (Kit.SideTabBox): marcadores de 44 na borda direita a partir de 36 do topo, 2 entre
+	   eles, arredondados só por fora; o escolhido ciano e 2 px mais para fora */
+	.stage .wrapR { padding-right: 52px; }
+	.bm { position: absolute; left: 100%; width: 44px; height: 44px; margin-left: -1.5px; display: grid; place-items: center;
+		background: var(--window); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 6px 6px 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; background: var(--raised); border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.chip { height: 20px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 10px; font-size: 11px;
+		background: var(--control); border: 1.5px solid var(--edge); color: var(--textMuted); }
+	.chip .glyph { width: 8px; height: 8px; }
+	.chip.live { color: var(--accent); border-color: rgba(79,195,247,.45); }
+
+	/* painel do modelo (Kit.ModelBackdrop, como no personagem) */
+	.model { position: absolute; overflow: hidden; border-radius: var(--radius); border: 1.5px solid var(--edge);
+		background: linear-gradient(rgb(29,31,34), rgb(8,8,10)); }
+	.model .halo { position: absolute; width: 260px; height: 260px; left: 50%; top: 46%; margin: -130px 0 0 -130px; border-radius: 50%;
+		background: radial-gradient(closest-side, rgba(79,195,247,.16), rgba(79,195,247,0)); }
+	.model .floor { position: absolute; width: 180px; height: 36px; left: 50%; bottom: 70px; margin-left: -90px; border-radius: 50%;
+		background: radial-gradient(closest-side, rgba(0,0,0,.75), rgba(0,0,0,0)); }
+	.model .fig { position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); opacity: .5; }
+	.model .cap { position: absolute; left: 0; right: 0; top: 44px; text-align: center; font: 11px var(--shell-ui); color: var(--shell-muted); }
+	.mctl { position: absolute; left: 0; right: 0; top: 8px; display: flex; justify-content: center; gap: 4px; opacity: .5; }
+	.mctl span { width: 22px; height: 22px; border-radius: 5px; background: var(--raised); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; color: var(--textMuted); }
+	.mctl .glyph { width: 10px; height: 10px; }
+	.mplate { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+	.mplate .tags { display: flex; gap: 6px; align-items: center; }
+	.tag { height: 18px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 4px; font-size: 11px;
+		background: var(--raised); border: 1px solid var(--rimSoft); color: var(--text); }
+	.tag img { width: 14px; height: 14px; }
+	.tag.elite { color: var(--gold); border-color: var(--rim); }
+	.tag.hostile { color: var(--hostile); border-color: rgba(222,69,69,.5); }
+	.mplate .where { font-size: 11px; color: var(--textMuted); text-align: center; }
+	.mplate .where .num { color: var(--text); }
+
+	/* cartão de conteúdo */
+	.card { position: absolute; left: 260px; right: 12px; top: 62px; bottom: 12px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
+	.card .in { position: absolute; left: 12px; right: 22px; top: 10px; }
+	.card .fhead { margin: 14px 0 6px; }
+	.card .fhead:first-child { margin-top: 0; }
+	.card .fhead small { font-size: 11px; color: var(--textMuted); order: 2; }
+	.card .fhead::after { order: 3; }
+	.card .fscroll { right: 5px; top: 8px; bottom: 8px; }
+
+	/* barras (Bars.RoundFill) */
+	.bl { display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 12px; color: var(--textMuted); }
+	.rb { height: 19px; position: relative; border-radius: 5px; background: var(--track); border: 1.5px solid var(--rimSoft); overflow: hidden; }
+	.rb .f { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--v) - 4px); border-radius: 4px;
+		background: linear-gradient(color-mix(in srgb, var(--c) 100%, white 12%), color-mix(in srgb, var(--c) 70%, black)); }
+	.rb .t { position: absolute; inset: 0; display: grid; place-items: center; font: 11px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000; }
+
+	/* ficha: duas colunas de linhas de 17 (como os atributos do personagem) */
+	.sheet { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+	.sheet .st { height: 17px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; font-size: 12px; }
+	.sheet .st:nth-child(4n+1), .sheet .st:nth-child(4n+2) { background: rgba(237,237,237,.04); }
+	.sheet .st > span:first-child { color: var(--textMuted); }
+	.sheet .st b { font-weight: 400; }
+
+	/* auras: ícone de 24 com filete na cor do tipo de dissipação (DebuffTypeColor) */
+	.auras { display: flex; gap: 6px; align-items: center; }
+	.aura { width: 26px; height: 26px; position: relative; border-radius: 3px; border: 1.5px solid var(--dt, var(--edge)); background: #000; }
+	.aura img { width: 100%; height: 100%; display: block; border-radius: 2px; }
+	.aura .d { position: absolute; right: 1px; bottom: -1px; font: 10px var(--font-num); color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+	.aurainfo { font-size: 11px; color: var(--textMuted); line-height: 1.35; margin-left: 6px; }
+	.aurainfo .m { color: #3399FF; }
+
+	/* conjuração (UnitFrames/CastBar, T.castColor) */
+	.cast { display: grid; grid-template-columns: 20px 1fr; gap: 6px; align-items: center; }
+	.cast img { width: 20px; height: 20px; border-radius: 2px; box-shadow: 0 0 0 1px #000; }
+	.cast .rb { --c: var(--gold); }
+	.castnote { font-size: 11px; margin: 4px 0 0 26px; }
+
+	.kv { font-size: 12px; color: var(--textMuted); line-height: 1.5; }
+	.kv b { font-weight: 400; color: var(--text); }
+	.kv .num { color: var(--text); }
+
+	/* fraquezas: linhas de magia do grimório */
+	.sp { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border-radius: 4px; font-size: 12px; }
+	.sp img { width: 20px; height: 20px; border-radius: 2px; box-shadow: 0 0 0 1px #000; }
+	.sp .nm { width: 128px; flex: none; white-space: nowrap; }
+	.sp .why { flex: 1; min-width: 0; font-size: 11px; color: var(--textMuted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.sp .ok, .sp .no { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; flex: none; }
+	.sp .ok { color: var(--success); } .sp .no { color: var(--danger); }
+	.sp .glyph { width: 11px; height: 11px; }
+	.sp.is-hover { background: var(--goldSoft); }
+
+	/* escolas: tabela */
+	.sch { display: grid; grid-template-columns: 96px 54px 66px 1fr; font-size: 12px; }
+	.sch > span { height: 18px; display: flex; align-items: center; padding: 0 4px; }
+	.sch .h { color: var(--textMuted); font-size: 11px; border-bottom: 1px solid var(--line); }
+	.sch .num { justify-content: flex-end; padding-right: 10px; }
+	.sch .dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--s); flex: none; }
+	.sch .mute { color: var(--textDisabled); }
+
+	/* controle: fichas pequenas */
+	.ccs { display: flex; flex-wrap: wrap; gap: 6px; }
+	.cc { height: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: 4px; font-size: 11px;
+		background: var(--control); border: 1.5px solid var(--edge); color: var(--textDisabled); }
+	.cc .glyph { width: 10px; height: 10px; }
+	.cc.ok { color: var(--success); border-color: rgba(77,199,99,.4); }
+	.cc.no { color: var(--danger); border-color: rgba(242,84,92,.45); }
+	.cc .num { color: var(--textMuted); }
+
+	/* habilidades vistas */
+	.ab { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 12px; }
+	.ab img { width: 18px; height: 18px; border-radius: 2px; box-shadow: 0 0 0 1px #000; }
+	.ab .nm { flex: 1; }
+	.ab .num { color: var(--textMuted); width: 44px; text-align: right; }
+	.ab .hit { width: 70px; text-align: right; color: var(--text); }
+
+	.foot { position: absolute; left: 12px; right: 22px; bottom: 8px; font-size: 11px; color: var(--textMuted); display: flex; justify-content: space-between; }
+
+	/* bestiário */
+	.btools { display: flex; gap: 8px; }
+	.blist { position: absolute; left: 12px; right: 22px; top: 44px; bottom: 40px; }
+	.br { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border-radius: 4px; font-size: 12px; }
+	.br.sel { background: var(--accentSoft); }
+	.br.is-hover { background: var(--goldSoft); }
+	.br .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.br .nm.el { color: var(--gold); }
+	.br .lv { width: 52px; text-align: right; color: var(--textMuted); }
+	.br .ty { width: 92px; color: var(--textMuted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.br .n { width: 34px; text-align: right; color: var(--textMuted); }
+	.bfoot { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--textMuted); }
+
+	/* como abrir */
+	.uf { width: 232px; height: 64px; position: relative; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+		background: var(--surface); border: 1.5px solid var(--rim); border-radius: 32px 8px 8px 32px; }
+	.uf .por { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #b08d48; background: radial-gradient(#3a3d44, #121316); display: grid; place-items: center; }
+	.uf .por img { width: 40px; height: 40px; border-radius: 50%; opacity: .85; }
+	.uf .bars { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+	.uf .nm { font-size: 12px; color: var(--hostile); display: flex; justify-content: space-between; }
+	.uf .nm .num { color: var(--gold); }
+	.uf .hb { height: 12px; border-radius: 3px; background: linear-gradient(#5ad06e, #2c8a3c); }
+	.uf .mb { height: 8px; border-radius: 3px; background: linear-gradient(#3d8bff, #1b4fa8); }
+	.bind { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+	.bind .key { min-width: 120px; height: 24px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); font-family: var(--font-num); }
+	.cmd { font: 13px/1.5 var(--font); color: #fff; text-shadow: 1px -1px 0 #000; padding: 6px 10px; background: rgba(0,0,0,.35); border-radius: 4px; max-width: 420px; }
+	.cmd .c { color: var(--accent); }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Bolsas e janelas próprias</div>
+		<h1>Inspecionar NPC</h1>
+	</div>
+	<div class="meta">
+		<span>Abre pelo clique direito no alvo (“Inspecionar”), por uma tecla (Atalhos &gt; ForeverUI) ou com <code>/foui inspect</code></span>
+		<span>Código <code>Bestiary/Window.lua</code> · dados e menu em <code>Core.lua</code> · regras em <code>Rules.lua</code> · combate em <code>Learn.lua</code> · opções em <code>Settings.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Uma janela para conhecer um NPC: o modelo 3D, o que o jogo diz dele (nível, tipo, vida, auras, o que está conjurando) e as fraquezas, que vêm de duas fontes. A primeira são as regras fixas do seu grimório para aquele tipo de criatura. A segunda é o que os seus personagens aprenderam lutando com ele: imunidades, resistências e as magias que ele usa. Cada NPC observado entra no bestiário da conta.</p>
+
+<!-- ===================================================================== 1. Visão geral -->
+<section class="scene">
+	<h2>Visão geral <small>alvo ao vivo, em combate, conjurando</small></h2>
+	<div class="stage">
+		<div class="wrapR"><div class="ui fw iw has-medal">
+			<span class="medal"><img src="img/Media/Creatures/undead.png" alt=""></span>
+			<div class="bm on" style="top:36px"><img src="img/Media/Tabs/bestiary_overview.png" alt=""></div>
+			<div class="bm" style="top:82px"><img src="img/Media/Tabs/bestiary_weakness.png" alt=""></div>
+			<div class="bm" style="top:128px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
+			<div class="fw-titlebar">
+				<span class="t-title" style="flex:none">Lorde Malathrom</span>
+				<span class="sub">Nível 31 Elite · Morto-vivo</span>
+				<span style="flex:1"></span>
+				<span class="chip live"><i class="glyph g-dot"></i>Ao vivo</span> <label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Seguir o alvo</label> <span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<span class="mk" style="left:24px;top:24px">1</span>
+			<span class="mk" style="left:200px;top:6px">2</span>
+			<span class="mk" style="left:708px;top:58px">3</span>
+			<span class="mk" style="left:440px;top:12px">4</span>
+			<span class="mk" style="left:560px;top:12px">5</span>
+
+			<div class="model" style="left:12px;top:62px;width:236px;height:446px">
+				<div class="halo"></div><div class="floor"></div>
+				<div class="mctl"><span><i class="glyph g-plus"></i></span><span><i class="glyph g-minus"></i></span><span><i class="glyph g-chevron g-left"></i></span><span><i class="glyph g-chevron g-right"></i></span><span><i class="glyph g-ring"></i></span></div>
+				<svg class="fig" width="130" height="250" viewBox="0 0 130 250"><g fill="#cfd8e3"><circle cx="58" cy="28" r="18"/><path d="M30 52q28-12 56 0l10 84-12 4-6-52-4 64 6 98H62l-2-90-2 90H40l6-98-4-64-6 52-12-4z"/><rect x="104" y="20" width="5" height="220" rx="2"/><circle cx="106" cy="16" r="9"/></g></svg>
+				<div class="cap">modelo 3D do jogo (SetUnit)</div>
+				<div class="mplate">
+					<div class="tags">
+						<span class="tag elite"><img src="img/Media/Dialogue/tag_elite.png" alt="">Elite</span>
+						<span class="tag hostile">Hostil</span>
+					</div>
+					<div class="where">Floresta do Crepúsculo · ID <span class="num">503</span></div>
+				</div>
+			</div>
+			<span class="mk" style="left:28px;top:84px">6</span>
+			<span class="mk" style="left:128px;top:228px">7</span>
+			<span class="mk" style="left:28px;top:428px">8</span>
+
+			<div class="card">
+				<div class="in">
+					<div class="fhead">Vida e recursos</div>
+					<div class="bl"><span>Vida</span><div class="rb" style="--v:58%;--c:var(--success)"><span class="f"></span><span class="t">2.270 / 3.912 (58%)</span></div></div>
+					<div class="bl"><span>Mana</span><div class="rb" style="--v:81%;--c:#0070DD"><span class="f"></span><span class="t">2.090 / 2.580</span></div></div>
+
+					<div class="fhead">Ficha</div>
+					<div class="sheet">
+						<div class="st"><span>Nível</span><b class="num" style="color:#FFFF00">31</b></div>
+						<div class="st"><span>Classificação</span><b class="t-gold">Elite</b></div>
+						<div class="st"><span>Tipo</span><b>Morto-vivo</b></div>
+						<div class="st"><span>Família</span><b class="t-disabled">—</b></div>
+						<div class="st"><span>Classe</span><b>Mago</b></div>
+						<div class="st"><span>Reação</span><b style="color:var(--hostile)">Hostil</b></div>
+						<div class="st"><span>Velocidade</span><b class="num">100%</b></div>
+						<div class="st"><span>Ameaça</span><b class="num t-warn">você 72%</b></div>
+					</div>
+
+					<div class="fhead">Auras</div>
+					<div class="auras">
+						<span class="aura" style="--dt:#3399FF"><img src="img/game/spell_frost_frostarmor02.png" alt=""><span class="d">24m</span></span>
+						<span class="aura" style="--dt:#3399FF"><img src="img/game/spell_shadow_antishadow.png" alt=""><span class="d">8s</span></span>
+						<span class="aura" style="--dt:var(--edge)"><img src="img/game/spell_holy_sealofmight.png" alt=""><span class="d">3s</span></span>
+						<div class="aurainfo">Bônus de Magia: 2 · removem: Sacerdote, Xamã<br>e Bruxo (caçador vil) · 1 delas sua</div>
+					</div>
+
+					<div class="fhead">Conjurando</div>
+					<div class="cast">
+						<img src="img/game/spell_shadow_shadowbolt.png" alt="">
+						<div class="rb" style="--v:46%"><span class="f"></span><span class="t">Seta Sombria · 1,4 / 3,0 s</span></div>
+					</div>
+					<div class="castnote t-ok">pode ser interrompida</div>
+
+					<div class="fhead">Em combate <small>todos os seus personagens</small></div>
+					<div class="kv">Visto <b class="num">14×</b> · morto <b class="num">3×</b> · última vez <b>hoje, 21:04</b><br>
+					Maior golpe dele: <b class="num">388</b> (Seta Sombria) · média <b class="num">212</b></div>
+				</div>
+				<div class="fscroll" style="--top:0%;--h:90%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			</div>
+			<span class="mk" style="left:380px;top:84px">9</span>
+			<span class="mk" style="left:310px;top:158px">10</span>
+			<span class="mk" style="left:306px;top:256px">11</span>
+			<span class="mk" style="left:330px;top:318px">12</span>
+			<span class="mk" style="left:350px;top:386px">13</span>
+		</div></div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Medalhão</b> — o ícone pintado do tipo da criatura (<code>Media/Creatures</code>; sem NPC, o do bestiário). Folha 67 (<code>temp/prompts/icons/67-bestiary-icons.md</code>, importada em 22/11): fera, morto-vivo, humanoide, elemental, demônio, dracônico, gigante, mecânico, bicho, totem, desconhecido e o bestiário.<span class="src">UI.Window medallion · ns.TypeIcon · Core.lua · RefreshHeader · Window.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Título</b> — o nome do NPC no amarelo do jogo e, em cinza, o nível, a classificação e o tipo. Nível “??” quando o jogo esconde.<span class="src">UnitName · UnitLevel · UnitClassification · UnitCreatureType</span></div></li>
+		<li><span class="n">3</span><div><b>Abas laterais</b> — Visão geral, Fraquezas e Bestiário como marcadores na borda direita, como nas outras janelas (a escolhida em ciano, um pouco mais para fora); dica com o nome. A janela lembra a última aba. Ícones de Visão geral e Fraquezas provisórios até a folha 68 (<code>temp/prompts/icons/68-bestiary-tabs.md</code>).<span class="src">BuildSideTabs · Kit.SideTabBox · Kit.PaintTabBox · Window.lua</span></div></li>
+		<li><span class="n">4</span><div><b>Origem</b> (na barra de título) — “Ao vivo” (ciano) quando a unidade está no alcance. “Do bestiário” (cinza) quando ela vem dos dados salvos: aí a vida, as auras e a conjuração somem.<span class="src">Window.lua</span></div></li>
+		<li><span class="n">5</span><div><b>Seguir o alvo</b> (na barra de título) — ligado, a janela troca junto quando você troca de alvo. Desligado, fica presa neste NPC, que continua ao vivo enquanto estiver na placa de nome ou no mouse.<span class="src">PLAYER_TARGET_CHANGED · Core.lua</span></div></li>
+		<li><span class="n">6</span><div><b>Controles do modelo</b> — aproximar, afastar, girar e restaurar, caixas de 22 com os nossos glifos, meio apagadas até o mouse chegar. Arrastar com o botão esquerdo gira e a roda aproxima.<span class="src">UI.IconButton · BuildModel · Window.lua</span></div></li>
+		<li><span class="n">7</span><div><b>Modelo 3D</b> — <code>PlayerModel:SetUnit</code> quando ao vivo e <code>SetCreature(npcID)</code> quando vem do bestiário, sobre o nosso fundo (degradê, halo ciano, sombra no chão).<span class="src">Kit.ModelBackdrop</span></div></li>
+		<li><span class="n">8</span><div><b>Placa</b> — a classificação (Elite, Raro, Chefe), a reação na cor do jogo, a zona onde foi visto e o ID do NPC (tirado do GUID).<span class="src">UnitGUID · T.reaction</span></div></li>
+		<li><span class="n">9</span><div><b>Vida e recursos</b> — fixas no alto da página, fora da rolagem (recebem os valores secretos do jogo como os quadros de unidade: o formatador do jogo escreve o texto). Barras redondas com o valor e a porcentagem. A vida fica verde, e a mana usa a cor do jogo para o tipo de recurso. <span class="src">Bars.RoundFill · F.Readable · PowerBarColor</span></div></li>
+		<li><span class="n">10</span><div><b>Ficha</b> — duas colunas de linhas de 20. O nível aparece na cor de dificuldade e a classe diz se ele usa mana. A ameaça só aparece em combate.<span class="src">GetQuestDifficultyColor · UnitClass · GetUnitSpeed · UnitDetailedThreatSituation</span></div></li>
+		<li><span class="n">11</span><div><b>Auras</b> — até 12, os bônus e depois as penalidades, com o filete na cor do tipo de dissipação (Magia azul). O texto conta os bônus de Magia e diz quais classes removem (em ciano quando a sua é uma), e quantas penalidades são suas. A dica é a da aura do jogo.<span class="src">RefreshAuras · Window.lua · Rules.MagicRemovers · F.AuraLook.TypeRGB</span></div></li>
+		<li><span class="n">12</span><div><b>Conjurando</b> — a barra da magia atual e se ela pode ser interrompida. Some quando ele não está conjurando.<span class="src">UnitCastingInfo · UnitChannelInfo · T.castColor</span></div></li>
+		<li><span class="n">13</span><div><b>Em combate</b> — o resumo do que foi aprendido: quantas vezes foi visto e morto, e o maior golpe dele e a média, de todos os personagens da conta.<span class="src">Learn.lua · ForeverUIDB.bestiary</span></div></li>
+	</ol>
+</section>
+
+<!-- ===================================================================== 2. Fraquezas -->
+<section class="scene">
+	<h2>Fraquezas <small>um paladino olhando o mesmo NPC; dados aprendidos por três personagens</small></h2>
+	<div class="stage">
+		<div class="wrapR"><div class="ui fw iw has-medal">
+			<span class="medal"><img src="img/Media/Creatures/undead.png" alt=""></span>
+			<div class="bm" style="top:36px"><img src="img/Media/Tabs/bestiary_overview.png" alt=""></div>
+			<div class="bm on" style="top:82px"><img src="img/Media/Tabs/bestiary_weakness.png" alt=""></div>
+			<div class="bm" style="top:128px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
+			<div class="fw-titlebar">
+				<span class="t-title" style="flex:none">Lorde Malathrom</span>
+				<span class="sub">Nível 31 Elite · Morto-vivo</span>
+				<span style="flex:1"></span>
+				<span class="chip live"><i class="glyph g-dot"></i>Ao vivo</span> <label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Seguir o alvo</label> <span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+
+			<div class="model" style="left:12px;top:62px;width:236px;height:446px">
+				<div class="halo"></div><div class="floor"></div>
+				<div class="mctl"><span><i class="glyph g-plus"></i></span><span><i class="glyph g-minus"></i></span><span><i class="glyph g-chevron g-left"></i></span><span><i class="glyph g-chevron g-right"></i></span><span><i class="glyph g-ring"></i></span></div>
+				<svg class="fig" width="130" height="250" viewBox="0 0 130 250"><g fill="#cfd8e3"><circle cx="58" cy="28" r="18"/><path d="M30 52q28-12 56 0l10 84-12 4-6-52-4 64 6 98H62l-2-90-2 90H40l6-98-4-64-6 52-12-4z"/><rect x="104" y="20" width="5" height="220" rx="2"/><circle cx="106" cy="16" r="9"/></g></svg>
+				<div class="cap">modelo 3D do jogo</div>
+				<div class="mplate">
+					<div class="tags">
+						<span class="tag elite"><img src="img/Media/Dialogue/tag_elite.png" alt="">Elite</span>
+						<span class="tag hostile">Hostil</span>
+					</div>
+					<div class="where">Floresta do Crepúsculo · ID <span class="num">503</span></div>
+				</div>
+			</div>
+
+			<div class="card">
+				<div class="in">
+					<div class="fhead">Pelo seu grimório <small>Paladino contra Morto-vivo</small></div>
+					<div class="sp"><img src="img/game/spell_holy_excorcism_02.png" alt=""><span class="nm">Exorcismo</span><span class="why">Morto-vivo e Demônio</span><span class="ok"><i class="glyph g-check"></i>funciona</span></div>
+					<div class="sp is-hover"><img src="img/game/spell_holy_excorcism.png" alt=""><span class="nm">Ira Sagrada</span><span class="why">Morto-vivo e Demônio</span><span class="ok"><i class="glyph g-check"></i>funciona</span></div>
+					<div class="sp"><img src="img/game/spell_holy_turnundead.png" alt=""><span class="nm">Esconjurar Morto-vivo</span><span class="why">afugenta por até 20 s</span><span class="ok"><i class="glyph g-check"></i>funciona</span></div>
+					<div class="sp"><img src="img/game/spell_holy_sealofmight.png" alt=""><span class="nm">Martelo da Justiça</span><span class="why">imune a atordoar (2×)</span><span class="no"><i class="glyph g-close"></i>não pega</span></div>
+
+					<div class="fhead">Escolas de magia <small>aprendido em combate</small></div>
+					<div class="sch">
+						<span class="h">Escola</span><span class="h num">Golpes</span><span class="h num">Resistido</span><span class="h">Estado</span>
+						<span><i class="dot" style="--s:#FFFF00"></i>Físico</span><span class="num">212</span><span class="num mute">—</span><span>normal</span>
+						<span><i class="dot" style="--s:#FFE680"></i>Sagrado</span><span class="num">46</span><span class="num">0%</span><span class="t-ok">sem resistência</span>
+						<span><i class="dot" style="--s:#FF8000"></i>Fogo</span><span class="num">12</span><span class="num">33%</span><span class="t-warn">resiste em parte</span>
+						<span><i class="dot" style="--s:#80FFFF"></i>Gelo</span><span class="num">9</span><span class="num">11%</span><span>normal</span>
+						<span><i class="dot" style="--s:#8080FF"></i>Sombra</span><span class="num">4</span><span class="num mute">—</span><span class="t-bad">imune</span>
+						<span><i class="dot" style="--s:#4DFF4D"></i>Natureza</span><span class="num mute">0</span><span class="num mute">—</span><span class="mute">não testado</span>
+						<span><i class="dot" style="--s:#FF80FF"></i>Arcano</span><span class="num mute">0</span><span class="num mute">—</span><span class="mute">não testado</span>
+					</div>
+
+					<div class="fhead">Controle <small>aprendido em combate</small></div>
+					<div class="ccs">
+						<span class="cc no"><i class="glyph g-close"></i>Atordoar <span class="num">0/2</span></span>
+						<span class="cc ok"><i class="glyph g-check"></i>Medo <span class="num">1/1</span></span>
+						<span class="cc ok"><i class="glyph g-check"></i>Lentidão <span class="num">3/3</span></span>
+						<span class="cc">Silêncio</span>
+						<span class="cc">Enraizar</span>
+						<span class="cc">Incapacitar</span>
+					</div>
+
+					<div class="fhead">Habilidades vistas</div>
+					<div class="ab"><img src="img/game/spell_shadow_shadowbolt.png" alt=""><span class="nm">Seta Sombria</span><span class="num">31×</span><span class="hit num">até 388</span></div>
+					<div class="ab"><img src="img/game/spell_shadow_cripple.png" alt=""><span class="nm">Aleijar</span><span class="num">6×</span><span class="hit t-muted">penalidade</span></div>
+					<div class="ab"><img src="img/game/spell_shadow_raisedead.png" alt=""><span class="nm">Erguer Mortos</span><span class="num">2×</span><span class="hit t-muted">invocação</span></div>
+				</div>
+				<div class="fscroll" style="--top:0%;--h:72%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+			</div>
+			<span class="mk" style="left:272px;top:72px">14</span>
+			<span class="mk" style="left:640px;top:100px">15</span>
+			<span class="mk" style="left:640px;top:150px">16</span>
+			<span class="mk" style="left:272px;top:202px">17</span>
+			<span class="mk" style="left:632px;top:228px">18</span>
+			<span class="mk" style="left:272px;top:364px">19</span>
+			<span class="mk" style="left:272px;top:442px">20</span>
+		</div></div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">14</span><div><b>Pelo seu grimório</b> — as magias que você conhece e que têm regra para este tipo de criatura (só Morto-vivo, só Fera, nunca em Mecânico...). A lista é fixa, por classe e tipo, e sai do grimório do personagem.<span class="src">Rules.lua · C_SpellBook / IsSpellKnown</span></div></li>
+		<li><span class="n">15</span><div><b>Funciona</b> — verde, com o que a magia faz de especial ali. A dica é a da magia do jogo.<span class="src">Rules.lua</span></div></li>
+		<li><span class="n">16</span><div><b>Não pega</b> — quando a observação contradiz a regra: Martelo da Justiça atordoa, mas este NPC já ignorou o atordoamento duas vezes.<span class="src">Rules.lua + Learn.lua</span></div></li>
+		<li><span class="n">17</span><div><b>Escolas de magia</b> — por escola: quantos golpes ele levou, quanto foi resistido em média (resistência parcial do registro de combate) e o estado: normal, resiste em parte, imune ou não testado. A cor da escola é a do registro de combate do jogo.<span class="src">Learn.lua · SPELL_DAMAGE resisted · SPELL_MISSED IMMUNE/RESIST</span></div></li>
+		<li><span class="n">18</span><div><b>Estado</b> — “sem resistência” só depois de golpes suficientes. Com 0 golpes, “não testado” em cinza: o addon não chuta.<span class="src">Learn.lua</span></div></li>
+		<li><span class="n">19</span><div><b>Controle</b> — efeitos que você aplicou e se pegaram (pegou / tentativas). Verde pegou sempre, vermelho imune e cinza nunca testado. Cada magia de controle das nove classes tem a sua categoria numa tabela.<span class="src">Learn.lua · Rules.lua (magia → categoria)</span></div></li>
+		<li><span class="n">20</span><div><b>Habilidades vistas</b> — o corpo a corpo primeiro, depois as magias que ele usou, por número de lançamentos, com o maior golpe de cada (até 24 por NPC). O ícone e a dica são da magia do jogo. A página rola.<span class="src">Learn.lua (SPELL_CAST_SUCCESS / SWING_DAMAGE / SPELL_DAMAGE dele) · RefreshWeakness</span></div></li>
+	</ol>
+</section>
+
+<!-- ===================================================================== 3. Bestiário -->
+<section class="scene">
+	<h2>Bestiário <small>um NPC que não está por perto, escolhido na lista</small></h2>
+	<div class="stage">
+		<div class="wrapR"><div class="ui fw iw has-medal">
+			<span class="medal"><img src="img/Media/Creatures/beast.png" alt=""></span>
+			<div class="bm" style="top:36px"><img src="img/Media/Tabs/bestiary_overview.png" alt=""></div>
+			<div class="bm" style="top:82px"><img src="img/Media/Tabs/bestiary_weakness.png" alt=""></div>
+			<div class="bm on" style="top:128px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
+			<div class="fw-titlebar">
+				<span class="t-title" style="flex:none">Devastador Negro</span>
+				<span class="sub">Nível 24–25 · Fera (Lobo)</span>
+				<span style="flex:1"></span>
+				<span class="chip"><i class="glyph g-ring"></i>Do bestiário</span> <label class="fc"><span class="box"><i class="glyph g-check"></i></span>Seguir o alvo</label> <span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+
+			<div class="model" style="left:12px;top:62px;width:236px;height:446px">
+				<div class="halo"></div><div class="floor"></div>
+				<div class="mctl"><span><i class="glyph g-plus"></i></span><span><i class="glyph g-minus"></i></span><span><i class="glyph g-chevron g-left"></i></span><span><i class="glyph g-chevron g-right"></i></span><span><i class="glyph g-ring"></i></span></div>
+				<svg class="fig" width="190" height="120" viewBox="0 0 190 120" style="bottom:86px"><g fill="#cfd8e3"><path d="M20 40l18-14 14 10h70l24-10 14-14 6 8-4 14 12 10-8 8-16-2-10 14 4 50h-12l-8-40-50 4-6 36H56l2-40-14-6-8 46H24l4-56-12-10z"/></g></svg>
+				<div class="cap">modelo 3D do jogo (SetCreature)</div>
+				<div class="mplate">
+					<div class="tags">
+						<span class="tag">Normal</span>
+						<span class="tag hostile">Hostil</span>
+					</div>
+					<div class="where">Floresta do Crepúsculo · ID <span class="num">628</span></div>
+				</div>
+			</div>
+			<span class="mk" style="left:128px;top:288px">21</span>
+
+			<div class="card">
+				<div class="a btools" style="left:12px;top:10px">
+					<span class="fi focus" style="width:220px"><i class="glyph g-search"></i><span>lobo</span></span>
+					<span class="fi fd" style="width:148px">Tipo: todos<i class="glyph g-chevron"></i></span>
+				</div>
+				<div class="blist">
+					<div class="br"><img class="ico" src="img/Media/Creatures/beast.png" alt=""><span class="nm">Lobo Cinzento Velho</span><span class="ty">Fera · Lobo</span><span class="lv num">8–9</span><span class="n num">22×</span></div>
+					<div class="br sel"><img class="ico" src="img/Media/Creatures/beast.png" alt=""><span class="nm">Devastador Negro</span><span class="ty">Fera · Lobo</span><span class="lv num">24–25</span><span class="n num">31×</span></div>
+					<div class="br is-hover"><img class="ico" src="img/Media/Creatures/beast.png" alt=""><span class="nm">Lobo da Floresta</span><span class="ty">Fera · Lobo</span><span class="lv num">5–6</span><span class="n num">40×</span></div>
+					<div class="br"><img class="ico" src="img/Media/Creatures/beast.png" alt=""><span class="nm">Lobo Sombrio Faminto</span><span class="ty">Fera · Lobo</span><span class="lv num">13–14</span><span class="n num">9×</span></div>
+					<div class="br"><img class="ico" src="img/Media/Creatures/beast.png" alt=""><span class="nm el">Fenros</span><span class="ty">Fera · Lobo</span><span class="lv num">32</span><span class="n num">1×</span></div>
+					<div class="br"><img class="ico" src="img/Media/Creatures/humanoid.png" alt=""><span class="nm">Lobisomem do Bosque Negro</span><span class="ty">Humanoide</span><span class="lv num">26–27</span><span class="n num">17×</span></div>
+					<div class="br"><img class="ico" src="img/Media/Creatures/humanoid.png" alt=""><span class="nm">Xamã Lobo-sombra</span><span class="ty">Humanoide</span><span class="lv num">18</span><span class="n num">6×</span></div>
+				</div>
+				<div class="fscroll" style="top:44px;bottom:40px;--top:0%;--h:100%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				<div class="bfoot"><span>7 de 286 NPCs</span><span style="display:flex;gap:8px"><span class="fb small">Esquecer este</span><span class="fb small primary">Ver ficha</span></span></div>
+			</div>
+			<span class="mk" style="left:272px;top:84px">22</span>
+			<span class="mk" style="left:500px;top:84px">23</span>
+			<span class="mk" style="left:272px;top:142px">24</span>
+			<span class="mk" style="left:420px;top:264px">25</span>
+			<span class="mk" style="left:460px;top:456px">26</span>
+		</div></div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">21</span><div><b>Modelo de longe</b> — <code>SetCreature(npcID)</code> mostra qualquer NPC já visto, mesmo longe. Se o jogo ainda não tem o modelo em cache, aparece “carregando...” e ele tenta de novo, como o DungeonJournal faz.<span class="src">Window.lua</span></div></li>
+		<li><span class="n">22</span><div><b>Busca</b> — pelo nome (sem acento e sem diferenciar maiúsculas) ou pela zona.<span class="src">UI.SearchBox</span></div></li>
+		<li><span class="n">23</span><div><b>Filtro de tipo</b> — todos, ou um tipo de criatura. Também filtra “só elites e raros”.<span class="src">UI.Dropdown</span></div></li>
+		<li><span class="n">24</span><div><b>Lista</b> — ícone do tipo, nome (dourado para elite e raro), tipo e família, a faixa de nível vista e quantas vezes foi visto. Ciano é o escolhido; clicar troca o modelo e as outras abas para ele.<span class="src">UI.List · Skin.RowHover</span></div></li>
+		<li><span class="n">25</span><div><b>Quem entra</b> — todo NPC hostil ou neutro que você teve como alvo, passou o mouse ou atacou. Os amistosos (vendedores, guardas) não entram.<span class="src">Learn.lua</span></div></li>
+		<li><span class="n">26</span><div><b>Rodapé</b> — quantos aparecem de quantos guardados, “Esquecer este” (com confirmação) e “Ver ficha”, que abre a Visão geral dele no modo “Do bestiário”.<span class="src">UI.Confirm · Window.lua</span></div></li>
+	</ol>
+</section>
+
+<!-- ===================================================================== 4. Como abrir -->
+<section class="scene">
+	<h2>Como abrir <small>clique direito no alvo, tecla e comando</small></h2>
+	<div class="stage">
+		<div class="col">
+			<span class="cap">Clique direito no quadro do alvo: o menu do jogo com um item a mais</span>
+			<div style="display:flex;gap:12px;align-items:flex-start">
+				<div class="ui uf has-mk">
+					<span class="por"><img src="img/game/inv_misc_bone_humanskull_01.png" alt=""></span>
+					<div class="bars"><div class="nm"><span>Lorde Malathrom</span><span class="num">31</span></div><div class="hb"></div><div class="mb"></div></div>
+				</div>
+				<div class="ui fmenu has-mk" style="width:190px">
+					<div class="mh">Lorde Malathrom</div>
+					<div class="mi">Definir ícone de alvo <i class="glyph g-chevron g-right" style="margin-left:auto;width:10px;height:10px"></i></div>
+					<div class="mi">Definir foco</div>
+					<div class="sep"></div>
+					<div class="mi is-hover">Inspecionar</div>
+					<span class="mk" style="left:180px;top:76px">27</span>
+				</div>
+			</div>
+		</div>
+		<div class="col" style="gap:14px">
+			<span class="cap">Opções do jogo &gt; Atalhos &gt; ForeverUI</span>
+			<div class="ui bind has-mk"><span style="width:220px">Inspecionar o alvo (ou o bestiário)</span><span class="key">Shift-I</span><span class="mk" style="left:-8px;top:0">28</span></div>
+			<span class="cap">Chat</span>
+			<div class="cmd has-mk"><span class="c">/foui inspect</span> abre o alvo, ou o bestiário sem alvo<br><span class="c">/foui inspect lobo</span> abre o bestiário já buscando “lobo”<span class="mk" style="left:-8px;top:0">29</span></div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">27</span><div><b>Inspecionar no menu</b> — uma linha e o item “Inspecionar” no fim do menu do jogo da unidade, via <code>Menu.ModifyMenu</code> (como em Coleções). Só com um NPC (nunca um jogador), no quadro do alvo e no do foco; a opção ““Inspecionar” no menu do alvo” desliga.<span class="src">AddMenuEntry · Menu.ModifyMenu("MENU_UNIT_TARGET" / "MENU_UNIT_FOCUS") · Core.lua</span></div></li>
+		<li><span class="n">28</span><div><b>Tecla</b> — uma entrada nova em <code>Bindings.xml</code>, sem tecla de fábrica. Com um NPC no alvo abre a ficha dele; sem alvo abre o bestiário; com a janela aberta, fecha.<span class="src">Bindings.xml · BINDING_NAME_FOREVERUI_INSPECT</span></div></li>
+		<li><span class="n">29</span><div><b>Comando</b> — <code>/foui inspect</code> com ou sem busca. Também <code>/foui inspect forget</code> apaga o bestiário (com confirmação).<span class="src">F:RegisterCommand</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o jogo não dá (e por isso não aparece)</h3>
+	<ul>
+		<li><b>Armadura, resistências e dano do NPC.</b> <code>UnitArmor</code>, <code>UnitResistance</code> e <code>UnitDamage</code> só servem para você e o pet. A confirmar com <code>/dump UnitResistance("target", 6)</code> num NPC; se voltar algo útil, entra na Ficha.</li>
+		<li><b>Fraqueza “de verdade”</b> (leva mais dano de Fogo, por exemplo): o jogo não mostra. As fraquezas são as regras do grimório mais o que foi observado. “Sem resistência” é o mais perto disso.</li>
+		<li><b>Dentro de masmorras</b> a vida e o registro de combate podem chegar como valores secretos: aí a vida vira “?” e nada é aprendido (passa sempre por <code>F.IsSecret</code>). O que foi aprendido fora continua aparecendo.</li>
+	</ul>
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O modelo é um 3D do jogo que gira e anima; aqui é uma silhueta sobre o nosso fundo.</li>
+		<li>A janela atualiza ao vivo com os eventos da unidade (vida, auras, conjuração), sem <code>OnUpdate</code> constante. Fecha sozinha se o NPC some e “Seguir o alvo” está desligado e não há dados.</li>
+				<li>As cores das escolas são as do registro de combate do jogo, como dado (o mesmo vale para as cores de classe e de dissipação).</li>
+		<li>Opções numa página própria: aprender em combate (ligado), guardar NPCs amistosos (desligado), apagar o bestiário.</li>
+		<li>Os dados aprendidos ficam em <code>ForeverUIDB.bestiary</code>, por ID do NPC, para todos os personagens da conta.</li>
+	</ul>
+</div>
+</body>
+</html>
