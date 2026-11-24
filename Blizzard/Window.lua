@@ -21,6 +21,7 @@
 		Kit.FadePool(pool)              the regions of a pool's frames (dividers) at alpha 0
 		Kit.Shadowed(text), Kit.Font(text, font, color, keepSize)
 		Kit.Body(window, titleH)        our window body on a frame of ours behind window, a line under the title
+		                                (titleH nil: no line, a window without a title: the game's dialogs)
 		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
@@ -207,16 +208,19 @@ end
 
 --[[ Window: body, title, title buttons ]]--
 
--- Our body (Theme/Skin.lua's window) on a frame of ours, a line titleH below the top.
+-- Our body (Theme/Skin.lua's window) on a frame of ours, a line titleH below the top (no
+-- titleH: no line).
 function Kit.Body(window, titleH)
 	if parts[window] then return parts[window] end
 	local body = CreateFrame("Frame", nil, window)
 	body:SetAllPoints(window)
 	body:SetFrameLevel(window:GetFrameLevel())
 	Skin.Window(body)
-	local line = Skin.Line(body, "rimSoft", false, "BORDER")
-	line:SetPoint("TOPLEFT", body, "TOPLEFT", T.space.sm, -titleH)
-	line:SetPoint("TOPRIGHT", body, "TOPRIGHT", -T.space.sm, -titleH)
+	if titleH then
+		local line = Skin.Line(body, "rimSoft", false, "BORDER")
+		line:SetPoint("TOPLEFT", body, "TOPLEFT", T.space.sm, -titleH)
+		line:SetPoint("TOPRIGHT", body, "TOPRIGHT", -T.space.sm, -titleH)
+	end
 	parts[window] = body
 	return body
 end

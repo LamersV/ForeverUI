@@ -59,6 +59,8 @@ Blizzard\Window.lua
 Blizzard\Tooltips.lua
 Blizzard\WorldMap.lua
 Blizzard\Menus.lua
+Blizzard\GameMenu.lua
+Blizzard\Popups.lua
 Blizzard\ActionBars.lua
 Blizzard\TotemBar.lua
 Blizzard\StatusBars.lua
