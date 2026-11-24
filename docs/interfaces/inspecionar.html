@@ -165,7 +165,7 @@
 	</div>
 	<div class="meta">
 		<span>Abre pelo clique direito no alvo (“Inspecionar”), por uma tecla (Atalhos &gt; ForeverUI) ou com <code>/foui inspect</code></span>
-		<span>Código <code>Bestiary/Window.lua</code> · dados e menu em <code>Core.lua</code> · regras em <code>Rules.lua</code> · combate em <code>Learn.lua</code> · opções em <code>Settings.lua</code></span>
+		<span>Código <code>Bestiary/Window.lua</code> · dados e menu em <code>Core.lua</code> · quem remove Magia em <code>Rules.lua</code> · opções em <code>Settings.lua</code></span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
@@ -179,8 +179,7 @@
 		<div class="wrapR"><div class="ui fw iw has-medal">
 			<span class="medal"><img src="img/Media/Creatures/undead.png" alt=""></span>
 			<div class="bm on" style="top:36px"><img src="img/Media/Tabs/bestiary_overview.png" alt=""></div>
-			<div class="bm" style="top:82px"><img src="img/Media/Tabs/bestiary_weakness.png" alt=""></div>
-			<div class="bm" style="top:128px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
+			<div class="bm" style="top:82px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
 			<div class="fw-titlebar">
 				<span class="t-title" style="flex:none">Lorde Malathrom</span>
 				<span class="sub">Nível 31 Elite · Morto-vivo</span>
@@ -243,9 +242,8 @@
 					</div>
 					<div class="castnote t-ok">pode ser interrompida</div>
 
-					<div class="fhead">Em combate <small>todos os seus personagens</small></div>
-					<div class="kv">Visto <b class="num">14×</b> · morto <b class="num">3×</b> · última vez <b>hoje, 21:04</b><br>
-					Maior golpe dele: <b class="num">388</b> (Seta Sombria) · média <b class="num">212</b></div>
+					<div class="fhead">Encontros <small>todos os seus personagens</small></div>
+					<div class="kv">Visto <b class="num">14×</b> · última vez <b>hoje, 21:04</b></div>
 				</div>
 				<div class="fscroll" style="--top:0%;--h:90%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
 			</div>
@@ -259,7 +257,7 @@
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Medalhão</b> — o ícone pintado do tipo da criatura (<code>Media/Creatures</code>; sem NPC, o do bestiário). Folha 67 (<code>temp/prompts/icons/67-bestiary-icons.md</code>, importada em 22/11): fera, morto-vivo, humanoide, elemental, demônio, dracônico, gigante, mecânico, bicho, totem, desconhecido e o bestiário.<span class="src">UI.Window medallion · ns.TypeIcon · Core.lua · RefreshHeader · Window.lua</span></div></li>
 		<li><span class="n">2</span><div><b>Título</b> — o nome do NPC no amarelo do jogo e, em cinza, o nível, a classificação e o tipo. Nível “??” quando o jogo esconde.<span class="src">UnitName · UnitLevel · UnitClassification · UnitCreatureType</span></div></li>
-		<li><span class="n">3</span><div><b>Abas laterais</b> — Visão geral, Fraquezas e Bestiário como marcadores na borda direita, como nas outras janelas (a escolhida em ciano, um pouco mais para fora); dica com o nome. A janela lembra a última aba. Ícones de Visão geral e Fraquezas provisórios até a folha 68 (<code>temp/prompts/icons/68-bestiary-tabs.md</code>).<span class="src">BuildSideTabs · Kit.SideTabBox · Kit.PaintTabBox · Window.lua</span></div></li>
+		<li><span class="n">3</span><div><b>Abas laterais</b> — Visão geral e Bestiário como marcadores na borda direita, como nas outras janelas (a escolhida em ciano, um pouco mais para fora); dica com o nome. A janela lembra a última aba. A aba Fraquezas saiu em 24/11 (este cliente não dá o registro de combate aos addons; os marcadores 14 a 20 eram dela).<span class="src">BuildSideTabs · Kit.SideTabBox · Kit.PaintTabBox · Window.lua</span></div></li>
 		<li><span class="n">4</span><div><b>Origem</b> (na barra de título) — “Ao vivo” (ciano) quando a unidade está no alcance. “Do bestiário” (cinza) quando ela vem dos dados salvos: aí a vida, as auras e a conjuração somem.<span class="src">Window.lua</span></div></li>
 		<li><span class="n">5</span><div><b>Seguir o alvo</b> (na barra de título) — ligado, a janela troca junto quando você troca de alvo. Desligado, fica presa neste NPC, que continua ao vivo enquanto estiver na placa de nome ou no mouse.<span class="src">PLAYER_TARGET_CHANGED · Core.lua</span></div></li>
 		<li><span class="n">6</span><div><b>Controles do modelo</b> — aproximar, afastar, girar e restaurar, caixas de 22 com os nossos glifos, meio apagadas até o mouse chegar. Arrastar com o botão esquerdo gira e a roda aproxima.<span class="src">UI.IconButton · BuildModel · Window.lua</span></div></li>
@@ -269,94 +267,7 @@
 		<li><span class="n">10</span><div><b>Ficha</b> — duas colunas de linhas de 20. O nível aparece na cor de dificuldade e a classe diz se ele usa mana. A ameaça só aparece em combate.<span class="src">GetQuestDifficultyColor · UnitClass · GetUnitSpeed · UnitDetailedThreatSituation</span></div></li>
 		<li><span class="n">11</span><div><b>Auras</b> — até 12, os bônus e depois as penalidades, com o filete na cor do tipo de dissipação (Magia azul). O texto conta os bônus de Magia e diz quais classes removem (em ciano quando a sua é uma), e quantas penalidades são suas. A dica é a da aura do jogo.<span class="src">RefreshAuras · Window.lua · Rules.MagicRemovers · F.AuraLook.TypeRGB</span></div></li>
 		<li><span class="n">12</span><div><b>Conjurando</b> — a barra da magia atual e se ela pode ser interrompida. Some quando ele não está conjurando.<span class="src">UnitCastingInfo · UnitChannelInfo · T.castColor</span></div></li>
-		<li><span class="n">13</span><div><b>Em combate</b> — o resumo do que foi aprendido: quantas vezes foi visto e morto, e o maior golpe dele e a média, de todos os personagens da conta.<span class="src">Learn.lua · ForeverUIDB.bestiary</span></div></li>
-	</ol>
-</section>
-
-<!-- ===================================================================== 2. Fraquezas -->
-<section class="scene">
-	<h2>Fraquezas <small>um paladino olhando o mesmo NPC; dados aprendidos por três personagens</small></h2>
-	<div class="stage">
-		<div class="wrapR"><div class="ui fw iw has-medal">
-			<span class="medal"><img src="img/Media/Creatures/undead.png" alt=""></span>
-			<div class="bm" style="top:36px"><img src="img/Media/Tabs/bestiary_overview.png" alt=""></div>
-			<div class="bm on" style="top:82px"><img src="img/Media/Tabs/bestiary_weakness.png" alt=""></div>
-			<div class="bm" style="top:128px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
-			<div class="fw-titlebar">
-				<span class="t-title" style="flex:none">Lorde Malathrom</span>
-				<span class="sub">Nível 31 Elite · Morto-vivo</span>
-				<span style="flex:1"></span>
-				<span class="chip live"><i class="glyph g-dot"></i>Ao vivo</span> <label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Seguir o alvo</label> <span class="fib"><i class="glyph g-close"></i></span>
-			</div>
-
-			<div class="model" style="left:12px;top:62px;width:236px;height:446px">
-				<div class="halo"></div><div class="floor"></div>
-				<div class="mctl"><span><i class="glyph g-plus"></i></span><span><i class="glyph g-minus"></i></span><span><i class="glyph g-chevron g-left"></i></span><span><i class="glyph g-chevron g-right"></i></span><span><i class="glyph g-ring"></i></span></div>
-				<svg class="fig" width="130" height="250" viewBox="0 0 130 250"><g fill="#cfd8e3"><circle cx="58" cy="28" r="18"/><path d="M30 52q28-12 56 0l10 84-12 4-6-52-4 64 6 98H62l-2-90-2 90H40l6-98-4-64-6 52-12-4z"/><rect x="104" y="20" width="5" height="220" rx="2"/><circle cx="106" cy="16" r="9"/></g></svg>
-				<div class="cap">modelo 3D do jogo</div>
-				<div class="mplate">
-					<div class="tags">
-						<span class="tag elite"><img src="img/Media/Dialogue/tag_elite.png" alt="">Elite</span>
-						<span class="tag hostile">Hostil</span>
-					</div>
-					<div class="where">Floresta do Crepúsculo · ID <span class="num">503</span></div>
-				</div>
-			</div>
-
-			<div class="card">
-				<div class="in">
-					<div class="fhead">Pelo seu grimório <small>Paladino contra Morto-vivo</small></div>
-					<div class="sp"><img src="img/game/spell_holy_excorcism_02.png" alt=""><span class="nm">Exorcismo</span><span class="why">Morto-vivo e Demônio</span><span class="ok"><i class="glyph g-check"></i>funciona</span></div>
-					<div class="sp is-hover"><img src="img/game/spell_holy_excorcism.png" alt=""><span class="nm">Ira Sagrada</span><span class="why">Morto-vivo e Demônio</span><span class="ok"><i class="glyph g-check"></i>funciona</span></div>
-					<div class="sp"><img src="img/game/spell_holy_turnundead.png" alt=""><span class="nm">Esconjurar Morto-vivo</span><span class="why">afugenta por até 20 s</span><span class="ok"><i class="glyph g-check"></i>funciona</span></div>
-					<div class="sp"><img src="img/game/spell_holy_sealofmight.png" alt=""><span class="nm">Martelo da Justiça</span><span class="why">imune a atordoar (2×)</span><span class="no"><i class="glyph g-close"></i>não pega</span></div>
-
-					<div class="fhead">Escolas de magia <small>aprendido em combate</small></div>
-					<div class="sch">
-						<span class="h">Escola</span><span class="h num">Golpes</span><span class="h num">Resistido</span><span class="h">Estado</span>
-						<span><i class="dot" style="--s:#FFFF00"></i>Físico</span><span class="num">212</span><span class="num mute">—</span><span>normal</span>
-						<span><i class="dot" style="--s:#FFE680"></i>Sagrado</span><span class="num">46</span><span class="num">0%</span><span class="t-ok">sem resistência</span>
-						<span><i class="dot" style="--s:#FF8000"></i>Fogo</span><span class="num">12</span><span class="num">33%</span><span class="t-warn">resiste em parte</span>
-						<span><i class="dot" style="--s:#80FFFF"></i>Gelo</span><span class="num">9</span><span class="num">11%</span><span>normal</span>
-						<span><i class="dot" style="--s:#8080FF"></i>Sombra</span><span class="num">4</span><span class="num mute">—</span><span class="t-bad">imune</span>
-						<span><i class="dot" style="--s:#4DFF4D"></i>Natureza</span><span class="num mute">0</span><span class="num mute">—</span><span class="mute">não testado</span>
-						<span><i class="dot" style="--s:#FF80FF"></i>Arcano</span><span class="num mute">0</span><span class="num mute">—</span><span class="mute">não testado</span>
-					</div>
-
-					<div class="fhead">Controle <small>aprendido em combate</small></div>
-					<div class="ccs">
-						<span class="cc no"><i class="glyph g-close"></i>Atordoar <span class="num">0/2</span></span>
-						<span class="cc ok"><i class="glyph g-check"></i>Medo <span class="num">1/1</span></span>
-						<span class="cc ok"><i class="glyph g-check"></i>Lentidão <span class="num">3/3</span></span>
-						<span class="cc">Silêncio</span>
-						<span class="cc">Enraizar</span>
-						<span class="cc">Incapacitar</span>
-					</div>
-
-					<div class="fhead">Habilidades vistas</div>
-					<div class="ab"><img src="img/game/spell_shadow_shadowbolt.png" alt=""><span class="nm">Seta Sombria</span><span class="num">31×</span><span class="hit num">até 388</span></div>
-					<div class="ab"><img src="img/game/spell_shadow_cripple.png" alt=""><span class="nm">Aleijar</span><span class="num">6×</span><span class="hit t-muted">penalidade</span></div>
-					<div class="ab"><img src="img/game/spell_shadow_raisedead.png" alt=""><span class="nm">Erguer Mortos</span><span class="num">2×</span><span class="hit t-muted">invocação</span></div>
-				</div>
-				<div class="fscroll" style="--top:0%;--h:72%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
-			</div>
-			<span class="mk" style="left:272px;top:72px">14</span>
-			<span class="mk" style="left:640px;top:100px">15</span>
-			<span class="mk" style="left:640px;top:150px">16</span>
-			<span class="mk" style="left:272px;top:202px">17</span>
-			<span class="mk" style="left:632px;top:228px">18</span>
-			<span class="mk" style="left:272px;top:364px">19</span>
-			<span class="mk" style="left:272px;top:442px">20</span>
-		</div></div>
-	</div>
-	<ol class="legend">
-		<li><span class="n">14</span><div><b>Pelo seu grimório</b> — as magias que você conhece e que têm regra para este tipo de criatura (só Morto-vivo, só Fera, nunca em Mecânico...). A lista é fixa, por classe e tipo, e sai do grimório do personagem.<span class="src">Rules.lua · C_SpellBook / IsSpellKnown</span></div></li>
-		<li><span class="n">15</span><div><b>Funciona</b> — verde, com o que a magia faz de especial ali. A dica é a da magia do jogo.<span class="src">Rules.lua</span></div></li>
-		<li><span class="n">16</span><div><b>Não pega</b> — quando a observação contradiz a regra: Martelo da Justiça atordoa, mas este NPC já ignorou o atordoamento duas vezes.<span class="src">Rules.lua + Learn.lua</span></div></li>
-		<li><span class="n">17</span><div><b>Escolas de magia</b> — por escola: quantos golpes ele levou, quanto foi resistido em média (resistência parcial do registro de combate) e o estado: normal, resiste em parte, imune ou não testado. A cor da escola é a do registro de combate do jogo.<span class="src">Learn.lua · SPELL_DAMAGE resisted · SPELL_MISSED IMMUNE/RESIST</span></div></li>
-		<li><span class="n">18</span><div><b>Estado</b> — “sem resistência” só depois de golpes suficientes. Com 0 golpes, “não testado” em cinza: o addon não chuta.<span class="src">Learn.lua</span></div></li>
-		<li><span class="n">19</span><div><b>Controle</b> — efeitos que você aplicou e se pegaram (pegou / tentativas). Verde pegou sempre, vermelho imune e cinza nunca testado. Cada magia de controle das nove classes tem a sua categoria numa tabela.<span class="src">Learn.lua · Rules.lua (magia → categoria)</span></div></li>
-		<li><span class="n">20</span><div><b>Habilidades vistas</b> — o corpo a corpo primeiro, depois as magias que ele usou, por número de lançamentos, com o maior golpe de cada (até 24 por NPC). O ícone e a dica são da magia do jogo. A página rola.<span class="src">Learn.lua (SPELL_CAST_SUCCESS / SWING_DAMAGE / SPELL_DAMAGE dele) · RefreshWeakness</span></div></li>
+		<li><span class="n">13</span><div><b>Encontros</b> — quantas vezes o NPC foi visto e quando por último, somando todos os personagens da conta.<span class="src">CombatText · Window.lua · ForeverUIDB.bestiaryNpcs</span></div></li>
 	</ol>
 </section>
 
@@ -367,8 +278,7 @@
 		<div class="wrapR"><div class="ui fw iw has-medal">
 			<span class="medal"><img src="img/Media/Creatures/beast.png" alt=""></span>
 			<div class="bm" style="top:36px"><img src="img/Media/Tabs/bestiary_overview.png" alt=""></div>
-			<div class="bm" style="top:82px"><img src="img/Media/Tabs/bestiary_weakness.png" alt=""></div>
-			<div class="bm on" style="top:128px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
+			<div class="bm on" style="top:82px"><img src="img/Media/Creatures/bestiary.png" alt=""></div>
 			<div class="fw-titlebar">
 				<span class="t-title" style="flex:none">Devastador Negro</span>
 				<span class="sub">Nível 24–25 · Fera (Lobo)</span>
@@ -420,7 +330,7 @@
 		<li><span class="n">22</span><div><b>Busca</b> — pelo nome (sem acento e sem diferenciar maiúsculas) ou pela zona.<span class="src">UI.SearchBox</span></div></li>
 		<li><span class="n">23</span><div><b>Filtro de tipo</b> — todos, ou um tipo de criatura. Também filtra “só elites e raros”.<span class="src">UI.Dropdown</span></div></li>
 		<li><span class="n">24</span><div><b>Lista</b> — ícone do tipo, nome (dourado para elite e raro), tipo e família, a faixa de nível vista e quantas vezes foi visto. Ciano é o escolhido; clicar troca o modelo e as outras abas para ele.<span class="src">UI.List · Skin.RowHover</span></div></li>
-		<li><span class="n">25</span><div><b>Quem entra</b> — todo NPC hostil ou neutro que você teve como alvo, passou o mouse ou atacou. Os amistosos (vendedores, guardas) não entram.<span class="src">Learn.lua</span></div></li>
+		<li><span class="n">25</span><div><b>Quem entra</b> — todo NPC hostil ou neutro que você teve como alvo, passou o mouse ou viu numa placa de nome. Os amistosos (vendedores, guardas) só com a opção.<span class="src">ns.Record · Core.lua</span></div></li>
 		<li><span class="n">26</span><div><b>Rodapé</b> — quantos aparecem de quantos guardados, “Esquecer este” (com confirmação) e “Ver ficha”, que abre a Visão geral dele no modo “Do bestiário”.<span class="src">UI.Confirm · Window.lua</span></div></li>
 	</ol>
 </section>

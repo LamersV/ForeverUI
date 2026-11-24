@@ -45,6 +45,12 @@ O código foi verificado em busca de funções sensíveis: uso automático de it
 
 **Brilho dos objetos** ✅ Só muda configurações do próprio jogo (brilho de saque e alvo suave de interação) e desenha luz na tela. A tecla de interagir é a do próprio jogo ("Interagir com o alvo"); a janela só ajuda a defini-la, fora de combate. Não interage com nada sozinho: coletar, abrir e saquear continuam sendo cliques ou a tecla de interação do jogador. Os valores originais do jogador são guardados e voltam quando as opções são desligadas. O farol de missão só lê a dica das unidades e o registro de missões e desenha luz nas placas de nome, como os addons de placa de nome fazem.
 
+**Comodidades de 24/11/2026** ✅
+- *Pescar com duplo clique direito* (`Hub/Fishing.lua`): no segundo clique de um par, o botão direito é ligado, só por aquele clique e fora de combate, a um botão seguro que lança Pesca. É o mesmo que uma tecla de atalho para a magia: um clique do jogador, uma magia. Não há regra da Blizzard contra; vários addons publicados (Clássico e Retail) fazem igual.
+- *Enter confirma o diálogo* (`Hub/PopupKeys.lua`): a tecla Enter, fora de combate, clica o primeiro botão do diálogo aberto por um botão seguro. É o jogador quem aperta.
+- *Manter o rastreamento* (`Hub/Tracking.lua`): religa, com a função do próprio jogo (`C_Minimap.SetTracking`), o rastreamento que o jogador tinha ligado e o jogo desligou ao morrer ou carregar. Não lança magia.
+- *Tempo de voo, livro-caixa, registro da morte*: só leem o que o jogo informa.
+
 ## Pontos de atenção (permitidos, mas bom saber)
 
 1. **O capturador de erros "tranca" o controle de erros.** Em [Errors/Grabber.lua:146](../Errors/Grabber.lua#L146), depois de instalar o próprio capturador, o addon troca `seterrorhandler` por uma função que não faz nada. Outro addon de erros não consegue capturar. É intencional e igual ao BugGrabber, mas pode confundir se outro addon de erros for instalado: ele vai parecer "não funcionar".
