@@ -961,6 +961,21 @@ Arquivos de mídia novos (`Media/Window/medal_*.tga`): reiniciar o jogo.
 | R8-61 | Nível de item médio no personagem e em inspecionar | /reload. Abra o personagem (C): embaixo de "Classe Nível X" aparece "Nível de item médio 39,4" (rótulo dourado, valor branco, vírgula decimal). Troque uma peça com a janela aberta e com ela fechada: o valor muda. Aba do ajudante: a linha some junto com o nível. Inspecione alguém (com itens que você nunca viu também): a mesma linha embaixo do nível dele, que pode surgir meio segundo depois; nas páginas JxJ e guilda ela some. `/foui` › Personagem › "Nível de item médio nas janelas do personagem e de inspecionar" desligado: a linha some nas duas | ⬜ |
 | R8-62 | Nível no chat de quem está longe | /reload. Nos canais de comércio/defesa/procura, quem fala de longe (nunca mirado, fora do grupo e da guilda) já aparece com ícone **e** nível na 1ª linha. Se alguém ainda vier só com o ícone, anote o nome e o canal: nesse caso o jogo não mandou o nível dele | ⬜ |
 
+## Menu do jogo e diálogos no novo visual (23/11/2026)
+
+Skins novas em `Blizzard/GameMenu.lua` e `Blizzard/Popups.lua`, cada uma com a sua linha em Opções > Interface > Visual do jogo ("Janelas e menus"). **Reiniciar o jogo:** são arquivos novos no TOC.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R15-01 | Menu do jogo (Esc) | Fundo escuro com filete dourado fino e sombra; "Menu do Jogo" na nossa fonte, dentro do corpo, com uma linha dourada embaixo (sem a plaqueta de metal); cada botão na nossa caixa escura (filete dourado forte com o mouse), sem o vermelho. Todos os botões funcionam: Opções, Loja, AddOns, Modo de edição, Suporte, Macros, Desconectar, Sair do jogo, Voltar ao jogo. Abrir e fechar várias vezes: nenhum botão volta vermelho | ⬜ |
+| R15-02 | Menu em combate | Em combate, Esc abre o menu já no nosso visual; "Desconectar" e "Sair do jogo" funcionam fora de combate sem aviso de "ação bloqueada" (besouro limpo) | ⬜ |
+| R15-03 | Arrastar o menu | Com o "Mover janelas" ligado, o menu ainda se arrasta pelo título | ⬜ |
+| R15-04 | Diálogo de sair | "Sair do jogo" (ou `/camp`): o diálogo "N segundos até sair" com fundo escuro, filete dourado, "Sair agora" no nosso botão principal (dourado) e "Cancelar" na nossa caixa; o texto continua legível sobre o fundo (não fica coberto) | ⬜ |
+| R15-05 | Morrer e ressuscitar | Morrer: "Liberar espírito" no novo visual e funcionando; receber uma ressurreição: "Aceitar" / "Recusar" funcionando | ⬜ |
+| R15-06 | Outros diálogos | Destruir um item com nome (campo de texto na nossa caixa, digitar e confirmar), sair do grupo, comprar espaço no banco (valor em moedas), um diálogo com item (ícone na nossa caixa com o filete da qualidade). Dois diálogos ao mesmo tempo: os dois no novo visual, um embaixo do outro | ⬜ |
+| R15-07 | Desligar | Desligar "Menu do jogo (Esc)..." e "Diálogos do jogo..." e dar `/reload`: os dois voltam ao visual do jogo | ⬜ |
+| R15-08 | Espaço entre os botões do menu (23/11) | Cada botão do menu é uma caixa mais baixa (28 px), com um vão de 8 px até a próxima: as bordas não se encostam mais formando uma linha grossa. Basta `/reload` | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |
