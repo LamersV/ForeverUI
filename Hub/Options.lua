@@ -109,6 +109,11 @@ S:AddPage(Page("merchant", L.PAGE_MERCHANT, "INV_Misc_Coin_01", 20), function(P)
 	P:Check{"automation.autoRes", L.OPT_AUTO_RES}
 	P:Check{"automation.hideErrors", L.OPT_HIDE_ERRORS, tip = L.OPT_HIDE_ERRORS_TIP,
 		apply = function() ns.Automation:RefreshErrors() end}
+	P:Check{"automation.keepTracking", F.L.OPT_KEEP_TRACKING, tip = F.L.OPT_KEEP_TRACKING_TIP}
+	P:Check{"automation.popupEnter", F.L.OPT_POPUP_ENTER, tip = F.L.OPT_POPUP_ENTER_TIP,
+		apply = function() ns.PopupKeys:Refresh() end}
+	P:Check{"automation.deathLog", F.L.OPT_DEATH_LOG, tip = F.L.OPT_DEATH_LOG_TIP}
+	P:Check{"automation.fishing", F.L.OPT_FISHING, tip = F.L.OPT_FISHING_TIP}
 
 	P:Section(L.SEC_MAIL)
 	local function Mail() ns.Mail:Refresh() end
@@ -192,6 +197,7 @@ S:AddPage(Page("tooltips", L.PAGE_TOOLTIPS, "INV_Misc_QuestionMark", 50), functi
 	P:Check{"tooltip.targetOfTarget", L.OPT_TIP_TARGET}
 	P:Check{"tooltip.questItem", L.OPT_TIP_QUEST_ITEM, tip = L.OPT_TIP_QUEST_ITEM_TIP}
 	P:Check{"gold.show", L.OPT_GOLD_SHOW, tip = L.GOLD_HINT}
+	P:Button{F.L.LEDGER_OPEN, onClick = function() ns.Ledger:Open() end}
 	P:Note(L.TIP_ELSEWHERE)
 end)
 

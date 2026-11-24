@@ -91,6 +91,9 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	P:Section(L.SEC_INFO)
 	P:Check{"coordsMap", L.OPT_COORDS_MAP, apply = function() ns.Coords:Refresh() end}
 	P:Check{"zoneLevels", L.OPT_ZONE_LEVELS, apply = function() ns.ZoneLevels:Refresh() end}
+	local flight = P:Check{"flightTimer", F.L.OPT_FLIGHT_TIMER, tip = F.L.OPT_FLIGHT_TIMER_TIP,
+		apply = function() ns.FlightTimer:Apply() end}
+	P:Button{F.L.FLIGHT_FORGET, parent = flight, onClick = function() ns.FlightTimer:Forget() end}
 
 	P:Section(L.SEC_WINDOW)
 	local fade = P:Check{"fade", L.OPT_FADE, tip = L.OPT_FADE_TIP, apply = function() ns.MapFrame:ApplyGameFade() end}
@@ -126,6 +129,10 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 		hidden = Blocked, apply = function() ns.MapDetail:Apply() end}
 	P:Check{"mapDetailAlways", L.OPT_MAP_DETAIL_ALWAYS, tip = L.DETAIL_ALWAYS_TIP, parent = detail, hidden = Blocked,
 		apply = function() ns.MapDetail:Apply() end}
+	local reveal = P:Check{"mapReveal", L.OPT_MAP_REVEAL, tip = L.OPT_MAP_REVEAL_TIP, hidden = Blocked,
+		apply = function() ns.OwnMap:RefreshExplored() end}
+	P:Slider{"mapRevealDim", L.OPT_MAP_REVEAL_DIM, 0.2, 0.9, 0.05, percent = true, live = true, parent = reveal,
+		hidden = Blocked, apply = function() ns.OwnMap:RefreshExplored() end}
 	P:Check{"mapButtons", L.OPT_MAP_BUTTONS, hidden = Blocked, apply = function() ns.MapZoom:RefreshButtons() end}
 	P:Check{"mapFollow", L.OPT_MAP_FOLLOW, tip = L.OPT_MAP_FOLLOW_TIP, hidden = Blocked}
 	local resize = P:Check{"mapResize", L.OPT_MAP_RESIZE, tip = L.OPT_MAP_RESIZE_TIP, hidden = Blocked,

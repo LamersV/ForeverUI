@@ -159,7 +159,7 @@ BESTIARY = folder("../Media/Creatures", ["beast", "undead", "humanoid", "element
     "giant", "mechanical", "critter", "totem", "unknown", "bestiary"]) + [None] * 4
 
 # the Inspect window's side tabs (temp/prompts/icons/68-bestiary-tabs.md)
-BESTIARY_TABS = folder("../Media/Tabs", ["bestiary_overview", "bestiary_weakness"]) + [None] * 2
+BESTIARY_TABS = folder("../Media/Tabs", ["bestiary_overview"]) + [None] * 3
 
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [

@@ -45,12 +45,6 @@ local VITALS_H = HEADER_H + T.space.sm + BAR_H + T.space.xs + BAR_H + T.space.lg
 local SHEET_ROW = 20
 local AURA = 24
 local AURAS_MAX = 12
-local SPELL_ROW = T.size.row
-local SPELL_ICON = 20
-local SPELL_NAME_W = 128
-local SCHOOL_ROW = 18
-local ABILITY_ROW = 24
-local CHIP_H = 22
 local TAG_H = 18
 local CONTROL = 22 -- the model's buttons
 local CONTROL_ALPHA = 0.5
@@ -58,8 +52,6 @@ local ZOOM_MIN, ZOOM_MAX, ZOOM_STEP = 0.5, 2.5, 0.15
 local TURN = 0.4 -- radians per click of a rotate button
 local DRAG_TURN = 0.015 -- radians per pixel dragged
 local MODEL_TRIES, MODEL_RETRY = 3, 1.5 -- a model not in the client's cache asked again
-local FEW_HITS = 5 -- below this a school's resistance is not judged
-local PARTIAL = 10 -- % resisted from which a school "resists in part"
 local BASE_SPEED = 7 -- yards per second of a normal run (100%)
 local CROP = Skin.CROP
 
@@ -69,7 +61,7 @@ local query, typeFilter, raresOnly = "", nil, false
 local zoom, facing, dragX, modelLoaded, modelTries = 1, 0, 0, false, 0
 
 -- forward declarations (the pieces call each other)
-local Refresh, RefreshOverview, RefreshWeakness, FillList, ShowTab, Resolve
+local Refresh, RefreshOverview, FillList, ShowTab, Resolve
 
 
 --[[ Small helpers ]]--
@@ -77,15 +69,6 @@ local Refresh, RefreshOverview, RefreshWeakness, FillList, ShowTab, Resolve
 local function Num(value)
 	value = floor(value + 0.5)
 	return BreakUpLargeNumbers and BreakUpLargeNumbers(value) or tostring(value)
-end
-
-local function SpellName(id)
-	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
-	return ReadableText(name) or ("#" .. tostring(id))
-end
-
-local function SpellIcon(id)
-	return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
 end
 
 local function Crop(texture)
@@ -126,22 +109,6 @@ end
 
 local function HideAll(rows, from)
 	for i = from or 1, #rows do rows[i]:Hide() end
-end
-
--- a row that lights up gold under the mouse and shows a spell's tooltip
-local function SpellTipRow(row)
-	Skin.Box(row, "row")
-	row:SetScript("OnEnter", function(self)
-		Skin.SetState(self, "hover")
-		if self.spellID then
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			if pcall(GameTooltip.SetSpellByID, GameTooltip, self.spellID) then GameTooltip:Show() end
-		end
-	end)
-	row:SetScript("OnLeave", function(self)
-		Skin.SetState(self, "normal")
-		GameTooltip:Hide()
-	end)
 end
 
 
@@ -543,7 +510,8 @@ local function BuildOverview(page)
 	o.castBar:SetPoint("LEFT", BAR_H + GAP, 0)
 	o.castBar:SetWidth(PAGE_W - BAR_H - GAP)
 	o.castNote = UI.Note(content, nil, PAGE_W)
-	-- (OnUpdate only while a cast with readable times runs)
+	-- (a client without StatusBar:SetTimerDuration: an OnUpdate only while a cast with readable
+	-- times runs)
 	o.castDriver = CreateFrame("Frame", nil, o.cast)
 	o.castDriver:Hide()
 	o.castDriver:SetScript("OnUpdate", function()
@@ -753,7 +721,26 @@ local function RefreshCast(unit)
 	local token = cast.channel and T.castColor.channel or (locked and T.castColor.uninterruptable or T.castColor.standard)
 	Bars.PaintRoundFill(o.castBar.round, T.RGBA(token))
 	local name = ReadableText(cast.name) or "?"
-	if cast.start and cast.finish and cast.finish > cast.start then
+	-- the game drives the bar from the cast's duration (StatusBar:SetTimerDuration, as the unit
+	-- frames' cast bars): no Lua per frame, and it runs with secret times too
+	local duration
+	if cast.channel and UnitChannelDuration then
+		duration = UnitChannelDuration(unit)
+	elseif not cast.channel and UnitCastingDuration then
+		duration = UnitCastingDuration(unit)
+	end
+	local bar = o.castBar.bar
+	if duration ~= nil and bar.SetTimerDuration and Enum.StatusBarTimerDirection and Enum.StatusBarInterpolation then
+		local direction = cast.channel and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime
+		if pcall(bar.SetTimerDuration, bar, duration, Enum.StatusBarInterpolation.Immediate, direction) then
+			local total = cast.start and cast.finish and cast.finish > cast.start and (cast.finish - cast.start) / 1000
+			o.castBar.text:SetText(total and ("%s · %.1f s"):format(name, total) or name)
+			duration = true
+		end
+	end
+	if duration == true then
+		o.castInfo = nil -- (driven by the game)
+	elseif cast.start and cast.finish and cast.finish > cast.start then
 		cast.name = name
 		pcall(o.castBar.bar.SetMinMaxValues, o.castBar.bar, 0, cast.finish - cast.start)
 		o.castInfo = cast
@@ -770,14 +757,8 @@ local function RefreshCast(unit)
 end
 
 local function CombatText(entry)
-	if not entry or not (entry.big or (entry.k or 0) > 0 or (entry.seen or 0) > 0) then return L.BES_COMBAT_NONE end
-	local lines = {L.BES_COMBAT_SEEN:format(entry.seen or 0, entry.k or 0, When(entry.last))}
-	if entry.big then
-		local source = (entry.bigS or 0) == 0 and L.BES_MELEE or SpellName(entry.bigS)
-		local average = (entry.dn or 0) > 0 and entry.ds / entry.dn or entry.big
-		lines[2] = L.BES_COMBAT_HIT:format(Num(entry.big), source, Num(average))
-	end
-	return table.concat(lines, "\n")
+	if not entry or (entry.seen or 0) == 0 then return L.BES_COMBAT_NONE end
+	return L.BES_COMBAT_SEEN:format(entry.seen, When(entry.last))
 end
 
 RefreshOverview = function()
@@ -824,330 +805,6 @@ RefreshOverview = function()
 	o.combat:SetLabel(CombatText(entry))
 	Add(o.combat)
 	o.content:SetHeight(stack:Height() + GAP)
-end
-
-
---[[ Weaknesses ]]--
-
-local w = {} -- the weaknesses' pieces
-
-local function NewSpellRow()
-	local row = CreateFrame("Button", nil, w.content)
-	row:SetSize(PAGE_W, SPELL_ROW)
-	SpellTipRow(row)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(SPELL_ICON, SPELL_ICON)
-	row.icon:SetPoint("LEFT", T.space.xs + 2, 0)
-	Crop(row.icon)
-	row.name = UI.Label(row, nil, "Body")
-	row.name:SetPoint("LEFT", row.icon, "RIGHT", GAP, 0)
-	row.name:SetWidth(SPELL_NAME_W)
-	row.name:SetJustifyH("LEFT")
-	row.name:SetWordWrap(false)
-	row.state = UI.Label(row, nil, "Small")
-	row.state:SetPoint("RIGHT", -(T.space.xs + 2), 0)
-	row.mark = Skin.Glyph(row, "check", 11, "OVERLAY")
-	row.mark:SetPoint("RIGHT", row.state, "LEFT", -T.space.xs, 0)
-	row.why = UI.Label(row, nil, "Small")
-	row.why:SetPoint("LEFT", row.name, "RIGHT", GAP, 0)
-	row.why:SetPoint("RIGHT", row.mark, "LEFT", -GAP, 0)
-	row.why:SetJustifyH("LEFT")
-	row.why:SetWordWrap(false)
-	return row
-end
-
-local function SetSpellRow(row, spell, why, good)
-	row.spellID = spell.id
-	pcall(row.icon.SetTexture, row.icon, spell.icon)
-	row.name:SetText(spell.name)
-	row.why:SetText(why or "")
-	local token = good and "success" or "danger"
-	row.state:SetText(good and L.BES_WORKS or (spell.notTaken and L.BES_NOT_TAKEN or L.BES_NO_WORK))
-	row.state:SetTextColor(T.RGBA(token))
-	row.mark:SetTexture(T.Texture(good and "check" or "close"))
-	row.mark:SetVertexColor(T.RGBA(token))
-end
-
-local SCHOOL_COLUMNS = {dot = T.space.xs, name = 18, hits = 168, resisted = 236, state = 250}
-
-local function NewSchoolRow(parent, y)
-	local row = CreateFrame("Frame", nil, parent)
-	row:SetSize(PAGE_W, SCHOOL_ROW)
-	row:SetPoint("TOPLEFT", 0, -y)
-	row.dot = Skin.Glyph(row, "dot", 8, "ARTWORK")
-	row.dot:SetPoint("LEFT", SCHOOL_COLUMNS.dot, 0)
-	row.name = UI.Label(row, nil, "Body")
-	row.name:SetPoint("LEFT", SCHOOL_COLUMNS.name, 0)
-	row.hits = UI.Label(row, nil, "Number")
-	row.hits:SetPoint("RIGHT", row, "LEFT", SCHOOL_COLUMNS.hits, 0)
-	row.resisted = UI.Label(row, nil, "Number")
-	row.resisted:SetPoint("RIGHT", row, "LEFT", SCHOOL_COLUMNS.resisted, 0)
-	row.state = UI.Label(row, nil, "Body")
-	row.state:SetPoint("LEFT", SCHOOL_COLUMNS.state, 0)
-	return row
-end
-
-local function NewChip(parent)
-	local chip = CreateFrame("Frame", nil, parent)
-	chip:SetHeight(CHIP_H)
-	local _, rim = Skin.Panel(chip, {fill = "control", rim = "edge"})
-	chip.rim = rim
-	chip.mark = Skin.Glyph(chip, "check", 10, "OVERLAY")
-	chip.mark:SetPoint("LEFT", GAP, 0)
-	chip.text = UI.Label(chip, nil, "SmallText")
-	chip.count = UI.Label(chip, nil, "Number")
-	chip:EnableMouse(true)
-	chip:SetScript("OnEnter", function(self) UI.ShowTooltip(self, self.title, self.tip, "ANCHOR_TOP") end)
-	chip:SetScript("OnLeave", UI.HideTooltip)
-	return chip
-end
-
-local function NewAbilityRow()
-	local row = CreateFrame("Button", nil, w.content)
-	row:SetSize(PAGE_W, ABILITY_ROW)
-	SpellTipRow(row)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(18, 18)
-	row.icon:SetPoint("LEFT", T.space.xs + 2, 0)
-	Crop(row.icon)
-	row.hit = UI.Label(row, nil, "Number")
-	row.hit:SetPoint("RIGHT", -(T.space.xs + 2), 0)
-	row.hit:SetWidth(80)
-	row.hit:SetJustifyH("RIGHT")
-	row.count = UI.Label(row, nil, "Number")
-	row.count:SetPoint("RIGHT", row.hit, "LEFT", -GAP, 0)
-	row.count:SetWidth(44)
-	row.count:SetJustifyH("RIGHT")
-	row.count:SetTextColor(T.RGBA("textMuted"))
-	row.name = UI.Label(row, nil, "Body")
-	row.name:SetPoint("LEFT", row.icon, "RIGHT", GAP, 0)
-	row.name:SetPoint("RIGHT", row.count, "LEFT", -GAP, 0)
-	row.name:SetJustifyH("LEFT")
-	row.name:SetWordWrap(false)
-	return row
-end
-
-local function BuildWeakness(page)
-	local area, content = UI.ScrollArea(page)
-	area:SetPoint("TOPLEFT", PAD, -PAD)
-	area:SetPoint("BOTTOMRIGHT", -(PAD + T.size.scrollBar + SCROLL_GAP), PAD)
-	w.content = content
-
-	w.empty = UI.Note(content, L.BES_NO_NPC, PAGE_W)
-	w.hBook = UI.Header(content, L.BES_SEC_SPELLBOOK, PAGE_W)
-	w.spellRow, w.spellRows = Pool(NewSpellRow)
-	w.bookNote = UI.Note(content, nil, PAGE_W)
-
-	w.hSchools = UI.Header(content, L.BES_SEC_SCHOOLS .. "  " .. T.Paint("textMuted", L.BES_LEARNED), PAGE_W)
-	w.schools = CreateFrame("Frame", nil, content)
-	w.schools:SetSize(PAGE_W, SCHOOL_ROW * (#Rules.schools + 1))
-	local head = NewSchoolRow(w.schools, 0)
-	head.dot:Hide()
-	head.name:SetPoint("LEFT", SCHOOL_COLUMNS.dot, 0)
-	for _, label in ipairs({head.name, head.hits, head.resisted, head.state}) do
-		label:SetFontObject(T.font.Small)
-	end
-	head.name:SetText(L.BES_COL_SCHOOL)
-	head.hits:SetText(L.BES_COL_HITS)
-	head.resisted:SetText(L.BES_COL_RESISTED)
-	head.state:SetText(L.BES_COL_STATE)
-	local line = Skin.Line(head, "line")
-	line:SetPoint("BOTTOMLEFT")
-	line:SetPoint("BOTTOMRIGHT")
-	w.schoolRows = {}
-	for i, bitValue in ipairs(Rules.schools) do
-		local row = NewSchoolRow(w.schools, i * SCHOOL_ROW)
-		local color = T.school[bitValue]
-		row.dot:SetVertexColor(color[1], color[2], color[3], 1)
-		row.name:SetText(L["BES_SCHOOL_" .. bitValue])
-		w.schoolRows[bitValue] = row
-	end
-
-	w.hControl = UI.Header(content, L.BES_SEC_CONTROL .. "  " .. T.Paint("textMuted", L.BES_LEARNED), PAGE_W)
-	w.control = CreateFrame("Frame", nil, content)
-	w.control:SetWidth(PAGE_W)
-	w.chips = {}
-	for _, category in ipairs(Rules.controlOrder) do
-		local chip = NewChip(w.control)
-		chip.text:SetText(L["BES_CC_" .. category])
-		chip.title = L["BES_CC_" .. category]
-		w.chips[category] = chip
-	end
-
-	w.hAbilities = UI.Header(content, L.BES_SEC_ABILITIES, PAGE_W)
-	w.abilityRow, w.abilityRows = Pool(NewAbilityRow)
-	w.abilityNote = UI.Note(content, L.BES_AB_NONE, PAGE_W)
-end
-
--- the state of a school: text, colour token, resisted text
-local function SchoolState(bitValue, s)
-	if not s or (s.h == 0 and s.im == 0) then return L.BES_ST_UNTESTED, "textDisabled", "—" end
-	if s.h == 0 then return L.BES_ST_IMMUNE, "danger", "—" end
-	local percent = s.tot > 0 and s.rs / s.tot * 100 or (s.fr > 0 and 100 or 0)
-	local resisted = bitValue == 1 and "—" or ("%d%%"):format(floor(percent + 0.5))
-	if s.h < FEW_HITS then return L.BES_ST_FEW, "textMuted", resisted end
-	if bitValue == 1 then return L.BES_ST_NORMAL, "text", resisted end
-	if percent >= PARTIAL or s.fr / s.h >= PARTIAL / 100 then return L.BES_ST_PARTIAL, "warning", resisted end
-	if percent < 1 then return L.BES_ST_NO_RESIST, "success", resisted end
-	return L.BES_ST_NORMAL, "text", resisted
-end
-
--- the spellbook rows: the typed rules, then the pure control spells with something learned
-local function BookRows(entry)
-	local typeKey = ns.TypeKey(entry.t)
-	local rows, listed = {}, {}
-	if typeKey then
-		for _, spell in ipairs(Rules.Typed(typeKey)) do
-			listed[spell.id] = true
-			rows[#rows + 1] = {spell, L.BES_ONLY_ON:format(spell.types), spell.works}
-		end
-	end
-	for _, category in ipairs(Rules.controlOrder) do
-		local c = entry.cc and entry.cc[category]
-		if c and (c.ok > 0 or c.no > 0) then
-			for _, spell in ipairs(Rules.KnownControl(category)) do
-				if not listed[spell.id] then
-					listed[spell.id] = true
-					if c.ok == 0 then
-						spell.notTaken = true
-						rows[#rows + 1] = {spell, L.BES_IMMUNE_SEEN:format(L["BES_CC_" .. category]:lower(), c.no), false}
-					else
-						rows[#rows + 1] = {spell, L.BES_TOOK:format(c.ok, c.ok + c.no), true}
-					end
-				end
-			end
-		end
-	end
-	return rows, typeKey
-end
-
-local function LayoutChips(entry)
-	local x, y = 0, 0
-	for _, category in ipairs(Rules.controlOrder) do
-		local chip = w.chips[category]
-		local c = entry.cc and entry.cc[category]
-		local ok, no = c and c.ok or 0, c and c.no or 0
-		local token, glyph = "textDisabled", nil
-		if ok > 0 and no == 0 then
-			token, glyph = "success", "check"
-		elseif no > 0 and ok == 0 then
-			token, glyph = "danger", "close"
-		elseif ok > 0 then
-			token, glyph = "warning", "check"
-		end
-		chip.text:SetTextColor(T.RGBA(token))
-		chip.rim:SetVertexColor(T.RGBA(token == "textDisabled" and "edge" or token, token == "textDisabled" and nil or 0.45))
-		chip.mark:SetShown(glyph ~= nil)
-		if glyph then
-			chip.mark:SetTexture(T.Texture(glyph))
-			chip.mark:SetVertexColor(T.RGBA(token))
-		end
-		chip.text:ClearAllPoints()
-		chip.text:SetPoint("LEFT", glyph and (GAP + 10 + T.space.xs) or GAP, 0)
-		chip.count:SetText(ok + no > 0 and ("%d/%d"):format(ok, ok + no) or "")
-		chip.count:SetTextColor(T.RGBA("textMuted"))
-		chip.count:ClearAllPoints()
-		chip.count:SetPoint("LEFT", chip.text, "RIGHT", T.space.xs, 0)
-		chip.tip = ok + no > 0 and L.BES_CC_TIP:format(ok, no) or L.BES_CC_UNTESTED
-		local width = (glyph and (GAP + 10 + T.space.xs) or GAP) + ceil(chip.text:GetUnboundedStringWidth())
-			+ (ok + no > 0 and (T.space.xs + ceil(chip.count:GetUnboundedStringWidth())) or 0) + GAP
-		chip:SetWidth(width)
-		if x > 0 and x + width > PAGE_W then
-			x, y = 0, y + CHIP_H + T.space.xs + 2
-		end
-		chip:ClearAllPoints()
-		chip:SetPoint("TOPLEFT", x, -y)
-		x = x + width + T.space.xs + 2
-	end
-	w.control:SetHeight(y + CHIP_H)
-end
-
-RefreshWeakness = function()
-	if not frame or not frame:IsShown() or ns.db.tab ~= "weakness" then return end
-	local entry = current.entry
-	local stack = UI.Stack(w.content, 0, 0, GAP)
-	for _, piece in ipairs({w.empty, w.hBook, w.bookNote, w.hSchools, w.schools, w.hControl, w.control,
-		w.hAbilities, w.abilityNote}) do
-		piece:Hide()
-	end
-	HideAll(w.spellRows)
-	HideAll(w.abilityRows)
-	if not (current.id and entry) then
-		w.empty:Show()
-		stack:Add(w.empty)
-		w.content:SetHeight(stack:Height())
-		return
-	end
-	local function Add(piece, gap)
-		piece:Show()
-		stack:Add(piece, gap)
-	end
-
-	-- from the spellbook
-	local _, class = UnitClass("player")
-	local typeName = entry.t
-	w.hBook:SetLabel(L.BES_SEC_SPELLBOOK .. "  " .. T.Paint("textMuted",
-		L.BES_SPELLBOOK_NOTE:format(ClassName(class) or "?", typeName or "?")))
-	Add(w.hBook)
-	local rows, typeKey = BookRows(entry)
-	for i, spec in ipairs(rows) do
-		local row = w.spellRow(i)
-		SetSpellRow(row, spec[1], spec[2], spec[3])
-		Add(row, i == 1 and GAP or 0)
-	end
-	if #rows == 0 then
-		w.bookNote:SetLabel(typeKey and L.BES_SPELLBOOK_NONE or L.BES_TYPE_UNKNOWN)
-		Add(w.bookNote)
-	end
-
-	-- schools
-	Add(w.hSchools, T.space.lg)
-	for _, bitValue in ipairs(Rules.schools) do
-		local row = w.schoolRows[bitValue]
-		local s = entry.sch and entry.sch[bitValue]
-		local state, token, resisted = SchoolState(bitValue, s)
-		local hits = s and s.h or 0
-		row.hits:SetText(hits > 0 and Num(hits) or "0")
-		row.hits:SetTextColor(T.RGBA(hits > 0 and "text" or "textDisabled"))
-		row.resisted:SetText(resisted)
-		row.resisted:SetTextColor(T.RGBA(resisted == "—" and "textDisabled" or "text"))
-		row.state:SetText(state)
-		row.state:SetTextColor(T.RGBA(token))
-	end
-	Add(w.schools)
-
-	-- control
-	Add(w.hControl, T.space.lg)
-	LayoutChips(entry)
-	Add(w.control)
-
-	-- abilities: melee first, then the spells by casts
-	Add(w.hAbilities, T.space.lg)
-	local list = {}
-	if (entry.mn or 0) > 0 then list[1] = {id = 6603, name = L.BES_MELEE, n = entry.mn, m = entry.mh, melee = true} end
-	for id, s in pairs(entry.sp or {}) do
-		list[#list + 1] = {id = id, name = SpellName(id), n = s.n, m = s.m}
-	end
-	table.sort(list, function(a, b)
-		if a.melee ~= b.melee then return a.melee == true end
-		if a.n ~= b.n then return a.n > b.n end
-		return (a.m or 0) > (b.m or 0)
-	end)
-	for i, item in ipairs(list) do
-		local row = w.abilityRow(i)
-		row.spellID = not item.melee and item.id or nil
-		pcall(row.icon.SetTexture, row.icon, SpellIcon(item.id))
-		row.name:SetText(item.name)
-		row.count:SetText(item.n > 0 and (item.n .. "×") or "")
-		if (item.m or 0) > 0 then
-			row.hit:SetText(L.BES_AB_UPTO:format(Num(item.m)))
-		else
-			row.hit:SetText("")
-		end
-		Add(row, i == 1 and GAP or 0)
-	end
-	if #list == 0 then Add(w.abilityNote) end
-	w.content:SetHeight(stack:Height() + GAP)
 end
 
 
@@ -1321,7 +978,6 @@ end
 
 ShowTab = function(key)
 	frame.Pages.overview:SetShown(key == "overview")
-	frame.Pages.weakness:SetShown(key == "weakness")
 	frame.Pages.bestiary:SetShown(key == "bestiary")
 	Refresh()
 end
@@ -1332,8 +988,6 @@ Refresh = function()
 	local tab = ns.db.tab
 	if tab == "overview" then
 		RefreshOverview()
-	elseif tab == "weakness" then
-		RefreshWeakness()
 	else
 		FillList()
 	end
@@ -1411,7 +1065,6 @@ end
 -- selected one cyan and further out); our painted icons. Returns {Select(key, silent)}.
 local SIDE_TABS = {
 	{"overview", "BES_TAB_OVERVIEW", "Media\\Tabs\\bestiary_overview"},
-	{"weakness", "BES_TAB_WEAKNESS", "Media\\Tabs\\bestiary_weakness"},
 	{"bestiary", "BES_TAB_BESTIARY", "Media\\Creatures\\bestiary"},
 }
 
@@ -1484,14 +1137,13 @@ local function Build()
 	card:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 	Skin.Box(card, "card")
 	frame.Pages = {}
-	for _, key in ipairs({"overview", "weakness", "bestiary"}) do
+	for _, key in ipairs({"overview", "bestiary"}) do
 		local page = CreateFrame("Frame", nil, card)
 		page:SetAllPoints()
 		page:Hide()
 		frame.Pages[key] = page
 	end
 	BuildOverview(frame.Pages.overview)
-	BuildWeakness(frame.Pages.weakness)
 	BuildBestiary(frame.Pages.bestiary)
 
 	frame:HookScript("OnShow", function()
@@ -1573,17 +1225,6 @@ ns:On("TargetChanged", function()
 	else
 		OnTokens()
 	end
-end)
-
--- learned something about the NPC shown: its page redrawn, at most twice a second
-local learnedPending = false
-ns:On("Learned", function(id)
-	if learnedPending or id ~= current.id or not frame or not frame:IsShown() or ns.db.tab == "bestiary" then return end
-	learnedPending = true
-	C_Timer.After(0.5, function()
-		learnedPending = false
-		if ns.db.tab == "weakness" then RefreshWeakness() elseif ns.db.tab == "overview" then RefreshOverview() end
-	end)
 end)
 
 -- the bestiary's list follows NPCs added or forgotten (at most once a second)

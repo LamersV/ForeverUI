@@ -1,14 +1,12 @@
 --[[
-	ForeverUI - Bestiary: inspect an NPC (its 3D model, what the game says about it, its
-	weaknesses) and keep what was learned about every NPC seen, for the whole account.
+	ForeverUI - Bestiary: inspect an NPC (its 3D model, what the game says about it) and keep
+	every NPC seen, for the whole account.
 
 	Files:
 	  Core.lua      this one: the domain, its strings and saved data, reading a unit, the NPCs
 	                seen (target, mouseover, nameplates), the command, the key and the menu entry
-	  Rules.lua     fixed rules: the spells that only work on some creature types, the control
-	                spells by category, who removes a Magic buff
-	  Learn.lua     the combat log: schools resisted or immune, control that took, its spells
-	  Window.lua    the window (Overview, Weaknesses, Bestiary)
+	  Rules.lua     fixed rules: who removes a Magic buff
+	  Window.lua    the window (Overview, Bestiary)
 	  Settings.lua  the options page
 
 	Saved: ForeverUIDB.bestiary (settings, a page of the options) and ForeverUIDB.bestiaryNpcs
@@ -27,7 +25,6 @@ F.AddStrings({
 	INSPECT = "Inspect",
 	INSPECT_TITLE = "Inspect",
 	BES_TAB_OVERVIEW = "Overview",
-	BES_TAB_WEAKNESS = "Weaknesses",
 	BES_TAB_BESTIARY = "Bestiary",
 	BES_LIVE = "Live",
 	BES_LIVE_TIP = "The NPC is in range: health, auras and casts update as they change.",
@@ -71,35 +68,11 @@ F.AddStrings({
 	BES_CAST_NONE = "Not casting.",
 	BES_CAST_KICK = "can be interrupted",
 	BES_CAST_LOCKED = "cannot be interrupted",
-	BES_SEC_COMBAT = "In combat",
+	BES_SEC_COMBAT = "Seen",
 	BES_ALL_CHARS = "all your characters",
-	BES_COMBAT_SEEN = "Seen %d× · killed %d× · last seen %s",
-	BES_COMBAT_HIT = "Its biggest hit: %s (%s) · average %s",
-	BES_COMBAT_NONE = "Nothing learned in combat yet.",
+	BES_COMBAT_SEEN = "Seen %d× · last seen %s",
+	BES_COMBAT_NONE = "Not seen yet.",
 	BES_TODAY = "today, %s",
-	BES_MELEE = "melee",
-	BES_SEC_SPELLBOOK = "From your spellbook",
-	BES_SPELLBOOK_NOTE = "%s against %s",
-	BES_WORKS = "works",
-	BES_NO_WORK = "does not work",
-	BES_NOT_TAKEN = "does not take",
-	BES_ONLY_ON = "only on %s",
-	BES_IMMUNE_SEEN = "immune to %s (%d×)",
-	BES_TOOK = "took %d of %d",
-	BES_SPELLBOOK_NONE = "None of your spells has a rule for this creature type.",
-	BES_TYPE_UNKNOWN = "This NPC's type is not known yet: target it once.",
-	BES_SEC_SCHOOLS = "Magic schools",
-	BES_LEARNED = "learned in combat",
-	BES_COL_SCHOOL = "School",
-	BES_COL_HITS = "Hits",
-	BES_COL_RESISTED = "Resisted",
-	BES_COL_STATE = "State",
-	BES_ST_NORMAL = "normal",
-	BES_ST_NO_RESIST = "no resistance",
-	BES_ST_PARTIAL = "resists in part",
-	BES_ST_IMMUNE = "immune",
-	BES_ST_UNTESTED = "not tested",
-	BES_ST_FEW = "few hits",
 	BES_SCHOOL_1 = "Physical",
 	BES_SCHOOL_2 = "Holy",
 	BES_SCHOOL_4 = "Fire",
@@ -107,46 +80,21 @@ F.AddStrings({
 	BES_SCHOOL_16 = "Frost",
 	BES_SCHOOL_32 = "Shadow",
 	BES_SCHOOL_64 = "Arcane",
-	BES_SEC_CONTROL = "Control",
-	BES_CC_stun = "Stun",
-	BES_CC_fear = "Fear",
-	BES_CC_root = "Root",
-	BES_CC_slow = "Slow",
-	BES_CC_silence = "Silence",
-	BES_CC_incapacitate = "Incapacitate",
-	BES_CC_disarm = "Disarm",
-	BES_CC_TIP = "Took %d time(s), immune %d time(s).",
-	BES_CC_UNTESTED = "Not tried yet.",
-	BES_SEC_ABILITIES = "Abilities seen",
-	BES_AB_UPTO = "up to %s",
-	BES_AB_NONE = "None seen yet.",
 	BES_SEARCH = "Name or zone",
 	BES_TYPE_ALL = "Type: all",
 	BES_TYPE_FILTER = "Type: %s",
 	BES_TYPE_RARES = "Only elites and rares",
 	BES_COUNT = "%d of %d NPCs",
 	BES_FORGET = "Forget this one",
-	BES_FORGET_Q = "Forget %s? What was learned about it is lost.",
-	BES_FORGET_ALL_Q = "Forget the whole bestiary (%d NPCs)? What was learned is lost.",
+	BES_FORGET_Q = "Forget %s? What was saved about it is lost.",
+	BES_FORGET_ALL_Q = "Forget the whole bestiary (%d NPCs)? What was saved is lost.",
 	BES_FORGOTTEN = "Bestiary cleared.",
 	BES_VIEW = "View sheet",
 	BES_EMPTY = "No NPC seen yet: target one.",
 	BES_EMPTY_SEARCH = "No NPC matches.",
-	BES_TYPE_beast = "Beast",
-	BES_TYPE_undead = "Undead",
-	BES_TYPE_humanoid = "Humanoid",
-	BES_TYPE_elemental = "Elemental",
-	BES_TYPE_demon = "Demon",
-	BES_TYPE_dragonkin = "Dragonkin",
-	BES_TYPE_giant = "Giant",
-	BES_TYPE_mechanical = "Mechanical",
-	BES_TYPE_critter = "Critter",
-	BES_TYPE_totem = "Totem",
 	BES_AND = "%s and %s",
 	PAGE_BESTIARY = "Inspect and bestiary",
-	BES_SET_DESC = "The Inspect window (/foui inspect, the key, or the target's menu) and what is learned about the NPCs.",
-	BES_SET_LEARN = "Learn in combat",
-	BES_SET_LEARN_TIP = "Reads the combat log: schools resisted or immune, control that took and the spells each NPC uses. Off, nothing is read.",
+	BES_SET_DESC = "The Inspect window (/foui inspect, the key, or the target's menu) and the NPCs it keeps.",
 	BES_SET_FRIENDLY = "Keep friendly NPCs",
 	BES_SET_FRIENDLY_TIP = "Vendors, guards and quest givers enter the bestiary too.",
 	BES_SET_MENU = "“Inspect” in the target's menu",
@@ -160,7 +108,6 @@ F.AddStrings({
 	INSPECT = "Inspecionar",
 	INSPECT_TITLE = "Inspecionar",
 	BES_TAB_OVERVIEW = "Visão geral",
-	BES_TAB_WEAKNESS = "Fraquezas",
 	BES_TAB_BESTIARY = "Bestiário",
 	BES_LIVE = "Ao vivo",
 	BES_LIVE_TIP = "O NPC está no alcance: vida, auras e conjurações atualizam quando mudam.",
@@ -204,35 +151,11 @@ F.AddStrings({
 	BES_CAST_NONE = "Não está conjurando.",
 	BES_CAST_KICK = "pode ser interrompida",
 	BES_CAST_LOCKED = "não pode ser interrompida",
-	BES_SEC_COMBAT = "Em combate",
+	BES_SEC_COMBAT = "Encontros",
 	BES_ALL_CHARS = "todos os seus personagens",
-	BES_COMBAT_SEEN = "Visto %d× · morto %d× · última vez %s",
-	BES_COMBAT_HIT = "Maior golpe dele: %s (%s) · média %s",
-	BES_COMBAT_NONE = "Nada aprendido em combate ainda.",
+	BES_COMBAT_SEEN = "Visto %d× · última vez %s",
+	BES_COMBAT_NONE = "Ainda não visto.",
 	BES_TODAY = "hoje, %s",
-	BES_MELEE = "corpo a corpo",
-	BES_SEC_SPELLBOOK = "Pelo seu grimório",
-	BES_SPELLBOOK_NOTE = "%s contra %s",
-	BES_WORKS = "funciona",
-	BES_NO_WORK = "não funciona",
-	BES_NOT_TAKEN = "não pega",
-	BES_ONLY_ON = "só em %s",
-	BES_IMMUNE_SEEN = "imune a %s (%d×)",
-	BES_TOOK = "pegou %d de %d",
-	BES_SPELLBOOK_NONE = "Nenhuma magia sua tem regra para este tipo de criatura.",
-	BES_TYPE_UNKNOWN = "O tipo deste NPC ainda não é conhecido: tenha-o como alvo uma vez.",
-	BES_SEC_SCHOOLS = "Escolas de magia",
-	BES_LEARNED = "aprendido em combate",
-	BES_COL_SCHOOL = "Escola",
-	BES_COL_HITS = "Golpes",
-	BES_COL_RESISTED = "Resistido",
-	BES_COL_STATE = "Estado",
-	BES_ST_NORMAL = "normal",
-	BES_ST_NO_RESIST = "sem resistência",
-	BES_ST_PARTIAL = "resiste em parte",
-	BES_ST_IMMUNE = "imune",
-	BES_ST_UNTESTED = "não testado",
-	BES_ST_FEW = "poucos golpes",
 	BES_SCHOOL_1 = "Físico",
 	BES_SCHOOL_2 = "Sagrado",
 	BES_SCHOOL_4 = "Fogo",
@@ -240,46 +163,21 @@ F.AddStrings({
 	BES_SCHOOL_16 = "Gelo",
 	BES_SCHOOL_32 = "Sombra",
 	BES_SCHOOL_64 = "Arcano",
-	BES_SEC_CONTROL = "Controle",
-	BES_CC_stun = "Atordoar",
-	BES_CC_fear = "Medo",
-	BES_CC_root = "Enraizar",
-	BES_CC_slow = "Lentidão",
-	BES_CC_silence = "Silêncio",
-	BES_CC_incapacitate = "Incapacitar",
-	BES_CC_disarm = "Desarmar",
-	BES_CC_TIP = "Pegou %d vez(es), imune %d vez(es).",
-	BES_CC_UNTESTED = "Ainda não testado.",
-	BES_SEC_ABILITIES = "Habilidades vistas",
-	BES_AB_UPTO = "até %s",
-	BES_AB_NONE = "Nenhuma vista ainda.",
 	BES_SEARCH = "Nome ou zona",
 	BES_TYPE_ALL = "Tipo: todos",
 	BES_TYPE_FILTER = "Tipo: %s",
 	BES_TYPE_RARES = "Só elites e raros",
 	BES_COUNT = "%d de %d NPCs",
 	BES_FORGET = "Esquecer este",
-	BES_FORGET_Q = "Esquecer %s? O que foi aprendido sobre ele se perde.",
-	BES_FORGET_ALL_Q = "Esquecer o bestiário inteiro (%d NPCs)? O que foi aprendido se perde.",
+	BES_FORGET_Q = "Esquecer %s? O que foi guardado sobre ele se perde.",
+	BES_FORGET_ALL_Q = "Esquecer o bestiário inteiro (%d NPCs)? O que foi guardado se perde.",
 	BES_FORGOTTEN = "Bestiário apagado.",
 	BES_VIEW = "Ver ficha",
 	BES_EMPTY = "Nenhum NPC visto ainda: escolha um como alvo.",
 	BES_EMPTY_SEARCH = "Nenhum NPC encontrado.",
-	BES_TYPE_beast = "Fera",
-	BES_TYPE_undead = "Morto-vivo",
-	BES_TYPE_humanoid = "Humanoide",
-	BES_TYPE_elemental = "Elemental",
-	BES_TYPE_demon = "Demônio",
-	BES_TYPE_dragonkin = "Dracônico",
-	BES_TYPE_giant = "Gigante",
-	BES_TYPE_mechanical = "Mecânico",
-	BES_TYPE_critter = "Bicho",
-	BES_TYPE_totem = "Totem",
 	BES_AND = "%s e %s",
 	PAGE_BESTIARY = "Inspecionar e bestiário",
-	BES_SET_DESC = "A janela Inspecionar (/foui inspect, a tecla ou o menu do alvo) e o que se aprende sobre os NPCs.",
-	BES_SET_LEARN = "Aprender em combate",
-	BES_SET_LEARN_TIP = "Lê o registro de combate: escolas resistidas ou imunes, o controle que pegou e as magias de cada NPC. Desligado, nada é lido.",
+	BES_SET_DESC = "A janela Inspecionar (/foui inspect, a tecla ou o menu do alvo) e os NPCs que ela guarda.",
 	BES_SET_FRIENDLY = "Guardar NPCs amistosos",
 	BES_SET_FRIENDLY_TIP = "Vendedores, guardas e quem dá missão também entram no bestiário.",
 	BES_SET_MENU = "“Inspecionar” no menu do alvo",
@@ -299,7 +197,6 @@ ns.icon = "Media/Creatures/bestiary"
 --[[ Saved data ]]--
 
 ns.defaults = {
-	learn = true, -- the combat log is read (Learn.lua)
 	friendly = false, -- friendly NPCs enter the bestiary too
 	menu = true, -- "Inspect" in the target's and focus' menu
 	follow = true, -- the window follows the target
@@ -308,11 +205,26 @@ ns.defaults = {
 	positions = {},
 }
 
+-- what the old combat log reading kept in an NPC's entry
+local LEARNED_KEYS = {"sch", "cc", "sp", "mh", "ms", "mn", "big", "bigS", "ds", "dn", "k"}
+
 ns:OnLoad(function()
 	local saved = F.saved
 	saved.bestiary = F.MergeDefaults(type(saved.bestiary) == "table" and saved.bestiary or {}, ns.defaults)
 	saved.bestiaryNpcs = type(saved.bestiaryNpcs) == "table" and saved.bestiaryNpcs or {}
 	ns.db, ns.npcs = saved.bestiary, saved.bestiaryNpcs
+	-- (24/11/2026) the weaknesses learned in combat are gone: this client gives addons no combat
+	-- log, so those fields were always empty; what an old version left is dropped once
+	if not ns.db.learnDropped then
+		ns.db.learn = nil
+		if ns.db.tab == "weakness" then ns.db.tab = "overview" end
+		for _, entry in pairs(ns.npcs) do
+			if type(entry) == "table" then
+				for _, key in ipairs(LEARNED_KEYS) do entry[key] = nil end
+			end
+		end
+		ns.db.learnDropped = true
+	end
 	ns:Fire("Loaded")
 end)
 
@@ -325,7 +237,7 @@ end)
 --[[ Creature types ]]--
 
 -- UnitCreatureType gives the type in the client's language: known by the start of its name
--- (English and Portuguese, accents dropped). Rules.lua and the icons use these keys.
+-- (English and Portuguese, accents dropped). The icons use these keys.
 local TYPE_WORDS = {
 	{"beast", "beast", "fera"}, {"undead", "undead", "morto"}, {"humanoid", "humanoid", "humanoide"},
 	{"elemental", "elemental"}, {"demon", "demon", "demonio"}, {"dragonkin", "dragon", "draco"},

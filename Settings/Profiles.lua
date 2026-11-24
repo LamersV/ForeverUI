@@ -25,6 +25,27 @@ local MAX_CODE = 60000 -- characters accepted in an import
 local LIST_ROWS = 5
 
 local list -- the saved profiles' list on the page
+local chars -- the other characters' list on the page
+
+F.AddStrings({
+	SEC_CHARACTERS = "Characters",
+	CHARS_NOTE = "The other characters this account has played with ForeverUI. A deleted or renamed one stays in the bags, gold, chat history and lists until forgotten here.",
+	CHARS_EMPTY = "No other character yet.",
+	CHARS_INFO = "%s · level %s · last seen %s",
+	CHARS_FORGET = "Forget",
+	CHARS_FORGET_Q = "Forget %s? Their bags, bank, gold, chat history and everything else kept for them is erased.",
+	CHARS_FORGOTTEN = "%s forgotten (%d entries erased).",
+	CHARS_KEYWORDS = "character alt forget delete",
+}, {
+	SEC_CHARACTERS = "Personagens",
+	CHARS_NOTE = "Os outros personagens desta conta que jogaram com o ForeverUI. Um personagem apagado ou renomeado continua nas bolsas, no ouro, no histórico do chat e nas listas até ser esquecido aqui.",
+	CHARS_EMPTY = "Nenhum outro personagem ainda.",
+	CHARS_INFO = "%s · nível %s · visto em %s",
+	CHARS_FORGET = "Esquecer",
+	CHARS_FORGET_Q = "Esquecer %s? As bolsas, o banco, o ouro, o histórico do chat e tudo o que é guardado dele é apagado.",
+	CHARS_FORGOTTEN = "%s esquecido (%d itens apagados).",
+	CHARS_KEYWORDS = "personagem alt esquecer apagar",
+})
 
 
 --[[ Encoding ]]--
@@ -190,6 +211,52 @@ local function ResetAll()
 end
 
 
+--[[ Other characters ]]--
+
+local function ClassColored(name, class)
+	local color = class and RAID_CLASS_COLORS[class]
+	return color and color:WrapTextInColorCode(name) or name
+end
+
+local function RefreshChars()
+	if chars then chars:SetData(F:OtherChars()) end
+end
+
+local function ForgetChar(char)
+	UI.Confirm({title = char.name, text = L.CHARS_FORGET_Q:format(char.name), accept = L.CHARS_FORGET, danger = true,
+		onAccept = function()
+			local count = F:ForgetChar(char.guid)
+			F:Print(L.CHARS_FORGOTTEN:format(char.name, count))
+			RefreshChars()
+		end})
+end
+
+local function BuildChars(parent, width)
+	chars = UI.List(parent, {rowHeight = 40, empty = L.CHARS_EMPTY,
+		build = function(row)
+			row.name = UI.Label(row, nil, "Body")
+			row.name:SetPoint("TOPLEFT", T.space.md, -5)
+			row.info = UI.Label(row, nil, "Small")
+			row.info:SetPoint("BOTTOMLEFT", T.space.md, 5)
+			row.forget = UI.Button(row, {text = L.CHARS_FORGET, style = "ghost",
+				onClick = function() ForgetChar(row.fuiData) end})
+			row.forget:SetPoint("RIGHT", -T.space.sm, 0)
+			row.name:SetPoint("RIGHT", row.forget, "LEFT", -T.space.md, 0)
+			row.name:SetJustifyH("LEFT")
+		end,
+		update = function(row, char)
+			row.name:SetText(ClassColored(char.name, char.class))
+			local when = char.seen and date("%d/%m/%Y", char.seen) or "?"
+			row.info:SetText(L.CHARS_INFO:format(char.realm or "?", char.level or "?", when))
+		end,
+	})
+	chars:SetSize(math.min(width, 560), LIST_ROWS * 42 + 8)
+	chars:HookScript("OnShow", RefreshChars)
+	RefreshChars()
+	return chars
+end
+
+
 --[[ The page ]]--
 
 local function BuildList(parent, width)
@@ -235,6 +302,10 @@ S:AddPage({key = "profiles", title = L.PAGE_PROFILES, icon = "Interface\\Icons\\
 		P:Note(L.SHARE_NOTE)
 		P:Button{L.EXPORT_CURRENT, half = true, onClick = function() ShowCode(L.EXPORT_CURRENT, S:Collect()) end}
 		P:Button{L.IMPORT, half = true, onClick = Import}
+
+		P:Section(L.SEC_CHARACTERS)
+		P:Note(L.CHARS_NOTE)
+		P:Custom{label = L.SEC_CHARACTERS, keywords = L.CHARS_KEYWORDS, build = BuildChars}
 
 		P:Section(L.SEC_RESET_ALL)
 		P:Note(L.RESET_ALL_NOTE)

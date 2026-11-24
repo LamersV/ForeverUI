@@ -429,20 +429,51 @@ end
 
 --[[ Domains ]]--
 
--- Missing keys are filled from defaults; a table in the defaults replaces a non-table value.
-function F.MergeDefaults(target, defaults)
+local defaultsOf = setmetatable({}, {__mode = "k"}) -- a merged table -> its defaults (top level)
+
+local function Merge(target, defaults)
 	for key, value in pairs(defaults) do
 		if type(value) == "table" then
 			if type(target[key]) ~= "table" then
 				target[key] = {}
 			end
-			F.MergeDefaults(target[key], value)
+			Merge(target[key], value)
 		elseif target[key] == nil then
 			target[key] = value
 		end
 	end
+end
+
+-- Missing keys are filled from defaults; a table in the defaults replaces a non-table value.
+-- The table is remembered: at logout its values equal to the defaults are taken out (Strip).
+function F.MergeDefaults(target, defaults)
+	Merge(target, defaults)
+	defaultsOf[target] = defaults
 	return target
 end
+
+-- At logout every value equal to its default leaves the saved table, so the file keeps only
+-- what the player changed and a default changed in the code reaches everyone at the next
+-- login (MergeDefaults puts the new one back). Tables stay (emptied of those values), lists
+-- are kept whole, and reads still find the default (__index): a logout handler that runs after
+-- this one reads the same values as before. The game saves raw keys, never the metatable.
+local function Strip(target, defaults)
+	for key, value in pairs(defaults) do
+		local mine = rawget(target, key)
+		if type(value) == "table" then
+			if type(mine) == "table" and value[1] == nil and mine[1] == nil then Strip(mine, value) end
+		elseif mine == value then
+			target[key] = nil
+		end
+	end
+	if getmetatable(target) == nil then setmetatable(target, {__index = defaults}) end
+end
+
+F:RegisterEvent("PLAYER_LOGOUT", function()
+	for target, defaults in pairs(defaultsOf) do
+		if type(target) == "table" and getmetatable(target) == nil then Strip(target, defaults) end
+	end
+end)
 
 local domainMeta = {__index = F}
 
@@ -568,7 +599,7 @@ local REQUIRED = {
 	function() return F.Hub and F.Hub.Options and F.Hub.ErrorWindow end,
 	function() return F.Map and F.Map.OwnMap and F.Map.OpenSettings end,
 	function() return F.Groups and F.Groups.ToggleWindow and F.Groups.OpenSettings end,
-	function() return F.Bestiary and F.Bestiary.Open and F.Bestiary.Rules and F.Bestiary.Learn end,
+	function() return F.Bestiary and F.Bestiary.Open and F.Bestiary.Rules end,
 }
 
 F:RegisterEventOnce("PLAYER_LOGIN", function()

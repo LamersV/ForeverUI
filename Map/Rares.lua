@@ -10,8 +10,8 @@
 	    position, and they show up before the rare is in sight
 	  * nameplates, the target and the mouseover: the position is the player's
 	    when the rare was seen (a few dozen yards from it)
-	Deaths come from the combat log (UNIT_DIED), the health of a rare whose unit
-	is in sight, and dead vignettes.
+	Deaths come from the health of a rare whose unit is in sight and from dead
+	vignettes (this client gives addons no combat log, so UNIT_DIED never comes).
 
 	Sightings are saved for the account (ForeverUIDB.map.rareSeen), so they survive
 	/reload and are shared by alts. Everything stops while the option is off.
@@ -42,7 +42,6 @@ local seen -- npcID -> {n name, c classification, lv level, m zone map, x, y, v 
 local watched = {} -- unit token -> npcID of a rare in sight, for its health
 local activeCount = 0
 local frame = CreateFrame("Frame")
-local GetLogInfo = CombatLogGetCurrentEventInfo
 
 local function Value(value)
 	if issecret(value) then return nil end
@@ -83,24 +82,8 @@ local function CountActive()
 	return count, alive
 end
 
--- The combat log (the busiest event in a fight) is read only to see a rare die: listened to
--- only while a rare on the map is alive.
-local listening = false
-local function ListenForDeaths(alive)
-	local want = alive and ns.db.rares and GetLogInfo and true or false
-	if want == listening then return end
-	listening = want
-	if want then
-		pcall(frame.RegisterEvent, frame, "COMBAT_LOG_EVENT_UNFILTERED")
-	else
-		pcall(frame.UnregisterEvent, frame, "COMBAT_LOG_EVENT_UNFILTERED")
-	end
-end
-
 local function Changed()
-	local alive
-	activeCount, alive = CountActive()
-	ListenForDeaths(alive)
+	activeCount = CountActive()
 	Pins:MarkDirty()
 end
 
@@ -257,14 +240,6 @@ handlers.UNIT_HEALTH = function(unit)
 	end
 end
 
-handlers.COMBAT_LOG_EVENT_UNFILTERED = function()
-	local _, subEvent, _, _, _, _, _, guid = GetLogInfo()
-	if not issecret(subEvent) and subEvent == "UNIT_DIED" then
-		local id = NpcID(guid)
-		if id and seen[id] then MarkDead(id) end
-	end
-end
-
 local function VignettesLater()
 	ns:Defer("rareVignettes", SafeScan, 0.5)
 end
@@ -291,12 +266,10 @@ end
 function Rares:Apply()
 	local on = ns.db.rares
 	for event in pairs(handlers) do
-		if event ~= "COMBAT_LOG_EVENT_UNFILTERED" then -- (that one by ListenForDeaths, from Changed)
-			if on then
-				pcall(frame.RegisterEvent, frame, event)
-			else
-				pcall(frame.UnregisterEvent, frame, event)
-			end
+		if on then
+			pcall(frame.RegisterEvent, frame, event)
+		else
+			pcall(frame.UnregisterEvent, frame, event)
 		end
 	end
 	wipe(watched)

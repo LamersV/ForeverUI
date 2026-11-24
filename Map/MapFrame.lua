@@ -28,12 +28,22 @@ end
 --[[ Fade while moving ]]--
 
 local fader
-local elapsed, alpha = 0, 1
 
+-- Read from the map, not remembered: the game's fader also sets it (LeaveGameFader).
 local function SetAlpha(value)
-	if value ~= alpha then
-		alpha = value
+	if math.abs(WorldMapFrame:GetAlpha() - value) > 0.01 then
 		WorldMapFrame:SetAlpha(value)
+	end
+end
+
+-- The game fades the map too (PlayerMovementFrameFader, at its own opacity, signed up again each
+-- time the map opens): with its fade off (ApplyGameFade) it holds the map opaque every frame while
+-- the character moves, so ours blinked and the map went back to opaque. While ours is on, the map
+-- is taken out of the game's (a table of the game's fader, not a field of the frame).
+local function LeaveGameFader()
+	local gameFader = _G.PlayerMovementFrameFader
+	if ns.db.fade and type(gameFader) == "table" and type(gameFader.RemoveFrame) == "function" then
+		pcall(gameFader.RemoveFrame, WorldMapFrame)
 	end
 end
 
@@ -52,11 +62,12 @@ function MapFrame:ApplyGameFade()
 	end
 end
 
-local function FadeUpdate(_, delta)
-	elapsed = elapsed + delta
-	if elapsed < 0.1 then return end
-	elapsed = 0
-	if ns.db.fade and IsPlayerMoving() and not WorldMapFrame:IsMouseOver() then
+-- (runs only while the character moves with the map open: faded, opaque under the mouse; every
+-- frame, so nothing else's alpha shows in between)
+local function FadeUpdate(self)
+	if not IsPlayerMoving() then
+		self:Hide()
+	elseif ns.db.fade and not WorldMapFrame:IsMouseOver() then
 		SetAlpha(ns.db.fadeAlpha)
 	else
 		SetAlpha(1)
@@ -65,8 +76,23 @@ end
 
 local function SetupFade()
 	fader = CreateFrame("Frame", nil, WorldMapFrame)
+	fader:Hide()
 	fader:SetScript("OnUpdate", FadeUpdate)
 	fader:SetScript("OnHide", function() SetAlpha(1) end)
+	-- moving: the check starts (the map shows it only while open); stopping ends it
+	ns:RegisterEvent("PLAYER_STARTED_MOVING", function()
+		if ns.db.fade then
+			LeaveGameFader()
+			fader:Show()
+		end
+	end)
+	ns:RegisterEvent("PLAYER_STOPPED_MOVING", function() fader:Hide() end)
+	WorldMapFrame:HookScript("OnShow", function()
+		-- (after the game's OnShow signed the map up; once more next frame, should it wait a frame)
+		LeaveGameFader()
+		F:NextFrame("MapLeaveGameFader", LeaveGameFader)
+		if ns.db.fade and IsPlayerMoving() then fader:Show() end
+	end)
 	MapFrame:ApplyGameFade()
 end
 

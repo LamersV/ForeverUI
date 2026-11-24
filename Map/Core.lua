@@ -75,6 +75,8 @@ ns.defaults = {
 	mapDetail = true, -- the minimap's detail on our own map, zoomed in (MapDetail.lua)
 	mapDetailAlpha = 0.5, -- ...its strength
 	mapDetailAlways = false, -- ...in full at any zoom (the "3D" button by the zoom buttons)
+	mapReveal = true, -- the map without fog: the parts not explored yet, dimmed (OwnMap.lua)
+	mapRevealDim = 0.5, -- ...their brightness
 	dungeonMap = true, -- the dungeon's map when the map is opened inside one (DungeonMap.lua)
 	dungeonMapReal = false, -- ...its 3D view (the game's minimap pictures), not the drawn one
 	dungeonList = true, -- ...its list of bosses open
@@ -111,6 +113,9 @@ ns.defaults = {
 	svc_repair = false, svc_food = false, svc_reagents = false,
 	ownMinimap = true, -- our own minimap drawn over the game's (OwnMinimap.lua)
 	ownMinimapTracking = true, -- ...the game's back while a tracking spell (herbs, minerals...) is on
+	flightTimer = true, -- the banner while flying and the flight time on the flight map (FlightTimer.lua)
+	flightLearned = {}, -- "fromNode:toNode" -> seconds of the last flight made there (any character)
+	flightPositions = {}, -- the banner's place
 }
 
 ns.charDefaults = {

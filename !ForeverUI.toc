@@ -52,6 +52,7 @@ Settings\Profiles.lua
 Settings\Bridge.lua
 Launcher\Launcher.lua
 Layout\EditMode.lua
+Layout\Fade.lua
 
 # The game's own interface in ForeverUI's look (the chat and the minimap skins live in Hub and Map)
 Blizzard\Core.lua
@@ -89,6 +90,8 @@ Blizzard\SpellBook.lua
 Blizzard\Character.lua
 Blizzard\Inspect.lua
 Blizzard\Loot.lua
+Blizzard\LootRolls.lua
+Blizzard\SpokenPlaces.lua
 Blizzard\Talents.lua
 Blizzard\Professions.lua
 Blizzard\GroupFinder.lua
@@ -145,7 +148,12 @@ Hub\Experience.lua
 Hub\Performance.lua
 Hub\ActionBars.lua
 Hub\Gold.lua
+Hub\Ledger.lua
 Hub\Automation.lua
+Hub\Tracking.lua
+Hub\PopupKeys.lua
+Hub\DeathLog.lua
+Hub\Fishing.lua
 Hub\Disenchant.lua
 Hub\Tooltips.lua
 Hub\Professions\Data.lua
@@ -187,6 +195,8 @@ Map\Data\Graveyards.lua
 Map\Data\QuestGivers.lua
 Map\Data\Convergences.lua
 Map\Data\MinimapTiles.lua
+Map\Data\MapOverlays.lua
+Map\Data\FlightTimes.lua
 Map\Data\Services.lua
 Map\Waypoint.lua
 Map\Pins.lua
@@ -196,9 +206,11 @@ Map\Points.lua
 Map\Death.lua
 Map\Directions.lua
 Map\Rares.lua
+Map\FlightTimer.lua
 Map\Markers.lua
 Map\QuestAreas.lua
 Map\MapDetail.lua
+Map\SpokenPlaces.lua
 Map\OwnMap.lua
 Map\Quests.lua
 Map\Convergences.lua
@@ -231,10 +243,9 @@ Groups\UI\Window.lua
 Groups\BlizzardTab.lua
 Groups\Settings.lua
 
-# Bestiary: inspect an NPC (model, sheet, weaknesses) and what is learned about every NPC seen
+# Bestiary: inspect an NPC (model, sheet) and every NPC seen
 Bestiary\Core.lua
 Bestiary\Rules.lua
-Bestiary\Learn.lua
 Bestiary\Window.lua
 Bestiary\PlayerGear.lua
 Bestiary\Settings.lua

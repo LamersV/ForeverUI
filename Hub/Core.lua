@@ -71,6 +71,12 @@ ns.defaults = {
 		lootLimit = true, -- warn when a stack does not fit the item's unique limit
 		autoRes = true, -- accept resurrections (not from someone in combat)
 		hideErrors = true, -- hide the red error spam, keep the important ones
+		keepTracking = true, -- spell tracking (Find Herbs...) back on after death or a loading screen
+		tracking = {}, -- character key (F:CharKey) -> {spellID = true}: the tracking wanted (Tracking.lua)
+		popupEnter = true, -- Enter presses a dialog's first button (PopupKeys.lua)
+		deathLog = true, -- a chat line at each death, its link opens the death log (DeathLog.lua)
+		fishing = true, -- a double right-click on the world casts Fishing with a pole on (Fishing.lua)
+		positions = {},
 	},
 	durability = {show = true, warn = true, threshold = 20, repairCost = true},
 	xp = {show = true},
@@ -90,6 +96,7 @@ ns.defaults = {
 	gold = {
 		show = true,
 		days = {}, -- character key (F:CharKey) -> {day = "YYYY-MM-DD", gained, spent}
+		ledger = {}, -- character key -> {["YYYY-MM-DD"] = {source = {gained, spent}}} (Ledger.lua)
 	},
 	tooltip = {itemLevel = true, ids = false, unitPrice = true, targetOfTarget = true, disenchant = true, disenchantModifier = "NONE",
 		questItem = true, -- questItem: the quests that ask for an item

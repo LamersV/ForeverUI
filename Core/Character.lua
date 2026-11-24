@@ -298,3 +298,47 @@ function F:CharName(key)
 	end
 	return key:match("^([^%-]+)%-.") or key, nil, true
 end
+
+
+--[[ Forgetting a character ]]--
+
+-- The characters of the directory besides this one, newest seen first: {guid, name, realm,
+-- class, level, seen}.
+function F:OtherChars()
+	local list = {}
+	for guid, entry in pairs(Directory() or {}) do
+		if guid ~= me.guid and type(entry) == "table" then
+			list[#list + 1] = {guid = guid, name = entry.name or guid, realm = entry.realm, class = entry.class,
+				level = entry.level, seen = entry.seen}
+		end
+	end
+	table.sort(list, function(a, b) return (a.seen or 0) > (b.seen or 0) end)
+	return list
+end
+
+-- Every key equal to the GUID, and every claim naming it, taken out of the account's saved data
+-- (the bags, bank, gold, chat history and tabs, restock, professions, reminders and the
+-- directory all key a character by its GUID). Never this character. Returns how many went.
+local function Purge(tbl, guid, depth, seen)
+	if depth > 6 or seen[tbl] then return 0 end
+	seen[tbl] = true
+	local count = 0
+	if tbl[guid] ~= nil then
+		tbl[guid] = nil
+		count = count + 1
+	end
+	for key, value in pairs(tbl) do
+		if value == guid then
+			tbl[key] = nil
+			count = count + 1
+		elseif type(value) == "table" then
+			count = count + Purge(value, guid, depth + 1, seen)
+		end
+	end
+	return count
+end
+
+function F:ForgetChar(guid)
+	if not (IsGuid(guid) and guid ~= me.guid and F.saved) then return 0 end
+	return Purge(F.saved, guid, 1, {})
+end

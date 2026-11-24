@@ -25,10 +25,14 @@ globals = {
 
 -- read: the WoW API and Blizzard frames/strings the addon uses
 read_globals = {
+	-- (24/11/2026) death log, Enter on dialogs
+	"C_DeathRecap", "ClearOverrideBindings", "SetOverrideBindingClick",
+	"GetNumRoutes", "TaxiGetNodeSlot", "TakeTaxiNode", "TaxiNodeOnButtonEnter",
+	"GetLootRollItemInfo",
 	"AcceptResurrect", "AddonCompartmentFrame", "ALT_KEY_TEXT", "Ambiguate", "ATTACHMENTS_MAX_RECEIVE",
 	"AttemptToSaveBindings", "AuctionFrame", "AuctionHouseFrame", "BackdropTemplateMixin", "BACKPACK_TOOLTIP",
 	"BackpackTokenFrame", "BAGSLOT", "BANK", "BANK_CONTAINER", "BankButtonIDToInvSlotID", "BankFrame", "bit",
-	"BNET_CLIENT_WOW", "BNGetNumFriends", "BreakUpLargeNumbers", "BugGrabber",
+	"BNET_CLIENT_WOW", "BNet_GetBNetIDAccount", "BNGetNumFriends", "BreakUpLargeNumbers", "BugGrabber",
 	"ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "BuyMerchantItem",
 	"C_AddOnProfiler", "C_AddOns", "C_EncodingUtil", "RegisterStateDriver", "ReloadUI", "C_AreaPoiInfo", "C_Bank", "C_BattleNet", "C_ChatInfo", "C_ClassColor", "C_Container",
 	"C_CreatureInfo", "C_CurrencyInfo", "C_CVar", "C_DeathInfo", "C_FriendList", "C_GameRules", "C_GossipInfo",

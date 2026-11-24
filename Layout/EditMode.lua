@@ -238,6 +238,8 @@ function HUD:Refresh()
 	end
 	-- the check runs only while Edit Mode or /foui hud is on (never all the time)
 	poller:SetShown((editMode or manual) and not combat)
+	-- (the faded HUD shows in full while it is being arranged: Layout/Fade.lua)
+	if F.Fade then F.Fade:SetEditing(active) end
 	return any
 end
 

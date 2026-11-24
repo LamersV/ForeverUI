@@ -5,6 +5,8 @@
 	  * the last lines of each window come back after /reload and login, and so does
 	    what was typed
 	  * the arrow keys go through what was typed, without Alt
+	  * "/w João Silva text" (a two-word name with accents) becomes a whisper, which this
+	    client does not do by itself
 	  * Alt+click on a name invites that player
 	  * the look of the minimap: dark background and the border of the game's dialogs,
 	    the side buttons hidden
@@ -265,6 +267,49 @@ local function ApplyArrows(editBox)
 end
 
 
+--[[ Whisper to a two-word name with accents ]]--
+
+-- The game makes "/w Name Surname text" a whisper in the edit box's ExtractTellTarget
+-- (Blizzard_ChatFrameBase, ChatFrameEditBox.lua): it checks the name against its autocomplete and
+-- trims words off the end until one matches. On this client a name with letters outside English
+-- ("/w João Silva oi") never becomes a whisper: the box keeps the command as text. So once a space
+-- follows the second word and the box still holds a whisper command, the whisper is set the way
+-- the game's ProcessChatType does (tell target, chat type, the text left, the header). A name in
+-- plain English letters is left to the game.
+
+local whisperCommands -- "/W", "/SUSSURRAR"... -> true (the game's own SLASH_ globals, read only)
+
+local function WhisperCommands()
+	if whisperCommands then return whisperCommands end
+	whisperCommands = {}
+	for _, key in ipairs({"WHISPER", "SMART_WHISPER"}) do
+		for i = 1, 20 do
+			local command = _G["SLASH_" .. key .. i]
+			if type(command) ~= "string" then break end
+			whisperCommands[command:upper()] = true
+		end
+	end
+	return whisperCommands
+end
+
+local function FixWhisper(editBox, userInput)
+	if not userInput or not editBox.SetTellTarget or not editBox.SetChatType then return end
+	local text = editBox:GetText()
+	if issecretvalue(text) or type(text) ~= "string" or text:sub(1, 1) ~= "/" then return end
+	local command, first, last, rest = text:match("^(/%S+)%s+(%S+)%s+(%S+)%s(.*)$")
+	if not command or not WhisperCommands()[command:upper()] then return end
+	local name = first .. " " .. last
+	-- (only a name with a letter outside English; a link is never a name)
+	if not name:find("[\128-\255]") or name:find("|", 1, true) then return end
+	local chatType = "WHISPER"
+	if BNet_GetBNetIDAccount and BNet_GetBNetIDAccount(name) then chatType = "BN_WHISPER" end
+	editBox:SetTellTarget(name)
+	editBox:SetChatType(chatType)
+	editBox:SetText(rest)
+	if editBox.UpdateHeader then editBox:UpdateHeader() end
+end
+
+
 --[[ Alt+click on a name: invite ]]--
 
 -- Player links never reach the "SetItemRef" callback (only addon links do): the click is read
@@ -321,6 +366,7 @@ local function SetupFrame(frame)
 		done[editBox] = true
 		ApplyArrows(editBox)
 		editBox:HookScript("OnEditFocusGained", ApplyArrows)
+		editBox:HookScript("OnTextChanged", FixWhisper)
 		if editBox.AddHistoryLine then
 			RestoreTyped(editBox)
 			hooksecurefunc(editBox, "AddHistoryLine", SaveTyped)

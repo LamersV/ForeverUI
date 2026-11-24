@@ -13,7 +13,6 @@ S:AddPage({key = "bestiary", title = L.PAGE_BESTIARY, icon = F.media .. ns.icon:
 	order = 50, domain = "bestiary", desc = L.BES_SET_DESC,
 	db = function() return ns.db end, defaults = ns.defaults},
 	function(P)
-		P:Check{"learn", L.BES_SET_LEARN, tip = L.BES_SET_LEARN_TIP, apply = function() ns.Learn.Apply() end}
 		P:Check{"friendly", L.BES_SET_FRIENDLY, tip = L.BES_SET_FRIENDLY_TIP}
 		P:Check{"menu", L.BES_SET_MENU, tip = L.BES_SET_MENU_TIP}
 		P:Check{"follow", L.BES_FOLLOW, tip = L.BES_FOLLOW_TIP}

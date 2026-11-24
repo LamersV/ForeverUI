@@ -110,6 +110,7 @@ F:OnLoad(function()
 	db.migrated = type(db.migrated) == "table" and db.migrated or {}
 	char.migrated = type(char.migrated) == "table" and char.migrated or {}
 	Migrate(db, char)
+	db.mapExport = nil -- (24/11/2026) left by a dev tool that is gone: nothing reads it (30 KB)
 	db.schema = SCHEMA
 	-- (not F.db/F.char: a part reading its own ns.db before it is set must get nil, not these)
 	F.saved, F.savedChar = db, char

@@ -371,6 +371,80 @@ function Container:UpdateAll()
 	end
 	self:UpdateKeyringHeader()
 	self:UpdateFooter()
+	self.stale = nil -- (everything is drawn: nothing left for the preparation, see below)
+end
+
+
+--[[ Prepared while closed ]]--
+
+-- The inventory is brought up to date while it is closed, so opening it only shows it: after
+-- login (its first layout) and after every change while it stays closed, a little at a time,
+-- PREP_BUDGET ms per idle frame and never in combat. frame.stale says what is left: layout
+-- (the structure changed), all (every slot: item info, quests, usability, settings), bags
+-- (bag -> true: those changed), cooldowns. Refresh on open finishes what is left, if anything.
+local PREP_BUDGET = 2
+local prepDriver
+
+local function Stale(frame)
+	local stale = frame.stale
+	if not stale then
+		stale = {bags = {}}
+		frame.stale = stale
+	end
+	return stale
+end
+
+local function Prepare(frame)
+	local stale = frame.stale
+	if not stale then return true end
+	if stale.layout or frame:GetSignature() ~= frame.signature then
+		frame:Layout() -- (the heavy one, whole: it ends in UpdateAll, which clears stale)
+		return frame.stale == nil
+	end
+	if stale.all then
+		stale.all = nil
+		for bag in pairs(frame.byBag) do stale.bags[bag] = true end
+	end
+	local start = debugprofilestop()
+	for bag in pairs(stale.bags) do
+		frame:UpdateBag(bag)
+		stale.bags[bag] = nil
+		if debugprofilestop() - start > PREP_BUDGET then return false end
+	end
+	if stale.cooldowns and frame.UpdateCooldowns then frame:UpdateCooldowns() end
+	frame:UpdateKeyringHeader()
+	frame:UpdateFooter()
+	frame.stale = nil
+	return true
+end
+
+local function PrepLater(frame)
+	if not prepDriver then
+		prepDriver = CreateFrame("Frame")
+		prepDriver:Hide()
+		prepDriver:SetScript("OnUpdate", function(self)
+			if InCombatLockdown() then return end
+			local busy = false
+			for _, each in pairs(Bags.frames) do
+				if each.kind == "inventory" and each.stale and not each:IsShown() then
+					if not Prepare(each) then busy = true end
+				end
+			end
+			if not busy then self:Hide() end
+		end)
+	end
+	if frame and frame.kind == "inventory" then prepDriver:Show() end
+end
+
+-- something the closed inventory will need: what (layout / all / cooldowns) or a set of bags
+local function MarkStale(frame, what, bags)
+	if frame:IsShown() or frame.kind ~= "inventory" then return end
+	local stale = Stale(frame)
+	if what then stale[what] = true end
+	if bags then
+		for bag in pairs(bags) do stale.bags[bag] = true end
+	end
+	PrepLater(frame)
 end
 
 -- Only the match state of every slot (the search text or the bag in focus changed): the items
@@ -747,13 +821,19 @@ function Container:UpdateCurrencies()
 	row:SetWidth(math.max(width, 1))
 end
 
--- Rebuilds when the structure changed, otherwise refreshes contents only.
+-- Rebuilds when the structure changed, otherwise refreshes contents only. The inventory comes
+-- prepared while it was closed: only what the preparation had not done yet is drawn now.
 function Container:Refresh()
 	if self:GetSignature() ~= self.signature then
 		self:Layout()
-	else
+	elseif self.kind ~= "inventory" or not self.signature then
 		self:UpdateAll()
+	elseif self.stale then
+		while not Prepare(self) do end
+	else
+		self:UpdateFooter()
 	end
+	self:UpdateMatches()
 	self:UpdateTitle()
 end
 
@@ -1368,6 +1448,8 @@ function Bags:ApplySettings()
 		frame.signature = nil
 		if frame:IsShown() then
 			frame:Refresh()
+		else
+			MarkStale(frame, "layout")
 		end
 	end
 end
@@ -1396,6 +1478,8 @@ local function FlushItemInfo()
 			if inBags or not frame.layoutLive then
 				frame:UpdateItems(infoArrived)
 			end
+		elseif inBags then
+			MarkStale(frame, "all")
 		end
 	end
 	wipe(infoArrived)
@@ -1403,9 +1487,15 @@ end
 
 local function OnData(event, a, b)
 	if event == "BAGS_CHANGED" then
-		-- (a hidden window is brought up to date when shown)
+		-- (a hidden window is brought up to date when shown; the inventory before, see MarkStale)
 		for _, frame in pairs(Bags.frames) do
-			if frame:IsShown() then
+			if not frame:IsShown() then
+				if frame:GetSignature() ~= frame.signature then
+					MarkStale(frame, "layout")
+				else
+					MarkStale(frame, nil, a)
+				end
+			elseif frame:IsShown() then
 				if frame:GetSignature() ~= frame.signature then
 					frame:Layout()
 				elseif frame.layoutLive then
@@ -1432,11 +1522,13 @@ local function OnData(event, a, b)
 		end
 	elseif event == "COOLDOWNS" then
 		ForShown("UpdateCooldowns")
+		for _, frame in pairs(Bags.frames) do MarkStale(frame, "cooldowns") end
 	elseif event == "ITEM_INFO" then
 		infoArrived[a] = true
 		ns:Defer("bags-iteminfo", FlushItemInfo)
 	elseif event == "QUESTS" then
 		ns:Defer("bags-refresh", function() ForShown("UpdateAll") end)
+		for _, frame in pairs(Bags.frames) do MarkStale(frame, "all") end
 	elseif event == "MONEY" or event == "CURRENCY" then
 		ForShown("UpdateFooter")
 	elseif event == "BANK_OPENED" or event == "BANK_CLOSED" then
@@ -1465,12 +1557,15 @@ function Bags:OnLogin()
 		slots = slots + (Data.live[bag] and Data.live[bag].size or 0)
 	end
 	Item:Prewarm(slots + 16)
-	self:GetFrame("inventory", true)
+	-- (and laid out while closed, a moment after login: the first open only shows it)
+	local inventory = self:GetFrame("inventory", true)
+	C_Timer.After(2, function() MarkStale(inventory, "layout") end)
 
 	-- what the character can use changes with level, skills and spells
 	local function UsabilityChanged()
 		Item:ResetUsability()
 		ns:Defer("bags-usability", function() Bags:UpdateItems() end)
+		for _, frame in pairs(Bags.frames) do MarkStale(frame, "all") end
 	end
 	for _, event in ipairs({"PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_TAB"}) do
 		ns:RegisterEvent(event, UsabilityChanged) -- (an event this client lacks is skipped quietly)

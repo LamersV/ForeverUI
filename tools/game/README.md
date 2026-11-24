@@ -14,6 +14,8 @@ Uso pessoal (como os dados do MapUtils).
 - `extract_ui_art.py <pasta>`: extrai a arte da janela de talentos (fundos e ícones de especialização) e
   do Procurando grupo (papéis, bandeira, faixas das categorias) para `talents/` e `groupfinder/`, com
   `atlas.json`. Referência para redesenhar; uso pessoal.
+- `map_overlays.py`: todas as peças de exploração de cada mapa (`UiMapXMapArt`, `WorldMapOverlay`, `WorldMapOverlayTile` do wago.tools) em `Map\Data\MapOverlays.lua`, para o mapa sem névoa. `python -I map_overlays.py`.
+- `taxi_times.py`: o tempo de cada voo direto (`TaxiPath`, `TaxiPathNode`, `TaxiNodes`: comprimento do caminho a 30 jardas/s mais as esperas) em `Map\Data\FlightTimes.lua`, para o tempo de voo. `python -I taxi_times.py`.
 - `extract.py <pasta>`: extrai os mapas clássicos (`interface/worldmap/*_c60`, com o mapa base montado em
   um PNG de 1002 x 668) e a arte do minimapa.
 
