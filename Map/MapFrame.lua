@@ -62,12 +62,21 @@ function MapFrame:ApplyGameFade()
 	end
 end
 
+-- The mouse on the map, or on a panel beside it that fades with it (Spoken Places' story panel,
+-- which hangs off the map's side, outside its rectangle).
+local function MouseOnMap()
+	if WorldMapFrame:IsMouseOver() then return true end
+	local places = _G.SpokenPlaces
+	local panel = type(places) == "table" and places.panel
+	return F.IsFrame(panel) and panel:IsVisible() and panel:IsMouseOver() or false
+end
+
 -- (runs only while the character moves with the map open: faded, opaque under the mouse; every
 -- frame, so nothing else's alpha shows in between)
 local function FadeUpdate(self)
 	if not IsPlayerMoving() then
 		self:Hide()
-	elseif ns.db.fade and not WorldMapFrame:IsMouseOver() then
+	elseif ns.db.fade and not MouseOnMap() then
 		SetAlpha(ns.db.fadeAlpha)
 	else
 		SetAlpha(1)
