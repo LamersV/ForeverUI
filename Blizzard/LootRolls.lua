@@ -91,7 +91,7 @@ local function DressCard(card)
 
 	local timer = card.Timer
 	Fade(timer.Background)
-	Bars.Track(timer, timer)
+	Bars.Track(timer, timer, 1) -- (outset 1: the timer is a thin bar)
 	local round = Bars.RoundFill(timer, "ARTWORK", 1)
 	Bars.RoundFillOn(round, timer:GetStatusBarTexture())
 	Bars.PaintRoundFill(round, T.RGBA("gold"))
