@@ -9,7 +9,11 @@
 	"delay" seconds):
 	  * in combat (PLAYER_REGEN_DISABLED, which comes just before the lockdown: every area is
 	    put back to full at once, then nothing is touched until the fight ends)
-	  * a target (whenTarget), health or power not full (whenHurt), a cast (whenCasting)
+	  * a target (whenTarget), health or power not full (whenHurt), a cast (whenCasting). This
+	    client hands addons the player's own health and power as secret values (see
+	    UnitFrames/Elements.lua): then "not full" is told by their change (they climb back while
+	    resting): changed in the last QUIET seconds. Read as "can't tell, so hurt", the HUD
+	    never faded at all.
 	  * the game's Edit Mode or /foui hud open (Layout/EditMode.lua's HUD:Refresh says so)
 	  * the mouse over the area (mouseOver): checked a few times a second, only while faded
 	The fades glide (FADE_TIME) on one driver that only runs while something moves.
@@ -65,6 +69,7 @@ F.AddStrings({
 
 local FADE_TIME = 0.3 -- seconds a fade takes
 local MOUSE_EVERY = 0.2 -- seconds between mouse checks while faded
+local QUIET = 3 -- seconds without a change of (secret) health or power: full
 
 local defaults = {
 	enabled = false, alpha = 0.3, delay = 2,
@@ -79,6 +84,8 @@ local goal = {} -- frame -> the alpha it glides to
 local touched = setmetatable({}, {__mode = "k"}) -- frames we changed (given back 1 when off)
 local fighting, editing = false, false
 local wantFaded = false -- the rules say fade (the delay may still run)
+local faded = false -- faded now (the delay has run)
+local lastChange = 0 -- GetTime() of the last change of the player's health or power
 local driver -- glides the alphas; also the mouse checks while faded
 
 function Fade:Register(key, label, frames)
@@ -102,22 +109,33 @@ local function Readable(value)
 	return F.ReadableNumber(value)
 end
 
--- health or power below full (a value that can't be read counts as not full)
+-- Health or power below full: compared when readable; when secret, still changing (they climb
+-- back while resting, and stop once full: no more UNIT_HEALTH / UNIT_POWER_UPDATE).
 local function Hurt()
 	local health, maxHealth = Readable(UnitHealth("player")), Readable(UnitHealthMax("player"))
-	if not (health and maxHealth) or health < maxHealth then return true end
 	local powerType = UnitPowerType("player")
 	local power, maxPower = Readable(UnitPower("player", powerType)), Readable(UnitPowerMax("player", powerType))
-	if not (power and maxPower) then return true end
-	-- (rage and runic power fill up in a fight: empty is their rest)
-	if powerType == 1 or powerType == 6 then return power > 0 end
-	return power < maxPower
+	if health and maxHealth and power and maxPower then
+		if health < maxHealth then return true end
+		-- (rage and runic power fill up in a fight: empty is their rest)
+		if powerType == 1 or powerType == 6 then return power > 0 end
+		return power < maxPower
+	end
+	return GetTime() - lastChange < QUIET
+end
+
+-- A cast or channel under way (its name may come secret: present all the same).
+local function Present(func)
+	local ok, name = pcall(func, "player")
+	if not ok then return false end
+	if F.IsSecret(name) then return true end
+	return name ~= nil
 end
 
 local function Busy()
 	if fighting or editing then return true end
 	if db.whenTarget and UnitExists("target") then return true end
-	if db.whenCasting and (UnitCastingInfo("player") ~= nil or UnitChannelInfo("player") ~= nil) then return true end
+	if db.whenCasting and (Present(UnitCastingInfo) or Present(UnitChannelInfo)) then return true end
 	if db.whenHurt and Hurt() then return true end
 	return false
 end
@@ -153,22 +171,29 @@ end
 local function Evaluate()
 	if not db or not driver then return end
 	if not db.enabled then
+		wantFaded, faded = false, false
+		F:CancelAfter("Fade:delay")
 		Instant(1)
 		wipe(touched)
 		driver:Hide()
 		return
 	end
 	if fighting then return end -- (full since PLAYER_REGEN_DISABLED; nothing moves in a fight)
-	local faded = not Busy()
-	if faded and not wantFaded then
+	local quiet = not Busy()
+	if quiet and not wantFaded then
 		-- the delay first: a short pause between pulls doesn't blink the HUD
 		wantFaded = true
-		F:After("Fade:delay", function() if wantFaded and not fighting then SetGoals(true) end end, db.delay)
-	elseif not faded then
-		wantFaded = false
+		F:After("Fade:delay", function()
+			if wantFaded and not fighting then
+				faded = true
+				SetGoals(true)
+			end
+		end, db.delay)
+	elseif not quiet then
+		wantFaded, faded = false, false
 		F:CancelAfter("Fade:delay")
 		SetGoals(false)
-	elseif wantFaded then
+	elseif faded then
 		SetGoals(true) -- (an area turned on or off, or the alpha changed)
 	end
 end
@@ -195,7 +220,7 @@ local function BuildDriver()
 			end
 		end
 		-- while faded the mouse is looked at now and then; otherwise the driver rests
-		if wantFaded and db.mouseOver then
+		if faded and db.mouseOver then
 			mouseWait = mouseWait - elapsed
 			if mouseWait <= 0 then
 				mouseWait = MOUSE_EVERY
@@ -236,7 +261,7 @@ local function Start()
 	BuildDriver()
 	F:RegisterEvent("PLAYER_REGEN_DISABLED", function()
 		fighting = true
-		wantFaded = false
+		wantFaded, faded = false, false
 		F:CancelAfter("Fade:delay")
 		if db.enabled then Instant(1) end
 		driver:Hide()
@@ -248,8 +273,17 @@ local function Start()
 	for _, event in ipairs({"PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "UNIT_PET"}) do
 		F:RegisterEvent(event, Later)
 	end
-	for _, event in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER",
-		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP"}) do
+	-- a change of health or power: looked at again now and once it has been quiet for QUIET
+	local function Changed()
+		lastChange = GetTime()
+		Later()
+		F:After("Fade:quiet", Later, QUIET + 0.1)
+	end
+	for _, event in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER"}) do
+		F:RegisterUnitEvent(event, Changed, "player")
+	end
+	for _, event in ipairs({"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START",
+		"UNIT_SPELLCAST_CHANNEL_STOP"}) do
 		F:RegisterUnitEvent(event, Later, "player")
 	end
 	fighting = InCombatLockdown()
