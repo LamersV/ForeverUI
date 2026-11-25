@@ -185,6 +185,7 @@ local function DressMedallion()
 	if IsFrame(container) and parts[container] then return end
 	local holder, icon = Kit.MedallionHolder(window, {above = "children", x = -EDGE})
 	medallion = icon
+	Kit.CharacterCover.medallion = holder -- (a cover page raises it over itself: below)
 	parts[holder] = icon
 	if IsFrame(container) then parts[container] = {icon = icon} end
 end
@@ -263,7 +264,7 @@ local TAB_ICONS = {
 -- ledger): it sets cover.open (a function, true while its page shows) and cover.icon (its
 -- medallion icon, "Media/..."), and calls cover.Repaint() as its page opens and closes. While
 -- it shows, the game's tabs are painted unselected (the game's own selection is left alone) and
--- the medallion is its.
+-- the medallion is its. cover.medallion: the medallion's frame (ours), to be kept over the page.
 local cover = {}
 Kit.CharacterCover = cover
 

@@ -156,7 +156,8 @@ end
 -- title, the range (today, 7 or 30 days) and whose gold (this character or all of them), and a
 -- row per source with what came in, went out and the balance, then the totals. A click on one of
 -- the window's own tabs, a key that opens one of its pages (ShowSubFrame) or closing the window
--- closes the page. While it shows, the game's tabs are painted unselected and the medallion is
+-- closes the page. Opening it shows the window's character page under it (ShowPage). While it
+-- shows, the game's tabs are painted unselected and the medallion is
 -- ours (Blizzard/Character.lua, Kit.CharacterCover).
 --
 -- Taint: the tab and the page are frames of ours (children of the window, so they go with it);
@@ -170,8 +171,10 @@ local EDGE = T.space.xs -- the tab's box from its left (as Blizzard/Character.lu
 local TITLE_H = 25 -- the window's title bar (Blizzard/Character.lua)
 local PAD = T.space.md
 local COLUMN, NET_COLUMN = 84, 96 -- in, out / balance (the window may be its narrow 398)
+local PAGE_LEVEL = 600 -- (HIGH strata: see BuildPage)
 
 local character, tab, page
+local medalWas -- the medallion's strata and level before the page lifted it
 
 -- Money: to the silver from a gold up (the columns stay narrow), sign aside.
 local function Money(value)
@@ -269,9 +272,27 @@ local function Repaint()
 	if cover and cover.Repaint then F.Call(cover.Repaint) end
 end
 
+-- The medallion (Blizzard/Character.lua's frame, ours) over the page's top left corner while it
+-- shows, back where it was after.
+local function LiftMedallion(up)
+	local cover = Kit.CharacterCover
+	local holder = cover and cover.medallion
+	if not F.IsFrame(holder) then return end
+	if up and not medalWas then
+		medalWas = {holder:GetFrameStrata(), holder:GetFrameLevel()}
+		holder:SetFrameStrata("HIGH")
+		holder:SetFrameLevel(PAGE_LEVEL + 50)
+	elseif not up and medalWas then
+		holder:SetFrameStrata(medalWas[1])
+		holder:SetFrameLevel(medalWas[2])
+		medalWas = nil
+	end
+end
+
 local function ClosePage()
 	if not Ledger:IsOpen() then return end
 	page:Hide()
+	LiftMedallion(false)
 	Repaint()
 end
 
@@ -279,16 +300,22 @@ local function BuildPage()
 	page = CreateFrame("Frame", nil, character)
 	page:SetPoint("TOPLEFT", character, "TOPLEFT", 0, -TITLE_H)
 	page:SetPoint("BOTTOMRIGHT")
-	-- over the panes and the 3D model (its frame level is 50 above the window's)
-	page:SetFrameLevel(character:GetFrameLevel() + 100)
+	-- over everything in the panes, whose levels the game's XML sets outright: the 3D model (50),
+	-- the item slots (100), the collapse button (510), and the level line (PaperDollLevelInfo)
+	-- and the detail panes (CharacterFrameSidePaneTemplate) in the HIGH strata (520). The
+	-- medallion is lifted over the page while it shows (ShowPage).
+	page:SetFrameStrata("HIGH")
+	page:SetFrameLevel(PAGE_LEVEL)
 	page:EnableMouse(true)
 	page:Hide()
 	local back = page:CreateTexture(nil, "BACKGROUND")
 	back:SetAllPoints()
-	back:SetColorTexture(T.RGBA("window"))
+	local r, g, b = T.RGBA("window")
+	back:SetColorTexture(r, g, b, 1) -- (opaque: the window's token is a touch see-through)
 
+	-- (right of the medallion, which hangs over the page's top left corner)
 	local title = UI.Label(page, L.LEDGER, "Heading")
-	title:SetPoint("TOPLEFT", PAD, -PAD)
+	title:SetPoint("TOPLEFT", Kit.MEDALLION + T.space.sm, -PAD)
 	local hint = UI.Label(page, L.LEDGER_HINT, "Small")
 	hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -T.space.xs)
 	hint:SetPoint("RIGHT", -PAD, 0)
@@ -303,26 +330,29 @@ local function BuildPage()
 		end
 		Ledger:Refresh()
 	end})
-	page.range:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -T.space.md)
+	page.range:SetPoint("TOP", hint, "BOTTOM", 0, -T.space.lg)
+	page.range:SetPoint("LEFT", PAD, 0)
 	page.who = UI.Button(page, {text = L.LEDGER_ME, width = 160, style = "ghost", onClick = function()
 		everyone = not everyone
 		Ledger:Refresh()
 	end})
 	page.who:SetPoint("LEFT", page.range, "RIGHT", T.space.sm, 0)
 
+	page.list = UI.List(page, {rowHeight = ROW, empty = L.LEDGER_EMPTY, build = BuildRow, update = UpdateRow})
+	page.list:SetPoint("TOPLEFT", page.range, "BOTTOMLEFT", 0, -(T.space.sm + ROW))
+	page.list:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+	-- the columns' names over the list's rows, which sit 4 in and leave the scroll bar's room
+	-- (Widgets/List.lua's UI.ScrollBox)
 	local head = CreateFrame("Frame", nil, page)
 	head:SetHeight(ROW)
-	head:SetPoint("TOPLEFT", page.range, "BOTTOMLEFT", 0, -T.space.sm)
-	head:SetPoint("RIGHT", -PAD, 0)
+	head:SetPoint("BOTTOMLEFT", page.list, "TOPLEFT", 4, 0)
+	head:SetPoint("BOTTOMRIGHT", page.list, "TOPRIGHT", -(4 + T.size.scrollBar + 6), 0)
 	BuildRow(head)
 	for key, text in pairs({["in"] = L.LEDGER_IN, out = L.LEDGER_OUT, net = L.LEDGER_NET}) do
 		head[key]:SetFontObject(T.font.Small)
 		head[key]:SetText(text)
 		head[key]:SetTextColor(T.RGBA("textMuted"))
 	end
-	page.list = UI.List(page, {rowHeight = ROW, empty = L.LEDGER_EMPTY, build = BuildRow, update = UpdateRow})
-	page.list:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -T.space.xs)
-	page.list:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 end
 
 -- The last of the window's side tabs shown (UpdateTabLayout chains them 2 apart).
@@ -393,6 +423,15 @@ end
 
 function Ledger:ShowPage()
 	if not Attach() then return end
+	-- under the page, the window's own character page: the others' lists and detail panes are
+	-- in the HIGH strata at levels of their own (statistics, reputation) and showed through; the
+	-- character page's highest is the level line (520), under the page. (ToggleCharacter, as the
+	-- bags' currency button: its ShowSubFrame closes nothing yet, the page is not open.)
+	local paperDoll = _G.PaperDollFrame
+	if F.IsFrame(paperDoll) and not paperDoll:IsShown() and ToggleCharacter then
+		pcall(ToggleCharacter, "PaperDollFrame", true)
+	end
+	LiftMedallion(true)
 	page:Show()
 	Repaint()
 	self:Refresh()
