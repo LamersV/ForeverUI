@@ -161,6 +161,9 @@ BESTIARY = folder("../Media/Creatures", ["beast", "undead", "humanoid", "element
 # the Inspect window's side tabs (temp/prompts/icons/68-bestiary-tabs.md)
 BESTIARY_TABS = folder("../Media/Tabs", ["bestiary_overview"]) + [None] * 3
 
+# the character window's gold ledger tab (temp/prompts/icons/69-ledger-tab.md)
+LEDGER_TAB = folder("../Media/Tabs", ["char_ledger"])
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("arte/icones/42-ui-a.png", 4, 4, UI_A),
@@ -196,6 +199,7 @@ SHEETS = [
     ("arte/icones/66-map3d.png", 2, 2, MAP3D),
     ("arte/icones/67-bestiary.png", 4, 4, BESTIARY),
     ("arte/icones/68-bestiary-tabs.png", 2, 2, BESTIARY_TABS),
+    ("arte/icones/69-ledger-tab.png", 1, 1, LEDGER_TAB),
 ]
 
 

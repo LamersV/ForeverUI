@@ -141,6 +141,7 @@
 			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
 			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
 			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
 			<span class="mk" style="left:690px;top:52px">2</span>
 
 			<!-- painel esquerdo: modelo -->
@@ -224,7 +225,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Título centrado sobre a janela inteira</b> — cópia do texto do jogo na fonte Title (16) com sombra: o nome do jogador em branco nesta aba, o nome da aba em dourado nas outras. A linha dourada suave fica 25 px abaixo do topo; fechar é o nosso botão de 22.<span class="src">DressTitle · Character.lua:139-172 · TITLE_H 25 (106)</span></div></li>
-		<li><span class="n">2</span><div><b>Abas como marcadores</b> — coluna na borda direita do corpo, 30 abaixo do topo, 44 × 44 e 2 px entre elas; arredondadas só por fora. A escolhida fica ciano, mais viva e 2 px mais para fora. Ícones pintados <code>char_*</code>; a aba Personagem mostra o retrato do jogador.<span class="src">DressModeTab · Character.lua:235-277 · Kit.SideTabBox (Window.lua:503)</span></div></li>
+		<li><span class="n">2</span><div><b>Abas como marcadores</b> — coluna na borda direita do corpo, 30 abaixo do topo, 44 × 44 e 2 px entre elas; arredondadas só por fora. A escolhida fica ciano, mais viva e 2 px mais para fora. Ícones pintados <code>char_*</code>; a aba Personagem mostra o retrato do jogador. Abaixo da última, o marcador do <b>livro-caixa</b> (nosso, <code>char_ledger</code>: livro de contas aberto e uma moeda): abre a nossa página sobre a janela (período, de quem, uma linha por origem com Entrou, Saiu e Saldo); com ela aberta, as abas do jogo ficam apagadas e o medalhão é o dela.<span class="src">DressModeTab · Character.lua:235-277 · Kit.SideTabBox (Window.lua:503) · BuildTab, BuildPage (Hub/Ledger.lua) · Kit.CharacterCover</span></div></li>
 		<li><span class="n">3</span><div><b>Nível e botão de recolher</b> — o texto do jogo centrado 40 abaixo do topo; a seta do jogo vira o nosso botão de página (24) com o chevron apontando para onde o painel vai.<span class="src">DressToggle · Character.lua:208 · PAGE_BUTTON 24</span></div></li>
 		<li><span class="n">4</span><div><b>Controles do modelo</b> — aproximar, afastar, girar, girar e restaurar: caixas de 22 com nossos glifos (10), metade da opacidade em repouso (do jogo).<span class="src">Kit.ModelControls · Window.lua:1226-1231</span></div></li>
 		<li><span class="n">5</span><div><b>Espaço com item</b> — nossa caixa no botão do jogo, ícone recortado, filete na cor da qualidade (épico roxo, raro azul).<span class="src">Kit.ItemButton · DressSlots (Character.lua:315)</span></div></li>
@@ -251,6 +252,7 @@
 			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
 			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
 			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
 
 			<div class="lst" style="left:12px;top:34px;width:370px;height:442px">
 				<div class="lh"><i class="glyph g-minus"></i>Clássico</div>
@@ -313,6 +315,7 @@
 			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
 			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
 			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
 
 			<div class="lst" style="left:12px;top:34px;width:370px;height:442px">
 				<div class="lh"><i class="glyph g-minus"></i>Perícias de Classe</div>

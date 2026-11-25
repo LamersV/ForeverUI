@@ -7,8 +7,8 @@
 	it is right whichever window (ours, the game's, another addon's) did the work.
 
 	Saved per character (gold.ledger[character key][YYYY-MM-DD] = {source = {gained, spent}}),
-	the last KEEP_DAYS days. /foui ledger (or Options > Bags and gold) opens the window: today,
-	7 or 30 days, this character or all of them, a row per source and the totals.
+	the last KEEP_DAYS days. Shown as a tab of the character window (below); /foui ledger and
+	Options > Tooltips open it there.
 --]]
 
 local _, F = ...
@@ -16,12 +16,14 @@ local ns = F.Hub
 local L = F.L -- (F.AddStrings writes there; the Hub's own table is ns.L)
 local T = F.Theme
 local UI = F.UI
+local Kit = F.SkinKit
 
 local Ledger = ns:NewModule("Ledger")
 
 F.AddStrings({
 	LEDGER = "Gold ledger",
 	LEDGER_OPEN = "Open the gold ledger",
+	LEDGER_HINT = "Where your gold came from and where it went, by source.",
 	CMD_LEDGER = "the gold ledger: where your gold came from and went",
 	LEDGER_TODAY = "Today",
 	LEDGER_WEEK = "7 days",
@@ -47,6 +49,7 @@ F.AddStrings({
 }, {
 	LEDGER = "Livro-caixa",
 	LEDGER_OPEN = "Abrir o livro-caixa",
+	LEDGER_HINT = "De onde veio e para onde foi o seu ouro, por origem.",
 	CMD_LEDGER = "o livro-caixa: de onde veio e para onde foi o seu ouro",
 	LEDGER_TODAY = "Hoje",
 	LEDGER_WEEK = "7 dias",
@@ -75,13 +78,12 @@ local KEEP_DAYS = 60
 local RECENT = 1.5 -- seconds a loot or quest event still explains a change of the money
 local DAY = 86400
 local SOURCES = {"vendor", "repair", "mail", "auction", "loot", "quest", "trainer", "flight", "trade", "guild", "other"}
-local WIDTH, HEIGHT, ROW = 440, 400, 26
+local ROW = 26
 
 local settings, mine -- ns.db.gold, this character's days
 local lastMoney
 local open = {} -- window kind -> true while it is open
 local recent = {} -- source -> GetTime() of its last event (loot, quest, repair)
-local window, list, rangeButton, whoButton
 local range, everyone = 1, false -- days shown, all characters
 
 
@@ -139,7 +141,7 @@ local function OnMoney()
 	local entry = day[source] or {0, 0}
 	day[source] = entry
 	if delta > 0 then entry[1] = entry[1] + delta else entry[2] = entry[2] - delta end
-	if window and window:IsShown() then Ledger:Refresh() end
+	Ledger:Refresh()
 end
 
 local function OnWindow(event)
@@ -147,12 +149,35 @@ local function OnWindow(event)
 end
 
 
---[[ The window ]]--
+--[[ The page: a tab of the character window ]]--
+
+-- A side tab of ours under the character window's own (Kit.SideTabBox, our painted icon, the
+-- same pitch: 2 under the last one shown) opens a page of ours over the window's panes: the
+-- title, the range (today, 7 or 30 days) and whose gold (this character or all of them), and a
+-- row per source with what came in, went out and the balance, then the totals. A click on one of
+-- the window's own tabs, a key that opens one of its pages (ShowSubFrame) or closing the window
+-- closes the page. While it shows, the game's tabs are painted unselected and the medallion is
+-- ours (Blizzard/Character.lua, Kit.CharacterCover).
+--
+-- Taint: the tab and the page are frames of ours (children of the window, so they go with it);
+-- on the window, hooksecurefunc only (OnModeTabClicked, ShowSubFrame, UpdateTabLayout) and
+-- HookScript (OnShow, OnHide). The window is opened as the bags' currency button opens it
+-- (ToggleCharacter): never in a fight's protected moment, it is not a protected window.
 
 local RANGES = {{1, "LEDGER_TODAY"}, {7, "LEDGER_WEEK"}, {30, "LEDGER_MONTH"}}
+local ICON = "char_ledger" -- Media/Tabs (an open account book and a coin: temp/prompts/icons/69-ledger-tab.md)
+local EDGE = T.space.xs -- the tab's box from its left (as Blizzard/Character.lua's: our body past the window's edge)
+local TITLE_H = 25 -- the window's title bar (Blizzard/Character.lua)
+local PAD = T.space.md
+local COLUMN, NET_COLUMN = 84, 96 -- in, out / balance (the window may be its narrow 398)
 
+local character, tab, page
+
+-- Money: to the silver from a gold up (the columns stay narrow), sign aside.
 local function Money(value)
-	return GetMoneyString(math.abs(value), true)
+	value = math.abs(value)
+	if value >= 10000 then value = value - value % 100 end
+	return GetMoneyString(value, true)
 end
 
 local function Net(value)
@@ -185,21 +210,26 @@ local function Sum()
 	return totals
 end
 
+local function Column(row, width)
+	local label = UI.Label(row, nil, "Number")
+	label:SetWidth(width)
+	label:SetJustifyH("RIGHT")
+	label:SetWordWrap(false)
+	return label
+end
+
 local function BuildRow(row)
+	row.net = Column(row, NET_COLUMN)
+	row.net:SetPoint("RIGHT", -T.space.sm, 0)
+	row.out = Column(row, COLUMN)
+	row.out:SetPoint("RIGHT", row.net, "LEFT", -T.space.sm, 0)
+	row["in"] = Column(row, COLUMN)
+	row["in"]:SetPoint("RIGHT", row.out, "LEFT", -T.space.sm, 0)
 	row.name = UI.Label(row, nil, "Body")
 	row.name:SetPoint("LEFT", T.space.sm, 0)
-	row.net = UI.Label(row, nil, "Number")
-	row.net:SetPoint("RIGHT", -T.space.sm, 0)
-	row.net:SetWidth(110)
-	row.net:SetJustifyH("RIGHT")
-	row.out = UI.Label(row, nil, "Number")
-	row.out:SetPoint("RIGHT", row.net, "LEFT", -T.space.sm, 0)
-	row.out:SetWidth(100)
-	row.out:SetJustifyH("RIGHT")
-	row["in"] = UI.Label(row, nil, "Number")
-	row["in"]:SetPoint("RIGHT", row.out, "LEFT", -T.space.sm, 0)
-	row["in"]:SetWidth(100)
-	row["in"]:SetJustifyH("RIGHT")
+	row.name:SetPoint("RIGHT", row["in"], "LEFT", -T.space.sm, 0)
+	row.name:SetJustifyH("LEFT")
+	row.name:SetWordWrap(false)
 end
 
 local function UpdateRow(row, data)
@@ -210,8 +240,12 @@ local function UpdateRow(row, data)
 	row.net:SetText(Net(data.gained - data.spent))
 end
 
+function Ledger:IsOpen()
+	return page ~= nil and page:IsShown()
+end
+
 function Ledger:Refresh()
-	if not window then return end
+	if not self:IsOpen() then return end
 	local totals = Sum()
 	local rows, gained, spent = {}, 0, 0
 	for _, source in ipairs(SOURCES) do
@@ -222,19 +256,45 @@ function Ledger:Refresh()
 		end
 	end
 	if #rows > 0 then rows[#rows + 1] = {name = L.LEDGER_TOTAL, gained = gained, spent = spent, total = true} end
-	list:SetData(rows)
+	page.list:SetData(rows)
 	for _, spec in ipairs(RANGES) do
-		if spec[1] == range then rangeButton:SetText(L[spec[2]]) end
+		if spec[1] == range then page.range:SetText(L[spec[2]]) end
 	end
-	whoButton:SetText(everyone and L.LEDGER_ALL or L.LEDGER_ME)
+	page.who:SetText(everyone and L.LEDGER_ALL or L.LEDGER_ME)
 end
 
-local function Build()
-	if window then return end
-	window = UI.Window({name = "ForeverUILedger", title = L.LEDGER, width = WIDTH, height = HEIGHT,
-		store = ns.db.automation.positions})
-	local content = window.content
-	rangeButton = UI.Button(content, {text = L.LEDGER_TODAY, width = 120, onClick = function()
+local function Repaint()
+	if tab then Kit.PaintTabBox(tab.box, Ledger:IsOpen()) end
+	local cover = Kit.CharacterCover
+	if cover and cover.Repaint then F.Call(cover.Repaint) end
+end
+
+local function ClosePage()
+	if not Ledger:IsOpen() then return end
+	page:Hide()
+	Repaint()
+end
+
+local function BuildPage()
+	page = CreateFrame("Frame", nil, character)
+	page:SetPoint("TOPLEFT", character, "TOPLEFT", 0, -TITLE_H)
+	page:SetPoint("BOTTOMRIGHT")
+	-- over the panes and the 3D model (its frame level is 50 above the window's)
+	page:SetFrameLevel(character:GetFrameLevel() + 100)
+	page:EnableMouse(true)
+	page:Hide()
+	local back = page:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(T.RGBA("window"))
+
+	local title = UI.Label(page, L.LEDGER, "Heading")
+	title:SetPoint("TOPLEFT", PAD, -PAD)
+	local hint = UI.Label(page, L.LEDGER_HINT, "Small")
+	hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -T.space.xs)
+	hint:SetPoint("RIGHT", -PAD, 0)
+	hint:SetJustifyH("LEFT")
+
+	page.range = UI.Button(page, {text = L.LEDGER_TODAY, width = 110, onClick = function()
 		for i, spec in ipairs(RANGES) do
 			if spec[1] == range then
 				range = RANGES[i % #RANGES + 1][1]
@@ -243,31 +303,106 @@ local function Build()
 		end
 		Ledger:Refresh()
 	end})
-	rangeButton:SetPoint("TOPLEFT")
-	whoButton = UI.Button(content, {text = L.LEDGER_ME, width = 160, style = "ghost", onClick = function()
+	page.range:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -T.space.md)
+	page.who = UI.Button(page, {text = L.LEDGER_ME, width = 160, style = "ghost", onClick = function()
 		everyone = not everyone
 		Ledger:Refresh()
 	end})
-	whoButton:SetPoint("LEFT", rangeButton, "RIGHT", T.space.sm, 0)
-	local head = CreateFrame("Frame", nil, content)
+	page.who:SetPoint("LEFT", page.range, "RIGHT", T.space.sm, 0)
+
+	local head = CreateFrame("Frame", nil, page)
 	head:SetHeight(ROW)
-	head:SetPoint("TOPLEFT", rangeButton, "BOTTOMLEFT", 0, -T.space.sm)
-	head:SetPoint("RIGHT")
+	head:SetPoint("TOPLEFT", page.range, "BOTTOMLEFT", 0, -T.space.sm)
+	head:SetPoint("RIGHT", -PAD, 0)
 	BuildRow(head)
 	for key, text in pairs({["in"] = L.LEDGER_IN, out = L.LEDGER_OUT, net = L.LEDGER_NET}) do
 		head[key]:SetFontObject(T.font.Small)
 		head[key]:SetText(text)
 		head[key]:SetTextColor(T.RGBA("textMuted"))
 	end
-	list = UI.List(content, {rowHeight = ROW, empty = L.LEDGER_EMPTY, build = BuildRow, update = UpdateRow})
-	list:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -T.space.xs)
-	list:SetPoint("BOTTOMRIGHT")
+	page.list = UI.List(page, {rowHeight = ROW, empty = L.LEDGER_EMPTY, build = BuildRow, update = UpdateRow})
+	page.list:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -T.space.xs)
+	page.list:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 end
 
+-- The last of the window's side tabs shown (UpdateTabLayout chains them 2 apart).
+local function LastTab()
+	local last
+	for _, gameTab in ipairs(character.ModeTabs.Tabs or {}) do
+		if gameTab:IsShown() then last = gameTab end
+	end
+	return last
+end
+
+local function PlaceTab()
+	local last = LastTab()
+	tab:ClearAllPoints()
+	if last then
+		tab:SetWidth(last:GetWidth())
+		tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -2)
+	else
+		tab:SetPoint("TOPLEFT", character.ModeTabs, "TOPLEFT")
+	end
+end
+
+local function BuildTab()
+	tab = CreateFrame("Button", nil, character)
+	local last = LastTab() -- (as wide as the game's: the same box)
+	tab:SetSize(last and last:GetWidth() or Kit.SIDE_TAB_WIDTH + EDGE, Kit.SIDE_TAB_HEIGHT)
+	tab:SetFrameLevel(character.ModeTabs:GetFrameLevel() + 1)
+	tab.box = Kit.SideTabBox(tab, EDGE, true)
+	Kit.SetTabIcon(tab.box, ICON)
+	tab:SetScript("OnClick", function()
+		if Ledger:IsOpen() then return end
+		T.Play("tab")
+		Ledger:ShowPage()
+	end)
+	tab:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L.LEDGER)
+		GameTooltip:Show()
+	end)
+	tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	PlaceTab()
+end
+
+-- Built once the character window is there (Camelot's, with its side tabs): else no tab.
+local function Attach()
+	if tab then return true end
+	character = _G.CharacterFrame
+	if not (F.IsFrame(character) and F.IsFrame(character.ModeTabs) and type(character.ModeTabs.Tabs) == "table") then
+		return false
+	end
+	BuildTab()
+	BuildPage()
+	local cover = Kit.CharacterCover
+	if cover then
+		cover.open = function() return Ledger:IsOpen() end
+		cover.icon = "Media/Tabs/" .. ICON
+	end
+	for _, method in ipairs({"OnModeTabClicked", "ShowSubFrame"}) do
+		if type(character[method]) == "function" then hooksecurefunc(character, method, ClosePage) end
+	end
+	if type(character.UpdateTabLayout) == "function" then
+		hooksecurefunc(character, "UpdateTabLayout", function() F.Call(PlaceTab) end)
+	end
+	character:HookScript("OnShow", function() F.Call(PlaceTab) end)
+	character:HookScript("OnHide", ClosePage)
+	return true
+end
+
+function Ledger:ShowPage()
+	if not Attach() then return end
+	page:Show()
+	Repaint()
+	self:Refresh()
+end
+
+-- /foui ledger and the options' button: the character window on this tab.
 function Ledger:Open()
-	Build()
-	window:Show()
-	Ledger:Refresh()
+	if not Attach() then return end
+	if not character:IsShown() and ToggleCharacter then pcall(ToggleCharacter, "PaperDollFrame") end
+	if character:IsShown() then self:ShowPage() end
 end
 
 
@@ -293,4 +428,5 @@ function Ledger:OnLogin()
 	if RepairAllItems then hooksecurefunc("RepairAllItems", Mark("repair")) end
 	ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function() if open.vendor then recent.repair = GetTime() end end)
 	ns:RegisterCommand("ledger", function() Ledger:Open() end, L.CMD_LEDGER)
+	F.Call(Attach) -- (the tab under the character window's own)
 end

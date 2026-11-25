@@ -259,6 +259,18 @@ local TAB_ICONS = {
 	StatisticsTab = "char_statistics",
 }
 
+-- A page of another part laid over the window with a side tab of its own (Hub/Ledger.lua's gold
+-- ledger): it sets cover.open (a function, true while its page shows) and cover.icon (its
+-- medallion icon, "Media/..."), and calls cover.Repaint() as its page opens and closes. While
+-- it shows, the game's tabs are painted unselected (the game's own selection is left alone) and
+-- the medallion is its.
+local cover = {}
+Kit.CharacterCover = cover
+
+local function Covered()
+	return type(cover.open) == "function" and cover.open() and true or false
+end
+
 local function SyncModeTabIcon(tab)
 	local box = parts[tab]
 	local ours = box and box.icon
@@ -278,6 +290,10 @@ local CLASS_ICONS = {WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true
 
 local function PaintMedallion()
 	if not medallion then return end
+	if Covered() and cover.icon then
+		Kit.MedallionIcon(medallion, cover.icon)
+		return
+	end
 	local tabs = window.ModeTabs
 	local selected
 	for _, tab in ipairs({tabs:GetChildren()}) do
@@ -298,7 +314,15 @@ local function PaintModeTab(tab)
 	local box = parts[tab]
 	if not box then return end
 	SyncModeTabIcon(tab)
-	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
+	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown() and not Covered())
+	F.Call(PaintMedallion)
+end
+
+function cover.Repaint()
+	if not (dressed and IsFrame(window.ModeTabs)) then return end
+	for _, tab in ipairs({window.ModeTabs:GetChildren()}) do
+		if parts[tab] then PaintModeTab(tab) end
+	end
 	F.Call(PaintMedallion)
 end
 
