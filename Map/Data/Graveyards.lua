@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.7.29 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.7.38 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.graveyards = {
