@@ -9,7 +9,9 @@
 	"delay" seconds):
 	  * in combat (PLAYER_REGEN_DISABLED, which comes just before the lockdown: every area is
 	    put back to full at once, then nothing is touched until the fight ends)
-	  * a target (whenTarget), health or power not full (whenHurt), a cast (whenCasting). This
+	  * a target (whenTarget), a cast (whenCasting)
+	  * health or power not full, only in the first HURT_AFTER seconds after a fight (whenHurt):
+	    out of a fight they take minutes to refill, and the HUD stayed full all that time. This
 	    client hands addons the player's own health and power as secret values (see
 	    UnitFrames/Elements.lua): then "not full" is told by their change (they climb back while
 	    resting): changed in the last QUIET seconds. Read as "can't tell, so hurt", the HUD
@@ -40,13 +42,13 @@ F.Fade = Fade
 
 F.AddStrings({
 	PAGE_FADE = "Fade out of combat",
-	FADE_DESC = "Out of a fight, with nothing to do, the HUD fades; it comes back in a fight, with a target, while hurt or casting, and under the mouse. Alpha only: everything keeps working.",
+	FADE_DESC = "Out of a fight, with nothing to do, the HUD fades; it comes back in a fight (and a few seconds after it while health or power refill), with a target, while casting, and under the mouse. Alpha only: everything keeps working.",
 	FADE_ENABLED = "Fade the HUD out of combat",
 	FADE_ALPHA = "Opacity when faded",
 	FADE_DELAY = "Seconds before fading",
 	FADE_MOUSE = "Back under the mouse",
 	FADE_TARGET = "Back with a target",
-	FADE_HURT = "Back while health or power is not full",
+	FADE_HURT = "Right after a fight, while health or power refill (10 s)",
 	FADE_CASTING = "Back while casting",
 	SEC_FADE_AREAS = "What fades",
 	FADE_AREA_player = "Your frame",
@@ -59,13 +61,13 @@ F.AddStrings({
 	FADE_CMD_HELP = "the HUD fade's state now (diagnostic); \"log\" prints each change",
 }, {
 	PAGE_FADE = "Esmaecer fora de combate",
-	FADE_DESC = "Fora de combate, sem nada acontecendo, o HUD fica transparente; volta em combate, com um alvo, ferido ou conjurando, e com o mouse por cima. Só a transparência muda: tudo continua funcionando.",
+	FADE_DESC = "Fora de combate, sem nada acontecendo, o HUD fica transparente; volta em combate (e uns segundos depois dele, enquanto vida e mana sobem), com um alvo, conjurando e com o mouse por cima. Só a transparência muda: tudo continua funcionando.",
 	FADE_ENABLED = "Esmaecer o HUD fora de combate",
 	FADE_ALPHA = "Opacidade quando esmaecido",
 	FADE_DELAY = "Segundos antes de esmaecer",
 	FADE_MOUSE = "Voltar com o mouse por cima",
 	FADE_TARGET = "Voltar com um alvo",
-	FADE_HURT = "Voltar com vida ou mana incompletas",
+	FADE_HURT = "Logo após o combate, enquanto vida e mana sobem (10 s)",
 	FADE_CASTING = "Voltar ao conjurar",
 	SEC_FADE_AREAS = "O que esmaece",
 	FADE_AREA_player = "Seu quadro",
@@ -81,6 +83,7 @@ F.AddStrings({
 local FADE_TIME = 0.3 -- seconds a fade takes
 local MOUSE_EVERY = 0.2 -- seconds between mouse checks while faded
 local QUIET = 3 -- seconds without a change of (secret) health or power: full
+local HURT_AFTER = 10 -- seconds after a fight that health or power not full keep the HUD full
 
 local defaults = {
 	enabled = false, alpha = 0.3, delay = 2,
@@ -97,6 +100,7 @@ local fighting, editing = false, false
 local wantFaded = false -- the rules say fade (the delay may still run)
 local faded = false -- faded now (the delay has run)
 local lastChange = 0 -- GetTime() of the last change of the player's health or power
+local fightEnded = -math.huge -- GetTime() of the last PLAYER_REGEN_ENABLED
 local driver -- glides the alphas; also the mouse checks while faded
 local keeping = false -- an area has its own reason to stay full (keep): looked at while faded
 
@@ -124,9 +128,11 @@ local function Readable(value)
 	return F.ReadableNumber(value)
 end
 
--- Health or power below full: compared when readable; when secret, still changing (they climb
--- back while resting, and stop once full: no more UNIT_HEALTH / UNIT_POWER_UPDATE).
+-- Health or power below full, in the first HURT_AFTER seconds after a fight: compared when
+-- readable; when secret, still changing (they climb back while resting, and stop once full: no
+-- more UNIT_HEALTH / UNIT_POWER_UPDATE).
 local function Hurt()
+	if GetTime() - fightEnded >= HURT_AFTER then return false end
 	local health, maxHealth = Readable(UnitHealth("player")), Readable(UnitHealthMax("player"))
 	local powerType = UnitPowerType("player")
 	local power, maxPower = Readable(UnitPower("player", powerType)), Readable(UnitPowerMax("player", powerType))
@@ -318,8 +324,10 @@ local function Start()
 	end)
 	F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 		fighting = false
+		fightEnded = GetTime()
 		Log("combat over")
 		Later()
+		F:After("Fade:afterFight", Later, HURT_AFTER + 0.1) -- (the hurt rule ends then)
 	end)
 	for _, event in ipairs({"PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "UNIT_PET"}) do
 		F:RegisterEvent(event, Later)
@@ -364,19 +372,26 @@ local function Status()
 	local health = F.ReadableNumber(UnitHealth("player")) and "readable" or "secret"
 	F:Print(("fade: enabled=%s combat=%s edit=%s wantFaded=%s faded=%s driver=%s"):format(tostring(db.enabled),
 		tostring(fighting), tostring(editing), tostring(wantFaded), tostring(faded), tostring(driver:IsShown())))
-	F:Print(("fade: busy=%s health=%s lastChange=%.1f s ago alpha=%.2f delay=%s"):format(tostring(Busy() or "no"),
-		health, GetTime() - lastChange, db.alpha, tostring(db.delay)))
+	F:Print(("fade: busy=%s health=%s lastChange=%.1f s ago fightEnded=%.1f s ago alpha=%.2f delay=%s"):format(
+		tostring(Busy() or "no"), health, GetTime() - lastChange, math.min(GetTime() - fightEnded, 9999), db.alpha,
+		tostring(db.delay)))
 	for _, area in ipairs(areas) do
 		local ok, list = pcall(area.frames)
-		local parts = {}
+		local parts, unnamed = {}, 0
 		if ok and type(list) == "table" then
 			for _, frame in pairs(list) do
 				if F.IsFrame(frame) then
-					parts[#parts + 1] = ("%s=%.2f%s"):format(frame:GetName() or "?", AlphaOf(frame),
-						goal[frame] and ("->" .. ("%.2f"):format(goal[frame])) or "")
+					local name = frame:GetName()
+					if name then
+						parts[#parts + 1] = ("%s=%.2f%s"):format(name, AlphaOf(frame),
+							goal[frame] and ("->" .. ("%.2f"):format(goal[frame])) or "")
+					else
+						unnamed = unnamed + 1 -- (our pieces: counted, not listed)
+					end
 				end
 			end
 		end
+		if unnamed > 0 then parts[#parts + 1] = ("+%d unnamed"):format(unnamed) end
 		F:Print(("  %s [%s] %s"):format(area.key, db.areas[area.key] and "on" or "off", table.concat(parts, " ")))
 	end
 end
