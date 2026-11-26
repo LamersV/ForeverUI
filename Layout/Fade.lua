@@ -16,12 +16,17 @@
 	    never faded at all.
 	  * the game's Edit Mode or /foui hud open (Layout/EditMode.lua's HUD:Refresh says so)
 	  * the mouse over the area (mouseOver): checked a few times a second, only while faded
-	The fades glide (FADE_TIME) on one driver that only runs while something moves.
+	The fades glide (FADE_TIME) on one driver that only runs while something moves. Each step
+	starts from the frame's alpha as it is (read, not remembered): something else may set it in
+	between (a unit frame goes back to full when it hides), and a remembered value "already at the
+	goal" left a frame stuck. Entering a fight puts every area's frame back to full; a frame of an
+	area turned off goes back to full too. /foui fade shows the state, /foui fade log each change.
 
 	F.Fade:Register(key, label, frames)  an area: frames() -> the frames it fades (any missing
 	                                      or nil is skipped); its switch is db.areas[key]
-	Areas known here: the player and pet frames, the party, the action bars, the buffs and
-	the experience bar (each only when its frame exists).
+	Areas known here: the player and pet frames, the party, the action bars (with the totem bar),
+	the buffs, the experience and reputation bars (both status bar containers) and the Hub's
+	reminders (each only when its frame exists).
 --]]
 
 local _, F = ...
@@ -45,9 +50,11 @@ F.AddStrings({
 	FADE_AREA_player = "Your frame",
 	FADE_AREA_pet = "Pet frame",
 	FADE_AREA_party = "Party frames",
-	FADE_AREA_bars = "Action bars",
+	FADE_AREA_bars = "Action bars and totems",
 	FADE_AREA_buffs = "Buffs and debuffs",
-	FADE_AREA_xp = "Experience bar",
+	FADE_AREA_xp = "Experience and reputation bars",
+	FADE_AREA_reminders = "Reminders (missing buffs, pet)",
+	FADE_CMD_HELP = "the HUD fade's state now (diagnostic); \"log\" prints each change",
 }, {
 	PAGE_FADE = "Esmaecer fora de combate",
 	FADE_DESC = "Fora de combate, sem nada acontecendo, o HUD fica transparente; volta em combate, com um alvo, ferido ou conjurando, e com o mouse por cima. Só a transparência muda: tudo continua funcionando.",
@@ -62,9 +69,11 @@ F.AddStrings({
 	FADE_AREA_player = "Seu quadro",
 	FADE_AREA_pet = "Quadro do ajudante",
 	FADE_AREA_party = "Quadros do grupo",
-	FADE_AREA_bars = "Barras de ação",
+	FADE_AREA_bars = "Barras de ação e totens",
 	FADE_AREA_buffs = "Bônus e penalidades",
-	FADE_AREA_xp = "Barra de experiência",
+	FADE_AREA_xp = "Barras de experiência e reputação",
+	FADE_AREA_reminders = "Lembretes (bônus faltando, ajudante)",
+	FADE_CMD_HELP = "estado do esmaecer do HUD agora (diagnóstico); \"log\" mostra cada mudança",
 })
 
 local FADE_TIME = 0.3 -- seconds a fade takes
@@ -74,7 +83,7 @@ local QUIET = 3 -- seconds without a change of (secret) health or power: full
 local defaults = {
 	enabled = false, alpha = 0.3, delay = 2,
 	mouseOver = true, whenTarget = true, whenHurt = true, whenCasting = true,
-	areas = {player = true, pet = true, party = true, bars = true, buffs = true, xp = true},
+	areas = {player = true, pet = true, party = true, bars = true, buffs = true, xp = true, reminders = true},
 }
 
 local db
@@ -132,12 +141,22 @@ local function Present(func)
 	return name ~= nil
 end
 
+-- why the HUD shows in full now ("combat", "edit", "target", "cast", "hurt"), or nil: it may fade
 local function Busy()
-	if fighting or editing then return true end
-	if db.whenTarget and UnitExists("target") then return true end
-	if db.whenCasting and (Present(UnitCastingInfo) or Present(UnitChannelInfo)) then return true end
-	if db.whenHurt and Hurt() then return true end
-	return false
+	if fighting then return "combat" end
+	if editing then return "edit" end
+	if db.whenTarget and UnitExists("target") then return "target" end
+	if db.whenCasting and (Present(UnitCastingInfo) or Present(UnitChannelInfo)) then return "cast" end
+	if db.whenHurt and Hurt() then return "hurt" end
+end
+
+-- /foui fade log: each change of state printed (this session only)
+local logging = false
+local lastLogged
+local function Log(state)
+	if not logging or state == lastLogged then return end
+	lastLogged = state
+	F:Print(("fade: %s (%.1f)"):format(state, GetTime()))
 end
 
 local function MouseOver(area)
@@ -149,7 +168,8 @@ local function MouseOver(area)
 	return false
 end
 
--- Each frame's goal now: full, or the faded alpha (an area under the mouse stays full).
+-- Each frame's goal now: full, or the faded alpha (an area under the mouse stays full). A frame
+-- we faded whose area is off now (or gone from its list) goes back to full.
 local function SetGoals(faded)
 	wipe(goal)
 	EachFrame(function(frame, area)
@@ -157,14 +177,26 @@ local function SetGoals(faded)
 		if faded and not (db.mouseOver and MouseOver(area)) then alpha = db.alpha end
 		goal[frame] = alpha
 	end)
+	for frame in pairs(touched) do
+		if goal[frame] == nil then goal[frame] = 1 end
+	end
 	driver:Show()
 end
 
-local function Instant(alpha)
-	for frame in pairs(touched) do
+-- A frame's alpha as it is now: read from the frame, since something else may have set it since
+-- (a unit frame goes back to full when it hides); what we last gave it when it can't be read.
+local function AlphaOf(frame)
+	return F.ReadableNumber(frame:GetAlpha()) or current[frame] or 1
+end
+
+-- every frame at alpha at once: the ones we changed, and with all, every area's frame too
+local function Instant(alpha, all)
+	local function Set(frame)
 		frame:SetAlpha(alpha)
 		current[frame] = alpha
 	end
+	for frame in pairs(touched) do Set(frame) end
+	if all then EachFrame(Set) end
 	wipe(goal)
 end
 
@@ -179,18 +211,22 @@ local function Evaluate()
 		return
 	end
 	if fighting then return end -- (full since PLAYER_REGEN_DISABLED; nothing moves in a fight)
-	local quiet = not Busy()
+	local reason = Busy()
+	local quiet = not reason
 	if quiet and not wantFaded then
 		-- the delay first: a short pause between pulls doesn't blink the HUD
 		wantFaded = true
+		Log("quiet, fading in " .. db.delay .. " s")
 		F:After("Fade:delay", function()
 			if wantFaded and not fighting then
 				faded = true
+				Log("faded")
 				SetGoals(true)
 			end
 		end, db.delay)
 	elseif not quiet then
 		wantFaded, faded = false, false
+		Log("full: " .. reason)
 		F:CancelAfter("Fade:delay")
 		SetGoals(false)
 	elseif faded then
@@ -210,8 +246,8 @@ local function BuildDriver()
 		local moving = false
 		local step = elapsed / FADE_TIME
 		for frame, target in pairs(goal) do
-			local alpha = current[frame] or frame:GetAlpha()
-			if alpha ~= target then
+			local alpha = AlphaOf(frame)
+			if math.abs(alpha - target) > 0.001 then
 				if alpha < target then alpha = math.min(target, alpha + step) else alpha = math.max(target, alpha - step) end
 				frame:SetAlpha(alpha)
 				current[frame] = alpha
@@ -236,7 +272,7 @@ end
 --[[ Areas ]]--
 
 local BARS = {"MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft",
-	"MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar"}
+	"MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "MultiCastActionBarFrame"}
 
 Fade:Register("player", "FADE_AREA_player", function() return {_G.ForeverUIPlayerFrame} end)
 Fade:Register("pet", "FADE_AREA_pet", function() return {_G.ForeverUIPetFrame} end)
@@ -247,7 +283,10 @@ Fade:Register("bars", "FADE_AREA_bars", function()
 	return list
 end)
 Fade:Register("buffs", "FADE_AREA_buffs", function() return {_G.BuffFrame, _G.DebuffFrame} end)
-Fade:Register("xp", "FADE_AREA_xp", function() return {_G.ForeverHubExperience, _G.MainStatusTrackingBarContainer} end)
+Fade:Register("xp", "FADE_AREA_xp", function()
+	return {_G.ForeverHubExperience, _G.MainStatusTrackingBarContainer, _G.SecondaryStatusTrackingBarContainer}
+end)
+Fade:Register("reminders", "FADE_AREA_reminders", function() return {_G.ForeverHubReminders} end)
 
 
 --[[ Events ]]--
@@ -263,11 +302,15 @@ local function Start()
 		fighting = true
 		wantFaded, faded = false, false
 		F:CancelAfter("Fade:delay")
-		if db.enabled then Instant(1) end
+		if db.enabled then
+			Log("full: combat")
+			Instant(1, true)
+		end
 		driver:Hide()
 	end)
 	F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 		fighting = false
+		Log("combat over")
 		Later()
 	end)
 	for _, event in ipairs({"PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "UNIT_PET"}) do
@@ -302,6 +345,43 @@ function Fade:SetEditing(on)
 	editing = on
 	if driver then Later() end
 end
+
+-- /foui fade: the state now (why it is full or faded, each area's alpha); /foui fade log: each
+-- change printed from now on (again: off). Diagnostic, in plain words.
+local function Status()
+	if not (db and driver) then
+		F:Print("fade: not started")
+		return
+	end
+	local health = F.ReadableNumber(UnitHealth("player")) and "readable" or "secret"
+	F:Print(("fade: enabled=%s combat=%s edit=%s wantFaded=%s faded=%s driver=%s"):format(tostring(db.enabled),
+		tostring(fighting), tostring(editing), tostring(wantFaded), tostring(faded), tostring(driver:IsShown())))
+	F:Print(("fade: busy=%s health=%s lastChange=%.1f s ago alpha=%.2f delay=%s"):format(tostring(Busy() or "no"),
+		health, GetTime() - lastChange, db.alpha, tostring(db.delay)))
+	for _, area in ipairs(areas) do
+		local ok, list = pcall(area.frames)
+		local parts = {}
+		if ok and type(list) == "table" then
+			for _, frame in pairs(list) do
+				if F.IsFrame(frame) then
+					parts[#parts + 1] = ("%s=%.2f%s"):format(frame:GetName() or "?", AlphaOf(frame),
+						goal[frame] and ("->" .. ("%.2f"):format(goal[frame])) or "")
+				end
+			end
+		end
+		F:Print(("  %s [%s] %s"):format(area.key, db.areas[area.key] and "on" or "off", table.concat(parts, " ")))
+	end
+end
+
+F:RegisterCommand("fade", function(rest)
+	if type(rest) == "string" and rest:lower():match("^%s*log") then
+		logging = not logging
+		lastLogged = nil
+		F:Print("fade log: " .. (logging and "on" or "off"))
+		return
+	end
+	Status()
+end, function() return L.FADE_CMD_HELP end)
 
 
 --[[ Options ]]--

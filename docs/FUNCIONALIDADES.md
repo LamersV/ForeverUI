@@ -1018,6 +1018,16 @@ O addon Spoken Places (MIT) conta a história de zonas e áreas no painel "Hist�
 | R17-09 | Livro-caixa na ficha do personagem | Abrir a ficha (C): abaixo da última aba lateral há um marcador novo (livro de contas aberto com uma moeda). Passar o mouse: "Livro-caixa". Clicar: a página do livro-caixa cobre a janela (título, "Hoje / 7 dias / 30 dias", "Este personagem / Todos", linhas por origem com Entrou, Saiu e Saldo, Total); o marcador fica em ciano, as abas do jogo apagadas e o medalhão com o ícone do livro-caixa. Clicar em outra aba (ou na do personagem), apertar a tecla de reputação ou fechar a janela: a página some. Com a ficha recolhida (estreita), as colunas cabem. `/foui ledger` e o botão em Opções > Dicas abrem a ficha já nessa aba. Mostrar a aba de moedas (que aparece e some): o marcador continua logo abaixo da última | ⬜ |
 | R17-10 | Esmaecer volta a funcionar | Opções > Interface > Esmaecer fora de combate: ligado. Parado, sem alvo, depois de lutar: o HUD continua cheio enquanto vida e mana sobem e esmaece uns 3 s depois que elas param de subir (mais o atraso). Com tudo cheio desde o início: esmaece no atraso (2 s). Pôr o mouse em cima de uma área: ela volta; tirar: esmaece de novo. Entrar em combate: volta na hora. Desligar e religar a opção: continua funcionando | ⬜ |
 
+## Placas e a versão 1.60.1.71139 (25/11/2026)
+
+A atualização trouxe a opção do jogo "mostrar só o nome" para jogadores aliados (`nameplateShowOnlyNameForFriendlyPlayerUnits`, veio ligada: esconde a barra de vida) e uma prévia da placa no painel de opções, que passa pelo `OnNamePlateAdded` com o token `"preview"`. `Blizzard/Nameplates.lua` veste a prévia pela tabela do próprio driver e só pede ao `C_NamePlate` tokens `nameplateN`. No mesmo dia, `Layout/Fade.lua`: cada passo do esmaecer parte da opacidade real do quadro (não da lembrada), o combate devolve todas as áreas ao opaco e há o diagnóstico `/foui fade`. Pede `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R18-01 | Prévia das placas sem erro | Opções > Placas de identificação: rolar a página e ligar/desligar opções. Nenhum erro em `Nameplates.lua:607`; a placa de prévia aparece no nosso visual (caixa escura, filete, preenchimento liso). As placas no mundo continuam iguais | ⬜ |
+| R18-02 | Esmaecer volta depois do combate | Com "Esmaecer fora de combate" ligado: esperar esmaecer, entrar em combate (tudo volta na hora), sair, esperar esmaecer de novo. Depois disso, pegar um alvo, pôr o mouse no quadro e nas barras, conjurar: tudo volta a ficar opaco. Repetir umas três lutas. Em Opções > Esmaecer, desligar uma área com o HUD esmaecido: ela volta a ficar opaca. Se travar de novo: `/foui fade` (mostra o estado e a opacidade de cada área) e `/foui fade log` (mostra cada mudança no chat) e mandar o texto | ⬜ |
+| R18-03 | Mais áreas esmaecem | Esmaecido: a barra de experiência (`SecondaryStatusTrackingBarContainer`, além da de reputação), a barra de totens (`MultiCastActionBarFrame`, junto com as barras de ação) e os lembretes ("faltando", área nova "Lembretes" em Opções > Esmaecer) esmaecem com o resto e voltam com o mouse por cima. Clicar num lembrete esmaecido ainda lança o feitiço | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |
