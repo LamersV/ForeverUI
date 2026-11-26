@@ -657,3 +657,51 @@ function ChatSkin:OnLogin()
 		if ns.ChatBar then ns.ChatBar:Refresh() end
 	end)
 end
+
+--[[ The HUD's fade (Layout/Fade.lua): the chat is an area of its own ]]--
+
+-- The chat windows (with what hangs on them: the edit box's text, the copy and tab buttons),
+-- the dock (the docked tabs and the channel bar), and our pieces drawn at their own alpha (see
+-- OwnAlpha): the input boxes, the strips, the tabs' text, light and line. The tabs themselves
+-- are left out: the game fades them by itself (FCF_FadeOutChatFrame).
+F.AddStrings({FADE_AREA_chat = "Chat"}, {FADE_AREA_chat = "Chat"})
+
+local function ChatFrames(func)
+	if type(CHAT_FRAMES) == "table" then
+		for _, name in ipairs(CHAT_FRAMES) do func(_G[name]) end
+	else
+		for i = 1, NUM_CHAT_WINDOWS or 10 do func(_G["ChatFrame" .. i]) end
+	end
+end
+
+local function FadeParts()
+	local list = {_G.GeneralDockManager}
+	local function Add(item)
+		if item then list[#list + 1] = item end
+	end
+	ChatFrames(Add)
+	for _, box in pairs(boxes) do Add(box) end
+	for _, strip in pairs(strips) do Add(strip) end
+	for tab, parts in pairs(tabs) do
+		Add(parts.light)
+		Add(parts.bar)
+		Add(TabText(tab))
+		Add(tab.conversationIcon)
+	end
+	return list
+end
+
+-- full while typing (or a line left unsent in the box)
+local function Typing()
+	local typing = false
+	ChatFrames(function(frame)
+		local editBox = frame and (frame.editBox or _G[(frame:GetName() or "") .. "EditBox"])
+		if editBox and editBox:IsShown() then
+			local text = editBox:GetText()
+			if editBox:HasFocus() or (type(text) == "string" and text ~= "") then typing = true end
+		end
+	end)
+	return typing
+end
+
+if F.Fade then F.Fade:Register("chat", "FADE_AREA_chat", FadeParts, {keep = Typing}) end

@@ -22,11 +22,13 @@
 	goal" left a frame stuck. Entering a fight puts every area's frame back to full; a frame of an
 	area turned off goes back to full too. /foui fade shows the state, /foui fade log each change.
 
-	F.Fade:Register(key, label, frames)  an area: frames() -> the frames it fades (any missing
-	                                      or nil is skipped); its switch is db.areas[key]
+	F.Fade:Register(key, label, frames [, options])  an area: frames() -> the frames it fades
+	    (any missing or nil is skipped; regions too); its switch is db.areas[key] (on unless
+	    options.default is false); options.keep() -> true keeps it full while faded (the chat
+	    while typing), looked at with the mouse
 	Areas known here: the player and pet frames, the party, the action bars (with the totem bar),
 	the buffs, the experience and reputation bars (both status bar containers) and the Hub's
-	reminders (each only when its frame exists).
+	reminders (each only when its frame exists). The chat registers its own (Hub/ChatSkin.lua).
 --]]
 
 local _, F = ...
@@ -96,9 +98,13 @@ local wantFaded = false -- the rules say fade (the delay may still run)
 local faded = false -- faded now (the delay has run)
 local lastChange = 0 -- GetTime() of the last change of the player's health or power
 local driver -- glides the alphas; also the mouse checks while faded
+local keeping = false -- an area has its own reason to stay full (keep): looked at while faded
 
-function Fade:Register(key, label, frames)
-	areas[#areas + 1] = {key = key, label = label, frames = frames}
+function Fade:Register(key, label, frames, options)
+	options = options or {}
+	areas[#areas + 1] = {key = key, label = label, frames = frames, keep = options.keep}
+	defaults.areas[key] = options.default ~= false
+	if options.keep then keeping = true end
 end
 
 local function EachFrame(func)
@@ -163,7 +169,7 @@ local function MouseOver(area)
 	local ok, list = pcall(area.frames)
 	if not ok or type(list) ~= "table" then return false end
 	for _, frame in pairs(list) do
-		if F.IsFrame(frame) and frame:IsVisible() and frame:IsMouseOver() then return true end
+		if F.IsFrame(frame) and frame.IsMouseOver and frame:IsVisible() and frame:IsMouseOver() then return true end
 	end
 	return false
 end
@@ -174,7 +180,9 @@ local function SetGoals(faded)
 	wipe(goal)
 	EachFrame(function(frame, area)
 		local alpha = 1
-		if faded and not (db.mouseOver and MouseOver(area)) then alpha = db.alpha end
+		if faded and not (db.mouseOver and MouseOver(area)) and not (area.keep and area.keep()) then
+			alpha = db.alpha
+		end
 		goal[frame] = alpha
 	end)
 	for frame in pairs(touched) do
@@ -256,7 +264,7 @@ local function BuildDriver()
 			end
 		end
 		-- while faded the mouse is looked at now and then; otherwise the driver rests
-		if faded and db.mouseOver then
+		if faded and (db.mouseOver or keeping) then
 			mouseWait = mouseWait - elapsed
 			if mouseWait <= 0 then
 				mouseWait = MOUSE_EVERY
