@@ -25,8 +25,8 @@
 	F.Fade:Register(key, label, frames)  an area: frames() -> the frames it fades (any missing
 	                                      or nil is skipped); its switch is db.areas[key]
 	Areas known here: the player and pet frames, the party, the action bars (with the totem bar),
-	the buffs, the experience and reputation bars (both status bar containers), the Hub's
-	reminders and the minimap (MinimapCluster) (each only when its frame exists).
+	the buffs, the experience and reputation bars (both status bar containers) and the Hub's
+	reminders (each only when its frame exists).
 --]]
 
 local _, F = ...
@@ -54,7 +54,6 @@ F.AddStrings({
 	FADE_AREA_buffs = "Buffs and debuffs",
 	FADE_AREA_xp = "Experience and reputation bars",
 	FADE_AREA_reminders = "Reminders (missing buffs, pet)",
-	FADE_AREA_minimap = "Minimap",
 	FADE_CMD_HELP = "the HUD fade's state now (diagnostic); \"log\" prints each change",
 }, {
 	PAGE_FADE = "Esmaecer fora de combate",
@@ -74,7 +73,6 @@ F.AddStrings({
 	FADE_AREA_buffs = "Bônus e penalidades",
 	FADE_AREA_xp = "Barras de experiência e reputação",
 	FADE_AREA_reminders = "Lembretes (bônus faltando, ajudante)",
-	FADE_AREA_minimap = "Minimapa",
 	FADE_CMD_HELP = "estado do esmaecer do HUD agora (diagnóstico); \"log\" mostra cada mudança",
 })
 
@@ -85,7 +83,7 @@ local QUIET = 3 -- seconds without a change of (secret) health or power: full
 local defaults = {
 	enabled = false, alpha = 0.3, delay = 2,
 	mouseOver = true, whenTarget = true, whenHurt = true, whenCasting = true,
-	areas = {player = true, pet = true, party = true, bars = true, buffs = true, xp = true, reminders = true, minimap = true},
+	areas = {player = true, pet = true, party = true, bars = true, buffs = true, xp = true, reminders = true},
 }
 
 local db
@@ -289,8 +287,6 @@ Fade:Register("xp", "FADE_AREA_xp", function()
 	return {_G.ForeverHubExperience, _G.MainStatusTrackingBarContainer, _G.SecondaryStatusTrackingBarContainer}
 end)
 Fade:Register("reminders", "FADE_AREA_reminders", function() return {_G.ForeverHubReminders} end)
--- the minimap with all it holds (ours over it, the zone line, the buttons around: Map/Minimap)
-Fade:Register("minimap", "FADE_AREA_minimap", function() return {_G.MinimapCluster} end)
 
 
 --[[ Events ]]--
