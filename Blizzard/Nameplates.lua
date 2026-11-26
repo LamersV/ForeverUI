@@ -601,10 +601,18 @@ local function DressPlate(plate)
 	end
 end
 
--- after NamePlateDriverFrame:OnNamePlateAdded(token)
-local function OnAdded(_, token)
-	if type(token) ~= "string" or not (C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return end
-	DressPlate(C_NamePlate.GetNamePlateForUnit(token))
+-- after NamePlateDriverFrame:OnNamePlateAdded(token). Since 1.60.1.71139 the options panel's
+-- preview plate comes this way too, under the token "preview" (a script plate the driver keeps in
+-- scriptNamePlates; C_NamePlate refuses any token but a nameplateN): dressed from that table.
+local function OnAdded(driver, token)
+	if type(token) ~= "string" then return end
+	local scripts = type(driver) == "table" and driver.scriptNamePlates
+	local plate = type(scripts) == "table" and scripts[token] or nil
+	if not plate then
+		if token:sub(1, 9) ~= "nameplate" or not (C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return end
+		plate = C_NamePlate.GetNamePlateForUnit(token)
+	end
+	DressPlate(plate)
 end
 
 
