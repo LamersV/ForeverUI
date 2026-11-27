@@ -337,7 +337,7 @@ Só os valores mudados aqui ficam guardados em `db.cvars` e são aplicados de no
 | MAP-17 | Alça para redimensionar a janela do mapa (mantém o formato) | `Map/MapZoom.lua:322`, `:287`, `:384` · `mapDB.mapResize`, `mapDB.mapExtraW` | Arrastar o canto inferior direito | Mapa cresce; botão "Restaurar tamanho" volta | ⬜ |
 | MAP-18 | Zoom e tamanho desligados quando o OpenMap está carregado | `Map/MapZoom.lua:31`, `Map/Settings.lua:362` | Automático | Com OpenMap → página mostra só a nota | ⬜ |
 | MAP-19 | Coordenadas do jogador e do cursor no mapa | `Map/Coords.lua:27`, `:63` · `mapDB.coordsMap` (desligado) | Opção | Ligar → linha "Jogador 45,2 33,1 · Cursor ..." no mapa | ⬜ |
-| MAP-20 | Nível da zona (sob o cursor ou a aberta), colorido | `Map/ZoneLevels.lua:114`, `:94` · `mapDB.zoneLevels` | Mouse no continente | Linha "Floresta de Elwynn (1-10)" na cor da dificuldade | ⬜ |
+| MAP-20 | Nível da zona (sob o cursor ou a aberta), colorido, e o nível de pesca | `Map/ZoneLevels.lua` (`Update`, `Levels`, `FISHING`) · `mapDB.zoneLevels`, `mapDB.zoneFishing` | Mouse no continente | Linha "Floresta de Elwynn (1-10)  Pesca 1-25" na cor da dificuldade (R23-11) | ⬜ |
 | MAP-21 | Painel de missões: detalhes na altura toda, fonte padrão, linha com nível, mínimo, zona, XP e "pronta para entregar" | `Map/QuestLog.lua:189`, `:249`, `:56` · `mapDB.questLog` | Abrir missão no painel do mapa | Sob o título aparece "Nível 12 (mín. 8) · Zona · 850 XP" | ⬜ |
 | MAP-22 | Lista do painel: faixa verde nas prontas e objetivos feitos (2/3) nas outras | `Map/QuestLog.lua:325`, `:314` | Lista de missões do mapa | Missão pronta com faixa verde; outra com "2/3" | ⬜ |
 | MAP-23 | Pontos do jogo com arte pintada (missões "..." e "?" dourado, anel na rastreada, capitais com casa) | `Map/GamePins.lua:94`, `:27`, `:35` · `mapDB.gamePins` | Abrir o mapa do jogo | Missões com ícones pintados em tamanho fixo | ⬜ |
@@ -1064,6 +1064,7 @@ O botão "Recapitular" da janela de morte (e um link de morte do jogo) abria a j
 | ID | O que mudou | Como testar no jogo | Status |
 |---|---|---|---|
 | R21-01 | Recapitular abre o registro da morte | Morrer e clicar em "Recapitular" na janela de morte: abre o "Registro da morte · hh:mm" (o mesmo do link do chat), a janela do jogo não aparece. Clicar de novo: continua aberto. Morrer, `/reload` e clicar em "Recapitular": abre o registro com o título "Registro da morte" e os mesmos golpes. Desligar a opção: volta a janela do jogo | ⬜ |
+
 ## Mapa 3D sobre fundo preto (26/11/2026)
 
 Com o "Mapa 3D" ligado, onde não há quadrado do minimapa (o mar, além da costa) aparecia a arte pintada do mapa cortada na borda do quadrado (a moldura de pergaminho em Durotar e Tanaris, o "Grande Oceano"). Agora, com o 3D ligado, a arte fica sob um fundo preto e só os quadrados aparecem (`Map/MapDetail.lua`, `ShowVoid`). Arquivo só alterado: `/reload`.
@@ -1072,6 +1073,23 @@ Com o "Mapa 3D" ligado, onde não há quadrado do minimapa (o mar, além da cost
 |---|---|---|---|
 | R22-01 | Fundo preto no Mapa 3D | Ligar o "Mapa 3D" e abrir Durotar, Desolação, Teldrassil e Tanaris: nenhum pedaço da arte pintada (pergaminho, moldura, letras do oceano) na borda do mar, só os quadrados e preto. Os pinos, as áreas de missão e o destaque da zona sob o mouse continuam. Desligar o 3D: a arte volta inteira, com os quadrados só ao aproximar. Um continente com quadrados demais para o 3D (sem quadrados): a arte aparece, sem preto | ⬜ |
 
+## Rodada do MapWise: mapa e minimapa (27/11/2026)
+
+Falhas e ideias da análise do MapWise (`docs/ANALISE-MAPWISE.md`, itens 1.1 a 1.4, 2.4 a 2.8 e 3), feitas do nosso jeito, sem dados de outros addons. Arquivos só alterados (`Map/OwnMap.lua`, `Map/Pins.lua`, `Map/Minimap/Pins.lua`, `Map/QuestAreas.lua`, `Map/Quests.lua`, `Map/Death.lua`, `Map/Directions.lua`, `Map/ZoneLevels.lua`, `Map/Settings.lua`, `Theme/Tokens.lua`): `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R23-01 | Ponto de passagem da missão no nosso mapa | Selecionar uma missão cujo objetivo fica em outra zona e abrir o mapa na zona em que você está: aparece o selo da missão no caminho (a saída da zona, o mestre de voo, o barco), como no mapa do jogo. O mouse em cima mostra o título e a linha do próximo passo (o texto do jogo; sem ele, "Próximo passo: no caminho do objetivo, em outro mapa"). Trocar a missão selecionada: o selo some ou muda de lugar sem fechar o mapa. Abrir o mapa num continente ou numa zona que não é a sua: também aparece, quando o jogo dá o passo ali | ⬜ |
+| R23-02 | Ponto de passagem no minimapa | Com a mesma missão selecionada: o selo dela no minimapa, no caminho. Ao chegar ao passo, ele anda para o próximo (o minimapa reúne os pinos de novo) | ⬜ |
+| R23-03 | Tooltip do selo de missão | No mapa, o mouse num selo de missão em andamento que pede itens de saque: além dos objetivos, as linhas dos itens que ainda faltam (como no pino do jogo) | ⬜ |
+| R23-04 | Pinos das zonas vizinhas no minimapa | Andar até perto da fronteira de uma zona com um mestre de voo ou uma entrada de masmorra logo do outro lado (ex.: da Floresta de Elwynn para Cerro Oeste): o pino aparece no minimapa antes de cruzar. Nada aparece em dobro do lado de cá. Morto: a lápide do corpo aparece uma vez só | ⬜ |
+| R23-05 | Agrupamento no minimapa | Numa cidade, com serviços ligados no rastreamento (estalajadeiro, banco, correio, instrutores): os de perto se juntam num pino com o número; o mouse mostra todos na lista. Ao se aproximar (ou dar zoom), eles se separam. O selo da missão selecionada e o destino ficam sozinhos, por cima | ⬜ |
+| R23-06 | Escala do minimapa pela API do jogo | `/foui map raio` em cada zoom do minimapa, ao ar livre, dentro de uma construção e em Undercity: diz quantas jardas o jogo informa, o valor da tabela e o que está em uso. Os pinos (mestre de voo, entrada) continuam exatamente sobre o desenho do minimapa em todos os zooms, inclusive dentro de Undercity, e o "ping" de outro jogador cai no lugar certo | ⬜ |
+| R23-07 | Dentro da área da missão | Entrar na área sombreada de uma missão em andamento: ela fica mais forte no minimapa e no mapa enquanto você está dentro, e volta ao normal ao sair. Com "Um som ao entrar" ligado (Opções > Mapa-múndi > Mapa próprio): um som curto ao entrar, não mais de um a cada 5 s. `/reload` dentro da área: fica forte, sem som | ⬜ |
+| R23-08 | Opacidade dos ícones | Opções > Mapa-múndi: "Opacidade dos ícones" deixa os pinos do mapa mais transparentes, na hora. Opções > Minimapa: "Opacidade dos ícones no minimapa" faz o mesmo no minimapa | ⬜ |
+| R23-09 | Abrir no último zoom | Aproximar o mapa na zona em que você está, fechar, andar e abrir de novo: abre no mesmo zoom, com você no meio, seguindo. Olhar outro mapa, fechar e abrir: volta à sua zona no zoom de antes. Fechar com a zona inteira: abre inteira. Desligar "Abrir no último zoom, em volta de você" (Zoom do mapa): abre sempre inteiro | ⬜ |
+| R23-10 | Só os pinos à vista no nosso mapa | Aproximar bastante num continente com muitos pinos e arrastar o mapa para todos os lados, depressa e devagar, e deixar o mapa seguir você andando: nenhum pino falta ou pisca nas bordas, os grupos com número continuam iguais, o pino da missão selecionada e o do destino mantêm o anel. `/foui cpu` com o mapa aberto e aproximado: o tempo do mapa ao arrastar e ao dar zoom deve cair | ⬜ |
+| R23-11 | Nível de pesca das zonas | No mapa-múndi, o mouse sobre as zonas de um continente: depois da faixa de nível, "Pesca 1-25" (mínimo e sem fugas), também nas capitais, na Clareira da Lua, em Zephras e em Riverglades. A cor segue a sua perícia de Pesca: vermelho abaixo do mínimo, amarelo entre os dois, verde acima, cinza sem Pesca. Ao subir a perícia, a cor acompanha. Em Selva de Espinhaçu, Azshara e Feralas: uma segunda linha com as subzonas (Ilha Jaguero 205-300; Baía das Tempestades, Garra de Hetaera, Caverna de Barbascama 330-425; Lago Jademir 330-425), com os nomes do jogo. Desligar "Nível de pesca das zonas" (Opções > Mapa-múndi, Informações): volta só o nível | ⬜ |
 
 ## Comandos (antes → depois)
 
@@ -1111,6 +1129,7 @@ Com o "Mapa 3D" ligado, onde não há quadrado do minimapa (o mar, além da cost
 | `/fmap mapa` (`map`) | `/foui map mapa` | |
 | `/fmap minimapa` (`minimap`) | `/foui map minimapa` | |
 | (novo) | `/foui map masmorra` (`dungeon`) | Mostra de novo o painel da masmorra depois do "x" |
+| (novo) | `/foui map raio` (`radius`) | Diagnóstico: o tamanho do minimapa que o jogo informa ao lado da tabela |
 | `/fmap pinos` (`pins`) · `/fmap pinos todos` | `/foui map pinos` · `/foui map pinos todos` | Diagnóstico |
 | `/fmap botoes` (`buttons`) | `/foui map botoes` | Diagnóstico |
 | `/fmap quadros` (`frames`) | `/foui map quadros` | Diagnóstico |

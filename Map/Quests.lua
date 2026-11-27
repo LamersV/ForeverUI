@@ -391,12 +391,16 @@ end
 
 local byPass = {{}, {}, {}} -- givers found, by the order they are added in (reused)
 
-function Quests:Collect(mapID, info, add)
+-- context.neighbor: a zone beside yours on the minimap (Minimap/Pins.lua). The game marks the
+-- turn-ins of your zone only (its data is held there): all of the neighbor's are ours to show, and
+-- reading what it marks there would point its data at the neighbor and back.
+local NONE = {}
+function Quests:Collect(mapID, info, add, context)
 	if info.mapType < ZONE or not Load() then return end
 	local list = Sources(mapID)
 	if #list == 0 then return end
 	Refresh()
-	local shownByGame = ns.db.turnins and ShownByGame(mapID)
+	local shownByGame = ns.db.turnins and (context and context.neighbor and NONE or ShownByGame(mapID))
 	local showPending = ns.db.turnins and ns.db.turninsPending
 
 	-- each giver looked at once, then added in this order: turn-ins, quests to take, quests

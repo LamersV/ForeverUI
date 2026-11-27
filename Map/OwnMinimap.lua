@@ -28,7 +28,6 @@ local OwnMinimap = {}
 ns.OwnMinimap = OwnMinimap
 
 local SQUARE = 1600 / 3 -- yards of a map square
-local OUTDOOR = ns.Minimap.OUTDOOR -- the minimap's width in yards at each zoom (Minimap.lua)
 local MEMBER_SIZE = 12
 local WAYPOINT_SIZE = 20
 local ARROW_SIZE = 26 -- the edge arrow toward what is tracked
@@ -330,7 +329,7 @@ local function ShowRipple(x, y)
 	if type(x) ~= "number" or type(y) ~= "number" or issecret(x) or issecret(y) then return end
 	-- the game gives the spot on its own zoom; ours may be wider (past its widest zoom)
 	local zoom = Minimap:GetZoom()
-	local k = (OUTDOOR[zoom + 1] or OUTDOOR[1]) / ns.Minimap.Diameter(zoom, false)
+	local k = ns.Minimap.GameDiameter(zoom, false) / ns.Minimap.Diameter(zoom, false)
 	ripple:ClearAllPoints()
 	ripple:SetPoint("CENTER", view, "CENTER", x * k * Minimap:GetWidth(), y * k * Minimap:GetHeight())
 	ripple.Grow:Stop()

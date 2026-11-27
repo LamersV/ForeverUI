@@ -1,14 +1,20 @@
 --[[
-	ForeverMap: level range of the zones on the world map.
+	ForeverMap: level range and Fishing skill of the zones on the world map.
 
 	A line at the bottom of the map, above the coordinates: the zone under the cursor
-	(on a continent) or the zone being shown, with its level range in the colors of
-	quest difficulty for the character. The game's own ranges are used when it has
-	them; otherwise the usual ranges of the original zones below.
+	(on a continent or over a city) or the zone being shown, with its level range in the
+	colors of quest difficulty for the character. The game's own ranges are used when it
+	has them; otherwise the usual ranges of the original zones below.
+
+	After it, the zone's Fishing skill: the minimum to fish there and the skill from which
+	no fish gets away, colored by the character's skill (red: can't fish yet, yellow: fish
+	get away, green: none does; gray without Fishing). Subzones with their own range go on a
+	second line, by the game's names of those areas.
 --]]
 
 local _, F = ...
 local ns = F.Map
+local L = ns.L
 
 local ZoneLevels = {}
 ns.ZoneLevels = ZoneLevels
@@ -56,7 +62,30 @@ local LEVELS = {
 	[1452] = {55, 60}, -- Winterspring
 }
 
-local bar, text
+-- Fishing: uiMapID -> {minimum skill, skill from which no fish gets away}. The server's own
+-- table (WoW Forever), given by the user on 27/11/2026; the game's files don't have it.
+local T1, T2, T3, T4, T5, T6 = {1, 25}, {1, 75}, {55, 150}, {130, 225}, {205, 300}, {330, 425}
+local FISHING = {
+	[1426] = T1, [1411] = T1, [1429] = T1, [1412] = T1, [1438] = T1, [1420] = T1,
+	[2521] = T1, -- Zephras Isle
+	[1439] = T2, [1432] = T2, [1421] = T2, [1413] = T2, [1436] = T2,
+	[1457] = T2, [1455] = T2, [1454] = T2, [1453] = T2, [1456] = T2, [1458] = T2, -- the capitals
+	[1440] = T3, [1431] = T3, [1424] = T3, [1433] = T3, [1442] = T3, [1437] = T3,
+	[1416] = T4, [1417] = T4, [1443] = T4, [1445] = T4, [1434] = T4, [1435] = T4, [1441] = T4,
+	[2548] = T4, -- Riverglades
+	[1447] = T5, [1448] = T5, [1444] = T5, [1425] = T5, [1450] = T5, [1446] = T5, [1449] = T5,
+	[1422] = T5,
+	[1428] = T6, [1430] = T6, [1423] = T6, [1451] = T6, [1452] = T6,
+}
+
+-- Subzones with a range of their own: uiMapID -> {{areaID (AreaTable), range}, ...}.
+local FISHING_AREAS = {
+	[1434] = {{297, T5}}, -- Jaguero Isle
+	[1447] = {{1227, T6}, {1222, T6}, {3140, T6}}, -- Bay of Storms, Hetaera's Clutch, Scalebeard's Cave
+	[1444] = {{1112, T6}}, -- Jademir Lake
+}
+
+local bar, text, areasText
 local elapsed, lastKey = 0, nil
 
 -- The game's range when it has one, else the table's.
@@ -87,8 +116,109 @@ local function Levels(mapID)
 	end
 end
 
--- The zone under the cursor when it is a different map (a continent shows its zones),
--- else the map being shown.
+local function Fishing(mapID)
+	return ns.db.zoneFishing and FISHING[mapID] or nil
+end
+
+local function HasInfo(mapID)
+	return Levels(mapID) ~= nil or Fishing(mapID) ~= nil
+end
+
+--[[ The character's Fishing skill ]]--
+
+local FISHING_LINE, FISHING_SPELL = 356, 7620
+local fishingSkill -- nil: not read yet; false: no Fishing; else the skill
+
+local function ReadFishing()
+	if GetProfessions and GetProfessionInfo then
+		local index = select(4, GetProfessions()) -- archaeology is the third, Fishing the fourth
+		if index then
+			local _, _, rank, _, _, _, line = GetProfessionInfo(index)
+			rank = F.ReadableNumber(rank)
+			if line == FISHING_LINE and rank then return rank end
+		end
+	end
+	-- this client's skills window
+	if C_SkillInfo and C_SkillInfo.GetNumSkillLines and C_SkillInfo.GetSkillLineInfo then
+		for index = 1, C_SkillInfo.GetNumSkillLines() do
+			local info = C_SkillInfo.GetSkillLineInfo(index)
+			if info and info.skillID == FISHING_LINE and not info.isHeader then
+				return F.ReadableNumber(info.rank) or 0
+			end
+		end
+	end
+	-- the old skill list, by the name (the skill is named as the spell)
+	if GetNumSkillLines and GetSkillLineInfo then
+		local name = C_Spell.GetSpellName(FISHING_SPELL)
+		for index = 1, name and GetNumSkillLines() or 0 do
+			local skillName, isHeader, _, rank = GetSkillLineInfo(index)
+			if skillName == name and not isHeader then
+				return F.ReadableNumber(rank) or 0
+			end
+		end
+	end
+	return false
+end
+
+local function FishingSkill()
+	if fishingSkill == nil then
+		fishingSkill = ReadFishing()
+	end
+	return fishingSkill or nil
+end
+
+ns:RegisterEvent("SKILL_LINES_CHANGED", function()
+	fishingSkill = nil
+end)
+
+-- "205-300" in the color of what the skill can do there.
+local function FishingRange(range, skill)
+	local low, high = range[1], range[2]
+	local label = ("%d-%d"):format(low, high)
+	local colors = QuestDifficultyColors
+	if not (skill and colors) then
+		return F.Theme.Paint("textMuted", label)
+	end
+	local color = skill < low and colors.impossible or skill < high and colors.difficult or colors.standard
+	return ("|cff%02x%02x%02x%s|r"):format(color.r * 255, color.g * 255, color.b * 255, label)
+end
+
+-- The second line: the subzones by range ("Bay of Storms, Hetaera's Clutch 330-425").
+local areaNames = {} -- areaID -> the game's name, or false
+local function AreaName(areaID)
+	local name = areaNames[areaID]
+	if name == nil then
+		name = C_Map.GetAreaInfo and F.ReadableText(C_Map.GetAreaInfo(areaID)) or false
+		areaNames[areaID] = name
+	end
+	return name or nil
+end
+
+local function AreasLine(mapID, skill)
+	local areas = FISHING_AREAS[mapID]
+	if not areas then return end
+	local parts, names, current = {}, {}, nil
+	local function Flush()
+		if current and #names > 0 then
+			parts[#parts + 1] = F.Theme.Paint("textMuted", table.concat(names, ", ")) .. " " .. FishingRange(current, skill)
+		end
+		wipe(names)
+	end
+	for _, area in ipairs(areas) do
+		if area[2] ~= current then
+			Flush()
+			current = area[2]
+		end
+		names[#names + 1] = AreaName(area[1])
+	end
+	Flush()
+	return #parts > 0 and table.concat(parts, "   ") or nil
+end
+
+--[[ The line ]]--
+
+-- The zone under the cursor when it is a different map (a continent shows its zones, a zone
+-- its city), else the map being shown.
 -- The last answer, kept while the cursor stays on the same spot of the same map.
 local lastMap, lastX, lastY, lastID, lastName
 
@@ -105,7 +235,7 @@ local function Target()
 	lastID, lastName = mapID, ns.MapName(mapID)
 	if x and x >= 0 and x <= 100 and y >= 0 and y <= 100 then
 		local info = C_Map.GetMapInfoAtPosition(mapID, x / 100, y / 100)
-		if info and info.mapID and info.mapID ~= mapID and Levels(info.mapID) then
+		if info and info.mapID and info.mapID ~= mapID and HasInfo(info.mapID) then
 			lastID, lastName = info.mapID, info.name
 		end
 	end
@@ -114,20 +244,36 @@ end
 
 local function Update()
 	local mapID, name = Target()
-	local low, high
+	local low, high, fishing
 	if mapID then
 		low, high = Levels(mapID)
+		fishing = Fishing(mapID)
 	end
-	-- the level shifts the colors, so it is part of the key
-	local key = low and (mapID .. ":" .. UnitLevel("player")) or nil
+	local skill = fishing and FishingSkill()
+	-- the level and the skill shift the colors, so they are part of the key
+	local key = (low or fishing) and (mapID .. ":" .. UnitLevel("player") .. ":" .. tostring(skill)) or nil
 	if key == lastKey then return end
 	lastKey = key
-	if not low then
+	if not key then
 		bar:Hide()
 		return
 	end
-	text:SetText(("%s  %s"):format(name or "", ns.LevelText(low, high)))
-	bar:SetWidth(text:GetStringWidth() + 24)
+	local line = name or ""
+	if low then
+		line = line .. "  " .. ns.LevelText(low, high)
+	end
+	if fishing then
+		line = line .. "  " .. F.Theme.Paint("textMuted", L.ZONE_FISHING) .. " " .. FishingRange(fishing, skill)
+	end
+	text:SetText(line)
+	local areas = fishing and AreasLine(mapID, skill)
+	areasText:SetText(areas or "")
+	areasText:SetShown(areas ~= nil)
+	local width = text:GetStringWidth()
+	if areas then
+		width = math.max(width, areasText:GetStringWidth())
+	end
+	bar:SetSize(width + 24, areas and 34 or 20)
 	bar:Show()
 end
 
@@ -154,7 +300,10 @@ local function Create()
 	bar.fuiFill:SetVertexColor(T.RGBA("window", 0.85))
 	bar.fuiRim:SetVertexColor(T.RGBA("rimSoft"))
 	text = T.Text(bar, "SmallText", "OVERLAY")
-	text:SetPoint("CENTER")
+	text:SetPoint("TOP", 0, -T.space.xs)
+	areasText = T.Text(bar, "SmallText", "OVERLAY")
+	areasText:SetPoint("TOP", text, "BOTTOM", 0, -2)
+	areasText:Hide()
 	bar:Hide()
 end
 
@@ -172,6 +321,7 @@ function ZoneLevels:Refresh()
 	if self.holder then
 		self.holder:SetShown(ns.db.zoneLevels)
 		lastKey = false -- (not nil: a zone without levels has the key nil and must hide the bar)
+		lastMap = nil -- (the cursor's zone depends on what the line shows)
 	end
 end
 

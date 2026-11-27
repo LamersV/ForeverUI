@@ -114,6 +114,7 @@ T.sound = {
 	open = SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN or 839,
 	close = SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_CLOSE or 840,
 	tab = SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB or 841,
+	notice = SOUNDKIT and SOUNDKIT.MAP_PING or 3175, -- a discreet cue (into a quest's area: Map/QuestAreas.lua)
 }
 
 T.media = F.media .. "Theme\\Media\\"

@@ -78,6 +78,7 @@ São objetos de fonte próprios, feitos com a fonte do jogo no idioma do cliente
 - `checkOn` / `checkOff`: caixas e opções.
 - `tab`: abas e navegação.
 - `open` / `close`: janelas e diálogos.
+- `notice`: um aviso discreto (entrar na área de uma missão, `Map/QuestAreas.lua`).
 
 ## Arte (`Theme/Media`, gerada por `python tools/make_ui_media.py Theme/Media`)
 

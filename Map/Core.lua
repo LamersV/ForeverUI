@@ -65,8 +65,10 @@ ns.defaults = {
 	npcNames = {}, -- npcID -> "name\ntitle" in the game's language, asked from the server (Services.lua)
 	rareSeen = {}, -- npcID -> sighting (Rares.lua), shared by the account's characters
 	pinScale = 1,
+	pinAlpha = 1, -- opacity of the world map's pins
 	coordsMap = true, -- the player's and the cursor's at the bottom of the world map (this client shows none)
 	zoneLevels = true, -- level range of the zone under the cursor on the world map
+	zoneFishing = true, -- and its Fishing skill (ZoneLevels.lua)
 	coordsMinimap = false, -- the game writes them under the minimap
 	fade = true, -- world map fades while moving
 	fadeAlpha = 0.5,
@@ -86,11 +88,15 @@ ns.defaults = {
 	dungeonTrash = {}, -- dungeon key -> enemies a run with every boss down killed (DungeonRun.lua)
 	mapButtons = true, -- zoom in, zoom out and center buttons
 	mapFollow = true, -- zoomed in, the view follows the character
+	mapOpenZoom = true, -- opened on the map you are in: at the zoom it was closed at there, around you
+	mapLastZoom = 1, -- ...that zoom (OwnMap.lua)
 	mapResize = true, -- grip in the window's bottom right corner
 	mapExtraW = 0, -- what the grip added to the game's width (the height follows: the map keeps its shape)
 	ownMap = true, -- our own map drawn over the game's (OwnMap.lua)
 	questAreas = true, -- areas of the quests in progress on our own map and minimap (QuestAreas.lua)
 	questAreaAlpha = 0.45, -- strength of their fill
+	questAreaInside = true, -- the area you stand in drawn stronger (QuestAreas.lua)
+	questAreaInsideSound = false, -- ...and a sound on the way in
 	ownMapButton = true, -- its on/off button by the zoom buttons
 	mapFilterButton = true, -- the button with the menu of what the map shows (MapFilter.lua)
 	markersShown = true, -- markers of your own (Markers.lua)
@@ -100,6 +106,7 @@ ns.defaults = {
 	miniSquare = true,
 	miniScale = 1,
 	miniPinScale = 0.8, -- the pins on the minimap, apart from the world map's (pinScale)
+	miniPinAlpha = 1, -- ...and their opacity
 	miniClutter = false, -- tracking, calendar, clock and addon menu only with the mouse over
 	miniButtons = true, -- addon buttons in a drawer
 	miniWheel = true, -- mouse wheel zoom (zoom buttons hidden)
@@ -499,6 +506,8 @@ ns:RegisterCommand("map", function(msg)
 		ns.MapZoom:DumpButtons()
 	elseif cmd == "masmorra" or cmd == "dungeon" then
 		ns.DungeonTracker:Show()
+	elseif cmd == "raio" or cmd == "radius" then
+		ns.Minimap.ReportRadius()
 	elseif cmd == "areas" then
 		ns.QuestAreas:Report(rest)
 	elseif cmd == "pinos" or cmd == "pins" then

@@ -7,7 +7,10 @@
 
 	Providers add entries for the shown map:
 	  provider:IsEnabled()
-	  provider:Collect(mapID, mapInfo, add)   add(entry)
+	  provider:Collect(mapID, mapInfo, add, [context])   add(entry); context.neighbor: a zone beside
+	                                          yours, for the minimap's places near the border
+	                                          (Minimap/Pins.lua): leave out what is one place only
+	                                          (the corpse) or reads the game's quest data
 	  provider:Tooltip(pin, entries)          entries of this pin (a cluster has several)
 	  provider:OnClick(pin, button, entry)    optional; return true when handled
 	  provider:IsTracked(entry, [context])    optional; true: selected like the waypoint (context: a
@@ -21,7 +24,9 @@
 	  [wmap, wx, wy] waypoint target (defaults to the shown map and x, y).
 
 	Work happens only while the map is open: a refresh when the map changes,
-	a layout (positions, clusters) when it is zoomed or resized.
+	a layout (positions, clusters) when it is zoomed or resized. On our own map only the
+	places in view (and half a view around) get a pin, placed again as the view moves out of
+	that part (Pins:SetView, Pins:Pan): zoomed in on a continent most places are out of view.
 
 	The pins sit on the game's map canvas, or on our own map's (OwnMap.lua) while it is on.
 --]]
@@ -191,7 +196,6 @@ local function CreatePin()
 	pin:SetScript("OnEnter", OnEnter)
 	pin:SetScript("OnLeave", OnLeave)
 	pin:SetScript("OnClick", OnClick)
-	pin.single = {}
 	return pin
 end
 
@@ -399,18 +403,32 @@ local function GetPin(index)
 	return pin
 end
 
-local function ShowPin(index, list, x, y, count, width, height, scale)
+-- A pin shows a place (its entries, where they go): its look only when it shows other entries than
+-- before (the art, the gray, the count, the level, the opacity), its size and place each time.
+-- True when it now shows another entry (its selection is looked at again then).
+local function ShowPin(index, list, x, y, count, width, height, scale, alpha)
 	local pin = GetPin(index)
 	local entry = list[1]
 	pin.list = list
-	ns.PinArt(pin, entry)
-	pin.Icon:SetDesaturated(entry.desaturate and true or false)
-	pin.Icon:SetVertexColor(1, 1, 1, entry.desaturate and 0.75 or 1)
-	pin.Count:SetText(count > 1 and count or "")
-	pin:SetFrameLevel(baseLevel + (entry.level or 0))
-	pin.mapX, pin.mapY, pin.entryScale = x, y, entry.scale or 1 -- (for Pins:Rescale)
-	scale = scale * pin.entryScale
-	pin:SetScale(scale)
+	local changed = pin.shownEntry ~= entry or pin.shownCount ~= count
+	if changed then
+		pin.shownEntry, pin.shownCount = entry, count
+		pin.tracked = nil -- (another entry: Pins:UpdateWaypoint tells)
+		ns.PinArt(pin, entry)
+		pin.Icon:SetDesaturated(entry.desaturate and true or false)
+		pin.Icon:SetVertexColor(1, 1, 1, entry.desaturate and 0.75 or 1)
+		pin.Count:SetText(count > 1 and count or "")
+		pin:SetFrameLevel(baseLevel + (entry.level or 0))
+	end
+	if pin.shownAlpha ~= alpha then
+		pin.shownAlpha = alpha
+		pin:SetAlpha(alpha)
+	end
+	scale = scale * (entry.scale or 1)
+	if pin.shownScale ~= scale then
+		pin.shownScale = scale
+		pin:SetScale(scale)
+	end
 	pin:ClearAllPoints()
 	pin:SetPoint("CENTER", canvas, "TOPLEFT", x * width / scale, -y * height / scale)
 	pin:Show()
@@ -418,6 +436,77 @@ local function ShowPin(index, list, x, y, count, width, height, scale)
 	if GameTooltip:IsOwned(pin) and (pin.tipEntry ~= entry or pin.tipCount ~= #list) then
 		OnEnter(pin)
 	end
+	return changed
+end
+
+-- The places laid out (Pins:Layout): an entry alone or a cluster, where its pin goes (0-1 on the
+-- canvas). Only those in view get a pin (Place): zoomed in on a continent, most of them are out of
+-- it, and each pin shown is placed again at every frame of a gliding zoom. Reused between layouts.
+local slots, slotCount = {}, 0
+
+local function AddSlot(list, x, y, n)
+	slotCount = slotCount + 1
+	local slot = slots[slotCount]
+	if not slot then
+		slot = {single = {}}
+		slots[slotCount] = slot
+	end
+	slot.list, slot.x, slot.y, slot.n = list, x, y, n
+	return slot
+end
+
+-- What is in view on the canvas (0-1: left, top, right, bottom), told by our own map (Pins:SetView);
+-- nil: everything (the game's canvas, which pans by itself, without telling).
+local viewRect
+-- The part of the canvas whose pins are shown: the view and half a view around it, so a drag or the
+-- view following you places them again only once it leaves that part (Pins:Pan).
+local covered = {}
+
+function Pins:SetView(rect)
+	viewRect = rect
+	covered.l = nil
+end
+
+local function InView(l, t, r, b)
+	return covered.l and l >= covered.l and t >= covered.t and r <= covered.r and b <= covered.b
+end
+
+-- The pins on the places in view, for the canvas' scale now. Laid out (Layout) or not (a gliding
+-- zoom, a drag: the places stay, only their pins change).
+local function Place()
+	local canvasScale = canvas:GetScale()
+	local width, height = canvas:GetSize()
+	if not canvasScale or canvasScale <= 0 or width <= 0 or height <= 0 then return end
+	local scale = ns.db.pinScale / canvasScale
+	local alpha = ns.db.pinAlpha or 1
+	local l, t, r, b = -math.huge, -math.huge, math.huge, math.huge
+	local vl, vt, vr, vb
+	if viewRect then vl, vt, vr, vb = viewRect() end
+	if vl then
+		-- (half a view more each side, and a pin: one at the edge shows whole)
+		local padX = (vr - vl) / 2 + SIZE * 2 * scale / width
+		local padY = (vb - vt) / 2 + SIZE * 2 * scale / height
+		l, t, r, b = vl - padX, vt - padY, vr + padX, vb + padY
+		covered.l, covered.t, covered.r, covered.b = l, t, r, b
+	else
+		covered.l = nil
+	end
+	local index, changed = 0, false
+	for i = 1, slotCount do
+		local slot = slots[i]
+		local x, y = slot.x, slot.y
+		if x >= l and x <= r and y >= t and y <= b then
+			index = index + 1
+			if ShowPin(index, slot.list, x, y, slot.n, width, height, scale, alpha) then changed = true end
+		end
+	end
+	for i = index + 1, shownCount do
+		local pin = pins[i]
+		pin:Hide()
+		pin.list, pin.shownEntry = nil, nil
+	end
+	shownCount = index
+	return changed
 end
 
 function Pins:Layout()
@@ -425,55 +514,49 @@ function Pins:Layout()
 	local canvasScale = canvas:GetScale()
 	local width, height = canvas:GetSize()
 	if not canvasScale or canvasScale <= 0 or width <= 0 or height <= 0 then return end
-	local scale = ns.db.pinScale / canvasScale
 	-- clusters: entries closer than one pin on screen share a pin
 	local cell = SIZE * ns.db.pinScale / canvasScale
 
 	groupCount = 0
+	slotCount = 0
 	wipe(groupByKey)
-	local index = 0
 	for i = 1, #entries do
 		local entry = entries[i]
 		if entry.cluster then
 			AddGroup((entry.clusterKey or entry.provider.index) * 1e10, entry, cell, width, height)
 		else
-			index = index + 1
-			local single = GetPin(index).single
-			single[1] = entry
-			ShowPin(index, single, entry.x, entry.y, 1, width, height, scale)
+			local slot = AddSlot(nil, entry.x, entry.y, 1)
+			slot.single[1] = entry
+			slot.list = slot.single
 		end
 	end
 	Settle(cell, width, height)
 	for i = 1, groupCount do
 		local group = groups[i]
-		index = index + 1
-		ShowPin(index, group.list, group.px / width, group.py / height, group.n, width, height, scale)
+		AddSlot(group.list, group.px / width, group.py / height, group.n)
 	end
-
-	for i = index + 1, shownCount do
-		pins[i]:Hide()
-		pins[i].list = nil
+	for i = slotCount + 1, #slots do
+		slots[i].list = nil -- (let the old entries go)
 	end
-	shownCount = index
+	Place()
 	self:UpdateWaypoint()
 end
 
--- The pins shown kept at their size on screen for the canvas' new scale, each where it was laid out:
--- what our map does at each frame of a gliding zoom (no clusters made again, no selection looked at:
--- Pins:Layout once the zoom settles).
+-- The pins kept at their size on screen for the canvas' new scale, each place where it was laid
+-- out: what our map does at each frame of a gliding zoom (no clusters made again: Pins:Layout once
+-- the zoom settles). The places coming into view get their pin.
 function Pins:Rescale()
 	if not canvas or not WorldMapFrame:IsShown() then return end
-	local canvasScale = canvas:GetScale()
-	local width, height = canvas:GetSize()
-	if not canvasScale or canvasScale <= 0 or width <= 0 or height <= 0 then return end
-	local base = ns.db.pinScale / canvasScale
-	for i = 1, shownCount do
-		local pin = pins[i]
-		local scale = base * pin.entryScale
-		pin:SetScale(scale)
-		pin:ClearAllPoints()
-		pin:SetPoint("CENTER", canvas, "TOPLEFT", pin.mapX * width / scale, -pin.mapY * height / scale)
-	end
+	if Place() then self:UpdateWaypoint() end
+end
+
+-- Our map moved at the same scale (a drag, the view following you): the pins only when the view
+-- left the part placed last time.
+function Pins:Pan()
+	if not (canvas and viewRect and slotCount > 0 and WorldMapFrame:IsShown()) then return end
+	local l, t, r, b = viewRect()
+	if not l or InView(l, t, r, b) then return end
+	if Place() then self:UpdateWaypoint() end
 end
 
 -- Marks the pin(s) holding the current waypoint: their selected icon, else a ring.
@@ -558,6 +641,7 @@ function Pins:SetHost(frame, level)
 	baseLevel = level or BaseLevel()
 	for _, pin in ipairs(pins) do
 		pin:SetParent(frame)
+		pin.shownEntry, pin.shownScale = nil, nil -- (its level and scale set again on the new canvas)
 	end
 	self:Refresh()
 end

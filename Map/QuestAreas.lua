@@ -10,7 +10,12 @@
 
 	Focus: the selected quest (super-tracked) and the one pointed at in the quest log
 	(QuestLog.lua) are drawn by a second frame over the first, stronger, and with the option
-	off too (as the game's map shows the selected quest's area).
+	off too (as the game's map shows the selected quest's area). So are, by the option
+	"questAreaInside", the quests whose area you stand in (the game tells: IsInsideQuestBlob),
+	with a sound on the way in by "questAreaInsideSound".
+
+	Also read here, as the quests on a map are: the selected quest's next step on a map when its
+	objective is on another one (QuestAreas.WaypointOn: our map's and minimap's pin of the way).
 
 	Only in the game's blue: the frame takes no color, and it draws well only with the
 	game's quest area textures. Tried and dropped: recolored copies of them (TGA or BLP,
@@ -129,14 +134,29 @@ function QuestAreas:Restyle()
 	Redraw()
 end
 
--- The quests in focus: the selected one, the one pointed at in the quest log (reused list).
-local focused = {}
+-- The quests whose area the character stands in (the game tells: C_Minimap.IsInsideQuestBlob and
+-- PLAYER_INSIDE_QUEST_BLOB_STATE_CHANGED), questID -> true. By the option "questAreaInside" they are
+-- in focus too: drawn stronger on the map and the minimap while you are inside.
+local inside = {}
+
+-- The quests in focus: the selected one, the one pointed at in the quest log, the ones you stand
+-- in (reused list, and the same as a set).
+local focused, focusedSet = {}, {}
+local function Focus(questID)
+	if questID and not focusedSet[questID] then
+		focusedSet[questID] = true
+		focused[#focused + 1] = questID
+	end
+end
+
 local function FocusQuests()
 	wipe(focused)
-	local selected = ns.SuperTrackedQuest()
-	local pointed = ns.QuestLog and ns.QuestLog:PointedQuest()
-	if selected then focused[1] = selected end
-	if pointed and pointed ~= selected then focused[#focused + 1] = pointed end
+	wipe(focusedSet)
+	Focus(ns.SuperTrackedQuest())
+	Focus(ns.QuestLog and ns.QuestLog:PointedQuest())
+	if ns.db.questAreaInside then
+		for questID in pairs(inside) do Focus(questID) end
+	end
 	return focused
 end
 
@@ -263,6 +283,41 @@ local function SnapshotMaps()
 	return count
 end
 
+-- The next step the game gives for a quest on a map (GetNextWaypointForMap: where to go on that map
+-- for an objective on another one, the way out, a flight master, a boat), or nil.
+local function ReadWaypoint(questID, mapID)
+	if not (questID and C_QuestLog.GetNextWaypointForMap) then return end
+	local ok, x, y = pcall(C_QuestLog.GetNextWaypointForMap, questID, mapID)
+	if ok and type(x) == "number" and type(y) == "number" and not issecret(x) and not issecret(y) then
+		return x, y
+	end
+end
+
+local function FreshSnapshots()
+	if snapshotStamp ~= stamp then
+		wipe(snapshots)
+		snapshotStamp = stamp
+	end
+end
+
+-- The data pointed at mapID, read (its quests, and the selected quest's next step there, which the
+-- game may work out from the same data), pointed back: one call, nothing drawn in between.
+local function TakeSnapshot(mapID, held, entry, now)
+	local selected = ns.SuperTrackedQuest()
+	pointedAt = now
+	C_QuestLog.SetMapForQuestPOIs(mapID)
+	Rebuild()
+	local ok, found = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+	local wx, wy = ReadWaypoint(selected, mapID)
+	C_QuestLog.SetMapForQuestPOIs(held)
+	Rebuild()
+	snapshotCount = snapshotCount + 1
+	entry = {ok and type(found) == "table" and found or {}, now, (entry and entry[3] or 0) + 1,
+		quest = selected or false, wx = wx, wy = wy}
+	snapshots[mapID] = entry
+	return entry
+end
+
 function QuestAreas.QuestsOn(mapID)
 	if type(mapID) ~= "number" then return end
 	local held = HeldMap()
@@ -271,25 +326,31 @@ function QuestAreas.QuestsOn(mapID)
 		if ok and type(list) == "table" then return list end
 		return
 	end
-	if snapshotStamp ~= stamp then
-		wipe(snapshots)
-		snapshotStamp = stamp
-	end
+	FreshSnapshots()
 	local now = GetTime()
 	local entry = snapshots[mapID]
 	if entry and (#entry[1] > 0 or entry[3] >= SNAPSHOT_TRIES or now - entry[2] < LATE) then
 		return entry[1]
 	end
-	pointedAt = now
-	C_QuestLog.SetMapForQuestPOIs(mapID)
-	Rebuild()
-	local ok, found = pcall(C_QuestLog.GetQuestsOnMap, mapID)
-	C_QuestLog.SetMapForQuestPOIs(held)
-	Rebuild()
-	snapshotCount = snapshotCount + 1
-	local list = ok and type(found) == "table" and found or {}
-	snapshots[mapID] = {list, now, (entry and entry[3] or 0) + 1}
-	return list
+	return TakeSnapshot(mapID, held, entry, now)[1]
+end
+
+-- The selected quest's next step on mapID (x, y on that map), or nil: what the game's map shows as
+-- a pin when the quest's objective is on another map (QuestDataProviderMixin:RefreshAllData). Read
+-- as QuestsOn reads (a snapshot for a map the data is not held for, taken again for another quest).
+function QuestAreas.WaypointOn(questID, mapID)
+	if type(questID) ~= "number" or type(mapID) ~= "number" or not C_QuestLog.GetNextWaypointForMap then return end
+	local held = HeldMap()
+	if held == nil or held == mapID or not C_QuestLog.SetMapForQuestPOIs then
+		return ReadWaypoint(questID, mapID)
+	end
+	FreshSnapshots()
+	local entry = snapshots[mapID]
+	if not entry or entry.quest ~= questID then
+		if questID ~= ns.SuperTrackedQuest() then return ReadWaypoint(questID, mapID) end
+		entry = TakeSnapshot(mapID, held, entry, GetTime())
+	end
+	if entry.wx then return entry.wx, entry.wy end
 end
 
 
@@ -348,7 +409,7 @@ end
 local function DrawQuests(target, mapID, quests, skip, stats)
 	target:SetMapID(mapID)
 	for _, questID in ipairs(quests) do
-		if questID ~= skip[1] and questID ~= skip[2] then
+		if not skip[questID] then
 			local ok, err = pcall(target.DrawBlob, target, questID, true)
 			if ok then
 				stats.drawn = stats.drawn + 1
@@ -432,7 +493,7 @@ function QuestAreas:Draw(frame, mapID)
 	holds[frame] = 0
 	Clear(frame, mapID)
 	-- (the ones in focus only on the focus frame: drawn twice, they would darken twice)
-	DrawQuests(frame, mapID, quests, inFocus, stats)
+	DrawQuests(frame, mapID, quests, inFocus == EMPTY and EMPTY or focusedSet, stats)
 	if inFocus[1] then
 		-- (at its parent's level: a child draws over its parent anyway, and one more would put it at
 		-- the minimap rim's level, over its inner edge)
@@ -571,6 +632,56 @@ local function FocusChanged()
 end
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", FocusChanged)
 ns:On("QuestPointedChanged", FocusChanged)
+
+-- Into or out of a quest's area: in focus while inside (by option), a sound on the way in (by
+-- option, at most once every INSIDE_SOUND_EVERY seconds: walking along an edge goes in and out).
+local INSIDE_SOUND_EVERY = 5
+local insideSoundAt = -math.huge
+
+local function SetInside(questID, isInside, quiet)
+	if type(questID) ~= "number" or issecret(questID) or issecret(isInside) then return end
+	isInside = isInside and true or nil
+	if inside[questID] == isInside then return end
+	inside[questID] = isInside
+	if not ns.db.questAreaInside then return end
+	if isInside and not quiet and ns.db.questAreaInsideSound and not C_QuestLog.IsComplete(questID) then
+		local now = GetTime()
+		if now - insideSoundAt >= INSIDE_SOUND_EVERY then
+			insideSoundAt = now
+			F.Theme.Play("notice")
+		end
+	end
+	FocusChanged()
+end
+
+ns:RegisterEvent("PLAYER_INSIDE_QUEST_BLOB_STATE_CHANGED", function(_, questID, isInside)
+	SetInside(questID, isInside)
+end)
+
+-- What the game says now, for the log's quests (after a login, a new quest): the event only tells
+-- the changes.
+local function ReadInside()
+	if not (C_Minimap and C_Minimap.IsInsideQuestBlob) then return end
+	local seen = {}
+	for _, questID in ipairs(QuestsToDraw()) do
+		seen[questID] = true
+		local ok, isInside = pcall(C_Minimap.IsInsideQuestBlob, questID)
+		if ok then SetInside(questID, isInside, true) end -- (no sound: you did not just walk in)
+	end
+	for questID in pairs(inside) do
+		if not seen[questID] then inside[questID] = nil end -- (turned in, complete, abandoned)
+	end
+end
+
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_REMOVED"}) do
+	ns:RegisterEvent(event, function() ns:Defer("questAreasInside", ReadInside, 1) end)
+end
+
+-- The option switched: the areas in focus again.
+function QuestAreas:ApplyInside()
+	ReadInside()
+	FocusChanged()
+end
 
 -- The game pointing its data at its own map (QuestLogMixin:SyncQuestSystemWithCurrentMap, on its
 -- quest events and when its map opens or closes). Right after it (a post-hook: the game's call is

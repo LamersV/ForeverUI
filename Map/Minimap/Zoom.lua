@@ -10,7 +10,6 @@ local S = ns.MinimapState
 
 local min, max = math.min, math.max
 local issecret = ns.issecret
-local OUTDOOR = MiniMap.OUTDOOR -- (Pins.lua)
 
 
 --[[ Zoom ]]--
@@ -55,7 +54,7 @@ local function PingScaled()
 	local scale = Minimap:GetEffectiveScale()
 	local cx, cy = Minimap:GetCenter()
 	if not (cx and scale and scale > 0) then return end
-	local k = MiniMap.Diameter(0, false) / MiniMap.OUTDOOR[1]
+	local k = MiniMap.Diameter(0, false) / MiniMap.GameDiameter(0, false)
 	Minimap:PingLocation((x / scale - cx) * k, (y / scale - cy) * k)
 end
 
@@ -515,7 +514,7 @@ local function ShowPing(unit, x, y)
 	-- the game gives the spot on its own zoom; ours may be wider (past its widest zoom)
 	local zoom = Minimap:GetZoom()
 	local indoor = MiniMap:IsIndoorView() and true or false
-	local k = (indoor and 1) or (OUTDOOR[zoom + 1] or OUTDOOR[1]) / MiniMap.Diameter(zoom, false)
+	local k = (indoor and 1) or MiniMap.GameDiameter(zoom, false) / MiniMap.Diameter(zoom, false)
 	x, y = (x or 0) * k, (y or 0) * k
 	local limitX = width / 2 - ping.Text:GetStringWidth() / 2 - 2
 	local px = max(-limitX, min(limitX, x * width))

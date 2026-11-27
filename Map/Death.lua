@@ -186,7 +186,9 @@ local function Continent(mapID)
 	return info and info.mapID ~= mapID and info.mapID or nil
 end
 
-function MiniCorpse:Collect(mapID, info, add)
+-- (not for a zone beside yours, Minimap/Pins.lua: the corpse is one place, already in from yours)
+function MiniCorpse:Collect(mapID, info, add, context)
+	if context and context.neighbor then return end
 	local x, y, wmap, wx, wy = CorpseSpot(mapID, info.mapType)
 	if not x then
 		local continent = Continent(mapID)

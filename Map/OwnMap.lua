@@ -130,6 +130,9 @@ local function Place()
 			ns.Pins:Layout()
 		end
 		OwnMap:UpdateUnits()
+	else
+		-- (moved at the same scale: only the pins of places coming into view, Pins:Pan)
+		ns.Pins:Pan()
 	end
 	-- the areas are drawn for a size on screen (the frame's scale does not scale what it drew):
 	-- again for each new scale, in the same frame (OnUpdate, after this), so they keep with the
@@ -137,6 +140,19 @@ local function Place()
 	if areas and scale ~= areasScale then
 		areasDirty = true
 	end
+end
+
+-- What is in view (0-1 on the map: left, top, right, bottom), for the pins (Pins:SetView: only the
+-- places in view get one).
+local function ViewRect()
+	local fit = Fit()
+	if not fit then return end
+	local scale = fit * zoom
+	local x, y = Clamp(wantX, wantY, scale)
+	local vw, vh = view:GetSize()
+	local w, h = Size()
+	local halfX, halfY = vw / (w * scale) / 2, vh / (h * scale) / 2
+	return x - halfX, y - halfY, x + halfX, y + halfY
 end
 
 -- The view placed again where it is (an option of what it draws changed).
@@ -957,15 +973,36 @@ local function QuestsShown(id)
 	return count
 end
 
+local function QuestEntry(questID, x, y, waypoint)
+	local complete = C_QuestLog.IsComplete(questID)
+	local icon = complete and "quest_poi_complete" or "quest_poi_progress"
+	return {x = x, y = y, questID = questID, complete = complete, waypoint = waypoint, level = 4, cluster = true,
+		icon = ns.PIN_MEDIA .. icon, iconSelected = ns.PIN_MEDIA .. icon .. "_selected"}
+end
+
+-- The selected quest's next step on map id when its objective is on another map (the way out,
+-- the flight master, the boat): x, y, or nil. The game's map shows it as a pin of the quest
+-- (QuestDataProviderMixin:RefreshAllData); ours hides the game's canvas, so it is drawn here.
+-- onMap: the quests on the map at their own spot (none for them).
+local function SelectedStep(id, onMap)
+	local selected = ns.SuperTrackedQuest()
+	if not selected or onMap[selected] then return end
+	local x, y = ns.QuestAreas.WaypointOn(selected, id)
+	if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+		return selected, x, y
+	end
+end
+
+local onMapScratch = {}
 function Quests:Collect(id, _, add)
+	wipe(onMapScratch)
 	for i = 1, QuestsShown(id) do
 		local questID = shownIDs[i]
-		local complete = C_QuestLog.IsComplete(questID)
-		local icon = complete and "quest_poi_complete" or "quest_poi_progress"
-		local iconSelected = complete and "quest_poi_complete_selected" or "quest_poi_progress_selected"
-		add({x = shownX[i], y = shownY[i], questID = questID, complete = complete, level = 4, cluster = true,
-			icon = ns.PIN_MEDIA .. icon, iconSelected = ns.PIN_MEDIA .. iconSelected})
+		onMapScratch[questID] = true
+		add(QuestEntry(questID, shownX[i], shownY[i]))
 	end
+	local questID, x, y = SelectedStep(id, onMapScratch)
+	if questID then add(QuestEntry(questID, x, y, true)) end
 end
 
 -- Selected, or pointed at in the quest log (under the mouse there, or its details open).
@@ -1000,6 +1037,13 @@ function Quests:Tooltip(_, list)
 		if entry.complete then
 			GameTooltip:AddLine(L.QUEST_READY, 0.2, 1, 0.2)
 		end
+		-- the next step (a pin of the way to another map), as the game's quest pin says it
+		local step = entry.waypoint and C_QuestLog.GetNextWaypointText and C_QuestLog.GetNextWaypointText(entry.questID)
+		if type(step) == "string" and step ~= "" and not issecret(step) then
+			GameTooltip:AddLine("- " .. step, 1, 1, 1, true)
+		elseif entry.waypoint then
+			GameTooltip:AddLine(L.QUEST_STEP, 1, 1, 1, true)
+		end
 		local objectives = C_QuestLog.GetQuestObjectives(entry.questID)
 		for _, objective in ipairs(objectives or {}) do
 			local text = objective.text
@@ -1009,6 +1053,14 @@ function Quests:Tooltip(_, list)
 				else
 					GameTooltip:AddLine("- " .. text, 1, 1, 1)
 				end
+			end
+		end
+		-- items that drop for it, still to get (GetQuestLogItemDrop: the game's quest pin lists them too)
+		local index = not entry.complete and GetNumQuestItemDrops and C_QuestLog.GetLogIndexForQuestID(entry.questID)
+		for drop = 1, index and GetNumQuestItemDrops(index) or 0 do
+			local text, _, finished = GetQuestLogItemDrop(drop, index)
+			if type(text) == "string" and text ~= "" and not issecret(text) and not finished then
+				GameTooltip:AddLine("- " .. text, 1, 1, 1, true)
 			end
 		end
 	end
@@ -1075,24 +1127,36 @@ function MiniQuests:IsEnabled()
 	return true
 end
 
-function MiniQuests:Collect(id, _, add)
+-- (context.neighbor: a zone beside yours, for the pins near its border. The game's data is held for
+-- your zone: reading a neighbor's quests would point it there and back for each. Its quests are
+-- left out; the selected quest's way there is the step on your zone.)
+local miniOnMap = {}
+function MiniQuests:Collect(id, _, add, context)
+	if context and context.neighbor then return end
 	local list = ns.QuestAreas.QuestsOn(id)
 	if not list then return end
 	local covering = ns.OwnMinimap and ns.OwnMinimap:IsCovering()
 	local selected = ns.SuperTrackedQuest()
+	wipe(miniOnMap)
 	for _, quest in ipairs(list) do
 		local questID, x, y = quest.questID, quest.x, quest.y
 		if type(questID) == "number" and type(x) == "number" and type(y) == "number"
 			and not issecret(questID) and not issecret(x) and not issecret(y) then
+			miniOnMap[questID] = true
 			local complete = C_QuestLog.IsComplete(questID)
 			if (covering and complete) or questID == selected then
-				local icon = complete and "quest_poi_complete" or "quest_poi_progress"
+				local entry = QuestEntry(questID, x, y)
 				-- (the selected one a little larger: it covers the game's mark, ~19 px)
-				add({x = x, y = y, questID = questID, complete = complete, level = 4,
-					miniScale = questID == selected and 1 or 0.9,
-					icon = ns.PIN_MEDIA .. icon, iconSelected = ns.PIN_MEDIA .. icon .. "_selected"})
+				entry.miniScale, entry.cluster = questID == selected and 1 or 0.9, nil
+				add(entry)
 			end
 		end
+	end
+	local questID, x, y = SelectedStep(id, miniOnMap)
+	if questID then
+		local entry = QuestEntry(questID, x, y, true)
+		entry.miniScale, entry.cluster = 1, nil
+		add(entry)
 	end
 end
 
@@ -1113,7 +1177,9 @@ local function SelectedSpot()
 			end
 		end
 	end
-	return tostring(questID)
+	-- (not on your zone: its next step there, which moves as the quest goes on)
+	local x, y = ns.QuestAreas.WaypointOn(questID, zone.mapID)
+	return questID .. (x and (":w" .. x .. ":" .. y) or "")
 end
 
 local function SelectedMoved()
@@ -1327,6 +1393,7 @@ end
 -- game's (faded, its clicks caught by ours): the shown map and the maps above it, each a theme
 -- button that opens it on our map; the shown one disabled, as the game's last crumb.
 local COSMIC = Enum.UIMapType and Enum.UIMapType.Cosmic or 0
+local ZONE_TYPE = Enum.UIMapType and Enum.UIMapType.Zone or 3
 local CRUMB_H, CRUMB_GAP, CRUMB_MAX = 22, 16, 6
 local crumbBar
 local crumbs, chevrons = {}, {}
@@ -1423,6 +1490,7 @@ local function Switch(on)
 		mapID = nil
 		gameCanvas:Hide()
 		view:Show()
+		ns.Pins:SetView(ViewRect)
 		ns.Pins:SetHost(canvas, canvas:GetFrameLevel() + 5)
 		LoadMap(true)
 	else
@@ -1431,6 +1499,7 @@ local function Switch(on)
 		ns.MapDetail:Clear()
 		F.Call(ReleaseForeign)
 		gameCanvas:Show()
+		ns.Pins:SetView(nil)
 		ns.Pins:SetHost(gameCanvas)
 		ns.GamePins:Apply() -- the game's pins in our look again (left alone while ours was on)
 		ns:Fire("ShownMapChanged", map:GetMapID())
@@ -1473,6 +1542,20 @@ local function Setup()
 	map:HookScript("OnShow", function()
 		if not active then return end
 		follow.paused = false
+		-- opened on a map shown whole (the game opens it on the map you are in, a new one starts
+		-- whole: LoadMap): back at the zoom it was closed at on the map you were in, around you
+		-- (the option "mapOpenZoom"; the zoom kept by OnHide below)
+		local saved = ns.db.mapLastZoom
+		if ns.db.mapOpenZoom and target < 1.01 and type(saved) == "number" and saved > 1.01 then
+			local x, y = ns.PlayerPosition(mapID)
+			if x then
+				target = min(MaxZoom(), saved)
+				zoom = target
+				anchor = nil
+				wantX, wantY = x, y
+				Place()
+			end
+		end
 		if exploredDirty then -- explored while the map was closed
 			exploredDirty = false
 			LoadExplored()
@@ -1482,6 +1565,12 @@ local function Setup()
 	-- closed: a switch asked for with the map open now (see Switch); the game's canvas kept
 	-- hidden under ours (only now: no script runs on a closed map)
 	map:HookScript("OnHide", function()
+		-- the zoom of the map you are in, for the next opening (shown whole: whole next time too);
+		-- a zone's or a town's, not a continent's (the map opens on yours)
+		local info = active and mapID and C_Map.GetMapInfo(mapID)
+		if info and info.mapType and info.mapType >= ZONE_TYPE and ns.PlayerPosition(mapID) then
+			ns.db.mapLastZoom = target
+		end
 		if pending ~= nil then
 			Switch(pending)
 		elseif active and gameCanvas:IsShown() then
@@ -1512,10 +1601,15 @@ local function QuestLogSettled()
 	end
 	-- (the quests our badges show, read as Quests:Collect reads them)
 	local parts = {}
+	wipe(onMapScratch)
 	for i = 1, QuestsShown(mapID) do
 		local questID = shownIDs[i]
+		onMapScratch[questID] = true
 		parts[i] = questID .. (C_QuestLog.IsComplete(questID) and "c" or "")
 	end
+	-- (and the selected quest's step to another map, which moves as the quest goes on)
+	local stepQuest, stepX, stepY = SelectedStep(mapID, onMapScratch)
+	if stepQuest then parts[#parts + 1] = ("w%d:%.4f:%.4f"):format(stepQuest, stepX, stepY) end
 	local key = table.concat(parts, ",")
 	if key ~= questKey then
 		questKey = key
@@ -1531,6 +1625,11 @@ end)
 ns:RegisterEvent("AREA_POIS_UPDATED", Refresh)
 ns:RegisterEvent("SUPER_TRACKING_CHANGED", function()
 	if active and map:IsShown() then ns.Pins:UpdateWaypoint() end
+	-- (another quest selected: its step to another map, when it has one, comes or goes)
+	if not questsQueued then
+		questsQueued = true
+		ns:Defer("ownMapQuests", QuestLogSettled, QUESTS_SETTLE)
+	end
 end)
 ns:RegisterEvent("MAP_EXPLORATION_UPDATED", function()
 	if not active then return end

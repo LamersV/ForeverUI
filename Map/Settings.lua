@@ -45,7 +45,10 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	P:Check{"gamePins", L.OPT_GAME_PINS, tip = L.OPT_GAME_PINS_DESC, apply = function() ns.GamePins:Apply() end}
 	P:Check{"questLog", L.OPT_QUEST_LOG, tip = L.OPT_QUEST_LOG_DESC, apply = function() ns.QuestLog:Apply() end}
 	P:Check{"mapFilterButton", L.OPT_MAP_FILTER_BUTTON, tip = L.FILTER_TIP, apply = function() ns.MapZoom:RefreshButtons() end}
-	P:Slider{"pinScale", L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, percent = true, live = true, apply = function() ns.Pins:Layout() end}
+	P:Slider{"pinScale", L.OPT_PIN_SCALE, 0.6, 1.6, 0.1, percent = true, live = true, half = true,
+		apply = function() ns.Pins:Layout() end}
+	P:Slider{"pinAlpha", L.OPT_PIN_ALPHA, 0.3, 1, 0.05, percent = true, live = true, half = true,
+		apply = function() ns.Pins:Layout() end}
 
 	P:Section(L.SEC_SERVICES, {note = L.SERVICES_DESC})
 	local services = P:Check{"mapServices", L.OPT_MAP_SERVICES, apply = Pins}
@@ -90,7 +93,9 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 
 	P:Section(L.SEC_INFO)
 	P:Check{"coordsMap", L.OPT_COORDS_MAP, apply = function() ns.Coords:Refresh() end}
-	P:Check{"zoneLevels", L.OPT_ZONE_LEVELS, apply = function() ns.ZoneLevels:Refresh() end}
+	local levels = P:Check{"zoneLevels", L.OPT_ZONE_LEVELS, apply = function() ns.ZoneLevels:Refresh() end}
+	P:Check{"zoneFishing", L.OPT_ZONE_FISHING, tip = L.OPT_ZONE_FISHING_TIP, parent = levels,
+		apply = function() ns.ZoneLevels:Refresh() end}
 	local flight = P:Check{"flightTimer", F.L.OPT_FLIGHT_TIMER, tip = F.L.OPT_FLIGHT_TIMER_TIP,
 		apply = function() ns.FlightTimer:Apply() end}
 	P:Button{F.L.FLIGHT_FORGET, parent = flight, onClick = function() ns.FlightTimer:Forget() end}
@@ -115,6 +120,9 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 		apply = function() ns:Fire("QuestAreasChanged") end}
 	P:Slider{"questAreaAlpha", L.OPT_QUEST_AREA_ALPHA, 0.15, 0.9, 0.05, percent = true, live = true, parent = areas,
 		apply = function() ns.QuestAreas:Restyle() end}
+	local inside = P:Check{"questAreaInside", L.OPT_QUEST_AREA_INSIDE, tip = L.OPT_QUEST_AREA_INSIDE_TIP,
+		apply = function() ns.QuestAreas:ApplyInside() end}
+	P:Check{"questAreaInsideSound", L.OPT_QUEST_AREA_INSIDE_SOUND, parent = inside}
 
 	-- (the zoom is our own map's: the game's map is not zoomed from our code, MapZoom.lua)
 	P:Section(L.SEC_MAP_ZOOM)
@@ -135,6 +143,7 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 		hidden = Blocked, apply = function() ns.OwnMap:RefreshExplored() end}
 	P:Check{"mapButtons", L.OPT_MAP_BUTTONS, hidden = Blocked, apply = function() ns.MapZoom:RefreshButtons() end}
 	P:Check{"mapFollow", L.OPT_MAP_FOLLOW, tip = L.OPT_MAP_FOLLOW_TIP, hidden = Blocked}
+	P:Check{"mapOpenZoom", L.OPT_MAP_OPEN_ZOOM, tip = L.OPT_MAP_OPEN_ZOOM_TIP, hidden = Blocked}
 	local resize = P:Check{"mapResize", L.OPT_MAP_RESIZE, tip = L.OPT_MAP_RESIZE_TIP, hidden = Blocked,
 		apply = function() ns.MapZoom:Apply() end}
 	P:Button{L.RESET_MAP_SIZE, parent = resize, hidden = Blocked, onClick = function() ns.MapZoom:ResetSize() end}
@@ -155,6 +164,8 @@ S:AddPage(Page("minimap", L.SECTION_MINIMAP, "Ability_Hunter_Pathfinding", 20), 
 	P:Slider{"miniScale", L.OPT_MINI_SCALE, 0.7, 1.6, 0.05, percent = true, live = true, half = true,
 		apply = function() Mini:ApplyScale() end}
 	P:Slider{"miniPinScale", L.OPT_MINI_PIN_SCALE, 0.5, 1.5, 0.05, percent = true, live = true, half = true,
+		apply = function() Mini:UpdatePins(true) end}
+	P:Slider{"miniPinAlpha", L.OPT_MINI_PIN_ALPHA, 0.3, 1, 0.05, percent = true, live = true, half = true,
 		apply = function() Mini:UpdatePins(true) end}
 	P:Check{"miniClutter", L.OPT_MINI_CLUTTER, reload = true, tip = L.OPT_MINI_CLUTTER_TIP}
 	P:Check{"miniButtons", L.OPT_MINI_BUTTONS, reload = true, tip = L.OPT_MINI_BUTTONS_TIP}

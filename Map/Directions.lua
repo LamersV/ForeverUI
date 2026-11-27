@@ -73,7 +73,9 @@ function MiniDirections:IsEnabled()
 	return ns.OwnMinimap and ns.OwnMinimap:IsCovering()
 end
 
-function MiniDirections:Collect(mapID, info, add)
+-- (not for a zone beside yours, Minimap/Pins.lua: one place, already in from yours)
+function MiniDirections:Collect(mapID, info, add, context)
+	if context and context.neighbor then return end
 	local guard = 0
 	while mapID and guard < 6 do
 		local x, y, name = PointOn(mapID)

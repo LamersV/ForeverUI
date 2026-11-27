@@ -1,8 +1,10 @@
 --[[
 	ForeverMap: the minimap's zoom range and pins (see Core.lua).
 
-	The minimap's width in yards at each zoom (also past the game's widest, with our own
-	minimap), and the world map's pins nearby drawn on it.
+	The minimap's width in yards at each zoom (the game's own answer when it gives one; also past
+	its widest, with our own minimap), and the world map's pins nearby drawn on it: those of your
+	zone and of the zones beside it (a place just over the border shows before you cross), the
+	places of one kind close together sharing a pin with how many they are.
 --]]
 
 local _, F = ...
@@ -63,14 +65,50 @@ for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_I
 	ns:RegisterEvent(event, function() MiniMap:CheckUnderground() end)
 end
 
-function MiniMap.Diameter(zoom, indoor)
+-- The game's own minimap width in yards: what it says it shows now (C_Minimap.GetViewRadius, for
+-- the zoom it is at: under the ground and in any place it draws at its indoor scale too), else the
+-- table above. Its answer is taken only near the table's (within a fifth): a value of another
+-- meaning, or the outdoor scale under the ground where the game draws the indoor one, would put
+-- every pin out of place. (/foui map raio compares them.)
+local function LiveDiameter(zoom, indoor)
+	if not (C_Minimap and C_Minimap.GetViewRadius) or Minimap:GetZoom() ~= zoom then return end
+	local ok, radius = pcall(C_Minimap.GetViewRadius)
+	if not ok or type(radius) ~= "number" or issecret(radius) then return end
+	local listed = (indoor and INDOOR or OUTDOOR)[zoom + 1] or OUTDOOR[1]
+	local diameter = radius * 2
+	if diameter >= listed * 0.8 and diameter <= listed * 1.25 then
+		return diameter
+	end
+end
+
+function MiniMap.GameDiameter(zoom, indoor)
+	local live = LiveDiameter(zoom, indoor)
+	if live then return live end
 	if indoor then
 		return INDOOR[zoom + 1] or INDOOR[1]
 	end
-	if zoom == 0 and MiniMap.extraOut > 0 and OwnCovers() then
+	return OUTDOOR[zoom + 1] or OUTDOOR[1]
+end
+
+-- What our pins and our own minimap show across: the game's, or ours past its widest zoom.
+function MiniMap.Diameter(zoom, indoor)
+	if not indoor and zoom == 0 and MiniMap.extraOut > 0 and OwnCovers() then
 		return EXTRA_OUT[MiniMap.extraOut]
 	end
-	return OUTDOOR[zoom + 1] or OUTDOOR[1]
+	return MiniMap.GameDiameter(zoom, indoor)
+end
+
+-- /foui map raio: the game's answer next to the table, at the zoom it is at.
+function MiniMap.ReportRadius()
+	local zoom = Minimap:GetZoom()
+	local indoor = MiniMap:IsIndoorView() and true or false
+	local ok, radius = false, nil
+	if C_Minimap and C_Minimap.GetViewRadius then ok, radius = pcall(C_Minimap.GetViewRadius) end
+	local listed = (indoor and INDOOR or OUTDOOR)[zoom + 1]
+	ns:Print(("minimap zoom %d (%s%s): the game says %s yards across, the table %s; in use %s"):format(zoom,
+		indoor and "indoor scale" or "outdoors", underground and ", under the ground" or "",
+		ok and type(radius) == "number" and ("%.1f"):format(radius * 2) or "nothing",
+		listed and ("%.1f"):format(listed) or "-", ("%.1f"):format(MiniMap.Diameter(zoom, indoor))))
 end
 
 -- Inside the minimap's shape (square: the square minimap), half its side or radius less what a
@@ -133,7 +171,7 @@ local vector
 local function PinEnter(pin)
 	local entry = pin.list[1]
 	pin.hover = true
-	pin.tipEntry = entry
+	pin.tipEntry, pin.tipCount = entry, #pin.list
 	ns.PinArt(pin, entry)
 	GameTooltip:SetOwner(pin, "ANCHOR_LEFT")
 	entry.provider:Tooltip(pin, pin.list)
@@ -171,10 +209,14 @@ local function GetPin(index)
 	pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	pin.Icon = ns.NoSnap(pin:CreateTexture(nil, "ARTWORK"))
 	pin.Icon:SetAllPoints()
+	-- how many places the pin holds (several of one kind close together: one pin)
+	pin.Count = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	pin.Count:SetPoint("BOTTOMRIGHT", 4, -2)
 	pin:SetScript("OnEnter", PinEnter)
 	pin:SetScript("OnLeave", PinLeave)
 	pin:SetScript("OnClick", PinClick)
-	pin.list = {}
+	pin.list = {} -- the entries it shows (its tooltip lists them all)
+	pin.next = {} -- the entries gathered for it in a pass (swapped with list at the end)
 	pins[index] = pin
 	return pin
 end
@@ -184,6 +226,38 @@ local function HidePins(from)
 		pins[i]:Hide()
 	end
 	shown = min(shown, from - 1)
+end
+
+-- Places close together on the minimap share a pin, as on the world map: those of one provider
+-- whose entries cluster (entry.cluster or clusterKey: quest givers, town services, flight
+-- masters...) closer than a pin, the first one's mark with how many they are, all of them in its
+-- tooltip. The rest (the selected quest, the corpse, the waypoint) stay alone, over them.
+-- (provider, cell of the minimap) -> the pin index of the group started there, for one pass.
+local groupAt = {}
+local CELL_KEY = 1000 -- cells of a pin's width: a few dozen across the minimap, offset to stay positive
+local CELL_OFFSET = CELL_KEY / 2
+
+local function GroupBase(entry)
+	if entry.cluster or entry.clusterKey then
+		local provider = entry.provider
+		return (provider and provider.index or 0) * CELL_KEY * CELL_KEY
+	end
+end
+
+local function CellKey(base, cx, cy)
+	return base + (cx + CELL_OFFSET) * CELL_KEY + (cy + CELL_OFFSET)
+end
+
+-- The pin, among those started in the entry's cell and the 8 around it, whose first place is closer
+-- than cell (a grid alone would split two places a pixel apart on each side of a cell line).
+local function NearPin(base, cx, cy, dx, dy, cell)
+	for gx = -1, 1 do
+		for gy = -1, 1 do
+			local index = groupAt[CellKey(base, cx + gx, cy + gy)]
+			local pin = index and pins[index]
+			if pin and abs(pin.dx - dx) < cell and abs(pin.dy - dy) < cell then return pin end
+		end
+	end
 end
 
 -- Places the pins around the player. force: redo even if nothing moved.
@@ -211,9 +285,11 @@ function MiniMap:UpdatePins(force)
 	local square = ns.db.miniSquare
 	local s, c = sin(facing), cos(facing)
 	local scale = ns.db.miniPinScale * (MiniMap.iconScale or 1) -- (read here: the size option applies at once)
+	local alpha = ns.db.miniPinAlpha or 1
+	local cell = PIN_SIZE * scale * 0.8 -- (closer than most of a pin: they would cover each other)
 
-	-- The zone's candidates close enough to come into sight, picked again only after a
-	-- walk of NEAR_MARGIN yards: each frame then looks at those few, not the whole zone.
+	-- The candidates close enough to come into sight, picked again only after a walk of
+	-- NEAR_MARGIN yards: each frame then looks at those few, not the zone and its neighbors.
 	local reach = diameter / 2 * 1.42 + NEAR_MARGIN -- (1.42: the corners, also when turned)
 	if force or not near.x or near.reach ~= reach or near.instance ~= instance
 		or abs(px - near.x) > NEAR_MARGIN or abs(py - near.y) > NEAR_MARGIN then
@@ -232,10 +308,12 @@ function MiniMap:UpdatePins(force)
 		end
 	end
 
+	-- gathered: each place in sight into a pin, a new one or the group of its kind it is close to
 	local count = 0
-	wipe(trackContext) -- (the selection read once for this pass: Quests:IsTracked)
+	wipe(groupAt)
 	for i = 1, numNear do
 		local candidate = near[i]
+		local entry = candidate.entry
 		-- world x grows to the north and world y to the west
 		local dx = (py - candidate.y) * perYard
 		local dy = (candidate.x - px) * perYard
@@ -243,43 +321,79 @@ function MiniMap:UpdatePins(force)
 			dx, dy = dx * c + dy * s, dy * c - dx * s
 		end
 		-- (inside with room for the pin at its own size)
-		local edge = half - PIN_SIZE * scale * (candidate.entry.miniScale or 1) / 2
+		local edge = half - PIN_SIZE * scale * (entry.miniScale or 1) / 2
 		if MiniMap.Inside(dx, dy, edge, square) then
-			count = count + 1
-			local pin = GetPin(count)
-			local entry = candidate.entry
-			-- selected like on the map (the selected quest: its light badge), for providers that say
-			local provider = entry.provider
-			local tracked = provider and provider.IsTracked and provider:IsTracked(entry, trackContext) and true or false
-			-- its look only when the pin now shows another entry or selection: walking, it only moves
-			if force or pin.list[1] ~= entry or pin.tracked ~= tracked then
-				pin.list[1] = entry
-				pin.tracked = tracked
-				ns.PinArt(pin, entry)
-				-- quest pins (givers, turn-ins) and the important ones (rares, corpse, waypoint)
-				-- one level over the rest (town services), so they are drawn on top
-				local front = (entry.giver or entry.questID or (entry.level or 0) >= 2) and 1 or 0
-				if pin.front ~= front then
-					pin.front = front
-					pin:SetFrameLevel(pinLayer:GetFrameLevel() + 1 + front)
-				end
-				local desaturated = entry.desaturate and true or false
-				if pin.desaturated ~= desaturated then
-					pin.desaturated = desaturated
-					pin.Icon:SetDesaturated(desaturated)
-				end
-				-- the tooltip again only when the pin now shows another entry
-				if pin.tipEntry ~= entry and GameTooltip:IsOwned(pin) then PinEnter(pin) end
+			local base = GroupBase(entry)
+			local pin, key
+			if base then
+				local cx, cy = floor(dx / cell), floor(dy / cell)
+				pin = NearPin(base, cx, cy, dx, dy, cell)
+				key = CellKey(base, cx, cy)
 			end
-			local pinScale = scale * (entry.miniScale or 1)
-			if pin.scale ~= pinScale then
-				pin.scale = pinScale
-				pin:SetScale(pinScale)
+			if pin then
+				pin.n = pin.n + 1
+				pin.next[pin.n] = entry
+			else
+				count = count + 1
+				pin = GetPin(count)
+				pin.n, pin.dx, pin.dy = 1, dx, dy
+				pin.next[1] = entry
+				if key and not groupAt[key] then groupAt[key] = count end
 			end
-			pin:ClearAllPoints()
-			pin:SetPoint("CENTER", Minimap, "CENTER", dx / pinScale, dy / pinScale)
-			pin:Show()
 		end
+	end
+
+	-- shown: a pin's look only when it holds other places or another selection (walking, it only
+	-- moves), its place each time
+	wipe(trackContext) -- (the selection read once for this pass: Quests:IsTracked)
+	for i = 1, count do
+		local pin = pins[i]
+		local list, n = pin.next, pin.n
+		for j = n + 1, #list do list[j] = nil end
+		local entry = list[1]
+		-- selected like on the map (the selected quest: its light badge), for providers that say
+		local tracked = false
+		for j = 1, n do
+			local item = list[j]
+			local provider = item.provider
+			if provider and provider.IsTracked and provider:IsTracked(item, trackContext) then
+				tracked = true
+				break
+			end
+		end
+		local changed = force or pin.list[1] ~= entry or pin.shownCount ~= n or pin.tracked ~= tracked
+		pin.list, pin.next = list, pin.list
+		if changed then
+			pin.shownCount, pin.tracked = n, tracked
+			ns.PinArt(pin, entry)
+			pin.Count:SetText(n > 1 and n or "")
+			-- quest pins (givers, turn-ins) and the important ones (rares, corpse, waypoint)
+			-- one level over the rest (town services), so they are drawn on top
+			local front = (entry.giver or entry.questID or (entry.level or 0) >= 2) and 1 or 0
+			if pin.front ~= front then
+				pin.front = front
+				pin:SetFrameLevel(pinLayer:GetFrameLevel() + 1 + front)
+			end
+			local desaturated = entry.desaturate and true or false
+			if pin.desaturated ~= desaturated then
+				pin.desaturated = desaturated
+				pin.Icon:SetDesaturated(desaturated)
+			end
+			-- the tooltip again only when the pin now shows other places
+			if GameTooltip:IsOwned(pin) and (pin.tipEntry ~= entry or pin.tipCount ~= n) then PinEnter(pin) end
+		end
+		if pin.alpha ~= alpha then
+			pin.alpha = alpha
+			pin:SetAlpha(alpha)
+		end
+		local pinScale = scale * (entry.miniScale or 1)
+		if pin.scale ~= pinScale then
+			pin.scale = pinScale
+			pin:SetScale(pinScale)
+		end
+		pin:ClearAllPoints()
+		pin:SetPoint("CENTER", Minimap, "CENTER", pin.dx / pinScale, pin.dy / pinScale)
+		pin:Show()
 	end
 	if count < shown then
 		HidePins(count + 1)
@@ -320,13 +434,75 @@ local function WorldPos(mapID, x, y)
 	return pos
 end
 
-local collectProvider, collectMap
+-- The zones beside yours whose places may come into sight on the minimap before you cross into
+-- them (the flight master, the dungeon's entrance just over the border): those of the same
+-- continent whose world rectangle lies closer than the minimap's widest reach (its corners, past
+-- the game's widest zoom). Worked out once per zone.
+local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+local NEIGHBOR_YARDS = EXTRA_OUT[#EXTRA_OUT] / 2 * 1.42 + NEAR_MARGIN
+local neighborsOf = {}
+
+local function ContinentOf(info)
+	local guard = 0
+	while info and info.mapType ~= CONTINENT and info.parentMapID and info.parentMapID > 0 and guard < 10 do
+		info = C_Map.GetMapInfo(info.parentMapID)
+		guard = guard + 1
+	end
+	return info and info.mapType == CONTINENT and info.mapID or nil
+end
+
+-- How far apart two world rectangles are (yards, 0 when they touch or overlap).
+local function Gap(a, b)
+	local ax1, ax2 = min(a[1], a[1] + a[3]), max(a[1], a[1] + a[3])
+	local ay1, ay2 = min(a[2], a[2] + a[4]), max(a[2], a[2] + a[4])
+	local bx1, bx2 = min(b[1], b[1] + b[3]), max(b[1], b[1] + b[3])
+	local by1, by2 = min(b[2], b[2] + b[4]), max(b[2], b[2] + b[4])
+	return max(0, max(ax1, bx1) - min(ax2, bx2), max(ay1, by1) - min(ay2, by2))
+end
+
+local function Neighbors(info)
+	local list = neighborsOf[info.mapID]
+	if list then return list end
+	list = {}
+	local rect = ns.MapRect(info.mapID)
+	local continent = rect and ContinentOf(info)
+	if continent then
+		local ok, children = pcall(C_Map.GetMapChildrenInfo, continent, ZONE, true)
+		for _, child in ipairs(ok and type(children) == "table" and children or {}) do
+			if child.mapID ~= info.mapID and child.mapType == ZONE then
+				local other = ns.MapRect(child.mapID)
+				if other and other[5] == rect[5] and Gap(rect, other) <= NEIGHBOR_YARDS then
+					list[#list + 1] = child
+				end
+			end
+		end
+	end
+	neighborsOf[info.mapID] = list
+	return list
+end
+
+-- What a provider is told when it collects for a neighbor (Pins.lua: Collect's context): it may
+-- leave out what reads the game's quest data, held for your zone only.
+local NEIGHBOR = {neighbor = true}
+
+-- A neighbor's place at the same spot as one already in (a town that both zones hold, a dungeon
+-- entrance listed on both sides): left out. provider, yard and mark make the key.
+local seenSpots = {}
+local function SpotKey(entry, pos)
+	return (entry.provider and entry.provider.index or 0) .. ":" .. floor(pos[1]) .. ":" .. floor(pos[2])
+		.. ":" .. tostring(entry.icon)
+end
+
+local collectProvider, collectMap, collectNeighbor
 local function AddCandidate(entry)
 	entry.provider = collectProvider
 	entry.wmap = entry.wmap or collectMap
 	entry.wx, entry.wy = entry.wx or entry.x, entry.wy or entry.y
 	local pos = WorldPos(entry.wmap, entry.wx, entry.wy)
 	if pos then
+		local key = SpotKey(entry, pos)
+		if collectNeighbor and seenSpots[key] then return end
+		seenSpots[key] = true
 		numCandidates = numCandidates + 1
 		local candidate = candidates[numCandidates]
 		if not candidate then
@@ -335,6 +511,17 @@ local function AddCandidate(entry)
 		end
 		candidate.entry, candidate.x, candidate.y, candidate.continent = entry, pos[1], pos[2], pos[3]
 	end
+end
+
+local function CollectZone(info, neighbor)
+	collectMap, collectNeighbor = info.mapID, neighbor
+	for _, provider in ipairs(ns.Pins:GetProviders()) do
+		if not provider.worldOnly and (ns.db.miniPins or provider.miniOnly) and provider:IsEnabled() then
+			collectProvider = provider
+			provider:Collect(info.mapID, info, AddCandidate, neighbor and NEIGHBOR or nil)
+		end
+	end
+	collectProvider, collectNeighbor = nil, nil
 end
 
 local function RebuildPins()
@@ -347,15 +534,12 @@ local function RebuildPins()
 
 	local before = numCandidates
 	numCandidates = 0
+	wipe(seenSpots)
 	if info then
-		collectMap = mapID
-		for _, provider in ipairs(ns.Pins:GetProviders()) do
-			if not provider.worldOnly and (ns.db.miniPins or provider.miniOnly) and provider:IsEnabled() then
-				collectProvider = provider
-				provider:Collect(mapID, info, AddCandidate)
-			end
+		CollectZone(info, false)
+		for _, neighbor in ipairs(Neighbors(info)) do
+			CollectZone(neighbor, true)
 		end
-		collectProvider = nil
 	end
 	for i = numCandidates + 1, before do
 		candidates[i].entry = nil -- let the old entries go
