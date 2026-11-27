@@ -1049,6 +1049,14 @@ Pedido de 26/11/2026, no modelo do "tracker" do DungeonJournal (tempo, XP de mob
 | R19-11 | Modo de Edição e opção | No Modo de Edição (ou `/foui hud`) o painel tem a caixa "Painel da masmorra" e pode ser arrastado; clique direito volta ao lugar padrão. Opções > Mapa-múndi > Masmorras: "Painel da masmorra" desligado esconde | ⬜ |
 | R19-12 | Stockade com um Targorr | O mapa do Stockade mostra Targorr uma vez só (antes, os quatro lugares possíveis dele viravam quatro chefes) | ⬜ |
 
+## Chat em chinês e coreano (26/11/2026)
+
+A fonte do chat desenha a linha inteira com uma fonte só, escolhida pelas letras: uma linha com um ideograma sai toda na fonte chinesa. O tamanho escolhido para a janela (`SetFont`) só valia para o alfabeto latino, e as linhas em chinês e coreano ficavam no tamanho padrão do jogo, menores que as outras. Agora, depois de cada troca de tamanho, a janela recebe uma família nossa naquele tamanho (`Hub/ChatFrames.lua`, "Alphabets"). Arquivo só alterado: `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R20-01 | Linhas em chinês e coreano no tamanho da janela | Com alguém falando em chinês ou coreano (ou `/run DEFAULT_CHAT_FRAME:AddMessage("[Gr] [Nor Faye]: 旅店等我")`): a linha fica da mesma altura das outras, com a sombra preta. Trocar o tamanho da fonte (clique direito na aba > Tamanho da fonte): as linhas latinas e as chinesas mudam juntas, também depois de `/reload`. Uma janela de sussurro nova também. O espaço em "L í der" continua: a fonte chinesa não tem as letras acentuadas | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

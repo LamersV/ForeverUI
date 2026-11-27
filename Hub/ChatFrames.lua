@@ -10,6 +10,7 @@
 	  * Alt+click on a name invites that player
 	  * the look of the minimap: dark background and the border of the game's dialogs,
 	    the side buttons hidden
+	  * Korean, Chinese and Russian lines at the window's font size (see Alphabets below)
 	Secret lines (in dungeons and raids) are shown as they come and never saved.
 --]]
 
@@ -346,6 +347,66 @@ local function HideSideButtons(frame)
 end
 
 
+--[[ Alphabets ]]--
+
+-- The chat's font (ChatFontNormal, the game's family NumberFont_Shadow_Med) draws a whole line
+-- with one member, picked by its letters: a line with one Chinese letter is all drawn in the
+-- Chinese face. The window's font size (FCF_SetChatWindowFontSize, and the chat frame's own
+-- UPDATE_CHAT_WINDOWS) is written with SetFont, which sizes only the client's alphabet: the
+-- Korean and Chinese lines stayed at the family's 13 / 14 and showed smaller than the others.
+-- After every SetFont the window gets a family of ours at that size: the file it was given for
+-- the client's alphabet, and the game's chat faces for the others, at the heights the game's
+-- family gives them next to its 14 (Korean one less).
+local CHAT_MEMBERS = {
+	{"korean", "Fonts\\2002.TTF", -1},
+	{"simplifiedchinese", "Fonts\\ARHei.ttf", 0},
+	{"traditionalchinese", "Fonts\\arheiuhk_bd.TTF", 0},
+}
+local CYRILLIC = {["fonts\\arialn.ttf"] = true, ["fonts\\frizqt___cyr.ttf"] = true} -- files with Russian letters
+local chatFamilies, familyCount = {}, 0 -- "file|size|flags" -> family (false: the client could not make it)
+
+local function ChatFamily(file, size, flags)
+	local key = file .. "|" .. size .. "|" .. flags
+	local family = chatFamilies[key]
+	if family ~= nil then return family end
+	family = false
+	if CreateFontFamily then
+		local russian = CYRILLIC[file:lower():gsub("/", "\\")] and file or "Fonts\\FRIZQT___CYR.TTF"
+		local members = {
+			{alphabet = "roman", file = file, height = size, flags = flags},
+			{alphabet = "russian", file = russian, height = size, flags = flags},
+		}
+		for _, member in ipairs(CHAT_MEMBERS) do
+			members[#members + 1] = {alphabet = member[1], file = member[2], height = size + member[3], flags = flags}
+		end
+		familyCount = familyCount + 1
+		local ok, made = pcall(CreateFontFamily, "ForeverUIChatFont" .. familyCount, members)
+		if ok and made then
+			made:SetShadowColor(0, 0, 0, 1)
+			made:SetShadowOffset(1, -1)
+			made:SetJustifyH("LEFT")
+			family = made
+		end
+	end
+	chatFamilies[key] = family
+	return family
+end
+
+local function FitAlphabets(frame, file, size, flags)
+	if type(file) ~= "string" or type(size) ~= "number" or size <= 0 then return end
+	local family = ChatFamily(file, math.floor(size + 0.5), type(flags) == "string" and flags or "")
+	if family then frame:SetFontObject(family) end
+end
+
+local fitted = {}
+local function WatchAlphabets(frame)
+	if fitted[frame] or not (frame.SetFont and frame.SetFontObject) then return end
+	fitted[frame] = true
+	FitAlphabets(frame, frame:GetFont())
+	hooksecurefunc(frame, "SetFont", FitAlphabets)
+end
+
+
 --[[ Windows ]]--
 
 local done = {}
@@ -353,6 +414,7 @@ local done = {}
 local function SetupFrame(frame)
 	if done[frame] then return end
 	done[frame] = true
+	WatchAlphabets(frame)
 	frame:HookScript("OnHyperlinkEnter", LinkEnter)
 	frame:HookScript("OnHyperlinkLeave", LinkLeave)
 	if not IsCombatLogFrame(frame) then
