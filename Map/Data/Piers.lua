@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.8.2 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.8.4 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.piers = {
