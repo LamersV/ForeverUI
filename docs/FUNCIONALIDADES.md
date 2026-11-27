@@ -1064,6 +1064,14 @@ O botão "Recapitular" da janela de morte (e um link de morte do jogo) abria a j
 | ID | O que mudou | Como testar no jogo | Status |
 |---|---|---|---|
 | R21-01 | Recapitular abre o registro da morte | Morrer e clicar em "Recapitular" na janela de morte: abre o "Registro da morte · hh:mm" (o mesmo do link do chat), a janela do jogo não aparece. Clicar de novo: continua aberto. Morrer, `/reload` e clicar em "Recapitular": abre o registro com o título "Registro da morte" e os mesmos golpes. Desligar a opção: volta a janela do jogo | ⬜ |
+## Mapa 3D sobre fundo preto (26/11/2026)
+
+Com o "Mapa 3D" ligado, onde não há quadrado do minimapa (o mar, além da costa) aparecia a arte pintada do mapa cortada na borda do quadrado (a moldura de pergaminho em Durotar e Tanaris, o "Grande Oceano"). Agora, com o 3D ligado, a arte fica sob um fundo preto e só os quadrados aparecem (`Map/MapDetail.lua`, `ShowVoid`). Arquivo só alterado: `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R22-01 | Fundo preto no Mapa 3D | Ligar o "Mapa 3D" e abrir Durotar, Desolação, Teldrassil e Tanaris: nenhum pedaço da arte pintada (pergaminho, moldura, letras do oceano) na borda do mar, só os quadrados e preto. Os pinos, as áreas de missão e o destaque da zona sob o mouse continuam. Desligar o 3D: a arte volta inteira, com os quadrados só ao aproximar. Um continente com quadrados demais para o 3D (sem quadrados): a arte aparece, sem preto | ⬜ |
+
 
 ## Comandos (antes → depois)
 

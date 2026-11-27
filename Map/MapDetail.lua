@@ -19,11 +19,12 @@
 	less over the other capitals (their own plan leads). On and off by the option "mapDetail",
 	its strength by "mapDetailAlpha". "mapDetailAlways" (the "3D" button by the zoom buttons,
 	MapZoom.lua; the user, 22/11): the minimap's pictures in full at any zoom, the whole zone too
-	(MOST_ALWAYS of them), the capitals in full too.
+	(MOST_ALWAYS of them), the capitals in full too, on black: where no square is, no painted art.
 --]]
 
 local _, F = ...
 local ns = F.Map
+local T = F.Theme
 
 local MapDetail = {}
 ns.MapDetail = MapDetail
@@ -46,9 +47,21 @@ local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
 local floor, min, max = math.floor, math.min, math.max
 
 local layer -- the frame the squares are drawn on (our map's art: cut at the map's edges)
+local void -- always shown (the "3D" button): black over the painted art, so where there is no square
+-- (the sea, past the edge of the ground) none of the art shows cut at a square's edge (the user, 26/11)
 local rect, set, cityMost -- the shown map's world rectangle (ns.MapRect), its continent's squares, its cap
 local shown, spare, wanted = {}, {}, {} -- square key -> texture; free textures; keys in view
 local lastAlpha
+
+local function ShowVoid(on)
+	if on and not void then
+		-- over the art and its explored areas (ARTWORK 0-2), under the squares (5)
+		void = layer:CreateTexture(nil, "ARTWORK", nil, 4)
+		void:SetAllPoints(layer)
+		void:SetColorTexture(T.RGBA("shadow"))
+	end
+	if void then void:SetShown(on) end
+end
 
 local function Smooth(value, range)
 	local t = max(0, min(1, (value - range[1]) / (range[2] - range[1])))
@@ -67,6 +80,7 @@ local function DropAll()
 		Drop(key)
 	end
 	lastAlpha = nil
+	ShowVoid(false)
 end
 
 -- frame: our map's art frame (its size is the map's: 0-1 on the map is its width and height).
@@ -121,6 +135,7 @@ function MapDetail:Update(x, y, halfX, halfY, w, h, scale, zoom, maxZoom)
 	end
 	local changed = alpha ~= lastAlpha
 	lastAlpha = alpha
+	ShowVoid(ns.db.mapDetailAlways and true or false)
 	wipe(wanted)
 	for row = row0, row1 do
 		local cells = set[row]
