@@ -75,6 +75,7 @@ ns.defaults = {
 		tracking = {}, -- character key (F:CharKey) -> {spellID = true}: the tracking wanted (Tracking.lua)
 		popupEnter = true, -- Enter presses a dialog's first button (PopupKeys.lua)
 		deathLog = true, -- a chat line at each death, its link opens the death log (DeathLog.lua)
+		deathRecap = true, -- the game's death recap window opens the death log instead (DeathLog.lua)
 		fishing = true, -- a double right-click on the world casts Fishing with a pole on (Fishing.lua)
 		positions = {},
 	},

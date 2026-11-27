@@ -113,6 +113,7 @@ S:AddPage(Page("merchant", L.PAGE_MERCHANT, "INV_Misc_Coin_01", 20), function(P)
 	P:Check{"automation.popupEnter", F.L.OPT_POPUP_ENTER, tip = F.L.OPT_POPUP_ENTER_TIP,
 		apply = function() ns.PopupKeys:Refresh() end}
 	P:Check{"automation.deathLog", F.L.OPT_DEATH_LOG, tip = F.L.OPT_DEATH_LOG_TIP}
+	P:Check{"automation.deathRecap", F.L.OPT_DEATH_RECAP, tip = F.L.OPT_DEATH_RECAP_TIP}
 	P:Check{"automation.fishing", F.L.OPT_FISHING, tip = F.L.OPT_FISHING_TIP}
 
 	P:Section(L.SEC_MAIL)

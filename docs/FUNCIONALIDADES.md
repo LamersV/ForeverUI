@@ -1057,6 +1057,14 @@ A fonte do chat desenha a linha inteira com uma fonte só, escolhida pelas letra
 |---|---|---|---|
 | R20-01 | Linhas em chinês e coreano no tamanho da janela | Com alguém falando em chinês ou coreano (ou `/run DEFAULT_CHAT_FRAME:AddMessage("[Gr] [Nor Faye]: 旅店等我")`): a linha fica da mesma altura das outras, com a sombra preta. Trocar o tamanho da fonte (clique direito na aba > Tamanho da fonte): as linhas latinas e as chinesas mudam juntas, também depois de `/reload`. Uma janela de sussurro nova também. O espaço em "L í der" continua: a fonte chinesa não tem as letras acentuadas | ⬜ |
 
+## Recapitular morte no nosso visual (26/11/2026)
+
+O botão "Recapitular" da janela de morte (e um link de morte do jogo) abria a janela da Blizzard. Agora ela se esconde ao aparecer e abre o nosso "Registro da morte" (`Hub/DeathLog.lua`, "The game's recap window"): a última morte guardada na sessão ou, sem ela (depois de um `/reload`) ou com um link para outra morte, o recap lido direto do jogo, com o título sem o horário. Opção "Registro da morte no lugar do recapitular do jogo" em Saque e automação. Arquivo só alterado: `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R21-01 | Recapitular abre o registro da morte | Morrer e clicar em "Recapitular" na janela de morte: abre o "Registro da morte · hh:mm" (o mesmo do link do chat), a janela do jogo não aparece. Clicar de novo: continua aberto. Morrer, `/reload` e clicar em "Recapitular": abre o registro com o título "Registro da morte" e os mesmos golpes. Desligar a opção: volta a janela do jogo | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |

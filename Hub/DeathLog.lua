@@ -6,7 +6,8 @@
 	death dialog's "Recap" button (Blizzard_DeathRecap). Here the recap is copied at the death
 	(PLAYER_DEAD), a line in the chat says what dealt the killing blow with a link, and the link
 	opens our window with the whole recap, oldest first. The last few deaths of the session
-	are kept, so a death from before the release can still be read after it.
+	are kept, so a death from before the release can still be read after it. The game's own
+	recap window (the dialog's button, a death link) opens ours in its place.
 
 	Every value passes F.Readable: a secret one is left out (the game gives recaps plain).
 --]]
@@ -23,6 +24,8 @@ local DeathLog = ns:NewModule("DeathLog")
 F.AddStrings({
 	OPT_DEATH_LOG = "Death log in the chat",
 	OPT_DEATH_LOG_TIP = "When you die, a chat line says what dealt the killing blow; its link opens what hit you in the last seconds, in order.",
+	OPT_DEATH_RECAP = "Death log in place of the game's recap",
+	OPT_DEATH_RECAP_TIP = "The Recap button of the death dialog opens the death log instead of the game's window.",
 	DEATH_LOG = "Death log",
 	DEATH_LOG_LINK = "Death log",
 	DEATH_LINE = "You died: %s.",
@@ -44,6 +47,8 @@ F.AddStrings({
 }, {
 	OPT_DEATH_LOG = "Registro da morte no chat",
 	OPT_DEATH_LOG_TIP = "Quando você morre, uma linha no chat diz o que deu o golpe final; o link dela abre o que bateu em você nos últimos segundos, em ordem.",
+	OPT_DEATH_RECAP = "Registro da morte no lugar do recapitular do jogo",
+	OPT_DEATH_RECAP_TIP = "O botão Recapitular da janela de morte abre o registro da morte em vez da janela do jogo.",
 	DEATH_LOG = "Registro da morte",
 	DEATH_LOG_LINK = "Registro da morte",
 	DEATH_LINE = "Você morreu: %s.",
@@ -108,13 +113,13 @@ local function Plain(event)
 	return entry
 end
 
-local function Copy()
+-- A recap read from the game (recapID nil: the newest), not kept.
+local function Read(recapID)
 	if not (C_DeathRecap and C_DeathRecap.GetRecapEvents) then return end
-	local ok, events = pcall(C_DeathRecap.GetRecapEvents)
+	local ok, events = pcall(C_DeathRecap.GetRecapEvents, recapID)
 	if not ok or type(events) ~= "table" then events = {} end
-	local okMax, maxHealth = pcall(C_DeathRecap.GetRecapMaxHealth)
-	serial = serial + 1
-	local death = {id = serial, at = time(), maxHealth = okMax and Readable(maxHealth) or nil, events = {}}
+	local okMax, maxHealth = pcall(C_DeathRecap.GetRecapMaxHealth, recapID)
+	local death = {maxHealth = okMax and Readable(maxHealth) or nil, events = {}}
 	-- (the game lists them newest first: read in reverse, so the log ends on the killing blow)
 	for i = #events, 1, -1 do
 		if type(events[i]) == "table" then death.events[#death.events + 1] = Plain(events[i]) end
@@ -125,6 +130,15 @@ local function Copy()
 			entry.before = entry.at and (entry.at - last.at) or nil
 		end
 	end
+	return death
+end
+
+-- The newest recap, kept with the session's deaths.
+local function Copy()
+	local death = Read()
+	if not death then return end
+	serial = serial + 1
+	death.id, death.at = serial, time()
 	deaths[#deaths + 1] = death
 	if #deaths > KEEP then table.remove(deaths, 1) end
 	return death
@@ -188,12 +202,15 @@ local function Build()
 	list:SetAllPoints()
 end
 
-local function Show(id)
-	local death = deaths[#deaths]
-	if id then
-		death = nil
-		for _, each in ipairs(deaths) do
-			if each.id == id then death = each end
+-- Opens a death: one of ours (by id; nil: the newest), or else the one given.
+local function Show(id, death)
+	if not death then
+		death = deaths[#deaths]
+		if id then
+			death = nil
+			for _, each in ipairs(deaths) do
+				if each.id == id then death = each end
+			end
 		end
 	end
 	if not death then
@@ -201,7 +218,7 @@ local function Show(id)
 		return
 	end
 	Build()
-	window:SetTitle(L.DEATH_TITLE:format(date("%H:%M", death.at)))
+	window:SetTitle(death.at and L.DEATH_TITLE:format(date("%H:%M", death.at)) or L.DEATH_LOG)
 	local rows = {}
 	for i, entry in ipairs(death.events) do
 		entry.final = i == #death.events
@@ -214,6 +231,29 @@ local function Show(id)
 	window:Show()
 end
 DeathLog.Show = Show
+
+
+--[[ The game's recap window ]]--
+
+-- The game's recap (the death dialog's button, a death link: OpenDeathRecapUI) opens our window:
+-- the game's is hidden as it shows. A recapID set (a link to an older death) is read from the
+-- game; none is the newest death, ours if the session kept it.
+local function OpenInstead(frame)
+	if not settings.deathRecap then return end
+	local recapID = frame.GetRecapID and frame:GetRecapID()
+	frame:Hide()
+	if recapID == nil and deaths[1] then
+		Show()
+	else
+		local death = Read(recapID)
+		if death then Show(nil, death) end
+	end
+end
+
+local function TakeOverRecap()
+	if not F.IsFrame(DeathRecapFrame) then return end
+	DeathRecapFrame:HookScript("OnShow", function(frame) F.Call(OpenInstead, frame) end)
+end
 
 
 --[[ The chat line ]]--
@@ -249,4 +289,5 @@ function DeathLog:OnLogin()
 		if id then Show(tonumber(id)) end
 	end)
 	ns:RegisterCommand("death", function() Show() end, L.CMD_DEATH)
+	F.SkinKit.WhenLoaded("Blizzard_DeathRecap", TakeOverRecap)
 end
