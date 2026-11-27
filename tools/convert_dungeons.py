@@ -7,7 +7,9 @@ Taken from two installed addons:
     boss is on them (Data\\Forever\\DungeonMaps.lua, DungeonBosses.lua);
   * DungeonJournal (Exehn): WoW Forever's own dungeons (their drawn art, copied into
     Map\\Media\\Dungeons: the game has none of them) and their bosses' places, the bosses' encounter IDs (a kill
-    reported by ENCOUNTER_END, the same number in every language) and their Portuguese names.
+    reported by ENCOUNTER_END, the same number in every language), their Portuguese names, their NPC IDs
+    and portraits (Media\\Portraits, copied into Map\\Media\\Portraits) and each dungeon's rares, for the
+    dungeon tracker (Map\\DungeonRun.lua).
 ForeverUI is internal, not sold (the user, 22/11/2026): its art is ours to carry.
 """
 
@@ -48,6 +50,18 @@ CLASSIC_FROM_JOURNAL = {
     289: ["Scholomance"],
     389: ["Ragefire Chasm"],
 }
+# The DungeonJournal's dungeons (FDJ.DB) of each classic one, where the names differ: its bosses'
+# NPC IDs, portraits and rares. The rest are matched by name.
+JOURNAL_OF = {
+    34: ["The Stockade"],
+    36: ["The Deadmines"],
+    189: ["Scarlet Monastery: Graveyard", "Scarlet Monastery: Library", "Scarlet Monastery: Armory",
+          "Scarlet Monastery: Cathedral"],
+    229: ["Lower Blackrock Spire", "Upper Blackrock Spire"],
+    329: ["Stratholme: Living", "Stratholme: Undead"],
+    429: ["Dire Maul: East", "Dire Maul: West", "Dire Maul: North"],
+}
+PORTRAIT_OUT = os.path.join(HERE, "..", "Map", "Media", "Portraits")
 
 
 def read(path):
@@ -74,6 +88,15 @@ def table(path, marker, fractions=False):
         text = re.sub(r"(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)",
                       lambda m: repr(float(m.group(1)) / float(m.group(2))), text)
     return table_at(text, text.index(marker))[0]
+
+
+def journal_db():
+    """FDJ.DB: every dungeon's page (its bosses: name, npcID, rare, aliases)."""
+    text = read(os.path.join(JOURNAL, "Data", "Dungeons.lua"))
+    db = dict(table_at(text, text.index("FDJ.DB = {") + len("FDJ.DB = "))[0])
+    for m in re.finditer(r'^(?:FDJ\.)?DB\["([^"]+)"\] = \{', text, re.M):
+        db[m.group(1)] = table_at(text, m.end() - 1)[0]
+    return db
 
 
 def lua(v):
@@ -120,13 +143,73 @@ def main():
         row = as_list(row)  # { dungeon, boss, also = {...} }
         ids.setdefault(row[1], []).append(eid)
 
-    def boss(name, floor, x, y):
-        entry = {"n": name, "f": floor, "x": x, "y": y}
+    fdj = journal_db()
+    static_display = table(os.path.join(JOURNAL, "Data", "Bosses.lua"), "FDJ.STATIC_DISPLAY_IDS = {")
+    portraits = os.path.join(JOURNAL, "Media", "Portraits")
+    baked = set(int(f[:-4]) for f in os.listdir(portraits) if re.match(r"^\d+\.tga$", f))
+    used_portraits = set()
+
+    def journal_bosses(dj_names):
+        """The journal's bosses of these pages: [(names it answers to, the boss)]."""
+        found = []
+        for dj_name in dj_names:
+            for b in as_list((fdj.get(dj_name) or {}).get("bosses")):
+                if b.get("name"):
+                    found.append(({b["name"]} | set(as_list(b.get("aliases"))), b))
+        return found
+
+    def identity(entry, b):
+        """The journal's NPC ID and baked portrait (copied into ours) of a boss."""
+        npc = b.get("npcID")
+        if npc:
+            entry["id"] = int(npc)
+        display = b.get("displayID") or (static_display.get(npc) if npc else None)
+        if display and int(display) in baked:
+            entry["p"] = int(display)
+            used_portraits.add(int(display))
+
+    def named(name):
+        entry = {"n": name}
         if pt_bosses.get(name) and pt_bosses[name] != name:
             entry["pt"] = pt_bosses[name]
         if ids.get(name):
             entry["e"] = ids[name]
         return entry
+
+    def boss(name, floor, x, y):
+        entry = named(name)
+        entry.update({"f": floor, "x": x, "y": y})
+        return entry
+
+    def enrich(entry, dj_names, where):
+        """Each boss's NPC ID and portrait; the rares; the journal's bosses with no place on the map."""
+        journal = journal_bosses(dj_names)
+        if not journal:
+            print("no DungeonJournal page for:", where)
+            return
+        taken = set()
+        for b in entry["bosses"]:
+            for i, (names, jb) in enumerate(journal):
+                if b["n"] in names and i not in taken:
+                    taken.add(i)
+                    identity(b, jb)
+                    break
+            else:
+                print("boss not in the DungeonJournal:", where, "/", b["n"])
+        rares = []
+        for i, (names, jb) in enumerate(journal):
+            if i in taken:
+                continue
+            if not jb.get("npcID"):
+                continue  # (its loot pages: "Trash Drops", a chest, a group of bosses)
+            extra = named(jb["name"])
+            identity(extra, jb)
+            if jb.get("rare"):
+                rares.append(extra)
+            else:
+                entry["bosses"].append(extra)  # (no f/x/y: listed, not on the map)
+        if rares:
+            entry["rares"] = rares
 
     out = []
     # the classic dungeons, the game's art (OpenMap)
@@ -146,10 +229,15 @@ def main():
                     game_floor.append(int(m.group(1)) if m else None)
                 for b in as_list(d.get("bosses")):
                     index = int(b.get("floor") or 1) - 1
+                    if b.get("alt"):
+                        continue  # (another place the same boss may stand)
                     if b.get("name") and b.get("x") and index < len(game_floor) and game_floor[index]:
                         bosses.append(boss(b["name"], game_floor[index], float(b["x"]), float(b["y"])))
             bosses.sort(key=lambda b: (b["f"], b["y"]))
-        out.append((inst, names.get(inst, ""), {"floors": floors, "bosses": bosses}))
+        entry = {"floors": floors, "bosses": bosses}
+        name = names.get(inst, "")
+        enrich(entry, JOURNAL_OF.get(inst) or [name], name)
+        out.append((inst, name, entry))
     # WoW Forever's own, the DungeonJournal's art
     for dj_name, inst in FOREVER.items():
         d = dj_maps.get(dj_name)
@@ -167,8 +255,9 @@ def main():
             floors.append({"name": f.get("label"), "art": art,
                            "right": f.get("texRight"), "bottom": f.get("texBottom")})
         bosses = [boss(b["name"], int(b.get("floor") or 1), float(b["x"]), float(b["y"]))
-                  for b in as_list(d.get("bosses")) if b.get("name") and b.get("x")]
+                  for b in as_list(d.get("bosses")) if b.get("name") and b.get("x") and not b.get("alt")]
         entry = {"floors": floors, "bosses": bosses, "credit": "DungeonJournal"}
+        enrich(entry, [dj_name], dj_name)
         e = d.get("entrance")
         if e and e.get("x"):
             entry["entrance"] = {"f": int(e.get("floor") or 1), "x": float(e["x"]), "y": float(e["y"])}
@@ -190,6 +279,13 @@ def main():
             continue
         print("in the DungeonJournal, not converted:", dj_name)
 
+    os.makedirs(PORTRAIT_OUT, exist_ok=True)
+    for old in os.listdir(PORTRAIT_OUT):
+        if old.endswith(".tga") and old[:-4].isdigit() and int(old[:-4]) not in used_portraits:
+            os.remove(os.path.join(PORTRAIT_OUT, old))
+    for display in sorted(used_portraits):
+        shutil.copy2(os.path.join(portraits, "%d.tga" % display), os.path.join(PORTRAIT_OUT, "%d.tga" % display))
+
     lines = [
         "-- Generated by tools\\convert_dungeons.py from OpenMap %s (MIT: the classic dungeons' floors and"
         % version(os.path.join(OPENMAP, "OpenMap.toc")),
@@ -199,8 +295,9 @@ def main():
         "--   [instance map ID (GetInstanceInfo's 8th), or a name for one with no known ID] = {",
         "--     floors = { {name, tiles = 12 file IDs (4 x 3 of 256 px, 1002 x 668 shown)} or",
         "--       {name, art = a picture in Map\\Media\\Dungeons, right/bottom = the art's share of it} },",
-        "--     bosses = { {n = name, pt = in Portuguese, f = floor, x, y (0-1 on the floor), e = encounter IDs} },",
-        "--     entrance = {f, x, y}, credit = whose art, names = to find it by name }",
+        "--     bosses = { {n = name, pt = in Portuguese, f = floor, x, y (0-1 on the floor), e = encounter IDs,",
+        "--       id = NPC ID, p = portrait (Map\\Media\\Portraits\\<p>.tga)} } (no f/x/y: not on the map),",
+        "--     rares = { {n, pt, e, id, p} }, entrance = {f, x, y}, credit = whose art, names = to find it by name }",
         "local _, F = ...",
         "local ns = F.Map",
         "ns.DungeonMaps = {",
@@ -218,11 +315,16 @@ def main():
         for b in entry["bosses"]:
             lines.append("\t\t\t%s," % lua(b))
         lines.append("\t\t},")
+        if entry.get("rares"):
+            lines.append("\t\trares = {")
+            for b in entry["rares"]:
+                lines.append("\t\t\t%s," % lua(b))
+            lines.append("\t\t},")
         lines.append("\t},")
     lines.append("}")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print("wrote", OUT, len(out), "dungeons")
+    print("wrote", OUT, len(out), "dungeons,", len(used_portraits), "portraits")
 
 
 if __name__ == "__main__":

@@ -227,7 +227,9 @@ Map\MapFrame.lua
 Map\MapZoom.lua
 Map\QuestLog.lua
 Map\MapFilter.lua
+Map\DungeonRun.lua
 Map\DungeonMap.lua
+Map\DungeonTracker.lua
 Map\Settings.lua
 
 # Groups (was ForeverGroups): group finder

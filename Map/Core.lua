@@ -81,6 +81,9 @@ ns.defaults = {
 	dungeonMapReal = false, -- ...its 3D view (the game's minimap pictures), not the drawn one
 	dungeonList = true, -- ...its list of bosses open
 	dungeonFloors = {}, -- dungeon key -> {sub-zone -> floor}: learned where each floor is
+	dungeonTracker = true, -- the run's panel inside a dungeon (DungeonTracker.lua)
+	dungeonTrackerPositions = {}, -- ...its place
+	dungeonTrash = {}, -- dungeon key -> enemies a run with every boss down killed (DungeonRun.lua)
 	mapButtons = true, -- zoom in, zoom out and center buttons
 	mapFollow = true, -- zoomed in, the view follows the character
 	mapResize = true, -- grip in the window's bottom right corner
@@ -494,6 +497,8 @@ ns:RegisterCommand("map", function(msg)
 		ns.OwnMinimap:Toggle()
 	elseif cmd == "botoes" or cmd == "buttons" then
 		ns.MapZoom:DumpButtons()
+	elseif cmd == "masmorra" or cmd == "dungeon" then
+		ns.DungeonTracker:Show()
 	elseif cmd == "areas" then
 		ns.QuestAreas:Report(rest)
 	elseif cmd == "pinos" or cmd == "pins" then

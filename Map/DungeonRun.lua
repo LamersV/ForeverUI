@@ -1,0 +1,574 @@
+--[[
+	ForeverMap: the dungeon run. What this character's group has done in the dungeon it is in: the
+	time, the bosses and rares defeated, the enemies killed (and on which floor), the deaths, the
+	experience from mobs and the loot's worth. Read by the dungeon tracker (DungeonTracker.lua) and
+	the map of the dungeon (DungeonMap.lua): one run for both.
+
+	Inside a dungeon this client hides who died (secret GUIDs) and sends no "dies" chat lines, and
+	addons get no combat log. What it does give, and what this counts from:
+	  * PARTY_KILL: the group landed a killing blow. One enemy killed, unless (a moment later) a
+	    critter lies dead among the group's targets, or the GUID can be read and is a boss's or a
+	    rare's (Data\DungeonMaps.lua: id = NPC ID);
+	  * ENCOUNTER_END (and BOSS_KILL): a boss defeated, by its encounter ID or name. Its own killing
+	    blow, counted a moment before or after, is taken back off the enemies;
+	  * the units in sight (target, mouseover, the group's targets, nameplates): a rare seen, or a
+	    boss or rare lying dead, by the NPC ID in their GUID when it can be read;
+	  * the experience gained (PLAYER_XP_UPDATE) less the quests' (QUEST_TURNED_IN), the money
+	    looted (PLAYER_MONEY, not at a vendor, the mail or a trade, less the quests') and the
+	    vendor price of the items looted (CHAT_MSG_LOOT);
+	  * the group's deaths, looked at once a second while inside.
+	Nothing here can say where an enemy died (no position inside an instance): the kills are kept
+	by the sub-zone you are in, which the dungeon's map turns into its floors.
+
+	A run is one visit: leaving and coming back within RESUME_OPEN (RESUME_DONE once every boss
+	is down) carries on the same run; later, another dungeon, "<dungeon> has been reset." or the
+	tracker's Reset start a new one. Kept per character (ns.char.dungeonRun), so a /reload inside
+	picks it up. The enemies a full run kills are learned per account (ns.db.dungeonTrash), so
+	the next run shows how far along it is.
+--]]
+
+local _, F = ...
+local ns = F.Map
+
+local Run = {}
+ns.DungeonRun = Run
+
+-- (shared with the dungeon's map, DungeonMap.lua)
+F.AddStrings({
+	RUN_FLOOR_KILLS = "%d killed here",
+	RUN_SUMMARY_BOSSES = "bosses %d/%d",
+	RUN_SUMMARY_KILLS = "%d enemies",
+	RUN_SUMMARY_KILLS_OF = "enemies %d/%d",
+}, {
+	RUN_FLOOR_KILLS = "%d mortos aqui",
+	RUN_SUMMARY_BOSSES = "chefes %d/%d",
+	RUN_SUMMARY_KILLS = "%d inimigos",
+	RUN_SUMMARY_KILLS_OF = "inimigos %d/%d",
+})
+
+local RESUME_OPEN = 90 * 60 -- back inside within this: the same run
+local RESUME_DONE = 20 * 60 -- ...once every boss is down
+local MERGE = 3 -- seconds: a boss's killing blow and its ENCOUNTER_END, the same death
+local CRITTER_WAIT = 0.3 -- seconds after a kill: its corpse is dead by then among the targets
+local LOOT_TRIES = 3 -- an item's price asked again (not cached yet) this many times, a second apart
+
+local issecret = ns.issecret
+local Number = F.ReadableNumber
+
+local here -- the dungeon you are in: {key, data, name}
+local index = {} -- key -> {[npcID] = {boss, rare}}
+local recentKill -- the last enemy counted: {at, sub}, until a boss's death takes it back
+local recentBoss -- GetTime() of the last boss down, until its killing blow comes
+local lastXP, lastMax, lastLevel, lastMoney
+local busy = {} -- a vendor, the mail or a trade open: money that is not loot
+local groupDead = {} -- unit -> dead at the last look
+local ticker
+
+local function Plain(v)
+	if issecret(v) then return nil end
+	return v
+end
+
+local function Changed()
+	ns:Fire("DungeonRunChanged")
+end
+
+
+--[[ The dungeon you are in ]]--
+
+-- Its key in DungeonMaps (its map ID, or a name for one with no known ID), its data, its name.
+function Run:Current()
+	if not (IsInInstance and IsInInstance()) then return end
+	local name, kind, _, _, _, _, _, id = GetInstanceInfo()
+	if issecret(kind) or issecret(id) or (kind ~= "party" and kind ~= "raid") then return end
+	if issecret(name) then name = nil end
+	local data = ns.DungeonMaps[id]
+	if data then return id, data, name end
+	for key, d in pairs(ns.DungeonMaps) do
+		for _, known in ipairs(d.names or {}) do
+			if known == name then return key, d, name end
+		end
+	end
+	return id, nil, name
+end
+
+-- The NPC IDs of a dungeon's bosses and rares.
+local function Index(key, data)
+	if not data then return {} end
+	local found = index[key]
+	if found then return found end
+	found = {}
+	for _, boss in ipairs(data.bosses or {}) do
+		if boss.id then found[boss.id] = {boss = boss} end
+	end
+	for _, rare in ipairs(data.rares or {}) do
+		if rare.id then found[rare.id] = {rare = rare} end
+	end
+	index[key] = found
+	return found
+end
+
+local function NpcOf(guid)
+	guid = Plain(guid)
+	if type(guid) ~= "string" then return end
+	local kind, _, _, _, _, npc = strsplit("-", guid)
+	if kind ~= "Creature" and kind ~= "Vehicle" then return end
+	return tonumber(npc)
+end
+
+local function SubZone()
+	return F.ReadableText(GetSubZoneText())
+end
+
+
+--[[ The run ]]--
+
+local function Fresh(run, key, now)
+	if type(run) ~= "table" or run.key ~= tostring(key) then return false end
+	return now - (run.at or 0) <= (run.finish and RESUME_DONE or RESUME_OPEN)
+end
+
+-- The run of the dungeon you are in, made or carried on.
+local function Ensure()
+	if not here then return end
+	local now = time()
+	local run = ns.char.dungeonRun
+	if not Fresh(run, here.key, now) then
+		run = {key = tostring(here.key)}
+		ns.char.dungeonRun = run
+	end
+	run.name = here.name or run.name
+	run.dead = run.dead or {}
+	run.rares = run.rares or {}
+	run.floors = run.floors or {}
+	run.kills = run.kills or 0
+	run.deaths = run.deaths or 0
+	run.xp, run.questXP = run.xp or 0, run.questXP or 0
+	run.money, run.questMoney, run.loot = run.money or 0, run.questMoney or 0, run.loot or 0
+	run.at = now
+	return run
+end
+
+-- The run shown: the one of the dungeon you are in (nil outside one).
+function Run:Get()
+	if not here then return end
+	local run = ns.char.dungeonRun
+	if type(run) == "table" and run.key == tostring(here.key) then return run end
+end
+
+function Run:Here()
+	if here then return here.key, here.data, here.name end
+end
+
+-- 8:05, 1:02:09
+function Run:Clock(seconds)
+	seconds = math.max(0, math.floor(seconds or 0))
+	local h, m, sec = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), seconds % 60
+	if h > 0 then return ("%d:%02d:%02d"):format(h, m, sec) end
+	return ("%d:%02d"):format(m, sec)
+end
+
+function Run:Money(copper)
+	return GetMoneyString(math.max(0, math.floor(copper or 0)), true)
+end
+
+function Run:Elapsed(run)
+	if not (run and run.start) then return 0 end
+	return math.max(0, (run.finish or time()) - run.start)
+end
+
+function Run:MobXP(run)
+	return run and math.max(0, (run.xp or 0) - (run.questXP or 0)) or 0
+end
+
+-- The money looted (less the quests') and the vendor price of the items looted.
+function Run:Loot(run)
+	if not run then return 0, 0 end
+	return math.max(0, (run.money or 0) - (run.questMoney or 0)), run.loot or 0
+end
+
+-- The enemies a full run of the dungeon killed (learned), or nil.
+function Run:TrashTotal(key)
+	local total = key and ns.db.dungeonTrash[tostring(key)]
+	return type(total) == "number" and total > 0 and total or nil
+end
+
+-- The enemies killed on a sub-zone's floor: floorOf(sub) -> floor index.
+function Run:FloorKills(run, floorOf)
+	local byFloor = {}
+	for sub, n in pairs(run and run.floors or {}) do
+		local floor = floorOf(sub)
+		if floor then byFloor[floor] = (byFloor[floor] or 0) + n end
+	end
+	return byFloor
+end
+
+local function Started(run)
+	if not run.start then run.start = time() end
+end
+
+-- The bosses a run is done with: those with an encounter (the game's own bosses), else all. (The
+-- others, as the Sunken Temple's altar trolls, are often left alone.)
+local function Needed(bosses)
+	local needed = {}
+	for _, boss in ipairs(bosses) do
+		if boss.e then needed[#needed + 1] = boss end
+	end
+	return #needed > 0 and needed or bosses
+end
+
+local function AllDown(run)
+	local bosses = here and here.data and here.data.bosses
+	if not bosses or #bosses == 0 then return false end
+	for _, boss in ipairs(Needed(bosses)) do
+		if not run.dead[boss.n] then return false end
+	end
+	return true
+end
+
+-- The enemies a done run killed: the dungeon's (at least), learned for the next runs.
+local function Learn(run)
+	local key = tostring(here.key)
+	if run.finish and run.kills > (ns.db.dungeonTrash[key] or 0) then ns.db.dungeonTrash[key] = run.kills end
+end
+
+-- Every boss down: the time stops.
+local function CheckDone(run)
+	if run.finish or not AllDown(run) then return end
+	run.finish = time()
+	Learn(run)
+end
+
+function Run:IsDead(key, boss)
+	local run = ns.char.dungeonRun
+	return type(run) == "table" and run.key == tostring(key) and run.dead and run.dead[boss.n] and true or false
+end
+
+-- When the boss fell (seconds into the run), or nil.
+function Run:DeadAt(run, boss)
+	local at = run and run.dead and run.dead[boss.n]
+	return type(at) == "number" and at or nil
+end
+
+-- Marked by hand (the map's right-click, the tracker's): no time of death, no enemies moved.
+function Run:SetDead(key, boss, dead)
+	if not here or tostring(here.key) ~= tostring(key) then return end
+	local run = Ensure()
+	run.dead[boss.n] = dead and true or nil
+	if dead then CheckDone(run) else run.finish = nil end
+	Changed()
+end
+
+-- A boss down (its encounter ended, or seen dead).
+local function BossDown(boss)
+	local run = Ensure()
+	if not run or run.dead[boss.n] then return end
+	Started(run)
+	run.dead[boss.n] = time() - run.start
+	-- its killing blow, counted as an enemy a moment ago: taken back (else: when it comes)
+	if recentKill and GetTime() - recentKill.at <= MERGE then
+		run.kills = math.max(0, run.kills - 1)
+		local sub = recentKill.sub
+		if sub and run.floors[sub] then run.floors[sub] = math.max(0, run.floors[sub] - 1) end
+		recentKill = nil
+	else
+		recentBoss = GetTime()
+	end
+	CheckDone(run)
+	Changed()
+end
+
+local function RareSeen(rare, dead)
+	local run = Ensure()
+	if not run then return end
+	local was = run.rares[rare.n]
+	if was == "dead" or (was == "seen" and not dead) then return end
+	run.rares[rare.n] = dead and "dead" or "seen"
+	Changed()
+end
+
+-- A unit in sight: a rare (seen, or dead), a boss lying dead.
+local function Observe(unit)
+	if not (here and UnitExists(unit)) then return end
+	local npc = NpcOf(UnitGUID(unit))
+	local known = npc and Index(here.key, here.data)[npc]
+	if not known then return end
+	local dead = F.Readable(UnitIsDead(unit), false) == true
+	if known.rare then
+		RareSeen(known.rare, dead)
+	elseif dead then
+		BossDown(known.boss)
+	end
+end
+
+local GROUP_TARGETS = {"target", "focus", "mouseover", "party1target", "party2target", "party3target", "party4target"}
+
+local function ObserveAll()
+	for _, unit in ipairs(GROUP_TARGETS) do
+		Observe(unit)
+	end
+	if C_NamePlate and C_NamePlate.GetNamePlates then
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if unit then Observe(unit) end
+		end
+	end
+end
+
+-- A critter lying dead among the group's targets (level 1, or 100 health or less): the kill
+-- that was just made, not an enemy.
+local function DeadCritter()
+	for _, unit in ipairs(GROUP_TARGETS) do
+		if UnitExists(unit) and F.Readable(UnitIsDead(unit), false) == true then
+			local level, health = Number(UnitLevel(unit)), Number(UnitHealthMax(unit))
+			if level == 1 or (health and health <= 100) then return true end
+		end
+	end
+	return false
+end
+
+local function CountKill()
+	local run = Ensure()
+	if not run then return end
+	-- a boss's killing blow, its ENCOUNTER_END already in
+	if recentBoss and GetTime() - recentBoss <= MERGE then
+		recentBoss = nil
+		return
+	end
+	Started(run)
+	run.kills = run.kills + 1
+	local sub = SubZone()
+	if sub then run.floors[sub] = (run.floors[sub] or 0) + 1 end
+	recentKill = {at = GetTime(), sub = sub}
+	Learn(run) -- (the trash cleared after the last boss counts too)
+	Changed()
+end
+
+local function OnPartyKill(_, _, target)
+	if not here then return end
+	local npc = NpcOf(target)
+	C_Timer.After(CRITTER_WAIT, function()
+		if not here then return end
+		local known = npc and Index(here.key, here.data)[npc]
+		if known and known.boss then
+			BossDown(known.boss)
+		elseif known and known.rare then
+			RareSeen(known.rare, true)
+		elseif npc or not DeadCritter() then
+			CountKill()
+		end
+		ObserveAll()
+	end)
+end
+
+-- A boss defeated: by its encounter ID (the same in every language), else its name.
+local function OnEncounter(encounterID, encounterName, success)
+	if not (here and here.data) then return end
+	if issecret(encounterID) or issecret(success) or (success ~= 1 and success ~= true) then return end
+	if issecret(encounterName) then encounterName = nil end
+	for _, boss in ipairs(here.data.bosses or {}) do
+		local match = encounterName and (boss.n == encounterName or boss.pt == encounterName)
+		for _, id in ipairs(boss.e or {}) do
+			if id == encounterID then match = true end
+		end
+		if match then
+			BossDown(boss)
+			return
+		end
+	end
+end
+
+
+--[[ Experience, money and loot ]]--
+
+local function ReadXP()
+	return Number(UnitXP("player")), Number(UnitXPMax("player")), Number(UnitLevel("player"))
+end
+
+local function OnXP(_, unit)
+	if unit and unit ~= "player" then return end
+	local xp, maxXP, level = ReadXP()
+	if not (xp and maxXP and level) then return end
+	-- (less than before on the same level: the new level is on its way; counted when it comes)
+	if lastXP and level == lastLevel and xp < lastXP then return end
+	if lastXP and here then
+		local gain = level > lastLevel and (lastMax - lastXP + xp) or (xp - lastXP)
+		local run = gain > 0 and Ensure()
+		if run then
+			run.xp = run.xp + gain
+			Changed()
+		end
+	end
+	lastXP, lastMax, lastLevel = xp, maxXP, level
+end
+
+local function OnQuestTurnedIn(_, _, xp, money)
+	local run = here and Ensure()
+	if not run then return end
+	run.questXP = run.questXP + (Number(xp) or 0)
+	run.questMoney = run.questMoney + (Number(money) or 0)
+	Changed()
+end
+
+local function OnMoney()
+	local money = Number(GetMoney())
+	if not money then return end
+	local gain = lastMoney and money - lastMoney or 0
+	lastMoney = money
+	if gain <= 0 or not here or next(busy) then return end
+	local run = Ensure()
+	run.money = run.money + gain
+	Changed()
+end
+
+-- "You receive loot: %s." -> a Lua pattern catching the item (and the count).
+local function Pattern(format)
+	if type(format) ~= "string" then return end
+	local pattern = format:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+	pattern = pattern:gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
+	return "^" .. pattern .. "$"
+end
+
+local lootPatterns
+
+local function AddItemWorth(link, count, tries)
+	local price = select(11, (C_Item and C_Item.GetItemInfo or GetItemInfo)(link))
+	if price == nil then
+		if tries < LOOT_TRIES then C_Timer.After(1, function() AddItemWorth(link, count, tries + 1) end) end
+		return
+	end
+	local run = Number(price) and price > 0 and Run:Get()
+	if not run then return end
+	run.loot = run.loot + price * count
+	Changed()
+end
+
+local function OnLootChat(_, text)
+	text = F.ReadableText(text)
+	if not (text and here) then return end
+	if not lootPatterns then -- ("...: %sx%d." first: the other would take its "x3" for the item)
+		lootPatterns = {}
+		for _, format in ipairs({LOOT_ITEM_SELF_MULTIPLE or false, LOOT_ITEM_SELF or false}) do
+			lootPatterns[#lootPatterns + 1] = Pattern(format or nil)
+		end
+	end
+	for _, pattern in ipairs(lootPatterns) do
+		local link, count = text:match(pattern)
+		if link and link:find("|Hitem:") then
+			AddItemWorth(link, tonumber(count) or 1, 0)
+			return
+		end
+	end
+end
+
+local resetPattern
+
+local function OnSystem(_, text)
+	text = F.ReadableText(text)
+	if not text or here then return end
+	resetPattern = resetPattern or Pattern(INSTANCE_RESET_SUCCESS or "%s has been reset.")
+	local name = resetPattern and text:match(resetPattern)
+	local run = ns.char.dungeonRun
+	if name and type(run) == "table" and run.name == name then
+		ns.char.dungeonRun = nil
+		Changed()
+	end
+end
+
+
+--[[ The group's deaths ]]--
+
+local function GroupUnits()
+	local units = {"player"}
+	local raid = IsInRaid and IsInRaid()
+	local count = GetNumGroupMembers and GetNumGroupMembers() or 0
+	for i = 1, raid and count or math.max(0, count - 1) do
+		units[#units + 1] = (raid and "raid" or "party") .. i
+	end
+	return units
+end
+
+local function LookAtGroup()
+	local run = Run:Get()
+	if not run then return end
+	local seen = {}
+	for _, unit in ipairs(GroupUnits()) do
+		-- (in a raid you are a raid unit too: one GUID, looked at once)
+		if UnitExists(unit) then
+			local dead = F.Readable(UnitIsDeadOrGhost(unit), false) == true
+			local guid = Plain(UnitGUID(unit)) or unit
+			seen[guid] = true
+			if dead and groupDead[guid] == false then
+				run.deaths = run.deaths + 1
+				Changed()
+			end
+			groupDead[guid] = dead
+		end
+	end
+	for guid in pairs(groupDead) do
+		if not seen[guid] then groupDead[guid] = nil end
+	end
+end
+
+
+--[[ Entering and leaving ]]--
+
+local function Place()
+	local key, data, name = Run:Current()
+	local was = here
+	here = key and {key = key, data = data, name = name} or nil
+	if here then
+		Ensure()
+		lastMoney = lastMoney or Number(GetMoney())
+		if not ticker then ticker = C_Timer.NewTicker(1, LookAtGroup) end
+	else
+		if ticker then ticker:Cancel() end
+		ticker = nil
+		wipe(groupDead)
+	end
+	if (was and was.key) ~= (here and here.key) then
+		ns:Fire("DungeonRunPlace")
+	end
+	Changed()
+end
+
+-- The tracker's Reset: a new run of the dungeon you are in.
+function Run:Reset()
+	if not here then return end
+	ns.char.dungeonRun = nil
+	recentKill, recentBoss = nil, nil
+	Ensure()
+	Changed()
+end
+
+-- The tracker closed: hidden for this run (a new one shows it again).
+function Run:SetHidden(hidden)
+	local run = self:Get()
+	if not run then return end
+	run.hidden = hidden or nil
+	Changed()
+end
+
+ns:On("Login", function()
+	lastXP, lastMax, lastLevel = ReadXP()
+	lastMoney = Number(GetMoney())
+	ns:RegisterEvent("PLAYER_ENTERING_WORLD", Place)
+	ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", Place)
+	ns:RegisterEvent("PARTY_KILL", OnPartyKill)
+	ns:RegisterEvent("ENCOUNTER_END", function(_, id, name, _, _, success) OnEncounter(id, name, success) end)
+	ns:RegisterEvent("BOSS_KILL", function(_, id, name) OnEncounter(id, name, 1) end)
+	ns:RegisterEvent("PLAYER_TARGET_CHANGED", function() Observe("target") end)
+	ns:RegisterEvent("UPDATE_MOUSEOVER_UNIT", function() Observe("mouseover") end)
+	ns:RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit) if here and unit then Observe(unit) end end)
+	ns:RegisterEvent("PLAYER_XP_UPDATE", OnXP)
+	ns:RegisterEvent("PLAYER_LEVEL_UP", function() C_Timer.After(0, function() OnXP() end) end)
+	ns:RegisterEvent("QUEST_TURNED_IN", OnQuestTurnedIn)
+	ns:RegisterEvent("PLAYER_MONEY", OnMoney)
+	ns:RegisterEvent("CHAT_MSG_LOOT", OnLootChat)
+	ns:RegisterEvent("CHAT_MSG_SYSTEM", OnSystem)
+	for open, close in pairs({MERCHANT_SHOW = "MERCHANT_CLOSED", MAIL_SHOW = "MAIL_CLOSED", TRADE_SHOW = "TRADE_CLOSED"}) do
+		ns:RegisterEvent(open, function() busy[open] = true end)
+		ns:RegisterEvent(close, function() busy[open] = nil end)
+	end
+	Place()
+end)

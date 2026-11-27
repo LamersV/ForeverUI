@@ -141,6 +141,8 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 
 	P:Section(L.SEC_DUNGEON_MAP)
 	P:Check{"dungeonMap", L.OPT_DUNGEON_MAP, tip = L.OPT_DUNGEON_MAP_TIP, apply = function() ns.DungeonMap:Apply() end}
+	P:Check{"dungeonTracker", F.L.OPT_DUNGEON_TRACKER, tip = F.L.OPT_DUNGEON_TRACKER_TIP,
+		apply = function() ns.DungeonTracker:Refresh() end}
 end)
 
 

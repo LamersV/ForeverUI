@@ -11,8 +11,10 @@
 	    numbered (a right-click on one marks it defeated, or not);
 	  * the "3D" map (Data\DungeonReal.lua): the dungeon from above as the game's minimap draws it
 	    (its rooms' pictures laid out, tools\game\dungeon_real.py), where the game's files allow it.
-	The list of bosses (a click opens the boss on the drawn map) checks the defeated ones
-	(ENCOUNTER_END). The drawn map's floor follows the sub-zone you are in once known: the floor left
+	The list of bosses (a click opens the boss on the drawn map) checks the defeated ones: the
+	run's (DungeonRun.lua), the same the dungeon tracker shows; the header sums the run up (time,
+	bosses, enemies, loot) and the floor's name says how many enemies were killed on it (where
+	each died is not known: the kills are kept by sub-zone). The drawn map's floor follows the sub-zone you are in once known: the floor left
 	open when the map is closed is kept for that sub-zone (the floors' names are English, the
 	sub-zones the client's). Until 22/11 the game's minimap was borrowed into a box here: the user
 	wanted it left in its place.
@@ -39,7 +41,6 @@ local MARGIN = 10
 local RIGHT_GAP = 48 -- the header's buttons clear of our map's zoom buttons, down its right edge
 local HEADER_H = 46
 local LIST_W, ROW_H = 210, 17
-local RUN_KEEP = 4 * 3600 -- a run's defeated bosses are kept this long after the last change
 -- Over everything on the map's view: our map, its coordinates line (Coords.lua: +500), and other
 -- addons' buttons in its corner (Mastercraft's "Nodes", +2000: it covered our title, 22/11; it
 -- shows nothing inside an instance anyway).
@@ -60,7 +61,7 @@ local PORTUGUESE = GetLocale() == "ptBR"
 local map, scroll
 local view, stage, canvas, pinLayer, artTexture, entrancePin
 local tiles, pins, rows = {}, {}, {}
-local title, where, floorLabel, prevButton, nextButton, worldButton, modeButton, backButton, credit
+local title, where, summary, floorLabel, prevButton, nextButton, worldButton, modeButton, backButton, credit
 local missing -- the card shown where there is no map to show
 local list, listHeader
 local entry, real, entryKey, chosen -- the dungeon's drawn map and its 3D one
@@ -78,18 +79,7 @@ end
 
 -- Its key in DungeonMaps (its map ID, or a name for one with no known ID), its data, its name.
 local function Current()
-	if not (IsInInstance and IsInInstance()) then return end
-	local name, kind, _, _, _, _, _, id = GetInstanceInfo()
-	if issecret(kind) or issecret(id) or (kind ~= "party" and kind ~= "raid") then return end
-	if issecret(name) then name = nil end
-	local data = ns.DungeonMaps[id]
-	if data then return id, data, name end
-	for key, d in pairs(ns.DungeonMaps) do
-		for _, known in ipairs(d.names or {}) do
-			if known == name then return key, d, name end
-		end
-	end
-	return id, nil, name
+	return ns.DungeonRun:Current()
 end
 
 local function HasDrawn()
@@ -107,29 +97,18 @@ local function IsReal()
 end
 
 
---[[ Defeated bosses: this run's, per character ]]--
+--[[ Defeated bosses: the run's (DungeonRun.lua) ]]--
 
 local function RunKey(key)
 	return tostring(key)
 end
 
-local function StartRun(key)
-	local run, now = ns.char.dungeonRun, time()
-	if not run or run.key ~= RunKey(key) or now - (run.at or 0) > RUN_KEEP then
-		ns.char.dungeonRun = {key = RunKey(key), at = now, dead = {}}
-	end
-end
-
 local function IsDead(boss)
-	local run = ns.char.dungeonRun
-	return run and run.key == RunKey(entryKey) and run.dead[boss.n] or false
+	return ns.DungeonRun:IsDead(entryKey, boss)
 end
 
 local function SetDead(key, boss, dead)
-	StartRun(key)
-	local run = ns.char.dungeonRun
-	run.dead[boss.n] = dead or nil
-	run.at = time()
+	ns.DungeonRun:SetDead(key, boss, dead)
 end
 
 
@@ -226,8 +205,6 @@ end
 local function PinClick(self, button)
 	if button ~= "RightButton" or not self.boss then return end
 	SetDead(entryKey, self.boss, not IsDead(self.boss))
-	PaintPin(self)
-	UpdateList()
 	if GameTooltip:IsOwned(self) then PinEnter(self) end
 end
 
@@ -285,7 +262,7 @@ local ShowFloor
 
 local function RowClick(self)
 	local boss = self.boss
-	if not (boss and HasDrawn()) then return end
+	if not (boss and boss.f and HasDrawn()) then return end
 	if IsReal() then -- (the boss's place is on the drawn map)
 		ns.db.dungeonMapReal = false
 		ShowFloor(boss.f, true)
@@ -326,7 +303,7 @@ UpdateList = function()
 		row.boss = boss
 		local dead = IsDead(boss)
 		local text = index .. ". " .. BossName(boss)
-		if floors > 1 then text = text .. "  (" .. boss.f .. ")" end
+		if floors > 1 and boss.f then text = text .. "  (" .. boss.f .. ")" end
 		row.text:SetText((dead and CHECK_TAG or "") .. text)
 		local here = not IsReal() and boss.f == floorIndex
 		row.text:SetTextColor(T.RGBA(dead and "textDisabled" or (here and "text" or "textMuted")))
@@ -353,15 +330,36 @@ local function SubZone()
 	return sub
 end
 
--- The drawn floor of the sub-zone you are in, once known (or named as it, on an English client).
-local function FloorHere()
-	local sub = HasDrawn() and SubZone()
-	if not sub then return end
+-- The drawn floor of a sub-zone, once known (or named as it, on an English client).
+local function FloorOf(sub)
+	if not (sub and HasDrawn()) then return end
 	local floor = Learned()[sub]
 	if floor and entry.floors[floor] then return floor end
 	for index, f in ipairs(entry.floors) do
 		if f.name == sub then return index end
 	end
+end
+
+-- ...of the sub-zone you are in.
+local function FloorHere()
+	return FloorOf(SubZone())
+end
+
+-- The enemies the run killed on a drawn floor (by the sub-zones known to be on it).
+local function FloorKills(index)
+	local run = ns.DungeonRun:Get()
+	if not run or IsReal() then return 0 end
+	return ns.DungeonRun:FloorKills(run, FloorOf)[index] or 0
+end
+
+local function FloorText(index)
+	local floors = IsReal() and real or entry.floors
+	local f = floors[index]
+	local name = f.name or (IsReal() and #floors > 1 and L.DUNGEON_PART_N or L.DUNGEON_FLOOR_N):format(index)
+	local text = #floors > 1 and (name .. "  " .. T.Paint("textMuted", index .. "/" .. #floors)) or name
+	local kills = FloorKills(index)
+	if kills > 0 then text = text .. "  " .. T.Paint("textMuted", F.L.RUN_FLOOR_KILLS:format(kills)) end
+	return text
 end
 
 -- No map in the view: a card that says why, with the way to the drawn map when there is one.
@@ -420,8 +418,7 @@ ShowFloor = function(index, manual)
 		ShowMissing(L.DUNGEON_MAP_FAILED)
 		return
 	end
-	local name = f.name or (realView and #floors > 1 and L.DUNGEON_PART_N or L.DUNGEON_FLOOR_N):format(index)
-	floorLabel:SetText(#floors > 1 and (name .. "  " .. T.Paint("textMuted", index .. "/" .. #floors)) or name)
+	floorLabel:SetText(FloorText(index))
 	prevButton:SetShown(#floors > 1)
 	nextButton:SetShown(#floors > 1)
 	prevButton:SetEnabled(index > 1)
@@ -460,6 +457,28 @@ local function UpdateWhere()
 	where:SetText(sub and L.DUNGEON_IN:format(sub) or "")
 end
 
+-- The run in one line, beside where you are: the time, the bosses, the enemies, the loot.
+local function UpdateSummary()
+	if not summary then return end
+	local Run = ns.DungeonRun
+	local run = Run:Get()
+	if not run then
+		summary:SetText("")
+		return
+	end
+	local dead, total = 0, entry and #entry.bosses or 0
+	for _, boss in ipairs(entry and entry.bosses or {}) do
+		if IsDead(boss) then dead = dead + 1 end
+	end
+	local parts = {Run:Clock(Run:Elapsed(run))}
+	if total > 0 then parts[#parts + 1] = F.L.RUN_SUMMARY_BOSSES:format(dead, total) end
+	local trash = Run:TrashTotal(entryKey)
+	parts[#parts + 1] = trash and F.L.RUN_SUMMARY_KILLS_OF:format(run.kills, trash) or F.L.RUN_SUMMARY_KILLS:format(run.kills)
+	local money, items = Run:Loot(run)
+	if money + items > 0 then parts[#parts + 1] = Run:Money(money + items) end
+	summary:SetText(table.concat(parts, "  ·  "))
+end
+
 
 --[[ Frames ]]--
 
@@ -477,7 +496,15 @@ local function OnMouseUp(_, button)
 	end
 end
 
-local function OnUpdate()
+local tick = 0
+
+local function OnUpdate(_, elapsed)
+	-- the run's time, once a second
+	tick = tick - elapsed
+	if tick <= 0 then
+		tick = 1
+		UpdateSummary()
+	end
 	if not drag then return end
 	if not IsMouseButtonDown("LeftButton") then
 		drag = nil
@@ -552,6 +579,9 @@ local function Create()
 	title:SetPoint("TOPLEFT", MARGIN, -7)
 	where = T.Text(top, "Small")
 	where:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+	summary = T.Text(top, "Small")
+	summary:SetPoint("LEFT", title, "RIGHT", T.space.md, 0)
+	summary:SetTextColor(T.RGBA("text"))
 	floorLabel = T.Text(top, "Heading")
 	floorLabel:SetPoint("CENTER", top, "CENTER", 0, 0)
 	prevButton = UI.Button(top, {text = "<", width = 28, height = 22, onClick = function()
@@ -643,9 +673,9 @@ local function Open(key, data, name)
 		entryKey, entry, real = key, data, ns.DungeonReal and ns.DungeonReal[key]
 		floorIndex, realIndex, chosen = 1, 1, nil
 	end
-	StartRun(key)
 	title:SetText(name or "")
 	UpdateWhere()
+	UpdateSummary()
 	backButton:Hide()
 	local shown = view:IsShown()
 	view:Show()
@@ -678,6 +708,11 @@ function DungeonMap:Refresh()
 		return
 	end
 	Open(key, data, name)
+end
+
+-- A boss shown on its floor of the drawn map (the tracker's click), the map open.
+function DungeonMap:ShowBoss(boss)
+	if self:IsShown() and boss then RowClick({boss = boss}) end
 end
 
 function DungeonMap:Dismiss()
@@ -724,25 +759,11 @@ for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
 	ns:RegisterEvent(event, function() F.Call(DungeonMap.Refresh, DungeonMap) end)
 end
 
--- A boss defeated: by its encounter ID (the same in every language), else its name.
-ns:RegisterEvent("ENCOUNTER_END", function(_, encounterID, encounterName, _, _, success)
-	if issecret(encounterID) or issecret(success) or (success ~= 1 and success ~= true) then return end
-	if issecret(encounterName) then encounterName = nil end
-	local key, data = Current()
-	if not data then return end
-	for _, boss in ipairs(data.bosses) do
-		local match = encounterName and (boss.n == encounterName or boss.pt == encounterName)
-		for _, id in ipairs(boss.e or {}) do
-			if id == encounterID then match = true end
-		end
-		if match then
-			SetDead(key, boss, true)
-			if DungeonMap:IsShown() and key == entryKey then
-				UpdatePins()
-				UpdateList()
-				Place()
-			end
-			return
-		end
-	end
+-- The run changed (a boss down, an enemy killed, a boss marked by hand): what the map shows of it.
+ns:On("DungeonRunChanged", function()
+	if not DungeonMap:IsShown() then return end
+	UpdatePins()
+	UpdateList()
+	UpdateSummary()
+	if HasDrawn() and not IsReal() and not missing:IsShown() then floorLabel:SetText(FloorText(floorIndex)) end
 end)

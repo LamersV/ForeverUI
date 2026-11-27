@@ -1030,6 +1030,25 @@ A atualização trouxe a opção do jogo "mostrar só o nome" para jogadores ali
 | R18-04 | Chat esmaece | Área nova "Chat" em Opções > Esmaecer (ligada; registrada por `Hub/ChatSkin.lua`): esmaecido, a janela do chat, as mensagens, as abas (texto, luz e linha), a barra de canais e a caixa de digitação ficam transparentes com o resto; mouse em cima: voltam. Apertar Enter para digitar: o chat volta na hora (até 0,2 s) e fica opaco enquanto houver texto na caixa; enviar: volta a esmaecer. Uma janela de sussurro solta também esmaece. Desligar a área: o chat fica como antes (o esmaecer próprio do jogo nas abas continua) | ⬜ |
 | R18-05 | Ferido segura só 10 s | Opções > Esmaecer: a opção agora é "Logo após o combate, enquanto vida e mana sobem (10 s)". Sair de um combate ferido: o HUD fica opaco no máximo 10 s e esmaece (mais o atraso) mesmo com a vida ainda subindo. `/foui fade` mostra `fightEnded=... s ago` e os pedaços sem nome do chat como `+N unnamed` | ⬜ |
 
+## Painel da masmorra (26/11/2026)
+
+Pedido de 26/11/2026, no modelo do "tracker" do DungeonJournal (tempo, XP de mobs, valor do saque, retratos dos chefes e raros) e ligado ao nosso mapa da masmorra. Dentro da masmorra o Forever esconde quem morreu (GUID secreto, sem linhas "morre" no chat): os inimigos vêm do `PARTY_KILL` (o grupo deu o golpe final), os chefes do `ENCOUNTER_END`, e onde cada um morreu não se sabe, só a subzona. Arquivos novos (`Map/DungeonRun.lua`, `Map/DungeonTracker.lua`, `Map/Media/Portraits`, 279 retratos copiados do DungeonJournal): **reiniciar o jogo**. O nosso mapa da masmorra não aparece com o OpenMap carregado (o painel aparece).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R19-01 | Painel ao entrar | Entrar numa masmorra (ex.: Zul'Farrak): o painel aparece à direita, com o nome da masmorra, Tempo / XP de mobs / Valor do saque, Inimigos / Mortes / Chefes, um filete dourado, os retratos redondos dos chefes (5 por linha) e, quando a masmorra tem, "Raros" com os retratos apagados. Chefe sem retrato: o número num disco escuro. Fora de masmorra: some | ⬜ |
+| R19-02 | Tempo | O tempo fica em 0:00 até a primeira morte do grupo e corre a partir dela; para quando caem os chefes com encontro (os opcionais, como os trolls do altar do Templo Afundado, não seguram). Bichinho (nível 1) morto na entrada não começa a contar | ⬜ |
+| R19-03 | Inimigos | Cada inimigo morto pelo grupo soma 1; o golpe final num chefe não conta como inimigo. Na primeira run: só o número. Depois de uma run com os chefes derrotados, a próxima mostra "45/110 41%". Passar o mouse explica | ⬜ |
+| R19-04 | XP e saque | XP de mobs sobe a cada morte (entregar missão lá dentro não soma). Valor do saque: moedas saqueadas mais o preço de venda dos itens que você saqueou; o mouse em cima separa os dois. Vender a um vendedor lá dentro não conta | ⬜ |
+| R19-05 | Mortes | Alguém do grupo morre: Mortes +1 (soltar o espírito e voltar não conta de novo) | ⬜ |
+| R19-06 | Chefes | Matar um chefe: o retrato fica cinza com um visto verde; o mouse mostra "Derrotado aos 8:12". Clique direito marca ou desmarca à mão, e o mapa da masmorra acompanha. Raro: apagado até alguém mirá-lo ou passar o mouse nele (fica colorido); morto, cinza com visto | ⬜ |
+| R19-07 | Clique abre o mapa | Clicar num chefe que está no mapa: abre o mapa da masmorra no andar dele, aproximado nele. Em combate: "O mapa abre depois da luta" e abre quando a luta acaba | ⬜ |
+| R19-08 | Resumo no mapa | No mapa da masmorra, ao lado do nome: "12:34 · chefes 3/6 · inimigos 45/110 · 4g 12s", com o tempo correndo. O nome do andar diz "23 mortos aqui" (as subzonas que o mapa já sabe de qual andar são). A lista e os pinos marcam os chefes do mesmo jeito que o painel | ⬜ |
+| R19-09 | Chefes sem lugar no mapa | Masmorras em que o DungeonJournal lista mais chefes que o mapa (Templo Afundado: Atal'alarion, Ogom...; Presa Negra; Pináculo da Rocha Negra): aparecem no painel e na lista do mapa, sem pino e sem andar | ⬜ |
+| R19-10 | Fechar, zerar e voltar | O "x" esconde o painel até a próxima run; `/foui map masmorra` mostra de novo. "Zerar" pergunta e começa a run de novo (tempo, inimigos e chefes zerados). Sair e voltar em menos de 90 min (20 min depois do último chefe) continua a mesma run; `/reload` lá dentro também. "<Masmorra> foi reiniciada." no chat, fora dela: a próxima entrada começa outra | ⬜ |
+| R19-11 | Modo de Edição e opção | No Modo de Edição (ou `/foui hud`) o painel tem a caixa "Painel da masmorra" e pode ser arrastado; clique direito volta ao lugar padrão. Opções > Mapa-múndi > Masmorras: "Painel da masmorra" desligado esconde | ⬜ |
+| R19-12 | Stockade com um Targorr | O mapa do Stockade mostra Targorr uma vez só (antes, os quatro lugares possíveis dele viravam quatro chefes) | ⬜ |
+
 ## Comandos (antes → depois)
 
 | Antes | Depois | Observação |
@@ -1067,6 +1086,7 @@ A atualização trouxe a opção do jogo "mostrar só o nome" para jogadores ali
 | `/fmap raros` (`rares`) · `/fmap raros limpar` | `/foui map raros` · `/foui map raros limpar` | |
 | `/fmap mapa` (`map`) | `/foui map mapa` | |
 | `/fmap minimapa` (`minimap`) | `/foui map minimapa` | |
+| (novo) | `/foui map masmorra` (`dungeon`) | Mostra de novo o painel da masmorra depois do "x" |
 | `/fmap pinos` (`pins`) · `/fmap pinos todos` | `/foui map pinos` · `/foui map pinos todos` | Diagnóstico |
 | `/fmap botoes` (`buttons`) | `/foui map botoes` | Diagnóstico |
 | `/fmap quadros` (`frames`) | `/foui map quadros` | Diagnóstico |
