@@ -10,10 +10,13 @@
 	client): on PLAYER_ENTER_COMBAT (auto-attack on; not "in combat", that is
 	PLAYER_REGEN_DISABLED) every button whose slot passes C_ActionBar.IsAttackAction starts its
 	red Flash texture (atlas UI-HUD-ActionBar-IconFrame-Flash), shown and hidden every
-	ATTACK_BUTTON_FLASH_TIME (0.4 s) by its OnUpdate; PLAYER_LEAVE_COMBAT stops it.
-	IsAttackAction is false for a macro, even one with "#showtooltip Ataque", so the game never
-	flashes it. GetActionInfo resolves the macro here ("macro", spellID, "spell": the spell its
-	#showtooltip shows), so a macro showing Attack (6603) gets our copy of the flash:
+	ATTACK_BUTTON_FLASH_TIME (0.4 s) by its OnUpdate; PLAYER_LEAVE_COMBAT stops it. But its
+	UpdateFlash (on every aura, flag or pet change) keeps it only while IsAttackAction AND
+	IsCurrentAction, and a macro with "#showtooltip Ataque" does not seem to be the current
+	action (it stays unchecked in game, 27/11): the game's flash on it dies at once, so only
+	that pair counts as "the game flashes it" (/foui flash shows both). GetActionInfo resolves the macro
+	("macro", spellID, "spell": the spell its #showtooltip shows; with only the macro index, its
+	text is read), so a macro showing Attack (6603) gets our copy of the flash:
 	our own texture with the game's atlas, on the game's Flash rect, blinking with an animation
 	group (no OnUpdate). The game's Flash is not used: its own UpdateFlash hides it again on
 	every aura or pet change. Nothing runs while not auto-attacking.
@@ -28,6 +31,7 @@
 
 local _, F = ...
 local ns = F.Hub
+local L = ns.L
 
 local ActionBars = ns:NewModule("ActionBars")
 
@@ -39,8 +43,8 @@ local MANA = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
 -- a flash on every such macro, no state after a /reload until the next event)
 local C_ActionBar, C_Spell = C_ActionBar or {}, C_Spell or {}
 local IsAttackAction, IsAutoRepeatAction = C_ActionBar.IsAttackAction, C_ActionBar.IsAutoRepeatAction
-local HasAction = C_ActionBar.HasAction
-local IsCurrentSpell = C_Spell.IsCurrentSpell
+local HasAction, IsCurrentAction = C_ActionBar.HasAction, C_ActionBar.IsCurrentAction
+local IsCurrentSpell, GetSpellName = C_Spell.IsCurrentSpell, C_Spell.GetSpellName
 local IsAutoAttackSpell, IsAutoRepeatSpell = C_Spell.IsAutoAttackSpell, C_Spell.IsAutoRepeatSpell
 local AUTO_ATTACK = 6603 -- "Attack" / "Ataque"
 -- Auto Shot, Shoot (wand), Shoot (bow / gun / crossbow), Throw
@@ -66,6 +70,7 @@ local function ActionSlot(button)
 	return type(slot) == "number" and slot or nil
 end
 
+-- spellID, isMacro, macro index (when the game gives one)
 local function SpellOf(slot)
 	local actionType, id, subType = GetActionInfo(slot)
 	if actionType == "spell" then
@@ -75,7 +80,7 @@ local function SpellOf(slot)
 		if subType == "spell" then
 			return id, true
 		end
-		return id and GetMacroSpell(id), true
+		return id and GetMacroSpell(id), true, id
 	end
 end
 
@@ -169,14 +174,56 @@ local function SetFlash(button, on)
 	end
 end
 
+-- The macro's own text, when the game gives no spell for it ("macro", macro index, not
+-- "spell"): its "#showtooltip" / "#show" line names Attack (any option of a [condition] list).
+local showsAttack = {} -- macro index -> true / false, until UPDATE_MACROS
+local function IsAttackName(name)
+	name = strtrim(name):lower()
+	if name == "" then return false end
+	local own = GetSpellName and GetSpellName(AUTO_ATTACK)
+	if type(own) == "string" and not issecretvalue(own) and name == own:lower() then return true end
+	return name == "attack" or name == "ataque"
+end
+local function MacroTextShowsAttack(index)
+	if type(index) ~= "number" or issecretvalue(index) or index <= 0 then return false end
+	local known = showsAttack[index]
+	if known ~= nil then return known end
+	local _, _, body = GetMacroInfo(index)
+	local yes = false
+	if type(body) == "string" and not issecretvalue(body) then
+		for line in body:gmatch("[^\r\n]+") do
+			local rest = line:match("^%s*#show%a*%s+(.+)$")
+			if rest then
+				for option in (rest .. ";"):gmatch("([^;]*);") do
+					if IsAttackName((option:gsub("%b[]", ""))) then
+						yes = true
+					end
+				end
+			end
+		end
+	end
+	showsAttack[index] = yes
+	return yes
+end
+
+-- The game keeps a button flashing only while (IsAttackAction and IsCurrentAction) or
+-- IsAutoRepeatAction (UpdateFlash, run again on every aura and pet change). IsAttackAction
+-- can say yes for an Attack macro with IsCurrentAction no: the game then starts the flash on
+-- PLAYER_ENTER_COMBAT and puts it out at the next UpdateFlash. Only a lasting flash counts.
+local function GameFlashesAttack(slot)
+	return Says(IsAttackAction, slot) and Says(IsCurrentAction, slot)
+end
+
 -- A macro showing Attack while auto-attacking, or an auto-repeat spell while auto-repeating,
 -- that the game does not flash itself.
-local function ShouldFlash(slot, spellID, isMacro)
-	if not isMacro or not spellID or issecretvalue(spellID) then return false end
-	if attacking and (spellID == AUTO_ATTACK or Says(IsAutoAttackSpell, spellID)) then
-		return not Says(IsAttackAction, slot)
+local function ShouldFlash(slot, spellID, isMacro, macroIndex)
+	if not isMacro then return false end
+	if issecretvalue(spellID) then spellID = nil end
+	if attacking and ((spellID and (spellID == AUTO_ATTACK or Says(IsAutoAttackSpell, spellID)))
+		or (not spellID and MacroTextShowsAttack(macroIndex))) then
+		return not GameFlashesAttack(slot)
 	end
-	if repeating and (AUTO_REPEAT[spellID] or Says(IsAutoRepeatSpell, spellID)) then
+	if repeating and spellID and (AUTO_REPEAT[spellID] or Says(IsAutoRepeatSpell, spellID)) then
 		return not Says(IsAutoRepeatAction, slot)
 	end
 	return false
@@ -192,13 +239,13 @@ end
 
 local function UpdateButton(button, slot)
 	slot = slot or ActionSlot(button)
-	local spellID, isMacro
+	local spellID, isMacro, macroIndex
 	if slot then
-		spellID, isMacro = SpellOf(slot)
+		spellID, isMacro, macroIndex = SpellOf(slot)
 	end
 	macroButtons[button] = isMacro or nil
 	if FlashOn() or flashes[button] then
-		SetFlash(button, FlashOn() and slot and ShouldFlash(slot, spellID, isMacro))
+		SetFlash(button, FlashOn() and slot and ShouldFlash(slot, spellID, isMacro, macroIndex))
 	end
 
 	local cost = settings.manaCost and ManaCost(spellID)
@@ -357,5 +404,41 @@ function ActionBars:OnLogin()
 	-- a macro's spell can depend on [mod] and [harm]/[help] conditions
 	ns:RegisterEvent("MODIFIER_STATE_CHANGED", Macros)
 	ns:RegisterEvent("PLAYER_TARGET_CHANGED", Macros)
+	ns:RegisterEvent("UPDATE_MACROS", function() wipe(showsAttack) end)
+	-- while flashing: whether the game flashes a macro itself (IsCurrentAction) can change
+	ns:RegisterEvent("ACTIONBAR_UPDATE_STATE", function()
+		if FlashOn() and next(macroButtons) then
+			ns:Defer("actionbarsMacros", UpdateMacros)
+		end
+	end)
+	ns:RegisterCommand("flash", function() ActionBars:Debug() end, L.CMD_FLASH)
 	All()
+end
+
+-- /foui flash: what each macro button gives, to see why one flashes or not
+local function Show(value)
+	if issecretvalue(value) then return "secret" end
+	return tostring(value)
+end
+function ActionBars:Debug()
+	F:Print(("attack %s, repeat %s, option %s"):format(Show(attacking), Show(repeating),
+		Show(settings.attackFlash)))
+	local any
+	for i = 1, #buttons do
+		local button = buttons[i]
+		local slot = ActionSlot(button)
+		local actionType, id, subType
+		if slot then actionType, id, subType = GetActionInfo(slot) end
+		if actionType == "macro" then
+			any = true
+			local spellID, _, macroIndex = SpellOf(slot)
+			local flash = flashes[button]
+			print(("  %s slot %s: %s %s %s | spell %s | text %s | attack %s current %s repeat %s | ours %s, shown %s"):format(
+				button:GetName() or "?", Show(slot), Show(actionType), Show(id), Show(subType), Show(spellID),
+				Show(MacroTextShowsAttack(macroIndex)), Show(IsAttackAction and IsAttackAction(slot)),
+				Show(IsCurrentAction and IsCurrentAction(slot)), Show(IsAutoRepeatAction and IsAutoRepeatAction(slot)),
+				Show(ShouldFlash(slot, spellID, true, macroIndex)), Show(flash and flash.texture:IsShown())))
+		end
+	end
+	if not any then print("  " .. L.FLASH_NO_MACROS) end
 end

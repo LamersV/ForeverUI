@@ -1140,6 +1140,7 @@ Falhas e ideias da análise do MapWise (`docs/ANALISE-MAPWISE.md`, itens 1.1 a 1
 | `/fg help` | `/foui groups help` | Não estava no pedido; sugestão |
 | `/forevergroups` | (removido) | |
 | Tecla FOREVERGROUPS_TOGGLE | A mesma tecla, agora no grupo "ForeverUI" dos atalhos | O nome interno não mudou: a tecla já escolhida continua valendo |
+| (novo, 27/11) | `/foui flash` | Diagnóstico: o que o jogo dá para cada macro nas barras e se ela deve piscar (R26) |
 | (novo, 22/11) | `/foui inspect` · `/foui inspect <busca>` · `/foui inspect forget` | Janela Inspecionar e bestiário; tecla nova FOREVERUI_INSPECT no grupo "ForeverUI" |
 
 ## Removido de propósito
@@ -1166,12 +1167,13 @@ Pedido de 27/11/2026: a macro com `#showtooltip Ataque` pisca em vermelho, como 
 
 | ID | O que mudou | Como testar no jogo | Status |
 |---|---|---|---|
-| R26-01 | Macro pisca ao atacar | Criar uma macro `#showtooltip Ataque` + `/startattack` e pôr na barra ao lado da habilidade Ataque. Atacar um alvo (clique direito ou a macro): as duas piscam em vermelho, no mesmo lugar e no mesmo ritmo do botão do Ataque. Parar o ataque (Esc, trocar de alvo para um amigo, o alvo morrer, `/stopattack`): a macro para de piscar na mesma hora que o Ataque. Só ficar "em combate" sem atacar (ex.: tomar dano parado): nada pisca | ⬜ |
+| R26-01 | Macro pisca ao atacar | Criar uma macro `#showtooltip Ataque` + `/startattack` e pôr na barra ao lado da habilidade Ataque. Atacar um alvo (clique direito ou a macro): as duas piscam em vermelho, no mesmo lugar e no mesmo ritmo do botão do Ataque. Parar o ataque (Esc, trocar de alvo para um amigo, o alvo morrer, `/stopattack`): a macro para de piscar na mesma hora que o Ataque. Só ficar "em combate" sem atacar (ex.: tomar dano parado): nada pisca | ✅ |
 | R26-02 | Outras barras e páginas | A mesma macro nas barras de baixo, da direita e nas barras 5 a 7 (botões menores): pisca do tamanho certo. Trocar a página da barra principal ou de postura/forma (guerreiro, druida) atacando: o botão que passa a mostrar a macro começa a piscar, o que deixou de mostrar para. Arrastar a macro para outro espaço atacando: segue a macro. Editar a macro (`/macro`) para outra magia: para | ⬜ |
 | R26-03 | Macro com condições | `#showtooltip [harm] Ataque; Curar` (ou parecido): pisca só enquanto a macro mostra o Ataque. Uma macro com `/startattack` mas mostrando outra magia: não pisca (o pedido é a macro que mostra o Ataque) | ⬜ |
 | R26-04 | /reload atacando | `/reload` durante o ataque automático: ao voltar, a macro já pisca (se o jogo mantiver o ataque). Entrar numa masmorra ou usar um portal: nada fica piscando depois | ⬜ |
 | R26-05 | Opção e custo | Opções > Interface > Barras de ações: "Piscar o ataque automático nas macros (Ataque, Atirar, Tiro automático)" desligada: nenhuma macro pisca (as habilidades continuam, é do jogo); ligar de novo atacando: volta na hora. `/foui cpu` atacando e parado: o Hub não deve subir (nada roda por quadro) | ⬜ |
 | R26-06 | Tiro automático e varinha | Caçador: macro `#showtooltip Tiro automático` + `/cast Tiro automático` ao lado da habilidade. Atirar: as duas piscam em vermelho no mesmo ritmo; parar (Esc, andar para perto e bater, o alvo morrer): a macro para na mesma hora. Mago, sacerdote ou bruxo com varinha: o mesmo com `#showtooltip Atirar`. Guerreiro ou ladino: Atirar com arco/arma de fogo e Arremessar. Atacar corpo a corpo e atirar em seguida: a macro de Ataque e a de tiro trocam como os botões do jogo. `/reload` atirando: a macro volta a piscar só se a própria habilidade de tiro estiver numa barra (sem ela, a partir do próximo tiro) | ⬜ |
+| R26-07 | Correção: a macro não piscava | A primeira versão deixava a macro de fora quando o jogo diz que ela é um ataque (`IsAttackAction`), achando que o jogo já piscava; mas o jogo só mantém o pisca com a ação "atual" (`IsCurrentAction`), e a macro nunca é. Com a macro do pedido (`#showtooltip Ataque`, `/target [@focus,harm,nodead]`, `/target [noexists,@focus2,harm,nodead]`, `/targetenemy [noexists]`, `/startattack`): atacar e ver as duas piscando juntas (R26-01). Se não piscar: `/foui flash` atacando e mandar as linhas do chat (o que o jogo dá para cada macro: magia, texto, ataque, atual, a nossa decisão) | ✅ |
 
 ## Janela de macros no nosso visual (27/11/2026)
 
