@@ -348,6 +348,8 @@ local L = {
 	SECTION_ACTIONBARS = "Action bars",
 	OPT_MANA_COST = "Mana cost on the action buttons (blue)",
 	OPT_MANA_COST_DESC = "Also for macros, following the spell the macro would cast now.",
+	OPT_ATTACK_FLASH = "Auto-attack flash on Attack, Shoot and Auto Shot macros",
+	OPT_ATTACK_FLASH_DESC = "A macro showing Attack (#showtooltip Attack), Shoot (wand, bow, gun), Throw or Auto Shot blinks red like the spell's own button while it repeats. The game only does it for the spell itself.",
 
 	-- professions
 	OPT_PROF_SHOPPING = "Shopping list",
@@ -980,6 +982,8 @@ if GetLocale() == "ptBR" then
 		SECTION_ACTIONBARS = "Barras de ações",
 		OPT_MANA_COST = "Custo de mana nos botões de ação (azul)",
 		OPT_MANA_COST_DESC = "Também em macros, seguindo a magia que a macro lançaria agora.",
+		OPT_ATTACK_FLASH = "Piscar o ataque automático nas macros (Ataque, Atirar, Tiro automático)",
+		OPT_ATTACK_FLASH_DESC = "Uma macro que mostra o Ataque (#showtooltip Ataque), Atirar (varinha, arco, arma de fogo), Arremessar ou Tiro automático pisca em vermelho como o botão da própria habilidade enquanto ela se repete. O jogo só faz isso na habilidade.",
 
 		OPT_PROF_SHOPPING = "Lista de compras",
 		OPT_PROF_GUIDE = "Sugestões para subir a perícia",

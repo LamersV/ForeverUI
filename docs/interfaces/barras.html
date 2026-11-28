@@ -34,6 +34,8 @@
 	.ab .chk { position: absolute; inset: var(--in); border-radius: 6px; z-index: 2; box-shadow: inset 0 0 7px 2px rgba(79, 195, 247, .8); }
 	.ab .hov { position: absolute; inset: var(--in); border-radius: 6px; z-index: 2; box-shadow: inset 0 0 9px 2px rgba(255, 209, 97, .55); }
 	.ab .fly { position: absolute; left: 50%; top: 1px; margin-left: -6px; width: 12px; height: 12px; color: var(--gold); z-index: 5; }
+	.ab .atk { position: absolute; inset: var(--in); border-radius: 6px; z-index: 2; background: rgba(255, 40, 30, .38); box-shadow: inset 0 0 8px 3px rgba(255, 60, 40, .85); animation: atkflash .8s steps(1) infinite; } /* o Flash vermelho do jogo, 0,4 s aceso, 0,4 s apagado */
+	@keyframes atkflash { 0% { opacity: 1; } 50% { opacity: 0; } }
 	.ab.blue > img { filter: brightness(.55) sepia(1) hue-rotate(180deg) saturate(3); } /* sem mana: o jogo tinge o ícone de azul */
 	.ab.tint::after { border-color: var(--t); }
 	.ab.tint.empty::after { border-color: var(--te); }
@@ -205,6 +207,7 @@
 	<div class="stage">
 		<div class="item"><div class="ab"><img src="img/game/spell_frost_frostbolt02.png" alt=""><span class="hk outline">1</span><span class="mc outline">160</span></div><span class="cap">normal</span></div>
 		<div class="item"><div class="ab"><img src="img/game/spell_fire_selfdestruct.png" alt=""><span class="nm outline">Explosão</span><span class="mc outline up">390</span><span class="hk outline">s6</span></div><span class="cap">macro (custo sobe)</span><span class="mk" style="left:2px;top:2px">12</span></div>
+		<div class="item"><div class="ab"><img src="img/game/inv_sword_04.png" alt=""><span class="atk"></span><span class="nm outline">Ataque</span><span class="hk outline">1</span></div><span class="cap">macro de Ataque, atacando</span><span class="mk" style="left:2px;top:2px">25</span></div>
 		<div class="item"><div class="ab"><img src="img/game/spell_fire_fireball.png" alt=""><span class="cd" style="--p:140deg"></span><span class="cdt outline">5</span><span class="hk outline">3</span></div><span class="cap">em recarga</span></div>
 		<div class="item"><div class="ab"><img src="img/game/spell_nature_polymorph.png" alt=""><span class="hk outline red">7</span><span class="mc outline">120</span></div><span class="cap">fora de alcance</span><span class="mk" style="left:2px;top:2px">13</span></div>
 		<div class="item"><div class="ab blue"><img src="img/game/spell_nature_starfall.png" alt=""><span class="hk outline">4</span><span class="mc outline">340</span></div><span class="cap">sem mana</span></div>
@@ -229,6 +232,7 @@
 		<li><span class="n">14</span><div><b>Marcado</b> (forma, ataque automático, armadura ativa) — o brilho do jogo dessaturado e tingido de ciano: é estado.<span class="src">TintGlows · ActionBars.lua:222</span></div></li>
 		<li><span class="n">15</span><div><b>Mouse em cima</b> — o realce do jogo tingido de dourado.<span class="src">TintGlows · ActionBars.lua:228</span></div></li>
 		<li><span class="n">16</span><div><b>Lista aberta</b> (SpellFlyout) — o fundo do jogo some e fica o nosso painel (fundo da janela a 90% e filete suave); os botões da lista ganham a mesma caixa, um pouco maior por serem pequenos.<span class="src">AfterSpellFlyout · ActionBars.lua:453 · SMALL_GROW :100</span></div></li>
+		<li><span class="n">25</span><div><b>Macro de Ataque, atacando</b> — uma macro que mostra o Ataque (<code>#showtooltip Ataque</code>) pisca em vermelho enquanto o ataque automático está ligado, como o botão do próprio Ataque: a mesma arte do jogo (UI-HUD-ActionBar-IconFrame-Flash) no mesmo lugar, 0,4 s acesa e 0,4 s apagada. O mesmo vale para Tiro automático, Atirar (varinha, arco, arma de fogo) e Arremessar enquanto se repetem. O jogo só faz isso na habilidade; some na hora em que o ataque ou o tiro para. Opção “Piscar o ataque automático nas macros (Ataque, Atirar, Tiro automático)” (página Interface, Barras de ações).<span class="src">Hub/ActionBars.lua · NewFlash · SetAttacking</span></div></li>
 	</ol>
 </section>
 

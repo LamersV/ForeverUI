@@ -1,9 +1,29 @@
 --[[
-	Action bars: the mana cost of each spell, in blue, on the action buttons.
+	Action bars: the mana cost of each spell, in blue, on the action buttons, and the
+	auto-attack flash on macros that show Attack, Shoot (wand, bow, gun), Throw or Auto Shot.
 
-	Only text is added to Blizzard's secure buttons (no hooks, no attributes),
-	so nothing taints them. Events are coalesced into one pass on the next
-	frame, when Blizzard has already updated each button's action slot.
+	Only text and one texture are added to Blizzard's secure buttons (no hooks, no
+	attributes, no field written on a button), so nothing taints them. Events are coalesced
+	into one pass on the next frame, when Blizzard has already updated each button's action slot.
+
+	Attack flash (what the game does, Blizzard_ActionBar Shared/ActionButton.lua, read from this
+	client): on PLAYER_ENTER_COMBAT (auto-attack on; not "in combat", that is
+	PLAYER_REGEN_DISABLED) every button whose slot passes C_ActionBar.IsAttackAction starts its
+	red Flash texture (atlas UI-HUD-ActionBar-IconFrame-Flash), shown and hidden every
+	ATTACK_BUTTON_FLASH_TIME (0.4 s) by its OnUpdate; PLAYER_LEAVE_COMBAT stops it.
+	IsAttackAction is false for a macro, even one with "#showtooltip Ataque", so the game never
+	flashes it. GetActionInfo resolves the macro here ("macro", spellID, "spell": the spell its
+	#showtooltip shows), so a macro showing Attack (6603) gets our copy of the flash:
+	our own texture with the game's atlas, on the game's Flash rect, blinking with an animation
+	group (no OnUpdate). The game's Flash is not used: its own UpdateFlash hides it again on
+	every aura or pet change. Nothing runs while not auto-attacking.
+
+	Auto-repeat (the same file): START_AUTOREPEAT_SPELL starts the flash of every button whose
+	slot passes C_ActionBar.IsAutoRepeatAction (Auto Shot, a wand's Shoot...),
+	STOP_AUTOREPEAT_SPELL stops it unless the button is also an attack. Same for our macros:
+	a macro whose spell passes C_Spell.IsAutoRepeatSpell (documented in this client's
+	SpellDocumentation, with IsAutoAttackSpell) flashes while auto-repeat is on. The game
+	names no spell in the event, so every auto-repeat macro flashes (one is used at a time).
 --]]
 
 local _, F = ...
@@ -15,6 +35,17 @@ local issecretvalue = issecretvalue or function() return false end
 local GetActionInfo, GetMacroSpell = GetActionInfo, GetMacroSpell
 local GetPowerCost = C_Spell and C_Spell.GetSpellPowerCost or GetSpellPowerCost
 local MANA = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
+-- (all in this client's API documentation; missing on another client: the spell lists below,
+-- a flash on every such macro, no state after a /reload until the next event)
+local C_ActionBar, C_Spell = C_ActionBar or {}, C_Spell or {}
+local IsAttackAction, IsAutoRepeatAction = C_ActionBar.IsAttackAction, C_ActionBar.IsAutoRepeatAction
+local HasAction = C_ActionBar.HasAction
+local IsCurrentSpell = C_Spell.IsCurrentSpell
+local IsAutoAttackSpell, IsAutoRepeatSpell = C_Spell.IsAutoAttackSpell, C_Spell.IsAutoRepeatSpell
+local AUTO_ATTACK = 6603 -- "Attack" / "Ataque"
+-- Auto Shot, Shoot (wand), Shoot (bow / gun / crossbow), Throw
+local AUTO_REPEAT = {[75] = true, [5019] = true, [3018] = true, [2764] = true}
+local FLASH_ATLAS = "UI-HUD-ActionBar-IconFrame-Flash"
 
 local BARS = {"ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
 	"MultiBarRightButton", "MultiBarLeftButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button"}
@@ -22,6 +53,9 @@ local BARS = {"ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightBu
 local buttons = {} -- every action button found
 local labels = {} -- button -> cost font string (created when first needed)
 local macroButtons = {} -- buttons showing a macro: their spell changes with modifiers and target
+local flashes = setmetatable({}, {__mode = "k"}) -- button -> {texture, blink} (when first needed)
+local attacking = false -- auto-attack on (PLAYER_ENTER_COMBAT / PLAYER_LEAVE_COMBAT)
+local repeating = false -- auto-repeat on (START_AUTOREPEAT_SPELL / STOP_AUTOREPEAT_SPELL)
 local settings
 
 local function ActionSlot(button)
@@ -81,6 +115,81 @@ local function ManaCost(spellID)
 	return cost
 end
 
+--[[ Attack flash ]]--
+
+local function FlashOn()
+	return (attacking or repeating) and settings.attackFlash
+end
+
+-- A readable true from the game's test (a secret or missing answer counts as no).
+local function Says(test, ...)
+	if not test then return false end
+	local yes = test(...)
+	return not issecretvalue(yes) and yes == true
+end
+
+-- The game's flash rect and atlas (the small bars resize it), blinking like the game's: on for
+-- ATTACK_BUTTON_FLASH_TIME, off for as long, from the moment it starts.
+local function NewFlash(button)
+	local native = button.Flash
+	local isTexture = type(native) == "table" and type(native.GetObjectType) == "function"
+		and native:GetObjectType() == "Texture"
+	local atlas = isTexture and type(native.GetAtlas) == "function" and native:GetAtlas()
+	local texture = button:CreateTexture(nil, "ARTWORK", nil, 2) -- (the game's: ARTWORK 1)
+	texture:SetAtlas(type(atlas) == "string" and atlas ~= "" and atlas or FLASH_ATLAS)
+	texture:SetAllPoints(isTexture and native or button)
+	texture:Hide()
+
+	local time = tonumber(ATTACK_BUTTON_FLASH_TIME) or 0.4
+	local blink = texture:CreateAnimationGroup()
+	blink:SetLooping("REPEAT")
+	for order, alpha in ipairs({1, 0}) do
+		local step = blink:CreateAnimation("Alpha")
+		step:SetFromAlpha(alpha)
+		step:SetToAlpha(alpha)
+		step:SetDuration(time)
+		step:SetOrder(order)
+	end
+	local flash = {texture = texture, blink = blink}
+	flashes[button] = flash
+	return flash
+end
+
+local function SetFlash(button, on)
+	local flash = flashes[button]
+	if on then
+		flash = flash or NewFlash(button)
+		if not flash.texture:IsShown() then
+			flash.texture:Show()
+			flash.blink:Play()
+		end
+	elseif flash and flash.texture:IsShown() then
+		flash.blink:Stop()
+		flash.texture:Hide()
+	end
+end
+
+-- A macro showing Attack while auto-attacking, or an auto-repeat spell while auto-repeating,
+-- that the game does not flash itself.
+local function ShouldFlash(slot, spellID, isMacro)
+	if not isMacro or not spellID or issecretvalue(spellID) then return false end
+	if attacking and (spellID == AUTO_ATTACK or Says(IsAutoAttackSpell, spellID)) then
+		return not Says(IsAttackAction, slot)
+	end
+	if repeating and (AUTO_REPEAT[spellID] or Says(IsAutoRepeatSpell, spellID)) then
+		return not Says(IsAutoRepeatAction, slot)
+	end
+	return false
+end
+
+local function StopAllFlashes()
+	for button in pairs(flashes) do
+		SetFlash(button, false)
+	end
+end
+
+--[[ Buttons ]]--
+
 local function UpdateButton(button, slot)
 	slot = slot or ActionSlot(button)
 	local spellID, isMacro
@@ -88,6 +197,9 @@ local function UpdateButton(button, slot)
 		spellID, isMacro = SpellOf(slot)
 	end
 	macroButtons[button] = isMacro or nil
+	if FlashOn() or flashes[button] then
+		SetFlash(button, FlashOn() and slot and ShouldFlash(slot, spellID, isMacro))
+	end
 
 	local cost = settings.manaCost and ManaCost(spellID)
 	local label = labels[button]
@@ -171,18 +283,56 @@ function ActionBars:OnLogin()
 	end
 	if #buttons == 0 then return end
 
+	-- (nothing to do with the mana cost off and no auto-attack)
+	local function Busy()
+		return settings.manaCost or next(labels) or FlashOn()
+	end
 	local function All()
-		if settings.manaCost or next(labels) then
+		if Busy() then
 			ns:Defer("actionbars", UpdateAll)
 		end
 	end
 	local function Macros()
-		if settings.manaCost and next(macroButtons) then
+		if (settings.manaCost or FlashOn()) and next(macroButtons) then
 			ns:Defer("actionbarsMacros", UpdateMacros)
 		end
 	end
 
-	for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ACTIONBAR_PAGE_CHANGED",
+	-- auto-attack: the game's own state, for a /reload while attacking (zoning stops it)
+	local function ReadAttacking()
+		return Says(IsCurrentSpell, AUTO_ATTACK)
+	end
+	-- auto-repeat: the game has no "is repeating" question, only per slot; seen when the
+	-- spell itself (not only a macro) is on a bar
+	local function ReadRepeating()
+		for i = 1, #buttons do
+			local slot = ActionSlot(buttons[i])
+			if slot and Says(HasAction, slot) and Says(IsAutoRepeatAction, slot) then
+				return true
+			end
+		end
+		return false
+	end
+	-- on and off in the same frame as the game's flash (no deferred pass)
+	local function Changed()
+		if FlashOn() then
+			UpdateAll()
+		else
+			StopAllFlashes()
+		end
+	end
+	ns:RegisterEvent("PLAYER_ENTER_COMBAT", function() attacking = true; Changed() end)
+	ns:RegisterEvent("PLAYER_LEAVE_COMBAT", function() attacking = false; Changed() end)
+	ns:RegisterEvent("START_AUTOREPEAT_SPELL", function() repeating = true; Changed() end)
+	ns:RegisterEvent("STOP_AUTOREPEAT_SPELL", function() repeating = false; Changed() end)
+	ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+		attacking, repeating = ReadAttacking(), ReadRepeating()
+		if not FlashOn() then StopAllFlashes() end
+		All()
+	end)
+	attacking, repeating = ReadAttacking(), ReadRepeating()
+
+	for _, event in ipairs({"ACTIONBAR_PAGE_CHANGED",
 		"UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "SPELLS_CHANGED", "UPDATE_MACROS"}) do
 		ns:RegisterEvent(event, All)
 	end
@@ -196,7 +346,7 @@ function ActionBars:OnLogin()
 	end
 	-- one slot changed (0 or none: all of them)
 	ns:RegisterEvent("ACTIONBAR_SLOT_CHANGED", function(_, slot)
-		if not settings.manaCost and not next(labels) then return end
+		if not Busy() then return end
 		if issecretvalue(slot) or type(slot) ~= "number" or slot == 0 then
 			All()
 			return

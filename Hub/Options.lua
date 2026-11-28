@@ -219,6 +219,8 @@ S:AddPage(Page("interface", F.L.PAGE_SCREEN, "INV_Misc_Gear_01", 60), function(P
 	P:Section(L.SECTION_ACTIONBARS)
 	P:Check{"actionbars.manaCost", L.OPT_MANA_COST, tip = L.OPT_MANA_COST_DESC,
 		apply = function() ns.ActionBars:Refresh() end}
+	P:Check{"actionbars.attackFlash", L.OPT_ATTACK_FLASH, tip = L.OPT_ATTACK_FLASH_DESC,
+		apply = function() ns.ActionBars:Refresh() end}
 
 	P:Section(L.SECTION_SPARKLES)
 	local function Beacon() ns.QuestGlow:Refresh() end

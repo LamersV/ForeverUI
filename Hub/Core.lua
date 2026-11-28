@@ -81,7 +81,7 @@ ns.defaults = {
 	},
 	durability = {show = true, warn = true, threshold = 20, repairCost = true},
 	xp = {show = true},
-	actionbars = {manaCost = true},
+	actionbars = {manaCost = true, attackFlash = true},
 	professions = {
 		shopping = true, -- shopping list, its window and the merchant button
 		guide = true, -- leveling suggestions beside the profession window
