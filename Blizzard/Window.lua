@@ -58,8 +58,17 @@
 		                                whole; box.custom then true: Kit.CopyIcon leaves that icon alone
 		Kit.ButtonBox(button, fill, rim, size)   our raised box on a button (whole, or a square)
 		Kit.PanelButton(button, withBorder)      a UIPanelButtonTemplate button in our box
+		Kit.StyledButton(button, style) the same in one of Skin.styles ("primary": the main action),
+		                                greyed while the game disables it
 		Kit.PageButton(button, direction, size)  a page arrow: our square box and chevron;
 		                                Kit.PaintPageButton(button) greys it while disabled
+		Kit.TopTab(tab, height)         a PanelTopTabButtonTemplate tab as our box (height: fixed and
+		                                centred, the text kept on it); Kit.PaintTopTab(tab, selected)
+		Kit.IconCell(button)            an icon cell (SelectorButtonTemplate) in our square box, cyan
+		                                when selected, the bag's empty slot when it has no icon; call
+		                                again after each update of its grid
+		Kit.IconPicker(popup)           an IconSelectorPopupFrameTemplate (name, icon grid) in our look
+		Kit.BodyUnder(body, frames)     our body under frames made at a fixed frame level
 		Kit.FilterDropdown(button)      a WowStyle1FilterDropdown in our button box
 		Kit.Dropdown(dropdown, arrowOnly)   a WowStyle1Dropdown (or arrow-only one) in our control box
 		Kit.ItemButton(button)          an item button's icon in our box, its rim in the item's quality colour
@@ -75,8 +84,10 @@
 		                                waits out combat then; any other window is dressed at once
 
 	Taint: as every skin, only looks; our textures are made on the game's frames but kept in Kit.parts;
-	hooks are hooksecurefunc (the global SetItemButtonQuality, each scroll box's Update) and
-	HookScript (a search box's focus and text scripts).
+	hooks are hooksecurefunc (the global SetItemButtonQuality, each scroll box's Update, a styled
+	button's Enable / Disable / SetEnabled, an icon picker's Update) and HookScript (a search
+	box's and a name box's focus and text scripts, a top tab's OnSizeChanged, an icon picker's
+	OnShow).
 --]]
 
 local _, F = ...
@@ -1109,6 +1120,108 @@ function Kit.PaintPageButton(button)
 	chevron:SetVertexColor(T.RGBA(button:IsEnabled() and "text" or "textDisabled"))
 end
 
+-- a styled button's box in its style's colours, the disabled ones while the game disables it
+local function PaintStyledButton(button)
+	local refs = parts[button]
+	if type(refs) ~= "table" or not refs.style then return end
+	local colors = Skin.styles[refs.style][button:IsEnabled() and "normal" or "disabled"]
+	refs.fill:SetVertexColor(T.RGBA(colors[1]))
+	refs.rim:SetVertexColor(T.RGBA(colors[2]))
+end
+
+local function RepaintStyledButton(button) F.Call(PaintStyledButton, button) end
+
+-- A UIPanelButtonTemplate kin (Left / Middle / Right, swapped by state: the alpha holds) in our
+-- box in one of Skin.styles (style: "primary" for a window's main action, default "button"), a
+-- gold rim on hover, greyed after each Enable / Disable / SetEnabled while disabled.
+-- parts[button] = {fill, rim, style}.
+function Kit.StyledButton(button, style)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.Fade(button.Left)
+	Kit.Fade(button.Middle)
+	Kit.Fade(button.Right)
+	Kit.Fade(button.GetHighlightTexture and button:GetHighlightTexture())
+	local fill = Sliced(button, "fill", "BACKGROUND", -8)
+	fill:SetAllPoints(button)
+	local rim = Sliced(button, "rim", "BORDER", -8)
+	rim:SetAllPoints(fill)
+	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	parts[button] = {fill = fill, rim = rim, style = Skin.styles[style] and style or "button"}
+	for _, method in ipairs({"Enable", "Disable", "SetEnabled"}) do
+		hooksecurefunc(button, method, RepaintStyledButton)
+	end
+	PaintStyledButton(button)
+	return parts[button]
+end
+
+
+--[[ Top tabs (PanelTopTabButtonTemplate: a window's tabs over its content) ]]--
+
+-- our box TOP_TAB_PAD above and below the tab's text (the game moves the text between the
+-- selected and the other state: the box goes with it), TOP_TAB_IN in from the tab's sides
+local TOP_TAB_PAD, TOP_TAB_IN = 6, 4
+
+-- tab -> the y of its text from its centre, for the tabs whose box stays put (Kit.TopTab's
+-- height): the game moves the text 4 px between its two states, we set it back after each
+local centred = setmetatable({}, {__mode = "k"})
+local centringHooked = false
+
+local function Recentre(tab)
+	local y = centred[tab]
+	if y and IsFrame(tab.Text) then tab.Text:SetPoint("CENTER", tab, "CENTER", 0, y) end
+end
+
+local function RecentreCall(tab) F.Call(Recentre, tab) end
+
+-- A top tab as one of our boxes (its art faded: shown and hidden with the selection, and its
+-- highlight); Kit.PaintTopTab: the selected one cyan. parts[tab] = {fill, rim}.
+-- height: our box that high, centred on the tab and fixed, the tab's text kept on its centre
+-- (after each PanelTemplates_SelectTab / DeselectTab); without it, the box follows the text.
+function Kit.TopTab(tab, height)
+	if not IsFrame(tab) or parts[tab] then return end
+	Kit.FadeRegions(tab)
+	local fill = Sliced(tab, "fill", "BACKGROUND", -8, "raised")
+	local text = tab.Text or (tab.GetFontString and tab:GetFontString())
+	if height then
+		fill:SetPoint("LEFT", tab, "LEFT", TOP_TAB_IN, 0)
+		fill:SetPoint("RIGHT", tab, "RIGHT", -TOP_TAB_IN, 0)
+		fill:SetHeight(height)
+		if IsFrame(tab.Text) then
+			centred[tab] = 0
+			if not centringHooked then
+				centringHooked = true
+				for _, name in ipairs({"PanelTemplates_SelectTab", "PanelTemplates_DeselectTab"}) do
+					if type(_G[name]) == "function" then hooksecurefunc(name, RecentreCall) end
+				end
+			end
+			Recentre(tab)
+		end
+	elseif IsFrame(text) then
+		-- (centred on the text; as wide as the tab, again when the game resizes it)
+		fill:SetPoint("TOP", text, "TOP", 0, TOP_TAB_PAD)
+		fill:SetPoint("BOTTOM", text, "BOTTOM", 0, -TOP_TAB_PAD)
+		local function Width() fill:SetWidth(math.max(1, (tab:GetWidth() or 0) - 2 * TOP_TAB_IN)) end
+		Width()
+		tab:HookScript("OnSizeChanged", Width)
+	else
+		fill:SetPoint("LEFT", tab, "LEFT", TOP_TAB_IN, 0)
+		fill:SetPoint("RIGHT", tab, "RIGHT", -TOP_TAB_IN, 0)
+		fill:SetHeight(2 * TOP_TAB_PAD + 12)
+	end
+	local rim = Sliced(tab, "rim", "BORDER", -8, "rimSoft")
+	rim:SetAllPoints(fill)
+	Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	parts[tab] = {fill = fill, rim = rim}
+	return parts[tab]
+end
+
+function Kit.PaintTopTab(tab, selected)
+	local refs = IsFrame(tab) and parts[tab]
+	if type(refs) ~= "table" or not refs.fill then return end
+	refs.fill:SetVertexColor(T.RGBA(selected and "hover" or "raised"))
+	refs.rim:SetVertexColor(T.RGBA(selected and "accent" or "rimSoft"))
+end
+
 
 --[[ Insets, money boxes, inputs ]]--
 
@@ -1432,6 +1545,173 @@ function Kit.Dropdown(dropdown, arrowOnly)
 	end
 	parts[dropdown] = fill
 	return fill
+end
+
+
+--[[ Icon cells and the icon picker (SelectorButtonTemplate, IconSelectorPopupFrameTemplate) ]]--
+
+-- the icon picker: our line ICON_PICKER_HEADER under its top (between the name and selected
+-- icon and the icon list); the name box ICON_PICKER_INPUT high, ICON_PICKER_PAD past the edit
+-- box's sides; the cells' box ICON_CELL_OUTSET past the icon (the rim hugs it)
+local ICON_PICKER_HEADER, ICON_PICKER_INPUT, ICON_PICKER_PAD = 62, T.size.control, 6
+local ICON_CELL_OUTSET = 1
+
+-- an empty cell's well: the bag window's empty slot (the game's atlas our bags show, cropped as
+-- theirs, Hub/Bags/Item.lua)
+local EMPTY_SLOT_ATLAS, EMPTY_SLOT_CROP = "bags-item-slot64", 0.07
+local wells = setmetatable({}, {__mode = "k"}) -- icon cell -> its well (nil: no atlas)
+
+local function HasIcon(icon)
+	local file = icon:GetTexture()
+	return file ~= nil and file ~= "" and file ~= 0
+end
+
+-- an icon cell's rim: cyan on the selected icon (the game's SelectedTexture, faded, followed),
+-- the bag slot's rim on an empty cell (an unused macro slot), which shows the bag's well
+local function PaintIconCell(button)
+	local rim = parts[button]
+	if not IsFrame(rim) then return end
+	local selected = IsFrame(button.SelectedTexture) and button.SelectedTexture:IsShown()
+	local empty = not HasIcon(button.Icon)
+	local color = "rimSoft"
+	if selected then
+		color = "accent"
+	elseif empty then
+		color = "edge"
+	end
+	rim:SetVertexColor(T.RGBA(color))
+	if wells[button] then wells[button]:SetShown(empty) end
+end
+
+local function Well(button, icon)
+	local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(EMPTY_SLOT_ATLAS)
+	if not info then return end
+	local well = button:CreateTexture(nil, "BACKGROUND", nil, -7)
+	well:SetAtlas(EMPTY_SLOT_ATLAS)
+	local left, top, _, bottom, right = well:GetTexCoord()
+	local dx, dy = (right - left) * EMPTY_SLOT_CROP, (bottom - top) * EMPTY_SLOT_CROP
+	well:SetTexCoord(left + dx, right - dx, top + dy, bottom - dy)
+	well:SetAllPoints(icon)
+	well:Hide()
+	wells[button] = well
+end
+
+-- An icon cell (SelectorButtonTemplate, 36 x 36: the empty slot art in BACKGROUND, Icon the
+-- normal texture, SelectedTexture shown by UpdateSelectedTexture, Highlight; MacroButtonTemplate
+-- adds a Name) or a lone icon button of the same pieces: the game's art faded, the icon cropped
+-- in our square box (gold rim under the mouse, cyan on the selected icon). Call it for every
+-- cell a grid shows after each of its updates (cells are reused while scrolling): dressed once,
+-- the icon cropped and the rim painted again.
+function Kit.IconCell(button)
+	local icon = IsFrame(button) and button.Icon
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
+	icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	if parts[button] then
+		PaintIconCell(button)
+		return
+	end
+	for _, region in ipairs({button:GetRegions()}) do
+		if region ~= icon and region:IsObjectType("Texture") and region:GetDrawLayer() == "BACKGROUND" then
+			region:SetAlpha(0)
+		end
+	end
+	Kit.Fade(button.SelectedTexture)
+	Kit.Fade(button.Highlight)
+	Kit.Fade(button:GetHighlightTexture())
+	parts[button] = Kit.IconBox(button, icon, ICON_CELL_OUTSET)
+	Well(button, icon)
+	Kit.FollowShown(button.SelectedTexture, function() PaintIconCell(button) end)
+	PaintIconCell(button)
+end
+
+-- A body of ours goes under frames made at a fixed frame level (XML), or its dark body would
+-- cover them (raising the window moves both alike).
+function Kit.BodyUnder(body, frames)
+	local lowest
+	for _, frame in ipairs(frames) do
+		if IsFrame(frame) then
+			local level = frame:GetFrameLevel()
+			if not lowest or level < lowest then lowest = level end
+		end
+	end
+	if lowest and body:GetFrameLevel() >= lowest then body:SetFrameLevel(math.max(0, lowest - 1)) end
+end
+
+-- the picker's name box: our input box, its rim cyan while it has the focus
+local function PaintNameBox(box)
+	local refs = parts[box]
+	if type(refs) ~= "table" or not refs.nameBox then return end
+	local style = Skin.styles.control[box:HasFocus() and "focus" or "normal"]
+	refs.fill:SetVertexColor(T.RGBA(style[1]))
+	refs.rim:SetVertexColor(T.RGBA(style[2]))
+end
+
+local function RepaintNameBox(box) F.Call(PaintNameBox, box) end
+
+-- The name's edit box (its IconSelectorPopupName Left / Middle / Right art, 29 high from its
+-- top): that art faded, our input box ICON_PICKER_INPUT high, centred on the edit box.
+local function DressNameBox(box)
+	if not IsFrame(box) or parts[box] then return end
+	Kit.Fade(box.IconSelectorPopupNameLeft)
+	Kit.Fade(box.IconSelectorPopupNameMiddle)
+	Kit.Fade(box.IconSelectorPopupNameRight)
+	local fill = Sliced(box, "fill", "BACKGROUND", -8)
+	fill:SetPoint("LEFT", box, "LEFT", -ICON_PICKER_PAD, 0)
+	fill:SetPoint("RIGHT", box, "RIGHT", ICON_PICKER_PAD, 0)
+	fill:SetHeight(ICON_PICKER_INPUT)
+	local rim = Sliced(box, "rim", "BORDER", -8)
+	rim:SetAllPoints(fill)
+	parts[box] = {fill = fill, rim = rim, nameBox = true}
+	box:HookScript("OnEditFocusGained", RepaintNameBox)
+	box:HookScript("OnEditFocusLost", RepaintNameBox)
+	PaintNameBox(box)
+end
+
+-- on each show and Update: the selection frame's art faded again (a nine-slice layout applied
+-- again would bring it back), the selected icon cropped again
+local function RefreshIconPicker(popup)
+	local border = popup.BorderBox
+	if not IsFrame(border) then return end
+	Kit.FadeRegions(border)
+	local area = border.SelectedIconArea
+	if IsFrame(area) then Kit.IconCell(area.SelectedIconButton) end
+end
+
+local function RefreshIconPickerCall(popup) F.Call(RefreshIconPicker, popup) end
+
+-- An icon picker (IconSelectorPopupFrameTemplate, 525 x 495: the macro window's, the transmog
+-- outfits', the equipment sets'): BG (black, 80%) faded, our window body (shadow, gold rim) with
+-- a line under the name and selected icon; BorderBox (SelectionFrameTemplate, a nine-slice panel
+-- at frame level 50: its art faded, Okay as our main button and Cancel ours, greyed while
+-- disabled), the name in our input box (cyan with the focus), the icon type dropdown, the texts
+-- in our fonts; the icon list (ScrollBoxSelectorTemplate: a grid ScrollBox made on its first
+-- show, MinimalScrollBar) our scroll bar and every cell in our box (Kit.IconCell, after each of
+-- the grid's updates). Followed through the popup's OnShow and its Update. Once.
+function Kit.IconPicker(popup)
+	if not IsFrame(popup) or parts[popup] then return end
+	local border, selector = popup.BorderBox, popup.IconSelector
+	if not IsFrame(border) then return end
+	Kit.Fade(popup.BG)
+	local body = Kit.Body(popup, ICON_PICKER_HEADER)
+	Kit.BodyUnder(body, {border, selector})
+	F.Call(Kit.StyledButton, border.OkayButton, "primary")
+	F.Call(Kit.StyledButton, border.CancelButton)
+	F.Call(DressNameBox, border.IconSelectorEditBox)
+	F.Call(Kit.Dropdown, border.IconTypeDropdown)
+	Kit.Font(border.EditBoxHeaderText, "Body", "text")
+	Kit.Font(border.IconSelectionText, "Body", "text")
+	local area = border.SelectedIconArea
+	if IsFrame(area) then
+		local texts = area.SelectedIconText
+		if IsFrame(texts) then Kit.Font(texts.SelectedIconHeader, "Body", "title") end
+	end
+	if IsFrame(selector) then
+		F.Call(Kit.ScrollBar, selector.ScrollBar)
+		Kit.EachElement(selector.ScrollBox, Kit.IconCell)
+	end
+	RefreshIconPicker(popup)
+	popup:HookScript("OnShow", RefreshIconPickerCall)
+	if type(popup.Update) == "function" then hooksecurefunc(popup, "Update", RefreshIconPickerCall) end
 end
 
 

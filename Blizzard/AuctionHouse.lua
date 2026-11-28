@@ -101,9 +101,6 @@ local TITLE_H = 22 -- the title bar (the search bar starts 29 down)
 local ROW_GAP = 1 -- a row's box: 1 in from its top and bottom (2 px between two boxes)
 local SQUARE = 24 -- our box on the square icon buttons (32 x 32)
 local ARROW = 10 -- our chevron as a header's sort arrow
--- the Auctions tab's own tabs: our box TAB_PAD above and below the tab's text (the game moves the
--- text between the selected and the other state: the box goes with it), TAB_IN in from the sides
-local TAB_PAD, TAB_IN = 6, 4
 -- the large inputs (LargeInputBoxTemplate, 33 high, the text 5 px over the bottom inset): our box
 -- INPUT_H high, INPUT_LIFT up, so it lines up with the 22-high buttons beside it (Max: +2)
 local INPUT_H, INPUT_LIFT = 22, 2
@@ -443,48 +440,17 @@ local function DressBuyFrames()
 end
 
 -- the Auctions frame's own tabs (Auctions, Bids): the selected one cyan
-local topTabs = {}
 local function PaintTopTabs(frame)
 	local selected = frame.selectedTab -- (PanelTemplates_SetTab's, read only)
-	for _, tab in ipairs(topTabs) do
-		local refs = parts[tab]
-		if type(refs) == "table" then
-			local on = selected == tab:GetID()
-			refs.fill:SetVertexColor(T.RGBA(on and "hover" or "raised"))
-			refs.rim:SetVertexColor(T.RGBA(on and "accent" or "rimSoft"))
-		end
+	for _, tab in ipairs({frame.AuctionsTab, frame.BidsTab}) do
+		if IsFrame(tab) then Kit.PaintTopTab(tab, selected == tab:GetID()) end
 	end
-end
-
-local function DressTopTab(tab)
-	if not IsFrame(tab) or parts[tab] then return end
-	FadeRegions(tab) -- the tab art (shown and hidden with the selection), its highlight
-	local fill = Sliced(tab, "fill", "BACKGROUND", -8, "raised")
-	local text = tab.Text or tab:GetFontString()
-	if IsFrame(text) then
-		-- (centred on the text, which the game moves up and down with the state: the box goes
-		-- with it; as wide as the tab, again when the game resizes it)
-		fill:SetPoint("TOP", text, "TOP", 0, TAB_PAD)
-		fill:SetPoint("BOTTOM", text, "BOTTOM", 0, -TAB_PAD)
-		local function Width() fill:SetWidth(math.max(1, (tab:GetWidth() or 0) - 2 * TAB_IN)) end
-		Width()
-		tab:HookScript("OnSizeChanged", Width)
-	else
-		fill:SetPoint("LEFT", tab, "LEFT", TAB_IN, 0)
-		fill:SetPoint("RIGHT", tab, "RIGHT", -TAB_IN, 0)
-		fill:SetHeight(2 * TAB_PAD + 12)
-	end
-	local rim = Sliced(tab, "rim", "BORDER", -8, "rimSoft")
-	rim:SetAllPoints(fill)
-	Sliced(tab, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[tab] = {fill = fill, rim = rim}
-	topTabs[#topTabs + 1] = tab
 end
 
 local function DressAuctionsFrame(frame)
 	if not IsFrame(frame) then return end
-	F.Call(DressTopTab, frame.AuctionsTab)
-	F.Call(DressTopTab, frame.BidsTab)
+	F.Call(Kit.TopTab, frame.AuctionsTab)
+	F.Call(Kit.TopTab, frame.BidsTab)
 	if type(frame.SetTab) == "function" then
 		hooksecurefunc(frame, "SetTab", function() F.Call(PaintTopTabs, frame) end)
 	end
