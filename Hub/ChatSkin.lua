@@ -528,9 +528,44 @@ local function Layout()
 	end
 end
 
+-- The game's Edit Mode box over the chat (ChatFrame1.Selection) around our family: its XML puts
+-- it 32 / 60 / 25 / 32 px past the frame, room for the game's own chat art, so it stood well
+-- past ours. Here it spans the strip's (and the channel bar's) top, the window box's sides and
+-- the input box's bottom, as offsets from the chat frame (the first point TOPLEFT and the
+-- second BOTTOMRIGHT, as the game reads them for its snapping). Only its anchors change; the
+-- game's code never anchors it again.
+local function Edge(region, side)
+	if not (region and region:IsShown()) then return end
+	local value = region["Get" .. side](region)
+	if not value then return end
+	return value * region:GetEffectiveScale()
+end
+
+local function FitSelection()
+	local chat = ChatFrame1
+	local selection = chat and chat.Selection
+	local box = windows[chat]
+	if not (selection and selection.SetPoint and box and chat:GetLeft()) then return end
+	local scale = chat:GetEffectiveScale()
+	local left, right = Edge(box, "Left"), Edge(box, "Right")
+	local top, bottom = Edge(box, "Top"), Edge(box, "Bottom")
+	if not (left and right and top and bottom) then return end
+	for _, region in ipairs({strips.dock, _G.ForeverHubChatBar}) do
+		local edge = Edge(region, "Top")
+		if edge and edge > top then top = edge end
+	end
+	local input = boxes[_G.ChatFrame1EditBox]
+	local low = Edge(input, "Bottom")
+	if low and low < bottom then bottom = low end
+	selection:ClearAllPoints()
+	selection:SetPoint("TOPLEFT", chat, "TOPLEFT", left / scale - chat:GetLeft(), top / scale - chat:GetTop())
+	selection:SetPoint("BOTTOMRIGHT", chat, "BOTTOMRIGHT", right / scale - chat:GetRight(), bottom / scale - chat:GetBottom())
+end
+
 local function Relayout()
 	Layout()
 	for editBox in pairs(boxes) do AlignEditBox(editBox) end
+	FitSelection()
 end
 
 local function Update()
@@ -650,6 +685,10 @@ function ChatSkin:OnLogin()
 	ns:RegisterEvent("UPDATE_BINDINGS", function()
 		for editBox in pairs(boxes) do PaintEditBox(editBox) end
 	end)
+	-- the Edit Mode box fitted again when it shows (and after each layout: Relayout)
+	if EventRegistry and EventRegistry.RegisterCallback then
+		EventRegistry:RegisterCallback("EditMode.Enter", function() C_Timer.After(0, FitSelection) end, ChatSkin)
+	end
 	-- the tabs are laid out a moment after login
 	C_Timer.After(1, function()
 		Update()
