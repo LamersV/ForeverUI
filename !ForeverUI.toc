@@ -108,6 +108,8 @@ Blizzard\AuctionHouse.lua
 Blizzard\DressUp.lua
 Blizzard\Transmog.lua
 Blizzard\Macro.lua
+Blizzard\EditMode.lua
+Blizzard\HelpTips.lua
 Blizzard\Dialogue\Core.lua
 Blizzard\Dialogue\Gossip.lua
 Blizzard\Dialogue\Quest.lua

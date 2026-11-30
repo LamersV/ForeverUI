@@ -20,8 +20,8 @@
 		Kit.Hold(region)                alpha 0, held there by a hook on its SetAlpha
 		Kit.FadePool(pool)              the regions of a pool's frames (dividers) at alpha 0
 		Kit.Shadowed(text), Kit.Font(text, font, color, keepSize)
-		Kit.Body(window, titleH)        our window body on a frame of ours behind window, a line under the title
-		                                (titleH nil: no line, a window without a title: the game's dialogs)
+		Kit.Body(window, titleH, outside)   our window body on a frame of ours behind window, a line under the title
+		                                (titleH nil: no line, a window without a title: the game's dialogs; outside: beside it, not a child)
 		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
@@ -220,12 +220,34 @@ end
 --[[ Window: body, title, title buttons ]]--
 
 -- Our body (Theme/Skin.lua's window) on a frame of ours, a line titleH below the top (no
--- titleH: no line).
-function Kit.Body(window, titleH)
+-- titleH: no line). outside: the frame is not a child of the window but beside it (same
+-- parent, strata, a level under it, shown with it): a window that sizes itself from its
+-- children (ResizeLayoutFrame: the Edit Mode's) would count ours too.
+function Kit.Body(window, titleH, outside)
 	if parts[window] then return parts[window] end
-	local body = CreateFrame("Frame", nil, window)
+	local body
+	if outside then
+		body = CreateFrame("Frame", nil, window:GetParent() or UIParent)
+		-- a level under the window; a window at level 0 has none under it: then the top of the
+		-- strata below (the window's own art and text always over ours)
+		local level = window:GetFrameLevel()
+		if level > 0 then
+			body:SetFrameStrata(window:GetFrameStrata())
+			body:SetFrameLevel(level - 1)
+		else
+			local below = {DIALOG = "HIGH", FULLSCREEN = "DIALOG", FULLSCREEN_DIALOG = "FULLSCREEN", TOOLTIP = "FULLSCREEN_DIALOG",
+				HIGH = "MEDIUM", MEDIUM = "LOW", LOW = "BACKGROUND"}
+			body:SetFrameStrata(below[window:GetFrameStrata()] or "BACKGROUND")
+			body:SetFrameLevel(9000)
+		end
+		body:SetShown(window:IsShown())
+		window:HookScript("OnShow", function() body:Show() end)
+		window:HookScript("OnHide", function() body:Hide() end)
+	else
+		body = CreateFrame("Frame", nil, window)
+		body:SetFrameLevel(window:GetFrameLevel())
+	end
 	body:SetAllPoints(window)
-	body:SetFrameLevel(window:GetFrameLevel())
 	Skin.Window(body)
 	if titleH then
 		local line = Skin.Line(body, "rimSoft", false, "BORDER")
