@@ -48,6 +48,10 @@
 	and SetBarTexture, each text's SetText / Show / Hide); nothing of the game's is shown,
 	hidden, moved, sized or scripted. The pass waits for the end of combat when the game loads
 	in combat. The stable's pet experience bar is not dressed.
+
+	Also here, with or without this look: the reputation bar's tooltip (the watched faction's
+	standing, progress, what the next standing needs, this session's gain), hooked with
+	HookScript on the game's reputation bars.
 --]]
 
 local _, F = ...
@@ -399,6 +403,177 @@ local function DressAll()
 	F:RegisterEvent("PLAYER_UPDATE_RESTING", RefreshAll)
 end
 
+
+--[[ The reputation bar's tooltip (with or without this look) ]]--
+
+-- Under the mouse, the watched faction: its standing in the standing's colour, the progress
+-- in it and what the next one needs, renown or a friendship's rank where it has them, the
+-- paragon count, what this session gained, at war, and its description. The game's own
+-- OnEnter only shows the bar's text (and the paragon reward's tooltip, left as it is). Hooked
+-- with HookScript on each container's reputation bar; nothing of the game's is changed.
+
+F.AddStrings({
+	REP_TIP_PROGRESS = "%s / %s  (%d%%)",
+	REP_TIP_NEXT = "%s more to %s",
+	REP_TIP_MAX = "Highest standing",
+	REP_TIP_SESSION = "This session: %s",
+	REP_TIP_AT_WAR = "At war",
+	REP_TIP_RENOWN = "Renown %d",
+	REP_TIP_PARAGON = "Paragon: %s / %s",
+	REP_TIP_PARAGON_REWARD = "A reward is waiting",
+	REP_TIP_ACCOUNT = "Shared by your characters",
+}, {
+	REP_TIP_PROGRESS = "%s / %s  (%d%%)",
+	REP_TIP_NEXT = "Faltam %s para %s",
+	REP_TIP_MAX = "Nível mais alto",
+	REP_TIP_SESSION = "Nesta sessão: %s",
+	REP_TIP_AT_WAR = "Em guerra",
+	REP_TIP_RENOWN = "Renome %d",
+	REP_TIP_PARAGON = "Paragão: %s / %s",
+	REP_TIP_PARAGON_REWARD = "Há uma recompensa esperando",
+	REP_TIP_ACCOUNT = "Compartilhada pelos seus personagens",
+})
+
+local sessionStart = {} -- faction id -> its standing when first seen this session
+
+local function Watched()
+	local reputation = _G.C_Reputation
+	local data = reputation and reputation.GetWatchedFactionData and reputation.GetWatchedFactionData()
+	if type(data) ~= "table" or not data.factionID or data.factionID == 0 then return nil end
+	return data
+end
+
+local function NoteStart()
+	local data = Watched()
+	if data and sessionStart[data.factionID] == nil and type(data.currentStanding) == "number" then
+		sessionStart[data.factionID] = data.currentStanding
+	end
+end
+
+local function Grouped(value)
+	return BreakUpLargeNumbers and BreakUpLargeNumbers(value) or tostring(value)
+end
+
+-- A standing's name (the player's gender) and its colour.
+local function Standing(reaction)
+	local text = _G.GetText and _G.GetText("FACTION_STANDING_LABEL" .. reaction, UnitSex("player"))
+	local colours = _G.FACTION_BAR_COLORS
+	local colour = type(colours) == "table" and colours[reaction]
+	return text or tostring(reaction), colour
+end
+
+local function Calls(api, name, ...)
+	local func = api and api[name]
+	if type(func) ~= "function" then return nil end
+	return func(...)
+end
+
+-- a line in a theme colour (AddLine's fifth argument wraps: T.RGBA's alpha must not land there)
+local function Line(text, token, wrap)
+	local r, g, b = T.RGBA(token)
+	GameTooltip:AddLine(text, r, g, b, wrap and true or false)
+end
+
+local function AddProgress(value, max)
+	if not (max and max > 0) then return end
+	local percent = math.floor(value / max * 100)
+	Line(F.L.REP_TIP_PROGRESS:format(Grouped(value), Grouped(max), percent), "text")
+end
+
+local function ShowRepTooltip(bar)
+	if GameTooltip:IsOwned(bar) then return end -- (the game's own: a paragon reward)
+	local data = Watched()
+	if not data then return end
+	local id = data.factionID
+	local reputation, gossip, major = _G.C_Reputation, _G.C_GossipInfo, _G.C_MajorFactions
+	local L = F.L
+	GameTooltip:SetOwner(bar, "ANCHOR_TOP")
+	GameTooltip:SetText(data.name or "", T.RGBA("title"))
+	if data.isAccountWide then Line(L.REP_TIP_ACCOUNT, "textMuted") end
+
+	local friend = Calls(gossip, "GetFriendshipReputation", id)
+	if Calls(reputation, "IsMajorFaction", id) then
+		local info = Calls(major, "GetMajorFactionData", id)
+		if type(info) == "table" then
+			Line(L.REP_TIP_RENOWN:format(info.renownLevel or 0), "accent")
+			AddProgress(info.renownReputationEarned or 0, info.renownLevelThreshold)
+		end
+	elseif type(friend) == "table" and (friend.friendshipFactionID or 0) > 0 then
+		Line(friend.reaction or "", "success")
+		if friend.nextThreshold then
+			AddProgress((friend.standing or 0) - (friend.reactionThreshold or 0),
+				friend.nextThreshold - (friend.reactionThreshold or 0))
+		else
+			Line(L.REP_TIP_MAX, "textMuted")
+		end
+	else
+		local reaction = data.reaction or 0
+		local text, colour = Standing(reaction)
+		if colour then
+			GameTooltip:AddLine(text, colour.r, colour.g, colour.b)
+		else
+			Line(text, "text")
+		end
+		local top = _G.MAX_REPUTATION_REACTION or 8
+		local low, high = data.currentReactionThreshold or 0, data.nextReactionThreshold or 0
+		local value, max = (data.currentStanding or 0) - low, high - low
+		if reaction >= top then
+			Line(L.REP_TIP_MAX, "textMuted")
+		else
+			AddProgress(value, max)
+			if max > value then
+				local nextText = Standing(reaction + 1)
+				Line(L.REP_TIP_NEXT:format(Grouped(max - value), nextText), "textMuted")
+			end
+		end
+	end
+
+	if Calls(reputation, "IsFactionParagonForCurrentPlayer", id) then
+		local current, threshold, _, pending = Calls(reputation, "GetFactionParagonInfo", id)
+		if current and threshold and threshold > 0 then
+			Line(L.REP_TIP_PARAGON:format(Grouped(current % threshold), Grouped(threshold)), "accent")
+			if pending then Line(L.REP_TIP_PARAGON_REWARD, "gold") end
+		end
+	end
+
+	local start = sessionStart[id]
+	local gained = start and type(data.currentStanding) == "number" and data.currentStanding - start or 0
+	if gained ~= 0 then
+		Line(L.REP_TIP_SESSION:format((gained > 0 and "+" or "") .. Grouped(gained)), gained > 0 and "success" or "danger")
+	end
+	if data.atWarWith then Line(L.REP_TIP_AT_WAR, "danger") end
+	if type(data.description) == "string" and data.description ~= "" then
+		GameTooltip:AddLine(" ")
+		Line(data.description, "textMuted", true)
+	end
+	GameTooltip:Show()
+end
+
+local function HideRepTooltip(bar)
+	if GameTooltip:IsOwned(bar) then GameTooltip:Hide() end
+end
+
+local function HookReputationBars()
+	local kinds = _G.StatusTrackingBarInfo and _G.StatusTrackingBarInfo.BarsEnum
+	local index = type(kinds) == "table" and kinds.Reputation
+	if not index then return end
+	local manager = _G.StatusTrackingBarManager
+	local list = manager and type(manager.barContainers) == "table" and manager.barContainers
+		or {_G.MainStatusTrackingBarContainer, _G.SecondaryStatusTrackingBarContainer}
+	for _, container in pairs(list) do
+		local bar = type(container) == "table" and type(container.bars) == "table" and container.bars[index]
+		if F.IsFrame(bar) and bar.HookScript then
+			bar:HookScript("OnEnter", Safe(ShowRepTooltip))
+			bar:HookScript("OnLeave", Safe(HideRepTooltip))
+		end
+	end
+end
+
+F:RegisterEventOnce("PLAYER_LOGIN", function()
+	F.Call(HookReputationBars)
+	NoteStart()
+end)
+F:RegisterEvent("UPDATE_FACTION", NoteStart)
 
 --[[ Module ]]--
 
