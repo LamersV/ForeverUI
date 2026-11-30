@@ -51,6 +51,7 @@ Settings\General.lua
 Settings\Profiles.lua
 Settings\Bridge.lua
 Launcher\Launcher.lua
+Layout\Snap.lua
 Layout\EditMode.lua
 Layout\Fade.lua
 
