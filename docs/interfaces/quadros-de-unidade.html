@@ -14,19 +14,24 @@
 	   placa começa a D × 0.6 da ponta do aro; barras começam em 56 (big) / 34 (small); textos 10 / 8 px depois */
 	.uf { position: relative; width: 260px; height: 64px; flex: none; }
 	.uf.sm { width: 144px; height: 40px; }
-	.uf .plate { position: absolute; top: 13px; height: 38px; left: 38px; right: 0; border-radius: 6px;
+	.uf .plate { position: absolute; top: 12px; height: 40px; left: 38px; right: 0; border-radius: 6px;
 		background: linear-gradient(to top, var(--window), var(--windowTop)); border: 1.5px solid var(--rim); box-shadow: 0 0 12px 2px rgba(0,0,0,.55); }
 	.uf.r .plate { left: 0; right: 38px; }
 	.uf.sm .plate { top: 8px; height: 24px; left: 24px; }
 	.uf.sm.r .plate { left: 0; right: 24px; }
 
-	.uf .bar { position: absolute; background: var(--track); border-radius: 4px; overflow: hidden; }
-	.uf .hp { top: 16px; height: 20px; left: 56px; right: 3px; }
-	.uf .pw { top: 38px; height: 10px; left: 56px; right: 3px; border-radius: 3px; }
-	.uf.r .hp, .uf.r .pw { left: 3px; right: 56px; }
-	.uf.sm .hp { top: 10px; height: 13px; left: 34px; right: 2px; border-radius: 3px; }
-	.uf.sm .pw { top: 24px; height: 6px; left: 34px; right: 2px; border-radius: 2px; }
-	.uf.sm.r .hp, .uf.sm.r .pw { left: 2px; right: 34px; }
+	.uf .bar { position: absolute; background: var(--track); border-radius: 0; overflow: hidden; }
+	/* as barras dos quadros: retas, com uma sombra leve embaixo (Layout.lua NewBar flat) */
+	.uf .bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.4), rgba(0,0,0,0)); pointer-events: none; }
+	.uf .hp { top: 12px; height: 25px; left: 56px; right: 0; }
+	.uf .pw { top: 38px; height: 14px; left: 56px; right: 0; box-shadow: 0 -1px 0 var(--rim); }
+	.uf.r .hp, .uf.r .pw { left: 0; right: 56px; }
+	/* a ponta de fora das barras arredondada como a placa (Layout.lua BarCorners) */
+	.uf .hp { border-radius: 0 6px 0 0; } .uf .pw { border-radius: 0 0 6px 0; }
+	.uf.r .hp { border-radius: 6px 0 0 0; } .uf.r .pw { border-radius: 0 0 0 6px; }
+	.uf.sm .hp { top: 8px; height: 17px; left: 34px; right: 0; }
+	.uf.sm .pw { top: 26px; height: 6px; left: 34px; right: 0; box-shadow: 0 -1px 0 var(--rim); }
+	.uf.sm.r .hp, .uf.sm.r .pw { left: 0; right: 34px; }
 	.bar > .fill, .cbar > .fill { position: absolute; top: 0; bottom: 0; left: 0; width: var(--v, 100%); border-radius: inherit;
 		background: linear-gradient(to bottom, rgba(255,255,255,.20), rgba(255,255,255,0) 45%, rgba(0,0,0,.20)), var(--c); }
 	.bar > .heal { position: absolute; top: 0; bottom: 0; left: var(--v); width: var(--h); background: rgba(89, 255, 140, .45); }
@@ -248,7 +253,7 @@
 		<li><span class="n">10</span><div><b>Sua porcentagem de ameaça</b> — só em grupo ou com ajudante; branco abaixo do tanque, amarelo, laranja e vermelho conforme sobe.<span class="src">Extras.lua:266-301, 313</span></div></li>
 		<li><span class="n">11</span><div><b>Felicidade do ajudante</b> — o indicador do jogo na ponta da placa (só caçador).<span class="src">Extras.lua:163, 307</span></div></li>
 		<li><span class="n">12</span><div><b>Quadros pequenos</b> — alvo do alvo, ajudante e alvo do foco: aro de 40, barras de 13 e 6, sem valor de poder. Lidos 5 vezes por segundo (o jogo não manda eventos deles).<span class="src">Layout.lua:62 · Core.lua:581 Poll</span></div></li>
-		<li><span class="n">13</span><div><b>Foco</b> — igual ao alvo (bônus, lançamento, alcance, ameaça); fica à esquerda, alto, com o alvo do foco embaixo. Com “Foco com ajustes próprios”, bônus, penalidades e lançamento seguem a seção Foco das opções.<span class="src">Core.lua UNITS.focus, UF.Opt</span></div></li>
+		<li><span class="n">13</span><div><b>Foco</b> — como o alvo (bônus, lançamento, alcance, ameaça); fica à esquerda, alto, com o alvo do foco embaixo. Cada quadro tem os seus ajustes (tamanho, largura, textos, cores, bônus e lançamento): em Opções, “Quadro” escolhe qual mudar, e no Modo de Edição o clique na caixa mostra os dele. “Tamanho do foco” em Compacto: aro de 48, barras de 16 e 7 numa largura de 136 (menor que o alvo; aqui ele aparece no tamanho do alvo, o padrão).<span class="src">Core.lua UNITS.focus, UF.FRAME_KEYS, UF.Opt, UF.SizeKey, UF.SIZES.compact</span></div></li>
 	</ol>
 </section>
 
@@ -401,7 +406,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Descansando</b> — o “zzz” do jogo (animação em quadros) no alto, por fora do aro; some em combate.<span class="src">Extras.lua:181-202 · Elements.lua:416</span></div></li>
-		<li><span class="n">2</span><div><b>Ameaça no personagem</b> — tanqueando: dois filetes e halo forte; ameaça alta sem tanquear: um filete e halo mais calmo.<span class="src">Extras.lua:70 AGGRO, 234 SetAggro</span></div></li>
+		<li><span class="n">2</span><div><b>Ameaça</b> — o filete fica sempre dourado; um brilho em volta do quadro na cor da ameaça. No alvo, no foco e nos chefes ele pulsa quando o mob está em você (você segura a ameaça ou ele mira você; vermelho se ainda não há ameaça lida) e fica calmo quando você só está perto de puxar. No personagem, calmo com a sua ameaça em qualquer coisa.<span class="src">Layout.lua UF.SetGlow · Elements.lua UpdateTint</span></div></li>
 		<li><span class="n">3</span><div><b>Curas a caminho</b> — trecho verde translúcido depois do fim da vida (suas e de todos).<span class="src">Layout.lua:75 HEAL_COLOR · Elements.lua:240</span></div></li>
 		<li><span class="n">4</span><div><b>Custo do feitiço</b> — enquanto você lança, a mana que ele vai gastar fica escurecida no fim da barra.<span class="src">Layout.lua:76 COST_COLOR · Extras.lua:551-577</span></div></li>
 		<li><span class="n">5</span><div><b>Mana do druida em forma</b> — faixa fina 6 px abaixo da barra de poder.<span class="src">Extras.lua:226, 252, 325</span></div></li>
@@ -490,6 +495,8 @@
 <div class="notes">
 	<h3>O que o HTML não mostra</h3>
 	<ul>
+		<li><b>Retrato quadrado (compacto):</b> Personagem, Ajudante, Alvo, Foco e Chefes têm a opção “Retrato”: no quadrado, sem anel nem disco, um bloco só: o retrato ocupa a altura toda do quadro, encostado no filete (cantos de fora arredondados como os da placa), uma linha dourada fina depois dele e as barras; o nível abre a linha do nome, do lado do retrato; o filete do quadro na cor da ameaça ou do estado (como o brilho do anel). Não desenhado aqui.</li>
+		<li><b>Chefes:</b> até cinco quadros nossos (<code>boss1</code>…<code>boss5</code>), um embaixo do outro com a barra de lançamento de cada, no lugar dos do jogo (estacionados com o contêiner deles); quadrado por padrão, uma caixa só no Modo de Edição. Não desenhados aqui.</li>
 		<li><b>Retratos:</b> no jogo são a foto 3D do modelo da unidade (<code>SetPortraitTexture</code>). Aqui os jogadores usam o ícone de classe do addon (<code>Media/Classes</code>) e as criaturas um ícone do jogo como substituto.</li>
 		<li><b>Aro, disco e arte de elite</b> são atlas do jogo (<code>UI-HUD-UnitFrame-Target-PortraitOn</code>, <code>UI-HUD-UnitFrame-SmallCircle</code>, o de <code>GetBossPortraitFrameData</code>) desenhados na hora; aqui são aproximações em CSS (o arco dourado da elite é só indicativo). O tamanho do disco usa o reserva de 28 px.</li>
 		<li>O brilho do aro pulsa (1,2 s, de 15% a 60%); o “zzz” é uma animação de 42 quadros; a barra de lançamento anda com o cronômetro do jogo.</li>

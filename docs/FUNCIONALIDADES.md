@@ -1237,3 +1237,80 @@ Pedido de 29/11/2026: quadros conectados e otimizados. A geometria está no arqu
 | R28-14 | Desgrudar todos | "Desgrudar todos" pede confirmação; depois disso nenhuma dica diz "Grudado em" e mover um quadro não leva os outros. O botão fica apagado quando não há nada grudado; "Desfazer" fica apagado até um Organizar | ⬜ |
 | R28-15 | Desempenho | `/foui cpu` com o Modo de Edição aberto e parado: o HUD não aparece gastando (antes conferia as caixas 4 vezes por segundo; agora só quando um quadro aparece, some ou muda de tamanho). Fora do Modo de Edição, nada roda | ⬜ |
 | R28-16 | Fechar a barra | O "x" da barra a esconde até a próxima vez que o Modo de Edição (ou `/foui hud`) abrir; a posição dela fica salva | ⬜ |
+
+## Foco compacto, opções no Modo de Edição e a janela do Modo de Edição no tema (29/11/2026)
+
+Pedido de 29/11/2026: o foco não tinha modo compacto (ficava do tamanho do alvo); ao clicar nas nossas caixas no Modo de Edição, mostrar as opções do quadro, como o jogo faz com os dele; e a janela do Modo de Edição no visual do ForeverUI. Arquivo novo `Blizzard/EditMode.lua`: **reiniciar o jogo**.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R29-01 | Foco compacto | `/foui` > Quadros de unidade > seção Foco: "Tamanho do foco" em "Compacto". Com um foco: aro e barras menores que o alvo (mais que o alvo do alvo), nome e vida legíveis, disco de nível, bônus e lançamento abaixo/acima como antes. Voltar a "Igual ao alvo": tamanho do alvo. O quadro fica no mesmo lugar ao trocar | ⬜ |
+| R29-02 | Opções ao clicar na caixa | Modo de Edição: clicar na caixa do foco (amarela): ao lado dela abre "Foco" com Tamanho do foco, Foco com ajustes próprios, bônus/penalidades/lançamento do foco e a aparência (tamanho, largura, cor de classe, textos). Mudar algo: o quadro muda na hora e "Reverter mudanças" acende; clicar nele volta tudo ao que era no clique. "Redefinir para posição padrão" leva o quadro ao lugar padrão. "Todas as opções desta parte" abre a página no `/foui` | ⬜ |
+| R29-03 | Opções de cada caixa | Alvo (bônus, lançamento, combo, alcance, ameaça), Personagem (cura chegando, custo), Grupo (cor da vida), XP, Desempenho (o que mostrar), Lembretes, Painel da masmorra, Tempo de voo, Aviso da pesca (som e volumes). Rolagens de saque: "Nada para ajustar aqui". A janela segue a caixa ao arrastar e fecha ao clicar num quadro do jogo ou sair do Modo de Edição | ⬜ |
+| R29-04 | Janela do Modo de Edição no tema | Esc > Modo de Edição: fundo escuro com filete dourado, título amarelo na nossa fonte, nosso "x", a lista de esquemas e as caixas de marcar no nosso visual, a lista de quadros (Opções avançadas) no nosso cartão com a nossa barra de rolagem, "Salvar" dourado (apagado sem mudanças) e "Reverter todas" no nosso botão. A janela não cresce nem encolhe a cada abertura (abrir e fechar umas vezes, ligar e desligar Opções avançadas) | ⬜ |
+| R29-05 | Opções dos quadros do jogo | Clicar num quadro do jogo (ex.: barra de ação, Medidor de Dano): a janela de opções dele no mesmo visual (listas, caixas de marcar, botões); o tamanho dela não muda ao trocar de quadro várias vezes. Os controles deslizantes continuam do jogo | ⬜ |
+| R29-06 | Sem ação bloqueada | Com `/console taintLog 1`: mover barras de ação do jogo, salvar o esquema, trocar de esquema, entrar em combate logo depois: nenhum "ação bloqueada" do ForeverUI. Desligar em Opções > Visual do jogo > "Janelas do Modo de Edição no visual do ForeverUI" (com /reload): a janela volta à do jogo | ⬜ |
+| R29-07 | Correção: janela sem fundo | A primeira versão marcava a janela como vestida na mesma tabela em que o fundo é guardado, e o fundo nunca era criado: a janela ficava transparente, com só o cartão da lista. Agora: Esc > Modo de Edição mostra o fundo escuro com filete dourado atrás de tudo (título, esquema, grade, lista e botões), e o mesmo na janela de opções de um quadro do jogo | ⬜ |
+| R29-08 | Correção: texto dos diálogos de esquema | Mexer num quadro do jogo e fechar o Modo de Edição sem salvar: "Se sair agora, você perderá todas as alterações não salvas. O que quer fazer?" em branco, no tamanho do jogo, inteiro acima dos botões (antes, em fonte de título dourada, descia sobre eles). Novo esquema / renomear / importar: a mensagem igual e a caixa do nome no nosso visual | ⬜ |
+| R29-09 | Correção: recolher opções | Modo de Edição com "Opções avançadas": "Recolher opções": a lista some e o cartão escuro dela também (antes ficava um retângulo vazio por cima da tela); "Expandir opções": os dois voltam juntos | ⬜ |
+
+## Cada quadro de unidade com os seus ajustes (29/11/2026)
+
+Pedido de 29/11/2026: mudar o tamanho de um quadro mudava todos, e foco, alvo e personagem dividiam números resumidos, bônus, penalidades e o resto. Agora cada quadro (Personagem, Ajudante, Alvo, Alvo do alvo, Foco, Alvo do foco, Grupo) tem os seus ajustes em `frames.<quadro>` (`UF.FRAME_KEYS`, `UF.Opt`). No primeiro login os valores de antes são copiados para cada quadro (o foco com "ajustes próprios" leva os dele; a cor do grupo vira a opção de cor da classe do grupo): nada muda na tela até mudar um ajuste. A opção "Foco com ajustes próprios" saiu (todos são próprios). Só `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R30-01 | Nada muda ao entrar | Depois do `/reload`: todos os quadros com o tamanho, largura, textos, cores e bônus de antes (o foco com os seus, se tinha "ajustes próprios") | ⬜ |
+| R30-02 | Tamanho de um só | Modo de Edição: clicar no Ajudante e mudar "Tamanho" para 130%: só o Ajudante cresce (Personagem, Alvo, Foco e Grupo ficam), e a caixa azul acompanha o novo tamanho. "Reverter mudanças" volta. O mesmo em `/foui` > Quadros de unidade > Quadro: Ajudante | ⬜ |
+| R30-03 | Cada um com os seus | Desligar "Números resumidos" no Alvo: só o alvo mostra 2.734 inteiro; Personagem e Foco continuam 2.7K. Mudar bônus e penalidades do Foco (tamanho dos ícones, por linha): o alvo não muda, e o contrário. Cor da classe e texto da vida idem; Grupo também tem os seus | ⬜ |
+| R30-04 | Página de opções | `/foui` > Quadros de unidade: a seção "Cada quadro" com "Quadro"; trocar de Personagem para Foco: a página passa a mostrar "Foco · Visual" (Tamanho do foco, Tamanho, Largura, cores, textos, alcance, ameaça) e "Foco · bônus, penalidades e lançamento". Com o foco Compacto, a Largura some (o compacto tem a sua). O botão de restaurar de cada seção volta só aquele quadro | ⬜ |
+| R30-05 | Do Modo de Edição para a página | Clicar na caixa do Alvo e em "Todas as opções desta parte": o `/foui` abre já com "Quadro: Alvo" | ⬜ |
+
+## Caixa do chat no Modo de Edição do tamanho do nosso chat (29/11/2026)
+
+Pedido de 29/11/2026: no Modo de Edição a caixa azul do chat ficava bem maior que o nosso chat (sobrando à esquerda e em cima). O jogo põe essa caixa (`ChatFrame1.Selection`) 32 / 60 / 25 / 32 px além do quadro, espaço para a arte do chat dele. `Hub/ChatSkin.lua` (`FitSelection`) agora a ajusta ao contorno da nossa família: topo da faixa de abas e da barra de canais, lados da caixa da janela, base da caixa de digitar. Só `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R31-01 | Caixa justa | Esc > Modo de Edição: a caixa azul do chat começa no topo das abas, termina na base da caixa de digitar e acompanha os lados da janela do chat, sem sobra | ⬜ |
+| R31-02 | Redimensionar e mover | Arrastar o canto do chat (o puxador do jogo) e mover o chat: a caixa continua justa; "Salvar" e sair do Modo de Edição: o chat fica onde e do tamanho que ficou | ⬜ |
+| R31-03 | Encaixe | Arrastar uma caixa nossa (ex.: XP) para perto da borda do chat: a linha vermelha e o encaixe ficam na borda que se vê, não 30 px fora | ⬜ |
+
+## Dica da barra de reputação (29/11/2026)
+
+Pedido de 29/11/2026: ao passar o mouse na barra de reputação, uma dica com o nível e o resto. O jogo só mostra o texto da barra. `Blizzard/StatusBars.lua` engancha (HookScript) na barra de reputação do jogo, com ou sem o visual das barras ligado. Só `/reload`.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R32-01 | A dica | Com uma facção acompanhada (Penhasco do Trovão): mouse na barra de reputação: o nome da facção em amarelo, o nível na cor dele (ex.: Amigável em verde), "4.247 / 12.000 (35%)" e "Faltam 7.753 para Honrado"; a descrição da facção embaixo, em cinza e quebrada em linhas. Tirar o mouse: some | ⬜ |
+| R32-02 | Nesta sessão | Ganhar reputação com ela (missão, mobs): a dica mostra "Nesta sessão: +N" em verde (a partir do login ou de quando ela passou a ser acompanhada) | ⬜ |
+| R32-03 | Casos | Facção em Exaltado: "Nível mais alto" no lugar do progresso. Facção em guerra: "Em guerra" em vermelho. Trocar a facção acompanhada (painel de reputação): a dica passa a mostrar a nova | ⬜ |
+
+## Balões de ajuda do jogo no tema (29/11/2026)
+
+Pedido de 29/11/2026: o balão amarelo "Você tem pontos de talento não gastos" (e os outros balões de ajuda do jogo, `HelpTip`) no visual do ForeverUI. Arquivo novo `Blizzard/HelpTips.lua`: **reiniciar o jogo**. Desliga em Opções > Visual do jogo > "Balões de ajuda no visual do ForeverUI" (com /reload).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R33-01 | O balão | Com pontos de talento sobrando (ou outro balão do jogo): caixa escura com filete dourado no lugar da caixa amarela brilhante, a seta em dourado apontando para o botão, o texto branco na nossa fonte sem passar da caixa, o "x" nosso no canto (cinza, claro sob o mouse) e fecha ao clicar | ⬜ |
+| R33-02 | Com botão | Um balão com botão "Ok" (tutoriais): o botão no nosso visual dourado, dentro da caixa | ⬜ |
+| R33-03 | Sem sobras | Nenhum brilho amarelo em volta da caixa nem da seta; abrir e fechar o balão algumas vezes: continua no nosso visual | ⬜ |
+
+## Retrato quadrado e quadros de chefe nossos (29/11/2026)
+
+Pedido de 29/11/2026: um modo compacto em Personagem, Ajudante, Alvo e Foco, com o retrato quadrado da altura das barras de vida e mana; e o quadro de chefes refeito. A opção "Retrato" (`style`, `UnitFrames/Layout.lua`: `LayoutSquare`) e os quadros `boss1`..`boss5` (`UnitFrames/Core.lua`: um suporte que os empilha, os do jogo e o contêiner deles estacionados). Só `/reload` (nenhum arquivo novo).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R34-01 | Retrato quadrado | Modo de Edição: clicar no Ajudante > "Retrato": "Quadrado (compacto)". O anel e o disco somem; o retrato fica quadrado, da altura das barras de vida e mana somadas, dentro da placa, com filete fino; o nível pequeno no canto de baixo do lado de fora; as barras começam logo depois; a caixa azul acompanha o quadro mais baixo. O mesmo em Personagem, Alvo e Foco (cada um só o seu) | ⬜ |
+| R34-02 | Estados no quadrado | Personagem quadrado: em combate as espadas no canto, descansando o zzz; com ameaça num alvo quadrado, o filete do retrato na cor da ameaça (como o brilho do anel). Fora de alcance, o retrato escurece no quadrado (não em círculo). Raide, líder e missão continuam nos cantos | ⬜ |
+| R34-03 | Volta ao anel | "Redondo, no anel": tudo como antes (anel, disco, arte de elite no alvo) | ⬜ |
+| R34-04 | Chefes | Numa luta com chefe (ou o Modo de Edição aberto, fora de combate: mostra os cinco de exemplo "Chefe 1"…"Chefe 5"): os nossos quadros, um embaixo do outro, quadrados, com barra de lançamento embaixo de cada; os do jogo não aparecem (nem a caixa azul deles no Modo de Edição). Clicar mira o chefe; clique direito abre o menu | ⬜ |
+| R34-05 | Mover e ajustar os chefes | Modo de Edição: uma caixa "Chefes" cobre os cinco; arrastar move todos; clicar abre as opções dos chefes (Retrato, Tamanho, textos, ameaça, lançamento). `/foui` > Quadros de unidade > Quadro: Chefes, o mesmo. "Chefes" em Quadros desligado (com /reload): os do jogo voltam | ⬜ |
+| R34-06 | Correção: vão, nível e texto da vida | Retrato quadrado: entre o retrato e as barras o mesmo espaço fino que há entre a barra de vida e a de mana, e o retrato exatamente da altura das duas barras juntas. O nível numa plaquinha escura com filete no canto de baixo do retrato, maior e legível (também no foco compacto). Foco compacto com "Valor e porcentagem": mostra os dois (antes só o valor; continua só o valor nos quadros pequenos: alvo do alvo, alvo do foco) | ⬜ |
+| R34-07 | Barras novas e retrato encostado | Personagem, Ajudante, Alvo e Foco (anel ou quadrado): barras de vida e mana retas (cantos quadrados, sem a ponta arredondada), trilho escuro e uma sombra leve embaixo; a mana sem "0" quando vazia (fúria e energia paradas). Quadrado: um bloco só, o retrato ocupa a altura toda do quadro encostado no filete dourado (cantos de fora arredondados como os do quadro), uma linha dourada fina depois dele e as barras; o nível saiu da foto e abre a linha do nome, do lado do retrato, na cor da dificuldade (caveira e espadas de combate no lugar dele). Com ameaça (ou o personagem em combate/descansando) o filete do quadro inteiro na cor do estado; sob o mouse fica mais claro. Os quadros de grupo continuam como estavam | ⬜ |
+| R34-08 | Pontas arredondadas, ajudante e jogadores | Anel e quadrado: a ponta de fora da barra de vida (canto de cima) e da de mana (canto de baixo) arredondadas acompanhando o canto do quadro; as pontas do lado do retrato continuam retas. Ajudante (caçador/bruxo): a vida com os números e na cor certa, nunca "Desconectado" nem cinza. Alvo/foco quadrado num jogador: o rosto mais aproximado, preenchendo o quadrado (criaturas como antes) | ⬜ |
+| R34-09 | Canto do retrato quadrado | Foco/alvo/ajudante quadrado (jogador, mascote ou criatura): o retrato vai até a borda do quadro e o filete dourado passa por cima dele; o canto de fora da foto tem exatamente a curva do canto do quadro, sem pedaço de foto para fora, sem vão escuro e sem o filete falhando no canto. Sob o mouse e com ameaça o filete muda de cor por inteiro, inclusive sobre a foto | ⬜ |
+| R34-10 | Barras sem margem | Personagem, Ajudante, Alvo e Foco, anel e quadrado, normal e compacto: vida e mana encostadas no filete dourado (sem a faixa escura entre a borda e as barras), em cima, embaixo e na ponta de fora; no quadrado também encostadas na linha depois do retrato. O filete passa por cima das barras inteiro e a ponta de fora tem a mesma curva do canto do quadro. Só sobra a linha escura fina entre a vida e a mana. Anel: o filete continua por baixo do retrato redondo. Personagem com ameaça: os filetes coloridos de ameaça aparecem por cima das barras | ⬜ |
+| R34-11 | Filete entre vida e mana, texto da mana | Anel e quadrado: entre a vida e a mana um filete dourado fino, da cor da borda (muda junto sob o mouse e com ameaça), no lugar da faixa preta. Personagem, alvo e foco grandes: a barra de mana um pouco mais alta e o número dela menor que a barra, com folga em cima e embaixo; os números (vida e mana) afastados da ponta arredondada | ⬜ |
+| R34-12 | Mana mais alta, brilho de ameaça | Personagem, alvo e foco (normal e compacto): a barra de mana um pouco mais alta (a vida do mesmo tamanho, o quadro 2 px mais alto). Mob atacando você ou mirando você: o filete continua dourado (antes ficava todo vermelho, filete do meio e linha do retrato inclusive) e um brilho na cor da ameaça pulsa em volta do quadro do alvo/foco/chefe; ao trocar o alvo dele para outro jogador o pulso para na hora. Perto de puxar a ameaça (amarelo): brilho calmo, sem pulsar. Personagem com ameaça: só o brilho calmo em volta da placa (sem os dois filetes vermelhos); o anel continua com o brilho dele | ⬜ |

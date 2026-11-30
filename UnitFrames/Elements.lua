@@ -60,6 +60,7 @@ local MANA = {0.18, 0.48, 1.0}
 local GOLD = {1, 0.82, 0}
 local RESTING = {1.0, 0.82, 0.35}
 local COMBAT = {1.0, 0.22, 0.18}
+local ON_YOU = T.color.danger -- a creature targeting you, no threat read yet
 -- the ring's glow with threat, steady: high threat (1), tanking (2 insecurely, 3 securely)
 local THREAT_ALPHA = {0.5, 0.9, 0.9}
 
@@ -141,8 +142,9 @@ local function FindSecretGrouped()
 	return false
 end
 
-local function Value(value)
-	if UF:DB().shortNumbers ~= false then return Short(value) end
+-- owner: the frame (or "party") whose "short numbers" option counts
+local function Value(value, owner)
+	if UF.Opt(owner, "shortNumbers") ~= false then return Short(value) end
 	if canaccess(value) then
 		return type(value) == "number" and Grouped(value) or ""
 	end
@@ -199,11 +201,10 @@ function UF.ReactionColor(unit)
 	if Yes(UnitCanAttack("player", unit)) then return NEUTRAL end
 end
 
--- classColor: true / false to override the classColor option (the party frames' own choice)
+-- classColor: the frame's own class colour option
 local function HealthColor(unit, classColor)
-	if not Yes(UnitIsConnected(unit)) then return GREY[1], GREY[2], GREY[3] end
+	if UF.IsOffline(unit) then return GREY[1], GREY[2], GREY[3] end
 	if Yes(UnitIsPlayer(unit)) then
-		if classColor == nil then classColor = UF:DB().classColor end
 		if classColor then
 			local _, class = UnitClass(unit)
 			if not canaccess(class) then
@@ -238,6 +239,14 @@ UF.PowerColor = PowerColor
 
 
 --[[ Updaters ]]--
+
+-- A player who logged off. Only players: this client gives no readable "connected" for a pet or
+-- a creature (30/11: the hunter's pet showed "Offline", its bar grey).
+function UF.IsOffline(unit)
+	if not Yes(UnitIsPlayer(unit)) then return false end
+	local connected = UnitIsConnected(unit)
+	return canaccess(connected) and not connected
+end
 
 function UF.UpdateName(f)
 	local name = UnitName(f.fuiUnit)
@@ -290,20 +299,20 @@ function UF.UpdateHealth(f)
 	local bar = f.Health
 	bar:SetMinMaxValues(0, UnitHealthMax(unit))
 	bar:SetValue(UnitHealth(unit))
-	bar:SetStatusBarColor(HealthColor(unit))
+	bar:SetStatusBarColor(HealthColor(unit, UF.Opt(f, "classColor")))
 
 	local text = f.HealthText
-	local mode = UF:DB().healthText
-	if not Yes(UnitIsConnected(unit)) then
+	local mode = UF.Opt(f, "healthText")
+	if UF.IsOffline(unit) then
 		text:SetText(OFFLINE_TEXT)
 	elseif UF.IsDead(unit) then
 		text:SetText(Yes(UnitIsGhost(unit)) and L.UF_GHOST or DEAD_TEXT)
 	elseif mode == "none" then
 		text:SetText("")
-	elseif mode == "value" or (mode == "both" and f.info.size == "small") then
-		text:SetText(Value(UnitHealth(unit)))
+	elseif mode == "value" or (mode == "both" and UF.SizeKey(f) == "small") then
+		text:SetText(Value(UnitHealth(unit), f))
 	elseif mode == "both" then
-		text:SetFormattedText(BOTH_FORMAT, Value(UnitHealth(unit)), HealthPercent(unit))
+		text:SetFormattedText(BOTH_FORMAT, Value(UnitHealth(unit), f), HealthPercent(unit))
 	else
 		text:SetFormattedText(PERCENT_FORMAT, HealthPercent(unit))
 	end
@@ -315,7 +324,7 @@ end
 function UF.UpdateHealPrediction(f)
 	local heal = f.HealBar
 	if not heal then return end
-	if not UF:DB().healPrediction then heal.clip:Hide() return end
+	if not UF.Opt(f, "healPrediction") then heal.clip:Hide() return end
 	heal.clip:Show()
 	if f.sample then
 		heal:SetMinMaxValues(0, 1)
@@ -351,10 +360,13 @@ function UF.UpdatePower(f)
 	local text = f.PowerText
 	if not f.sizes or not f.sizes.powerText then return end
 	local empty = canaccess(max) and (not max or max == 0)
-	if not UF:DB().powerText or empty or UF.IsDead(unit) or not Yes(UnitIsConnected(unit)) then
+	local current = UnitPower(unit, powerType)
+	-- (no "0" on an empty bar: the rage or energy at rest)
+	local none = canaccess(current) and current == 0
+	if not UF.Opt(f, "powerText") or empty or none or UF.IsDead(unit) or UF.IsOffline(unit) then
 		text:SetText("")
 	else
-		text:SetText(Value(UnitPower(unit, powerType)))
+		text:SetText(Value(current, f))
 	end
 	if f.CostBar then UF.UpdatePowerCost(f) end
 end
@@ -364,7 +376,7 @@ end
 function UF.UpdatePowerCost(f)
 	local cost = f.CostBar
 	if not cost then return end
-	if not f.costType or f.sample or not UF:DB().powerCost then cost.clip:Hide() return end
+	if not f.costType or f.sample or not UF.Opt(f, "powerCost") then cost.clip:Hide() return end
 	local powerType = UnitPowerType("player")
 	if not (canaccess(powerType) and powerType == f.costType) then cost.clip:Hide() return end
 	cost:SetMinMaxValues(0, UnitPowerMax("player", powerType))
@@ -379,6 +391,8 @@ function UF.UpdatePortrait(f, redraw)
 	if f.sample or not UF.Exists(unit) then return end
 	local tex = f.Portrait.Tex
 	if redraw then SetPortraitTexture(tex, unit, true) end
+	f.portraitPlayer = Yes(UnitIsPlayer(unit))
+	UF.SquareCrop(f, f.portraitPlayer)
 	-- tapped by someone else: grey, as on the game's target frame
 	local tapped = unit ~= "player" and not Yes(UnitPlayerControlled(unit)) and Yes(UnitIsTapDenied(unit))
 	tex:SetVertexColor(tapped and 0.5 or 1, tapped and 0.5 or 1, tapped and 0.5 or 1)
@@ -533,6 +547,20 @@ function UF.UpdateTint(f)
 			end
 		end
 	end
+	-- the glow round the plate (30/11: was the rim itself turning red, hard and flat): the
+	-- threat's colour, pulsing while a creature is on you (you hold it, or it targets you),
+	-- calm while you only come close; your own frame calm with your threat on anything
+	local onYou = false
+	if not f.sample and unit ~= "player" and f.info.threat and UF.Exists(unit) and Yes(UnitCanAttack("player", unit)) then
+		onYou = Yes(UnitIsUnit(unit .. "target", "player"))
+	end
+	if threat then
+		UF.SetGlow(f, color, unit ~= "player" and (threat >= 2 or onYou) and "pulse" or "calm")
+	elseif onYou then
+		UF.SetGlow(f, ON_YOU, "pulse")
+	else
+		UF.SetGlow(f, nil)
+	end
 	if color and ring.hasArt then
 		ring.Tint:SetVertexColor(color[1], color[2], color[3])
 		ring.Tint:Show()
@@ -547,7 +575,6 @@ function UF.UpdateTint(f)
 		ring.Tint:Hide()
 		ring.Pulse:Stop()
 	end
-	if f.Aggro then UF.SetAggro(f, threat, color) end
 	if f.Threat then UF.UpdateThreatBadge(f) end
 end
 
@@ -574,7 +601,7 @@ end
 
 function UF.ApplySample(f)
 	f.sample = true
-	f.Name:SetText(L[f.info.label])
+	f.Name:SetText(f.info.index and (L[f.info.label] .. " " .. f.info.index) or L[f.info.label])
 	f.Level:SetText(Readable(UnitLevel("player")) or "")
 	f.Level:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 	f.Level:SetAlpha(1)
@@ -584,11 +611,11 @@ function UF.ApplySample(f)
 	f.Health:SetValue(0.75)
 	f.Health:SetStatusBarColor(f.info.side == "LEFT" and FRIENDLY[1] or HOSTILE[1],
 		f.info.side == "LEFT" and FRIENDLY[2] or HOSTILE[2], f.info.side == "LEFT" and FRIENDLY[3] or HOSTILE[3])
-	f.HealthText:SetText(UF:DB().healthText == "none" and "" or T.Paint("gold", "75%"))
+	f.HealthText:SetText(UF.Opt(f, "healthText") == "none" and "" or T.Paint("gold", "75%"))
 	f.Power:SetMinMaxValues(0, 1)
 	f.Power:SetValue(0.6)
 	f.Power:SetStatusBarColor(MANA[1], MANA[2], MANA[3])
-	f.PowerText:SetText(UF:DB().powerText and "1234" or "")
+	f.PowerText:SetText(UF.Opt(f, "powerText") and "1234" or "")
 	UF.UpdateHealPrediction(f)
 	UF.UpdatePowerCost(f)
 	SetPortraitTexture(f.Portrait.Tex, "player", true)

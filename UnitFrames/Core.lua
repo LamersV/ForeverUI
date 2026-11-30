@@ -77,6 +77,13 @@ F.AddStrings({
 	UF_PLAYER = "Player",
 	UF_PET = "Pet",
 	UF_PARTY = "Party",
+	UF_BOSS = "Boss",
+	UF_BOSSES = "Bosses",
+	UF_BOSS_TIP = "Our boss frames (up to five, one under the other, each with its cast bar) in place of the game's. Takes a reload.",
+	UF_OPT_STYLE = "Portrait",
+	UF_OPT_STYLE_TIP = "Round in the bronze ring, or a compact square as high as the health and power bars (the frame then only as high as its bars).",
+	UF_STYLE_RING = "Round, in the ring",
+	UF_STYLE_SQUARE = "Square (compact)",
 	UF_OPT_PARTY_COLOR = "Party health colour",
 	UF_OPT_PARTY_COLOR_TIP = "The party frames' health bar: as the other frames (the class colour option above), always the member's class colour, or always green.",
 	UF_PARTY_COLOR_SAME = "As the other frames",
@@ -128,6 +135,14 @@ F.AddStrings({
 	UF_OPT_FOCUS_OWN = "Focus with its own settings",
 	UF_OPT_FOCUS_OWN_TIP = "Off, the focus uses the buffs, debuffs and cast bar settings above. On, the ones of the Focus section below.",
 	UF_SEC_FOCUS = "Focus: buffs, debuffs and cast bar",
+	UF_SEC_EACH = "Each frame",
+	UF_OPT_EDIT_FRAME = "Frame",
+	UF_OPT_EDIT_FRAME_TIP = "Every frame has its own settings: pick the one to change below. In Edit Mode, clicking a frame's box shows its own.",
+	UF_SEC_AURAS = "buffs, debuffs and cast bar",
+	UF_OPT_FOCUS_SIZE = "Focus size",
+	UF_OPT_FOCUS_SIZE_TIP = "Compact: a smaller ring and shorter bars, so the focus takes less room than the target.",
+	UF_SIZE_BIG = "As the target",
+	UF_SIZE_COMPACT = "Compact",
 	UF_OPT_COMBO = "Combo points around the target's portrait",
 	UF_OPT_RANGE = "Fade target and focus when out of range",
 	UF_SEC_MOVE = "Place",
@@ -152,6 +167,13 @@ F.AddStrings({
 	UF_PLAYER = "Personagem",
 	UF_PET = "Ajudante",
 	UF_PARTY = "Grupo",
+	UF_BOSS = "Chefe",
+	UF_BOSSES = "Chefes",
+	UF_BOSS_TIP = "Os nossos quadros de chefe (até cinco, um embaixo do outro, cada um com a sua barra de lançamento) no lugar dos do jogo. Pede /reload.",
+	UF_OPT_STYLE = "Retrato",
+	UF_OPT_STYLE_TIP = "Redondo no anel de bronze, ou um quadrado compacto da altura das barras de vida e mana (o quadro fica só da altura das barras).",
+	UF_STYLE_RING = "Redondo, no anel",
+	UF_STYLE_SQUARE = "Quadrado (compacto)",
 	UF_OPT_PARTY_COLOR = "Cor da vida no grupo",
 	UF_OPT_PARTY_COLOR_TIP = "A barra de vida dos quadros de grupo: igual aos outros quadros (a opção de cor da classe acima), sempre na cor da classe do membro, ou sempre verde.",
 	UF_PARTY_COLOR_SAME = "Igual aos outros quadros",
@@ -203,6 +225,14 @@ F.AddStrings({
 	UF_OPT_FOCUS_OWN = "Foco com ajustes próprios",
 	UF_OPT_FOCUS_OWN_TIP = "Desligado, o foco usa os ajustes de bônus, penalidades e barra de lançamento acima. Ligado, os da seção Foco abaixo.",
 	UF_SEC_FOCUS = "Foco: bônus, penalidades e lançamento",
+	UF_SEC_EACH = "Cada quadro",
+	UF_OPT_EDIT_FRAME = "Quadro",
+	UF_OPT_EDIT_FRAME_TIP = "Cada quadro tem os seus ajustes: escolha qual mudar abaixo. No Modo de Edição, clicar na caixa de um quadro mostra os dele.",
+	UF_SEC_AURAS = "bônus, penalidades e lançamento",
+	UF_OPT_FOCUS_SIZE = "Tamanho do foco",
+	UF_OPT_FOCUS_SIZE_TIP = "Compacto: anel menor e barras mais curtas, para o foco ocupar menos espaço que o alvo.",
+	UF_SIZE_BIG = "Igual ao alvo",
+	UF_SIZE_COMPACT = "Compacto",
 	UF_OPT_COMBO = "Pontos de combo em volta do retrato do alvo",
 	UF_OPT_RANGE = "Apagar alvo e foco fora de alcance",
 	UF_SEC_MOVE = "Lugar",
@@ -247,7 +277,6 @@ UF.defaults = {
 	scale = 1,
 	width = 196, -- the big frames' bars, from the ring to the plate's end
 	classColor = true,
-	partyHealthColor = "same", -- same (classColor) | class | green
 	healthText = "percent", -- percent | value | both | none
 	powerText = true,
 	shortNumbers = true, -- health / power values shortened (2.1K); off: whole (2.140)
@@ -256,13 +285,16 @@ UF.defaults = {
 	healPrediction = true,
 	powerCost = true,
 	threatPercent = true,
-	units = {pet = true, targettarget = true, focus = true, focustarget = true, party = true},
+	units = {pet = true, targettarget = true, focus = true, focustarget = true, party = true, boss = true},
+	style = "ring", -- the portrait: ring | square (Layout.lua's square style)
 	positions = {}, -- unit -> {point, relPoint, x, y} on UIParent
-	focusOwn = false, -- the focus frame reads UF.TARGET_DEFAULTS' keys from focus = {...} (UF.Opt)
+	focusSize = "big", -- big (as the target) | compact (UF.SIZES.compact)
+	editFrame = "player", -- the frame the options page shows (Settings.lua)
+	-- (until 29/11/2026 the keys above and UF.TARGET_DEFAULTS' were shared by every frame, with
+	-- focus = {...} and focusOwn for the focus' own auras: SeedFrames moves them into frames)
 }
 
--- The target's auras and cast bar: on the saved table itself (the target, and the focus unless
--- focusOwn) and again under focus (the focus' own). Read through UF.Opt.
+-- The target's and the focus' auras and cast bar (each its own: UF.FRAME_KEYS).
 UF.TARGET_DEFAULTS = {
 	auras = true,
 	aurasBelow = false,
@@ -277,21 +309,88 @@ UF.TARGET_DEFAULTS = {
 	castHeight = 12,
 	castSide = "auto", -- auto (the side the auras don't take) | above | below
 }
-UF.defaults.focus = {}
 for key, value in pairs(UF.TARGET_DEFAULTS) do
 	UF.defaults[key] = value
-	UF.defaults.focus[key] = value
 end
 
--- One of UF.TARGET_DEFAULTS' options for a frame (or a unit: "focus"): the focus' own when it
--- has them.
+-- Every frame's own options, in frames[unit] (the party's under "party"): the look every frame
+-- has, and what only some do. The defaults above are each frame's starting values.
+local LOOK = {"scale", "classColor", "healthText", "powerText", "shortNumbers", "healPrediction"}
+local TARGET_KEYS = {"auras", "aurasBelow", "auraSizeMine", "auraSizeOther", "auraPerLine", "auraMaxDebuffs",
+	"auraMaxBuffs", "auraOthersDebuffs", "auraOthersBuffs", "castbar", "castHeight", "castSide"}
+UF.TARGET_KEYS = TARGET_KEYS
+UF.FRAME_KEYS = {
+	player = {"style", "width", "powerCost"},
+	pet = {"style"},
+	target = {"style", "width", "combo", "rangeFade", "threatPercent"},
+	targettarget = {},
+	focus = {"focusSize", "style", "width", "rangeFade", "threatPercent"},
+	focustarget = {},
+	party = {},
+	-- (the five boss frames share one set)
+	boss = {"style", "threatPercent", "castbar", "castHeight", "castSide"},
+}
+for _, key in ipairs(TARGET_KEYS) do
+	table.insert(UF.FRAME_KEYS.target, key)
+	table.insert(UF.FRAME_KEYS.focus, key)
+end
+UF.defaults.frames = {}
+for unit, keys in pairs(UF.FRAME_KEYS) do
+	for _, key in ipairs(LOOK) do table.insert(keys, key) end
+	local own = {}
+	for _, key in ipairs(keys) do own[key] = UF.defaults[key] end
+	UF.defaults.frames[unit] = own
+end
+UF.defaults.frames.boss.style = "square" -- (a compact stack by default)
+UF.defaults.frames.boss.castSide = "below"
+
+-- One option of a frame (f, or a unit: "focus", "party", "party2"...): its own value.
 function UF.Opt(f, key)
 	local db = UF:DB()
 	local unit = type(f) == "table" and f.fuiUnit or f
-	if unit == "focus" and db.focusOwn and type(db.focus) == "table" and db.focus[key] ~= nil then
-		return db.focus[key]
+	if type(unit) == "string" then
+		if unit:find("^party%d") then
+			unit = "party"
+		elseif unit:find("^boss%d") then
+			unit = "boss"
+		end
 	end
+	local own = type(db.frames) == "table" and db.frames[unit]
+	if type(own) == "table" and own[key] ~= nil then return own[key] end
 	return db[key]
+end
+
+-- Once: the values every frame shared become each frame's own (the focus' own auras when it had
+-- them, the party's colour choice as its class colour switch), so nothing changes on screen; the
+-- shared ones are then taken out (a frame set back to its default must not find them again).
+local function SeedFrames(raw)
+	local frames = type(raw.frames) == "table" and raw.frames or {}
+	local old = {}
+	for unit, keys in pairs(UF.FRAME_KEYS) do
+		local own = type(frames[unit]) == "table" and frames[unit] or {}
+		for _, key in ipairs(keys) do
+			old[key] = true
+			if own[key] == nil then
+				local value = raw[key]
+				if unit == "focus" and raw.focusOwn and type(raw.focus) == "table" and raw.focus[key] ~= nil then
+					value = raw.focus[key]
+				end
+				if unit == "party" and key == "classColor" then
+					if raw.partyHealthColor == "class" then
+						value = true
+					elseif raw.partyHealthColor == "green" then
+						value = false
+					end
+				end
+				own[key] = value
+			end
+		end
+		frames[unit] = own
+	end
+	raw.frames = frames
+	for key in pairs(old) do raw[key] = nil end
+	raw.focus, raw.focusOwn, raw.focusSeeded, raw.partyHealthColor = nil, nil, nil, nil
+	raw.framesSeeded = true
 end
 
 -- The cast bar's side ("above" / "below"): the option, or the side the auras don't take.
@@ -309,7 +408,9 @@ function UF:DB()
 	local saved = F.saved
 	if not saved then return self.defaults end
 	if cachedDB and saved.unitframes == cachedDB then return cachedDB end
-	saved.unitframes = F.MergeDefaults(type(saved.unitframes) == "table" and saved.unitframes or {}, self.defaults)
+	local raw = type(saved.unitframes) == "table" and saved.unitframes or {}
+	if not raw.framesSeeded then SeedFrames(raw) end
+	saved.unitframes = F.MergeDefaults(raw, self.defaults)
 	cachedDB = saved.unitframes
 	return cachedDB
 end
@@ -341,10 +442,22 @@ UF.UNITS = {
 }
 UF.ORDER = {"player", "pet", "target", "targettarget", "focus", "focustarget"}
 
+-- The boss frames: boss1..boss5, one group (its switch, its options and its place: a holder
+-- they hang from, one under the other, Core.lua's boss positions)
+UF.BOSS_COUNT = 5
+for index = 1, UF.BOSS_COUNT do
+	local unit = "boss" .. index
+	UF.UNITS[unit] = {key = "Boss" .. index, label = "UF_BOSS", size = "boss", side = "RIGHT", optional = true,
+		group = "boss", index = index, driver = ("[@%s,exists] show; hide"):format(unit), cast = true, threat = true,
+		elite = true}
+	table.insert(UF.ORDER, unit)
+end
+
 function UF.Wanted(unit)
 	local db = UF:DB()
-	if not UF.UNITS[unit].optional then return true end
-	return db.units[unit] ~= false
+	local info = UF.UNITS[unit]
+	if not info.optional then return true end
+	return db.units[info.group or unit] ~= false
 end
 
 
@@ -574,7 +687,8 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 		if event == "UNIT_DISPLAYPOWER" then UF.UpdateMana(f) end
 	elseif event:find("^UNIT_SPELLCAST") then
 		UF.UpdateCast(f, event, arg4, arg5)
-	elseif event == "UNIT_THREAT_SITUATION_UPDATE" then
+	elseif event == "UNIT_THREAT_SITUATION_UPDATE" or (event == "UNIT_TARGET" and arg1 == unit) then
+		-- (UNIT_TARGET of the unit itself: whether it targets you, the glow)
 		UF.UpdateTint(f)
 	elseif event == "UNIT_THREAT_LIST_UPDATE" then
 		UF.UpdateThreatBadge(f)
@@ -629,6 +743,10 @@ local CHANGE_EVENTS = {
 	focus = {PLAYER_FOCUS_CHANGED = true},
 	focustarget = {PLAYER_FOCUS_CHANGED = true, UNIT_TARGET = "focus"},
 }
+for index = 1, UF.BOSS_COUNT do
+	local unit = "boss" .. index
+	CHANGE_EVENTS[unit] = {INSTANCE_ENCOUNTER_ENGAGE_UNIT = true, UNIT_TARGETABLE_CHANGED = unit}
+end
 
 local function RegisterEvents(f)
 	local unit, info = f.fuiUnit, f.info
@@ -660,6 +778,7 @@ local function RegisterEvents(f)
 		-- unit's threat list
 		pcall(f.RegisterUnitEvent, f, "UNIT_THREAT_SITUATION_UPDATE", "player", unit)
 		pcall(f.RegisterUnitEvent, f, "UNIT_THREAT_LIST_UPDATE", unit)
+		pcall(f.RegisterUnitEvent, f, "UNIT_TARGET", unit)
 	end
 	if info.cast then
 		for _, event in ipairs(CAST_EVENTS) do pcall(f.RegisterUnitEvent, f, event, unit) end
@@ -787,7 +906,52 @@ end
 -- Saved and defaulted in UIParent units ({point, relPoint, x, y}): the frame's own offsets are in
 -- its scaled units, so the Size option would otherwise move the frames. Applied divided by the
 -- frame's scale, saved multiplied by it.
+-- The boss frames hang from one holder of ours (its place saved as "boss"), one under the other
+-- with room for each one's cast bar; Edit Mode moves the holder.
+local BOSS_POINT = {"RIGHT", "RIGHT", -110, 140}
+local BOSS_GAP = 26 -- between two boss frames, in UIParent units (the cast bar under each)
+local bossHolder
+
+local function BossHolder()
+	if not bossHolder then
+		bossHolder = CreateFrame("Frame", "ForeverUIBossHolder", UIParent)
+		bossHolder:SetSize(1, 1)
+		bossHolder:SetClampedToScreen(true)
+	end
+	return bossHolder
+end
+
+local function ApplyBossHolder()
+	local holder = BossHolder()
+	local saved = UF:DB().positions.boss
+	local p = type(saved) == "table" and saved or BOSS_POINT
+	holder:ClearAllPoints()
+	holder:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+	-- as big as the five frames (the first one's size, at its scale)
+	local first = UF.frames.boss1
+	if first then
+		local scale = first:GetScale()
+		local w, h = first:GetWidth() * scale, first:GetHeight() * scale
+		holder:SetSize(w, UF.BOSS_COUNT * (h + BOSS_GAP) - BOSS_GAP)
+	end
+end
+
+local function SaveBossHolder()
+	local point, _, relPoint, x, y = bossHolder:GetPoint(1)
+	if type(point) == "string" and type(relPoint) == "string" and type(x) == "number" and type(y) == "number" then
+		UF:DB().positions.boss = {point, relPoint, x, y}
+	end
+end
+
 local function ApplyPosition(f)
+	if f.info.group == "boss" then
+		-- (offsets in the frame's own units: divided by its scale)
+		local scale = f:GetScale()
+		local step = f:GetHeight() + BOSS_GAP / scale
+		f:ClearAllPoints()
+		f:SetPoint("TOPRIGHT", BossHolder(), "TOPRIGHT", 0, -(f.info.index - 1) * step)
+		return
+	end
 	local saved = UF:DB().positions[f.fuiUnit]
 	local p = type(saved) == "table" and saved or f.info.point
 	local scale = f:GetScale()
@@ -807,12 +971,12 @@ end
 -- Size, scale, layout and place of every frame (out of combat)
 function UF.Relayout()
 	UF.Protected("uf:layout", function()
-		local scale = UF:DB().scale
 		for _, f in pairs(UF.frames) do
-			f:SetScale(scale)
+			f:SetScale(UF.Opt(f, "scale"))
 			UF.Layout(f)
 			ApplyPosition(f)
 		end
+		if bossHolder then ApplyBossHolder() end
 		UF.LayoutBottomContainer()
 		UF.UpdateAllFrames()
 	end)
@@ -820,7 +984,21 @@ end
 
 local function RegisterHUD(f)
 	if not F.HUD then return end
+	if f.info.group == "boss" then
+		-- one box for the five: the holder, once
+		if f.info.index ~= 1 then return end
+		ApplyBossHolder()
+		F.HUD:Register(bossHolder, {key = "ForeverUIUnitBoss", label = L.UF_BOSSES,
+			options = UF.HudOptions and UF.HudOptions("boss"),
+			save = SaveBossHolder,
+			reset = function()
+				UF:DB().positions.boss = nil
+				UF.Protected("uf:position:boss", ApplyBossHolder)
+			end})
+		return
+	end
 	F.HUD:Register(f, {key = "ForeverUIUnit" .. f.info.key, label = L[f.info.label],
+		options = UF.HudOptions and UF.HudOptions(f.fuiUnit),
 		save = SavePosition,
 		reset = function()
 			UF:DB().positions[f.fuiUnit] = nil
@@ -863,13 +1041,17 @@ local function ParkAll()
 		end)
 	end
 	if UF.frames.focus then Park("FocusFrame") end
+	if UF.frames.boss1 then
+		-- the game's boss frames and their container (an Edit Mode system: its box goes with it)
+		for index = 1, UF.BOSS_COUNT do Park("Boss" .. index .. "TargetFrame") end
+		Park("BossTargetFrameContainer")
+	end
 end
 
 -- Each unit on its own (an error in one leaves the others working); the rest runs regardless
 local function Start()
-	local scale = UF:DB().scale
 	for _, unit in ipairs(UF.ORDER) do
-		if UF.Wanted(unit) then F.Call(BuildUnit, unit, scale) end
+		if UF.Wanted(unit) then F.Call(BuildUnit, unit, UF.Opt(unit, "scale")) end
 	end
 	F.Call(ParkAll)
 	if UF.frames.target then

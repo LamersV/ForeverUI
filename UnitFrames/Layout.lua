@@ -21,9 +21,21 @@
 		          over the player's power: the cost of the spell being cast, a dimmed stretch
 		          ending at the fill's end (Elements.lua fills them)
 
-	Sizes ("big": player, target, focus; "small": pet, target of target, focus target) are in
-	UF.SIZES; the big frames' bar width is an option. UF.Layout runs out of combat only (the
-	frame is secure); everything per update (values, texts, shown/hidden) is in Elements.lua.
+	Sizes ("big": player, target, focus; "small": pet, target of target, focus target; "compact":
+	the focus when its size option says so; "boss": the boss frames) are in UF.SIZES, picked by
+	UF.SizeKey; the big frames' bar width is an option.
+
+	The bars are flat (square corners, a dark track, a soft shade from the bottom): the rounded
+	fill every other bar has looked like a pill inside the plate (30/11). The party frames keep it.
+
+	The square style (UF.IsSquare: the frame's "style" option): one box, the plate as high as the
+	frame. The portrait fills its side to the plate's edge, its outer corners cut to the plate's
+	own shape (the fill's corner masks) and the plate's rim drawn again over it (f.RimOver), a thin line in the rim's colour after it, then the
+	bars in the plate's inset. The level is no longer on the picture: it opens the name's row, on
+	the portrait's side (the skull and the combat swords in its place). The rim stays gold (brighter
+	under the mouse); the threat is a glow round the plate (UF.SetGlow), in either style. The masks turn
+	square (a white mask texture) so the range shade follows. UF.Layout runs out of combat only
+	(the frame is secure); everything per update (values, texts, shown/hidden) is in Elements.lua.
 
 	Icon spots are given as an angle from the outer direction (0 = straight out, 90 = up, 180 =
 	towards the bars) and a distance and size as shares of the ring's size, so they mirror with
@@ -51,6 +63,14 @@ local BAR_TEXTURE = "Interface\\Buttons\\WHITE8X8"
 -- blurry, low-res looking glyphs, while Friz stays crisp and reads on any bar colour
 local BODY_FONT = T.font.Body:GetFont()
 local COMBAT_SHARE = 0.56 -- the combat swords, of the level disc's size: inside its dark middle
+local SQUARE_MASK = "Interface\\Buttons\\WHITE8x8" -- a mask that keeps the whole square
+local SQUARE_CROP = 0.1 -- the square picture's edges cropped off (the render's empty border)
+local SQUARE_CROP_PLAYER = 0.17 -- a player's picture: zoomed in more (UF.SquareCrop)
+local LEVEL_SLOT = 1.5 -- the level's place in the name row, of the name's size (two digits)
+local GLOW_OUT = 16 -- how far the glow art sits out of the plate (its shape starts 20 px in)
+local GLOW_CALM, GLOW_LOW, GLOW_BEAT = 0.45, 0.3, 0.7 -- the glow's alpha: calm; pulsing from low to 1
+local TEXT_PAD = 7 -- the values from the bars' outer end (clear of the plate's round corner)
+local SHADE_ALPHA = 0.4 -- the flat bars' shade at their bottom (none at the top)
 
 -- The game's frames at 1x (Camelot's target and player frames): the ring's diameter, the target
 -- frame's ring centre and width (the elite art hangs from its top right corner), and the player
@@ -59,9 +79,25 @@ local BLIZZ = {D = 61.1, target = {176.9, -47.9}, frameW = 232, player = {55.1, 
 
 UF.SIZES = {
 	-- (the texts as the party frames': the values at 12, the name a size over theirs)
-	big = {D = 64, H = 38, inset = 3, gap = 2, power = 10, name = 12, value = 12, powerText = 10},
+	-- (gap: the gold line between health and power; the big power bar with room around its text)
+	big = {D = 64, H = 40, inset = 3, gap = 1, power = 14, name = 12, value = 12, powerText = 10},
 	small = {D = 40, H = 24, inset = 2, gap = 1, power = 6, name = 11, value = 10, width = 104},
+	-- the focus' compact look (its focusSize option): between the two, its own bar width
+	compact = {D = 48, H = 30, inset = 2, gap = 1, power = 9, name = 11, value = 11, width = 136},
+	-- the boss frames (Core.lua: boss1..boss5, stacked)
+	boss = {D = 44, H = 30, inset = 2, gap = 1, power = 7, name = 11, value = 11, width = 150},
 }
+
+-- The square portrait (the frame's "style" option) instead of the ring.
+function UF.IsSquare(f)
+	return UF.Opt(f, "style") == "square"
+end
+
+-- The size a frame is drawn at: its own (info.size), or the focus' option.
+function UF.SizeKey(f)
+	if f.fuiUnit == "focus" and UF.Opt("focus", "focusSize") == "compact" then return "compact" end
+	return f.info.size
+end
 
 -- {angle, distance, size}: see the header
 local SPOTS = {
@@ -91,13 +127,31 @@ end
 
 -- A bar in every bar's look: a rounded dark track, our rounded fill over the bar's own (held at
 -- alpha 0, followed by anchors: the values may be secret) in the colour SetStatusBarColor gives.
-local function NewBar(parent, level)
+-- flat (the unit frames'): square corners, the bar's own fill in that colour (a secret one
+-- too) on a flat dark track, a shade over both darker towards the bottom.
+local function NewBar(parent, level, flat)
 	local Kit = F.SkinKit
 	local bar = CreateFrame("StatusBar", nil, parent)
 	bar:SetFrameLevel(level)
 	bar:SetStatusBarTexture(BAR_TEXTURE)
 	bar:SetMinMaxValues(0, 1)
 	bar:SetValue(0)
+	if flat then
+		bar.flat = true
+		bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+		bar.bg:SetColorTexture(T.RGBA("track"))
+		bar.bg:SetAllPoints()
+		local shade = bar:CreateTexture(nil, "ARTWORK", nil, 3)
+		shade:SetAllPoints()
+		if shade.SetGradient and CreateColor then
+			shade:SetColorTexture(1, 1, 1, 1)
+			shade:SetGradient("VERTICAL", CreateColor(T.RGBA("shadow", SHADE_ALPHA)), CreateColor(T.RGBA("shadow", 0)))
+		else
+			shade:Hide()
+		end
+		bar.shade = shade
+		return bar
+	end
 	bar.bg = Kit.Sliced(bar, "fill", "BACKGROUND", 0, "track")
 	bar.bg:SetAllPoints()
 	bar.round = Kit.RoundFill(bar, "ARTWORK", 1)
@@ -157,6 +211,36 @@ local function Seam(bar, fill, over, color)
 	return seam
 end
 
+-- The flat bars' outer ends rounded as the plate (30/11: their square ends poked into the plate's
+-- round corners): the health's top corner and the power's bottom corner on the side away from the
+-- ring (the other end is under the ring, or against the square portrait's line). A mask of the
+-- fill's corner art per owner frame (a mask serves the textures of its own frame), anchored on
+-- the bar's corner, white outside itself, at the art's own size: the bars reach the plate's
+-- edge, so their corner is the plate's (its rim drawn over them, f.RimOver).
+local CORNER_POINT = {tl = "TOPLEFT", tr = "TOPRIGHT", bl = "BOTTOMLEFT", br = "BOTTOMRIGHT"}
+local function CornerMask(list, owner, corner, bar, textures)
+	if not owner.CreateMaskTexture then return end
+	local mask = owner:CreateMaskTexture()
+	mask:SetTexture(T.Texture("corner_" .. corner), "CLAMPTOWHITE", "CLAMPTOWHITE")
+	mask:SetSize(CORNER_SIZE, CORNER_SIZE)
+	mask:SetPoint(CORNER_POINT[corner], bar, CORNER_POINT[corner])
+	for _, texture in ipairs(textures) do
+		if texture and texture.AddMaskTexture then texture:AddMaskTexture(mask) end
+	end
+	table.insert(list, mask)
+end
+
+local function BarCorners(f)
+	local outer = f.info.side == "LEFT" and "r" or "l"
+	local list = {}
+	local health, power = f.Health, f.Power
+	CornerMask(list, health, "t" .. outer, health, {health.bg, health:GetStatusBarTexture(), health.shade})
+	CornerMask(list, f.HealBar, "t" .. outer, health, {f.HealBar:GetStatusBarTexture()})
+	CornerMask(list, power, "b" .. outer, power, {power.bg, power:GetStatusBarTexture(), power.shade})
+	if f.CostBar then CornerMask(list, f.CostBar, "b" .. outer, power, {f.CostBar:GetStatusBarTexture()}) end
+	f.barCorners = list
+end
+
 local function NewOverlay(bar, after, color)
 	local clip = CreateFrame("Frame", nil, bar)
 	clip:SetFrameLevel(bar:GetFrameLevel() + 1)
@@ -179,10 +263,11 @@ local function NewOverlay(bar, after, color)
 		over:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
 		over:SetReverseFill(true)
 	end
-	-- (the heal runs to the bar's end, the cost from its start)
-	RoundCorners(over, over:GetStatusBarTexture(), bar, after and RIGHT_CORNERS or LEFT_CORNERS)
+	-- (the heal runs to the bar's end, the cost from its start; a flat bar has square ends)
+	local round = not bar.flat
+	if round then RoundCorners(over, over:GetStatusBarTexture(), bar, after and RIGHT_CORNERS or LEFT_CORNERS) end
 	over.clip = clip
-	if after then
+	if after and round then
 		-- (shown and hidden with the overlay: the healPrediction option)
 		local seam = Seam(bar, fill, over, color)
 		seam:SetShown(false)
@@ -243,20 +328,38 @@ function UF.Build(f)
 	local plate = CreateFrame("Frame", nil, f)
 	plate:SetFrameLevel(level + 1)
 	Skin.Shadow(plate, 0.55)
+	-- the threat's glow round it (UF.SetGlow): the theme's shadow art, tinted and added
+	local glow = plate:CreateTexture(nil, "BACKGROUND", nil, -7)
+	glow:SetTexture(T.Texture("shadow"))
+	Skin.Slice(glow, T.slice.shadow)
+	glow:SetPoint("TOPLEFT", plate, "TOPLEFT", -GLOW_OUT, GLOW_OUT)
+	glow:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", GLOW_OUT, -GLOW_OUT)
+	glow:SetBlendMode("ADD")
+	glow:Hide()
+	glow.Pulse = plate:CreateAnimationGroup()
+	glow.Pulse:SetLooping("BOUNCE")
+	local beat = glow.Pulse:CreateAnimation("Alpha")
+	beat:SetTarget(glow)
+	beat:SetFromAlpha(GLOW_LOW)
+	beat:SetToAlpha(1)
+	beat:SetDuration(GLOW_BEAT)
+	beat:SetSmoothing("IN_OUT")
+	f.Glow = glow
 	Skin.Box(plate, "card")
 	plate.fuiStyle = PLATE_STYLE
 	Skin.SetState(plate, "normal")
 	f.Plate = plate
 
-	f.Health = NewBar(f, level + 2)
-	f.Power = NewBar(f, level + 2)
+	f.Health = NewBar(f, level + 2, true)
+	f.Power = NewBar(f, level + 2, true)
 	f.HealBar = NewOverlay(f.Health, true, HEAL_COLOR)
 	if f.fuiUnit == "player" then f.CostBar = NewOverlay(f.Power, false, COST_COLOR) end
+	BarCorners(f)
 
 	-- (over the overlays, which sit a level above the bars)
 	local texts = CreateFrame("Frame", nil, f)
 	texts:SetAllPoints()
-	texts:SetFrameLevel(level + 4)
+	texts:SetFrameLevel(level + 5)
 	f.Texts = texts
 	f.Name = Shadowed(texts:CreateFontString(nil, "OVERLAY"))
 	f.HealthText = Shadowed(texts:CreateFontString(nil, "OVERLAY"))
@@ -267,17 +370,34 @@ function UF.Build(f)
 
 	-- the portrait, on a black disc so nothing shows through the ring's opening
 	local portrait = CreateFrame("Frame", nil, f)
-	portrait:SetFrameLevel(level + 4)
+	portrait:SetFrameLevel(level + 5)
 	portrait.Back = portrait:CreateTexture(nil, "BACKGROUND")
 	portrait.Back:SetColorTexture(0, 0, 0, 1)
 	portrait.BackMask = Masked(portrait, portrait.Back)
 	portrait.Tex = portrait:CreateTexture(nil, "ARTWORK")
 	portrait.Mask = Masked(portrait, portrait.Tex)
+	-- (the square style: the line between the picture and the bars, in the rim's colour)
+	portrait.Divider = portrait:CreateTexture(nil, "OVERLAY")
+	portrait.Divider:SetColorTexture(1, 1, 1, 1)
+	portrait.Divider:Hide()
 	f.Portrait = portrait
+
+	-- the square style's rim: the plate's, drawn again over the portrait (which fills the plate's
+	-- corner, cut to the plate's own shape), so the rounded corner is the plate's exactly
+	local rimOver = CreateFrame("Frame", nil, f)
+	-- (its level: UF.Layout, over the portrait in the square style, under it in the ring's)
+	rimOver:SetFrameLevel(level + 4)
+	rimOver:SetAllPoints(plate)
+	rimOver.Tex = Skin.Sliced(rimOver, "rim", "OVERLAY", 0)
+	rimOver.Tex:SetAllPoints()
+	-- the line between health and power in the rim's gold (was the plate's dark showing through)
+	rimOver.Line = rimOver:CreateTexture(nil, "OVERLAY", nil, -1)
+	rimOver.Line:SetColorTexture(1, 1, 1, 1)
+	f.RimOver = rimOver
 
 	-- the ring, its glow (the art again, grey and tinted, pulsing) and the elite art over it
 	local ring = CreateFrame("Frame", nil, f)
-	ring:SetFrameLevel(level + 5)
+	ring:SetFrameLevel(level + 6)
 	ring.Art = ring:CreateTexture(nil, "ARTWORK")
 	ring.Mask = Masked(ring, ring.Art)
 	ring.Tint = ring:CreateTexture(nil, "ARTWORK", nil, 7)
@@ -298,7 +418,7 @@ function UF.Build(f)
 	-- the icons around the ring
 	local icons = CreateFrame("Frame", nil, f)
 	icons:SetAllPoints()
-	icons:SetFrameLevel(level + 6)
+	icons:SetFrameLevel(level + 7)
 	f.Icons = icons
 	f.RaidIcon = icons:CreateTexture(nil, "OVERLAY", nil, 2)
 	f.RaidIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
@@ -312,7 +432,7 @@ function UF.Build(f)
 
 	-- the level disc, its number, the skull of a unit far above and the player's combat swords
 	local disc = CreateFrame("Frame", nil, f)
-	disc:SetFrameLevel(level + 7)
+	disc:SetFrameLevel(level + 8)
 	disc.Tex = disc:CreateTexture(nil, "ARTWORK")
 	disc.Tex:SetAllPoints()
 	if HasAtlas(DISC_ATLAS) then
@@ -333,17 +453,50 @@ function UF.Build(f)
 	f.Disc = disc
 end
 
--- the plate's rim under the mouse
+-- The plate's rim, always gold (the threat shows as the glow round it, UF.SetGlow): brighter
+-- under the mouse; the line after the square portrait and the one between the bars with it.
+function UF.PaintRim(f)
+	local plate = f.Plate
+	Skin.SetState(plate, f.hovered and "hover" or "normal")
+	local r, g, b, a = plate.fuiRim:GetVertexColor()
+	f.Portrait.Divider:SetVertexColor(r, g, b, a)
+	-- (the rim over the bars, and over the square portrait, instead of the plate's own under them)
+	f.RimOver.Tex:SetVertexColor(r, g, b, a)
+	f.RimOver.Line:SetVertexColor(r, g, b, a)
+	plate.fuiRim:SetVertexColor(r, g, b, 0)
+end
+
+-- The glow round the plate: nil (none), "calm" (a soft steady glow: you are close to pulling
+-- it, or your own threat on something) or "pulse" (it is on you: attacking or targeting you),
+-- in color ({r, g, b}).
+function UF.SetGlow(f, color, mode)
+	local glow = f.Glow
+	if not (color and mode) then
+		glow.Pulse:Stop()
+		glow:Hide()
+		return
+	end
+	glow:SetVertexColor(color[1], color[2], color[3], 1)
+	glow:Show()
+	if mode == "pulse" then
+		if not glow.Pulse:IsPlaying() then glow.Pulse:Play() end
+	else
+		glow.Pulse:Stop()
+		glow:SetAlpha(GLOW_CALM)
+	end
+end
+
 function UF.SetHover(f, on)
-	Skin.SetState(f.Plate, on and "hover" or "normal")
+	f.hovered = on and true or nil
+	UF.PaintRim(f)
 end
 
 
 --[[ Layout (out of combat) ]]--
 
 local function Sizes(f)
-	local s = UF.SIZES[f.info.size]
-	local width = s.width or UF:DB().width
+	local s = UF.SIZES[UF.SizeKey(f)]
+	local width = s.width or UF.Opt(f, "width")
 	return s, width
 end
 
@@ -372,8 +525,55 @@ function UF.FromBlizzardTarget(f, x, y)
 end
 UF.BLIZZARD_FRAME_WIDTH = BLIZZ.frameW
 
+-- The portrait's masks round (the ring) or square (the square style).
+local function SetMasks(f, square)
+	if f.squareMasks == square then return end
+	f.squareMasks = square
+	local file = square and SQUARE_MASK or CIRCLE_MASK
+	f.Portrait.Mask:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	f.Portrait.BackMask:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+end
+
+-- The square picture's crop: a player's render (head and shoulders, small in the middle, made
+-- for the ring's circle) zoomed in further than a creature's. Elements.lua UpdatePortrait again
+-- with each unit.
+function UF.SquareCrop(f, player)
+	if not f.square then return end
+	local crop = player and SQUARE_CROP_PLAYER or SQUARE_CROP
+	f.Portrait.Tex:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
+end
+
+-- The square portrait's two outer corners rounded as the plate's (its fill's corner art, white
+-- outside the curve: the rest of the picture untouched), on (square) or off (the ring).
+local function SquareCorners(f, on)
+	local portrait = f.Portrait
+	if not portrait.Corners then
+		if not (on and portrait.CreateMaskTexture and portrait.Tex.AddMaskTexture) then return end
+		portrait.Corners = {}
+		for _, corner in ipairs(f.info.side == "LEFT" and LEFT_CORNERS or RIGHT_CORNERS) do
+			local mask = portrait:CreateMaskTexture()
+			mask:SetTexture(T.Texture("corner_" .. corner[1]), "CLAMPTOWHITE", "CLAMPTOWHITE")
+			mask:SetSize(CORNER_SIZE, CORNER_SIZE)
+			mask:SetPoint(corner[2], portrait, corner[2])
+			table.insert(portrait.Corners, mask)
+		end
+	end
+	if portrait.cornersOn == on then return end
+	portrait.cornersOn = on
+	for _, mask in ipairs(portrait.Corners) do
+		for _, region in ipairs({portrait.Tex, portrait.Back}) do
+			if on then region:AddMaskTexture(mask) else region:RemoveMaskTexture(mask) end
+		end
+	end
+end
+
 local function LayoutRing(f, D)
 	local left = f.info.side == "LEFT"
+	SetMasks(f, false)
+	SquareCorners(f, false)
+	f.Portrait.Tex:SetTexCoord(0, 1, 0, 1)
+	f.Portrait.Divider:Hide()
+	f.Disc.Tex:Show()
 	local ring = f.Ring
 	local edge = left and "LEFT" or "RIGHT"
 	ring:ClearAllPoints()
@@ -422,6 +622,53 @@ local function LayoutRing(f, D)
 	portrait.Mask:SetAllPoints(portrait.Tex)
 end
 
+-- The square style: the portrait P x P (the plate's height) on the ring's side, its outer
+-- corners cut as the plate's and the rim over it, a line in the rim's colour after it; the level's slot
+-- in the name row (placed by LayoutBars). The ring frame stays (hidden) on the square: the
+-- icons and the combo points are placed around it.
+local function LayoutSquare(f, s, P)
+	local left = f.info.side == "LEFT"
+	local edge = left and "LEFT" or "RIGHT"
+	local ring = f.Ring
+	ring:ClearAllPoints()
+	ring:SetSize(P, P)
+	ring:SetPoint(edge, f, edge, 0, 0)
+	ring.hasArt = false
+	ring:Hide()
+
+	local portrait = f.Portrait
+	portrait:ClearAllPoints()
+	portrait:SetAllPoints(ring)
+	SetMasks(f, true)
+	for _, region in ipairs({portrait.Back, portrait.Tex}) do
+		region:ClearAllPoints()
+		region:SetAllPoints(ring)
+	end
+	portrait.BackMask:ClearAllPoints()
+	portrait.BackMask:SetAllPoints(portrait.Back)
+	portrait.Mask:ClearAllPoints()
+	portrait.Mask:SetAllPoints(portrait.Tex)
+	UF.SquareCrop(f, f.portraitPlayer)
+	SquareCorners(f, true)
+	local divider = portrait.Divider
+	divider:ClearAllPoints()
+	divider:SetWidth(1)
+	divider:SetPoint(left and "TOPLEFT" or "TOPRIGHT", ring, left and "TOPRIGHT" or "TOPLEFT")
+	divider:SetPoint(left and "BOTTOMLEFT" or "BOTTOMRIGHT", ring, left and "BOTTOMRIGHT" or "BOTTOMLEFT")
+	divider:Show()
+
+	-- the level: a slot (two digits wide) at the name's start, in the name's size; the skull and
+	-- the combat swords in it
+	local disc = f.Disc
+	disc:SetSize(math.floor(s.name * LEVEL_SLOT + 0.5), s.name + 4)
+	disc.Tex:Hide()
+	if HasAtlas(SKULL_ATLAS) then disc.Skull:SetAtlas(SKULL_ATLAS, false) end
+	disc.Skull:SetSize(s.name + 2, s.name + 2)
+	disc.Combat:SetSize(s.name + 4, s.name + 4)
+	f.Level:SetFont(BODY_FONT, s.name, "")
+	f.Level:SetShadowOffset(1, -1)
+end
+
 local function LayoutDisc(f, D)
 	local k = D / BLIZZ.D
 	local info = C_Texture.GetAtlasInfo(DISC_ATLAS)
@@ -448,20 +695,31 @@ local function LayoutDisc(f, D)
 	f.Level:SetShadowOffset(1, -1)
 end
 
-local function LayoutBars(f, s, width)
+local function LayoutBars(f, s, width, square)
 	local left = f.info.side == "LEFT"
 	local D, H, inset = s.D, s.H, s.inset
 	local near = D - 2 -- the ring's rim on the bars' side: where the texts start
-	local healthHeight = H - 2 * inset - s.gap - s.power
+	-- (30/11: the bars run to the plate's edge, no dark margin; its rim is drawn over them,
+	-- f.RimOver, their outer corners cut to its shape)
+	local healthHeight = H - s.gap - s.power
 	-- the bars start under the ring: where the portrait's black disc (round) still covers the
 	-- bars' top and bottom corners, 1 px in, so the ring's curve never shows the plate
-	local r, y = D * PORTRAIT_BACK_SHARE / 2, H / 2 - inset
+	local r, y = D * PORTRAIT_BACK_SHARE / 2, H / 2
 	local start = math.floor(D / 2 + math.sqrt(math.max(0, r * r - y * y))) - 1
 	local pad = 4 + near - start -- the texts' offset from the bars' start
+	local frameWidth = D + width
+	if square then
+		-- right after the portrait (to H) and its line (to H + 1)
+		start, pad, frameWidth = H + 1, 4, H + width
+	end
+	-- (the cast bar's edge on the ring's side: CastBar.lua)
+	f.castNear = square and inset or near
 
 	local plate = f.Plate
 	plate:ClearAllPoints()
-	if left then
+	if square then
+		plate:SetAllPoints(f)
+	elseif left then
 		plate:SetPoint("TOPLEFT", f, "LEFT", D * PLATE_START, H / 2)
 		plate:SetPoint("BOTTOMRIGHT", f, "RIGHT", 0, -H / 2)
 	else
@@ -472,20 +730,25 @@ local function LayoutBars(f, s, width)
 	local health, power = f.Health, f.Power
 	health:ClearAllPoints()
 	if left then
-		health:SetPoint("TOPLEFT", f, "LEFT", start, H / 2 - inset)
-		health:SetPoint("TOPRIGHT", f, "RIGHT", -inset, H / 2 - inset)
+		health:SetPoint("TOPLEFT", f, "LEFT", start, H / 2)
+		health:SetPoint("TOPRIGHT", f, "RIGHT", 0, H / 2)
 	else
-		health:SetPoint("TOPRIGHT", f, "RIGHT", -start, H / 2 - inset)
-		health:SetPoint("TOPLEFT", f, "LEFT", inset, H / 2 - inset)
+		health:SetPoint("TOPRIGHT", f, "RIGHT", -start, H / 2)
+		health:SetPoint("TOPLEFT", f, "LEFT", 0, H / 2)
 	end
 	health:SetHeight(healthHeight)
 	power:ClearAllPoints()
 	power:SetPoint("TOPLEFT", health, "BOTTOMLEFT", 0, -s.gap)
 	power:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -s.gap)
 	power:SetHeight(s.power)
-	f.barWidth = width + D - near - inset
+	local line = f.RimOver.Line
+	line:ClearAllPoints()
+	line:SetPoint("TOPLEFT", health, "BOTTOMLEFT")
+	line:SetPoint("BOTTOMRIGHT", power, "TOPRIGHT")
+	-- (the outer corners: the plate's own, the masks at the art's size, BarCorners)
 	-- the overlays are as long as the bars
-	local length = D + width - start - inset
+	local length = frameWidth - start
+	f.barWidth = square and length or (width + D - near)
 	f.HealBar:SetWidth(length)
 	if f.CostBar then f.CostBar:SetWidth(length) end
 
@@ -497,25 +760,38 @@ local function LayoutBars(f, s, width)
 	name:ClearAllPoints()
 	value:ClearAllPoints()
 	powerText:ClearAllPoints()
+	-- (the square style: the level's slot opens the row, the name after it)
+	local disc = f.Disc
+	if square then disc:ClearAllPoints() end
 	if left then
-		value:SetPoint("RIGHT", health, "RIGHT", -4, 0)
+		value:SetPoint("RIGHT", health, "RIGHT", -TEXT_PAD, 0)
 		value:SetJustifyH("RIGHT")
-		name:SetPoint("LEFT", health, "LEFT", pad, 0)
+		if square then
+			disc:SetPoint("LEFT", health, "LEFT", 2, 0)
+			name:SetPoint("LEFT", disc, "RIGHT", 2, 0)
+		else
+			name:SetPoint("LEFT", health, "LEFT", pad, 0)
+		end
 		name:SetPoint("RIGHT", value, "LEFT", -4, 0)
 		name:SetJustifyH("LEFT")
 	else
-		value:SetPoint("LEFT", health, "LEFT", 4, 0)
+		value:SetPoint("LEFT", health, "LEFT", TEXT_PAD, 0)
 		value:SetJustifyH("LEFT")
-		name:SetPoint("RIGHT", health, "RIGHT", -pad, 0)
+		if square then
+			disc:SetPoint("RIGHT", health, "RIGHT", -2, 0)
+			name:SetPoint("RIGHT", disc, "LEFT", -2, 0)
+		else
+			name:SetPoint("RIGHT", health, "RIGHT", -pad, 0)
+		end
 		name:SetPoint("LEFT", value, "RIGHT", 4, 0)
 		name:SetJustifyH("RIGHT")
 	end
 	if s.powerText then
 		T.SharpText(powerText, BODY_FONT, s.powerText)
 		if left then
-			powerText:SetPoint("RIGHT", power, "RIGHT", -4, 0)
+			powerText:SetPoint("RIGHT", power, "RIGHT", -TEXT_PAD, 0)
 		else
-			powerText:SetPoint("LEFT", power, "LEFT", 4, 0)
+			powerText:SetPoint("LEFT", power, "LEFT", TEXT_PAD, 0)
 		end
 		powerText:Show()
 	else
@@ -526,14 +802,25 @@ end
 function UF.Layout(f)
 	local s, width = Sizes(f)
 	local D = s.D
-	f.ringSize = D
+	local square = UF.IsSquare(f)
 	f.outward = f.info.side == "LEFT" and -1 or 1
 	f.sizes = s
-	f:SetSize(D + width, D)
-
-	LayoutRing(f, D)
-	LayoutDisc(f, D)
-	LayoutBars(f, s, width)
+	f.square = square
+	if square then
+		local P = s.H -- the portrait: the plate's whole height (its rim drawn over it)
+		f.ringSize = P
+		f:SetSize(s.H + width, s.H)
+		LayoutSquare(f, s, P)
+	else
+		f.ringSize = D
+		f:SetSize(D + width, D)
+		LayoutRing(f, D)
+		LayoutDisc(f, D)
+	end
+	LayoutBars(f, s, width, square)
+	-- the rim over the bars: over the square portrait too, under the ring's portrait and ring
+	f.RimOver:SetFrameLevel(f:GetFrameLevel() + (square and 6 or 4))
+	UF.PaintRim(f)
 
 	PlaceAtSpot(f, f.RaidIcon, SPOTS.raid)
 	PlaceAtSpot(f, f.LeaderIcon, SPOTS.leader)

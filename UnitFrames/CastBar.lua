@@ -150,7 +150,7 @@ function UF.LayoutCast(f)
 	local s = f.sizes
 	local height = UF.Opt(f, "castHeight") or HEIGHT
 	local above = UF.CastAbove(f)
-	local H, inset, near = s.H, s.inset, s.D - 2
+	local H, inset, near = s.H, s.inset, f.castNear or (s.D - 2)
 	local y = above and (H / 2 + GAP + height) or (-H / 2 - GAP)
 	-- the texts follow the height (10 at the default 12)
 	local text = math.max(8, math.min(14, height - 2))

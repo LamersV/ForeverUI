@@ -15,10 +15,8 @@
 	Player: the resting zzz (the game's flipbook), and for druids in a form a thin mana strip
 	under the plate (the game's alternate mana bar is in the parked player frame).
 
-	Aggro (player): while the player has threat (UnitThreatSituation, the highest on anything)
-	the plate takes a rim in the threat colour and a soft halo round it (the theme's shadow art,
-	tinted and added), steady: strong while tanking (2, 3), calmer with high threat only (1). The
-	ring's glow goes steady with it (Elements.lua UpdateTint, which drives this).
+	Aggro (player): the glow round the plate in the threat colour (Layout.lua UF.SetGlow, driven
+	by Elements.lua UpdateTint, as every frame's); the ring's glow goes steady with it.
 
 	Threat percent (target, focus): the player's scaled threat on the unit
 	(UnitDetailedThreatSituation: 100% is where it turns on you) in a small badge at the plate's
@@ -70,8 +68,6 @@ local BODY_FONT = T.font.Body:GetFont()
 local canaccess = canaccessvalue or function() return true end
 
 local MAX_COMBO = 5
-local AGGRO = {[1] = {rim = 0.6, halo = 0.35}, [2] = {rim = 1, halo = 0.85, double = true}} -- 3 as 2
-local AGGRO_HALO = 16 -- how far the halo art sits out of the plate (its shape starts 20 px in)
 local COMBO = {radius = 66 * 0.6 / 61.1, start = -10, step = 21, size = 0.19, shift = 2 / 61.1}
 local RANGE_ALPHA = 0.45
 
@@ -122,7 +118,7 @@ function UF.LayoutCombo(f)
 end
 
 local function ComboShown()
-	if not UF:DB().combo then return false end
+	if not UF.Opt("target", "combo") then return false end
 	local class = PlayerClass()
 	if class ~= "ROGUE" and class ~= "DRUID" then return false end
 	if class == "DRUID" then
@@ -154,11 +150,6 @@ function UF.UpdateCombo(f)
 	holder:Show()
 end
 
-
--- the theme's nine-sliced art (square corners where the client can't slice): the Kit's
-local function Sliced(texture, margin)
-	F.SkinKit.Slice(texture, margin)
-end
 
 
 --[[ Pet happiness ]]--
@@ -204,50 +195,10 @@ function UF.CreatePlayerExtras(f)
 	rest:Hide()
 	f.RestIcon = rest
 
-	-- aggro: two rims over the plate's own (the outer one alone with high threat only) and the halo
-	local plate = f.Plate
-	local aggro = {rims = {}}
-	local halo = plate:CreateTexture(nil, "BACKGROUND", nil, -7)
-	halo:SetTexture(T.Texture("shadow"))
-	Sliced(halo, T.slice.shadow)
-	halo:SetPoint("TOPLEFT", plate, "TOPLEFT", -AGGRO_HALO, AGGRO_HALO)
-	halo:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", AGGRO_HALO, -AGGRO_HALO)
-	halo:SetBlendMode("ADD")
-	halo:Hide()
-	aggro.halo = halo
-	for i = 1, 2 do
-		local rim = plate:CreateTexture(nil, "BORDER", nil, 2)
-		rim:SetTexture(T.Texture("rim"))
-		Sliced(rim, T.slice.box)
-		rim:SetPoint("TOPLEFT", plate.fuiFill, "TOPLEFT", i - 1, 1 - i)
-		rim:SetPoint("BOTTOMRIGHT", plate.fuiFill, "BOTTOMRIGHT", 1 - i, i - 1)
-		rim:Hide()
-		aggro.rims[i] = rim
-	end
-	f.Aggro = aggro
-
 	if PlayerClass() == "DRUID" then
-		f.Mana = UF.NewBar(f, f:GetFrameLevel() + 2)
+		f.Mana = UF.NewBar(f, f:GetFrameLevel() + 2, true)
 		f.Mana:SetStatusBarColor(0.18, 0.48, 1.0)
 		f.Mana:Hide()
-	end
-end
-
--- status: the player's threat (1..3) or nil; color: its {r, g, b} (Elements.lua UpdateTint)
-function UF.SetAggro(f, status, color)
-	local aggro = f.Aggro
-	local look = status and color and (AGGRO[status] or AGGRO[2])
-	if not look then
-		aggro.halo:Hide()
-		for _, rim in ipairs(aggro.rims) do rim:Hide() end
-		return
-	end
-	local r, g, b = color[1], color[2], color[3]
-	aggro.halo:SetVertexColor(r, g, b, look.halo)
-	aggro.halo:Show()
-	for i, rim in ipairs(aggro.rims) do
-		rim:SetVertexColor(r, g, b, look.rim)
-		rim:SetShown(i == 1 or look.double)
 	end
 end
 
@@ -286,7 +237,7 @@ function UF.UpdateThreatBadge(f)
 	local badge = f.Threat
 	if not badge then return end
 	local percent, status
-	if not UF:DB().threatPercent then
+	if not UF.Opt(f, "threatPercent") then
 		percent = nil
 	elseif f.sample then
 		percent, status = 75, 1
@@ -342,7 +293,7 @@ function UF.LayoutBottomContainer()
 	local player = UF.frames.player
 	if not (container and player) then return end
 	UF.Protected("uf:bottom", function()
-		container:SetScale(UF:DB().scale)
+		container:SetScale(UF.Opt("player", "scale"))
 		container:ClearAllPoints()
 		container:SetPoint("TOP", player.Plate, "BOTTOM", 0, -10)
 	end)
@@ -528,7 +479,7 @@ end
 function UF.UpdateRange(f)
 	if not f.info.range then return end
 	local unit = f.fuiUnit
-	if UF.previewing or not UF:DB().rangeFade or not UF.Exists(unit) or Yes(UnitIsUnit(unit, "player")) then
+	if UF.previewing or not UF.Opt(f, "rangeFade") or not UF.Exists(unit) or Yes(UnitIsUnit(unit, "player")) then
 		Fade(f, true)
 		return
 	end

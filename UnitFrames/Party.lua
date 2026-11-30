@@ -240,10 +240,7 @@ local function UpdateHealth(f)
 	local bar = f.Health
 	bar:SetMinMaxValues(0, UnitHealthMax(unit))
 	bar:SetValue(UnitHealth(unit))
-	-- the party's own colour choice: same (the classColor option, nil) / class / green
-	local choice, classColor = UF:DB().partyHealthColor, nil
-	if choice == "class" then classColor = true elseif choice == "green" then classColor = false end
-	bar:SetStatusBarColor(UF.HealthColor(unit, classColor))
+	bar:SetStatusBarColor(UF.HealthColor(unit, UF.Opt("party", "classColor")))
 	UF.UpdateHealPrediction(f)
 	local gone = Gone(f)
 	f.portrait:SetDesaturated(gone and true or false)
@@ -255,14 +252,14 @@ local function UpdateHealth(f)
 		return
 	end
 	f.status:Hide()
-	local mode = UF:DB().healthText
+	local mode = UF.Opt("party", "healthText")
 	if mode == "percent" or mode == "both" then
 		f.percent:SetFormattedText(PERCENT_FORMAT, UF.HealthPercent(unit))
 	else
 		f.percent:SetText("")
 	end
 	if mode == "value" or mode == "both" then
-		f.value:SetText(UF.Value(UnitHealth(unit)))
+		f.value:SetText(UF.Value(UnitHealth(unit), "party"))
 	else
 		f.value:SetText("")
 	end
@@ -277,10 +274,10 @@ local function UpdatePower(f)
 	bar:SetValue(UnitPower(unit, powerType))
 	bar:SetStatusBarColor(UF.PowerColor(unit))
 	local empty = canaccess(max) and (not max or max == 0)
-	if not UF:DB().powerText or empty or Gone(f) then
+	if not UF.Opt("party", "powerText") or empty or Gone(f) then
 		f.powerText:SetText("")
 	else
-		f.powerText:SetText(UF.Value(UnitPower(unit, powerType)))
+		f.powerText:SetText(UF.Value(UnitPower(unit, powerType), "party"))
 	end
 end
 
@@ -434,7 +431,7 @@ local function SavePosition()
 end
 
 local function ApplyScale()
-	holder:SetScale(UF:DB().scale)
+	holder:SetScale(UF.Opt("party", "scale"))
 	ApplyPosition()
 end
 
@@ -458,6 +455,7 @@ function UF.StartParty()
 	for index = 1, 4 do UF.Park("PartyMemberFrame" .. index) end
 	if F.HUD then
 		F.HUD:Register(holder, {key = "ForeverUIUnitParty", label = L.UF_PARTY, save = SavePosition,
+			options = UF.HudOptions and UF.HudOptions("party"),
 			reset = function()
 				UF:DB().positions.party = nil
 				UF.Protected("uf:position:party", ApplyPosition)

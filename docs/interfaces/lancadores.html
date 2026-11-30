@@ -28,25 +28,40 @@
 	.fmenu .mi .acc { color: var(--accent); margin-left: 6px; }
 	.fmenu .mh .fv + span { color: var(--title); }
 
-	/* Layout/EditMode.lua: caixa card com MOVER_STYLE (repouso accentSoft/edgeHover, mouse accentSoft/accent,
-	   arrastando goldSoft/gold), rótulo SmallText, no mínimo 64 x 20; encaixe em grade de 8 px */
+	/* Layout/EditMode.lua: a caixa do próprio Modo de Edição do jogo (nine-slice editmode-actionbar-highlight
+	   em repouso, -selected selecionada), do tamanho exato do quadro, rótulo só sob o mouse ou selecionada;
+	   Layout/Snap.lua: encaixe com as linhas vermelhas; Blizzard/EditMode.lua: a janela do jogo no nosso visual */
 	.scr { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; border-radius: 6px;
 		background: radial-gradient(900px 500px at 50% 45%, #4b5a3a 0%, #2c3524 55%, #161b12 100%); }
 	.scr .grid { position: absolute; inset: 0;
 		background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px);
 		background-size: 40px 40px; background-position: 0 0; }
-	.scr .mid-v { position: absolute; left: 640px; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.22); }
-	.scr .mid-h { position: absolute; top: 360px; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.22); }
-	.mv { position: absolute; display: grid; place-items: center; border-radius: var(--radius); font-size: 11px; color: var(--text); text-shadow: 1px -1px 0 #000;
-		background: var(--accentSoft); border: 1.5px solid var(--edgeHover); }
-	.mv.hov { border-color: var(--accent); }
-	.mv.drag { background: var(--goldSoft); border-color: var(--gold); }
-	.mv .ghost { position: absolute; inset: 0; border: 1px dashed rgba(255,209,97,.5); border-radius: var(--radius); }
-	.bz { position: absolute; border: 2px solid #3d8fdb; background: rgba(61, 143, 219, .22); display: grid; place-items: center; color: #fff; font: 12px var(--font); }
-	.em-panel { position: absolute; left: 24px; top: 24px; width: 300px; height: 170px; background: rgba(12,12,14,.92); border: 1px solid #6b5a37; border-radius: 4px; padding: 10px 12px; font-size: 12px; color: var(--text); }
-	.em-panel b { display: block; color: var(--title); font-weight: normal; font-size: 14px; margin-bottom: 8px; text-align: center; }
+	.scr .mid-v { position: absolute; left: 640px; top: 0; bottom: 0; width: 1px; background: rgba(190,120,255,.5); }
+	.scr .mid-h { position: absolute; top: 360px; left: 0; right: 0; height: 1px; background: rgba(190,120,255,.5); }
+	.mv { position: absolute; display: grid; place-items: center; border-radius: 3px; font: 15px var(--font); color: #fff; text-shadow: 1px -1px 0 #000;
+		background: rgba(70, 160, 230, .22); border: 2px solid rgba(110, 200, 255, .8); box-shadow: inset 0 0 6px rgba(90, 180, 255, .55); }
+	.mv .lbl { display: none; }
+	.mv.hov { background: rgba(70, 160, 230, .34); box-shadow: inset 0 0 12px rgba(130, 215, 255, .9); }
+	.mv.sel { background: rgba(255, 205, 60, .22); border-color: rgba(255, 215, 80, .95); box-shadow: inset 0 0 8px rgba(255, 205, 60, .7); }
+	.mv.hov .lbl, .mv.sel .lbl { display: block; }
+	.bz { position: absolute; border: 2px solid rgba(110, 200, 255, .8); background: rgba(70, 160, 230, .22); border-radius: 3px; }
+	.guide { position: absolute; background: var(--danger); }
+	.win { position: absolute; background: var(--window); border: 1px solid var(--rim); border-radius: var(--radius); font-size: 12px; color: var(--text); box-shadow: 0 6px 18px rgba(0,0,0,.6); }
+	.win .ttl { color: var(--title); font-size: 14px; padding: 9px 12px 8px; border-bottom: 1px solid var(--rimSoft); position: relative; }
+	.win .ttl .x { position: absolute; right: 10px; top: 8px; color: var(--textMuted); }
+	.win .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+	.win .row { display: flex; align-items: center; gap: 8px; }
+	.win .ck { width: 14px; height: 14px; border: 1px solid var(--edge); background: var(--control); border-radius: 3px; display: grid; place-items: center; color: var(--accent); font-size: 11px; line-height: 1; }
+	.win .dd { margin-left: auto; width: 130px; height: 20px; border: 1px solid var(--edge); background: var(--control); border-radius: 4px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; }
+	.win .btn { height: 22px; border: 1px solid var(--rimSoft); background: var(--raised); border-radius: 4px; display: grid; place-items: center; }
+	.win .btn.pri { border-color: var(--gold); background: var(--primary); }
+	.win .btn.off { color: var(--textDisabled); }
+	.win .card { border: 1px solid var(--edge); background: var(--surface); border-radius: var(--radius); padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+	.win .h { color: var(--title); font-size: 13px; grid-column: 1 / -1; }
+	.win .lnk { color: var(--textMuted); font-size: 11px; }
+	.win .sl { height: 4px; background: var(--track); border-radius: 2px; position: relative; margin: 6px 0 2px; }
+	.win .sl i { position: absolute; left: 0; top: -4px; width: 4px; height: 12px; background: var(--text); border-radius: 2px; }
 	.scr .ftip { position: absolute; }
-	.snap { position: absolute; border: 1px dotted rgba(255, 209, 97, .7); }
 </style>
 </head>
 <body>
@@ -143,42 +158,78 @@ Arrastar: mover</div>
 </section>
 
 <section class="scene">
-	<h2>Modo de Edição do HUD <small>Modo de Edição do jogo aberto com a grade; uma caixa sob o mouse e outra sendo arrastada</small></h2>
+	<h2>Modo de Edição do HUD <small>Modo de Edição do jogo aberto com a grade: a janela do jogo no nosso visual, o foco compacto selecionado com as opções dele, uma caixa sob o mouse e outra sendo arrastada</small></h2>
 	<div class="stage">
 		<div class="ui scr">
 			<div class="grid"></div><div class="mid-v"></div><div class="mid-h"></div>
-			<div class="em-panel"><b>Modo de Edição</b>Layout: Moderno<br><br><span class="t-muted">Mostrar grade</span> ☑ &nbsp; <span class="t-muted">Espaçamento: 40</span><br><br><span class="t-muted">(janela do jogo)</span></div>
-			<div class="bz" style="left:440px;top:640px;width:400px;height:44px">Barra de Ação Principal</div>
 
-			<div class="mv" style="left:240px;top:440px;width:232px;height:64px">Personagem</div>
-			<div class="mv" style="left:240px;top:512px;width:152px;height:40px">Ajudante</div>
-			<div class="mv hov" style="left:808px;top:440px;width:232px;height:64px">Alvo</div>
-			<div class="mv" style="left:1048px;top:456px;width:152px;height:40px">Alvo do alvo</div>
-			<div class="mv" style="left:440px;top:690px;width:400px;height:20px">Experiência</div>
-			<div class="snap" style="left:1104px;top:24px;width:152px;height:20px"></div>
-			<div class="mv drag" style="left:1098px;top:30px;width:152px;height:20px">Desempenho</div>
-			<div class="mv" style="left:560px;top:96px;width:160px;height:40px">Lembretes</div>
+			<div class="win" style="left:16px;top:16px;width:300px">
+				<div class="ttl" style="text-align:center">Modo de edição de interface<span class="x">✕</span></div>
+				<div class="body">
+					<div class="row"><span class="t-title" style="font-size:11px">Esquema:</span><span class="dd" style="margin-left:0;width:170px">Padrão <span class="t-muted">⌄</span></span></div>
+					<div class="row"><span class="ck">✓</span>Mostrar grade <span class="t-muted" style="margin-left:auto">40</span></div>
+					<div class="row"><span class="ck">✓</span>Alinhar aos elementos</div>
+					<div class="card"><span class="h">Quadros</span><span class="row"><span class="ck">✓</span>Mira e Foco</span><span class="row"><span class="ck">✓</span>Quadros de grupo</span></div>
+					<div class="row" style="gap:10px"><span class="btn" style="flex:1">Reverter todas</span><span class="btn pri" style="flex:1">Salvar</span></div>
+				</div>
+			</div>
 
-			<div class="ftip" style="left:770px;top:362px;width:300px">
+			<div class="win" style="left:340px;top:16px;width:300px">
+				<div class="ttl">Quadros do ForeverUI<span class="x">✕</span></div>
+				<div class="body">
+					<div class="row" style="gap:8px"><span class="btn pri" style="flex:1">Organizar</span><span class="btn off" style="flex:1">Desfazer</span></div>
+					<span class="btn">Desgrudar todos</span>
+					<div>Espaço entre quadros encostados <span class="t-muted" style="float:right">0</span><div class="sl"><i></i></div></div>
+				</div>
+			</div>
+
+			<div class="bz" style="left:440px;top:640px;width:400px;height:44px"></div>
+			<div class="mv" style="left:240px;top:440px;width:232px;height:64px"></div>
+			<div class="mv" style="left:240px;top:504px;width:152px;height:40px"></div>
+			<div class="mv hov" style="left:808px;top:440px;width:232px;height:64px"><span class="lbl">Clique para editar</span></div>
+			<div class="mv sel" style="left:880px;top:300px;width:184px;height:48px"><span class="lbl">Foco</span></div>
+			<div class="mv" style="left:440px;top:690px;width:400px;height:20px"></div>
+			<div class="guide" style="left:440px;top:0;width:2px;height:720px"></div>
+			<div class="mv sel" style="left:440px;top:588px;width:152px;height:20px"><span class="lbl">Desempenho</span></div>
+
+			<div class="win" style="left:1076px;top:300px;width:196px">
+				<div class="ttl">Foco<span class="x">✕</span></div>
+				<div class="body">
+					<div class="row">Tamanho do foco<span class="dd" style="width:84px">Compacto</span></div>
+					<div class="row">Tamanho<span class="dd" style="width:60px">100%</span></div>
+					<div class="row" style="padding-left:14px"><span class="ck">✓</span>Bônus e penalidades</div>
+					<span class="btn">Reverter mudanças</span>
+					<span class="btn">Redefinir para posição padrão</span>
+					<span class="lnk">Todas as opções desta parte</span>
+				</div>
+			</div>
+
+			<div class="ftip" style="left:780px;top:380px;width:280px">
 				<div class="tt">Alvo</div>
-				<div>Arrastar: mover (encaixa numa grade de 8 px)<br>Clique direito: volta ao lugar padrão</div>
+				<div>Arrastar: mover (encaixa na tela, na grade e nos lados e centros dos outros quadros…). Solto encostado num quadro, fica grudado nele<br>Clicar e usar as setas: 1 px (Shift: 10)<br>Clique direito: volta ao lugar padrão<br><span class="t-muted">Quadros grudados nele: 1</span></div>
 			</div>
 
 			<span class="mk" style="left:240px;top:440px">9</span>
 			<span class="mk" style="left:1040px;top:440px">10</span>
-			<span class="mk" style="left:1098px;top:30px">11</span>
-			<span class="mk" style="left:440px;top:700px">12</span>
-			<span class="mk" style="left:440px;top:640px">13</span>
-			<span class="mk" style="left:24px;top:200px">14</span>
+			<span class="mk" style="left:880px;top:300px">11</span>
+			<span class="mk" style="left:1076px;top:300px">12</span>
+			<span class="mk" style="left:440px;top:588px">13</span>
+			<span class="mk" style="left:440px;top:640px">14</span>
+			<span class="mk" style="left:16px;top:16px">15</span>
+			<span class="mk" style="left:340px;top:16px">16</span>
+			<span class="mk" style="left:240px;top:504px">17</span>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">9</span><div><b>Caixa em repouso</b> — ciano translúcido (o quadro aparece por baixo) com filete neutro claro e o nome no meio; do tamanho do quadro, no mínimo 64 × 20 e a largura do rótulo.<span class="src">MOVER_STYLE.normal · Fit · EditMode.lua:44-48, 87-94</span></div></li>
-		<li><span class="n">10</span><div><b>Sob o mouse</b> — filete ciano e a dica com as instruções acima da caixa.<span class="src">MOVER_STYLE.hover · HUD_MOVER_TIP · EditMode.lua:186-190</span></div></li>
-		<li><span class="n">11</span><div><b>Arrastando</b> — caixa dourada; ao soltar, o quadro vai para o lugar arrastado encaixado na grade de 8 px (pontilhado) e salva pelo caminho do próprio quadro.<span class="src">MOVER_STYLE.pressed · Drop / Snap · EditMode.lua:79-121</span></div></li>
-		<li><span class="n">12</span><div><b>Peças registradas</b> — quadros de unidade (Personagem, Ajudante, Alvo, Alvo do alvo, Foco…), a linha de XP, a linha de desempenho e os lembretes. Clique direito volta cada uma ao padrão.<span class="src">F.HUD:Register · Hub/Experience.lua, Hub/Performance.lua, Hub/Reminders.lua, UnitFrames/Core.lua</span></div></li>
-		<li><span class="n">13</span><div><b>Peças do jogo</b> — as caixas azuis e a janela do Modo de Edição são do próprio jogo; o ForeverUI só escuta a entrada e a saída (nada é escrito nelas).<span class="src">EventRegistry “EditMode.Enter/Exit” · EditMode.lua:10-14</span></div></li>
-		<li><span class="n">14</span><div><b>Grade</b> — a grade visível é a do jogo (opção dele); a de 8 px do ForeverUI é invisível e só aparece no encaixe ao soltar.<span class="src">GRID = 8 · EditMode.lua:38</span></div></li>
+		<li><span class="n">9</span><div><b>Caixa em repouso</b> — a do próprio jogo (o mesmo azul das caixas dele), do tamanho exato do quadro, sem texto.<span class="src">SELECTION_LAYOUT · HIGHLIGHT_KIT · Fit · Layout/EditMode.lua</span></div></li>
+		<li><span class="n">10</span><div><b>Sob o mouse</b> — brilho mais forte, "Clique para editar" no meio e a dica junto do cursor (com "Grudado em" / "Quadros grudados nele").<span class="src">HoverGlow · UpdateLabel · Tooltip · HUD_MOVER_TIP</span></div></li>
+		<li><span class="n">11</span><div><b>Selecionada</b> — clicar: amarela com o nome, como as do jogo; a seleção do jogo some (uma por vez). As setas movem 1 px (Shift: 10). Aqui o foco em tamanho compacto (anel e barras menores que o alvo).<span class="src">SELECTED_KIT · Select · OnKeyDown · UF.SIZES.compact</span></div></li>
+		<li><span class="n">12</span><div><b>Opções do quadro selecionado</b> — ao lado da caixa: as opções dele, as mesmas do <code>/foui</code> (cada quadro tem os seus: o foco mostra tamanho do foco, tamanho, textos, cores, bônus, penalidades e lançamento só dele); "Reverter mudanças" volta o que mudou desde o clique, "Redefinir para posição padrão" e o link para a página inteira.<span class="src">ShowOptions · S:BuildRows · opts.options · UF.HudOptions</span></div></li>
+		<li><span class="n">13</span><div><b>Arrastando</b> — amarela; a linha vermelha mostra onde encaixa (tela, grade, lados e centros de outros quadros, o espaço escolhido). Solto encostado num quadro, fica grudado nele e o acompanha; os grudados nele vão junto.<span class="src">Snap.Find · ShowGuides · Drop · Follow · Layout/Snap.lua</span></div></li>
+		<li><span class="n">14</span><div><b>Quadros do jogo</b> — as caixas azuis deles são do jogo; os nossos encaixam e grudam neles (o contrário não).<span class="src">BlizzSystems · registeredSystemFrames</span></div></li>
+		<li><span class="n">15</span><div><b>Janela do Modo de Edição no nosso visual</b> — fundo escuro com filete dourado, título, caixas de marcar, lista de esquemas, a lista de quadros no nosso cartão e os botões (Salvar o principal). A barra da grade e o botão de ajuda continuam do jogo. Também as opções dos quadros do jogo e os diálogos de esquema.<span class="src">Blizzard/EditMode.lua · OPT_SKIN_EDITMODE</span></div></li>
+		<li><span class="n">16</span><div><b>Quadros do ForeverUI</b> — Organizar (tira sobreposições, levando cada um ao lugar livre mais perto, encostado e alinhado), Desfazer, Desgrudar todos e o espaço entre quadros encostados; arrastável, o "x" esconde até a próxima vez.<span class="src">BuildBar · HUD:Arrange · Snap.Arrange</span></div></li>
+		<li><span class="n">17</span><div><b>Peças registradas</b> — quadros de unidade, grupo, XP, desempenho, lembretes, painel da masmorra, tempo de voo, rolagens de saque e o aviso da pesca. Clique direito volta cada uma ao padrão (e desgruda).<span class="src">F.HUD:Register</span></div></li>
 	</ol>
 </section>
 
@@ -188,7 +239,7 @@ Arrastar: mover</div>
 		<li>O minimapa é desenhado pelo jogo; aqui, um recorte da arte do mapa de voo num círculo. O aro e o realce dos botões são texturas do jogo (<code>MiniMap-TrackingBorder</code>, <code>UI-Minimap-ZoomButton-Highlight</code>) mostradas sem a mistura aditiva do jogo.</li>
 		<li>No minimapa quadrado da parte Mapa os botões ficam nos cantos (opções em cima à direita com erros abaixo, procurar grupo embaixo à esquerda) e não se arrastam.</li>
 		<li>A entrada no menu de addons do jogo (compartimento): clique abre as opções, clique direito o menu.</li>
-		<li>As caixas do HUD somem ao entrar em combate (um arraste em curso volta ao começo) e voltam depois, se o Modo de Edição ainda estiver aberto; <code>/foui hud</code> mostra as mesmas caixas sem o Modo de Edição. Posições e tamanhos do HUD aqui são ilustrativos.</li>
+		<li>As caixas do HUD somem ao entrar em combate (um arraste em curso volta ao começo) e voltam depois, se o Modo de Edição ainda estiver aberto; <code>/foui hud</code> mostra as mesmas caixas sem o Modo de Edição. As caixas e o brilho do jogo são nine-slices dele, aqui imitados em CSS. Posições e tamanhos do HUD aqui são ilustrativos.</li>
 		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
 	</ul>
 </div>
