@@ -95,6 +95,7 @@ local dragging -- the box being dragged
 local selected -- the box selected (yellow)
 local undo -- the last arrange, to put back: {{key, dx, dy}, ...}
 local guides, bar
+local ShowOptions, HideOptions -- the options of the selected box (below)
 
 
 --[[ Saved data ]]--
@@ -468,6 +469,9 @@ local function Select(mover)
 		-- the arrow keys move it (the others go on to the game)
 		mover:EnableKeyboard(true)
 		Paint(mover)
+		ShowOptions(mover)
+	else
+		HideOptions()
 	end
 end
 
@@ -667,6 +671,207 @@ local function CreateMover(entry)
 	end)
 	mover:Hide()
 	return mover
+end
+
+
+--[[ The options of the selected box (as the game's EditModeSystemSettingsDialog) ]]--
+
+-- opts.options of a registered frame names its rows on the options pages:
+--	{page = key, paths = {...}}   those rows, in that order
+--	{page = key, section = title} the rows of that section
+--	{page = key, prefix = "frames.focus."}   every row whose path starts so, in the page's order
+--	onOpen = function   runs before the link opens the whole page (to show this frame's rows)
+-- They are drawn by the options window's own code (S:BuildRows): the same controls, values
+-- and rules. Under them, as the game's: revert the changes made since the box was selected,
+-- and back to the default place; a link opens the whole page.
+
+local OPTIONS_WIDTH = 340
+local OPTIONS_MAX = 420 -- the rows' area at most this high (then it scrolls)
+local FOOTER_GAP = T.space.sm
+local optionsWindow
+local optionViews = {} -- key .. "|" .. which rows hide -> {holder, view, rows}
+local snapshot = {} -- row -> its value when the box was selected
+
+local function OptionRows(spec)
+	local S = F.Settings
+	if type(spec) ~= "table" or not S then return {} end
+	S:Declare()
+	local page = S.pages[spec.page]
+	if not page then return {} end
+	local rows = {}
+	if spec.paths then
+		local byPath = {}
+		for _, row in ipairs(page.rows) do
+			if row.path and byPath[row.path] == nil then byPath[row.path] = row end
+		end
+		for _, path in ipairs(spec.paths) do
+			if byPath[path] then rows[#rows + 1] = byPath[path] end
+		end
+	elseif spec.section then
+		for _, row in ipairs(page.rows) do
+			if row.kind ~= "section" and row.section and row.section.label == spec.section then
+				rows[#rows + 1] = row
+			end
+		end
+	elseif spec.prefix then
+		local prefix = spec.prefix
+		for _, row in ipairs(page.rows) do
+			if row.kind ~= "section" and type(row.path) == "string" and row.path:sub(1, #prefix) == prefix then
+				rows[#rows + 1] = row
+			end
+		end
+	end
+	return rows
+end
+
+-- Which of rows hide now (a view is built for each such state, as the options page does).
+local function HiddenMarks(rows)
+	local marks = {}
+	for index, row in ipairs(rows) do
+		if row.hidden and row.hidden() then marks[#marks + 1] = index end
+	end
+	return table.concat(marks, ",")
+end
+
+local function RowsChanged(rows)
+	local S = F.Settings
+	for _, row in ipairs(rows or {}) do
+		if snapshot[row] ~= nil and S:Get(row) ~= snapshot[row] then return true end
+	end
+	return false
+end
+
+local function UpdateRevert()
+	local window = optionsWindow
+	if not (window and window:IsShown() and window.current) then return end
+	UI.SetEnabled(window.fuiRevert, RowsChanged(window.current.rows))
+end
+
+local function BuildOptionsWindow()
+	local window = UI.Window({title = "", width = OPTIONS_WIDTH, height = 200, strata = "DIALOG"})
+	local content = window.content
+	local area, scroll = UI.ScrollArea(content)
+	area:SetPoint("TOPLEFT")
+	area:SetPoint("TOPRIGHT", -T.space.md, 0)
+	window.fuiArea, window.fuiScroll = area, scroll
+
+	local empty = UI.Label(content, L.HUD_OPTIONS_NONE, "Small")
+	empty:SetPoint("TOPLEFT")
+	empty:SetPoint("RIGHT")
+	empty:SetJustifyH("LEFT")
+	window.fuiEmpty = empty
+
+	local all = UI.Link(content, {text = L.HUD_OPTIONS_ALL, onClick = function()
+		local spec = window.current and window.current.spec
+		if spec and F.Settings then
+			if spec.onOpen then F.Call(spec.onOpen) end
+			F.Settings:Open(spec.page)
+		end
+	end})
+	all:SetPoint("BOTTOMLEFT")
+	window.fuiAll = all
+	local reset = UI.Button(content, {text = rawget(_G, "HUD_EDIT_MODE_RESET_POSITION") or L.HUD_OPTIONS_RESET,
+		onClick = function()
+			if selected then
+				Reset(selected.entry)
+				Fit(selected)
+			end
+		end})
+	reset:SetPoint("BOTTOMLEFT", all, "TOPLEFT", 0, FOOTER_GAP)
+	reset:SetPoint("RIGHT", content, "RIGHT")
+	local revert = UI.Button(content, {text = rawget(_G, "HUD_EDIT_MODE_REVERT_CHANGES") or L.HUD_OPTIONS_REVERT,
+		onClick = function()
+			local S = F.Settings
+			for _, row in ipairs(window.current and window.current.rows or {}) do
+				if snapshot[row] ~= nil and S:Get(row) ~= snapshot[row] then S:Set(row, snapshot[row]) end
+			end
+			UpdateRevert()
+		end})
+	revert:SetPoint("BOTTOMLEFT", reset, "TOPLEFT", 0, FOOTER_GAP)
+	revert:SetPoint("RIGHT", content, "RIGHT")
+	window.fuiRevert = revert
+	window.fuiFooter = all:GetHeight() + reset:GetHeight() + revert:GetHeight() + 3 * FOOTER_GAP
+
+	if F.Settings then
+		F.Settings:On("Changed", function()
+			-- a change that hides or shows one of its rows: drawn again for the rows now
+			local current = window:IsShown() and window.current
+			if current and selected and HiddenMarks(current.rows) ~= current.marks then
+				ShowOptions(selected, true)
+			end
+			-- (a size or a scale changed: the boxes over the frames again)
+			if active then FitAll() end
+			UpdateRevert()
+		end)
+	end
+	return window
+end
+
+-- Beside the box, on the side with more room (the game's dialog sits apart, ours follows the box).
+local function PlaceOptions(mover)
+	local window = optionsWindow
+	if not (window and mover) then return end
+	local cx = mover:GetCenter()
+	local screen = Screen()
+	window:ClearAllPoints()
+	if cx and cx > (screen[1] + screen[2]) / 2 then
+		window:SetPoint("TOPRIGHT", mover, "TOPLEFT", -T.space.md, 0)
+	else
+		window:SetPoint("TOPLEFT", mover, "TOPRIGHT", T.space.md, 0)
+	end
+end
+
+-- keep: the same box again (its rows changed what hides): the values to revert to stay
+ShowOptions = function(mover, keep)
+	optionsWindow = optionsWindow or BuildOptionsWindow()
+	local window = optionsWindow
+	local entry = mover.entry
+	local spec = entry.opts.options
+	local rows = OptionRows(spec)
+	local marks = HiddenMarks(rows)
+	local key = entry.opts.key .. "|" .. marks
+	local current = optionViews[key]
+	if not current then
+		local holder = CreateFrame("Frame", nil, window.fuiScroll)
+		holder:SetPoint("TOPLEFT")
+		holder:SetPoint("RIGHT")
+		local width = OPTIONS_WIDTH - 2 * T.space.md - T.space.md
+		local view = #rows > 0 and F.Settings:BuildRows(holder, rows, width) or {height = 1}
+		holder:SetHeight(view.height)
+		current = {holder = holder, view = view, rows = rows, spec = spec, marks = marks}
+		optionViews[key] = current
+	end
+	for _, other in pairs(optionViews) do other.holder:SetShown(other == current) end
+	window.current = current
+	if current.view.Refresh then current.view:Refresh() end
+
+	if not keep then
+		wipe(snapshot)
+		local S = F.Settings
+		for _, row in ipairs(current.rows) do
+			if S:IsValue(row) then snapshot[row] = S:Get(row) end
+		end
+	end
+
+	local hasRows = #current.rows > 0
+	window.fuiEmpty:SetShown(not hasRows)
+	window.fuiAll:SetShown(current.spec ~= nil)
+	window.fuiScroll:SetHeight(current.view.height)
+	local areaHeight = hasRows and math.min(current.view.height, OPTIONS_MAX) or window.fuiEmpty:GetStringHeight()
+	window.fuiArea:SetHeight(math.max(1, areaHeight))
+	window.fuiArea:SetVerticalScroll(0)
+	window:SetTitle(Name(entry))
+	window:SetHeight(-window.contentTop + areaHeight + window.fuiFooter + T.space.md + T.space.md)
+	PlaceOptions(mover)
+	window:Show()
+	UpdateRevert()
+end
+
+HideOptions = function()
+	if optionsWindow and optionsWindow:IsShown() then
+		optionsWindow.current = nil
+		optionsWindow:Hide()
+	end
 end
 
 

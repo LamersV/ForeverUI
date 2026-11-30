@@ -155,6 +155,7 @@ local function Create()
 	-- also moved in the game's Edit Mode (Layout/EditMode.lua): same key, save and reset
 	if F.HUD then
 		F.HUD:Register(frame, {key = "ForeverHubExperience", label = L.XP_TITLE,
+			options = {page = "character", paths = {"xp.show", "qol.readyXP"}},
 			save = function(self) F.SavePoint(ns.db.positions, "ForeverHubExperience", self) end,
 			reset = function() Experience:ResetPosition() end,
 			shown = function(self) return self:IsShown() end})

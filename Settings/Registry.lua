@@ -28,6 +28,9 @@
 		live           sliders: apply while dragging (default: when let go)
 		half           two per line
 		hidden()       true: not drawn and not searchable
+		panel()        false: not drawn on the options page nor searchable, but still a row
+		               everywhere else (profiles, S:BuildRows): a page that shows one of several
+		               alike groups at a time (the unit frames' frame picker)
 		disabled()     true: greyed out (besides the parent rule)
 		keywords       extra words for the search
 		default        when the page's defaults table does not have it
@@ -376,6 +379,7 @@ end
 
 local function Searchable(row)
 	if row.hidden and row.hidden() then return false end
+	if row.panel and not row.panel() then return false end
 	return row.kind ~= "note" and row.label ~= nil
 end
 

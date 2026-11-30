@@ -170,6 +170,7 @@ local function Build()
 	banner:Hide()
 	if F.HUD then
 		F.HUD:Register(banner, {key = POSITION, label = L.FLIGHT_TITLE,
+			options = {page = "worldmap", paths = {"flightTimer"}},
 			save = function(self) F.SavePoint(ns.db.flightPositions, POSITION, self) end,
 			reset = function()
 				ns.db.flightPositions[POSITION] = nil

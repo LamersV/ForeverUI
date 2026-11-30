@@ -99,11 +99,13 @@ end
 function build.choice(parent, row, width)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(math.min(width, 460), T.size.control)
+	-- (at most half the row: a narrow holder, the Edit Mode's options, keeps room for the label)
+	local choiceWidth = row.width or math.min(CHOICE_WIDTH, math.floor(width / 2))
 	local label = UI.Label(holder, row.label, "Body")
 	label:SetPoint("LEFT")
-	label:SetPoint("RIGHT", -(row.width or CHOICE_WIDTH) - T.space.md, 0)
+	label:SetPoint("RIGHT", -choiceWidth - T.space.md, 0)
 	label:SetJustifyH("LEFT")
-	local dropdown = UI.Dropdown(holder, {width = row.width or CHOICE_WIDTH, options = row.options,
+	local dropdown = UI.Dropdown(holder, {width = choiceWidth, options = row.options,
 		tooltip = Tooltip(row), onChange = function(value) S:Set(row, value) end})
 	dropdown:SetPoint("RIGHT")
 	holder.SetValue = function(_, value, silent) dropdown:SetValue(value, silent) end
@@ -195,11 +197,16 @@ end
 
 --[[ Page views ]]--
 
+-- A row left off the page now: hidden, or not the group the page shows (row.panel).
+local function Off(row)
+	return (row.hidden and row.hidden()) or (row.panel and not row.panel()) or false
+end
+
 -- Which rows of page hide now (a view is drawn for one such state).
 function HiddenSignature(page)
 	local marks = {}
 	for index, row in ipairs(page.rows) do
-		if row.hidden then marks[#marks + 1] = row.hidden() and index or -index end
+		if row.hidden or row.panel then marks[#marks + 1] = Off(row) and index or -index end
 	end
 	return table.concat(marks, ",")
 end
@@ -274,7 +281,7 @@ local function BuildView(page)
 	end
 
 	for _, row in ipairs(page.rows) do
-		if not (row.hidden and row.hidden()) then
+		if not Off(row) then
 			if row.kind == "section" then
 				Flush()
 				if not first then y = y - T.space.md end
@@ -337,6 +344,45 @@ local function BuildView(page)
 
 	view.signature = HiddenSignature(page)
 	views[page.key] = view
+	return view
+end
+
+-- Rows of any page drawn on a frame elsewhere (the Edit Mode's options of a HUD frame,
+-- Layout/EditMode.lua): the same widgets, values, sub-option greying and tooltips, one under the
+-- other (half rows too), a small heading where the rows change section. Returns the view:
+-- view.height, view:Refresh() (values and states again; it also follows every change made
+-- anywhere while its holder is shown).
+function S:BuildRows(parent, rows, width)
+	local view = {items = {}, byRow = {}}
+	local y, section, first = 0, nil, true
+	for _, row in ipairs(rows) do
+		local maker = build[row.kind]
+		if maker and not (row.hidden and row.hidden()) then
+			if row.section ~= section then
+				section = row.section
+				if section and section.label then
+					if not first then y = y - T.space.sm end
+					local heading = UI.Label(parent, section.label, "Heading")
+					heading:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y)
+					y = y - heading:GetStringHeight() - T.space.sm
+				end
+			end
+			local indent = Indent(row)
+			local widget = maker(parent, row, width - indent)
+			widget:SetPoint("TOPLEFT", parent, "TOPLEFT", indent, y)
+			local item = {row = row, widget = widget}
+			view.items[#view.items + 1] = item
+			view.byRow[row] = item
+			y = y - widget:GetHeight() - ROW_GAP
+			first = false
+		end
+	end
+	view.height = math.max(1, -y)
+	view.Refresh = function() RefreshView(view) end
+	RefreshView(view)
+	S:On("Changed", function()
+		if parent:IsVisible() then RefreshView(view) end
+	end)
 	return view
 end
 
@@ -578,7 +624,13 @@ local function Build()
 
 	S:On("Changed", function()
 		local view = current and views[current]
-		if view and view.holder:IsShown() then RefreshStates(view) end
+		if not (view and view.holder:IsShown()) then return end
+		-- a change that hides or shows rows (a picker): the page laid out for the rows now
+		if view.signature ~= HiddenSignature(view.page) then
+			ShowPage(current)
+		else
+			RefreshStates(view)
+		end
 	end)
 	S:On("Reset", function()
 		for _, view in pairs(views) do RefreshView(view) end

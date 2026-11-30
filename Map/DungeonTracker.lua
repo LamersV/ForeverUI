@@ -355,6 +355,7 @@ local function Build()
 	panel:Hide()
 	if F.HUD then
 		F.HUD:Register(panel, {key = POSITION, label = L.TRACKER_TITLE,
+			options = {page = "worldmap", paths = {"dungeonTracker", "dungeonMap"}},
 			save = function(self) F.SavePoint(ns.db.dungeonTrackerPositions, POSITION, self) end,
 			reset = function()
 				ns.db.dungeonTrackerPositions[POSITION] = nil

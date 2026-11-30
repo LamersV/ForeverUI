@@ -358,6 +358,8 @@ local function Create()
 	-- also moved in the game's Edit Mode (Layout/EditMode.lua): same key, save and reset
 	if F.HUD then
 		F.HUD:Register(frame, {key = POSITION, label = L.PERF_TITLE,
+			options = {page = "interface", paths = {"performance.show", "performance.fps", "performance.latency",
+				"performance.memory", "performance.clock"}},
 			save = function(self) F.SavePoint(ns.db.positions, POSITION, self) end,
 			reset = function() Performance:ResetPosition() end,
 			shown = function(self) return self:IsShown() end})

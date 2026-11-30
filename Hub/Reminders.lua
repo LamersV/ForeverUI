@@ -397,6 +397,7 @@ function Reminders:OnLogin()
 	-- are secure buttons): same key and save; the box shows for a class with something to remind
 	if F.HUD then
 		F.HUD:Register(holder, {key = "ForeverHubReminders", label = L.SEC_REMINDERS,
+			options = {page = "character", paths = {"qol.buffReminders", "qol.petReminders"}},
 			save = function(self) F.SavePoint(ns.db.positions, "ForeverHubReminders", self) end,
 			reset = function()
 				ns.db.positions.ForeverHubReminders = nil

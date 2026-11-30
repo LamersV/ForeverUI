@@ -364,6 +364,9 @@ local function BuildNotice()
 	notice:Hide()
 	if F.HUD then
 		F.HUD:Register(notice, {key = NOTICE_POSITION, label = F.L.FISHING_LINE_BACK,
+			options = {page = "merchant", paths = {"automation.fishingLine", "automation.fishingSound",
+				"automation.fishingMaster", "automation.fishingMusic", "automation.fishingAmbience",
+				"automation.fishingEffects"}},
 			save = function(self) F.SavePoint(settings.positions, NOTICE_POSITION, self) end,
 			reset = function()
 				settings.positions[NOTICE_POSITION] = nil
