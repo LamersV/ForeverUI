@@ -77,6 +77,13 @@ ns.defaults = {
 		deathLog = true, -- a chat line at each death, its link opens the death log (DeathLog.lua)
 		deathRecap = true, -- the game's death recap window opens the death log instead (DeathLog.lua)
 		fishing = true, -- a double right-click on the world casts Fishing with a pole on (Fishing.lua)
+		fishingLure = true, -- ...putting a lure on first when the pole has none (Fishing.lua)
+		fishingLine = true, -- a notice when the line comes back without a fish (Fishing.lua)
+		fishingSound = true, -- the splash easy to hear while the line is out (Fishing.lua)
+		fishingMaster = 1, -- ...the volumes then (0-1)
+		fishingMusic = 0,
+		fishingAmbience = 0,
+		fishingEffects = 1,
 		positions = {},
 	},
 	durability = {show = true, warn = true, threshold = 20, repairCost = true},

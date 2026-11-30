@@ -114,7 +114,23 @@ S:AddPage(Page("merchant", L.PAGE_MERCHANT, "INV_Misc_Coin_01", 20), function(P)
 		apply = function() ns.PopupKeys:Refresh() end}
 	P:Check{"automation.deathLog", F.L.OPT_DEATH_LOG, tip = F.L.OPT_DEATH_LOG_TIP}
 	P:Check{"automation.deathRecap", F.L.OPT_DEATH_RECAP, tip = F.L.OPT_DEATH_RECAP_TIP}
-	P:Check{"automation.fishing", F.L.OPT_FISHING, tip = F.L.OPT_FISHING_TIP}
+
+	P:Section(F.L.SEC_FISHING)
+	local fishing = P:Check{"automation.fishing", F.L.OPT_FISHING, tip = F.L.OPT_FISHING_TIP}
+	P:Check{"automation.fishingLure", F.L.OPT_FISHING_LURE, tip = F.L.OPT_FISHING_LURE_TIP, parent = fishing}
+	P:Note(F.L.FISHING_KEY_NOTE)
+	P:Check{"automation.fishingLine", F.L.OPT_FISHING_LINE, tip = F.L.OPT_FISHING_LINE_TIP}
+	local function Sound() ns.FishingSoundRefresh() end
+	local sound = P:Check{"automation.fishingSound", F.L.OPT_FISHING_SOUND, tip = F.L.OPT_FISHING_SOUND_TIP,
+		apply = Sound}
+	P:Slider{"automation.fishingMaster", F.L.OPT_FISHING_MASTER, 0, 1, 0.05, percent = true, parent = sound,
+		apply = Sound}
+	P:Slider{"automation.fishingMusic", F.L.OPT_FISHING_MUSIC, 0, 1, 0.05, percent = true, parent = sound,
+		apply = Sound}
+	P:Slider{"automation.fishingAmbience", F.L.OPT_FISHING_AMBIENCE, 0, 1, 0.05, percent = true, parent = sound,
+		apply = Sound}
+	P:Slider{"automation.fishingEffects", F.L.OPT_FISHING_EFFECTS, 0, 1, 0.05, percent = true, parent = sound,
+		apply = Sound}
 
 	P:Section(L.SEC_MAIL)
 	local function Mail() ns.Mail:Refresh() end

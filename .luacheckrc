@@ -28,7 +28,7 @@ read_globals = {
 	-- (26/11/2026) dungeon run: the loot and reset lines (the DungeonJournal reads them on this client)
 	"LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "INSTANCE_RESET_SUCCESS", "OpenWorldMap",
 	-- (24/11/2026) death log, Enter on dialogs
-	"C_DeathRecap", "DeathRecapFrame", "ClearOverrideBindings", "SetOverrideBindingClick",
+	"C_DeathRecap", "DeathRecapFrame", "ClearOverrideBindings", "SetOverrideBindingClick", "SetOverrideBinding",
 	"GetNumRoutes", "TaxiGetNodeSlot", "TakeTaxiNode", "TaxiNodeOnButtonEnter",
 	"GetLootRollItemInfo",
 	"AcceptResurrect", "AddonCompartmentFrame", "ALT_KEY_TEXT", "Ambiguate", "ATTACHMENTS_MAX_RECEIVE", "ATTACK_BUTTON_FLASH_TIME",
