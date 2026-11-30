@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Painel e mapa da masmorra</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* ---------- Painel da masmorra (Map/DungeonTracker.lua) ----------
+	   WIDTH = PAD*2 + 5*PORTRAIT + 4*GAP = 12*2 + 5*40 + 4*8 = 256; HEADER_H 28, STAT_H 34;
+	   filete em -104; chefes de -112; "Raros" em -208, os retratos de -224; altura 264 + PAD = 276 */
+	.trk { position: relative; width: 256px; height: 276px; background: var(--surface); border: 1.5px solid var(--edge);
+		border-radius: var(--radius); box-shadow: 0 6px 22px rgba(0,0,0,.75); box-sizing: border-box; }
+	.trk > * { position: absolute; }
+	.trk .ttl { left: 12px; top: 6px; right: 70px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	/* UI.Link: altura 16, texto Small, 8 de cada lado; à esquerda do x (-4) */
+	.trk .reset { right: 28px; top: 6px; height: 16px; padding: 0 8px; display: grid; place-items: center; font-size: 11px; color: var(--textMuted); border-radius: var(--radius); }
+	/* UI.IconButton 20 (controlSmall), ghost, TOPRIGHT -4 -4 */
+	.trk .x { right: 4px; top: 4px; width: 20px; height: 20px; display: grid; place-items: center; color: var(--textMuted); border-radius: var(--radius); }
+	.trk .x .glyph { width: 16px; height: 16px; }
+	.trk .cell { width: 77px; height: 34px; }
+	.trk .cell .lbl { font-size: 11px; color: var(--textMuted); }
+	.trk .cell .val { font: 12px var(--font-num); color: var(--text); margin-top: 2px; white-space: nowrap; }
+	.trk .rule { left: 12px; right: 12px; top: 104px; height: 1px; background: var(--rimSoft); }
+	.trk .rares { left: 12px; top: 208px; }
+
+	/* um retrato: disco escuro (control), a imagem 1 px para dentro, o anel do tema (rimSoft; rimStrong sob o
+	   mouse) e o visto verde de 16 no canto de baixo à direita (centro a -5, 5) */
+	.por { width: 40px; height: 40px; border-radius: 50%; background: var(--control); }
+	.por img.pic { position: absolute; left: 1px; top: 1px; width: 38px; height: 38px; border-radius: 50%; }
+	.por::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rimSoft); }
+	.por.hov::after { box-shadow: inset 0 0 0 1.5px var(--rimStrong); }
+	.por.dead img.pic { filter: grayscale(1); opacity: .5; }
+	.por.faint img.pic { filter: grayscale(1); opacity: .3; }
+	.por .ok { position: absolute; left: 27px; top: 27px; width: 16px; height: 16px; color: var(--success); }
+	.por .num { position: absolute; inset: 0; display: grid; place-items: center; font: 12px var(--font-num); color: var(--text); }
+	.por.dead .num { color: var(--textDisabled); }
+
+	.coin { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-num); }
+	.coin img { width: 12px; height: 12px; margin-right: 2px; }
+	.keyc { width: 270px; }
+	.keyc .k { display: flex; align-items: center; gap: 14px; min-height: 48px; }
+	.keyc .k .por { position: relative; flex: none; }
+
+	/* ---------- Mapa da masmorra (Map/DungeonMap.lua) sobre o mapa do mundo em janela ----------
+	   a vista: 697 x 465 (a do mapa, WorldMap.lua); a arte 1002 x 668 encaixada (x 0,6956) */
+	.wm { width: 702px; height: 534px; display: block; }
+	.wm .fw-titlebar { height: 25px; justify-content: center; padding: 0; }
+	.wm .fw-titlebar .t-title { flex: none; }
+	.wm .tbtn { position: absolute; top: 2px; }
+	.crumbs { position: absolute; left: 10px; top: 29px; height: 22px; display: flex; gap: 2px; align-items: center; }
+	.crumbs .crumb { height: 22px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: var(--radius);
+		background: var(--accentSoft); border: 1.5px solid var(--accent); color: var(--text); font-size: 12px; }
+	.g-max { width: 12px; height: 12px; border: 1px solid currentColor; border-top-width: 2px; border-radius: 1px; display: inline-block; }
+	.vw { position: absolute; left: 2px; top: 67px; width: 697px; height: 465px; background: #080808; overflow: hidden; }
+	/* a .tga é 1024 x 1024 e mostra só 0..0,667 da altura (bottom): 697 de largura, 697 de altura cortada em 465 */
+	.vw > .art { position: absolute; left: 0; top: 0; width: 697px; height: 697px; }
+	.vw > * { position: absolute; }
+	/* topo: 46 px com sombra de 55% */
+	.dtop { left: 0; top: 0; right: 0; height: 46px; background: rgba(0,0,0,.55); }
+	.dtop > * { position: absolute; }
+	.dtop .ttl { left: 10px; top: 5px; }
+	.dtop .where { left: 10px; top: 25px; font-size: 11px; color: var(--textMuted); }
+	.dtop .floor { left: 50%; top: 15px; transform: translateX(-50%); font-size: 13px; color: var(--title); white-space: nowrap; text-align: center; }
+	.dtop .floor .kills { display: block; margin-top: 2px; font-size: 11px; color: var(--textMuted); }
+	.dtop .fb { position: absolute; }
+	/* quadro dos chefes: 10 da borda, abaixo do topo; LIST_W 210, ROW_H 17, card no fundo window a 85% */
+	.dlist { left: 10px; top: 56px; width: 210px; background: rgba(14,15,17,.85); border: 1.5px solid var(--edge); border-radius: var(--radius); box-sizing: border-box; }
+	.dlist .hd { position: absolute; left: 8px; top: 4px; height: 20px; display: flex; align-items: center; font-size: 13px; color: var(--title); }
+	.dlist .sum { position: absolute; left: 8px; top: 26px; width: 194px; font-size: 11px; color: var(--text); line-height: 13px; }
+	.dlist .row { position: absolute; left: 8px; right: 8px; height: 17px; display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--textMuted); white-space: nowrap; }
+	.dlist .row.here { color: var(--text); }
+	.dlist .row.dead { color: var(--textDisabled); }
+	.dlist .row img { width: 12px; height: 12px; }
+	/* pino de chefe: 26, disco preto a 75%, caveira 18, número no canto de baixo à esquerda, visto 14 */
+	.bpin { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: rgba(0,0,0,.75); }
+	.bpin > img.sk { position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; }
+	.bpin .n { position: absolute; left: -3px; top: 16px; width: 12px; text-align: center; font: 12px var(--font-num); color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.bpin .ok { position: absolute; left: 16px; top: 16px; width: 14px; height: 14px; }
+	.bpin.dead > img.sk { filter: grayscale(1); opacity: .55; }
+	.door { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+	.credit { left: 10px; bottom: 10px; font-size: 11px; color: var(--textMuted); }
+	.rb { width: 26px; height: 26px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--text); box-sizing: border-box; }
+	.rb .glyph { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Mapa e grupo</div>
+		<h1>Painel e mapa da masmorra</h1>
+	</div>
+	<div class="meta">
+		<span>Aparece sozinho dentro de uma masmorra · o mapa da masmorra ao abrir o mapa (M) lá dentro · <code>/foui map masmorra</code> traz o painel de volta</span>
+		<span>Código <code>Map/DungeonTracker.lua</code>, <code>Map/DungeonRun.lua</code>, <code>Map/DungeonMap.lua</code> · retratos em <code>Map/Media/Portraits</code> (do DungeonJournal) · opções em Mapa-múndi &gt; Masmorras</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Dentro de uma masmorra, um painel com a run do grupo: tempo, XP de mobs, valor do saque, inimigos mortos, mortes e os chefes e raros pelos retratos. O mapa da masmorra lê a mesma run: os chefes marcados num aparecem no outro, e um clique num chefe do painel abre o mapa no andar dele. O Forever esconde quem morreu lá dentro, então os inimigos são contados pelos golpes finais do grupo e ficam guardados por subzona, não por lugar.</p>
+
+<section class="scene">
+	<h2>Painel da masmorra <small>Bastião Faucenegra aos 23:41, 3 de 8 chefes, o mouse em Withermaw</small></h2>
+	<div class="stage">
+		<div class="ui trk">
+			<span class="t-title ttl">Bastião Faucenegra</span>
+			<span class="reset">Zerar</span>
+			<span class="x"><i class="glyph g-close"></i></span>
+
+			<div class="cell" style="left:12px;top:28px"><div class="lbl">Tempo</div><div class="val">23:41</div></div>
+			<div class="cell" style="left:89px;top:28px"><div class="lbl">XP de mobs</div><div class="val">41.385</div></div>
+			<div class="cell" style="left:167px;top:28px"><div class="lbl">Valor do saque</div><div class="val"><span class="coin">4<img src="img/game/ui-goldicon.png" alt=""> 12<img src="img/game/ui-silvericon.png" alt=""> 50<img src="img/game/ui-coppericon.png" alt=""></span></div></div>
+			<div class="cell" style="left:12px;top:62px"><div class="lbl">Inimigos</div><div class="val">62/118 <span style="color:var(--textMuted)">53%</span></div></div>
+			<div class="cell" style="left:89px;top:62px"><div class="lbl">Mortes</div><div class="val">1</div></div>
+			<div class="cell" style="left:167px;top:62px"><div class="lbl">Chefes</div><div class="val">3/8</div></div>
+			<div class="rule"></div>
+
+			<span class="por dead" style="left:12px;top:112px"><img class="pic" src="img/Map/Media/Portraits/130432.png" alt=""><i class="glyph g-check ok"></i></span>
+			<span class="por dead" style="left:60px;top:112px"><img class="pic" src="img/Map/Media/Portraits/12235.png" alt=""><i class="glyph g-check ok"></i></span>
+			<span class="por dead" style="left:108px;top:112px"><img class="pic" src="img/Map/Media/Portraits/130427.png" alt=""><i class="glyph g-check ok"></i></span>
+			<span class="por hov" style="left:156px;top:112px"><img class="pic" src="img/Map/Media/Portraits/140708.png" alt=""></span>
+			<span class="por" style="left:204px;top:112px"><img class="pic" src="img/Map/Media/Portraits/131644.png" alt=""></span>
+			<span class="por" style="left:12px;top:160px"><img class="pic" src="img/Map/Media/Portraits/130440.png" alt=""></span>
+			<span class="por" style="left:60px;top:160px"><img class="pic" src="img/Map/Media/Portraits/130436.png" alt=""></span>
+			<span class="por" style="left:108px;top:160px"><img class="pic" src="img/Map/Media/Portraits/130447.png" alt=""></span>
+
+			<span class="t-heading rares">Raros</span>
+			<span class="por dead" style="left:12px;top:224px"><img class="pic" src="img/Map/Media/Portraits/145808.png" alt=""><i class="glyph g-check ok"></i></span>
+			<span class="por" style="left:60px;top:224px"><img class="pic" src="img/Map/Media/Portraits/2424.png" alt=""></span>
+			<span class="por faint" style="left:108px;top:224px"><img class="pic" src="img/Map/Media/Portraits/6829.png" alt=""></span>
+			<span class="por faint" style="left:156px;top:224px"><img class="pic" src="img/Map/Media/Portraits/130499.png" alt=""></span>
+
+			<span class="mk" style="left:2px;top:14px">1</span>
+			<span class="mk" style="left:206px;top:-4px">2</span>
+			<span class="mk" style="left:256px;top:-4px">3</span>
+			<span class="mk" style="left:80px;top:34px">4</span>
+			<span class="mk" style="left:158px;top:34px">5</span>
+			<span class="mk" style="left:256px;top:34px">6</span>
+			<span class="mk" style="left:80px;top:68px">7</span>
+			<span class="mk" style="left:158px;top:68px">8</span>
+			<span class="mk" style="left:236px;top:68px">9</span>
+			<span class="mk" style="left:12px;top:112px">10</span>
+			<span class="mk" style="left:156px;top:112px">11</span>
+			<span class="mk" style="left:68px;top:214px">12</span>
+			<span class="mk" style="left:108px;top:224px">13</span>
+		</div>
+
+		<div class="col keyc">
+			<div class="ftip">
+				<div class="tt">Withermaw</div>
+				<div style="color:var(--textMuted)">Ainda não derrotado</div>
+				<div style="color:var(--textMuted)">Clique: ver no mapa da masmorra</div>
+				<div style="color:var(--textMuted)">Clique direito: marcar como derrotado, ou não</div>
+			</div>
+			<span class="cap">Dica de um chefe vivo (sob o mouse, anel dourado)</span>
+			<div class="ftip" style="margin-top:8px">
+				<div class="tt">Impaan the Imprisoner</div>
+				<div style="color:var(--success)">Derrotado aos 8:12</div>
+				<div style="color:var(--textMuted)">Clique: ver no mapa da masmorra</div>
+				<div style="color:var(--textMuted)">Clique direito: marcar como derrotado, ou não</div>
+			</div>
+			<div class="ftip" style="margin-top:8px">
+				<div class="tt">Valor do saque</div>
+				<div>Dinheiro saqueado: <span class="coin">2<img src="img/game/ui-goldicon.png" alt=""> 87<img src="img/game/ui-silvericon.png" alt=""> 15<img src="img/game/ui-coppericon.png" alt=""></span><br>Itens saqueados, pelo preço do vendedor: <span class="coin">1<img src="img/game/ui-goldicon.png" alt=""> 25<img src="img/game/ui-silvericon.png" alt=""> 35<img src="img/game/ui-coppericon.png" alt=""></span></div>
+			</div>
+			<div class="fcard" style="margin-top:12px">
+				<div class="t-heading">Os retratos, 1:1</div>
+				<div class="k"><span class="por"><img class="pic" src="img/Map/Media/Portraits/130440.png" alt=""></span><span class="t-small">Chefe vivo (40 px, anel dourado suave)</span></div>
+				<div class="k"><span class="por dead"><img class="pic" src="img/Map/Media/Portraits/130432.png" alt=""><i class="glyph g-check ok"></i></span><span class="t-small">Derrotado: cinza a 50% e o visto verde</span></div>
+				<div class="k"><span class="por"><span class="num">4</span></span><span class="t-small">Sem retrato: o número no disco escuro</span></div>
+				<div class="k"><span class="por faint"><img class="pic" src="img/Map/Media/Portraits/6829.png" alt=""></span><span class="t-small">Raro não encontrado nesta run (30%)</span></div>
+				<div class="k"><span class="por"><img class="pic" src="img/Map/Media/Portraits/2424.png" alt=""></span><span class="t-small">Raro encontrado, vivo (colorido)</span></div>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Masmorra</b>: o nome que o jogo dá (<code>GetInstanceInfo</code>), na fonte Title, cortado se não couber.<span class="src">Build · DungeonTracker.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Zerar</b>: pergunta (“Começar a run de Bastião Faucenegra de novo?”) e recomeça tempo, inimigos, chefes e saque.<span class="src">Run:Reset · DungeonRun.lua</span></div></li>
+		<li><span class="n">3</span><div><b>Fechar</b>: esconde até a próxima run; <code>/foui map masmorra</code> mostra de novo.<span class="src">Run:SetHidden</span></div></li>
+		<li><span class="n">4</span><div><b>Tempo</b>: da primeira morte do grupo até caírem os chefes com encontro (os opcionais não seguram); para aí.<span class="src">Run:Elapsed · CheckDone</span></div></li>
+		<li><span class="n">5</span><div><b>XP de mobs</b>: a experiência ganha lá dentro, menos a das missões entregues.<span class="src">OnXP · OnQuestTurnedIn</span></div></li>
+		<li><span class="n">6</span><div><b>Valor do saque</b>: moedas saqueadas mais o preço de venda dos itens saqueados (o mouse separa os dois). Vendedor, correio e troca não contam.<span class="src">OnMoney · OnLootChat</span></div></li>
+		<li><span class="n">7</span><div><b>Inimigos</b>: os golpes finais do grupo (<code>PARTY_KILL</code>), sem bichinhos e sem o golpe no chefe. “/118” e a porcentagem só depois de uma run completa da masmorra.<span class="src">CountKill · dungeonTrash</span></div></li>
+		<li><span class="n">8</span><div><b>Mortes</b>: do grupo, olhadas uma vez por segundo; soltar o espírito não conta de novo.<span class="src">LookAtGroup</span></div></li>
+		<li><span class="n">9</span><div><b>Chefes</b>: derrotados de quantos a masmorra tem (os sem lugar no mapa também).<span class="src">Redraw</span></div></li>
+		<li><span class="n">10</span><div><b>Chefe derrotado</b>: retrato cinza com o visto. Vem do <code>ENCOUNTER_END</code>, de um corpo visto, ou do clique direito.<span class="src">BossDown · Paint</span></div></li>
+		<li><span class="n">11</span><div><b>Chefe vivo</b>: colorido; sob o mouse o anel fica dourado forte. Clique abre o mapa da masmorra no andar dele (em combate, depois da luta); clique direito marca ou desmarca.<span class="src">PortraitClick · OpenOnBoss</span></div></li>
+		<li><span class="n">12</span><div><b>Raros</b>: só quando a masmorra tem (do DungeonJournal). Um raro morto ganha o visto.<span class="src">Layout · RareSeen</span></div></li>
+		<li><span class="n">13</span><div><b>Raro não encontrado</b>: apagado até alguém do grupo mirá-lo, passar o mouse nele ou vê-lo numa placa.<span class="src">Observe</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Mapa da masmorra <small>a mesma run, no primeiro andar, com o mapa em janela</small></h2>
+	<div class="stage">
+		<div class="ui fw wm">
+			<div class="fw-titlebar">
+				<span class="t-title">Mapa e Registro de Missões</span>
+				<span class="fib tbtn" style="right:32px"><i class="g-max"></i></span>
+				<span class="fib tbtn" style="right:5px"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="crumbs"><span class="crumb">Mundo</span></div>
+
+			<div class="vw">
+				<img class="art" src="img/Map/Media/Dungeons/BlackmawHoldGroveMap.png" alt="Bosque Faucenegra, arte do DungeonJournal">
+				<!-- posições = x * 697, y * 465 (Data/DungeonMaps.lua, andar 1) -->
+				<span class="door" style="left:128px;top:344px"><img src="img/Map/Media/Pins/dungeon.png" alt="" style="width:26px;height:26px"></span>
+				<span class="bpin dead" style="left:296px;top:326px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">1</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
+				<span class="bpin dead" style="left:411px;top:392px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">2</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
+				<span class="bpin dead" style="left:496px;top:359px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">3</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
+
+				<div class="dtop">
+					<span class="t-title ttl">Bastião Faucenegra</span>
+					<span class="where">Em: Bosque Faucenegra</span>
+					<span class="fb" style="left:240px;top:12px;width:28px;height:22px;min-width:0;padding:0;opacity:.45">&lt;</span>
+					<span class="floor">Blackmaw Grove&nbsp;&nbsp;<span style="color:var(--textMuted)">1/7</span><span class="kills">31 mortos aqui</span></span>
+					<span class="fb" style="left:428px;top:12px;width:28px;height:22px;min-width:0;padding:0">&gt;</span>
+					<span class="fb" style="left:497px;top:11px;width:62px;height:24px;min-width:0;padding:0">Mapa 3D</span>
+					<span class="fb" style="left:565px;top:11px;width:84px;height:24px;min-width:0;padding:0">Mapa do mundo</span>
+				</div>
+
+				<div class="dlist" style="height:198px">
+					<span class="hd">- Chefes (8)</span>
+					<span class="sum">23:41&nbsp;&nbsp;·&nbsp;&nbsp;chefes 3/8&nbsp;&nbsp;·&nbsp;&nbsp;inimigos 62/118&nbsp;&nbsp;·&nbsp;&nbsp;<span class="coin">4<img src="img/game/ui-goldicon.png" alt=""> 12<img src="img/game/ui-silvericon.png" alt=""> 50<img src="img/game/ui-coppericon.png" alt=""></span></span>
+					<span class="row dead" style="top:58px"><img src="img/game/readycheck-ready.png" alt="">1. Impaan the Imprisoner&nbsp;&nbsp;(1)</span>
+					<span class="row dead" style="top:75px"><img src="img/game/readycheck-ready.png" alt="">2. Moontouched Wanderer&nbsp;&nbsp;(1)</span>
+					<span class="row dead" style="top:92px"><img src="img/game/readycheck-ready.png" alt="">3. Bonesnout the Unbroken&nbsp;&nbsp;(1)</span>
+					<span class="row" style="top:109px">4. Withermaw&nbsp;&nbsp;(2)</span>
+					<span class="row" style="top:126px">5. Unbound Spirit&nbsp;&nbsp;(4)</span>
+					<span class="row" style="top:143px">6. Elder Shaman Bloodmane&nbsp;&nbsp;(5)</span>
+					<span class="row" style="top:160px">7. Blackmaw Behemoth&nbsp;&nbsp;(6)</span>
+					<span class="row" style="top:177px">8. Varrox Bleakhoof&nbsp;&nbsp;(7)</span>
+				</div>
+
+				<span class="credit">Arte do mapa: DungeonJournal</span>
+				<span class="rb" style="left:663px;top:8px"><i class="glyph g-plus"></i></span>
+				<span class="rb" style="left:663px;top:38px"><i class="glyph g-minus"></i></span>
+
+				<span class="mk" style="left:6px;top:6px">1</span>
+				<span class="mk" style="left:270px;top:6px">2</span>
+				<span class="mk" style="left:420px;top:40px">3</span>
+				<span class="mk" style="left:600px;top:4px">4</span>
+				<span class="mk" style="left:206px;top:68px">5</span>
+				<span class="mk" style="left:206px;top:92px">6</span>
+				<span class="mk" style="left:206px;top:150px">7</span>
+				<span class="mk" style="left:296px;top:300px">8</span>
+				<span class="mk" style="left:128px;top:318px">9</span>
+				<span class="mk" style="left:190px;top:446px">10</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Masmorra e onde você está</b>: o nome do jogo e a subzona (“Em: …”, na língua do cliente).<span class="src">UpdateWhere · DungeonMap.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Andar</b>: o nome (em inglês, do DungeonJournal) e 1/7, com <code>&lt;</code> <code>&gt;</code>; o mapa abre no andar da subzona em que você está, quando já sabe qual é.<span class="src">ShowFloor · FloorHere</span></div></li>
+		<li><span class="n">3</span><div><b>Mortos neste andar</b>: numa linha menor sob o nome. Soma as subzonas que o mapa sabe que são deste andar; onde cada inimigo morreu, o jogo não diz.<span class="src">SetFloorText · Run:FloorKills</span></div></li>
+		<li><span class="n">4</span><div><b>Mapa 3D e Mapa do mundo</b>: o 3D (para Faucenegra, um quadro “sem mapa 3D”: os arquivos do jogo são criptografados) e a volta ao mapa normal.<span class="src">modeButton · worldButton</span></div></li>
+		<li><span class="n">5</span><div><b>Chefes</b>: clique recolhe ou abre a lista; entre parênteses, quantos são.<span class="src">UpdateList</span></div></li>
+		<li><span class="n">6</span><div><b>A run em uma ou duas linhas</b>: tempo (correndo), chefes, inimigos e saque, os mesmos do painel. A lista desce para caber.<span class="src">UpdateSummary</span></div></li>
+		<li><span class="n">7</span><div><b>Lista</b>: derrotados com o visto e apagados; os do andar aberto em branco, os outros cinza, com o andar entre parênteses. Clique abre o chefe no andar dele.<span class="src">RowClick</span></div></li>
+		<li><span class="n">8</span><div><b>Chefe no mapa</b>: caveira num disco escuro, o número e o visto quando derrotado; clique direito marca ou desmarca (e o painel acompanha).<span class="src">PinClick · Run:SetDead</span></div></li>
+		<li><span class="n">9</span><div><b>Entrada</b>: o ícone de masmorra do nosso mapa.<span class="src">entrancePin</span></div></li>
+		<li><span class="n">10</span><div><b>Crédito da arte</b>: para as masmorras do Forever (a arte é do DungeonJournal).<span class="src">credit</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O painel fica onde o Modo de Edição o pôs (padrão: à direita, abaixo do minimapa); aqui aparece sozinho.</li>
+		<li>Tempo e resumo do mapa correm uma vez por segundo; o mapa aproxima com a roda e arrasta, e o clique num chefe do painel abre o mapa já aproximado nele.</li>
+		<li>Os números da run (XP, saque, inimigos) são de exemplo. O total de inimigos (118) só existe depois de uma run completa.</li>
+		<li>A barra de navegação do mapa (“Mundo”) e os botões de zoom à direita são do mapa do mundo; o que eles mostram dentro de uma masmorra depende do jogo.</li>
+		<li>A arte do andar e os retratos foram reduzidos para a página (a arte para 512 px); no jogo a arte tem 1024 px.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

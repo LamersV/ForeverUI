@@ -12,9 +12,10 @@
 	  * the "3D" map (Data\DungeonReal.lua): the dungeon from above as the game's minimap draws it
 	    (its rooms' pictures laid out, tools\game\dungeon_real.py), where the game's files allow it.
 	The list of bosses (a click opens the boss on the drawn map) checks the defeated ones: the
-	run's (DungeonRun.lua), the same the dungeon tracker shows; the header sums the run up (time,
-	bosses, enemies, loot) and the floor's name says how many enemies were killed on it (where
-	each died is not known: the kills are kept by sub-zone). The drawn map's floor follows the sub-zone you are in once known: the floor left
+	run's (DungeonRun.lua), the same the dungeon tracker shows; the list starts with the run in a
+	line or two (time, bosses, enemies, loot) and the floor's name says how many enemies were killed
+	on it (where each died is not known: the kills are kept by sub-zone). The drawn map's floor
+	follows the sub-zone you are in once known: the floor left
 	open when the map is closed is kept for that sub-zone (the floors' names are English, the
 	sub-zones the client's). Until 22/11 the game's minimap was borrowed into a box here: the user
 	wanted it left in its place.
@@ -61,7 +62,7 @@ local PORTUGUESE = GetLocale() == "ptBR"
 local map, scroll
 local view, stage, canvas, pinLayer, artTexture, entrancePin
 local tiles, pins, rows = {}, {}, {}
-local title, where, summary, floorLabel, prevButton, nextButton, worldButton, modeButton, backButton, credit
+local title, where, summary, floorLabel, floorKills, prevButton, nextButton, worldButton, modeButton, backButton, credit
 local missing -- the card shown where there is no map to show
 local list, listHeader
 local entry, real, entryKey, chosen -- the dungeon's drawn map and its 3D one
@@ -278,8 +279,6 @@ local function Row(index)
 	if row then return row end
 	row = CreateFrame("Button", nil, list)
 	row:SetHeight(ROW_H)
-	row:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -26 - (index - 1) * ROW_H)
-	row:SetPoint("RIGHT", list, "RIGHT", -8, 0)
 	row.text = T.Text(row, "SmallText")
 	row.text:SetPoint("LEFT")
 	row.text:SetPoint("RIGHT")
@@ -292,14 +291,20 @@ local function Row(index)
 	return row
 end
 
+-- (the list's header, then the run's summary when there is one, then the rows)
 UpdateList = function()
 	local bosses = entry and entry.bosses or {}
 	local open = ns.db.dungeonList ~= false
-	list:SetShown(#bosses > 0)
+	local said = summary:GetText() ~= nil and summary:GetText() ~= ""
+	list:SetShown(#bosses > 0 or said)
 	listHeader:SetText((open and "- " or "+ ") .. L.DUNGEON_BOSSES .. " (" .. #bosses .. ")")
+	local top = 26 + (said and math.ceil(summary:GetStringHeight()) + 6 or 0)
 	local floors = HasDrawn() and #entry.floors or 0
 	for index, boss in ipairs(bosses) do
 		local row = Row(index)
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -top - (index - 1) * ROW_H)
+		row:SetPoint("RIGHT", list, "RIGHT", -8, 0)
 		row.boss = boss
 		local dead = IsDead(boss)
 		local text = index .. ". " .. BossName(boss)
@@ -312,7 +317,7 @@ UpdateList = function()
 	for index = #bosses + 1, #rows do
 		rows[index]:Hide()
 	end
-	list:SetHeight(open and 30 + #bosses * ROW_H or 26)
+	list:SetHeight(open and top + 4 + #bosses * ROW_H or top)
 end
 
 
@@ -356,10 +361,15 @@ local function FloorText(index)
 	local floors = IsReal() and real or entry.floors
 	local f = floors[index]
 	local name = f.name or (IsReal() and #floors > 1 and L.DUNGEON_PART_N or L.DUNGEON_FLOOR_N):format(index)
-	local text = #floors > 1 and (name .. "  " .. T.Paint("textMuted", index .. "/" .. #floors)) or name
-	local kills = FloorKills(index)
-	if kills > 0 then text = text .. "  " .. T.Paint("textMuted", F.L.RUN_FLOOR_KILLS:format(kills)) end
-	return text
+	return #floors > 1 and (name .. "  " .. T.Paint("textMuted", index .. "/" .. #floors)) or name
+end
+
+-- The floor's name, and under it the enemies the run killed there (a line of its own: the name
+-- and the floor buttons fill the header's middle).
+local function SetFloorText(index)
+	floorLabel:SetText(index and FloorText(index) or "")
+	local kills = index and FloorKills(index) or 0
+	floorKills:SetText(kills > 0 and F.L.RUN_FLOOR_KILLS:format(kills) or "")
 end
 
 -- No map in the view: a card that says why, with the way to the drawn map when there is one.
@@ -368,7 +378,7 @@ local function ShowMissing(text)
 		tiles[i]:Hide()
 	end
 	artTexture:Hide()
-	floorLabel:SetText("")
+	SetFloorText(nil)
 	prevButton:Hide()
 	nextButton:Hide()
 	credit:Hide()
@@ -418,7 +428,7 @@ ShowFloor = function(index, manual)
 		ShowMissing(L.DUNGEON_MAP_FAILED)
 		return
 	end
-	floorLabel:SetText(FloorText(index))
+	SetFloorText(index)
 	prevButton:SetShown(#floors > 1)
 	nextButton:SetShown(#floors > 1)
 	prevButton:SetEnabled(index > 1)
@@ -457,13 +467,16 @@ local function UpdateWhere()
 	where:SetText(sub and L.DUNGEON_IN:format(sub) or "")
 end
 
--- The run in one line, beside where you are: the time, the bosses, the enemies, the loot.
+-- The run, at the top of the bosses' list: the time, the bosses, the enemies, the loot.
 local function UpdateSummary()
 	if not summary then return end
 	local Run = ns.DungeonRun
 	local run = Run:Get()
 	if not run then
-		summary:SetText("")
+		if summary:GetText() ~= "" then
+			summary:SetText("")
+			UpdateList()
+		end
 		return
 	end
 	local dead, total = 0, entry and #entry.bosses or 0
@@ -476,7 +489,10 @@ local function UpdateSummary()
 	parts[#parts + 1] = trash and F.L.RUN_SUMMARY_KILLS_OF:format(run.kills, trash) or F.L.RUN_SUMMARY_KILLS:format(run.kills)
 	local money, items = Run:Loot(run)
 	if money + items > 0 then parts[#parts + 1] = Run:Money(money + items) end
-	summary:SetText(table.concat(parts, "  ·  "))
+	local text = table.concat(parts, "  ·  ")
+	local lines = summary:GetStringHeight()
+	summary:SetText(text)
+	if summary:GetStringHeight() ~= lines then UpdateList() end
 end
 
 
@@ -579,11 +595,10 @@ local function Create()
 	title:SetPoint("TOPLEFT", MARGIN, -7)
 	where = T.Text(top, "Small")
 	where:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-	summary = T.Text(top, "Small")
-	summary:SetPoint("LEFT", title, "RIGHT", T.space.md, 0)
-	summary:SetTextColor(T.RGBA("text"))
 	floorLabel = T.Text(top, "Heading")
 	floorLabel:SetPoint("CENTER", top, "CENTER", 0, 0)
+	floorKills = T.Text(top, "Small")
+	floorKills:SetPoint("TOP", floorLabel, "BOTTOM", 0, -2)
 	prevButton = UI.Button(top, {text = "<", width = 28, height = 22, onClick = function()
 		ShowFloor((IsReal() and realIndex or floorIndex) - 1, true)
 	end})
@@ -613,6 +628,14 @@ local function Create()
 	headerButton:SetHeight(20)
 	listHeader = T.Text(headerButton, "Heading")
 	listHeader:SetPoint("LEFT")
+	-- the run in a line or two: the time, the bosses, the enemies, the loot (DungeonRun.lua)
+	summary = T.Text(list, "Small")
+	summary:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -26)
+	summary:SetWidth(LIST_W - 16)
+	summary:SetJustifyH("LEFT")
+	summary:SetWordWrap(true)
+	summary:SetTextColor(T.RGBA("text"))
+	summary:SetText("")
 	headerButton:SetScript("OnClick", function()
 		ns.db.dungeonList = ns.db.dungeonList == false
 		UpdateList()
@@ -765,5 +788,5 @@ ns:On("DungeonRunChanged", function()
 	UpdatePins()
 	UpdateList()
 	UpdateSummary()
-	if HasDrawn() and not IsReal() and not missing:IsShown() then floorLabel:SetText(FloorText(floorIndex)) end
+	if HasDrawn() and not IsReal() and not missing:IsShown() then SetFloorText(floorIndex) end
 end)

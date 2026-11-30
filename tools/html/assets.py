@@ -48,9 +48,27 @@ def read_tga(path):
     idlen, kind = data[0], data[2]
     w, h = struct.unpack("<HH", data[12:16])
     bpp, desc = data[16], data[17]
-    if kind != 2 or bpp != 32:
+    if kind not in (2, 10) or bpp not in (24, 32):
         raise ValueError("unsupported tga %s" % path)
-    src = data[18 + idlen:18 + idlen + w * h * 4]
+    step = bpp // 8
+    pos = 18 + idlen
+    if kind == 2:
+        src = data[pos:pos + w * h * step]
+    else:  # run-length (the DungeonJournal's art, the 3D maps)
+        out, need = bytearray(), w * h * step
+        while len(out) < need:
+            head = data[pos]
+            pos += 1
+            count = (head & 0x7F) + 1
+            if head & 0x80:
+                out += data[pos:pos + step] * count
+                pos += step
+            else:
+                out += data[pos:pos + count * step]
+                pos += count * step
+        src = bytes(out[:need])
+    if step == 3:  # no alpha: opaque
+        src = b"".join(src[i:i + 3] + b"\xff" for i in range(0, len(src), 3))
     px = bytearray(w * h * 4)
     px[0::4], px[1::4], px[2::4], px[3::4] = src[2::4], src[1::4], src[0::4], src[3::4]
     if not desc & 0x20:  # bottom-left origin
