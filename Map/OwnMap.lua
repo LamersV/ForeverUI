@@ -1342,6 +1342,14 @@ local function Create()
 	storyHint:SetShadowOffset(1, -1)
 	storyHint:Hide()
 
+	-- The game's quest log toggle (an overlay frame of the map, at the view's bottom right, a level
+	-- over the game's view) stayed under ours: once the log was closed, it could not be opened
+	-- again. Raised with our rail (MapZoom.lua); not protected, only its level changes.
+	local toggle = map.SidePanelToggle
+	if toggle and toggle.SetFrameLevel then
+		toggle:SetFrameLevel(math.min(scroll:GetFrameLevel() + 9000, 9900))
+	end
+
 	view:SetScript("OnMouseDown", OnMouseDown)
 	view:SetScript("OnMouseUp", OnMouseUp)
 	view:SetScript("OnMouseWheel", function(_, delta) OwnMap:Zoom(delta > 0 and 1 or -1, true) end)
