@@ -408,6 +408,7 @@
 				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Raros vistos por perto</div>
 				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Meus marcadores</div>
 				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Áreas das missões em andamento (mapa e minimapa)</div>
+				<div class="mi on"><span class="cb"><i class="glyph g-check"></i></span>Áreas na cor do nível</div>
 				<div class="mi">Serviços das cidades<i class="glyph g-chevron g-right sub"></i></div>
 				<div class="sep"></div>
 				<div class="mi">Mais opções...</div>
@@ -474,8 +475,9 @@
 	<h3>O que o HTML não mostra</h3>
 	<ul>
 		<li>O fundo é a arte base da zona sem as áreas exploradas (no jogo, as partes já exploradas cobrem a base com o relevo detalhado) nem o realce da zona sob o cursor; as áreas das missões em andamento (<code>QuestAreas.lua</code>) também não estão desenhadas.</li>
+		<li>“Áreas na cor do nível” (ligado por padrão, também em Opções &gt; Mapa &gt; Zoom e tamanho) pinta cada área da zona na cor de dificuldade do nível dela frente ao seu (verde, amarelo, laranja, vermelho; as cinzas ficam sem cor), na intensidade da opção; o fundo do HTML não mostra a pintura. <code>OwnMap.lua</code> (TintPiece), níveis em <code>Data/MapOverlays.lua</code>.</li>
 		<li>Animações: o zoom desliza (12 × o tempo), o mapa esmaece enquanto você anda (opaco sob o mouse), o personagem e o grupo se movem a cada 0,05 s.</li>
-		<li>O nome da subzona aparece no topo da vista (fonte enorme do jogo) quando o cursor passa sobre uma zona filha; no mapa de uma zona costuma ficar vazio.</li>
+		<li>O nome sob o cursor aparece no topo da vista (fonte enorme do jogo) num cartão escuro translúcido com filete suave: no continente, a zona com a faixa de nível dela (“Nível 40-50”); no mapa de uma zona, a área explorada em dourado (ou, com história do Spoken Places, em ciano e com “Clique para ler a história”) com o nível dela na cor de dificuldade (“Nível 52”). <code>OwnMap.lua</code> (ShowLabel).</li>
 		<li>A janela em tela cheia, o botão de ajuda “?” e o modo controle (gamepad) não estão desenhados. Os detalhes de uma missão (pergaminho do jogo com a linha de nível, XP e “Pronta para entregar”) também não.</li>
 		<li>Posições dos pinos, nomes das missões e a contagem do registro são exemplos. As abas laterais têm 44 px de altura aqui (no jogo, 55); a largura dos itens do menu é aproximada.</li>
 		<li>Com o mapa próprio desligado, a vista é o mapa do jogo (com os pinos dele) e os botões de zoom e centralizar somem do trilho.</li>

@@ -6,6 +6,9 @@ the character has not explored yet, dimmed). The client only hands addons the ex
   * WorldMapOverlayTile: each piece's textures, by row and column (layer 0)
 Flags 4 is the ordinary explore piece; a map that has those keeps only them (the others are
 the special pieces shown by mouseover). A map without any keeps all its pieces.
+Each piece's level, for the level colors (OwnMap.lua): AreaTable.ExplorationLevel of its areas
+(WorldMapOverlay.AreaID_0..3, the highest), in ns.MapOverlayLevels; a piece with none is left out.
+And each of those areas' own level (ns.AreaLevels), for the level under an area's name on hover.
 Tables from wago.tools' public CSVs of this build, kept in temp\\jogo\\db2.
     python -I map_overlays.py
 Writes Map\\Data\\MapOverlays.lua.
@@ -59,6 +62,7 @@ def main():
     pieces = defaultdict(list)
     for row in table("WorldMapOverlay"):
         pieces[int(row["UiMapArtID"])].append(row)
+    area_level = {int(r["ID"]): int(r["ExplorationLevel"] or 0) for r in table("AreaTable")}
     tiles = defaultdict(list)
     for row in table("WorldMapOverlayTile"):
         if row["LayerIndex"] == "0":
@@ -73,17 +77,28 @@ def main():
         "ns.MapOverlays = {",
     ]
     total = 0
+    levels = []  # (map_id, ["x:y:level", ...])
+    areas = set()  # the areas of the pieces written, with a level
     for map_id in sorted(maps):
         rows = pieces.get(maps[map_id], [])
         if any(r["Flags"] == ORDINARY for r in rows):
             rows = [r for r in rows if r["Flags"] == ORDINARY]
-        out = []
+        out, leveled, seen = [], [], set()
         for r in sorted(rows, key=lambda r: int(r["ID"])):
             files = [f for _, _, f in sorted(tiles.get(int(r["ID"]), []))]
             if not files:
                 continue
+            key = "%s:%s" % (r["OffsetX"], r["OffsetY"])
+            ids = [int(r["AreaID_%d" % i] or 0) for i in range(4)]
+            areas.update(a for a in ids if area_level.get(a, 0) > 0)
+            level = max([area_level.get(a, 0) for a in ids])
+            if level > 0 and key not in seen:  # (the first piece at a spot: OwnMap matches them by it)
+                seen.add(key)
+                leveled.append("%s:%d" % (key, level))
             out.append('"%s:%s:%s:%s:%s"' % (r["TextureWidth"], r["TextureHeight"], r["OffsetX"], r["OffsetY"],
                                               ",".join(str(f) for f in files)))
+        if leveled:
+            levels.append((map_id, leveled))
         if out:
             total += len(out)
             lines.append("\t[%d] = { -- %s" % (map_id, names.get(map_id, "")))
@@ -91,9 +106,26 @@ def main():
                 lines.append("\t\t" + ", ".join(out[i:i + 4]) + ",")
             lines.append("\t},")
     lines.append("}")
+    lines += [
+        "",
+        "-- [uiMapID] = \"offsetX:offsetY:level ...\": the level of each piece's area (AreaTable.ExplorationLevel,",
+        "-- the highest of its areas), the piece found by its offset; pieces without one are left out.",
+        "ns.MapOverlayLevels = {",
+    ]
+    for map_id, leveled in levels:
+        lines.append("	[%d] = \"%s\", -- %s" % (map_id, " ".join(leveled), names.get(map_id, "")))
+    lines.append("}")
+    lines += [
+        "",
+        "-- \"areaID:level ...\": the level of each area of those pieces (AreaTable.ExplorationLevel).",
+        "ns.AreaLevels = \"\"",
+    ]
+    ordered = ["%d:%d" % (a, area_level[a]) for a in sorted(areas)]
+    for i in range(0, len(ordered), 16):
+        lines.append("	.. \"%s%s\"" % (" ".join(ordered[i:i + 16]), " " if i + 16 < len(ordered) else ""))
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print("wrote", OUT, "-", total, "pieces")
+    print("wrote", OUT, "-", total, "pieces,", sum(len(x) for _, x in levels), "with a level,", len(areas), "areas")
 
 
 if __name__ == "__main__":

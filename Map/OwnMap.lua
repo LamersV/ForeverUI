@@ -14,12 +14,16 @@
 	  * our pins (Pins.lua move onto this canvas) and, in our look, what the game's canvas
 	    showed: quests of the log, points of interest (capitals...), the waypoint, the
 	    character and the group
-	  * the areas of the quests in progress (QuestAreas.lua), with their tooltip
-	  * with Spoken Places: an area with a story named under the cursor, a click opens its story
-	    in Spoken's panel (SpokenPlaces.lua)
+	  * the areas of the quests in progress (QuestAreas.lua), with their tooltip; on a neighbour of
+	    the game's map too, laid where that map lies (see DrawAreas)
+	  * the zone or explored area under the cursor named at the top with its level, on a
+	    see-through card (ShowLabel); with Spoken Places an area with a story is named in the
+	    accent, and a click opens its story in Spoken's panel (SpokenPlaces.lua)
 	  * other addons' frames anchored on the game's canvas (the Dungeon Journal's markers),
 	    moved onto ours (see FindForeign)
 	  * with the map without fog (mapReveal), the parts not explored yet, dimmed
+	  * with the level colors (mapLevels), each area painted in the color of quest difficulty its
+	    level has for you (see TintPiece)
 	Not drawn here: the game's own dungeon entrance and vignette pins.
 --]]
 
@@ -37,11 +41,14 @@ local ARROW_SIZE = 30 -- on screen, times the pin scale option
 local MEMBER_SIZE = 14
 local POI_ICONS = "Interface\\Minimap\\POIIcons"
 
-local ceil, min, max, abs = math.ceil, math.min, math.max, math.abs
+local ZONE_TYPE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local LABEL_PAD_X, LABEL_PAD_Y = F.Theme.space.md, F.Theme.space.xs -- the card behind the name under the cursor
+
+local ceil, floor, min, max, abs = math.ceil, math.floor, math.min, math.max, math.abs
 local issecret = ns.issecret
 
 local map, scroll, gameCanvas
-local view, canvas, art, marks, label, highlight, storyHint
+local view, canvas, art, marks, labelBox, label, levelLine, highlight, storyHint
 local tiles, overlays, hoverOverlays = {}, {}, {}
 local storyPieces, storyTile = {}, {} -- the explored pieces (the game's info) and the tile size, for the story light
 local storyGlow, storyLit = {}, nil -- the light's textures, the piece lit
@@ -160,11 +167,47 @@ function OwnMap:Replace()
 	if active then Place() end
 end
 
+-- The quest areas come from the data the game holds for one map: its own map's while the world
+-- map is open (QuestAreas.lua), and ours moves by itself (Core.lua: our code never changes the
+-- game's map). Shown on another zone of the same continent, the frame is laid where the game's map
+-- lies on ours and draws for that map: the areas near the zone the map was opened in show on its
+-- neighbours too, in place (Un'Goro opened from Thousand Needles, 30/11). areasOn: the map drawn for
+-- and its rectangle on ours (0-1).
+local areasOn = {left = 0, right = 1, top = 0, bottom = 1}
+local zoneLike = {} -- uiMapID -> a zone or below (not a continent, not the world)
+local function ZoneLike(id)
+	local known = zoneLike[id]
+	if known == nil then
+		local info = C_Map.GetMapInfo(id)
+		known = info and info.mapType and info.mapType >= ZONE_TYPE or false
+		zoneLike[id] = known
+	end
+	return known
+end
+
+local function AreasFor()
+	local held = ns.QuestAreas.HeldMap()
+	if held and held ~= mapID and ZoneLike(held) and ZoneLike(mapID) then
+		local h, m = ns.MapRect(held), ns.MapRect(mapID)
+		if h and m and h[5] == m[5] then
+			-- (a map's x runs along the world's y: Core.lua, MapRect)
+			return held, (h[2] - m[2]) / m[4], (h[2] + h[4] - m[2]) / m[4], (h[1] - m[1]) / m[3], (h[1] + h[3] - m[1]) / m[3]
+		end
+	end
+	return mapID, 0, 1, 0, 1
+end
+
 function OwnMap.DrawAreas()
 	if not (active and areas and mapID) then return end
+	local drawFor, left, right, top, bottom = AreasFor()
+	areasOn.map, areasOn.left, areasOn.right, areasOn.top, areasOn.bottom = drawFor, left, right, top, bottom
+	local w, h = Size()
+	areas:ClearAllPoints()
+	areas:SetPoint("TOPLEFT", canvas, "TOPLEFT", left * w, -top * h)
+	areas:SetSize((right - left) * w, (bottom - top) * h)
 	areasScale = canvas:GetScale()
 	areas:GetRect() -- (its place for the new scale worked out now, not at the frame's end)
-	ns.QuestAreas:Draw(areas, mapID)
+	ns.QuestAreas:Draw(areas, drawFor)
 end
 
 -- The cursor on our map (0-1), or nil when it is not over it.
@@ -217,54 +260,119 @@ local function LoadArt()
 	end
 end
 
--- One explore piece laid over the tiles as the game's exploration layer does: textures of
--- tileW x tileH (the last row and column cut to the piece), files in row order. dim: the
--- brightness of a piece not explored yet (nil: explored, full colour). Returns the next count.
-local function DrawPiece(count, tileW, tileH, width, height, offsetX, offsetY, files, dim, onTop, onHover, group, hit)
+-- One side of a piece's texture at row or column i of n, as the game's exploration layer lays
+-- them out: tile pixels each, the last cut to the piece (its file then the next power of two
+-- from 16). Returns its pixels on the map and in the file.
+local function TileSize(size, tile, i, n)
+	if i < n then return tile, tile end
+	local pixels = size % tile
+	if pixels == 0 then pixels = tile end
+	local file = 16
+	while file < pixels do file = file * 2 end
+	return pixels, file
+end
+
+-- One explore piece's textures laid over the tiles from a pool (new ones on the art, ARTWORK
+-- sublevel), files in row order. Returns the next count: the caller styles and shows them.
+local function LayPiece(pool, sublevel, count, tileW, tileH, width, height, offsetX, offsetY, files)
 	local wide, tall = ceil(width / tileW), ceil(height / tileH)
 	for j = 1, tall do
-		local pixelH, fileH = tileH, tileH
-		if j == tall then
-			pixelH = height % tileH
-			if pixelH == 0 then pixelH = tileH end
-			fileH = 16
-			while fileH < pixelH do fileH = fileH * 2 end
-		end
+		local pixelH, fileH = TileSize(height, tileH, j, tall)
 		for k = 1, wide do
-			local pixelW, fileW = tileW, tileW
-			if k == wide then
-				pixelW = width % tileW
-				if pixelW == 0 then pixelW = tileW end
-				fileW = 16
-				while fileW < pixelW do fileW = fileW * 2 end
-			end
+			local pixelW, fileW = TileSize(width, tileW, k, wide)
 			count = count + 1
-			local texture = overlays[count]
+			local texture = pool[count]
 			if not texture then
-				texture = art:CreateTexture(nil, "ARTWORK")
-				overlays[count] = texture
+				texture = art:CreateTexture(nil, "ARTWORK", nil, sublevel)
+				pool[count] = texture
 			end
 			texture:SetSize(pixelW, pixelH)
 			texture:SetTexture(files[(j - 1) * wide + k], nil, nil, "TRILINEAR")
 			texture:SetTexCoord(0, pixelW / fileW, 0, pixelH / fileH)
 			texture:ClearAllPoints()
 			texture:SetPoint("TOPLEFT", art, "TOPLEFT", offsetX + tileW * (k - 1), -(offsetY + tileH * (j - 1)))
-			texture:SetVertexColor(dim or 1, dim or 1, dim or 1)
-			texture:SetDesaturated(dim ~= nil)
-			local sub = onTop and 1 or 0
-			if onHover then
-				texture:SetDrawLayer("ARTWORK", sub + 1)
-				texture.group, texture.hit = group, hit
-				hoverOverlays[#hoverOverlays + 1] = texture
-				texture:Hide()
-			else
-				-- (the pieces not explored yet under the explored ones)
-				texture:SetDrawLayer("ARTWORK", dim and -1 or sub)
-				texture:Show()
-			end
 		end
 	end
 	return count
+end
+
+-- One explore piece drawn as the game's exploration layer does. dim: the brightness of a piece
+-- not explored yet (nil: explored, full colour). Returns the next count.
+local function DrawPiece(count, tileW, tileH, width, height, offsetX, offsetY, files, dim, onTop, onHover, group, hit)
+	local first = count + 1
+	count = LayPiece(overlays, 0, count, tileW, tileH, width, height, offsetX, offsetY, files)
+	local sub = onTop and 1 or 0
+	for i = first, count do
+		local texture = overlays[i]
+		texture:SetVertexColor(dim or 1, dim or 1, dim or 1)
+		texture:SetDesaturated(dim ~= nil)
+		if onHover then
+			texture:SetDrawLayer("ARTWORK", sub + 1)
+			texture.group, texture.hit = group, hit
+			hoverOverlays[#hoverOverlays + 1] = texture
+			texture:Hide()
+		else
+			-- (the pieces not explored yet under the explored ones)
+			texture:SetDrawLayer("ARTWORK", dim and -1 or sub)
+			texture:Show()
+		end
+	end
+	return count
+end
+
+--[[ The level colors ]]--
+
+-- With "mapLevels", each piece drawn (explored, or every one with the map without fog) is
+-- painted in the color of quest difficulty its area's level has for the character: green,
+-- yellow, orange, red. The areas far below you (gray) are left as they are. The levels are the
+-- game's (AreaTable, in Data/MapOverlays.lua); the paint is the piece again, desaturated, in the
+-- color at the strength "mapLevelsAlpha", over the pieces and under the minimap's detail
+-- (MapDetail.lua: ARTWORK 4-5). Nothing is made while the option is off.
+local tints = {}
+local parsedLevels = {} -- uiMapID -> {"x:y" -> level}, parsed once
+
+local function PieceLevels(id)
+	local levels = parsedLevels[id]
+	if levels then return levels end
+	levels = {}
+	local spec = ns.MapOverlayLevels and ns.MapOverlayLevels[id]
+	if spec then
+		for key, level in spec:gmatch("(%d+:%d+):(%d+)") do levels[key] = tonumber(level) end
+	end
+	parsedLevels[id] = levels
+	return levels
+end
+
+-- A piece painted in its level's color (nothing for no level or a gray one). Returns the next count.
+local function TintPiece(count, tileW, tileH, width, height, offsetX, offsetY, files, level, strength)
+	local color = level and GetQuestDifficultyColor(level)
+	if not color or color == (QuestDifficultyColors and QuestDifficultyColors.trivial) then return count end
+	local first = count + 1
+	count = LayPiece(tints, 3, count, tileW, tileH, width, height, offsetX, offsetY, files)
+	for i = first, count do
+		local texture = tints[i]
+		texture:SetDesaturated(true)
+		texture:SetVertexColor(color.r, color.g, color.b, strength)
+		texture:Show()
+	end
+	return count
+end
+
+-- An area's level (AreaTable, Data/MapOverlays.lua), or nil; parsed at the first hover.
+local areaLevels
+local function AreaLevel(areaID)
+	if not areaLevels then
+		areaLevels = {}
+		for id, level in (ns.AreaLevels or ""):gmatch("(%d+):(%d+)") do areaLevels[tonumber(id)] = tonumber(level) end
+	end
+	return areaLevels[areaID]
+end
+
+-- A level in the color of quest difficulty it has for the character (its area's paint, TintPiece).
+local function LevelInColor(level)
+	local color = GetQuestDifficultyColor(level)
+	return ("|cff%02x%02x%02x%d|r"):format(floor(color.r * 255 + 0.5), floor(color.g * 255 + 0.5),
+		floor(color.b * 255 + 0.5), level)
 end
 
 -- A map's pieces from the generated data (Data/MapOverlays.lua), parsed once:
@@ -294,6 +402,9 @@ local function LoadExplored()
 	for _, texture in ipairs(overlays) do
 		texture:Hide()
 	end
+	for _, texture in ipairs(tints) do
+		texture:Hide()
+	end
 	wipe(hoverOverlays)
 	hoverGroup = nil
 	local layers = mapID and C_Map.GetMapArtLayers(mapID)
@@ -307,17 +418,28 @@ local function LoadExplored()
 	storyLit = nil -- (the light's pieces drawn again at the next hover)
 	for _, texture in ipairs(storyGlow) do texture:Hide() end
 	storyTile.w, storyTile.h, storyTile.mapW, storyTile.mapH = tileW, tileH, layer.layerWidth, layer.layerHeight
+	local levels = ns.db.mapLevels and PieceLevels(mapID)
+	local tinted, strength = 0, ns.db.mapLevelsAlpha or 0.35
 	for group, info in ipairs(list) do
-		explored[info.offsetX .. ":" .. info.offsetY] = true
+		local key = info.offsetX .. ":" .. info.offsetY
+		explored[key] = true
 		storyPieces[#storyPieces + 1] = info
 		count = DrawPiece(count, tileW, tileH, info.textureWidth, info.textureHeight, info.offsetX, info.offsetY,
 			info.fileDataIDs, nil, info.isDrawOnTopLayer, info.isShownByMouseOver, group, info.hitRect)
+		if levels and not info.isShownByMouseOver then
+			tinted = TintPiece(tinted, tileW, tileH, info.textureWidth, info.textureHeight, info.offsetX, info.offsetY,
+				info.fileDataIDs, levels[key], strength)
+		end
 	end
 	if ns.db.mapReveal then
 		local dim = ns.db.mapRevealDim or 0.5
 		for _, piece in ipairs(AllPieces(mapID)) do
-			if not explored[piece[3] .. ":" .. piece[4]] then
+			local key = piece[3] .. ":" .. piece[4]
+			if not explored[key] then
 				count = DrawPiece(count, tileW, tileH, piece[1], piece[2], piece[3], piece[4], piece[5], dim)
+				if levels then
+					tinted = TintPiece(tinted, tileW, tileH, piece[1], piece[2], piece[3], piece[4], piece[5], levels[key], strength)
+				end
 			end
 		end
 	end
@@ -333,44 +455,17 @@ local function LightStory(piece)
 	if not piece then return end
 	local tileW, tileH = storyTile.w, storyTile.h
 	if not tileW then return end
-	local r, g, b = F.Theme.RGBA("accent")
-	local count = 0
 	local files = piece.fileDataIDs
 	if not files then return end
-	local width, height = piece.textureWidth, piece.textureHeight
-	local wide, tall = ceil(width / tileW), ceil(height / tileH)
-	for j = 1, tall do
-		local pixelH, fileH = tileH, tileH
-		if j == tall then
-			pixelH = height % tileH
-			if pixelH == 0 then pixelH = tileH end
-			fileH = 16
-			while fileH < pixelH do fileH = fileH * 2 end
-		end
-		for k = 1, wide do
-			local pixelW, fileW = tileW, tileW
-			if k == wide then
-				pixelW = width % tileW
-				if pixelW == 0 then pixelW = tileW end
-				fileW = 16
-				while fileW < pixelW do fileW = fileW * 2 end
-			end
-			count = count + 1
-			local texture = storyGlow[count]
-			if not texture then
-				texture = art:CreateTexture(nil, "ARTWORK", nil, 7)
-				texture:SetBlendMode("ADD")
-				storyGlow[count] = texture
-			end
-			texture:SetSize(pixelW, pixelH)
-			texture:SetTexture(files[(j - 1) * wide + k], nil, nil, "TRILINEAR")
-			texture:SetTexCoord(0, pixelW / fileW, 0, pixelH / fileH)
-			texture:SetDesaturated(true)
-			texture:SetVertexColor(r, g, b, 0.45)
-			texture:ClearAllPoints()
-			texture:SetPoint("TOPLEFT", art, "TOPLEFT", piece.offsetX + tileW * (k - 1), -(piece.offsetY + tileH * (j - 1)))
-			texture:Show()
-		end
+	local r, g, b = F.Theme.RGBA("accent")
+	local count = LayPiece(storyGlow, 7, 0, tileW, tileH, piece.textureWidth, piece.textureHeight,
+		piece.offsetX, piece.offsetY, files)
+	for i = 1, count do
+		local texture = storyGlow[i]
+		texture:SetBlendMode("ADD")
+		texture:SetDesaturated(true)
+		texture:SetVertexColor(r, g, b, 0.45)
+		texture:Show()
 	end
 end
 
@@ -434,30 +529,89 @@ local function StoryReach()
 	return STORY_REACH / (w * scale), STORY_REACH / (h * scale)
 end
 
+-- The explored area at x, y on the shown map (the game names only explored ones, as its own map's
+-- label does: MapUtil.FindBestAreaNameAtMouse): its name and level, or nil. Asked again only when
+-- the cursor moves (the hover asks 20 times a second).
+local lastArea = {}
+local function AreaAt(x, y)
+	local kx, ky = floor(x * 1000), floor(y * 1000)
+	if lastArea.map == mapID and lastArea.x == kx and lastArea.y == ky then
+		return lastArea.name, lastArea.level
+	end
+	lastArea.map, lastArea.x, lastArea.y, lastArea.name, lastArea.level = mapID, kx, ky, nil, nil
+	local explore = C_MapExplorationInfo
+	if not (explore and explore.GetExploredAreaIDsAtPosition) then return end
+	local ok, ids = pcall(explore.GetExploredAreaIDsAtPosition, mapID, CreateVector2D(x, y))
+	if not (ok and type(ids) == "table") then return end
+	for _, areaID in ipairs(ids) do
+		local name = type(areaID) == "number" and not issecret(areaID) and F.ReadableText(C_Map.GetAreaInfo(areaID))
+		if name then
+			lastArea.name, lastArea.level = name, AreaLevel(areaID)
+			break
+		end
+	end
+	return lastArea.name, lastArea.level
+end
+
+-- The name under the cursor at the top of the map, its level under it (colored text, or nil) and,
+-- for an area with a story, the hint to click: on a dark see-through card, readable over any art.
+local labelName, labelLevel, labelHint
+local function ShowLabel(name, level, hint)
+	hint = hint and true or false
+	if name == labelName and level == labelLevel and hint == labelHint then return end
+	labelName, labelLevel, labelHint = name, level, hint
+	if not name then
+		labelBox:Hide()
+		return
+	end
+	label:SetText(name)
+	local width, height = label:GetStringWidth(), label:GetStringHeight()
+	levelLine:SetShown(level ~= nil)
+	if level then
+		levelLine:SetText(L.HOVER_LEVEL:format(level))
+		width, height = max(width, levelLine:GetStringWidth()), height + 2 + levelLine:GetStringHeight()
+	end
+	storyHint:ClearAllPoints()
+	storyHint:SetPoint("TOP", level and levelLine or label, "BOTTOM", 0, -2)
+	storyHint:SetShown(hint)
+	if hint then
+		width, height = max(width, storyHint:GetStringWidth()), height + 2 + storyHint:GetStringHeight()
+	end
+	labelBox:SetSize(width + 2 * LABEL_PAD_X, height + 2 * LABEL_PAD_Y)
+	labelBox:Show()
+end
+
 local function UpdateHover()
 	local x, y = OwnMap:Cursor()
 	if (drag and drag.moved) or not x or x < 0 or x > 1 or y < 0 or y > 1 then
 		x, y = nil, nil
 	end
-	local name, story, storyX, storyY = "", nil, nil, nil
+	local name, level, story, storyX, storyY = nil, nil, nil, nil, nil
 	if x then
 		local info = C_Map.GetMapInfoAtPosition(mapID, x, y)
 		if info and info.mapID and info.mapID ~= mapID and info.name then
+			-- a zone of the continent (a city of the zone): its range, as the level line has it
 			name = info.name
+			local low, high = ns.ZoneLevels.Range(info.mapID)
+			level = low and ns.LevelText(low, high, true)
 		elseif not (drag and drag.moved) then
 			-- an area with a story of Spoken Places: named in the accent, lit, a hint to click
-			-- (within a reach of the cursor; the light is the piece where it answered)
+			-- (within a reach of the cursor; the light is the piece where it answered); else the
+			-- explored area under the cursor, in the game's gold. Its level under it, in its color.
 			local area, _, _, ax, ay = ns.SpokenPlaces:AreaAt(mapID, x, y, StoryReach())
 			story, storyX, storyY = area, ax, ay
-			name = story and F.Theme.Paint("accent", story) or ""
+			local areaName, areaLevel = AreaAt(ax or x, ay or y)
+			name = story and F.Theme.Paint("accent", story) or areaName
+			level = name and areaLevel and LevelInColor(areaLevel)
 		end
 	end
-	label:SetText(name)
-	storyHint:SetShown(story ~= nil)
+	ShowLabel(name, level, story ~= nil)
 	LightStory(story and ns.SpokenPlaces:PieceAt(mapID, storyPieces, storyTile.mapW, storyTile.mapH, storyX, storyY, story))
-	-- the quest whose area is under the cursor, unless a pin has the tooltip
+	-- the quest whose area is under the cursor, unless a pin has the tooltip (the areas' frame may lie
+	-- on another map's place: DrawAreas)
 	local owner = GameTooltip:GetOwner()
-	local shown = x and (not owner or owner == view) and ns.QuestAreas:Tooltip(areas, view, x, y)
+	local shown = x and (not owner or owner == view) and ns.QuestAreas:Tooltip(areas, view,
+		(x - areasOn.left) / (areasOn.right - areasOn.left), (y - areasOn.top) / (areasOn.bottom - areasOn.top))
 	if not shown and owner == view then
 		GameTooltip:Hide()
 	end
@@ -1321,13 +1475,24 @@ local function Create()
 	arrow.Icon:SetAllPoints()
 	arrow:Hide()
 
-	-- the zone under the cursor, at the top (the game's area label is on its hidden canvas)
+	-- the zone or area under the cursor, at the top (the game's area label is on its hidden canvas):
+	-- its name, its level and the story hint on a see-through card (ShowLabel)
 	local top = CreateFrame("Frame", nil, view)
 	top:SetAllPoints()
 	top:SetFrameLevel(view:GetFrameLevel() + 60)
-	label = top:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	label:SetPoint("TOP", 0, -14)
+	labelBox = CreateFrame("Frame", nil, top)
+	labelBox:SetPoint("TOP", 0, -F.Theme.space.sm)
+	F.Theme.Skin.Box(labelBox, "card")
+	labelBox.fuiFill:SetVertexColor(F.Theme.RGBA("window", 0.7))
+	labelBox.fuiRim:SetVertexColor(F.Theme.RGBA("rimSoft"))
+	labelBox:Hide()
+	label = labelBox:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+	label:SetPoint("TOP", 0, -LABEL_PAD_Y)
 	label:SetShadowOffset(1, -1)
+	levelLine = F.Theme.Text(labelBox, "Body", "OVERLAY")
+	levelLine:SetPoint("TOP", label, "BOTTOM", 0, -2)
+	levelLine:SetShadowOffset(1, -1)
+	levelLine:Hide()
 	-- other addons' markers left on the game's map (UpdateForeignHint)
 	-- (over the coordinates' box at the bottom middle, Coords.lua: 22 px from 6 up)
 	foreignHint = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1336,7 +1501,7 @@ local function Create()
 	foreignHint:SetShadowOffset(1, -1)
 	foreignHint:Hide()
 	-- under the area's name: a click opens its story (SpokenPlaces.lua)
-	storyHint = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	storyHint = labelBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	storyHint:SetPoint("TOP", label, "BOTTOM", 0, -2)
 	storyHint:SetText(F.L.SPOKEN_CLICK_HINT)
 	storyHint:SetShadowOffset(1, -1)
@@ -1379,8 +1544,7 @@ local function LoadMap(force, wanted)
 		OwnMap.DrawAreas()
 		lastHighlight = nil
 		highlight:Hide()
-		label:SetText("")
-		storyHint:Hide()
+		ShowLabel(nil)
 		LightStory(nil)
 	end
 	Place()
@@ -1401,7 +1565,6 @@ end
 -- game's (faded, its clicks caught by ours): the shown map and the maps above it, each a theme
 -- button that opens it on our map; the shown one disabled, as the game's last crumb.
 local COSMIC = Enum.UIMapType and Enum.UIMapType.Cosmic or 0
-local ZONE_TYPE = Enum.UIMapType and Enum.UIMapType.Zone or 3
 local CRUMB_H, CRUMB_GAP, CRUMB_MAX = 22, 16, 6
 local crumbBar
 local crumbs, chevrons = {}, {}
@@ -1521,7 +1684,8 @@ function OwnMap:Apply()
 	Switch(ns.db.ownMap and true or false)
 end
 
--- The map without fog switched or dimmed: the explored layer drawn again (now, or at the next open).
+-- The map without fog or the level colors switched or changed: the explored layer drawn again (now,
+-- or at the next open).
 function OwnMap:RefreshExplored()
 	if not active then return end
 	if map:IsShown() then LoadExplored() else exploredDirty = true end
@@ -1646,6 +1810,11 @@ ns:RegisterEvent("MAP_EXPLORATION_UPDATED", function()
 	else
 		exploredDirty = true
 	end
+end)
+-- (the level colors are the character's level's: painted again a moment after it changes, the
+-- game's level being late at the event)
+ns:RegisterEvent("PLAYER_LEVEL_UP", function()
+	if ns.db.mapLevels then ns:Defer("ownMapLevels", function() OwnMap:RefreshExplored() end, 1) end
 end)
 ns:On("WaypointChanged", Refresh)
 ns:On("QuestAreasChanged", function()

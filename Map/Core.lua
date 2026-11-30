@@ -79,6 +79,8 @@ ns.defaults = {
 	mapDetailAlways = false, -- ...in full at any zoom (the "3D" button by the zoom buttons)
 	mapReveal = true, -- the map without fog: the parts not explored yet, dimmed (OwnMap.lua)
 	mapRevealDim = 0.5, -- ...their brightness
+	mapLevels = true, -- each area painted in the color of quest difficulty its level has for you (OwnMap.lua)
+	mapLevelsAlpha = 0.35, -- ...the paint's strength
 	dungeonMap = true, -- the dungeon's map when the map is opened inside one (DungeonMap.lua)
 	dungeonMapReal = false, -- ...its 3D view (the game's minimap pictures), not the drawn one
 	dungeonList = true, -- ...its list of bosses open
@@ -426,8 +428,8 @@ function ns.NoSnap(texture)
 	return texture
 end
 
--- Level range text colored like quest difficulty for the character.
-function ns.LevelText(minLevel, maxLevel)
+-- Level range text colored like quest difficulty for the character ("(40-50)"; bare: "40-50").
+function ns.LevelText(minLevel, maxLevel, bare)
 	if not minLevel or minLevel <= 0 then return "" end
 	maxLevel = (maxLevel and maxLevel >= minLevel) and maxLevel or minLevel
 	local level = UnitLevel("player")
@@ -440,7 +442,7 @@ function ns.LevelText(minLevel, maxLevel)
 		color = QuestDifficultyColors and QuestDifficultyColors.difficult or GetQuestDifficultyColor(level + 3)
 	end
 	local range = maxLevel > minLevel and ("%d-%d"):format(minLevel, maxLevel) or tostring(minLevel)
-	return ("|cff%02x%02x%02x(%s)|r"):format(color.r * 255, color.g * 255, color.b * 255, range)
+	return ("|cff%02x%02x%02x" .. (bare and "%s" or "(%s)") .. "|r"):format(color.r * 255, color.g * 255, color.b * 255, range)
 end
 
 

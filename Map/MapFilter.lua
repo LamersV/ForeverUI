@@ -34,6 +34,7 @@ local ENTRIES = {
 		ns.MapZoom:RefreshButtons() -- (only the markers button: no rebuild of the game's map)
 	end},
 	{L.OPT_QUEST_AREAS, "questAreas", function() ns:Fire("QuestAreasChanged") end},
+	{L.OPT_MAP_LEVELS, "mapLevels", function() ns.OwnMap:RefreshExplored() end},
 }
 
 -- A switch of the options (its row in the registry: S:Set runs the option's own apply and tells

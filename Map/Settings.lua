@@ -141,6 +141,10 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 		apply = function() ns.OwnMap:RefreshExplored() end}
 	P:Slider{"mapRevealDim", L.OPT_MAP_REVEAL_DIM, 0.2, 0.9, 0.05, percent = true, live = true, parent = reveal,
 		hidden = Blocked, apply = function() ns.OwnMap:RefreshExplored() end}
+	local levelColors = P:Check{"mapLevels", L.OPT_MAP_LEVELS, tip = L.OPT_MAP_LEVELS_TIP, hidden = Blocked,
+		apply = function() ns.OwnMap:RefreshExplored() end}
+	P:Slider{"mapLevelsAlpha", L.OPT_MAP_LEVELS_ALPHA, 0.1, 0.7, 0.05, percent = true, live = true, parent = levelColors,
+		hidden = Blocked, apply = function() ns.OwnMap:RefreshExplored() end}
 	P:Check{"mapButtons", L.OPT_MAP_BUTTONS, hidden = Blocked, apply = function() ns.MapZoom:RefreshButtons() end}
 	P:Check{"mapFollow", L.OPT_MAP_FOLLOW, tip = L.OPT_MAP_FOLLOW_TIP, hidden = Blocked}
 	P:Check{"mapOpenZoom", L.OPT_MAP_OPEN_ZOOM, tip = L.OPT_MAP_OPEN_ZOOM_TIP, hidden = Blocked}

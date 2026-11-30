@@ -116,6 +116,9 @@ local function Levels(mapID)
 	end
 end
 
+-- A zone's level range (low, high), or nil: for our map's label under the cursor (OwnMap.lua).
+ZoneLevels.Range = Levels
+
 local function Fishing(mapID)
 	return ns.db.zoneFishing and FISHING[mapID] or nil
 end
