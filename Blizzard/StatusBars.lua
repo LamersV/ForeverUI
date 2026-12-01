@@ -5,7 +5,9 @@
 	bar of ours, drawn over everything the game puts there: a dark rounded track with a thin
 	neutral rim, a rounded fill with a soft vertical gradient and a faint highlight line along
 	its top (experience purple, blue while rested, reputation in its standing's colour as the
-	game picks it), the rested band as a soft blue glass past the fill, faint hairline segment
+	game picks it), the rested band as a soft blue glass past the fill and the quest XP bands in
+	gold (rounded like the fill, from the bar's left under it: the fill's round end lies on
+	them, theirs shows past it), faint hairline segment
 	marks (the skins page's statusbarTicks) and the text in the theme's font, always shown
 	(the current value and what the next level needs). Which bar shows,
 	where, how wide, the fades and the tooltips stay the game's: ours only reads them.
@@ -49,6 +51,12 @@
 	hidden, moved, sized or scripted. The pass waits for the end of combat when the game loads
 	in combat. The stable's pet experience bar is not dressed.
 
+	Quest XP (the skins page's statusbarQuestXP): on the experience bar, past the fill, a gold
+	band with the XP of the quests ready to hand in and a fainter one after it with the XP of the
+	other quests of the log (Hub/Quests.lua's ReadyXP), each cut at the end of the level. Again
+	after each change of the log or of the XP (the next frame: the Hub reads the log first) and
+	with the fill.
+
 	Also here, with or without this look: the reputation bar's tooltip (the watched faction's
 	standing, progress, what the next standing needs, this session's gain), hooked with
 	HookScript on the game's reputation bars.
@@ -63,19 +71,25 @@ F.AddStrings({
 	OPT_SKIN_STATUSBARS = "Experience and reputation bars in ForeverUI's look",
 	OPT_SKIN_STATUSBARS_TIP = "Dark rounded track with a thin rim, a rounded fill with a soft gradient (experience in purple, blue while rested, reputation in its standing's colour) and the theme's font. Which bars show and where stay the game's.",
 	OPT_SKIN_STATUSBAR_TICKS = "Faint segment marks on the bars",
+	OPT_SKIN_STATUSBAR_QUESTXP = "Quest XP on the experience bar",
+	OPT_SKIN_STATUSBAR_QUESTXP_TIP = "Past the fill, a gold band with the XP of the quests ready to hand in, and a fainter one with the XP of the other quests in your log.",
 }, {
 	OPT_SKIN_STATUSBARS = "Barras de experiência e reputação no visual do ForeverUI",
 	OPT_SKIN_STATUSBARS_TIP = "Trilho escuro arredondado com filete fino, preenchimento arredondado com degradê suave (experiência em roxo, azul quando descansado, reputação na cor do nível) e a fonte do tema. Quais barras aparecem e onde continuam como no jogo.",
 	OPT_SKIN_STATUSBAR_TICKS = "Marcas suaves de segmento nas barras",
+	OPT_SKIN_STATUSBAR_QUESTXP = "XP das missões na barra de experiência",
+	OPT_SKIN_STATUSBAR_QUESTXP_TIP = "Depois do preenchimento, uma faixa dourada com a XP das missões prontas para entregar e outra mais fraca com a XP das outras missões do registro.",
 })
 
-local WHITE = "Interface\\Buttons\\WHITE8x8"
 local INSET = 2 -- the fill, the band and the marks inside the track (clear of its rim)
 local TOP_LIFT, BOTTOM_DIM = 0.12, 0.3 -- the fill's gradient: toward white at the top, darker at the bottom
 local MUTE = 0.78 -- the fill's colours toned down (quiet under the action bars)
 local GLOSS_ALPHA = 0.1 -- the highlight line along the fill's top
 local TICK_ALPHA = 0.10 -- the segment marks (white hairlines) when shown
 local RESTED_ALPHA = 0.3 -- the rested band past the fill
+-- the quest XP bands: ready to hand in (over the log's band where both are: about 0.6 there), the
+-- rest of the log
+local READY_ALPHA, LOG_ALPHA = 0.5, 0.22
 local CHECK_EVERY = 3 -- seconds: the safety net's check (everything is followed by hooks and events)
 local SEGMENTS = 20 -- when the game's count cannot be read (Camelot: STATUS_BAR_NUM_SEGMENTS)
 local TEXT_SIZE = 11
@@ -99,6 +113,7 @@ local StatusBars = {}
 local covers = setmetatable({}, {__mode = "k"}) -- container -> our cover
 local hooked = setmetatable({}, {__mode = "k"}) -- a game's StatusBar / text -> true
 local tickAlpha = TICK_ALPHA
+local questXP = true -- the quest XP bands (statusbarQuestXP)
 
 
 --[[ Pieces ]]--
@@ -185,6 +200,44 @@ local function LayoutTicks(cover)
 	for i = used + 1, #cover.ticks do cover.ticks[i]:Hide() end
 end
 
+-- The quest XP bands of the experience bar: past the fill's end, the ready quests' XP and then
+-- the rest of the log's, as shares of the level, cut at its end. Each band runs from the bar's
+-- left to its own end, rounded like the fill and under it (the ready one over the log's).
+local function IsExperience(bar)
+	local kinds = _G.StatusTrackingBarInfo and _G.StatusTrackingBarInfo.BarsEnum
+	return bar ~= nil and type(kinds) == "table" and bar.barIndex ~= nil and bar.barIndex == kinds.Experience
+end
+
+-- a band from the clip's left to x, shown when it reaches at least a pixel past from (the fill's end)
+local function PlaceBand(texture, from, x)
+	if x - from < 1 then
+		texture:Hide()
+		return
+	end
+	texture:SetWidth(x)
+	texture:Show()
+end
+
+local function SizeQuests(cover)
+	local quests = F.Hub and F.Hub.Quests
+	local width = cover.clip:GetWidth()
+	local current, max = Number(UnitXP("player")), Number(UnitXPMax("player"))
+	if not (questXP and quests and IsExperience(cover.bar) and current and max and max > 0
+		and type(width) == "number" and width > 0) then
+		cover.questReady:Hide()
+		cover.questLog:Hide()
+		return
+	end
+	local readyXP, _, logXP = quests:ReadyXP()
+	local left = math.max(max - current, 0)
+	local ready = math.min(readyXP or 0, left)
+	local log = math.min(logXP or 0, left - ready)
+	local fillEnd = width * math.min(current / max, 1)
+	local readyEnd = fillEnd + width * ready / max
+	PlaceBand(cover.questReady, fillEnd, readyEnd)
+	PlaceBand(cover.questLog, readyEnd, readyEnd + width * log / max)
+end
+
 -- The fill: the shown bar's value as a share of the clip.
 local function SizeFill(cover)
 	local bar = cover.bar
@@ -196,6 +249,7 @@ local function SizeFill(cover)
 		if low and high and value and high > low then share = math.min(math.max((value - low) / (high - low), 0), 1) end
 	end
 	local width = cover.clip:GetWidth()
+	F.Call(SizeQuests, cover)
 	if share <= 0 or type(width) ~= "number" or width <= 0 then
 		cover.fill:Hide()
 		cover.gloss:Hide()
@@ -333,11 +387,22 @@ local function Cover(container)
 	clip:SetPoint("BOTTOMRIGHT", cover, "BOTTOMRIGHT", -INSET, INSET)
 	clip:SetClipsChildren(true)
 	cover.clip = clip
-	local band = clip:CreateTexture(nil, "ARTWORK", nil, 1)
-	band:SetTexture(WHITE)
+	-- the bands under the fill, each from the clip's left and rounded like it (its round end then
+	-- lies on them, and theirs shows past it): the rested band, the log's quest XP over it, the
+	-- ready quests' XP over that
+	local band = Sliced(clip, "fill", "ARTWORK", -1)
 	band:SetVertexColor(COLOURS.rested[1], COLOURS.rested[2], COLOURS.rested[3], RESTED_ALPHA)
 	band:Hide()
 	cover.band = band
+	local gold = T.color.gold
+	for key, spec in pairs({questLog = {LOG_ALPHA, 0}, questReady = {READY_ALPHA, 1}}) do
+		local quest = Sliced(clip, "fill", "ARTWORK", spec[2])
+		quest:SetPoint("TOPLEFT", clip, "TOPLEFT")
+		quest:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
+		quest:SetVertexColor(gold[1], gold[2], gold[3], spec[1])
+		quest:Hide()
+		cover[key] = quest
+	end
 	local fill = Sliced(clip, "fill", "ARTWORK", 2)
 	fill:SetPoint("TOPLEFT", clip, "TOPLEFT")
 	fill:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
@@ -401,6 +466,13 @@ local function DressAll()
 	-- the rest state: the experience bar's colour and its rested band
 	F:RegisterEvent("UPDATE_EXHAUSTION", RefreshAll)
 	F:RegisterEvent("PLAYER_UPDATE_RESTING", RefreshAll)
+	-- the quest XP bands: the next frame, once the Hub marked its sum to be read again
+	local function Quests()
+		for _, cover in pairs(covers) do F.Call(SizeQuests, cover) end
+	end
+	local function Later() F:NextFrame("statusbars-quests", Quests) end
+	F:RegisterEvent("QUEST_LOG_UPDATE", Later)
+	F:RegisterEvent("PLAYER_XP_UPDATE", Later)
 end
 
 
@@ -579,6 +651,7 @@ F:RegisterEvent("UPDATE_FACTION", NoteStart)
 
 function StatusBars.Apply(_, db)
 	tickAlpha = db.statusbarTicks and TICK_ALPHA or 0
+	questXP = db.statusbarQuestXP and true or false
 	if InCombatLockdown() then
 		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", DressAll) -- (a reload in combat)
 	else
@@ -589,15 +662,23 @@ end
 -- statusbarTicks changed (live): the marks faded or shown now.
 function StatusBars.Refresh(_, db)
 	tickAlpha = db.statusbarTicks and TICK_ALPHA or 0
+	questXP = db.statusbarQuestXP and true or false
 	for _, cover in pairs(covers) do
 		for _, tick in ipairs(cover.ticks) do tick:SetAlpha(tickAlpha) end
+		F.Call(SizeQuests, cover)
 	end
 end
 
 F.Skins:Register("statusbars", StatusBars, {section = "hud",
-	defaults = {statusbarTicks = true}, -- faint segment marks on the bars (live)
+	defaults = {
+		statusbarTicks = true, -- faint segment marks on the bars (live)
+		statusbarQuestXP = true, -- the quest XP bands on the experience bar (live)
+	},
 	options = function(P, row, Skins)
 		P:Check{"statusbarTicks", F.L.OPT_SKIN_STATUSBAR_TICKS, parent = row,
 			disabled = function() return not Skins.applied.statusbars end, -- (live once dressed)
+			apply = function() Skins:Refresh("statusbars") end}
+		P:Check{"statusbarQuestXP", F.L.OPT_SKIN_STATUSBAR_QUESTXP, tip = F.L.OPT_SKIN_STATUSBAR_QUESTXP_TIP,
+			parent = row, disabled = function() return not Skins.applied.statusbars end,
 			apply = function() Skins:Refresh("statusbars") end}
 	end})

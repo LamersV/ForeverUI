@@ -50,7 +50,13 @@
 	/* ---- barras de XP e reputação (Blizzard/StatusBars.lua): trilho opaco, filete rimSoft (o de toda barra), recorte 2 px ---- */
 	.sb { position: absolute; height: 14px; background: var(--track); border: 1.5px solid var(--rimSoft); border-radius: 6px; }
 	.sb .clip { position: absolute; inset: 2px; overflow: hidden; border-radius: 4px; }
-	.sb .band { position: absolute; left: 0; top: 0; bottom: 0; width: var(--r); background: rgba(69, 148, 255, .3); }
+	.sb .band { position: absolute; left: 0; top: 0; bottom: 0; width: var(--r); border-radius: 4px; background: rgba(69, 148, 255, .3); }
+	/* XP das missões (statusbarQuestXP): cada faixa vai da esquerda até o fim dela, arredondada como o
+	   preenchimento e por baixo dele (a ponta redonda do preenchimento fica sobre o dourado): as prontas
+	   (dourado a 50%, sobre a outra) até o fim delas, o resto do registro (22%) até o fim dele */
+	.sb .qready, .sb .qlog { position: absolute; top: 0; bottom: 0; left: 0; width: var(--w); border-radius: 4px; }
+	.sb .qready { background: rgba(255, 209, 97, .5); }
+	.sb .qlog { background: rgba(255, 209, 97, .22); }
 	.sb .fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 4px; background: linear-gradient(var(--top), var(--bot)); }
 	.sb .fill::after { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 1px; background: rgba(255, 255, 255, .1); }
 	.sb .ticks { position: absolute; inset: 0; background: linear-gradient(to right, rgba(255, 255, 255, .1) 1px, transparent 1px) calc(100% / 20) 0 / calc(100% / 20) 100% repeat-x; }
@@ -155,7 +161,7 @@
 			</div>
 			<!-- reputação (container secundário) e XP (principal) -->
 			<div class="sb rep" style="left:20px;top:117px;width:562px"><div class="clip"><span class="fill" style="--v:36%"></span><span class="ticks"></span></div><span class="txt">Ventobravo 2.150 / 6.000</span></div>
-			<div class="sb xp rested" style="left:20px;top:134px;width:562px"><div class="clip"><span class="band" style="--r:62%"></span><span class="fill" style="--v:27%"></span><span class="ticks"></span></div><span class="txt">XP: 12.340 / 45.600 (27%)</span></div>
+			<div class="sb xp rested" style="left:20px;top:134px;width:562px"><div class="clip"><span class="band" style="--r:62%"></span><span class="qlog" style="--w:63%"></span><span class="qready" style="--w:41%"></span><span class="fill" style="--v:27%"></span><span class="ticks"></span></div><span class="txt">XP: 12.340 / 45.600 (27%)</span></div>
 
 			<!-- bolsa compacta + chaveiro -->
 			<div class="key abs" style="left:1089px;top:109px"><img src="img/Media/Bags/bag_keyring.png" alt=""></div>
@@ -182,6 +188,7 @@
 			<span class="mk" style="left:612px;top:66px">6</span>
 			<span class="mk" style="left:8px;top:122px">7</span>
 			<span class="mk" style="left:596px;top:142px">8</span>
+			<span class="mk" style="left:200px;top:142px">26</span>
 			<span class="mk" style="left:880px;top:148px">9</span>
 			<span class="mk" style="left:1160px;top:98px">10</span>
 			<span class="mk" style="left:1084px;top:104px">11</span>
@@ -196,6 +203,7 @@
 		<li><span class="n">6</span><div><b>Página da barra</b> — setas em caixinhas com chevron e o número na fonte de números; a moldura, as pontas e os divisores da barra principal somem.<span class="src">DressMainBar · ActionBars.lua:420</span></div></li>
 		<li><span class="n">7</span><div><b>Barra de reputação</b> — trilho escuro opaco, filete neutro, preenchimento arredondado na cor do nível (verde: amistoso) com degradê e um brilho fino no topo; marcas de segmento a 10%.<span class="src">Blizzard/StatusBars.lua:307 (Cover)</span></div></li>
 		<li><span class="n">8</span><div><b>Barra de XP</b> — roxa, azul enquanto descansado; a faixa de descanso é um vidro azul a 30% além do preenchimento. O texto fica sempre visível (o do jogo, ou “valor / necessário”).<span class="src">COLOURS · StatusBars.lua:82 · SyncText :237</span></div></li>
+		<li><span class="n">26</span><div><b>XP das missões</b> — depois do preenchimento, uma faixa dourada com a XP das missões prontas para entregar e outra mais fraca (22%) com a das outras missões do registro; as duas param no fim do nível. Arredondadas como o preenchimento e por baixo dele: a ponta do preenchimento fica sobre o dourado (sem degrau) e a ponta de cada faixa é redonda, também no fim da barra. A faixa de descanso (azul) segue o mesmo formato. Liga e desliga em Opções &gt; Visual do jogo, abaixo da barra (“XP das missões na barra de experiência”).<span class="src">SizeQuests · StatusBars.lua · Quests:ReadyXP · Hub/Quests.lua</span></div></li>
 		<li><span class="n">9</span><div><b>Micromenu</b> — a caixa do tema no lugar do quadro do jogo (22 × 32 dentro de cada botão de 32 × 40) e os nossos ícones pintados; o retrato do personagem continua do jogo. Filete ciano no botão com o painel aberto (aqui: missões).<span class="src">Blizzard/HudBars.lua:83-105 · PaintMicroRim :225</span></div></li>
 		<li><span class="n">10</span><div><b>Mochila compacta</b> — só a mochila fica ao lado do menu, no nosso ícone, com um medidor fino de quão cheias estão as bolsas (ciano; dourado acima de 80%; vermelho cheio) e os espaços livres numa etiqueta escura.<span class="src">Blizzard/BagBar.lua:94-107 · PaintGauge :322</span></div></li>
 		<li><span class="n">11</span><div><b>Chaveiro</b> — o nosso botão (55% da altura da mochila, 3 px ao lado, do lado para onde as bolsas abrem); clique abre a janela de bolsas com o chaveiro em foco.<span class="src">PlaceKeyring · BagBar.lua:345 · OpenKeyring :498</span></div></li>

@@ -118,32 +118,38 @@ local function HookTracker()
 end
 
 
---[[ XP of the quests ready to hand in ]]--
+--[[ XP of the quests ready to hand in (and of the others in the log) ]]--
 
-local readyXP, readyCount, readyDirty = 0, 0, true
+local readyXP, readyCount, logXP, readyDirty = 0, 0, 0, true
 
 local function IsReady(questID)
 	if C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(questID) then return true end
 	return C_QuestLog.IsComplete and C_QuestLog.IsComplete(questID) or false
 end
 
+-- The XP of the quests ready to hand in, how many they are, and the XP of the other quests of
+-- the log (the experience bar shows both: Blizzard/StatusBars.lua). Read again after each change
+-- of the log.
 function Quests:ReadyXP()
 	if readyDirty then
 		readyDirty = false
-		readyXP, readyCount = 0, 0
+		readyXP, readyCount, logXP = 0, 0, 0
 		for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 			local info = C_QuestLog.GetInfo(index)
 			local questID = info and not info.isHeader and info.questID
-			if questID and questID > 0 and IsReady(questID) then
+			if questID and questID > 0 then
 				local ok, xp = pcall(GetQuestLogRewardXP, questID)
-				readyCount = readyCount + 1
-				if ok and type(xp) == "number" then
+				xp = ok and F.ReadableNumber(xp) or 0
+				if IsReady(questID) then
+					readyCount = readyCount + 1
 					readyXP = readyXP + xp
+				else
+					logXP = logXP + xp
 				end
 			end
 		end
 	end
-	return readyXP, readyCount
+	return readyXP, readyCount, logXP
 end
 
 
