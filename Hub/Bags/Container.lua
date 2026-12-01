@@ -336,10 +336,10 @@ function Container:UpdateSlot(bag, slot)
 	local button = self.byBag[bag] and self.byBag[bag][slot]
 	if not button then return end
 
-	local link, quality, locked
+	local link, quality, locked, info
 	if self.layoutLive then
 		local live = Data.live[bag]
-		local info = live and live[slot]
+		info = live and live[slot]
 		Item:UpdateLive(button, bag, slot, info, settings)
 		link, quality, locked = info and info.hyperlink, info and info.quality, info and info.isLocked
 	else
@@ -352,7 +352,7 @@ function Container:UpdateSlot(bag, slot)
 		Item:UpdateCached(button, quality, count, link, settings)
 	end
 
-	local matches = (not self.focusBag or self.focusBag == bag) and Search:Matches(Bags.searchText, link, quality)
+	local matches = (not self.focusBag or self.focusBag == bag) and Search:Matches(Bags.searchText, link, quality, info)
 	Item:SetMatch(button, matches, locked)
 end
 
@@ -454,15 +454,15 @@ function Container:UpdateMatches()
 		local live = self.layoutLive and Data.live[bag]
 		local data = not self.layoutLive and self:GetCharacter().bags[bag]
 		for slot, button in pairs(slots) do
-			local link, quality, locked
+			local link, quality, locked, info
 			if live then
-				local info = live[slot]
+				info = live[slot]
 				link, quality, locked = info and info.hyperlink, info and info.quality, info and info.isLocked
 			elseif data and data[slot] then
 				local _
 				quality, _, link = Data:DecodeSlot(data[slot])
 			end
-			local matches = (not self.focusBag or self.focusBag == bag) and Search:Matches(Bags.searchText, link, quality)
+			local matches = (not self.focusBag or self.focusBag == bag) and Search:Matches(Bags.searchText, link, quality, info)
 			Item:SetMatch(button, matches, locked)
 		end
 	end

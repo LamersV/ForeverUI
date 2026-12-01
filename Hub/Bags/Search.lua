@@ -2,10 +2,14 @@
 	Bags - search
 	Queries are compiled once per text change; item data is normalised once per link.
 
-	Syntax: words match name, type or subtype. Prefixes:
+	Syntax: words match name, type, subtype or equip slot ("feet", "finger"; the game's own
+	slot names, so "pés", "dedo" in Portuguese). Prefixes:
 	  q:epic  q:>=3   quality (name or number)
 	  t:armor         type, subtype or equip slot
 	  lvl:>50         item level
+	State words (also as is:word): bound, unusable, locked (and their Portuguese: vinculado,
+	inutilizável, travado). Each one matches the items in that state, or a name with the word.
+	"bound" needs the slot's live data: an offline view does not know it.
 	A leading ! negates a term. All terms must match.
 --]]
 
@@ -100,9 +104,37 @@ local function Compare(value, op, target)
 	return value == target
 end
 
--- Returns a predicate taking (data, quality) for one term.
+--[[ State words ]]--
+
+-- word (normalised) -> the state it asks for. The state is read from the slot (state(link,
+-- info)), never cached here: binding, usability and the lock change while the window is open.
+local STATES = {
+	bound = function(_, info) return info ~= nil and info.isBound == true end,
+	unusable = function(link) return ns.Item:IsUnusable(link) end,
+	locked = function(link) return ns.ItemLock ~= nil and ns.ItemLock:IsLocked(link) end,
+}
+local STATE_WORDS = {
+	bound = "bound", soulbound = "bound", vinculado = "bound", vinculada = "bound", vinculados = "bound",
+	unusable = "unusable", inutilizavel = "unusable", inutilizaveis = "unusable",
+	locked = "locked", travado = "locked", travada = "locked", travados = "locked",
+}
+
+local function TextMatch(data, term)
+	return data and (find(data.name, term, 1, true) or find(data.type, term, 1, true)
+		or find(data.subType, term, 1, true) or find(data.equip, term, 1, true)) and true
+end
+
+-- Returns a predicate taking (data, quality, link, info) for one term.
 local function CompileTerm(term)
 	local prefix, rest = term:match("^(%a+):(.*)$")
+
+	local state = STATE_WORDS[prefix == "is" and rest or term]
+	if state then
+		local test = STATES[state]
+		return function(data, _, link, info)
+			return (link and test(link, info)) or (prefix ~= "is" and TextMatch(data, term)) or false
+		end
+	end
 
 	if prefix == "q" then
 		local op, value = rest:match("^([<>=]*)(.+)$")
@@ -124,7 +156,7 @@ local function CompileTerm(term)
 	end
 
 	return function(data)
-		return data and (find(data.name, term, 1, true) or find(data.type, term, 1, true) or find(data.subType, term, 1, true)) and true
+		return TextMatch(data, term)
 	end
 end
 
@@ -152,8 +184,9 @@ local function Compile(text)
 	return compiled
 end
 
--- True when an item matches the query (or the query is empty).
-function Search:Matches(text, link, quality)
+-- True when an item matches the query (or the query is empty). info: the slot's live data
+-- (C_Container.GetContainerItemInfo), nil in an offline view.
+function Search:Matches(text, link, quality, info)
 	local query = Compile(text or "")
 	if not query then return true end
 	if not link then return false end
@@ -161,7 +194,7 @@ function Search:Matches(text, link, quality)
 	local data = GetData(link)
 	for i = 1, #query do
 		local term = query[i]
-		local result = term[1](data, quality or (data and data.quality)) and true or false
+		local result = term[1](data, quality or (data and data.quality), link, info) and true or false
 		if result == term[2] then
 			return false
 		end

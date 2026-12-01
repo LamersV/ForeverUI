@@ -63,6 +63,7 @@ S:AddPage(Page("bags", L.PAGE_BAGS, "INV_Misc_Bag_08", 10), function(P)
 		P:Check{"bags." .. entry[1], entry[2], half = true, parent = module, apply = BagsApply}
 	end
 	P:Note(L.JUNK_HINT)
+	P:Note(L.LOCK_HINT)
 
 	P:Section(L.SEC_COMPARE)
 	local upgrade = P:Check{"bags.upgrade", L.OPT_UPGRADE, tip = L.OPT_UPGRADE_DESC, parent = module, apply = ApplyUpgrade}
@@ -97,6 +98,7 @@ S:AddPage(Page("merchant", L.PAGE_MERCHANT, "INV_Misc_Coin_01", 20), function(P)
 	P:Check{"merchant.autoSell", L.OPT_AUTO_SELL}
 	local repair = P:Check{"merchant.autoRepair", L.OPT_AUTO_REPAIR}
 	P:Check{"merchant.guildRepair", L.OPT_GUILD_REPAIR, parent = repair}
+	P:Check{"merchant.knownGray", L.OPT_KNOWN_GRAY, tip = L.OPT_KNOWN_GRAY_TIP}
 	local restock = P:Check{"merchant.restockEnabled", L.OPT_RESTOCK}
 	-- (the window also with the automatic restock off: its "Buy now" button still works)
 	P:Button{L.RESTOCK_OPEN, onClick = function() ns.Restock:Open() end}
@@ -159,6 +161,11 @@ S:AddPage(Page("character", L.PAGE_CHARACTER, "INV_Chest_Plate01", 30), function
 	P:Section(L.SEC_QUESTS)
 	P:Check{"qol.questLevels", L.OPT_QUEST_LEVELS, apply = function() ns.Quests:Refresh() end}
 	P:Check{"qol.bestReward", L.OPT_BEST_REWARD, tip = L.OPT_BEST_REWARD_TIP}
+
+	P:Section(F.L.SEC_CHARS)
+	P:Button{F.L.CHARS_OPEN, onClick = function() ns.Characters:Open() end}
+	P:Check{"qol.cooldownAlerts", F.L.OPT_CD_ALERTS, tip = F.L.OPT_CD_ALERTS_TIP,
+		apply = function() ns.Characters:CheckReady() end}
 
 	P:Section(L.SEC_REMINDERS, {note = L.REMINDERS_HINT})
 	local function Reminders() ns.Reminders:Refresh() end

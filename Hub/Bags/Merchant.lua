@@ -5,6 +5,11 @@
 	items the player chose to keep. Sold from the "sell junk" button, or on its own
 	when a merchant opens (option), in small batches so the server accepts every sale.
 
+	Lock (ns.ItemLock): an item locked with Alt+right-click in the bags (by item ID, for the
+	whole account) is never junk, never sold by the addon and never marked as worth
+	disenchanting; a padlock shows on it and a line in its tooltip. The game's own actions (a
+	right-click at a merchant, Disenchant) are not blocked: they are the player's clicks.
+
 	Repair: when a merchant that repairs opens, guild funds first (if allowed and
 	enough), then the player's money.
 
@@ -13,11 +18,19 @@
 
 	Restock: per character list of item -> amount to keep in the bags. When a
 	merchant that sells one of them opens, the missing amount is bought.
+
+	Known: a recipe, book or anything else the vendor sells that this character already knows
+	(its tooltip says "Already known", ITEM_SPELL_KNOWN) shows greyed out in the vendor window:
+	icon desaturated, name grey. After each of the game's page updates
+	(MerchantFrame_UpdateMerchantInfo, followed: it runs inside MerchantFrame_Update, so the
+	vendor skin, which follows the latter, already sees our grey and no red wash), only through
+	the widgets' own methods; the game sets them all again on the next update.
 --]]
 
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
 
 local Merchant = ns:NewModule("Merchant")
 Merchant.atMerchant = false
@@ -32,11 +45,41 @@ local SELL_BATCH, SELL_DELAY = 8, 0.25
 local settings, restock -- ns.db.bags, this character's restock list
 
 
+--[[ Lock ]]--
+
+local ItemLock = {}
+ns.ItemLock = ItemLock
+
+local function ItemIDOf(item)
+	if type(item) == "number" then return item end
+	if type(item) == "string" and not F.IsSecret(item) then return tonumber(item:match("item:(%d+)")) end
+end
+
+-- item: an item ID or a link.
+function ItemLock:IsLocked(item)
+	local id = settings and ItemIDOf(item)
+	return id ~= nil and settings.locked[id] == true
+end
+
+function ItemLock:Toggle(bag, slot)
+	local info = GetContainerItemInfo(bag, slot)
+	if not info or not info.itemID then return end
+	local id = info.itemID
+	settings.locked[id] = not settings.locked[id] or nil
+	ns:Print((settings.locked[id] and L.ITEM_LOCKED or L.ITEM_UNLOCKED):format(info.hyperlink or ""))
+	T.Play(settings.locked[id] and "checkOn" or "checkOff")
+	if ns.Bags and ns.Bags.active then
+		ns.Bags:UpdateItems()
+	end
+end
+
+
 --[[ Junk ]]--
 
 function Merchant:IsJunk(info)
 	if not info or not info.itemID or info.hasNoValue then return false end
 	local id = info.itemID
+	if settings.locked[id] then return false end
 	if settings.junkMarked[id] then return true end
 	return info.quality == 0 and not settings.junkKeep[id]
 end
@@ -117,6 +160,10 @@ function Merchant:ToggleJunk(bag, slot)
 	local info = GetContainerItemInfo(bag, slot)
 	if not info or not info.itemID then return end
 	local id, link = info.itemID, info.hyperlink or ""
+	if settings.locked[id] then
+		ns:Print(L.ITEM_LOCKED_JUNK:format(link))
+		return
+	end
 	if info.quality == 0 then
 		settings.junkKeep[id] = not settings.junkKeep[id] or nil
 		ns:Print((settings.junkKeep[id] and L.JUNK_KEEP or L.JUNK_UNKEEP):format(link))
@@ -312,6 +359,49 @@ local function Repair()
 end
 
 
+--[[ Known items at the vendor ]]--
+
+local knownCache = {} -- link -> true / false (reset when the character learns something)
+
+local function IsKnown(index, link)
+	local known = knownCache[link]
+	if known ~= nil then return known end
+	local data = C_TooltipInfo and C_TooltipInfo.GetMerchantItem and C_TooltipInfo.GetMerchantItem(index)
+	if not (data and data.lines) then return false end
+	known = false
+	for _, line in ipairs(data.lines) do
+		local text = F.ReadableText(line.leftText)
+		if text and text == ITEM_SPELL_KNOWN then
+			known = true
+			break
+		end
+	end
+	knownCache[link] = known
+	return known
+end
+
+local function GreyKnown()
+	local frame = _G.MerchantFrame
+	if not (ns.db.merchant.knownGray and F.IsFrame(frame) and frame:IsShown()) then return end
+	if frame.selectedTab ~= 1 or not GetMerchantItemLink then return end
+	local perPage = MERCHANT_ITEMS_PER_PAGE or 10
+	local first = ((tonumber(frame.page) or 1) - 1) * perPage
+	for i = 1, perPage do
+		local row = _G["MerchantItem" .. i]
+		local button = F.IsFrame(row) and row.ItemButton
+		local link = F.IsFrame(button) and button:IsShown() and F.ReadableText(GetMerchantItemLink(first + i))
+		if link and IsKnown(first + i, link) then
+			local icon = button.icon or button.Icon
+			if F.IsFrame(icon) then
+				icon:SetDesaturated(true)
+				icon:SetVertexColor(0.6, 0.6, 0.6)
+			end
+			if F.IsFrame(row.Name) then row.Name:SetTextColor(T.RGBA("textDisabled")) end
+		end
+	end
+end
+
+
 --[[ Module ]]--
 
 -- Sell, then repair, then restock.
@@ -349,6 +439,14 @@ function Merchant:OnLogin()
 		OnMerchantShow()
 	end)
 	ns:RegisterEvent("MERCHANT_CLOSED", function() SetAtMerchant(false) end)
+
+	if type(_G.MerchantFrame_UpdateMerchantInfo) == "function" then
+		hooksecurefunc("MerchantFrame_UpdateMerchantInfo", function() F.Call(GreyKnown) end)
+	end
+	local function Forget() wipe(knownCache) end
+	ns:RegisterEvent("LEARNED_SPELL_IN_TAB", Forget)
+	ns:RegisterEvent("NEW_RECIPE_LEARNED", Forget)
+	ns:RegisterEvent("SKILL_LINES_CHANGED", Forget)
 
 	ns:RegisterCommand("junk", function() Merchant:SellJunk() end, L.CMD_JUNK)
 	ns:RegisterCommand("restock", RestockCommand, L.CMD_RESTOCK)

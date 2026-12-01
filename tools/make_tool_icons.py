@@ -1,9 +1,12 @@
 """Draws the icons the painted sheets do not have, in their style: flat colours, a soft
 highlight and a thick dark outline, 64x64 TGA. Plain Python, no Pillow needed.
 
-    python -I tools/make_tool_icons.py
+    python -I tools/make_tool_icons.py [name ...]
 
-writes Hub/Media/sort.tga (a broom: the bag window's "sort" button).
+writes Hub/Media/<name>.tga for the names given; with none, only the icons not there yet (a
+painted icon imported over a drawn one is never replaced by accident). The icons:
+  sort  a broom: the bag window's "sort" button (now replaced by the painted one)
+  lock  a padlock: a locked item in the bags (now replaced by the painted one, temp/prompts/icons/71-lock.md)
 
 Each shape is drawn in order, its outline first, then its fill, so a later shape's outline
 crosses the earlier ones like the painted icons do. Coordinates are in final pixels.
@@ -136,11 +139,55 @@ def broom():
     ]
 
 
+def rounded_rect(cx, cy, hx, hy, r):
+    def sd(x, y):
+        qx, qy = abs(x - cx) - hx + r, abs(y - cy) - hy + r
+        return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
+    return sd
+
+
+def padlock():
+    # the shackle: an arch over the body, its two legs going into it
+    cx, cy, radius, half = 32.0, 27.0, 12.0, 3.4
+
+    def shackle(x, y):
+        if y <= cy:
+            return abs(math.hypot(x - cx, y - cy) - radius) - half
+        if y <= cy + 8.0:
+            return min(abs(x - (cx - radius)), abs(x - (cx + radius))) - half
+        return 99.0
+
+    STEEL, STEEL_LIGHT = (0x8C, 0x93, 0x9E), (0xD5, 0xDA, 0xE2)
+    GOLD, GOLD_LIGHT, GOLD_DARK = (0xD9, 0x9A, 0x2E), (0xF7, 0xD9, 0x7A), (0xA8, 0x6E, 0x1E)
+
+    def steel(x, y):
+        return mix(STEEL, STEEL_LIGHT, max(0.0, min(1.0, (cx - x) / 14.0 + 0.4)))
+
+    def gold(x, y):
+        t = max(0.0, min(1.0, (60.0 - y) / 26.0))
+        base = mix(GOLD_DARK, GOLD, t)
+        return mix(base, GOLD_LIGHT, max(0.0, min(1.0, (28.0 - x) / 14.0)) * 0.6)
+
+    def keyhole(x, y):
+        return min(math.hypot(x - 32.0, y - 41.0) - 3.6, sd_polygon(x, y, [(29.6, 42.0), (34.4, 42.0), (35.4, 51.0), (28.6, 51.0)]))
+
+    return [
+        (shackle, steel, True),
+        (rounded_rect(32.0, 44.0, 19.0, 14.0, 4.5), gold, True),
+        (keyhole, lambda x, y: INK, False),
+    ]
+
+
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-    path = os.path.join(root, "Hub", "Media", "sort.tga")
-    write_tga(path, SIZE, render(broom()))
-    print("wrote", path)
+    icons = {"sort": broom, "lock": padlock}
+    names = sys.argv[1:]
+    for name in names or icons:
+        path = os.path.join(root, "Hub", "Media", name + ".tga")
+        if not names and os.path.exists(path):
+            continue
+        write_tga(path, SIZE, render(icons[name]()))
+        print("wrote", path)
 
 
 if __name__ == "__main__":

@@ -54,6 +54,7 @@ ns.defaults = {
 		disenchantMarkAlways = false, -- ...also on characters without Enchanting
 		junkMarked = {}, -- itemID -> true: sold as junk although not gray
 		junkKeep = {}, -- itemID -> true: gray items never sold
+		locked = {}, -- itemID -> true: locked (Alt+right-click): never junk, sold or marked to disenchant
 		showBagBar = {inventory = false, bank = false},
 		hiddenBags = {},
 		positions = {},
@@ -65,6 +66,7 @@ ns.defaults = {
 		autoSell = true, -- sell junk when a merchant opens
 		autoRepair = true,
 		guildRepair = true, -- use guild funds first when allowed
+		knownGray = true, -- grey out in the vendor window what the character already knows
 	},
 	automation = {
 		fasterLoot = true, -- take everything at once when auto loot is on
@@ -145,7 +147,9 @@ ns.defaults = {
 		slotLevels = true, -- item level on the character and inspect slots
 		avgItemLevel = true, -- average item level under the level line of the same windows
 		buffReminders = true, petReminders = true,
+		cooldownAlerts = true, -- a chat line when a profession cooldown is ready, any character (Characters.lua)
 	},
+	alts = {}, -- character key (F:CharKey) -> what the characters window shows of it (Characters.lua)
 	cvars = {}, -- console variable -> value chosen in the options (only these are managed)
 }
 

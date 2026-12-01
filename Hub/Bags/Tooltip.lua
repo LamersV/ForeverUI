@@ -1,11 +1,13 @@
 --[[
 	Bags - tooltips
-	Item counts across characters, and a taint-safe sell price line.
+	Item counts across characters (bags, bank, equipped, mailbox), the lock of a locked item
+	(Bags/Merchant.lua) and a taint-safe sell price line.
 --]]
 
 local _, F = ...
 local ns = F.Hub
 local L, Data = ns.L, ns.BagData
+local T = F.Theme
 
 local Tooltip = ns:NewModule("BagTooltip")
 
@@ -40,8 +42,10 @@ local function BuildLines(itemID)
 		if entry.bags > 0 then parts[#parts + 1] = L.TOOLTIP_BAGS .. " " .. entry.bags end
 		if entry.bank > 0 then parts[#parts + 1] = L.TOOLTIP_BANK .. " " .. entry.bank end
 		if entry.equip > 0 then parts[#parts + 1] = L.TOOLTIP_EQUIPPED .. " " .. entry.equip end
+		local mail = entry.mail or 0
+		if mail > 0 then parts[#parts + 1] = L.TOOLTIP_MAIL .. " " .. mail end
 
-		local sum = entry.bags + entry.bank + entry.equip
+		local sum = entry.bags + entry.bank + entry.equip + mail
 		cachedTotal = cachedTotal + sum
 		cachedLines[#cachedLines + 1] = ClassColored(entry.name, entry.class)
 		cachedLines[#cachedLines + 1] = ("%d |cffaaaaaa(%s)|r"):format(sum, table.concat(parts, ", "))
@@ -50,13 +54,17 @@ local function BuildLines(itemID)
 end
 
 local function AddCounts(tooltip, data)
-	if not ns.db.bags.tooltipCounts then return end
 	if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
 
 	local itemID = data and data.id
 	if not itemID or issecretvalue(itemID) then return end
 	itemID = tonumber(itemID)
 	if not itemID then return end
+	if ns.ItemLock:IsLocked(itemID) then
+		local r, g, b = T.RGBA("accent")
+		tooltip:AddLine(L.ITEM_LOCKED_TIP, r, g, b)
+	end
+	if not ns.db.bags.tooltipCounts then return end
 
 	if itemID ~= cachedID or Data.countsVersion ~= cachedVersion then
 		BuildLines(itemID)

@@ -214,6 +214,13 @@ local function AddMarkers(button)
 	markers.disenchant:SetTexture("Interface\\Icons\\INV_Enchant_Disenchant")
 	markers.disenchant:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
+	-- locked (Alt+right-click, Bags/Merchant.lua's ns.ItemLock): our padlock in the same corner,
+	-- where junk and the disenchant mark never show for a locked item
+	markers.lock = button:CreateTexture(nil, "OVERLAY", nil, 4)
+	markers.lock:SetSize(16, 16)
+	markers.lock:SetPoint("TOPLEFT", 0, 0)
+	markers.lock:SetTexture(F.media .. "Hub\\Media\\lock")
+
 	for key, region in pairs(markers) do
 		if key ~= "pulse" then
 			region:Hide()
@@ -345,12 +352,13 @@ local function UpdateDetails(button, link, quality, isBound, settings, live)
 	UpdateUpgrade(markers, live and link, unusableItem, settings)
 	-- only the character's own items: offline views may belong to another character
 	local disenchant = live and link and (quality or 0) >= 2 and not markers.coin:IsShown()
-		and not markers.bang:IsShown() and ns.Disenchant and ns.Disenchant:IsWorth(link, unusableItem)
+		and not markers.bang:IsShown() and not markers.lock:IsShown()
+		and ns.Disenchant and ns.Disenchant:IsWorth(link, unusableItem)
 	markers.disenchant:SetShown(disenchant or false)
 end
 
--- quest: nil, "item" (used by a quest) or "start" (starts a quest)
-local function UpdateMarkers(button, junk, quest)
+-- quest: nil, "item" (used by a quest) or "start" (starts a quest); locked: the item's lock
+local function UpdateMarkers(button, junk, quest, locked)
 	local markers = markersOf[button]
 	if not markers then return end
 	markers.glow:SetShown(quest ~= nil)
@@ -358,6 +366,7 @@ local function UpdateMarkers(button, junk, quest)
 	markers.bang:SetShown(quest == "start")
 	markers.shade:SetShown(junk)
 	markers.coin:SetShown(junk and quest == nil)
+	markers.lock:SetShown(locked and quest ~= "start" or false)
 end
 
 
@@ -384,7 +393,9 @@ end
 
 --[[ Live buttons ]]--
 
--- Alt+left-click marks an item as junk (or keeps a gray item); Blizzard does nothing on it.
+-- Alt+left-click marks an item as junk (or keeps a gray item); Alt+right-click locks it
+-- (Bags/Merchant.lua). With Alt held the template takes the click as a modified one
+-- (OnModifiedClick: links, dress up, split), so neither uses, equips nor sells the item.
 -- Once seen, a new item stops glowing.
 local function LiveOnLeave(self)
 	local bag, slot = self:GetParent():GetID(), self:GetID()
@@ -395,8 +406,11 @@ local function LiveOnLeave(self)
 end
 
 local function LiveOnClick(self, mouse)
-	if mouse == "LeftButton" and IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown() then
+	if not IsAltKeyDown() or IsShiftKeyDown() or IsControlKeyDown() then return end
+	if mouse == "LeftButton" then
 		ns.Merchant:ToggleJunk(self:GetParent():GetID(), self:GetID())
+	elseif mouse == "RightButton" then
+		ns.ItemLock:Toggle(self:GetParent():GetID(), self:GetID())
 	end
 end
 
@@ -506,7 +520,8 @@ function Item:UpdateLive(button, bag, slot, info, settings)
 	if quest then
 		SetItemButtonQuality(button, nil) -- the gold quest frame replaces the quality border
 	end
-	UpdateMarkers(button, settings.junkIcon and ns.Merchant:IsJunk(info) or false, quest)
+	UpdateMarkers(button, settings.junkIcon and ns.Merchant:IsJunk(info) or false, quest,
+		info and ns.ItemLock:IsLocked(info.itemID))
 	UpdateDetails(button, info and info.hyperlink, info and info.quality, info and info.isBound or false, settings, true)
 	SetNewGlow(button, settings.newGlow and info and C_NewItems and C_NewItems.IsNewItem(bag, slot) or false)
 
@@ -601,7 +616,7 @@ function Item:UpdateCached(button, quality, count, link, settings)
 
 	local itemID = link and tonumber(link:match("item:(%d+)"))
 	local junk = settings.junkIcon and itemID and ns.Merchant:IsJunk({itemID = itemID, quality = quality}) or false
-	UpdateMarkers(button, junk, nil)
+	UpdateMarkers(button, junk, nil, itemID and ns.ItemLock:IsLocked(itemID))
 	UpdateDetails(button, link, quality, nil, settings) -- binding state is unknown offline: no "BoE"
 	SetNewGlow(button, false)
 end

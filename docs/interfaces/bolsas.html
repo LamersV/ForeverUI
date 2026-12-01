@@ -42,6 +42,7 @@
 	.slot > img.coin, .slot > img.de { position: absolute; left: 1px; top: 1px; width: 14px; height: 14px; border-radius: 0; }
 	.slot > img.de { border-radius: 2px; box-shadow: 0 0 0 1px #000; }
 	.slot > img.bang { position: absolute; left: -3px; top: -3px; width: 18px; height: 18px; border-radius: 0; }
+	.slot > img.lock { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border-radius: 0; }
 	.slot.junk::before, .slot.unusable::before { content: ""; position: absolute; inset: 2px; border-radius: 2px; }
 	.slot.junk::before { background: rgba(0, 0, 0, .5); }
 	.slot.unusable::before { background: rgba(242, 84, 92, .38); }
@@ -128,7 +129,7 @@
 					<span class="slot q2"><img src="img/game/inv_chest_leather_09.png" alt=""><b class="ov lv" style="color:var(--q2)">18</b><b class="ov boe">BoE</b><b class="ov up" style="color:#33FF33">+12%</b></span>
 					<span class="slot q2"><img src="img/game/inv_boots_05.png" alt=""><b class="ov lv" style="color:var(--q2)">16</b><b class="ov up" style="color:#FF594D">-8%</b></span>
 					<span class="slot q2"><img src="img/game/inv_sword_04.png" alt=""><img class="de" src="img/game/inv_enchant_disenchant.png" alt=""><b class="ov lv" style="color:var(--q2)">20</b><b class="ov up" style="color:#FF594D">-15%</b></span>
-					<span class="slot q3"><img src="img/game/inv_shield_06.png" alt=""><b class="ov lv" style="color:var(--q3)">24</b><b class="ov up" style="color:#33FF33">+</b></span>
+					<span class="slot q3"><img src="img/game/inv_shield_06.png" alt=""><img class="lock" src="img/Hub/Media/lock.png" alt=""><b class="ov lv" style="color:var(--q3)">24</b><b class="ov up" style="color:#33FF33">+</b></span>
 					<span class="slot q4 unusable"><img src="img/game/inv_staff_13.png" alt=""><img class="de" src="img/game/inv_enchant_disenchant.png" alt=""><b class="ov lv" style="color:var(--q4)">30</b></span>
 					<span class="slot quest"><img src="img/game/inv_misc_note_01.png" alt=""><img class="bang" src="img/Map/Media/Pins/quest_available.png" alt=""></span>
 					<span class="slot quest"><img src="img/game/inv_misc_bag_11.png" alt=""></span>
@@ -166,6 +167,7 @@
 			<span class="mk" style="left:94px;top:108px">10</span>
 			<span class="mk" style="left:330px;top:108px">11</span>
 			<span class="mk" style="left:60px;top:281px">12</span>
+			<span class="mk" style="left:133px;top:146px">26</span>
 
 			<div class="abs foot-line" style="top:373px"></div>
 			<div class="abs foot">
@@ -181,7 +183,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Retrato e título</b> — o retrato fica num botão que abre o menu de personagens do reino (ver as bolsas de outro, ou apagar os dados dele). Com outro personagem, o título vira “Nome - Inventário” na cor da classe e o retrato vira o ícone da classe.<span class="src">CreateSelector · Container.lua:1066 · OpenCharacterMenu :857</span></div></li>
-		<li><span class="n">2</span><div><b>Busca</b> — filtra as duas janelas ao mesmo tempo; Esc limpa. Nome, tipo ou subtipo; prefixos <code>q:</code> qualidade, <code>t:</code> tipo, <code>lvl:</code> nível, <code>!</code> nega.<span class="src">Container.lua:1128 · Search.lua:156</span></div></li>
+		<li><span class="n">2</span><div><b>Busca</b> — filtra as duas janelas ao mesmo tempo; Esc limpa. Nome, tipo, subtipo ou espaço de equipamento (“pés”, “dedo”); prefixos <code>q:</code> qualidade, <code>t:</code> tipo, <code>lvl:</code> nível, <code>!</code> nega; estados <code>vinculado</code>, <code>inutilizável</code>, <code>travado</code> (também <code>is:vinculado</code>, só pelo estado). “Vinculado” só nas próprias bolsas.<span class="src">Container.lua:1128 · Search.lua STATES · Matches</span></div></li>
 		<li><span class="n">3</span><div><b>Ferramentas</b> (da direita): mostrar/ocultar a barra de bolsas (mochila), organizar (vassoura), opções do ForeverUI (engrenagens). Botões de 24 px com a arte pintada do addon.<span class="src">ToolButton · Container.lua:547, 1109-1125</span></div></li>
 		<li><span class="n">4</span><div><b>Borda de qualidade e nível do item</b> — borda só de incomum para cima; o nível no canto de cima, na cor da qualidade (fonte de números com contorno, 12).<span class="src">Item.lua:196 · UpdateBorder :612</span></div></li>
 		<li><span class="n">5</span><div><b>BoE</b> — vincula ao equipar e ainda não vinculado (canto de baixo à esquerda). Não aparece nas bolsas de outro personagem.<span class="src">Item.lua:199, 341</span></div></li>
@@ -195,6 +197,7 @@
 		<li><span class="n">13</span><div><b>Espaços livres</b> — livres/total das bolsas normais e, em verde, os livres das especiais. Vermelho a partir do alerta das opções; “Bolsas cheias!” quando acaba.<span class="src">UpdateFooter · Container.lua:445</span></div></li>
 		<li><span class="n">14</span><div><b>Munição e “Abrir”</b> — a munição equipada (e fragmentos de alma do bruxo); o botão abre a próxima caixa/marisco/saco, um por clique, com quantos faltam. Some no mercador, banco, correio e troca.<span class="src">BagExtras.lua:115, 147-173</span></div></li>
 		<li><span class="n">15</span><div><b>Dinheiro</b> — dica com o dinheiro de cada personagem e o total; clique direito escolhe as moedas mostradas à esquerda dele (não há nenhuma marcada aqui).<span class="src">MoneyOnEnter · Container.lua:903 · OpenCurrencyMenu :612</span></div></li>
+		<li><span class="n">26</span><div><b>Item travado</b> — Alt+clique direito trava (e destrava) o item para a conta toda: o nosso cadeado de 16 px no canto, nunca vendido como lixo nem marcado para desencantar; a dica do item diz “Travado (Alt+clique direito destrava)”. Ícone pintado (prompt <code>temp/prompts/icons/71-lock.md</code>).<span class="src">Merchant.lua ItemLock · Item.lua markers.lock · LiveOnClick</span></div></li>
 	</ol>
 </section>
 
@@ -276,7 +279,7 @@
 		</div>
 		<div class="ftip has-mk" style="max-width:290px">
 			<div class="tt">Buscar</div>
-			<div>Busque por nome, tipo ou espaço.<br>Prefixos: <span style="color:#FFD200">q:</span> qualidade (q:épico), <span style="color:#FFD200">t:</span> tipo (t:armadura), <span style="color:#FFD200">lvl:</span> nível do item (lvl:&gt;50).<br>Combine com espaços; <span style="color:#FFD200">!</span> nega.</div>
+			<div>Busque por nome, tipo ou espaço (pés, dedo...).<br>Prefixos: <span style="color:#FFD200">q:</span> qualidade (q:épico), <span style="color:#FFD200">t:</span> tipo (t:armadura), <span style="color:#FFD200">lvl:</span> nível do item (lvl:&gt;50).<br>Estados: <span style="color:#FFD200">vinculado</span>, <span style="color:#FFD200">inutilizável</span>, <span style="color:#FFD200">travado</span>.<br>Combine com espaços; <span style="color:#FFD200">!</span> nega.</div>
 			<span class="mk" style="left:0;top:0">18</span>
 		</div>
 	</div>

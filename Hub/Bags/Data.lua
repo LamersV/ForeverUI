@@ -5,9 +5,14 @@
 	used for offline viewing and tooltip counts.
 
 	Snapshots: db.realms[realm][key] = {name, realm, class, level, faction, money, bags, equip,
-	currencies}. key is the character's GUID (F:CharKey); snapshots written before are under
-	the first name and are moved to the GUID at that character's next login. Until then both
-	kinds are listed side by side (Data:GetCharacterName gives the name to show).
+	currencies, mail, mailAt}. key is the character's GUID (F:CharKey); snapshots written before
+	are under the first name and are moved to the GUID at that character's next login. Until then
+	both kinds are listed side by side (Data:GetCharacterName gives the name to show).
+
+	Mail: mail = {[itemID] = count} of the letters in the character's mailbox, read each time it
+	opens (only the letters the game lists: up to 50) and kept until the next visit; mailAt = when.
+	A letter one of our characters sends to another (matched by the first name) adds its items to
+	the other's mail at once, until that one opens its own mailbox.
 --]]
 
 local _, F = ...
@@ -379,7 +384,7 @@ local function BuildCounts(char)
 	local function Add(id, kind, amount)
 		local entry = counts[id]
 		if not entry then
-			entry = {0, 0, 0}
+			entry = {0, 0, 0, 0}
 			counts[id] = entry
 		end
 		entry[kind] = entry[kind] + amount
@@ -404,10 +409,15 @@ local function BuildCounts(char)
 			Add(id, 3, 1)
 		end
 	end
+	if type(char.mail) == "table" then
+		for id, count in pairs(char.mail) do
+			if type(id) == "number" and type(count) == "number" then Add(id, 4, count) end
+		end
+	end
 	return counts
 end
 
--- Returns an iterator-friendly list of {key, name, class, bags, bank, equip} for an item
+-- Returns an iterator-friendly list of {key, name, class, bags, bank, equip, mail} for an item
 -- (every snapshot of the realm: GUID keys and the old first-name keys alike).
 function Data:GetItemCounts(itemID)
 	local result
@@ -422,11 +432,85 @@ function Data:GetItemCounts(itemID)
 			if entry then
 				local name, class = self:GetCharacterName(key)
 				result = result or {}
-				result[#result + 1] = {key = key, name = name, class = class, bags = entry[1], bank = entry[2], equip = entry[3]}
+				result[#result + 1] = {key = key, name = name, class = class, bags = entry[1], bank = entry[2], equip = entry[3],
+					mail = entry[4]}
 			end
 		end
 	end
 	return result
+end
+
+
+--[[ Mail ]]--
+
+local atMailbox = false
+local MAX_ATTACH = ATTACHMENTS_MAX_RECEIVE or 16
+
+-- The letters the game lists now: their items, by item ID.
+local function ScanMail()
+	if not (atMailbox and player and GetInboxNumItems and GetInboxItem) then return end
+	local mail = {}
+	for index = 1, GetInboxNumItems() or 0 do
+		for attach = 1, MAX_ATTACH do
+			local _, itemID, _, count, _, _, isCurrency = GetInboxItem(index, attach)
+			itemID, count = not isCurrency and F.ReadableNumber(itemID) or nil, F.ReadableNumber(count)
+			if not itemID and GetInboxItemLink then
+				local link = F.ReadableText(GetInboxItemLink(index, attach))
+				itemID = link and ItemID(link)
+			end
+			if itemID then
+				mail[itemID] = (mail[itemID] or 0) + (count or 1)
+			end
+		end
+	end
+	player.mail = next(mail) and mail or nil
+	player.mailAt = time()
+	ClearCounts(ns.playerKey)
+end
+
+-- Our character a letter is sent to ("Name Surname" or "Name"), and its key: only when one
+-- character of the realm (besides this one) has that first name.
+local function Recipient(name)
+	name = F.ReadableText(name)
+	local first = name and (name:match("^%s*([^%s%-]+)") or ""):lower()
+	if not first or first == "" then return end
+	local found, foundKey
+	for key, char in pairs(realmChars) do
+		if type(char) == "table" and key ~= ns.playerKey and type(char.name) == "string" and char.name:lower() == first then
+			if found then return end
+			found, foundKey = char, key
+		end
+	end
+	return found, foundKey
+end
+
+local sending -- {recipient = name, items = {[itemID] = count}} between SendMail and its answer
+
+local function OnSendMail(name)
+	sending = nil
+	if not GetSendMailItem then return end
+	local items
+	for attach = 1, ATTACHMENTS_MAX_SEND or 12 do
+		local _, itemID, _, count = GetSendMailItem(attach)
+		itemID = F.ReadableNumber(itemID)
+		if itemID then
+			items = items or {}
+			items[itemID] = (items[itemID] or 0) + (F.ReadableNumber(count) or 1)
+		end
+	end
+	if items then sending = {recipient = name, items = items} end
+end
+
+local function OnMailSent()
+	local sent = sending
+	sending = nil
+	local char, key = Recipient(sent and sent.recipient)
+	if not char then return end
+	char.mail = type(char.mail) == "table" and char.mail or {}
+	for itemID, count in pairs(sent.items) do
+		char.mail[itemID] = (char.mail[itemID] or 0) + count
+	end
+	ClearCounts(key)
 end
 
 
@@ -700,6 +784,13 @@ function Data:OnLogin()
 	end
 	ScanCurrencies()
 	ns:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", ScanEquipment)
+	ns:RegisterEvent("MAIL_SHOW", function() atMailbox = true end)
+	ns:RegisterEvent("MAIL_CLOSED", function() atMailbox = false end)
+	ns:RegisterEvent("MAIL_INBOX_UPDATE", function() ns:Defer("bag-mail", ScanMail) end)
+	if SendMail then hooksecurefunc("SendMail", OnSendMail) end
+	if C_Mail and C_Mail.SendMail then hooksecurefunc(C_Mail, "SendMail", OnSendMail) end
+	ns:RegisterEvent("MAIL_SEND_SUCCESS", OnMailSent)
+	ns:RegisterEvent("MAIL_FAILED", function() sending = nil end)
 	ns:RegisterEvent("BANKFRAME_OPENED", OnBankOpened)
 	ns:RegisterEvent("BANKFRAME_CLOSED", OnBankClosed)
 	if Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker then
