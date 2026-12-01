@@ -94,6 +94,17 @@ local function Menu(owner)
 		if hub.Restock then
 			root:CreateButton(L.MENU_RESTOCK, function() hub.Restock:Open() end)
 		end
+		if hub.Characters then
+			root:CreateButton(L.MENU_CHARS, function() hub.Characters:Open() end)
+		end
+		-- (the character window's pages of the map: Blizzard/CharacterPages.lua)
+		local map = F.Map
+		if map and map.DungeonTracker then
+			root:CreateButton(L.MENU_RUNS, function() map.DungeonTracker:OpenHistory() end)
+		end
+		if map and map.Gathering then
+			root:CreateButton(L.MENU_GATHER, function() map.Gathering:Open() end)
+		end
 		if owner and owner == buttons.options and owner:IsShown() then
 			root:CreateDivider()
 			root:CreateButton(L.MENU_HIDE, function()

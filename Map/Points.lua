@@ -107,6 +107,7 @@ function Dungeons:Tooltip(_, list)
 		for _, name in ipairs(item.c or {}) do
 			GameTooltip:AddLine("  " .. ns.Name(name), 0.8, 0.8, 0.8)
 		end
+		ns.DungeonTracker:AddRunLines(GameTooltip, {DungeonName(item), ns.Name(item.n), item.n}, item.c)
 	end
 end
 

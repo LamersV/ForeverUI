@@ -40,7 +40,15 @@ Menu de rastreamento do minimapa, botões do minimapa, ícones dos addons e a se
 | 24 | 3, 8 | bug | `Hub/Media/bug.tga` |
 | 25 | 4, 1 | player_arrow | `Map/Media/Pins/player_arrow.tga` |
 
-## [Marcadores do mapa](02-marcadores-do-mapa.png)
+## [Mapa 3D](02-mapa-3d.png)
+
+Botão "Mapa 3D" na coluna de botões do mapa-múndi (as imagens do minimapa em qualquer zoom).
+
+| Célula | Linha, coluna | Ícone | Arquivo do jogo |
+|---|---|---|---|
+| 1 | 1, 1 | map3d | `Map/Media/map3d.tga` |
+
+## [Marcadores do mapa](03-marcadores-do-mapa.png)
 
 Marcadores que o jogador põe no mapa (Markers.lua guarda pelo número: a ordem é fixa).
 
@@ -63,7 +71,7 @@ Marcadores que o jogador põe no mapa (Markers.lua guarda pelo número: a ordem 
 | 15 | 2, 7 | note | `Map/Media/Markers/note.tga` |
 | 16 | 2, 8 | question | `Map/Media/Markers/question.tga` |
 
-## [Pinos do mapa](03-pinos-do-mapa.png)
+## [Pinos do mapa](04-pinos-do-mapa.png)
 
 Pinos do mapa-múndi e do minimapa: voos, masmorras, transportes, raros, convergências.
 
@@ -89,7 +97,7 @@ Pinos do mapa-múndi e do minimapa: voos, masmorras, transportes, raros, converg
 | 18 | 3, 2 | convergence_elemental | `Map/Media/Pins/convergence_elemental.tga` |
 | 19 | 3, 3 | convergence_leyline | `Map/Media/Pins/convergence_leyline.tga` |
 
-## [Missões](04-missoes.png)
+## [Missões](05-missoes.png)
 
 Pinos de missão no mapa e no minimapa (disponível, entregar, diária, objetivos).
 
@@ -106,7 +114,7 @@ Pinos de missão no mapa e no minimapa (disponível, entregar, diária, objetivo
 | 9 | 2, 1 | quest_turnin_incomplete | `Map/Media/Pins/quest_turnin_incomplete.tga` |
 | 10 | 2, 2 | lowquest | `Map/Media/Tracking/lowquest.tga` |
 
-## [Morte](05-morte.png)
+## [Morte](06-morte.png)
 
 Cemitério (curandeiro espiritual) e lápide do corpo no mapa.
 
@@ -115,7 +123,7 @@ Cemitério (curandeiro espiritual) e lápide do corpo no mapa.
 | 1 | 1, 1 | graveyard | `Map/Media/Pins/graveyard.tga` |
 | 2 | 1, 2 | corpse | `Map/Media/Pins/corpse.tga` |
 
-## [HUD](06-hud.png)
+## [HUD](07-hud.png)
 
 Botões das bolsas e do banco (ordenar, comprar espaço, banco) e o de sair do voo.
 
@@ -126,7 +134,7 @@ Botões das bolsas e do banco (ordenar, comprar espaço, banco) e o de sair do v
 | 3 | 1, 3 | bank | `Hub/Media/bank.tga` |
 | 4 | 1, 4 | leave | `Hub/Media/leave.tga` |
 
-## [Brilho de objetos](07-brilho-de-objetos.png)
+## [Brilho de objetos](08-brilho-de-objetos.png)
 
 Categorias do Hub Glow (minério, erva, missão, baú, boia, saque, outro).
 
@@ -140,7 +148,7 @@ Categorias do Hub Glow (minério, erva, missão, baú, boia, saque, outro).
 | 6 | 1, 6 | cat_loot | `Hub/Glow/Media/cat_loot.tga` |
 | 7 | 1, 7 | cat_other | `Hub/Glow/Media/cat_other.tga` |
 
-## [Janela do personagem](08-janela-do-personagem.png)
+## [Janela do personagem](09-janela-do-personagem.png)
 
 Sub-abas da janela do personagem.
 
@@ -150,7 +158,7 @@ Sub-abas da janela do personagem.
 | 2 | 1, 2 | tab_titles | `Media/Character/tab_titles.tga` |
 | 3 | 1, 3 | tab_equipment | `Media/Character/tab_equipment.tga` |
 
-## [Abas laterais das janelas](09-abas-laterais-das-janelas.png)
+## [Abas laterais das janelas](10-abas-laterais-das-janelas.png)
 
 Abas do personagem, mapa, grupo, correio, legado, guilda, coleções e profissões.
 
@@ -197,7 +205,7 @@ Abas do personagem, mapa, grupo, correio, legado, guilda, coleções e profissõ
 | 39 | 5, 7 | prof_firstaid | `Media/Tabs/prof_firstaid.tga` |
 | 40 | 5, 8 | prof_fishing | `Media/Tabs/prof_fishing.tga` |
 
-## [Micromenu](10-micromenu.png)
+## [Micromenu](11-micromenu.png)
 
 Botões do micromenu.
 
@@ -218,7 +226,7 @@ Botões do micromenu.
 | 13 | 2, 5 | micro_menu | `Media/Micro/micro_menu.tga` |
 | 14 | 2, 6 | micro_housing | `Media/Micro/micro_housing.tga` |
 
-## [Feitiços de profissão](11-feiticos-de-profissao.png)
+## [Feitiços de profissão](12-feiticos-de-profissao.png)
 
 Feitiços secundários das profissões (desencantar, fundir, rastrear...).
 
@@ -235,7 +243,7 @@ Feitiços secundários das profissões (desencantar, fundir, rastrear...).
 | 9 | 2, 1 | sec_survey | `Media/Tabs/sec_survey.tga` |
 | 10 | 2, 2 | sec_other | `Media/Tabs/sec_other.tga` |
 
-## [Espaços de equipamento](12-espacos-de-equipamento.png)
+## [Espaços de equipamento](13-espacos-de-equipamento.png)
 
 Espaços vazios da janela do personagem.
 
@@ -260,7 +268,7 @@ Espaços vazios da janela do personagem.
 | 17 | 3, 1 | slot_trinket | `Media/Slots/slot_trinket.tga` |
 | 18 | 3, 2 | slot_ammo | `Media/Slots/slot_ammo.tga` |
 
-## [Classes e papéis](13-classes-e-papeis.png)
+## [Classes e papéis](14-classes-e-papeis.png)
 
 Ícones de classe e de papel (tanque, cura, dano) nas listas e quadros.
 
@@ -279,7 +287,7 @@ Espaços vazios da janela do personagem.
 | 11 | 2, 3 | role_healer | `Media/Classes/role_healer.tga` |
 | 12 | 2, 4 | role_damage | `Media/Classes/role_damage.tga` |
 
-## [Bolsas](14-bolsas.png)
+## [Bolsas](15-bolsas.png)
 
 Barra de bolsas: mochila, chaveiro, reagentes, banco.
 
@@ -290,7 +298,7 @@ Barra de bolsas: mochila, chaveiro, reagentes, banco.
 | 3 | 1, 3 | bag_reagent | `Media/Bags/bag_reagent.tga` |
 | 4 | 1, 4 | bag_bank | `Media/Bags/bag_bank.tga` |
 
-## [Vendedor](15-vendedor.png)
+## [Vendedor](16-vendedor.png)
 
 Abas e botões da janela do vendedor.
 
@@ -303,7 +311,7 @@ Abas e botões da janela do vendedor.
 | 5 | 1, 5 | merchant_repair_guild | `Media/Tabs/merchant_repair_guild.tga` |
 | 6 | 1, 6 | merchant_junk | `Media/Tabs/merchant_junk.tga` |
 
-## [Casa de leilões](16-casa-de-leiloes.png)
+## [Casa de leilões](17-casa-de-leiloes.png)
 
 Abas da casa de leilões.
 
@@ -313,7 +321,7 @@ Abas da casa de leilões.
 | 2 | 1, 2 | auction_sell | `Media/Tabs/auction_sell.tga` |
 | 3 | 1, 3 | auction_auctions | `Media/Tabs/auction_auctions.tga` |
 
-## [Treinamento](17-treinamento.png)
+## [Treinamento](18-treinamento.png)
 
 Aba "O que treinar" do grimório.
 
@@ -321,7 +329,7 @@ Aba "O que treinar" do grimório.
 |---|---|---|---|
 | 1 | 1, 1 | spell_training | `Media/Tabs/spell_training.tga` |
 
-## [Diálogo](18-dialogo.png)
+## [Diálogo](19-dialogo.png)
 
 Janela de diálogo: etiquetas de missão, conversa, livro, carta, placa.
 
@@ -340,7 +348,7 @@ Janela de diálogo: etiquetas de missão, conversa, livro, carta, placa.
 | 11 | 2, 3 | letter | `Media/Dialogue/letter.tga` |
 | 12 | 2, 4 | plaque | `Media/Dialogue/plaque.tga` |
 
-## [Procurando grupo](19-procurando-grupo.png)
+## [Procurando grupo](20-procurando-grupo.png)
 
 Papéis (tanque, cura, dano) e "aceita novatos" no topo do Procurando grupo.
 
@@ -351,7 +359,7 @@ Papéis (tanque, cura, dano) e "aceita novatos" no topo do Procurando grupo.
 | 3 | 1, 3 | role_dps | `Media/GroupFinder/role_dps.tga` |
 | 4 | 1, 4 | new_players | `Media/GroupFinder/new_players.tga` |
 
-## [Especializações](20-especializacoes.png)
+## [Especializações](21-especializacoes.png)
 
 Cabeçalho de cada árvore na janela de talentos.
 
@@ -384,3 +392,22 @@ Cabeçalho de cada árvore na janela de talentos.
 | 25 | 4, 1 | druid_balance | `Media/Specs/druid_balance.tga` |
 | 26 | 4, 2 | druid_feral | `Media/Specs/druid_feral.tga` |
 | 27 | 4, 3 | druid_restoration | `Media/Specs/druid_restoration.tga` |
+
+## [Páginas da janela do personagem](22-paginas-da-janela-do-personagem.png)
+
+Abas nossas abaixo das do jogo: livro-caixa, Personagens, Runs de masmorra e Coleta.
+
+| Célula | Linha, coluna | Ícone | Arquivo do jogo |
+|---|---|---|---|
+| 1 | 1, 1 | char_ledger | `Media/Tabs/char_ledger.tga` |
+| 2 | 1, 2 | char_alts | `Media/Tabs/char_alts.tga` |
+| 3 | 1, 3 | char_dungeons | `Media/Tabs/char_dungeons.tga` |
+| 4 | 1, 4 | char_gathering | `Media/Tabs/char_gathering.tga` |
+
+## [Item travado](23-item-travado.png)
+
+Cadeado no canto de um item travado nas bolsas (Alt+clique direito).
+
+| Célula | Linha, coluna | Ícone | Arquivo do jogo |
+|---|---|---|---|
+| 1 | 1, 1 | lock | `Hub/Media/lock.tga` |

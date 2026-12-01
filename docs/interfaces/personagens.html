@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Personagens</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	/* A janela do personagem (personagem.html): 631 x 484, nosso corpo 4 além dos lados e da base
+	   e mais 12 embaixo (FOOT: margem sob a última aba) -> 639 x 500; recolhida 398 -> 406. TITLE_H 25. */
+	.cw { width: 639px; height: 500px; display: block; }
+	.cw.narrow { width: 406px; }
+	.tb { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; place-items: center; }
+	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.tb .t-title { text-shadow: 1px -1px 0 #000; }
+	.tb .fib { position: absolute; right: 5px; top: 1.5px; width: 22px; height: 22px; }
+	/* abas laterais (Kit.SideTabBox) */
+	.bm { position: absolute; left: 100%; width: 44px; height: 44px; margin-left: -1.5px; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 6px 6px 0; }
+	.bm img { width: 38px; height: 38px; border-radius: 3px; }
+	.bm.on { width: 48px; border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.stage .wrapR { padding-right: 52px; }
+	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; z-index: 3; }
+	.fw > .medal img { width: 40px; height: 40px; }
+
+	/* a página (Blizzard/CharacterPages.lua): do título até a base, a janela inteira, opaca;
+	   título e dica à direita do medalhão (50 + 8), conteúdo 12 para dentro */
+	.pg { position: absolute; left: 4px; top: 25px; right: 4px; bottom: 4px; background: var(--window); z-index: 2; }
+	.pg .ptitle { position: absolute; left: 58px; top: 12px; right: 12px; }
+	.pg .phint { position: absolute; left: 58px; top: 33px; right: 12px; color: var(--textMuted); }
+	.pg .pbody { position: absolute; left: 12px; right: 12px; top: 64px; bottom: 12px; }
+	
+
+	/* Hub/Characters.lua: linhas de 40; colunas que cabem (UI.Columns): nome 132, descanso 80,
+	   ouro 100, onde 128, profissões 84, equipamento 72, recargas o resto (mín. 104) */
+	.heads, .crow { display: grid; }
+	.wide .heads, .wide .crow { grid-template-columns: 132px 80px 100px 84px 1fr; }
+	.narrow .heads, .narrow .crow { grid-template-columns: 132px 100px 1fr; }
+	.heads { position: absolute; left: 4px; right: 20px; top: 0; height: 18px; align-items: center; padding-left: 8px; font-size: 11px; color: var(--textMuted); }
+	.pbody .flist { position: absolute; left: 0; right: 0; top: 18px; bottom: 24px; padding: 4px 20px 4px 4px; }
+	.crow { height: 40px; padding-left: 8px; border-radius: 4px; align-items: center; margin-bottom: 2px; }
+	.crow.is-hover { background: var(--goldSoft); }
+	.crow > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 8px; }
+	.crow .a { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.crow .b { font-size: 11px; color: var(--textMuted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.crow img { width: 14px; height: 14px; vertical-align: -3px; margin-right: 3px; }
+	.foot { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; display: flex; align-items: center; font-size: 12px; }
+	.coin { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-num); }
+	.coin img { width: 12px; height: 12px; margin: 0 2px 0 0; vertical-align: 0; }
+	.ready { color: var(--success); }
+	.tipw { width: 300px; }
+	.tipw .h { color: var(--title); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Bolsas e janelas próprias</div>
+		<h1>Personagens</h1>
+	</div>
+	<div class="meta">
+		<span>Uma aba da janela do personagem (<code>C</code>): o marcador abaixo do livro-caixa. Também <code>/foui chars</code> (ou <code>/foui personagens</code>), o menu do clique direito no botão do minimapa &gt; Personagens, ou Opções &gt; Personagem &gt; “Abrir a aba Personagens”</span>
+		<span>Código <code>Hub/Characters.lua</code> · aba e página em <code>Blizzard/CharacterPages.lua</code> · colunas em <code>UI.Columns</code> (<code>Widgets/List.lua</code>) · dados em <code>ForeverUIDB.hub.alts</code> (por GUID) e nas bolsas (<code>hub.realms</code>)</span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">Todos os personagens da conta numa página da janela do personagem: nível e XP, descanso (que continua crescendo com o personagem deslogado), ouro, profissões e as recargas de profissão; onde parou e o equipamento entram quando a janela é larga o bastante, e a dica da linha tem tudo. Cada personagem escreve a própria linha enquanto joga e ao sair. Uma recarga de dez horas ou mais (transmutar, Tecido Lunar, o saleiro) avisa no chat quando fica pronta, em qualquer personagem.</p>
+
+<section class="scene">
+	<h2>A aba Personagens <small>janela com o painel direito aberto (631); quatro personagens; o mouse na segunda linha</small></h2>
+	<div class="stage" style="gap:16px;align-items:flex-start">
+		<div class="wrapR">
+		<div class="ui fw cw wide">
+			<span class="medal"><img src="img/Media/Tabs/char_alts.png" alt=""></span>
+			<div class="tb"><span class="t-title" style="color:#fff">Lamers</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<!-- abas do jogo apagadas enquanto uma página nossa aparece; as nossas abaixo do livro-caixa -->
+			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm on" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
+			<div class="pg">
+				<div class="ptitle t-heading">Personagens</div>
+				<div class="phint t-small">Todos os personagens da conta. Passe o mouse numa linha para ver o resto.</div>
+				<div class="pbody">
+					<div class="heads"><span>Personagem</span><span>Descanso</span><span>Ouro</span><span>Profissões</span><span>Recargas</span></div>
+					<div class="flist">
+						<div class="crow">
+							<div><span class="a" style="color:#ABD473">Lamers</span><span class="b">Nível 28 · 45%</span></div>
+							<div><span class="a" style="color:var(--accent)">62%</span><span class="b">fora</span></div>
+							<div><span class="a coin">48<img src="img/game/ui-goldicon.png" alt="">12<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a"><img src="img/game/spell_nature_naturetouchgrow.png" alt="">175/225</span><span class="b"><img src="img/game/trade_alchemy.png" alt="">160/225 +2</span></div>
+							<div><span class="a"><img src="img/game/inv_misc_stonetablet_05.png" alt="">Transmutar: Ferro em Ouro <span class="t-small">14h 20min</span></span><span class="b"></span></div>
+						</div>
+						<div class="crow is-hover">
+							<div><span class="a" style="color:#F58CBA">Elyra</span><span class="b">Nível 26 · 81%</span></div>
+							<div><span class="a" style="color:var(--accent)">150%</span><span class="b">descansando</span></div>
+							<div><span class="a coin">112<img src="img/game/ui-goldicon.png" alt="">4<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a"><img src="img/game/trade_tailoring.png" alt="">250/300</span><span class="b"><img src="img/game/trade_engraving.png" alt="">230/300</span></div>
+							<div><span class="a"><img src="img/game/inv_fabric_moonrag_01.png" alt="">Tecido Lunar <span class="ready">pronta</span></span><span class="b"></span></div>
+						</div>
+						<div class="crow">
+							<div><span class="a" style="color:#C79C6E">Brunhar</span><span class="b">Nível 19 · 12%</span></div>
+							<div><span class="a" style="color:var(--accent)">98%</span><span class="b">descansando</span></div>
+							<div><span class="a coin">6<img src="img/game/ui-goldicon.png" alt="">55<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a"><img src="img/game/trade_mining.png" alt="">120/150</span><span class="b"><img src="img/game/trade_blacksmithing.png" alt="">98/150</span></div>
+							<div><span class="a">-</span><span class="b"></span></div>
+						</div>
+						<div class="crow">
+							<div><span class="a" style="color:#69CCF0">Thessa</span><span class="b">Nível 11</span></div>
+							<div><span class="a">-</span><span class="b"></span></div>
+							<div><span class="a coin">1<img src="img/game/ui-goldicon.png" alt="">20<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a">-</span><span class="b"></span></div>
+							<div><span class="a">-</span><span class="b"></span></div>
+						</div>
+					</div>
+					<div class="foot"><span>Total: <span class="coin">167<img src="img/game/ui-goldicon.png" alt="">91<img src="img/game/ui-silvericon.png" alt="">72<img src="img/game/ui-coppericon.png" alt=""></span> em 4 personagens</span></div>
+				</div>
+			</div>
+			<span class="mk" style="left:690px;top:374px">1</span>
+			<span class="mk" style="left:220px;top:36px">2</span>
+			<span class="mk" style="left:92px;top:89px">3</span>
+			<span class="mk" style="left:212px;top:89px">4</span>
+			<span class="mk" style="left:270px;top:89px">5</span>
+			<span class="mk" style="left:400px;top:89px">6</span>
+			<span class="mk" style="left:476px;top:89px">7</span>
+			<span class="mk" style="left:310px;top:462px">8</span>
+			<span class="mk" style="left:28px;top:-8px">10</span>
+		</div>
+		</div>
+		<div class="ui ftip tipw has-mk">
+			<div style="color:#F58CBA">Elyra</div>
+			<div>Nível 26 · 81%</div>
+			<div>Descanso: 150% (descansando)</div>
+			<div>Ouro: <span class="coin">112<img src="img/game/ui-goldicon.png" alt="">4<img src="img/game/ui-silvericon.png" alt="">0<img src="img/game/ui-coppericon.png" alt=""></span></div>
+			<div>Onde: Ventobravo · Distrito Comercial · há 3d 4h</div>
+			<div>iLvl 25 · Durabilidade 95%</div>
+			<div>Reino: Forever</div>
+			<div>Tempo jogado: 4d 7h</div>
+			<div class="h">Profissões</div>
+			<div><img class="ico game" src="img/game/trade_tailoring.png" alt="" style="width:14px;height:14px;vertical-align:-3px"> Alfaiataria 250/300</div>
+			<div><img class="ico game" src="img/game/trade_engraving.png" alt="" style="width:14px;height:14px;vertical-align:-3px"> Encantamento 230/300</div>
+			<div class="h">Recargas</div>
+			<div><img class="ico game" src="img/game/inv_fabric_moonrag_01.png" alt="" style="width:14px;height:14px;vertical-align:-3px"> Tecido Lunar <span class="ready">pronta</span></div>
+			<div class="h">Equipamento</div>
+			<div style="color:var(--q2)">[Capuz de Tecido Rúnico]</div>
+			<div style="color:var(--q3)">[Manto do Andarilho]</div>
+			<div style="color:var(--q2)">[Túnica de Seda Azul]</div>
+			<div class="t-small">…</div>
+			<div class="t-small" style="margin-top:8px">Para esquecer um personagem: Opções &gt; Perfis.</div>
+			<span class="mk" style="left:-10px;top:-10px">9</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>A aba</b>: um marcador nosso abaixo do livro-caixa, na coluna das abas do jogo; os nossos, na ordem: livro-caixa, Personagens, Runs de masmorra e Coleta. Clicar abre a página sobre a janela (o personagem fica embaixo); uma aba do jogo, uma tecla de outra página ou fechar a janela a fecham. Com ela aberta as abas do jogo ficam apagadas, a nossa em ciano.<span class="src">Kit.CharacterPage · BuildTab, PlaceTabs · Blizzard/CharacterPages.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Título e dica</b> à direita do medalhão; a dica quebra em duas linhas na janela recolhida.<span class="src">BuildFrame · CharacterPages.lua</span></div></li>
+		<li><span class="n">3</span><div><b>Personagem</b>: o nome na cor da classe; embaixo, o nível e quanto do nível já tem (XP). Este personagem vem primeiro, depois por nível.<span class="src">UpdateRow · Rows · Characters.lua</span></div></li>
+		<li><span class="n">4</span><div><b>Descanso</b>: a XP descansada em % do nível (até 150%), em ciano; “descansando” numa estalagem ou cidade, “fora” no resto. Com o personagem deslogado a conta continua como a do jogo: 5% do nível a cada 8 h descansando, um quarto disso fora.<span class="src">RestedNow</span></div></li>
+		<li><span class="n">5</span><div><b>Ouro</b>: o que ele tinha ao sair (o deste personagem, ao vivo), até a prata; o valor exato fica na dica.<span class="src">ShortMoney · PLAYER_MONEY · mine.money</span></div></li>
+		<li><span class="n">6</span><div><b>Profissões</b>: as duas primeiras, só o ícone do jogo e a perícia; “+2” quando há mais. Os nomes ficam na dica.<span class="src">ProfShort · RecordProfs · GetProfessions</span></div></li>
+		<li><span class="n">7</span><div><b>Recargas</b>: as de dez horas ou mais, a mais próxima primeiro, com o tempo que falta ou “pronta” em verde. Entram meio segundo depois de uma magia ou de um item fora de combate; ao ficar pronta, uma linha no chat (Opções &gt; Personagem). Uma recarga pronta há 14 dias sem ser usada sai da lista.<span class="src">OnCast · SpellReady · ScanItems · CheckReady</span></div></li>
+		<li><span class="n">8</span><div><b>Rodapé</b>: o total de ouro e quantos personagens. Quem não entrou desde esta versão aparece com o que as outras partes guardaram (como a Thessa).<span class="src">Refresh · Characters.lua</span></div></li>
+		<li><span class="n">9</span><div><b>Dica da linha</b>: tudo o que as colunas não mostram: nível, descanso, ouro exato, onde parou (e há quanto tempo), nível de item e durabilidade, reino, tempo jogado (depois de um <code>/played</code>), todas as profissões e recargas, o equipamento que as bolsas guardaram de cada espaço e onde esquecer um personagem (Opções &gt; Perfis, que leva a linha dele).<span class="src">ShowTip</span></div></li>
+		<li><span class="n">10</span><div><b>Medalhão</b>: o ícone da aba (<code>char_alts</code>: três capacetes de heróis; prompt em <code>temp/prompts/icons/72-character-pages.md</code>), levantado sobre a página.<span class="src">Kit.CharacterCover · LiftMedallion</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Janela recolhida <small>o painel direito fechado (398): ficam as colunas mais importantes</small></h2>
+	<div class="stage">
+		<div class="wrapR">
+		<div class="ui fw cw narrow">
+			<span class="medal"><img src="img/Media/Tabs/char_alts.png" alt=""></span>
+			<div class="tb"><span class="t-title" style="color:#fff">Lamers</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm on" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
+			<div class="pg">
+				<div class="ptitle t-heading">Personagens</div>
+				<div class="phint t-small">Todos os personagens da conta. Passe o mouse numa linha para ver o resto.</div>
+				<div class="pbody">
+					<div class="heads"><span>Personagem</span><span>Ouro</span><span>Recargas</span></div>
+					<div class="flist">
+						<div class="crow">
+							<div><span class="a" style="color:#ABD473">Lamers</span><span class="b">Nível 28 · 45%</span></div>
+							<div><span class="a coin">48<img src="img/game/ui-goldicon.png" alt="">12<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a"><img src="img/game/inv_misc_stonetablet_05.png" alt="">Transmutar: Ferro em Ouro <span class="t-small">14h 20min</span></span><span class="b"></span></div>
+						</div>
+						<div class="crow">
+							<div><span class="a" style="color:#F58CBA">Elyra</span><span class="b">Nível 26 · 81%</span></div>
+							<div><span class="a coin">112<img src="img/game/ui-goldicon.png" alt="">4<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a"><img src="img/game/inv_fabric_moonrag_01.png" alt="">Tecido Lunar <span class="ready">pronta</span></span><span class="b"></span></div>
+						</div>
+						<div class="crow">
+							<div><span class="a" style="color:#C79C6E">Brunhar</span><span class="b">Nível 19 · 12%</span></div>
+							<div><span class="a coin">6<img src="img/game/ui-goldicon.png" alt="">55<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a">-</span><span class="b"></span></div>
+						</div>
+						<div class="crow">
+							<div><span class="a" style="color:#69CCF0">Thessa</span><span class="b">Nível 11</span></div>
+							<div><span class="a coin">1<img src="img/game/ui-goldicon.png" alt="">20<img src="img/game/ui-silvericon.png" alt=""></span><span class="b"></span></div>
+							<div><span class="a">-</span><span class="b"></span></div>
+						</div>
+					</div>
+					<div class="foot"><span>Total: <span class="coin">167<img src="img/game/ui-goldicon.png" alt="">91<img src="img/game/ui-silvericon.png" alt="">72<img src="img/game/ui-coppericon.png" alt=""></span> em 4 personagens</span></div>
+				</div>
+			</div>
+			<span class="mk" style="left:212px;top:89px">11</span>
+		</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">11</span><div><b>Colunas que cabem</b>: cada coluna tem uma prioridade; na largura da janela entram as mais importantes, nesta ordem: personagem, ouro, recargas, profissões, descanso, onde, equipamento. Com o painel direito aberto (631) cabem as cinco da cena acima; recolhida (398), três. As que saem continuam na dica. Recolher ou abrir o painel refaz as colunas na hora.<span class="src">UI.Columns (Fit, Place) · Resize · Characters.lua</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>O tempo das recargas e o descanso são lidos de novo cada vez que a página abre ou muda; a lista rola quando há muitos personagens.</li>
+		<li>“Onde” e “Equipamento” só cabem numa janela mais larga que a do jogo: na prática ficam na dica.</li>
+		<li>Os nomes, números e ícones de profissão são de exemplo; no jogo os ícones vêm de <code>GetProfessionInfo</code>.</li>
+		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
+	</ul>
+</div>
+</body>
+</html>

@@ -14,9 +14,43 @@
 	.trk { position: relative; width: 256px; height: 276px; background: var(--surface); border: 1.5px solid var(--edge);
 		border-radius: var(--radius); box-shadow: 0 6px 22px rgba(0,0,0,.75); box-sizing: border-box; }
 	.trk > * { position: absolute; }
-	.trk .ttl { left: 12px; top: 6px; right: 70px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.trk .ttl { left: 12px; top: 6px; right: 138px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	/* UI.Link: altura 16, texto Small, 8 de cada lado; à esquerda do x (-4) */
 	.trk .reset { right: 28px; top: 6px; height: 16px; padding: 0 8px; display: grid; place-items: center; font-size: 11px; color: var(--textMuted); border-radius: var(--radius); }
+	.trk .hist { right: 74px; top: 6px; height: 16px; padding: 0 8px; display: grid; place-items: center; font-size: 11px; color: var(--textMuted); border-radius: var(--radius); }
+
+	/* ---------- Runs de masmorra: uma página da janela do personagem (Blizzard/CharacterPages.lua;
+	   a janela em personagem.html: 631 x 484, nosso corpo 4 além e mais 12 embaixo -> 639 x 500). Linhas de 24;
+	   colunas (UI.Columns): quando o resto (mín. 96), quem 110, tempo 52, chefes 48, inimigos 56,
+	   mortes 48, XP/h 64, saque 84: as oito cabem com o painel direito aberto ---------- */
+	.cwin { width: 639px; height: 500px; display: block; }
+	.cwin .tb { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; place-items: center; }
+	.cwin .tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
+	.cwin .tb .fib { position: absolute; right: 5px; top: 1.5px; width: 22px; height: 22px; }
+	.cwin > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
+		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; z-index: 3; }
+	.cwin > .medal img { width: 40px; height: 40px; }
+	.bm { position: absolute; left: 100%; width: 44px; height: 44px; margin-left: -1.5px; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 6px 6px 0; }
+	.bm img { width: 38px; height: 38px; border-radius: 3px; }
+	.bm.on { width: 48px; border-color: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.35); }
+	.wrapR { padding-right: 52px; }
+	.pg { position: absolute; left: 4px; top: 25px; right: 4px; bottom: 4px; background: var(--window); z-index: 2; }
+	.pg .ptitle { position: absolute; left: 58px; top: 12px; right: 12px; }
+	.pg .phint { position: absolute; left: 58px; top: 33px; right: 12px; color: var(--textMuted); }
+	.pg .pbody { position: absolute; left: 12px; right: 12px; top: 78px; bottom: 12px; display: flex; flex-direction: column; }
+	.hw .top { display: flex; align-items: center; gap: 12px; }
+	.hw .top .fb { width: 180px; }
+	.hw .cols, .hw .frow { display: grid; grid-template-columns: 1fr 110px 52px 48px 56px 48px 64px 84px; align-items: center; }
+	.hw .cols > span, .hw .frow > span { padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.hw .cols { margin-top: 8px; padding: 0 20px 0 12px; font-size: 11px; color: var(--textMuted); height: 24px; }
+	.hw .cols span:not(:first-child):not(:nth-child(2)), .hw .frow span:not(:first-child):not(:nth-child(2)) { text-align: right; font-family: var(--font-num); }
+	.hw .flist { flex: 1; padding: 4px 20px 4px 4px; }
+	.hw .frow { height: 24px; margin-bottom: 2px; gap: 0; }
+	.hw .who { font-size: 11px; }
+	.tiph { width: 230px; }
+	.tiph .dl { display: flex; justify-content: space-between; gap: 16px; }
+	.tiph .dl > span:first-child { color: var(--textMuted); }
 	/* UI.IconButton 20 (controlSmall), ghost, TOPRIGHT -4 -4 */
 	.trk .x { right: 4px; top: 4px; width: 20px; height: 20px; display: grid; place-items: center; color: var(--textMuted); border-radius: var(--radius); }
 	.trk .x .glyph { width: 16px; height: 16px; }
@@ -106,6 +140,7 @@
 	<div class="stage">
 		<div class="ui trk">
 			<span class="t-title ttl">Bastião Faucenegra</span>
+			<span class="hist">Histórico</span>
 			<span class="reset">Zerar</span>
 			<span class="x"><i class="glyph g-close"></i></span>
 
@@ -133,6 +168,7 @@
 			<span class="por faint" style="left:156px;top:224px"><img class="pic" src="img/Map/Media/Portraits/130499.png" alt=""></span>
 
 			<span class="mk" style="left:2px;top:14px">1</span>
+			<span class="mk" style="left:150px;top:-4px">14</span>
 			<span class="mk" style="left:206px;top:-4px">2</span>
 			<span class="mk" style="left:256px;top:-4px">3</span>
 			<span class="mk" style="left:80px;top:34px">4</span>
@@ -189,6 +225,68 @@
 		<li><span class="n">11</span><div><b>Chefe vivo</b>: colorido; sob o mouse o anel fica dourado forte. Clique abre o mapa da masmorra no andar dele (em combate, depois da luta); clique direito marca ou desmarca.<span class="src">PortraitClick · OpenOnBoss</span></div></li>
 		<li><span class="n">12</span><div><b>Raros</b>: só quando a masmorra tem (do DungeonJournal). Um raro morto ganha o visto.<span class="src">Layout · RareSeen</span></div></li>
 		<li><span class="n">13</span><div><b>Raro não encontrado</b>: apagado até alguém do grupo mirá-lo, passar o mouse nele ou vê-lo numa placa.<span class="src">Observe</span></div></li>
+		<li><span class="n">14</span><div><b>Histórico</b>: abre a janela do personagem na aba Runs de masmorra, nas runs desta masmorra (abaixo). A dica do Tempo também diz quantas runs há e a melhor.<span class="src">Tracker:OpenHistory · TimeTip</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Runs de masmorra <small>uma aba da janela do personagem: o link Histórico do painel, o marcador da aba, ou /foui map historico; esta masmorra, com quatro runs</small></h2>
+	<div class="stage" style="gap:16px;align-items:flex-start">
+		<div class="wrapR">
+		<div class="ui fw cwin hw">
+			<span class="medal"><img src="img/Media/Tabs/char_dungeons.png" alt=""></span>
+			<div class="tb"><span class="t-title" style="color:#fff">Lamers</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm on" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
+			<div class="pg">
+				<div class="ptitle t-heading">Runs de masmorra</div>
+				<div class="phint t-small">Cada run de masmorra que terminou: tempo, chefes, inimigos, mortes, XP por hora e saque. Passe o mouse numa run para ver tudo.</div>
+				<div class="pbody">
+					<div class="top"><span class="fb">Bastião Faucenegra</span><span class="t-small">Melhor: 41:08 (Lamers, nível 27)</span></div>
+					<div class="cols"><span>Quando</span><span>Quem</span><span>Tempo</span><span>Chefes</span><span>Inimigos</span><span>Mortes</span><span>XP/h</span><span>Saque</span></div>
+					<div class="flist">
+						<div class="frow is-hover"><span>01/12 20:52</span><span class="who"><span style="color:#ABD473">Lamers</span> <span class="t-muted">28</span></span><span class="t-muted">23:41</span><span>3/8</span><span>62</span><span>1</span><span>104.800</span><span class="coin">4<img src="img/game/ui-goldicon.png" alt=""> 12<img src="img/game/ui-silvericon.png" alt=""></span></div>
+						<div class="frow"><span>28/11 21:40</span><span class="who"><span style="color:#ABD473">Lamers</span> <span class="t-muted">27</span></span><span>41:08</span><span>8/8</span><span>121</span><span>0</span><span>98.310</span><span class="coin">9<img src="img/game/ui-goldicon.png" alt=""> 70<img src="img/game/ui-silvericon.png" alt=""></span></div>
+						<div class="frow"><span>27/11 19:15</span><span class="who"><span style="color:#F58CBA">Elyra</span> <span class="t-muted">26</span></span><span>47:55</span><span>8/8</span><span>118</span><span style="color:var(--danger)">3</span><span>86.020</span><span class="coin">7<img src="img/game/ui-goldicon.png" alt=""> 4<img src="img/game/ui-silvericon.png" alt=""></span></div>
+						<div class="frow"><span>24/11 22:03</span><span class="who"><span style="color:#ABD473">Lamers</span> <span class="t-muted">25</span></span><span class="t-muted">18:20</span><span>2/8</span><span>40</span><span>0</span><span>91.500</span><span class="coin">2<img src="img/game/ui-goldicon.png" alt=""> 88<img src="img/game/ui-silvericon.png" alt=""></span></div>
+					</div>
+				</div>
+			</div>
+			<span class="mk" style="left:100px;top:98px">1</span>
+			<span class="mk" style="left:420px;top:98px">2</span>
+			<span class="mk" style="left:12px;top:158px">3</span>
+			<span class="mk" style="left:200px;top:158px">4</span>
+			<span class="mk" style="left:690px;top:420px">5</span>
+		</div>
+		</div>
+		<div class="ui ftip tiph has-mk">
+			<div>Bastião Faucenegra</div>
+			<div>01/12 20:52</div>
+			<div class="dl"><span>Quem</span><span><span style="color:#ABD473">Lamers</span> 28</span></div>
+			<div class="dl"><span>Tempo</span><span>23:41 <span class="t-muted">(não terminou)</span></span></div>
+			<div class="dl"><span>Chefes</span><span>3/8</span></div>
+			<div class="dl"><span>Inimigos</span><span>62</span></div>
+			<div class="dl"><span>Mortes</span><span>1</span></div>
+			<div class="dl"><span>XP/h</span><span>104.800</span></div>
+			<div class="dl"><span>Saque</span><span class="coin">4<img src="img/game/ui-goldicon.png" alt=""> 12<img src="img/game/ui-silvericon.png" alt=""></span></div>
+			<span class="mk" style="left:-10px;top:-10px">6</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Esta masmorra / Todas</b>: alterna entre as runs de uma masmorra (a pedida, a em que você está, ou a da última run) e todas; em “todas”, cada linha começa pelo nome da masmorra em dourado e a data.<span class="src">historyAll · PickDungeon · RefreshHistory · DungeonTracker.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Melhor run</b>: a mais curta com todos os chefes, de qualquer personagem da conta.<span class="src">Run:Summary · DungeonRun.lua</span></div></li>
+		<li><span class="n">3</span><div><b>Uma run</b>: quando começou, quem (na cor da classe) e o nível, o tempo (cinza quando não terminou), chefes derrotados dos que contam, inimigos, mortes (vermelho), XP de mobs por hora e o saque. Até 100 runs ficam guardadas para a conta. Com o painel direito recolhido (398) ficam quando, tempo, chefes e saque; o resto vai para a dica.<span class="src">Archive · UpdateHistoryRow · UI.Columns · ns.db.dungeonHistory</span></div></li>
+		<li><span class="n">4</span><div><b>Quando entra</b>: ao sair da masmorra, ao derrotar o último chefe, ao zerar a run ou quando outra a substitui. Voltar a tempo (90 min) continua a mesma run e atualiza a linha dela. A entrada da masmorra no mapa-múndi também diz “Suas runs: 4 · melhor 41:08 · última 01/12 20:52”.<span class="src">Place · CheckDone · Run:Reset · AddRunLines · Points.lua</span></div></li>
+		<li><span class="n">5</span><div><b>A aba</b>: o marcador <code>char_dungeons</code> (arco de pedra com ampulheta; prompt em <code>temp/prompts/icons/72-character-pages.md</code>) na coluna da janela do personagem, entre Personagens e Coleta. Também abrem a aba: o link Histórico do painel, o menu do botão do minimapa (Runs de masmorra), Opções &gt; Mapa &gt; “Abrir as runs de masmorra” e <code>/foui map historico</code>.<span class="src">Kit.CharacterPage · Tracker:OpenHistory · Launcher.lua</span></div></li>
+		<li><span class="n">6</span><div><b>Dica da run</b>: a masmorra, quando e cada número, mesmo os das colunas que não couberam.<span class="src">HistoryTip</span></div></li>
 	</ol>
 </section>
 

@@ -8,6 +8,16 @@
 		opts.onClick(row, data, mouseButton)
 		opts.empty                 text shown while the list is empty
 		list:SetData(items)        an array; list:Refresh() redraws the shown rows
+		list:RowWidth(width)       how wide its rows are when the list is width wide (default: now)
+
+	UI.Columns(columns)            the columns of a list's rows that fit its width, the least
+	                               needed dropped first (a window that can be narrow: the
+	                               character window's pages). columns, left to right:
+	                               {key, width, keep, least}: width 0 = the rest of the row (at
+	                               least `least`, MIN_FLEX by default); keep 1 = the last dropped.
+	                               cols:Fit(rowWidth) picks them (true when that changed);
+	                               cols:Place(row) lays row[key] out (a font string or a frame;
+	                               a column left out is hidden), once per change; cols:Shows(key)
 
 	UI.ScrollBox(parent, empty)    the pieces of a list for a view of one's own (a tree, rows of
 	                               several templates): the game's ScrollBox and our bar inside
@@ -168,8 +178,72 @@ function UI.List(parent, opts)
 		end)
 	end
 
+	-- (the rows: the box's width, UI.ScrollBox's 4 in on each side and the bar's room)
+	function list:RowWidth(width)
+		return (width or self:GetWidth() or 0) - 8 - T.size.scrollBar - BAR_GAP
+	end
+
 	list:SetData({})
 	return list
+end
+
+
+--[[ Columns ]]--
+
+local MIN_FLEX = 96
+
+function UI.Columns(columns)
+	local cols = {shown = {}, width = -1, version = 0}
+	-- the order they are kept in: keep, then left to right
+	local byKeep = {}
+	for i, col in ipairs(columns) do byKeep[i] = {col = col, rank = (col[3] or 99) * 100 + i} end
+	table.sort(byKeep, function(a, b) return a.rank < b.rank end)
+
+	function cols:Fit(width)
+		width = math.floor(width or 0)
+		if width == self.width then return false end
+		self.width = width
+		local shown, used = {}, T.space.sm
+		for _, each in ipairs(byKeep) do
+			local col = each.col
+			local need = col[2] > 0 and col[2] or (col[4] or MIN_FLEX)
+			if used + need > width and next(shown) then break end
+			shown[col[1]] = true
+			used = used + need
+		end
+		self.shown = shown
+		self.version = self.version + 1
+		return true
+	end
+
+	function cols:Shows(key)
+		return self.shown[key] == true
+	end
+
+	function cols:Place(row)
+		if row.fuiColumns == self.version then return end
+		row.fuiColumns = self.version
+		local fixed = 0
+		for _, col in ipairs(columns) do
+			if self.shown[col[1]] and col[2] > 0 then fixed = fixed + col[2] end
+		end
+		local x = T.space.sm
+		for _, col in ipairs(columns) do
+			local cell, on = row[col[1]], self.shown[col[1]] == true
+			if cell then
+				cell:SetShown(on)
+				if on then
+					local width = col[2] > 0 and col[2] or math.max(self.width - T.space.sm - fixed, col[4] or MIN_FLEX)
+					cell:ClearAllPoints()
+					cell:SetPoint("LEFT", row, "LEFT", x, 0)
+					cell:SetWidth(width - T.space.sm)
+					x = x + width
+				end
+			end
+		end
+	end
+
+	return cols
 end
 
 

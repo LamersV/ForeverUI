@@ -474,6 +474,7 @@
 <div class="notes">
 	<h3>O que o HTML não mostra</h3>
 	<ul>
+		<li>Coleta (01/12, <code>Map/Gathering.lua</code>): cada erva colhida e cada veio minerado por um personagem da conta vira um pino com o nosso ícone de marcador de erva ou de minério (<code>Map/Media/Markers</code>), a 75% do tamanho dos outros, agrupados entre si; a dica diz o nome, quantas vezes e quando. Só os tipos que este personagem colhe (opção). A dica da entrada de uma masmorra ganha uma linha ciano com as suas runs (“Suas runs: 4 · melhor 41:08 · última 01/12 20:52”).</li>
 		<li>O fundo é a arte base da zona sem as áreas exploradas (no jogo, as partes já exploradas cobrem a base com o relevo detalhado) nem o realce da zona sob o cursor; as áreas das missões em andamento (<code>QuestAreas.lua</code>) também não estão desenhadas.</li>
 		<li>“Áreas na cor do nível” (ligado por padrão, também em Opções &gt; Mapa &gt; Zoom e tamanho) pinta cada área da zona na cor de dificuldade do nível dela frente ao seu (verde, amarelo, laranja, vermelho; as cinzas ficam sem cor), na intensidade da opção; o fundo do HTML não mostra a pintura. <code>OwnMap.lua</code> (TintPiece), níveis em <code>Data/MapOverlays.lua</code>.</li>
 		<li>Animações: o zoom desliza (12 × o tempo), o mapa esmaece enquanto você anda (opaco sob o mouse), o personagem e o grupo se movem a cada 0,05 s.</li>

@@ -2,7 +2,7 @@ local _, F = ...
 local ns = F.Map
 
 local L = {
-	HELP = "|cffffd200/foui map|r options  ·  |cffffd200/foui map way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/foui map way clear|r  ·  |cffffd200/foui map rares|r  ·  |cffffd200/foui map dungeon|r dungeon tracker  ·  |cffffd200/foui map map|r / |cffffd200minimap|r own map / minimap on/off  ·  diagnostics: |cffffd200/foui map pins|r, |cffffd200buttons|r, |cffffd200frames|r, |cffffd200radius|r",
+	HELP = "|cffffd200/foui map|r options  ·  |cffffd200/foui map way 45.2 33.1|r waypoint (or |cffffd200/way|r)  ·  |cffffd200/foui map way clear|r  ·  |cffffd200/foui map rares|r  ·  |cffffd200/foui map dungeon|r dungeon tracker  ·  |cffffd200/foui map history|r dungeon runs  ·  |cffffd200/foui map gather|r gathering places  ·  |cffffd200/foui map map|r / |cffffd200minimap|r own map / minimap on/off  ·  diagnostics: |cffffd200/foui map pins|r, |cffffd200buttons|r, |cffffd200frames|r, |cffffd200radius|r",
 	WAY_USAGE = "usage: /way 45.2 33.1 (in your zone) or /way <map ID> 45.2 33.1",
 	WAY_SET = "waypoint: %s %.1f, %.1f",
 	WAY_INVALID = "a waypoint cannot be set on this map.",
@@ -293,7 +293,7 @@ local L = {
 
 if GetLocale() == "ptBR" then
 	local pt = {
-		HELP = "|cffffd200/foui map|r opções  ·  |cffffd200/foui map way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/foui map way clear|r  ·  |cffffd200/foui map raros|r  ·  |cffffd200/foui map masmorra|r painel da masmorra  ·  |cffffd200/foui map mapa|r / |cffffd200minimapa|r liga/desliga o mapa / minimapa próprio  ·  diagnóstico: |cffffd200/foui map pinos|r, |cffffd200botoes|r, |cffffd200quadros|r, |cffffd200raio|r",
+		HELP = "|cffffd200/foui map|r opções  ·  |cffffd200/foui map way 45,2 33,1|r destino (ou |cffffd200/way|r)  ·  |cffffd200/foui map way clear|r  ·  |cffffd200/foui map raros|r  ·  |cffffd200/foui map masmorra|r painel da masmorra  ·  |cffffd200/foui map historico|r runs de masmorra  ·  |cffffd200/foui map coleta|r lugares de coleta  ·  |cffffd200/foui map mapa|r / |cffffd200minimapa|r liga/desliga o mapa / minimapa próprio  ·  diagnóstico: |cffffd200/foui map pinos|r, |cffffd200botoes|r, |cffffd200quadros|r, |cffffd200raio|r",
 		WAY_USAGE = "uso: /way 45,2 33,1 (na sua zona) ou /way <ID do mapa> 45,2 33,1",
 		WAY_SET = "destino: %s %.1f, %.1f",
 		WAY_INVALID = "não é possível marcar um destino neste mapa.",

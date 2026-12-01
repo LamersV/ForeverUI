@@ -62,6 +62,14 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	P:Check{"raresSound", L.OPT_RARES_SOUND, parent = rares}
 	P:Button{L.RARES_CLEAR, parent = rares, onClick = function() ns.Rares:Clear() end}
 
+	P:Section(F.L.SEC_GATHER, {note = F.L.GATHER_DESC})
+	P:Button{F.L.GATHER_OPEN, onClick = function() ns.Gathering:Open() end}
+	local gather = P:Check{"gather", F.L.OPT_GATHER, tip = F.L.OPT_GATHER_TIP, apply = Pins}
+	P:Check{"gatherOnlyMine", F.L.OPT_GATHER_MINE, tip = F.L.OPT_GATHER_MINE_TIP, parent = gather, apply = Pins}
+	P:Button{F.L.GATHER_CLEAR, parent = gather, onClick = function()
+		UI.Confirm({text = F.L.GATHER_CLEAR_ASK, onAccept = function() ns.Gathering:Clear() end})
+	end}
+
 	P:Section(L.MARKERS, {note = L.MARKERS_DESC})
 	local markers = P:Check{"markersShown", L.OPT_MARKERS, apply = function()
 		ns.Pins:MarkDirty()
@@ -156,6 +164,7 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	P:Check{"dungeonMap", L.OPT_DUNGEON_MAP, tip = L.OPT_DUNGEON_MAP_TIP, apply = function() ns.DungeonMap:Apply() end}
 	P:Check{"dungeonTracker", F.L.OPT_DUNGEON_TRACKER, tip = F.L.OPT_DUNGEON_TRACKER_TIP,
 		apply = function() ns.DungeonTracker:Refresh() end}
+	P:Button{F.L.HISTORY_OPEN, onClick = function() ns.DungeonTracker:OpenHistory() end}
 end)
 
 

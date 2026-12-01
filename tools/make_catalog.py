@@ -132,6 +132,8 @@ SECTIONS = [
     ("Diálogo", "Janela de diálogo: etiquetas de missão, conversa, livro, carta, placa.", "57-dialogue-icons", sheets.DIALOGUE),
     ("Procurando grupo", "Papéis (tanque, cura, dano) e \"aceita novatos\" no topo do Procurando grupo.", "62-groupfinder-roles", sheets.GROUPFINDER),
     ("Especializações", "Cabeçalho de cada árvore na janela de talentos.", "59-spec-icons", sheets.SPECS_A + sheets.SPECS_B + sheets.SPECS_C),
+    ("Páginas da janela do personagem", "Abas nossas abaixo das do jogo: livro-caixa, Personagens, Runs de masmorra e Coleta.", "69-ledger-tab e 72-character-pages", sheets.LEDGER_TAB + sheets.CHAR_PAGES),
+    ("Item travado", "Cadeado no canto de um item travado nas bolsas (Alt+clique direito).", "71-lock", sheets.LOCK),
 ]
 
 COLS, CELL_W, CELL_H, PAD = 8, 172, 104, 6

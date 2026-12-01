@@ -25,6 +25,11 @@
 	tracker's Reset start a new one. Kept per character (ns.char.dungeonRun), so a /reload inside
 	picks it up. The enemies a full run kills are learned per account (ns.db.dungeonTrash), so
 	the next run shows how far along it is.
+
+	History (ns.db.dungeonHistory, per account, newest first, HISTORY_MAX kept): a line per run
+	that ended, written when the run is left (out of the dungeon), done (the last boss), replaced
+	by another or reset; a run carried on (back inside in time) takes its own line's place. Read
+	by the tracker (the best time, the history window) and the dungeon entrances' pins.
 --]]
 
 local _, F = ...
@@ -121,6 +126,91 @@ local function SubZone()
 end
 
 
+--[[ History ]]--
+
+local HISTORY_MAX = 100
+
+-- The bosses a run is done with: those with an encounter (the game's own bosses), else all. (The
+-- others, as the Sunken Temple's altar trolls, are often left alone.)
+local function Needed(bosses)
+	local needed = {}
+	for _, boss in ipairs(bosses) do
+		if boss.e then needed[#needed + 1] = boss end
+	end
+	return #needed > 0 and needed or bosses
+end
+
+local function DataOf(key)
+	return ns.DungeonMaps[tonumber(key) or key] or ns.DungeonMaps[key]
+end
+
+-- A run into the history: {key, name, id (the run's), char, who, class, level, at (written),
+-- time (seconds), done, bosses (defeated of the needed ones), of, kills, deaths, xp (mobs'), loot}.
+local function Archive(run)
+	if type(run) ~= "table" or not run.start then return end
+	local data = DataOf(run.key)
+	local needed = data and data.bosses and Needed(data.bosses) or {}
+	local dead = 0
+	if #needed > 0 then
+		for _, boss in ipairs(needed) do
+			if run.dead and run.dead[boss.n] then dead = dead + 1 end
+		end
+	else
+		for _ in pairs(run.dead or {}) do dead = dead + 1 end
+	end
+	if (run.kills or 0) == 0 and dead == 0 then return end
+	local money, items = Run:Loot(run)
+	local entry = {key = run.key, name = run.name, id = run.id or run.start, char = F:CharKey(), who = F.me.name,
+		class = F.me.class, level = F.me.level, at = time(), time = Run:Elapsed(run), done = run.finish and true or nil,
+		bosses = dead, of = #needed, kills = run.kills or 0, deaths = run.deaths or 0, xp = Run:MobXP(run),
+		loot = money + items}
+	local list = ns.db.dungeonHistory
+	for i = #list, 1, -1 do
+		local old = list[i]
+		if type(old) ~= "table" or (old.id == entry.id and old.key == entry.key and old.char == entry.char) then
+			table.remove(list, i)
+		end
+	end
+	table.insert(list, 1, entry)
+	for i = #list, HISTORY_MAX + 1, -1 do list[i] = nil end
+	ns:Fire("DungeonHistoryChanged")
+end
+
+local function SameDungeon(entry, key, name)
+	if key ~= nil and entry.key == tostring(key) then return true end
+	return type(name) == "string" and type(entry.name) == "string" and entry.name:lower() == name:lower()
+end
+
+-- The runs of a dungeon (its key, or its name: an entrance's pin knows only that), newest first;
+-- every run with neither.
+function Run:History(key, name)
+	local list = {}
+	for _, entry in ipairs(ns.db.dungeonHistory) do
+		if type(entry) == "table" and ((key == nil and name == nil) or SameDungeon(entry, key, name)) then
+			list[#list + 1] = entry
+		end
+	end
+	return list
+end
+
+-- The best done run of a dungeon (the shortest with every boss down), the last run and how many.
+function Run:Summary(key, name)
+	local runs = self:History(key, name)
+	local best
+	for _, entry in ipairs(runs) do
+		if entry.done and (not best or entry.time < best.time) then best = entry end
+	end
+	return best, runs[1], #runs
+end
+
+-- Experience per hour of a run (0 for a run too short to tell).
+function Run:XPPerHour(entry)
+	local seconds = entry and entry.time or 0
+	if seconds < 60 then return 0 end
+	return math.floor((entry.xp or 0) * 3600 / seconds + 0.5)
+end
+
+
 --[[ The run ]]--
 
 local function Fresh(run, key, now)
@@ -134,7 +224,8 @@ local function Ensure()
 	local now = time()
 	local run = ns.char.dungeonRun
 	if not Fresh(run, here.key, now) then
-		run = {key = tostring(here.key)}
+		Archive(run)
+		run = {key = tostring(here.key), id = now}
 		ns.char.dungeonRun = run
 	end
 	run.name = here.name or run.name
@@ -207,16 +298,6 @@ local function Started(run)
 	if not run.start then run.start = time() end
 end
 
--- The bosses a run is done with: those with an encounter (the game's own bosses), else all. (The
--- others, as the Sunken Temple's altar trolls, are often left alone.)
-local function Needed(bosses)
-	local needed = {}
-	for _, boss in ipairs(bosses) do
-		if boss.e then needed[#needed + 1] = boss end
-	end
-	return #needed > 0 and needed or bosses
-end
-
 local function AllDown(run)
 	local bosses = here and here.data and here.data.bosses
 	if not bosses or #bosses == 0 then return false end
@@ -237,6 +318,7 @@ local function CheckDone(run)
 	if run.finish or not AllDown(run) then return end
 	run.finish = time()
 	Learn(run)
+	Archive(run)
 end
 
 function Run:IsDead(key, boss)
@@ -470,6 +552,7 @@ local function OnSystem(_, text)
 	local name = resetPattern and text:match(resetPattern)
 	local run = ns.char.dungeonRun
 	if name and type(run) == "table" and run.name == name then
+		Archive(run)
 		ns.char.dungeonRun = nil
 		Changed()
 	end
@@ -525,6 +608,7 @@ local function Place()
 		if ticker then ticker:Cancel() end
 		ticker = nil
 		wipe(groupDead)
+		if was then Archive(ns.char.dungeonRun) end -- (out of the dungeon: the run so far)
 	end
 	if (was and was.key) ~= (here and here.key) then
 		ns:Fire("DungeonRunPlace")
@@ -535,6 +619,7 @@ end
 -- The tracker's Reset: a new run of the dungeon you are in.
 function Run:Reset()
 	if not here then return end
+	Archive(ns.char.dungeonRun)
 	ns.char.dungeonRun = nil
 	recentKill, recentBoss = nil, nil
 	Ensure()

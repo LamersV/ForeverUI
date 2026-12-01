@@ -9,9 +9,9 @@
 <script src="assets/foui.js"></script>
 <style>
 	/* Blizzard/Character.lua: janela 631 x 484 (UpdateSize), TITLE_H 25, painéis a 20 do topo,
-	   nosso corpo EDGE 4 além da esquerda, direita e base -> 639 x 488 desenhados.
+	   nosso corpo EDGE 4 além da esquerda, direita e base, mais FOOT 12 embaixo (margem sob a última aba) -> 639 x 500 desenhados.
 	   Painel esquerdo 398 (o modelo), direito 233 (atributos). */
-	.cw { width: 639px; height: 488px; display: block; }
+	.cw { width: 639px; height: 500px; display: block; }
 	.a { position: absolute; }
 	.tb { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; place-items: center; }
 	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
@@ -107,6 +107,32 @@
 	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
 		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; }
 	.fw > .medal img { width: 40px; height: 40px; }
+	/* uma página nossa (Blizzard/CharacterPages.lua): do título até o pé do nosso corpo, opaca; título e dica à
+	   direita do medalhão (50 + 8), conteúdo 12 para dentro, abaixo da dica */
+	.fw > .medal { z-index: 3; }
+	.pg { position: absolute; left: 4px; top: 25px; right: 4px; bottom: 4px; background: var(--window); z-index: 2; }
+	.pg .ptitle { position: absolute; left: 58px; top: 12px; right: 12px; }
+	.pg .phint { position: absolute; left: 58px; top: 33px; right: 12px; color: var(--textMuted); }
+	.pg .pbody { position: absolute; left: 12px; right: 12px; top: 78px; bottom: 12px; }
+	/* Map/Gathering.lua: as duas caixas, o resumo e o link, os nomes das colunas (18) e linhas de 36;
+	   colunas (UI.Columns): zona o resto (mín. 110), ervas 72, minérios 72, última 76 */
+	.gopt { display: flex; flex-direction: column; gap: 4px; }
+	.gsum { display: flex; justify-content: space-between; align-items: center; height: 16px; margin-top: 8px; font-size: 11px; color: var(--textMuted); }
+	.gsum .lnk { color: var(--textMuted); padding: 0 8px; }
+	.gheads, .grow { display: grid; grid-template-columns: 1fr 72px 72px 76px; }
+	.gheads { height: 18px; margin-top: 8px; padding: 0 20px 0 12px; align-items: center; font-size: 11px; color: var(--textMuted); }
+	.gheads span:not(:first-child), .grow > span { text-align: right; padding-right: 8px; }
+	.gheads img { width: 14px; height: 14px; vertical-align: -3px; }
+	.glist { position: absolute; left: 0; right: 0; top: 112px; bottom: 0; padding: 4px 20px 4px 4px; }
+	.grow { height: 36px; padding-left: 8px; border-radius: 4px; align-items: center; margin-bottom: 2px; }
+	.grow.is-hover { background: var(--goldSoft); }
+	.grow > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 8px; }
+	.grow .za { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.grow .zb { font-size: 11px; color: var(--textMuted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.grow > span { font-family: var(--font-num); font-size: 12px; }
+	.grow > span.when { font-family: inherit; font-size: 11px; color: var(--text); }
+	.tipg { width: 250px; }
+	.tipg .dl { display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>
@@ -142,6 +168,9 @@
 			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
 			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
 			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
 			<span class="mk" style="left:690px;top:52px">2</span>
 
 			<!-- painel esquerdo: modelo -->
@@ -186,7 +215,7 @@
 			<span class="mk" style="left:126px;top:430px">7</span>
 
 			<!-- linha entre os painéis -->
-			<div class="vline" style="left:402px;top:25px;bottom:4px"></div>
+			<div class="vline" style="left:402px;top:25px;bottom:16px"></div>
 
 			<!-- painel direito: abas do painel (PaperDollSidebarTab) -->
 			<span class="tbx on" style="left:457px;top:32px"><img src="img/Media/Character/tab_stats.png" alt=""></span>
@@ -225,7 +254,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Título centrado sobre a janela inteira</b> — cópia do texto do jogo na fonte Title (16) com sombra: o nome do jogador em branco nesta aba, o nome da aba em dourado nas outras. A linha dourada suave fica 25 px abaixo do topo; fechar é o nosso botão de 22.<span class="src">DressTitle · Character.lua:139-172 · TITLE_H 25 (106)</span></div></li>
-		<li><span class="n">2</span><div><b>Abas como marcadores</b> — coluna na borda direita do corpo, 30 abaixo do topo, 44 × 44 e 2 px entre elas; arredondadas só por fora. A escolhida fica ciano, mais viva e 2 px mais para fora. Ícones pintados <code>char_*</code>; a aba Personagem mostra o retrato do jogador. Abaixo da última, o marcador do <b>livro-caixa</b> (nosso, <code>char_ledger</code>: livro de contas aberto e uma moeda): abre a nossa página sobre a janela (período, de quem, uma linha por origem com Entrou, Saiu e Saldo); com ela aberta, as abas do jogo ficam apagadas e o medalhão é o dela.<span class="src">DressModeTab · Character.lua:235-277 · Kit.SideTabBox (Window.lua:503) · BuildTab, BuildPage (Hub/Ledger.lua) · Kit.CharacterCover</span></div></li>
+		<li><span class="n">2</span><div><b>Abas como marcadores</b> — coluna na borda direita do corpo, 30 abaixo do topo, 44 × 44 e 2 px entre elas; arredondadas só por fora. A escolhida fica ciano, mais viva e 2 px mais para fora. Ícones pintados <code>char_*</code>; a aba Personagem mostra o retrato do jogador. Abaixo da última, quatro marcadores nossos, cada um abre uma página nossa sobre a janela: <b>livro-caixa</b> (<code>char_ledger</code>: período, de quem, uma linha por origem com Entrou, Saiu e Saldo), <b>Personagens</b> (<code>char_alts</code>, <a href="personagens.html">personagens.html</a>), <b>Runs de masmorra</b> (<code>char_dungeons</code>, <a href="masmorra.html">masmorra.html</a>) e <b>Coleta</b> (<code>char_gathering</code>, abaixo). Com uma delas aberta, as abas do jogo ficam apagadas e o medalhão é o dela. O nosso corpo desce 12 px além da base da janela (a do jogo continua com 484): uma margem sob a última aba, e as páginas nossas vão até ali. Os três ícones novos vêm da folha 72 (<code>temp/prompts/icons/72-character-pages.md</code>): capacetes, arco de pedra com ampulheta, cesto com erva e minério.<span class="src">DressModeTab · Character.lua:235-277 · Kit.SideTabBox (Window.lua:503) · Kit.CharacterPage (Blizzard/CharacterPages.lua) · Kit.CharacterCover</span></div></li>
 		<li><span class="n">3</span><div><b>Nível e botão de recolher</b> — o texto do jogo centrado 40 abaixo do topo; a seta do jogo vira o nosso botão de página (24) com o chevron apontando para onde o painel vai.<span class="src">DressToggle · Character.lua:208 · PAGE_BUTTON 24</span></div></li>
 		<li><span class="n">4</span><div><b>Controles do modelo</b> — aproximar, afastar, girar, girar e restaurar: caixas de 22 com nossos glifos (10), metade da opacidade em repouso (do jogo).<span class="src">Kit.ModelControls · Window.lua:1226-1231</span></div></li>
 		<li><span class="n">5</span><div><b>Espaço com item</b> — nossa caixa no botão do jogo, ícone recortado, filete na cor da qualidade (épico roxo, raro azul).<span class="src">Kit.ItemButton · DressSlots (Character.lua:315)</span></div></li>
@@ -253,6 +282,9 @@
 			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
 			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
 			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
 
 			<div class="lst" style="left:12px;top:34px;width:370px;height:442px">
 				<div class="lh"><i class="glyph g-minus"></i>Clássico</div>
@@ -275,7 +307,7 @@
 			<span class="mk" style="left:390px;top:120px">3</span>
 			<span class="mk" style="left:30px;top:268px">4</span>
 
-			<div class="vline" style="left:402px;top:25px;bottom:4px"></div>
+			<div class="vline" style="left:402px;top:25px;bottom:16px"></div>
 			<div class="det" style="left:403px;top:28px;width:232px">
 				<div class="dt">Aurora Argêntea</div>
 				<div class="dl"></div>
@@ -316,6 +348,9 @@
 			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
 			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
 			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
 
 			<div class="lst" style="left:12px;top:34px;width:370px;height:442px">
 				<div class="lh"><i class="glyph g-minus"></i>Perícias de Classe</div>
@@ -336,7 +371,7 @@
 			</div>
 			<span class="mk" style="left:290px;top:390px">1</span>
 
-			<div class="vline" style="left:402px;top:25px;bottom:4px"></div>
+			<div class="vline" style="left:402px;top:25px;bottom:16px"></div>
 			<div class="det" style="left:403px;top:28px;width:232px">
 				<div class="dt">Espadas</div>
 				<div class="dl"></div>
@@ -350,6 +385,86 @@
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Barra de perícia</b> — o tipo de cor do jogo (<code>ColorType</code>: vermelho, verde, azul, branco) vira a nossa cor de dado (como as barras de status); a cor do vértice do jogo multiplica por cima.<span class="src">KIND_COLOURS · Character.lua:125-130 · PaintBar (438)</span></div></li>
 		<li><span class="n">2</span><div><b>Detalhes da perícia</b> — o mesmo painel lateral (título, linha, descrição com a nossa barra de rolagem, barra).<span class="src">DressPane(skills.SkillDetailFrame)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Aba “Coleta” <small>uma página nossa: os lugares de erva e minério colhidos, por zona; o mouse na primeira linha</small></h2>
+	<div class="stage" style="gap:16px;align-items:flex-start">
+		<div class="wrapR">
+		<div class="ui fw cw">
+			<span class="medal"><img src="img/Media/Tabs/char_gathering.png" alt=""></span>
+			<div class="tb"><span class="t-title" style="color:#fff">Aldren</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm on" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
+			<div class="pg">
+				<div class="ptitle t-heading">Coleta</div>
+				<div class="phint t-small">Cada lugar onde você colheu uma erva ou minerou um veio, por zona. Clique numa zona para abrir o mapa nela. Cardumes não entram.</div>
+				<div class="pbody">
+					<div class="gopt">
+						<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Ervas e minérios que você colheu</label>
+						<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Só o que este personagem sabe colher</label>
+					</div>
+					<div class="gsum"><span>214 lugares de coleta guardados (151 ervas, 63 minérios) em 5 zonas.</span><span class="lnk">Esquecer tudo</span></div>
+					<div class="gheads"><span style="text-align:left">Zona</span><span><img src="img/Map/Media/Markers/herb.png" alt=""> Ervas</span><span><img src="img/Map/Media/Markers/ore.png" alt=""> Minérios</span><span>Última</span></div>
+					<div class="flist glist">
+						<div class="grow is-hover">
+							<div><span class="za">Floresta do Crepúsculo</span><span class="zb">Folha-de-prata, Raiz-da-terra, Veio de Estanho ...</span></div>
+							<span>48</span><span>17</span><span class="when">há 12 min</span>
+						</div>
+						<div class="grow">
+							<div><span class="za">Montanhas Cristarrubra</span><span class="zb">Espinheira, Veio de Cobre, Folha-de-prata ...</span></div>
+							<span>39</span><span>22</span><span class="when">há 5h12</span>
+						</div>
+						<div class="grow">
+							<div><span class="za">Cerro Oeste</span><span class="zb">Flor-da-paz, Folha-de-prata, Raiz-da-terra</span></div>
+							<span>31</span><span>9</span><span class="when">28/11</span>
+						</div>
+						<div class="grow">
+							<div><span class="za">Floresta de Elwynn</span><span class="zb">Flor-da-paz, Folha-de-prata, Veio de Cobre</span></div>
+							<span>33</span><span>15</span><span class="when">24/11</span>
+						</div>
+						<div class="grow">
+							<div><span class="za">Loch Modan</span><span class="zb">Raiz-da-terra</span></div>
+							<span>-</span><span>0</span><span class="when">20/11</span>
+						</div>
+					</div>
+				</div>
+			</div>
+			<span class="mk" style="left:270px;top:100px">1</span>
+			<span class="mk" style="left:470px;top:146px">2</span>
+			<span class="mk" style="left:600px;top:146px">3</span>
+			<span class="mk" style="left:200px;top:204px">4</span>
+			<span class="mk" style="left:428px;top:262px">5</span>
+		</div>
+		</div>
+		<div class="ui ftip tipg has-mk">
+			<div>Floresta do Crepúsculo</div>
+			<div><img src="img/Map/Media/Markers/herb.png" alt="" style="width:14px;height:14px;vertical-align:-3px"> 48 · <img src="img/Map/Media/Markers/ore.png" alt="" style="width:14px;height:14px;vertical-align:-3px"> 17</div>
+			<div class="dl"><span>Folha-de-prata</span><span>41</span></div>
+			<div class="dl"><span>Raiz-da-terra</span><span>30</span></div>
+			<div class="dl"><span>Veio de Estanho</span><span>19</span></div>
+			<div class="dl"><span>Espinheira</span><span>12</span></div>
+			<div class="dl"><span>Veio de Prata</span><span>2</span></div>
+			<div class="t-small" style="margin-top:6px">Clique: abrir o mapa nesta zona</div>
+			<span class="mk" style="left:-10px;top:-10px">6</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>As duas opções</b>, as mesmas de Opções &gt; Mapa &gt; Coleta: mostrar os lugares no mapa-múndi e no minimapa, e só o que este personagem sabe colher (ervas com Herborismo, minérios com Mineração).<span class="src">Build · ns.db.gather, gatherOnlyMine · Map/Gathering.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Resumo</b>: quantos lugares estão guardados, de cada tipo, em quantas zonas.<span class="src">Zones · Refresh</span></div></li>
+		<li><span class="n">3</span><div><b>Esquecer tudo</b>: pergunta antes e apaga os lugares de todos os personagens (some quando não há nenhum). O mesmo que <code>/foui map coleta limpar</code>.<span class="src">Gathering:Clear · UI.Confirm</span></div></li>
+		<li><span class="n">4</span><div><b>Uma zona por linha</b>, a colhida por último primeiro: o nome e, embaixo, os três nomes mais colhidos ali; quantos lugares de erva e de minério; quando foi a última coleta. Na janela recolhida a coluna da zona fica mais estreita (as quatro cabem). Um clique abre o mapa-múndi nessa zona.<span class="src">UpdateRow · OpenZone · UI.Columns</span></div></li>
+		<li><span class="n">5</span><div><b>Ícones das colunas</b>: os marcadores de erva e de minério, os mesmos dos pinos no mapa e no minimapa.<span class="src">ICONS · Map/Media/Markers</span></div></li>
+		<li><span class="n">6</span><div><b>Dica da linha</b>: a zona, os totais e cada nome colhido ali com quantas vezes.<span class="src">ZoneTip</span></div></li>
 	</ol>
 </section>
 

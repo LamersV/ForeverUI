@@ -23,6 +23,7 @@ Core\Character.lua
 Core\Reload.lua
 Core\Profiler.lua
 Core\Taint.lua
+Core\Debug.lua
 
 # Theme and widgets: the look (tokens, fonts, art) and the controls every part builds with
 Theme\Tokens.lua
@@ -89,6 +90,7 @@ Blizzard\Training\Data\TrainerFactions.lua
 Blizzard\Training\Tab.lua
 Blizzard\SpellBook.lua
 Blizzard\Character.lua
+Blizzard\CharacterPages.lua
 Blizzard\Inspect.lua
 Blizzard\Loot.lua
 Blizzard\LootRolls.lua
@@ -154,6 +156,7 @@ Hub\Performance.lua
 Hub\ActionBars.lua
 Hub\Gold.lua
 Hub\Ledger.lua
+Hub\Characters.lua
 Hub\Automation.lua
 Hub\Tracking.lua
 Hub\PopupKeys.lua
@@ -211,6 +214,7 @@ Map\Points.lua
 Map\Death.lua
 Map\Directions.lua
 Map\Rares.lua
+Map\Gathering.lua
 Map\FlightTimer.lua
 Map\Markers.lua
 Map\QuestAreas.lua

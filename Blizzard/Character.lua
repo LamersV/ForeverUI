@@ -2,8 +2,9 @@
 	ForeverUI - Character: the character window and its tabs in our look (see Blizzard/Core.lua for the rules)
 
 	One window like ours (Blizzard/Window.lua): dark body (EDGE past the window's left, right and
-	bottom, so the model's square background sits inside our rim; anchored to the window, it
-	follows UpdateSize in both states), thin gold rim, the title centred over the whole window, a
+	bottom, so the model's square background sits inside our rim, and FOOT more at the bottom: room
+	under the side tabs, whose column with our pages' tabs reaches the window's bottom; anchored to
+	the window, it follows UpdateSize in both states), thin gold rim, the title centred over the whole window, a
 	line under it and one between the two panes, our close button; our medallion in the top
 	left corner (Kit.MedallionArt) with the side tab's painted icon (the character tab's: the
 	player's class), the game's portrait faded; the side tabs as one column
@@ -111,6 +112,9 @@ local PANE_TOP = 20 -- the panes start 20 down (LeftPaneHost at TOPLEFT 0, -20)
 -- our body past the window's left, right and bottom edges: the model's square background
 -- (CharacterModelScene, to LeftPaneHost's left, right and bottom) then sits inside our rim
 local EDGE = T.space.xs
+-- our body this much further below the window's bottom (the game's window keeps its 484): a margin
+-- under the last side tab (our pages', Blizzard/CharacterPages.lua, which reach down to it too)
+local FOOT = T.space.md
 -- the title's text kept clear of the medallion (Kit.MEDALLION, EDGE left of the window's
 -- edge) and the close box, the same on both sides
 local TITLE_SIDE = Kit.MEDALLION
@@ -195,7 +199,8 @@ local function DressWindow()
 	local body = Kit.Body(window, TITLE_H)
 	body:ClearAllPoints()
 	body:SetPoint("TOPLEFT", window, "TOPLEFT", -EDGE, 0)
-	body:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", EDGE, -EDGE)
+	body:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", EDGE, -(EDGE + FOOT))
+	Kit.CharacterCover.foot = FOOT
 	Kit.FadePortraitFrame(window)
 	F.Call(DressMedallion)
 	F.Call(DressTitle, body)
@@ -260,11 +265,13 @@ local TAB_ICONS = {
 	StatisticsTab = "char_statistics",
 }
 
--- A page of another part laid over the window with a side tab of its own (Hub/Ledger.lua's gold
--- ledger): it sets cover.open (a function, true while its page shows) and cover.icon (its
--- medallion icon, "Media/..."), and calls cover.Repaint() as its page opens and closes. While
+-- A page of another part laid over the window with a side tab of its own (Blizzard/CharacterPages.lua:
+-- the gold ledger, the characters, the dungeon runs, the gathering): it sets cover.open (a function,
+-- true while a page shows) and cover.icon (its medallion icon, "Media/..."), and calls
+-- cover.Repaint() as a page opens and closes. While
 -- it shows, the game's tabs are painted unselected (the game's own selection is left alone) and
--- the medallion is its. cover.medallion: the medallion's frame (ours), to be kept over the page.
+-- the medallion is its. cover.medallion: the medallion's frame (ours), to be kept over the page;
+-- cover.foot: how far our body reaches below the window's bottom (past EDGE), once dressed.
 local cover = {}
 Kit.CharacterCover = cover
 

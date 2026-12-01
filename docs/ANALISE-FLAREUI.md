@@ -75,7 +75,7 @@ Correção ao relatório de interfaces: ele sugeria um registro salvo de erros. 
 
 ## 5. Funcionalidades que o FlareUI tem e o ForeverUI não
 
-**Em espera (decisão do usuário, 17/11): só documentado, nada será implementado por enquanto.** Levantamento de 17/11. Primeiro cada página de opções do FlareUI foi comparada com o nosso código. Algo só entrou como "falta" depois de não aparecer numa busca por vários nomes no ForeverUI. O que fazemos de outro jeito não entra. **"Confirmar no jogo"** quer dizer que a premissa vem do código do FlareUI e não foi testada neste cliente.
+**Em espera (decisão do usuário, 17/11): só documentado, nada será implementado por enquanto.** Exceção pedida em 01/12/2026 (roteiro R37): as receitas já conhecidas em cinza no vendedor (parte do 5.1.10) e a XP das missões na barra (5.2.6) foram feitas. Levantamento de 17/11. Primeiro cada página de opções do FlareUI foi comparada com o nosso código. Algo só entrou como "falta" depois de não aparecer numa busca por vários nomes no ForeverUI. O que fazemos de outro jeito não entra. **"Confirmar no jogo"** quer dizer que a premissa vem do código do FlareUI e não foi testada neste cliente.
 
 ### 5.1 Recomendadas (bom valor no Forever, esforço pequeno ou médio)
 

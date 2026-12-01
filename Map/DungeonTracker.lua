@@ -12,6 +12,11 @@
 	The cross hides it until the next run (/foui map dungeon brings it back); Reset starts the run
 	over. Moved in the game's Edit Mode (Layout/EditMode.lua). On and off by the option
 	"dungeonTracker".
+
+	History (DungeonRun.lua's): the time's tooltip gives the dungeon's best run; the History link
+	opens the runs, a page of the character window with its own side tab (this dungeon's or all,
+	a row each: when, who, time, bosses, enemies, deaths, XP per hour, loot); /foui map history
+	opens it too, and the dungeon entrances' pins say the best and the last run (AddRunLines).
 --]]
 
 local _, F = ...
@@ -51,6 +56,29 @@ F.AddStrings({
 	TRACKER_RIGHT_DEAD = "Right-click: mark it defeated, or not",
 	TRACKER_COMBAT = "The map opens after the fight.",
 	TRACKER_NOT_IN = "You are not in a dungeon.",
+	TRACKER_BEST = "Best: %s (%s, level %d)",
+	TRACKER_RUNS = "Runs: %d",
+	TRACKER_HISTORY = "History",
+	TRACKER_HISTORY_TIP = "Your runs of this dungeon (and of the others): time, bosses, enemies, deaths, XP per hour and loot.",
+	HISTORY_TITLE = "Dungeon runs",
+	HISTORY_THIS = "This dungeon",
+	HISTORY_ALL = "All dungeons",
+	HISTORY_EMPTY = "No run kept yet. A run enters the history when you leave the dungeon, defeat its last boss or reset it.",
+	HISTORY_OPEN = "Open the dungeon runs",
+	MENU_RUNS = "Dungeon runs",
+	HISTORY_HINT = "Every dungeon run that ended: time, bosses, enemies, deaths, XP per hour and loot. Hover a run for all of it.",
+	HISTORY_UNDONE = "(not finished)",
+	HISTORY_WHEN = "When",
+	HISTORY_WHO = "Who",
+	HISTORY_TIME = "Time",
+	HISTORY_BOSSES = "Bosses",
+	HISTORY_KILLS = "Enemies",
+	HISTORY_DEATHS = "Deaths",
+	HISTORY_XPH = "XP/h",
+	HISTORY_LOOT = "Loot",
+	HISTORY_PIN = "Your runs: %d  ·  best %s  ·  last %s",
+	HISTORY_PIN_NOBEST = "Your runs: %d  ·  last %s",
+	HISTORY_PIN_WING = "  %s: best %s",
 	OPT_DUNGEON_TRACKER = "Dungeon tracker",
 	OPT_DUNGEON_TRACKER_TIP = "Inside a dungeon, a panel with the run: the time, the experience from mobs, the loot's worth, the enemies killed, the deaths, and the bosses and rares (a click opens the boss on the dungeon's map). Moved in Edit Mode.",
 }, {
@@ -80,6 +108,29 @@ F.AddStrings({
 	TRACKER_RIGHT_DEAD = "Clique direito: marcar como derrotado, ou não",
 	TRACKER_COMBAT = "O mapa abre depois da luta.",
 	TRACKER_NOT_IN = "Você não está numa masmorra.",
+	TRACKER_BEST = "Melhor: %s (%s, nível %d)",
+	TRACKER_RUNS = "Runs: %d",
+	TRACKER_HISTORY = "Histórico",
+	TRACKER_HISTORY_TIP = "Suas runs desta masmorra (e das outras): tempo, chefes, inimigos, mortes, XP por hora e saque.",
+	HISTORY_TITLE = "Runs de masmorra",
+	HISTORY_THIS = "Esta masmorra",
+	HISTORY_ALL = "Todas as masmorras",
+	HISTORY_EMPTY = "Nenhuma run guardada ainda. Uma run entra no histórico quando você sai da masmorra, derrota o último chefe ou zera a run.",
+	HISTORY_OPEN = "Abrir as runs de masmorra",
+	MENU_RUNS = "Runs de masmorra",
+	HISTORY_HINT = "Cada run de masmorra que terminou: tempo, chefes, inimigos, mortes, XP por hora e saque. Passe o mouse numa run para ver tudo.",
+	HISTORY_UNDONE = "(não terminou)",
+	HISTORY_WHEN = "Quando",
+	HISTORY_WHO = "Quem",
+	HISTORY_TIME = "Tempo",
+	HISTORY_BOSSES = "Chefes",
+	HISTORY_KILLS = "Inimigos",
+	HISTORY_DEATHS = "Mortes",
+	HISTORY_XPH = "XP/h",
+	HISTORY_LOOT = "Saque",
+	HISTORY_PIN = "Suas runs: %d  ·  melhor %s  ·  última %s",
+	HISTORY_PIN_NOBEST = "Suas runs: %d  ·  última %s",
+	HISTORY_PIN_WING = "  %s: melhor %s",
 	OPT_DUNGEON_TRACKER = "Painel da masmorra",
 	OPT_DUNGEON_TRACKER_TIP = "Dentro da masmorra, um painel com a run: tempo, experiência de mobs, valor do saque, inimigos mortos, mortes, e os chefes e raros (um clique abre o chefe no mapa da masmorra). Mova no Modo de Edição.",
 })
@@ -99,7 +150,7 @@ local TICK = 1 -- seconds between redraws of the time
 local PORTRAITS = ns.MEDIA .. "Portraits\\"
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
-local panel, title, resetLink, closeButton, rule, raresLabel
+local panel, title, resetLink, historyLink, closeButton, rule, raresLabel
 local stats = {}
 local bossButtons, rareButtons = {}, {}
 local builtFor -- the dungeon key the portraits were laid out for
@@ -132,6 +183,16 @@ end
 local function LootTip()
 	local money, items = Run:Loot(Run:Get())
 	return L.TRACKER_LOOT_TIP:format(Run:Money(money), Run:Money(items))
+end
+
+-- the time's tooltip: what it counts, then this dungeon's best run and how many were kept
+local function TimeTip()
+	local key, _, name = Run:Here()
+	local best, _, count = Run:Summary(key, name)
+	local text = L.TRACKER_TIME_TIP
+	if count > 0 then text = text .. "\n\n" .. L.TRACKER_RUNS:format(count) end
+	if best then text = text .. "\n" .. L.TRACKER_BEST:format(Run:Clock(best.time), best.who or "?", best.level or 0) end
+	return text
 end
 
 
@@ -325,14 +386,17 @@ local function Build()
 	end})
 	UI.AttachTooltip(resetLink, {L.TRACKER_RESET, L.TRACKER_RESET_TIP})
 	resetLink:SetPoint("RIGHT", closeButton, "LEFT", -T.space.xs, 0)
+	historyLink = UI.Link(panel, {text = L.TRACKER_HISTORY, onClick = function() Tracker:OpenHistory(true) end})
+	UI.AttachTooltip(historyLink, {L.TRACKER_HISTORY, L.TRACKER_HISTORY_TIP})
+	historyLink:SetPoint("RIGHT", resetLink, "LEFT", 0, 0)
 	title = UI.Label(panel, nil, "Title")
 	title:SetPoint("TOPLEFT", PAD, -T.space.sm)
-	title:SetPoint("RIGHT", resetLink, "LEFT", -T.space.xs, 0)
+	title:SetPoint("RIGHT", historyLink, "LEFT", -T.space.xs, 0)
 	title:SetJustifyH("LEFT")
 	title:SetWordWrap(false)
 
 	local cells = {
-		Stat("time", L.TRACKER_TIME, L.TRACKER_TIME_TIP), Stat("xp", L.TRACKER_XP, L.TRACKER_XP_TIP),
+		Stat("time", L.TRACKER_TIME, TimeTip), Stat("xp", L.TRACKER_XP, L.TRACKER_XP_TIP),
 		Stat("loot", L.TRACKER_LOOT, LootTip), Stat("kills", L.TRACKER_KILLS, L.TRACKER_KILLS_TIP),
 		Stat("deaths", L.TRACKER_DEATHS, L.TRACKER_DEATHS_TIP), Stat("bosses", L.TRACKER_BOSSES),
 	}
@@ -377,6 +441,195 @@ function Tracker:Refresh()
 	Redraw()
 	panel:Show()
 end
+
+--[[ History: a page of the character window ]]--
+
+-- (Blizzard/CharacterPages.lua, our side tab under the window's own): the runs of a dungeon or
+-- of all, a row each: when, who, time, bosses, enemies, deaths, XP per hour, loot, the columns
+-- that fit the window's width (UI.Columns: 631, or 398 with its right pane collapsed); the
+-- row's tooltip has the whole run. "This dungeon": the one asked (/foui map history <name>),
+-- the one you are in, else the last run's.
+
+local HISTORY_ROW = 24
+local HISTORY_ICON = "char_dungeons" -- Media/Tabs (temp/prompts/icons/72-character-pages.md)
+-- left to right: key, width (0: the rest), keep (1: the last dropped), the rest's least width
+local HISTORY_COLUMNS = UI.Columns({{"when", 0, 1, 96}, {"who", 110, 5}, {"time", 52, 2}, {"bosses", 48, 3},
+	{"kills", 56, 7}, {"deaths", 48, 6}, {"xph", 64, 8}, {"loot", 84, 4}})
+local HISTORY_KEYS = {"when", "who", "time", "bosses", "kills", "deaths", "xph", "loot"}
+local NUMBERS = {time = true, bosses = true, kills = true, deaths = true, xph = true, loot = true}
+local historyPage -- Kit.CharacterPage
+local historyAll = false -- every dungeon (else the one asked, you are in or ran last)
+local historyKey, historyName -- the dungeon shown when not all
+
+local function Ago(stamp)
+	return type(stamp) == "number" and date("%d/%m %H:%M", stamp) or "?"
+end
+
+local function Who(entry)
+	local color = entry.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.class]
+	local name = entry.who or "?"
+	return color and color:WrapTextInColorCode(name) or name
+end
+
+-- The dungeon shown when not all: the one asked, the one you are in, else the last run's.
+local function PickDungeon()
+	if historyKey or historyName then return true end
+	local key, _, name = Run:Here()
+	if key then
+		historyKey, historyName = key, name
+		return true
+	end
+	local last = ns.db.dungeonHistory[1]
+	if type(last) == "table" then
+		historyKey, historyName = last.key, last.name
+		return true
+	end
+	return false
+end
+
+local function HistoryTip(row)
+	local entry = row.fuiData
+	if not entry then return end
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(entry.name or "?")
+	GameTooltip:AddLine(Ago(entry.id or entry.at), 1, 1, 1)
+	local r, g, b = T.RGBA("textMuted")
+	local function Line(label, value) GameTooltip:AddDoubleLine(label, value, r, g, b, 1, 1, 1) end
+	Line(L.HISTORY_WHO, Who(entry) .. " " .. (entry.level or "?"))
+	Line(L.HISTORY_TIME, Run:Clock(entry.time) .. (entry.done and "" or T.Paint("textMuted", "  " .. L.HISTORY_UNDONE)))
+	Line(L.HISTORY_BOSSES, ("%d/%d"):format(entry.bosses or 0, entry.of or 0))
+	Line(L.HISTORY_KILLS, entry.kills or 0)
+	Line(L.HISTORY_DEATHS, entry.deaths or 0)
+	local xph = Run:XPPerHour(entry)
+	Line(L.HISTORY_XPH, xph > 0 and (BreakUpLargeNumbers and BreakUpLargeNumbers(xph) or xph) or "-")
+	Line(L.HISTORY_LOOT, Run:Money(entry.loot))
+	GameTooltip:Show()
+end
+
+local function BuildHistoryRow(row)
+	for _, key in ipairs(HISTORY_KEYS) do
+		local label = UI.Label(row, nil, NUMBERS[key] and "Number" or "Small")
+		label:SetJustifyH(NUMBERS[key] and "RIGHT" or "LEFT")
+		label:SetWordWrap(false)
+		row[key] = label
+	end
+end
+
+local function UpdateHistoryRow(row, entry)
+	HISTORY_COLUMNS:Place(row)
+	-- (all: the dungeon first, the column may be narrow; the tooltip has the hour)
+	row.when:SetText(historyAll and (T.Paint("title", entry.name or "?") .. "  " .. date("%d/%m", entry.id or entry.at or 0))
+		or Ago(entry.id or entry.at))
+	row.who:SetText(Who(entry) .. T.Paint("textMuted", " " .. (entry.level or "?")))
+	row.time:SetText(entry.done and Run:Clock(entry.time) or T.Paint("textMuted", Run:Clock(entry.time)))
+	row.bosses:SetText(("%d/%d"):format(entry.bosses or 0, entry.of or 0))
+	row.kills:SetText(entry.kills or 0)
+	row.deaths:SetText((entry.deaths or 0) > 0 and T.Paint("danger", entry.deaths) or 0)
+	local xph = Run:XPPerHour(entry)
+	row.xph:SetText(xph > 0 and (BreakUpLargeNumbers and BreakUpLargeNumbers(xph) or xph) or "-")
+	row.loot:SetText(Run:Money(entry.loot))
+end
+
+local function RefreshHistory(frame)
+	if not historyAll and not PickDungeon() then historyAll = true end
+	local runs = historyAll and Run:History() or Run:History(historyKey, historyName)
+	frame.list:SetData(runs)
+	frame.scope:SetText(historyAll and L.HISTORY_ALL or (historyName or L.HISTORY_THIS))
+	local best = not historyAll and Run:Summary(historyKey, historyName)
+	frame.best:SetText(best and L.TRACKER_BEST:format(Run:Clock(best.time), best.who or "?", best.level or 0) or "")
+end
+
+local function ResizeHistory(frame, width)
+	if HISTORY_COLUMNS:Fit(frame.list:RowWidth(width)) then
+		HISTORY_COLUMNS:Place(frame.head)
+		frame.list:Refresh()
+	end
+end
+
+local function BuildHistory(frame, content)
+	frame.scope = UI.Button(content, {text = L.HISTORY_THIS, width = 180, onClick = function()
+		historyAll = not historyAll
+		if historyPage then historyPage:Refresh() end
+	end})
+	frame.scope:SetPoint("TOPLEFT")
+	frame.best = UI.Label(content, nil, "Small")
+	-- (its right end on the button's middle line: the content's top right, half the button down)
+	frame.best:SetPoint("LEFT", frame.scope, "RIGHT", T.space.md, 0)
+	frame.best:SetPoint("RIGHT", content, "TOPRIGHT", 0, -frame.scope:GetHeight() / 2)
+	frame.best:SetJustifyH("LEFT")
+	frame.best:SetWordWrap(false)
+	frame.list = UI.List(content, {rowHeight = HISTORY_ROW, empty = L.HISTORY_EMPTY,
+		build = function(row)
+			BuildHistoryRow(row)
+			row:HookScript("OnEnter", HistoryTip)
+			row:HookScript("OnLeave", function() GameTooltip:Hide() end)
+		end, update = UpdateHistoryRow})
+	frame.list:SetPoint("TOPLEFT", frame.scope, "BOTTOMLEFT", 0, -(T.space.sm + HISTORY_ROW))
+	frame.list:SetPoint("BOTTOMRIGHT")
+	-- the columns' names over the rows (the list's rows sit 4 in and leave the scroll bar's room)
+	local head = CreateFrame("Frame", nil, content)
+	head:SetHeight(HISTORY_ROW)
+	head:SetPoint("BOTTOMLEFT", frame.list, "TOPLEFT", 4, 0)
+	head:SetPoint("BOTTOMRIGHT", frame.list, "TOPRIGHT", -(4 + T.size.scrollBar + 6), 0)
+	BuildHistoryRow(head)
+	for key, text in pairs({when = L.HISTORY_WHEN, who = L.HISTORY_WHO, time = L.HISTORY_TIME, bosses = L.HISTORY_BOSSES,
+		kills = L.HISTORY_KILLS, deaths = L.HISTORY_DEATHS, xph = L.HISTORY_XPH, loot = L.HISTORY_LOOT}) do
+		head[key]:SetFontObject(T.font.Small)
+		head[key]:SetText(text)
+		head[key]:SetTextColor(T.RGBA("textMuted"))
+	end
+	frame.head = head
+end
+
+-- The history page: of the dungeon you are in (here = true, or a name: /foui map history
+-- <name>), else of the last dungeon asked, else every one.
+function Tracker:OpenHistory(which)
+	local key, _, name = Run:Here()
+	if type(which) == "string" then
+		historyKey, historyName, historyAll = nil, which, false
+	elseif key then
+		historyKey, historyName, historyAll = key, name, false
+	end
+	if historyPage then
+		historyPage:Open()
+		historyPage:Refresh()
+	end
+end
+
+-- The pin of a dungeon's entrance: your runs of it (by any of its names) and the best of each
+-- wing (children: its wings' English names, as Scarlet Monastery's).
+function Tracker:AddRunLines(tooltip, names, children)
+	local best, last, count
+	for _, name in ipairs(names) do
+		if type(name) == "string" and name ~= "" then
+			best, last, count = Run:Summary(nil, name)
+			if count > 0 then break end
+		end
+	end
+	if count and count > 0 then
+		local r, g, b = T.RGBA("accent")
+		if best then
+			tooltip:AddLine(L.HISTORY_PIN:format(count, Run:Clock(best.time), Ago(last.id or last.at)), r, g, b)
+		else
+			tooltip:AddLine(L.HISTORY_PIN_NOBEST:format(count, Ago(last.id or last.at)), r, g, b)
+		end
+	end
+	for _, child in ipairs(children or {}) do
+		local wing = ns.Name(child)
+		local wingBest = Run:Summary(nil, wing) or Run:Summary(nil, child)
+		if wingBest then
+			local r, g, b = T.RGBA("accent")
+			tooltip:AddLine(L.HISTORY_PIN_WING:format(wing, Run:Clock(wingBest.time)), r, g, b)
+		end
+	end
+end
+
+ns:On("DungeonHistoryChanged", function() if historyPage then historyPage:Refresh() end end)
+
+ns:On("Login", function()
+	historyPage = F.SkinKit.CharacterPage({key = "dungeons", order = 30, icon = HISTORY_ICON, title = L.HISTORY_TITLE,
+		hint = L.HISTORY_HINT, build = BuildHistory, refresh = RefreshHistory, resize = ResizeHistory})
+end)
 
 -- /foui map dungeon: back after its cross.
 function Tracker:Show()

@@ -1,5 +1,7 @@
 # Melhorias planejadas – !ForeverHub
 
+> **Histórico.** Desde 01/12/2026 as pendências estão juntas em [`docs/PENDENCIAS.md`](../PENDENCIAS.md). Este arquivo fica como registro do que o ForeverHub planejou e fez (os comandos `/fh` viraram `/foui`). Itens resolvidos em 01/12: `/fh debug` (agora `/foui debug`), busca por espaço e "vinculado", contar itens do correio, equipamento de outros personagens e janela de personagens, recargas de profissão.
+
 Levantamento feito em 31/10/2026, antes do primeiro teste no jogo.
 Regra do projeto: alterar apenas os arquivos do `!ForeverHub`, nunca os addons originais.
 

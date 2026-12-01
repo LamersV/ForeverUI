@@ -64,6 +64,9 @@ ns.defaults = {
 	raresSound = true,
 	npcNames = {}, -- npcID -> "name\ntitle" in the game's language, asked from the server (Services.lua)
 	rareSeen = {}, -- npcID -> sighting (Rares.lua), shared by the account's characters
+	gather = true, -- the herbs and ore gathered, on the map and the minimap (Gathering.lua)
+	gatherOnlyMine = true, -- ...only the kinds this character gathers
+	gatherNodes = {}, -- zone map ID -> the places gathered (Gathering.lua), shared by the account
 	pinScale = 1,
 	pinAlpha = 1, -- opacity of the world map's pins
 	coordsMap = true, -- the player's and the cursor's at the bottom of the world map (this client shows none)
@@ -88,6 +91,7 @@ ns.defaults = {
 	dungeonTracker = true, -- the run's panel inside a dungeon (DungeonTracker.lua)
 	dungeonTrackerPositions = {}, -- ...its place
 	dungeonTrash = {}, -- dungeon key -> enemies a run with every boss down killed (DungeonRun.lua)
+	dungeonHistory = {}, -- the runs that ended, newest first (DungeonRun.lua)
 	mapButtons = true, -- zoom in, zoom out and center buttons
 	mapFollow = true, -- zoomed in, the view follows the character
 	mapOpenZoom = true, -- opened on the map you are in: at the zoom it was closed at there, around you
@@ -508,6 +512,10 @@ ns:RegisterCommand("map", function(msg)
 		ns.MapZoom:DumpButtons()
 	elseif cmd == "masmorra" or cmd == "dungeon" then
 		ns.DungeonTracker:Show()
+	elseif cmd == "coleta" or cmd == "gather" then
+		ns.Gathering:Report(rest)
+	elseif cmd == "historico" or cmd == "history" then
+		ns.DungeonTracker:OpenHistory(rest ~= "" and rest or nil)
 	elseif cmd == "raio" or cmd == "radius" then
 		ns.Minimap.ReportRadius()
 	elseif cmd == "areas" then

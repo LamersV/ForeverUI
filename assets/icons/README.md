@@ -12,7 +12,7 @@ cada célula (`#n`) é o da tabela abaixo. Este catálogo é só referência: o 
   para atualizar este catálogo.
 - Arquivo novo de mídia pede reiniciar o jogo; arquivo trocado, só `/reload`.
 
-Total: 238 ícones.
+Total: 243 ícones.
 
 Versão limpa para outros apps (uma folha por escopo, 1024 x 1024, células de 128 px, sem
 texto): [sheets/](sheets/README.md), gerada por `python -I tools/export_assets.py temp`.
@@ -401,3 +401,22 @@ Cabeçalho de cada árvore na janela de talentos. Prompt: `59-spec-icons`.
 | 236 | `Media/Specs/druid_balance.tga` |
 | 237 | `Media/Specs/druid_feral.tga` |
 | 238 | `Media/Specs/druid_restoration.tga` |
+
+## Páginas da janela do personagem
+
+Abas nossas abaixo das do jogo: livro-caixa, Personagens, Runs de masmorra e Coleta. Prompt: `69-ledger-tab e 72-character-pages`.
+
+| # | Arquivo |
+|---|---|
+| 239 | `Media/Tabs/char_ledger.tga` |
+| 240 | `Media/Tabs/char_alts.tga` |
+| 241 | `Media/Tabs/char_dungeons.tga` |
+| 242 | `Media/Tabs/char_gathering.tga` |
+
+## Item travado
+
+Cadeado no canto de um item travado nas bolsas (Alt+clique direito). Prompt: `71-lock`.
+
+| # | Arquivo |
+|---|---|
+| 243 | `Hub/Media/lock.tga` |

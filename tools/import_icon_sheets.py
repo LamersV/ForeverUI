@@ -167,6 +167,12 @@ LEDGER_TAB = folder("../Media/Tabs", ["char_ledger"])
 # the macro window's medallion (temp/prompts/icons/70-macro.md)
 MACRO = folder("../Media/Tabs", ["macro"])
 
+# a locked item in the bags (temp/prompts/icons/71-lock.md)
+LOCK = ["../Hub/Media/lock"] + [None] * 3
+
+# the character window's pages: characters, dungeon runs, gathering (temp/prompts/icons/72-character-pages.md)
+CHAR_PAGES = folder("../Media/Tabs", ["char_alts", "char_dungeons", "char_gathering"]) + [None]
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("arte/icones/42-ui-a.png", 4, 4, UI_A),
@@ -204,6 +210,8 @@ SHEETS = [
     ("arte/icones/68-bestiary-tabs.png", 2, 2, BESTIARY_TABS),
     ("arte/icones/69-ledger-tab.png", 1, 1, LEDGER_TAB),
     ("arte/icones/70-macro.png", 1, 1, MACRO),
+    ("arte/icones/71-lock.png", 2, 2, LOCK),
+    ("arte/icones/72-character-pages.png", 2, 2, CHAR_PAGES),
 ]
 
 
