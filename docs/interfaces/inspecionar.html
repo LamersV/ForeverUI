@@ -91,6 +91,9 @@
 	.kv { font-size: 12px; color: var(--textMuted); line-height: 1.5; }
 	.kv b { font-weight: 400; color: var(--text); }
 	.kv .num { color: var(--text); }
+	.spots { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+	.spots a { font-size: 12px; color: var(--textMuted); padding: 0 8px; line-height: 16px; border-radius: 3px; }
+	.spots a:first-child { color: var(--text); background: var(--hover); }
 
 	/* fraquezas: linhas de magia do grimório */
 	.sp { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border-radius: 4px; font-size: 12px; }
@@ -244,6 +247,12 @@
 
 					<div class="fhead">Encontros <small>todos os seus personagens</small></div>
 					<div class="kv">Visto <b class="num">14×</b> · última vez <b>hoje, 21:04</b></div>
+
+					<div class="fhead">Onde foi visto</div>
+					<div class="spots">
+						<a>Bosque do Corvo (52.4, 38.1) <span class="t-disabled">hoje, 21:04</span></a>
+						<a>Bosque do Corvo (47.9, 41.6) <span class="t-disabled">ontem, 19:22</span></a>
+					</div>
 				</div>
 				<div class="fscroll" style="--top:0%;--h:90%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
 			</div>
@@ -252,6 +261,7 @@
 			<span class="mk" style="left:306px;top:256px">11</span>
 			<span class="mk" style="left:330px;top:318px">12</span>
 			<span class="mk" style="left:350px;top:386px">13</span>
+			<span class="mk" style="left:420px;top:440px">30</span>
 		</div></div>
 	</div>
 	<ol class="legend">
@@ -268,6 +278,7 @@
 		<li><span class="n">11</span><div><b>Auras</b> — até 12, os bônus e depois as penalidades, com o filete na cor do tipo de dissipação (Magia azul). O texto conta os bônus de Magia e diz quais classes removem (em ciano quando a sua é uma), e quantas penalidades são suas. A dica é a da aura do jogo.<span class="src">RefreshAuras · Window.lua · Rules.MagicRemovers · F.AuraLook.TypeRGB</span></div></li>
 		<li><span class="n">12</span><div><b>Conjurando</b> — a barra da magia atual e se ela pode ser interrompida. Some quando ele não está conjurando.<span class="src">UnitCastingInfo · UnitChannelInfo · T.castColor</span></div></li>
 		<li><span class="n">13</span><div><b>Encontros</b> — quantas vezes o NPC foi visto e quando por último, somando todos os personagens da conta.<span class="src">CombatText · Window.lua · ForeverUIDB.bestiaryNpcs</span></div></li>
+		<li><span class="n">30</span><div><b>Onde foi visto</b> — até 5 lugares, o mais recente primeiro: a sua posição quando ele foi o alvo, o foco ou ficou sob o mouse, fora de instâncias (perto, não exata). Um lugar perto de outro já guardado toma o lugar dele. Clique: o mapa abre na zona com o destino marcado ali. Sem lugar ainda, uma nota diz como entra (aqui, o fim da rolagem).<span class="src">TakeSpot · ns.ShowSpot · Bestiary/Core.lua · o.spots · Window.lua</span></div></li>
 	</ol>
 </section>
 

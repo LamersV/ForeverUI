@@ -528,6 +528,16 @@ local function BuildOverview(page)
 
 	o.hCombat = UI.Header(content, L.BES_SEC_COMBAT .. "  " .. T.Paint("textMuted", L.BES_ALL_CHARS), PAGE_W)
 	o.combat = UI.Note(content, nil, PAGE_W)
+
+	-- where it was seen (Core.lua's entry.p): a link per place opens our map there with the waypoint
+	o.hSpots = UI.Header(content, L.BES_SEC_SPOTS, PAGE_W)
+	o.spotsNote = UI.Note(content, L.BES_SPOTS_NONE, PAGE_W)
+	o.spots = {}
+	for i = 1, 5 do
+		local link = UI.Link(content, {onClick = function(self) ns.ShowSpot(self.spot) end})
+		UI.AttachTooltip(link, {L.BES_SPOT_TIP_TITLE, L.BES_SPOT_TIP})
+		o.spots[i] = link
+	end
 end
 
 -- A value for a bar's text, secret or not: the game's formatter takes a secret one and hands
@@ -766,8 +776,9 @@ RefreshOverview = function()
 	local entry, unit = current.entry, current.unit
 	local stack = UI.Stack(o.content, 0, 0, GAP)
 	local all = {o.empty, o.hSheet, o.sheet, o.hAuras, o.auras, o.auraNote,
-		o.hCast, o.cast, o.castNote, o.hCombat, o.combat}
+		o.hCast, o.cast, o.castNote, o.hCombat, o.combat, o.hSpots, o.spotsNote}
 	for _, piece in ipairs(all) do piece:Hide() end
+	for _, link in ipairs(o.spots) do link:Hide() end
 	o.castDriver:Hide()
 	-- the fixed health block, live only
 	local live = current.id and entry and unit
@@ -804,6 +815,17 @@ RefreshOverview = function()
 	Add(o.hCombat, T.space.lg)
 	o.combat:SetLabel(CombatText(entry))
 	Add(o.combat)
+	Add(o.hSpots, T.space.lg)
+	local spots = type(entry.p) == "table" and entry.p or {}
+	for i, link in ipairs(o.spots) do
+		local spot = spots[i]
+		if type(spot) == "table" and type(spot[1]) == "number" then
+			link.spot = spot
+			link:SetText(ns.SpotText(spot) .. "  " .. T.Paint("textDisabled", When(spot[4])))
+			Add(link, i == 1 and T.space.xs or 2)
+		end
+	end
+	if type(spots[1]) ~= "table" then Add(o.spotsNote) end
 	o.content:SetHeight(stack:Height() + GAP)
 end
 

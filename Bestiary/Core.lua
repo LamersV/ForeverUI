@@ -10,7 +10,8 @@
 	  Settings.lua  the options page
 
 	Saved: ForeverUIDB.bestiary (settings, a page of the options) and ForeverUIDB.bestiaryNpcs
-	(npcID -> what is known of it; a reset of the options never touches it). Every value read
+	(npcID -> what is known of it; a reset of the options never touches it). An entry's p: the
+	places it was seen (see "Where an NPC was seen" below). Every value read
 	from the game passes F.Readable first: in dungeons many come back secret and are skipped.
 --]]
 
@@ -102,6 +103,10 @@ F.AddStrings({
 	BES_SET_RESET_WINDOW = "Reset the window's place",
 	BES_SET_FORGET = "Forget the bestiary",
 	BES_SET_KEYBIND = "The key is in the game's Options > Keybindings > ForeverUI.",
+	BES_SEC_SPOTS = "Where it was seen",
+	BES_SPOTS_NONE = "No place yet: one is kept when it is your target, your focus or under the mouse, outside instances.",
+	BES_SPOT_TIP_TITLE = "Show on the map",
+	BES_SPOT_TIP = "Opens the map there and sets the waypoint. It is where you stood when you saw it: near, not exact.",
 }, {
 	CMD_INSPECT = "Inspecionar NPC: a ficha do alvo, ou o bestiário; /foui inspect [busca | forget]",
 	BINDING_INSPECT = "Inspecionar o alvo (ou o bestiário)",
@@ -185,6 +190,10 @@ F.AddStrings({
 	BES_SET_RESET_WINDOW = "Restaurar o lugar da janela",
 	BES_SET_FORGET = "Esquecer o bestiário",
 	BES_SET_KEYBIND = "A tecla fica nas Opções do jogo > Atalhos > ForeverUI.",
+	BES_SEC_SPOTS = "Onde foi visto",
+	BES_SPOTS_NONE = "Ainda sem lugar: ele entra quando é o seu alvo, o foco ou fica sob o mouse, fora de instâncias.",
+	BES_SPOT_TIP_TITLE = "Mostrar no mapa",
+	BES_SPOT_TIP = "Abre o mapa nesse lugar e marca o destino. É onde você estava ao vê-lo: perto, não exato.",
 })
 
 local type, pairs, time = type, pairs, time
@@ -327,6 +336,60 @@ function ns.LiveUnit(guid)
 end
 
 
+--[[ Where an NPC was seen ]]--
+
+-- entry.p: up to SPOTS places the NPC was seen, the latest first: {mapID, x, y, time} (x, y 0-1
+-- on that map, three decimals). The player's own place when the NPC is the target, the focus or
+-- under the mouse (a nameplate can be far): near enough for "seen around here". Never inside an
+-- instance (the client gives no position there), at most once every SPOT_EVERY seconds for one
+-- NPC; a place near one kept (SPOT_NEAR of the map) takes that one's place at the front.
+local SPOTS, SPOT_NEAR, SPOT_EVERY = 5, 0.03, 20
+local SPOT_UNITS = {target = true, focus = true, mouseover = true}
+local spotAt = {} -- npc id -> GetTime() of its last place taken
+
+local function Round(value)
+	return math.floor(value * 1000 + 0.5) / 1000
+end
+
+local function TakeSpot(id, entry)
+	local now = GetTime()
+	if spotAt[id] and now - spotAt[id] < SPOT_EVERY then return end
+	spotAt[id] = now
+	if Readable(IsInInstance(), true) then return end
+	local map = F.Map
+	local mapID = ReadableNumber(C_Map.GetBestMapForUnit("player"))
+	local x, y
+	if mapID and map and map.PlayerPosition then x, y = map.PlayerPosition(mapID) end
+	if not (x and y) then return end
+	x, y = Round(x), Round(y)
+	local spots = type(entry.p) == "table" and entry.p or {}
+	entry.p = spots
+	for i = 1, #spots do
+		local spot = spots[i]
+		if type(spot) ~= "table" or (spot[1] == mapID and math.abs(spot[2] - x) < SPOT_NEAR and math.abs(spot[3] - y) < SPOT_NEAR) then
+			table.remove(spots, i)
+			break
+		end
+	end
+	table.insert(spots, 1, {mapID, x, y, time()})
+	for i = #spots, SPOTS + 1, -1 do spots[i] = nil end
+	ns:Fire("SpotsChanged", id)
+end
+
+-- Our map opened on a place an NPC was seen, with the waypoint on it.
+function ns.ShowSpot(spot)
+	local map = F.Map
+	if type(spot) ~= "table" or type(spot[1]) ~= "number" or not map then return end
+	if map.SetWaypoint then map:SetWaypoint(spot[1], spot[2], spot[3]) end
+	if OpenWorldMap then pcall(OpenWorldMap, spot[1]) end
+end
+
+-- A place's text: the map's name and the coordinates as the game shows them ("Elwynn (42.1, 65.3)").
+function ns.SpotText(spot)
+	local name = F.Map and F.Map.MapName and F.Map.MapName(spot[1]) or ("#" .. tostring(spot[1]))
+	return ("%s (%.1f, %.1f)"):format(name, spot[2] * 100, spot[3] * 100)
+end
+
 --[[ The NPCs seen ]]--
 
 local seenGUIDs = {} -- GUIDs already counted this session (one spawn counts once)
@@ -383,6 +446,7 @@ function ns.Record(unit)
 		seenGUIDs[guid] = true
 		entry.seen = (entry.seen or 0) + 1
 	end
+	if SPOT_UNITS[unit] then TakeSpot(id, entry) end
 	return id, entry
 end
 
