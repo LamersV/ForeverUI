@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.9.8 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.0 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.piers = {
@@ -6,12 +6,18 @@ ns.piers = {
 		{n = "Orgrimmar", x = 0.509, y = 0.139, f = "Horde", t = "zeppelin", r = {{m = 1420, d = "Undercity"}}},
 		{n = "Orgrimmar", x = 0.506, y = 0.126, f = "Horde", t = "zeppelin", r = {{m = 1434, d = "Grom'gol Base Camp"}}},
 	},
+	[1412] = {
+		{n = "Mulgore", x = 0.34285, y = 0.25755, f = "Horde", t = "zeppelin", nm = 1412, r = {{m = 2521}}},
+	},
 	[1413] = {
 		{n = "Ratchet", x = 0.6367, y = 0.3843, f = "Neutral", r = {{m = 1434, d = "Booty Bay"}}},
 	},
 	[1420] = {
 		{n = "Undercity", x = 0.607, y = 0.588, f = "Horde", t = "zeppelin", r = {{m = 1411, d = "Orgrimmar"}}},
 		{n = "Undercity", x = 0.619, y = 0.591, f = "Horde", t = "zeppelin", r = {{m = 1434, d = "Grom'gol Base Camp"}}},
+	},
+	[1421] = {
+		{n = "Dalaran", x = 0.71914, y = 0.40518, f = "Alliance", t = "zeppelin", r = {{m = 2521}}},
 	},
 	[1424] = {
 		{n = "Southshore", x = 0.5057, y = 0.6967, r = {{m = 1439, d = "Auberdine"}}},
@@ -49,6 +55,10 @@ ns.piers = {
 	},
 	[1455] = {
 		{n = "Tinker Town", x = 0.76676, y = 0.51133, t = "tram", r = {{m = 1453, d = "Dwarven District"}}},
+	},
+	[2521] = {
+		{n = "Zephras Isle", x = 0.58051, y = 0.80671, f = "Horde", t = "zeppelin", nm = 2521, r = {{m = 1412}}},
+		{n = "Zephras Isle", x = 0.65863, y = 0.83226, f = "Alliance", t = "zeppelin", nm = 2521, r = {{m = 1421, d = "Dalaran"}}},
 	},
 	[2548] = {
 		{n = "Riverglades", x = 0.8024, y = 0.5408, f = "Neutral", nm = 2548, r = {{m = 1446}}},
