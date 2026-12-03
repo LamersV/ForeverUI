@@ -94,16 +94,31 @@ def round5(v):
 pins = read("pins.lua")
 
 dungeons = {}
+added = []
 for m in re.finditer(r"\nAddDungeon\(", pins):
     info, end = table_at(pins, m.end())
     positions, _ = table_at(pins, end)
-    if get(info, "tbc"):
-        continue
+    if not get(info, "tbc"):
+        added.append((info, positions))
+# An entrance Forever names apart ("Maraudon (Orange Entrance)": renamed by forever.name, or a
+# Forever-only pin of the same instance) keeps the dungeon's own name in b, so the pin still
+# finds the dungeon's runs. (Not by instanceMap alone: Dire Maul's wings share one.)
+base = {}
+for info, _ in added:
+    if isinstance(get(info, "instanceMap"), int) and not get(info, "foreverOnly"):
+        base.setdefault(info["instanceMap"], info["name"])
+for info, positions in added:
     for map_id, pos in positions.items():
-        x, y = get(pos, 1), get(pos, 2)
-        if get(pos, "forever"):
-            x, y = get(pos, "forever")
-        entry = {"n": info["name"], "x": round5(x), "y": round5(y)}
+        x, y, name = get(pos, 1), get(pos, 2), info["name"]
+        forever = get(pos, "forever")
+        if forever:  # Forever's own spot, sometimes with its own name ({x, y, name = ...})
+            x, y = get(forever, 1), get(forever, 2)
+            name = get(forever, "name", name)
+        entry = {"n": name, "x": round5(x), "y": round5(y)}
+        own = info["name"] if name != info["name"] else (
+            get(info, "foreverOnly") and base.get(get(info, "instanceMap")))
+        if own and own != name:
+            entry["b"] = own
         for src, dst in (("minLevel", "min"), ("maxLevel", "max"), ("entrance", "e"), ("contains", "c"), ("lfg", "lfg")):
             if get(info, src):
                 entry[dst] = info[src]
@@ -149,8 +164,28 @@ q = read("data", "forever", "questgivers.lua")
 givers_at = q.index("MapUtils.QUESTGIVERS = {")
 info_at = q.index("MapUtils.QUESTINFO = {")
 givers = q[givers_at:info_at].replace("MapUtils.QUESTGIVERS = {", "ns.questGivers = {", 1)
+# Since 1.10.1 an entry can carry [6] = kind (1 object, 2+ an item that starts the quest: dropped,
+# in a dungeon, world drop, sold) and [7..] where the item comes from. Map/Quests.lua reads [1..5]
+# and has no tooltip for item sources: keep NPCs and objects, cut the extra fields.
+ITEM_KIND = 2
+giver_lines = []
+for line in givers.splitlines(keepends=True):
+    m = re.match(r'(\s*)\{"', line)
+    if not m:
+        giver_lines.append(line)
+        continue
+    fields = items(Parser(line, m.end(1)).value())
+    if len(fields) > 5 and (fields[5] or 0) >= ITEM_KIND:
+        continue
+    fields = fields[:5]
+    while fields and fields[-1] is None:
+        fields.pop()
+    giver_lines.append("%s%s,\n" % (m.group(1), lua(fields)))
+givers = "".join(giver_lines)
 info_lines = []
 for line in q[info_at:].splitlines()[1:]:
+    if line.startswith("}"):  # end of QUESTINFO (QUESTITEMS, QUESTNPCS... follow, unused)
+        break
     m = re.match(r"\s*\[(\d+)\]\s*=\s*", line)
     if not m:
         continue

@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.0 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.1 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
@@ -25,12 +25,13 @@ ns.dungeons = {
 		{n = "Scholomance", x = 0.697, y = 0.732, min = 58, max = 60},
 	},
 	[1423] = {
-		{n = "Stratholme", x = 0.313, y = 0.157, min = 58, max = 60},
-		{n = "Stratholme", x = 0.479, y = 0.239, min = 58, max = 60},
-		{n = "Naxxramas", x = 0.399, y = 0.259, min = 60, max = 60, e = "raid"},
+		{n = "Stratholme", x = 0.261, y = 0.103, min = 58, max = 60},
+		{n = "Stratholme", x = 0.417, y = 0.16, min = 58, max = 60},
+		{n = "Naxxramas", x = 0.261, y = 0.059, min = 60, max = 60, e = "raid"},
 	},
 	[1426] = {
-		{n = "Gnomeregan", x = 0.243, y = 0.398, min = 29, max = 38},
+		{n = "Gnomeregan", x = 0.193, y = 0.388, min = 29, max = 38},
+		{n = "Gnomeregan", x = 0.24, y = 0.397, min = 29, max = 38, e = "path"},
 	},
 	[1427] = {
 		{n = "Blackrock Mountain", x = 0.348, y = 0.853, min = 52, max = 60, e = "both", c = {"Blackrock Depths", "Lower Blackrock Spire", "Upper Blackrock Spire", "Molten Core", "Blackwing Lair"}},
@@ -39,23 +40,27 @@ ns.dungeons = {
 		{n = "Blackrock Mountain", x = 0.294, y = 0.383, min = 52, max = 60, e = "both", c = {"Blackrock Depths", "Lower Blackrock Spire", "Upper Blackrock Spire", "Molten Core", "Blackwing Lair"}},
 	},
 	[1434] = {
-		{n = "The Drowned City", x = 0.21317, y = 0.27817, min = 35, max = 42},
+		{n = "The Drowned City", x = 0.21417, y = 0.27817, min = 35, max = 42},
 		{n = "Zul'Gurub", x = 0.539, y = 0.176, min = 60, max = 60, e = "raid"},
 	},
 	[1435] = {
 		{n = "Temple of Atal'Hakkar", x = 0.699, y = 0.536, min = 50, max = 60},
 	},
 	[1436] = {
-		{n = "The Deadmines", x = 0.425, y = 0.717, min = 17, max = 26, lfg = 5},
+		{n = "The Deadmines", x = 0.389, y = 0.776, min = 17, max = 26, lfg = 5},
+		{n = "The Deadmines", x = 0.426, y = 0.72, min = 17, max = 26, e = "path"},
 	},
 	[1437] = {
-		{n = "Excavation Site: Wetlands", x = 0.47705, y = 0.56244, min = 26, max = 33, lfg = 3274},
+		{n = "Excavation Site: Wetlands", x = 0.45205, y = 0.57044, min = 26, max = 33, lfg = 3274},
+		{n = "Excavation Site: Wetlands", x = 0.528, y = 0.66, min = 26, max = 33, e = "path"},
 	},
 	[1440] = {
-		{n = "Blackfathom Deeps", x = 0.145, y = 0.142, min = 24, max = 32, lfg = 9},
+		{n = "Blackfathom Deeps", x = 0.164, y = 0.11, min = 24, max = 32, lfg = 9},
 	},
 	[1443] = {
-		{n = "Maraudon", x = 0.291, y = 0.625, min = 46, max = 55},
+		{n = "Maraudon (Purple Entrance)", x = 0.31, y = 0.555, b = "Maraudon", min = 46, max = 55},
+		{n = "Maraudon (Orange Entrance)", x = 0.36, y = 0.643, b = "Maraudon", min = 46, max = 55, e = "dungeon"},
+		{n = "Maraudon Cave Entrance", x = 0.296, y = 0.625, b = "Maraudon", min = 46, max = 55, e = "path"},
 	},
 	[1444] = {
 		{n = "Dire Maul (North)", x = 0.625, y = 0.249, min = 56, max = 60},
@@ -76,13 +81,13 @@ ns.dungeons = {
 		{n = "Shaper's Terrace", x = 0.481, y = 0.061, min = 58, max = 60},
 	},
 	[1451] = {
-		{n = "Ahn'Qiraj", x = 0.286, y = 0.924, min = 60, max = 60, e = "raid", c = {"Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj"}},
+		{n = "Ahn'Qiraj", x = 0.29, y = 0.929, min = 60, max = 60, e = "raid", c = {"Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj"}},
 	},
 	[1453] = {
 		{n = "The Stockade", x = 0.524, y = 0.7, min = 24, max = 32, lfg = 11},
 	},
 	[1454] = {
-		{n = "Ragefire Chasm", x = 0.526, y = 0.49, min = 13, max = 18, lfg = 3},
+		{n = "Ragefire Chasm", x = 0.531, y = 0.487, min = 13, max = 18, lfg = 3},
 	},
 	[1455] = {
 		{n = "Hall of the Thanes", x = 0.27864, y = 0.47695, min = 13, max = 20},
