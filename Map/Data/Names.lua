@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.1 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.3 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 if GetLocale() ~= "ptBR" then return end
@@ -70,6 +70,10 @@ ns.names = {
 	["Ruins of Lordaeron"] = "Ruínas de Lordaeron",
 	["Rut'theran Village"] = "Vila de Rut'theran",
 	["Scarlet Monastery"] = "Monastério Escarlate",
+	["Scarlet Monastery - Armory"] = "Monastério Escarlate - Arsenal",
+	["Scarlet Monastery - Cathedral"] = "Monastério Escarlate - Catedral",
+	["Scarlet Monastery - Graveyard"] = "Monastério Escarlate - Cemitério",
+	["Scarlet Monastery - Library"] = "Monastério Escarlate - Biblioteca",
 	["Scholomance"] = "Scolomântia",
 	["Searing Gorge"] = "Garganta Abrasadora",
 	["Sentinel Hill"] = "Morro da Sentinela",
@@ -88,6 +92,7 @@ ns.names = {
 	["Talonbranch Glade"] = "Clareira da Galhaça",
 	["Talrendis Point"] = "Campo Talrendis",
 	["Tarren Mill"] = "Serraria Tarren",
+	["Temple of Ahn'Qiraj"] = "Templo de Ahn'Qiraj",
 	["Temple of Atal'Hakkar"] = "Templo de Atal'Hakkar",
 	["The Barrens"] = "Sertões",
 	["The Deadmines"] = "Minas Mortas",

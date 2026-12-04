@@ -1,28 +1,38 @@
--- Generated from MapUtils 1.10.1 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.3 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
 	[1413] = {
-		{n = "Wailing Caverns", x = 0.46, y = 0.364, min = 15, max = 24},
+		{n = "Wailing Caverns", x = 0.4771, y = 0.3495, min = 15, max = 24},
+		{n = "Wailing Caverns", x = 0.4593, y = 0.36, min = 15, max = 24, e = "path"},
 		{n = "Razorfen Kraul", x = 0.429, y = 0.902, min = 29, max = 38},
 		{n = "Razorfen Downs", x = 0.49, y = 0.939, min = 37, max = 46},
+	},
+	[1414] = {
+		{n = "Ruins of Ahn'Qiraj", x = 0.42277, y = 0.86515, min = 60, max = 60, e = "raid"},
+		{n = "Temple of Ahn'Qiraj", x = 0.40928, y = 0.85722, min = 60, max = 60, e = "raid"},
 	},
 	[1416] = {
 		{n = "City of Dalaran", x = 0.08509, y = 0.59261, min = 28, max = 35, lfg = 3271},
 	},
 	[1418] = {
-		{n = "Uldaman", x = 0.446, y = 0.121, min = 41, max = 51},
+		{n = "Uldaman", x = 0.352, y = 0.102, min = 41, max = 51},
+		{n = "Uldaman", x = 0.437, y = 0.121, min = 41, max = 51, e = "path"},
 	},
 	[1420] = {
 		{n = "Ruins of Lordaeron", x = 0.6336, y = 0.6738, min = 15, max = 22, lfg = 3272},
-		{n = "Scarlet Monastery", x = 0.826, y = 0.338, min = 30, max = 46},
+		{n = "Scarlet Monastery - Graveyard", x = 0.848, y = 0.304, b = "Scarlet Monastery", min = 30, max = 46},
+		{n = "Scarlet Monastery", x = 0.828, y = 0.328, min = 30, max = 46, e = "path"},
+		{n = "Scarlet Monastery - Library", x = 0.853, y = 0.322, b = "Scarlet Monastery", min = 30, max = 46},
+		{n = "Scarlet Monastery - Armory", x = 0.856, y = 0.317, b = "Scarlet Monastery", min = 30, max = 46},
+		{n = "Scarlet Monastery - Cathedral", x = 0.853, y = 0.305, b = "Scarlet Monastery", min = 30, max = 46},
 	},
 	[1421] = {
 		{n = "Shadowfang Keep", x = 0.448, y = 0.678, min = 20, max = 30},
 		{n = "City of Dalaran", x = 0.69176, y = 0.45531, min = 28, max = 35, lfg = 3271},
 	},
 	[1422] = {
-		{n = "Scholomance", x = 0.697, y = 0.732, min = 58, max = 60},
+		{n = "Scholomance", x = 0.692, y = 0.733, min = 58, max = 60},
 	},
 	[1423] = {
 		{n = "Stratholme", x = 0.261, y = 0.103, min = 58, max = 60},
@@ -44,7 +54,8 @@ ns.dungeons = {
 		{n = "Zul'Gurub", x = 0.539, y = 0.176, min = 60, max = 60, e = "raid"},
 	},
 	[1435] = {
-		{n = "Temple of Atal'Hakkar", x = 0.699, y = 0.536, min = 50, max = 60},
+		{n = "Temple of Atal'Hakkar", x = 0.773, y = 0.362, min = 50, max = 60},
+		{n = "Temple of Atal'Hakkar", x = 0.701, y = 0.521, min = 50, max = 60, e = "path"},
 	},
 	[1436] = {
 		{n = "The Deadmines", x = 0.389, y = 0.776, min = 17, max = 26, lfg = 5},
@@ -56,6 +67,7 @@ ns.dungeons = {
 	},
 	[1440] = {
 		{n = "Blackfathom Deeps", x = 0.164, y = 0.11, min = 24, max = 32, lfg = 9},
+		{n = "Blackfathom Deeps", x = 0.139, y = 0.135, min = 24, max = 32, e = "path"},
 	},
 	[1443] = {
 		{n = "Maraudon (Purple Entrance)", x = 0.31, y = 0.555, b = "Maraudon", min = 46, max = 55},
@@ -75,13 +87,14 @@ ns.dungeons = {
 		{n = "Zul'Farrak", x = 0.387, y = 0.2, min = 44, max = 54},
 	},
 	[1447] = {
-		{n = "Blackmaw Hold", x = 0.386, y = 0.332, min = 55, max = 60},
+		{n = "Blackmaw Hold", x = 0.356, y = 0.249, min = 55, max = 60},
+		{n = "Blackmaw Hold", x = 0.384, y = 0.326, min = 55, max = 60, e = "path"},
 	},
 	[1449] = {
 		{n = "Shaper's Terrace", x = 0.481, y = 0.061, min = 58, max = 60},
 	},
 	[1451] = {
-		{n = "Ahn'Qiraj", x = 0.29, y = 0.929, min = 60, max = 60, e = "raid", c = {"Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj"}},
+		{n = "Ahn'Qiraj", x = 0.286, y = 0.924, min = 60, max = 60, e = "raid", c = {"Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj"}},
 	},
 	[1453] = {
 		{n = "The Stockade", x = 0.524, y = 0.7, min = 24, max = 32, lfg = 11},
