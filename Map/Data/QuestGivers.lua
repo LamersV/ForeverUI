@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.3 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.4 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 -- Wrapped in a function: the tables only exist once quest givers are first shown,
