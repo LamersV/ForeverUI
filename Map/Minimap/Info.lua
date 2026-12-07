@@ -305,6 +305,7 @@ ns:On("Login", function()
 	Run(S.SetupDrawer)
 	Run(S.SetupPins)
 	Run(S.SetupPing)
+	Run(function() MiniMap:ApplyCompass() end)
 	-- (as before the split: the list stops at the first missing frame)
 	for _, frame in ipairs({S.handle, S.pinLayer, S.ping}) do
 		if frame then S.ours[frame] = true end

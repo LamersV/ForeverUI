@@ -173,7 +173,9 @@ end)
 S:AddPage(Page("minimap", L.SECTION_MINIMAP, "Ability_Hunter_Pathfinding", 20), function(P)
 	local Mini = ns.Minimap
 	P:Section(L.SEC_SHAPE)
-	P:Check{"miniSquare", L.OPT_MINI_SQUARE, reload = true}
+	local square = P:Check{"miniSquare", L.OPT_MINI_SQUARE, reload = true}
+	P:Check{"miniCompass", L.OPT_MINI_COMPASS, parent = square, tip = L.OPT_MINI_COMPASS_TIP,
+		apply = function() Mini:ApplyCompass() end}
 	P:Slider{"miniScale", L.OPT_MINI_SCALE, 0.7, 1.6, 0.05, percent = true, live = true, half = true,
 		apply = function() Mini:ApplyScale() end}
 	P:Slider{"miniPinScale", L.OPT_MINI_PIN_SCALE, 0.5, 1.5, 0.05, percent = true, live = true, half = true,

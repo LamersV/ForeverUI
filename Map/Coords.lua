@@ -139,6 +139,10 @@ function Coords:Refresh()
 		miniText = MinimapTarget()
 		if mini then
 			mini:SetShown(miniText == mini.Text)
+			-- above the compass' S when it is drawn (Minimap\Core.lua)
+			local compass = ns.Minimap and ns.Minimap.HasCompass and ns.Minimap:HasCompass()
+			mini.Text:ClearAllPoints()
+			mini.Text:SetPoint("BOTTOM", 0, compass and T.space.lg + T.space.xs or 6)
 		end
 		miniLast = nil
 		ZoneChanged()

@@ -38,8 +38,11 @@
 	.p.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c-paladin); box-shadow: 0 0 0 1.5px #000; }
 	.p.ripple { width: 28px; height: 28px; opacity: .8; }
 	.ping { position: absolute; transform: translate(-50%, -100%); font-size: 11px; color: var(--c-warrior); text-shadow: 1px 1px 0 #000; white-space: nowrap; }
-	.mcoords { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; font: 11px var(--font-num); color: #fff; text-shadow: 1px -1px 0 #000; }
+	.mcoords { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22px; font: 11px var(--font-num); color: #fff; text-shadow: 1px -1px 0 #000; }
 
+	/* Core.lua (Compass): N, L, S, O a 8 px da borda, fonte Heading 13, o norte no amarelo do jogo */
+	.cmp { position: absolute; transform: translate(-50%, -50%); font-size: 13px; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.cmp.n { color: var(--title); }
 	.ftip .wh { color: var(--text); } .ftip .hint { color: #b3b3b3; font-size: 11px; white-space: pre-line; }
 	.ftip .dl { display: flex; justify-content: space-between; gap: 18px; }
 	.ftip .dl span:first-child { color: var(--title); }
@@ -101,6 +104,8 @@
 				<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
 				<span class="cb cs" style="left:2px;top:214px"><img src="img/Groups/Media/icon.png" alt=""><span class="n gold">2</span></span>
 				<span class="cb cs" style="left:214px;top:214px"><img src="img/Map/Media/Minimap/addons.png" alt=""><span class="n">7</span></span>
+				<!-- bússola (Core.lua: Compass) -->
+				<span class="cmp n" style="left:125px;top:8px">N</span><span class="cmp" style="left:242px;top:125px">L</span><span class="cmp" style="left:125px;top:242px">S</span><span class="cmp" style="left:8px;top:125px">O</span>
 				<span class="mcoords">44.5, 69.0</span>
 			</div>
 		</div>
@@ -137,6 +142,8 @@
 					<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
 					<span class="cb cs" style="left:2px;top:214px"><img src="img/Groups/Media/icon.png" alt=""><span class="n gold">2</span></span>
 					<span class="cb cs" style="left:214px;top:214px"><img src="img/Map/Media/Minimap/addons.png" alt=""><span class="n">7</span></span>
+					<!-- bússola (Core.lua: Compass) -->
+					<span class="cmp n" style="left:125px;top:8px">N</span><span class="cmp" style="left:242px;top:125px">L</span><span class="cmp" style="left:125px;top:242px">S</span><span class="cmp" style="left:8px;top:125px">O</span>
 					<span class="mcoords">44.5, 69.0</span>
 					<span class="mk" style="left:40px;top:12px">5</span>
 					<span class="mk" style="left:38px;top:48px">6</span>
@@ -150,6 +157,7 @@
 					<span class="mk" style="left:30px;top:178px">14</span>
 					<span class="mk" style="left:206px;top:196px">15</span>
 					<span class="mk" style="left:160px;top:232px">16</span>
+					<span class="mk" style="left:146px;top:36px">17</span>
 				</div>
 			</div>
 		</div>
@@ -170,7 +178,8 @@
 		<li><span class="n">13</span><div><b>Destino na borda</b> — o waypoint (20 px) fica preso na borda quando está mais longe que o mapa mostra.<span class="src">OwnMinimap.lua:33, 262-270</span></div></li>
 		<li><span class="n">14</span><div><b>Seta para o que é acompanhado</b> — a seta de missão do jogo (26 px) na borda, apontando para a missão acompanhada fora de vista.<span class="src">OwnMinimap.lua:34-35, 245-256</span></div></li>
 		<li><span class="n">15</span><div><b>Ping</b> — onda (três vezes) onde alguém clicou, com o nome de quem clicou na cor da classe por 3 s.<span class="src">OwnMinimap.lua:576-598 · Zoom.lua:501-535</span></div></li>
-		<li><span class="n">16</span><div><b>Coordenadas</b> — as do jogo, um pouco menores (0,88), no centro de baixo entre os botões dos cantos. O disco rosa perto da seta é um membro do grupo (12 px, cor da classe).<span class="src">Buttons.lua:449-455 · OwnMinimap.lua:32</span></div></li>
+		<li><span class="n">16</span><div><b>Coordenadas</b> — as do jogo, um pouco menores (0,88), no centro de baixo entre os botões dos cantos, logo acima do S da bússola. O disco rosa perto da seta é um membro do grupo (12 px, cor da classe).<span class="src">Buttons.lua:449-455 · OwnMinimap.lua:32</span></div></li>
+		<li><span class="n">17</span><div><b>Bússola</b> — N, L, S e O dentro das bordas do mapa quadrado (8 px da borda, fonte Heading), o norte no amarelo do jogo. Com “girar o minimapa” ligado, as letras correm pela borda conforme o personagem vira. Opção “Bússola” abaixo de “Minimapa quadrado”.<span class="src">Minimap/Core.lua:287-358 · Coords.lua:139-145</span></div></li>
 	</ol>
 </section>
 
@@ -198,6 +207,8 @@
 				<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
 				<span class="cb cs" style="left:2px;top:214px"><img src="img/Groups/Media/icon.png" alt=""><span class="n gold">2</span></span>
 				<span class="cb cs" style="left:214px;top:214px"><img src="img/Map/Media/Minimap/addons.png" alt=""><span class="n">7</span></span>
+				<!-- bússola (Core.lua: Compass) -->
+				<span class="cmp n" style="left:125px;top:8px">N</span><span class="cmp" style="left:242px;top:125px">L</span><span class="cmp" style="left:125px;top:242px">S</span><span class="cmp" style="left:8px;top:125px">O</span>
 				<span class="mcoords">44.5, 69.0</span>
 				<span class="mk" style="left:18px;top:18px">1</span>
 			</div>

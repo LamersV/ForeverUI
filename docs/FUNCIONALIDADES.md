@@ -1402,3 +1402,15 @@ Pedido de 05/12/2026: os mapas de masmorra também puxam do MapUtils. Ele virou 
 | R41-04 | Passagens | Pinos de caminho com o número do andar ao lado (Shadowfang Keep, Gnomeregan, Blackfathom Deeps, Blackmaw Hold, Dalaran...). Dica "Passagem para: <andar>"; clique: o mapa vai para esse andar. O pino de chefe fica por cima quando os dois se tocam | ⬜ |
 | R41-05 | Missões | "!" (dada aqui) e "?" (entregue aqui) nas masmorras com missão lá dentro (Gnomeregan, Razorfen Downs, Scarlet Monastery, Sunken Temple, Blackfathom Deeps, Blackmaw Hold, Dalaran...). Dica: nome da missão em português (quando o jogo souber) e se é dada, entregue ou já feita. Feita: o pino fica apagado, também logo depois de entregar com o mapa aberto | ⬜ |
 | R41-06 | Masmorras do Forever | Mesmas entradas de antes; Blackmaw Hold e Dalaran ganharam passagens e missões. Nada fora do lugar nos chefes | ⬜ |
+
+## Bússola no minimapa (05/12/2026, R42)
+
+Pedido de 05/12/2026: o minimapa quadrado escondia a bússola redonda do jogo. Agora N, L, S e O ficam dentro das bordas do mapa (o norte em amarelo), em `Map/Minimap/Core.lua` (`MiniMap:ApplyCompass`). Opção "Bússola (N, L, S, O)" em Opções > Minimapa, abaixo de "Minimapa quadrado" (ligada por padrão). Com "Girar minimapa" do jogo ligado, as letras correm pela borda do quadrado conforme o personagem vira. As coordenadas do minimapa subiram um pouco para não cobrir o S. Só arquivos alterados: `/reload` basta.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R42-01 | Letras | Minimapa quadrado: N em cima (amarelo), L à direita, S embaixo, O à esquerda, no meio de cada borda, legíveis sobre o terreno e sem encostar nos botões dos cantos | ⬜ |
+| R42-02 | Coordenadas | Com "Coordenadas no minimapa" ligado (e sem o MapUtils): o texto fica logo acima do S, sem cobrir. Desligando a bússola, ele volta para perto da borda | ⬜ |
+| R42-03 | Opção | Desligar "Bússola" some com as letras na hora; religar traz de volta. Com "Minimapa quadrado" desligado (depois do `/reload`), nada nosso: só a bússola redonda do jogo | ⬜ |
+| R42-04 | Girar minimapa | Interface > "Girar minimapa" ligado: virando o personagem, as letras correm pela borda (olhando para o leste, o L fica em cima). Desligado: voltam ao lugar e ficam paradas | ⬜ |
+| R42-05 | Tamanho | Mudar "Tamanho do minimapa" (escala) e o tamanho no Modo de Edição: as letras continuam no meio das bordas | ⬜ |

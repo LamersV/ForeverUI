@@ -110,6 +110,7 @@ ns.defaults = {
 	markersScope = "account", -- "account": the list above for every character; "character": each its own (charDefaults.markers)
 	-- minimap
 	miniSquare = true,
+	miniCompass = true, -- N, E, S and W inside the square map's edges
 	miniScale = 1,
 	miniPinScale = 0.8, -- the pins on the minimap, apart from the world map's (pinScale)
 	miniPinAlpha = 1, -- ...and their opacity

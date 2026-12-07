@@ -283,6 +283,80 @@ function S.ApplyShape()
 	S.mapBorder, S.mapBack = mapBorder, mapBack
 end
 
+
+--[[ Compass ]]--
+
+-- The square map hides the game's round compass: N, E, S and W are written inside its edges
+-- instead, north in the game's yellow. With the game's "rotate minimap" on they go round with
+-- the map, along the square's edge; still, nothing runs.
+local COMPASS = {
+	{"COMPASS_N", 0, 1, "title"}, {"COMPASS_E", 1, 0, "text"},
+	{"COMPASS_S", 0, -1, "text"}, {"COMPASS_W", -1, 0, "text"},
+}
+local COMPASS_INSET = T.space.sm -- from the map's edge to a letter's centre
+local compass, compassFacing
+
+local function PlaceCompass(force)
+	local rotating = GetCVar("rotateMinimap") == "1"
+	local facing = rotating and GetPlayerFacing and GetPlayerFacing() or 0
+	if F.IsSecret(facing) then facing = 0 end
+	if not force and facing == compassFacing then return end
+	compassFacing = facing
+	local half = math.min(Minimap:GetWidth(), Minimap:GetHeight()) / 2 - COMPASS_INSET
+	if half <= 0 then return end
+	-- the map turned so the character faces up: a direction turns by -facing
+	local c, s = math.cos(-facing), math.sin(-facing)
+	for i, spec in ipairs(COMPASS) do
+		local dx, dy = spec[2] * c - spec[3] * s, spec[2] * s + spec[3] * c
+		local reach = half / max(math.abs(dx), math.abs(dy)) -- out to the square's edge
+		local text = compass.letters[i]
+		text:ClearAllPoints()
+		text:SetPoint("CENTER", Minimap, "CENTER", dx * reach, dy * reach)
+	end
+end
+
+-- Whether the letters are drawn: the option, on the square map (the round one keeps the game's).
+function MiniMap:HasCompass()
+	return ns.db.miniSquare and ns.db.miniCompass and true or false
+end
+
+function MiniMap:ApplyCompass()
+	local on = MiniMap:HasCompass()
+	if on and not compass then
+		compass = CreateFrame("Frame", nil, Minimap)
+		compass:SetAllPoints()
+		compass:SetFrameLevel(Minimap:GetFrameLevel() + 4) -- with the pins, under the coordinates
+		compass.letters = {}
+		for i, spec in ipairs(COMPASS) do
+			local text = compass:CreateFontString(nil, "OVERLAY")
+			text:SetFontObject(T.font.Heading)
+			text:SetTextColor(T.RGBA(spec[4]))
+			text:SetShadowColor(0, 0, 0, 1) -- read over any ground
+			text:SetText(ns.L[spec[1]])
+			compass.letters[i] = text
+		end
+		-- turns only with the game's option on, and then only while the character turns
+		local turner = CreateFrame("Frame", nil, compass)
+		turner:SetScript("OnUpdate", function() PlaceCompass() end)
+		local function Rotation()
+			turner:SetShown(GetCVar("rotateMinimap") == "1")
+			PlaceCompass(true)
+		end
+		ns:RegisterEvent("CVAR_UPDATE", function(_, name)
+			if name == "rotateMinimap" or name == "ROTATE_MINIMAP" then Rotation() end
+		end)
+		Minimap:HookScript("OnSizeChanged", function() if compass:IsShown() then PlaceCompass(true) end end)
+		Rotation()
+		ours[compass] = true
+		S.compass = compass
+	end
+	if compass then
+		compass:SetShown(on)
+		if on then PlaceCompass(true) end
+	end
+	if ns.Coords and ns.Coords.Refresh then ns.Coords:Refresh() end -- (the coordinates make room for the S)
+end
+
 -- The whole minimap box grows (zone bar, icons and the box Edit Mode shows),
 -- not the map alone: scaling only the map left the rest out of line.
 function MiniMap:ApplyScale()
