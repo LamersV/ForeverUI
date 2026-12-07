@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.8 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.15 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
@@ -21,11 +21,11 @@ ns.dungeons = {
 	},
 	[1420] = {
 		{n = "Ruins of Lordaeron", x = 0.6336, y = 0.6738, min = 15, max = 22, lfg = 3272},
-		{n = "Scarlet Monastery - Graveyard", x = 0.848, y = 0.304, b = "Scarlet Monastery", min = 30, max = 46},
+		{n = "Scarlet Monastery - Graveyard", x = 0.847, y = 0.303, b = "Scarlet Monastery", min = 30, max = 46},
 		{n = "Scarlet Monastery", x = 0.828, y = 0.328, min = 30, max = 46, e = "path"},
-		{n = "Scarlet Monastery - Library", x = 0.853, y = 0.322, b = "Scarlet Monastery", min = 30, max = 46},
-		{n = "Scarlet Monastery - Armory", x = 0.856, y = 0.317, b = "Scarlet Monastery", min = 30, max = 46},
-		{n = "Scarlet Monastery - Cathedral", x = 0.853, y = 0.305, b = "Scarlet Monastery", min = 30, max = 46},
+		{n = "Scarlet Monastery - Library", x = 0.854, y = 0.324, b = "Scarlet Monastery", min = 30, max = 46},
+		{n = "Scarlet Monastery - Armory", x = 0.86, y = 0.317, b = "Scarlet Monastery", min = 30, max = 46},
+		{n = "Scarlet Monastery - Cathedral", x = 0.855, y = 0.301, b = "Scarlet Monastery", min = 30, max = 46},
 	},
 	[1421] = {
 		{n = "Shadowfang Keep", x = 0.448, y = 0.678, min = 20, max = 30},
