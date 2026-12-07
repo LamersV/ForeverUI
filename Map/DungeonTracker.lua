@@ -14,7 +14,8 @@
 	"dungeonTracker".
 
 	History (DungeonRun.lua's): the time's tooltip gives the dungeon's best run; the History link
-	opens the runs, a page of the character window with its own side tab (this dungeon's or all,
+	opens the runs, the first view of the character window's History page (its side tab; the PvP
+	encounters of Hub/Encounters.lua are the other view) (this dungeon's or all,
 	a row each: when, who, time, bosses, enemies, deaths, XP per hour, loot); /foui map history
 	opens it too, and the dungeon entrances' pins say the best and the last run (AddRunLines).
 --]]
@@ -61,6 +62,9 @@ F.AddStrings({
 	TRACKER_HISTORY = "History",
 	TRACKER_HISTORY_TIP = "Your runs of this dungeon (and of the others): time, bosses, enemies, deaths, XP per hour and loot.",
 	HISTORY_TITLE = "Dungeon runs",
+	HISTORY_PAGE = "History",
+	HISTORY_TAB_HINT = "Your dungeon runs and the enemy players you fought.",
+	HISTORY_DUNGEONS = "Dungeons",
 	HISTORY_THIS = "This dungeon",
 	HISTORY_ALL = "All dungeons",
 	HISTORY_EMPTY = "No run kept yet. A run enters the history when you leave the dungeon, defeat its last boss or reset it.",
@@ -113,6 +117,9 @@ F.AddStrings({
 	TRACKER_HISTORY = "Histórico",
 	TRACKER_HISTORY_TIP = "Suas runs desta masmorra (e das outras): tempo, chefes, inimigos, mortes, XP por hora e saque.",
 	HISTORY_TITLE = "Runs de masmorra",
+	HISTORY_PAGE = "Histórico",
+	HISTORY_TAB_HINT = "Suas runs de masmorra e os jogadores inimigos com quem você lutou.",
+	HISTORY_DUNGEONS = "Masmorras",
 	HISTORY_THIS = "Esta masmorra",
 	HISTORY_ALL = "Todas as masmorras",
 	HISTORY_EMPTY = "Nenhuma run guardada ainda. Uma run entra no histórico quando você sai da masmorra, derrota o último chefe ou zera a run.",
@@ -627,8 +634,10 @@ end
 ns:On("DungeonHistoryChanged", function() if historyPage then historyPage:Refresh() end end)
 
 ns:On("Login", function()
-	historyPage = F.SkinKit.CharacterPage({key = "dungeons", order = 30, icon = HISTORY_ICON, title = L.HISTORY_TITLE,
-		hint = L.HISTORY_HINT, build = BuildHistory, refresh = RefreshHistory, resize = ResizeHistory})
+	-- (the History page's first view: its tab, title and order; Hub/Encounters.lua's PvP is the second)
+	historyPage = F.SkinKit.CharacterPage({key = "history", order = 30, icon = HISTORY_ICON, title = L.HISTORY_PAGE,
+		tabHint = L.HISTORY_TAB_HINT, view = L.HISTORY_DUNGEONS, viewOrder = 1, hint = L.HISTORY_HINT,
+		build = BuildHistory, refresh = RefreshHistory, resize = ResizeHistory})
 end)
 
 -- /foui map dungeon: back after its cross.

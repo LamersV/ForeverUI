@@ -157,6 +157,7 @@ Hub\ActionBars.lua
 Hub\Gold.lua
 Hub\Ledger.lua
 Hub\Characters.lua
+Hub\Encounters.lua
 Hub\Automation.lua
 Hub\Tracking.lua
 Hub\PopupKeys.lua

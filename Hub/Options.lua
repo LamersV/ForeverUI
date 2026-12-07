@@ -167,6 +167,10 @@ S:AddPage(Page("character", L.PAGE_CHARACTER, "INV_Chest_Plate01", 30), function
 	P:Check{"qol.cooldownAlerts", F.L.OPT_CD_ALERTS, tip = F.L.OPT_CD_ALERTS_TIP,
 		apply = function() ns.Characters:CheckReady() end}
 
+	P:Section(F.L.SEC_PVP)
+	P:Button{F.L.PVP_OPEN, onClick = function() ns.Encounters:Open() end}
+	P:Check{"qol.pvpEncounters", F.L.OPT_PVP, tip = F.L.OPT_PVP_TIP}
+
 	P:Section(L.SEC_REMINDERS, {note = L.REMINDERS_HINT})
 	local function Reminders() ns.Reminders:Refresh() end
 	P:Check{"qol.buffReminders", L.OPT_BUFF_REMINDERS, apply = Reminders}

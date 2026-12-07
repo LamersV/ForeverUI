@@ -148,8 +148,10 @@ ns.defaults = {
 		avgItemLevel = true, -- average item level under the level line of the same windows
 		buffReminders = true, petReminders = true,
 		cooldownAlerts = true, -- a chat line when a profession cooldown is ready, any character (Characters.lua)
+		pvpEncounters = true, -- keep the enemy players fought, killed and killed by (Encounters.lua)
 	},
 	alts = {}, -- character key (F:CharKey) -> what the characters window shows of it (Characters.lua)
+	pvp = {}, -- character key -> enemy GUID -> the encounters with that enemy player (Encounters.lua)
 	cvars = {}, -- console variable -> value chosen in the options (only these are managed)
 }
 

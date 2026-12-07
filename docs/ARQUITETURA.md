@@ -87,7 +87,7 @@ Hub/ Map/ Groups/ UnitFrames/ Settings/ Launcher/   funcionalidades: UI.* e Skin
 | a caixa de um botão do HUD | `Kit.GlassBox` (`Kit.Glass` para outro preenchimento) | opacidade guardada no arquivo |
 | link de texto, seção recolhível, divisória | `UI.Link`, `UI.Section`, `UI.Divider` | widget local de um módulo |
 | colunas de uma lista que cabem na largura (a coluna menos importante sai primeiro) | `UI.Columns` + `list:RowWidth` | posições de coluna somadas à mão em cada módulo |
-| uma página nossa na janela do personagem, com a aba | `Kit.CharacterPage` (`Blizzard/CharacterPages.lua`) | aba, página, capa do medalhão e ganchos montados à mão |
+| uma página nossa na janela do personagem, com a aba (ou uma visão de uma página de outra parte: a mesma `key`) | `Kit.CharacterPage` (`Blizzard/CharacterPages.lua`) | aba, página, capa do medalhão e ganchos montados à mão |
 | uma pergunta ou um nome a digitar | `UI.Confirm` (`input`, `medallion`) | caixa montada à mão |
 | guardar o lugar de um frame | `F.SavePoint` / `F.ApplyPoint` | formato próprio |
 | uma skin nova e a sua opção | `F.Skins:Register(chave, módulo, spec)` | linha escrita na página de opções |

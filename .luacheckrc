@@ -68,7 +68,7 @@ read_globals = {
 	"GetCursorInfo", "GetCursorPosition", "GetCVar", "GetCVarBool", "GetCVarDefault",
 	"GetDetailedItemLevelInfo", "GetErrorCallstackHeight", "geterrorhandler", "GetFileIDFromPath",
 	"GetFramerate", "GetGameTime", "GetGeneralPlaystyleString", "GetGuildBankWithdrawMoney",
-	"GetGuildRosterInfo", "GetInboxHeaderInfo", "GetInboxItem", "ITEM_SPELL_KNOWN", "MERCHANT_ITEMS_PER_PAGE", "GetSendMailItem", "SendMail", "ATTACHMENTS_MAX_SEND", "GetInboxItemLink", "GetInboxNumItems",
+	"GetGuildRosterInfo", "GetGuildInfo", "GetInboxHeaderInfo", "GetInboxItem", "ITEM_SPELL_KNOWN", "MERCHANT_ITEMS_PER_PAGE", "GetSendMailItem", "SendMail", "ATTACHMENTS_MAX_SEND", "GetInboxItemLink", "GetInboxNumItems",
 	"GetInstanceInfo", "UnitTokenFromGUID", "GetUnitName", "UnitGroupRolesAssigned", "GetInventoryAlertStatus", "GetInventoryItemCount", "GetInventoryItemDurability", "GetInventoryItemID",
 	"GetInventoryItemLink", "GetInventoryItemTexture", "GetInventorySlotInfo", "GetItemCount", "GetItemIcon",
 	"GetItemInfo", "GetItemInfoInstant", "GetItemSpell", "GetItemStats", "GetLFGDungeonInfo", "GetLocale",

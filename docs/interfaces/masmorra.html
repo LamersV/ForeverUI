@@ -49,6 +49,24 @@
 	.hw .frow { height: 24px; margin-bottom: 2px; gap: 0; }
 	.hw .who { font-size: 11px; }
 	.tiph { width: 230px; }
+	/* as visões da página (UI.Tabs): Masmorras | JxJ, sobre um filete, 8 acima do conteúdo da visão */
+	.pbody .ftabs { margin-bottom: 8px; }
+	/* JxJ (Hub/Encounters.lua): linhas de 36; colunas (UI.Columns): inimigo o resto (mín. 120),
+	   matei 56, morri 56, lutas 56, último 76 */
+	.pv .top { display: flex; align-items: center; gap: 12px; }
+	.pv .top .fb { width: 180px; }
+	.pv .cols, .pv .prow { display: grid; grid-template-columns: 1fr 56px 56px 56px 76px; align-items: center; }
+	.pv .cols > span, .pv .prow > span { padding-right: 8px; text-align: right; white-space: nowrap; }
+	.pv .cols > span:first-child { text-align: left; }
+	.pv .cols { margin-top: 8px; padding: 0 20px 0 12px; font-size: 11px; color: var(--textMuted); height: 18px; }
+	.pv .flist { flex: 1; padding: 4px 20px 4px 4px; }
+	.pv .prow { height: 36px; padding-left: 8px; border-radius: 4px; margin-bottom: 2px; }
+	.pv .prow.is-hover { background: var(--goldSoft); }
+	.pv .prow > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 8px; }
+	.pv .prow .za { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.pv .prow .zb { font-size: 11px; color: var(--textMuted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.pv .prow > span { font-family: var(--font-num); font-size: 12px; }
+	.pv .prow > span.when { font-family: inherit; font-size: 11px; }
 	.tiph .dl { display: flex; justify-content: space-between; gap: 16px; }
 	.tiph .dl > span:first-child { color: var(--textMuted); }
 	/* UI.IconButton 20 (controlSmall), ghost, TOPRIGHT -4 -4 */
@@ -234,7 +252,7 @@
 </section>
 
 <section class="scene">
-	<h2>Runs de masmorra <small>uma aba da janela do personagem: o link Histórico do painel, o marcador da aba, ou /foui map historico; esta masmorra, com quatro runs</small></h2>
+	<h2>Histórico: runs de masmorra <small>a aba Histórico da janela do personagem, na visão Masmorras: o link Histórico do painel, o marcador da aba, ou /foui map historico; esta masmorra, com quatro runs</small></h2>
 	<div class="stage" style="gap:16px;align-items:flex-start">
 		<div class="wrapR">
 		<div class="ui fw cwin hw">
@@ -251,9 +269,10 @@
 			<div class="bm on" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
 			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
 			<div class="pg">
-				<div class="ptitle t-heading">Runs de masmorra</div>
+				<div class="ptitle t-heading">Histórico</div>
 				<div class="phint t-small">Cada run de masmorra que terminou: tempo, chefes, inimigos, mortes, XP por hora e saque. Passe o mouse numa run para ver tudo.</div>
 				<div class="pbody">
+					<div class="ftabs"><span class="ftab on">Masmorras</span><span class="ftab">JxJ</span></div>
 					<div class="top"><span class="fb">Bastião Faucenegra</span><span class="t-small">Melhor: 41:08 (Lamers, nível 27)</span></div>
 					<div class="cols"><span>Quando</span><span>Quem</span><span>Tempo</span><span>Chefes</span><span>Inimigos</span><span>Mortes</span><span>XP/h</span><span>Saque</span></div>
 					<div class="flist">
@@ -264,11 +283,12 @@
 					</div>
 				</div>
 			</div>
-			<span class="mk" style="left:100px;top:98px">1</span>
-			<span class="mk" style="left:420px;top:98px">2</span>
-			<span class="mk" style="left:12px;top:158px">3</span>
-			<span class="mk" style="left:200px;top:158px">4</span>
+			<span class="mk" style="left:100px;top:134px">1</span>
+			<span class="mk" style="left:420px;top:134px">2</span>
+			<span class="mk" style="left:12px;top:194px">3</span>
+			<span class="mk" style="left:200px;top:194px">4</span>
 			<span class="mk" style="left:690px;top:420px">5</span>
+			<span class="mk" style="left:150px;top:96px">7</span>
 		</div>
 		</div>
 		<div class="ui ftip tiph has-mk">
@@ -289,10 +309,95 @@
 		<li><span class="n">2</span><div><b>Melhor run</b>: a mais curta com todos os chefes, de qualquer personagem da conta.<span class="src">Run:Summary · DungeonRun.lua</span></div></li>
 		<li><span class="n">3</span><div><b>Uma run</b>: quando começou, quem (na cor da classe) e o nível, o tempo (cinza quando não terminou), chefes derrotados dos que contam, inimigos, mortes (vermelho), XP de mobs por hora e o saque. Até 100 runs ficam guardadas para a conta. Com o painel direito recolhido (398) ficam quando, tempo, chefes e saque; o resto vai para a dica.<span class="src">Archive · UpdateHistoryRow · UI.Columns · ns.db.dungeonHistory</span></div></li>
 		<li><span class="n">4</span><div><b>Quando entra</b>: ao sair da masmorra, ao derrotar o último chefe, ao zerar a run ou quando outra a substitui. Voltar a tempo (90 min) continua a mesma run e atualiza a linha dela. A entrada da masmorra no mapa-múndi também diz “Suas runs: 4 · melhor 41:08 · última 01/12 20:52”.<span class="src">Place · CheckDone · Run:Reset · AddRunLines · Points.lua</span></div></li>
-		<li><span class="n">5</span><div><b>A aba</b>: o marcador <code>char_dungeons</code> (arco de pedra com ampulheta; prompt em <code>temp/prompts/icons/72-character-pages.md</code>) na coluna da janela do personagem, entre Personagens e Coleta. Também abrem a aba: o link Histórico do painel, o menu do botão do minimapa (Runs de masmorra), Opções &gt; Mapa &gt; “Abrir as runs de masmorra” e <code>/foui map historico</code>.<span class="src">Kit.CharacterPage · Tracker:OpenHistory · Launcher.lua</span></div></li>
+		<li><span class="n">5</span><div><b>A aba Histórico</b>: o marcador <code>char_dungeons</code> (arco de pedra com ampulheta; prompt em <code>temp/prompts/icons/72-character-pages.md</code>) na coluna da janela do personagem, entre Personagens e Coleta. Também abrem a visão Masmorras: o link Histórico do painel, o menu do botão do minimapa (Runs de masmorra), Opções &gt; Mapa &gt; “Abrir as runs de masmorra” e <code>/foui map historico</code>.<span class="src">Kit.CharacterPage · Tracker:OpenHistory · Launcher.lua</span></div></li>
 		<li><span class="n">6</span><div><b>Dica da run</b>: a masmorra, quando e cada número, mesmo os das colunas que não couberam.<span class="src">HistoryTip</span></div></li>
+		<li><span class="n">7</span><div><b>Masmorras | JxJ</b>: as duas visões da página (abaixo, a de JxJ). O marcador da aba reabre a última vista; o título fica “Histórico” e a dica muda com a visão.<span class="src">BuildViewTabs · Page:ShowView · CharacterPages.lua</span></div></li>
 	</ol>
 </section>
+
+<section class="scene">
+	<h2>Histórico: encontros JxJ <small>a mesma aba na visão JxJ: os jogadores inimigos com quem você lutou; o mouse na primeira linha</small></h2>
+	<div class="stage" style="gap:16px;align-items:flex-start">
+		<div class="wrapR">
+		<div class="ui fw cwin pv">
+			<span class="medal"><img src="img/Media/Tabs/char_pvp.png" alt=""></span>
+			<div class="tb"><span class="t-title" style="color:#fff">Leyrin</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
+			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
+			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
+			<div class="bm" style="top:168px"><img src="img/Media/Tabs/char_pvp.png" alt=""></div>
+			<div class="bm" style="top:214px"><img src="img/Media/Tabs/char_currency.png" alt=""></div>
+			<div class="bm" style="top:260px"><img src="img/Media/Tabs/char_statistics.png" alt=""></div>
+			<div class="bm" style="top:306px"><img src="img/Media/Tabs/char_ledger.png" alt=""></div>
+			<div class="bm" style="top:352px"><img src="img/Media/Tabs/char_alts.png" alt=""></div>
+			<div class="bm on" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
+			<div class="bm" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
+			<div class="pg">
+				<div class="ptitle t-heading">Histórico</div>
+				<div class="phint t-small">Os jogadores inimigos com quem você lutou: quantas vezes você matou e morreu para cada um. Passe o mouse numa linha para ver o resto.</div>
+				<div class="pbody">
+					<div class="ftabs"><span class="ftab">Masmorras</span><span class="ftab on">JxJ</span></div>
+					<div class="top"><span class="fb">Este personagem</span><span class="t-small">6 inimigos  ·  você matou 14  ·  você morreu 6</span></div>
+					<div class="cols"><span>Inimigo</span><span>Matei</span><span>Morri</span><span>Lutas</span><span>Último</span></div>
+					<div class="flist">
+						<div class="prow is-hover">
+							<div><span class="za" style="color:#FFF569">Thalryn</span><span class="zb">Nível 50 Elfo Noturno Ladino  ·  &lt;Lâminas de Darnassus&gt;</span></div>
+							<span style="color:var(--success)">5</span><span style="color:var(--danger)">3</span><span>9</span><span class="when">há 12 min</span>
+						</div>
+						<div class="prow">
+							<div><span class="za" style="color:#F58CBA">Aldric</span><span class="zb">Nível 49 Humano Paladino</span></div>
+							<span style="color:var(--success)">4</span><span>0</span><span>4</span><span class="when">há 2h</span>
+						</div>
+						<div class="prow">
+							<div><span class="za" style="color:#69CCF0">Fizzwick</span><span class="zb">Nível 48 Gnomo Mago  ·  &lt;Engrenagens&gt;</span></div>
+							<span style="color:var(--success)">3</span><span style="color:var(--danger)">2</span><span>6</span><span class="when">há 5h</span>
+						</div>
+						<div class="prow">
+							<div><span class="za" style="color:#C79C6E">Brann</span><span class="zb">Nível 51 Anão Guerreiro</span></div>
+							<span style="color:var(--success)">1</span><span style="color:var(--danger)">1</span><span>2</span><span class="when">29/11</span>
+						</div>
+						<div class="prow">
+							<div><span class="za" style="color:#ABD473">Selwyn</span><span class="zb">Nível 47 Elfo Noturno Caçador</span></div>
+							<span style="color:var(--success)">1</span><span>0</span><span>1</span><span class="when">28/11</span>
+						</div>
+						<div class="prow">
+							<div><span class="za" style="color:#9482C9">Morwen</span><span class="zb">Nível ?? Humano Bruxo</span></div>
+							<span>0</span><span>0</span><span>1</span><span class="when">27/11</span>
+						</div>
+					</div>
+				</div>
+			</div>
+			<span class="mk" style="left:100px;top:134px">1</span>
+			<span class="mk" style="left:440px;top:134px">2</span>
+			<span class="mk" style="left:12px;top:200px">3</span>
+			<span class="mk" style="left:560px;top:162px">4</span>
+			<span class="mk" style="left:50px;top:-8px">6</span>
+		</div>
+		</div>
+		<div class="ui ftip tiph has-mk">
+			<div style="color:#FFF569">Thalryn</div>
+			<div>Nível 50 Elfo Noturno Ladino  ·  &lt;Lâminas de Darnassus&gt;</div>
+			<div>&nbsp;</div>
+			<div style="color:var(--success)">Você matou: 5</div>
+			<div>Seu grupo matou: 2</div>
+			<div style="color:var(--danger)">Matou você: 3</div>
+			<div>Lutas: 9</div>
+			<div>&nbsp;</div>
+			<div class="t-muted">Primeira vez: 28/11/2026 21:10  ·  Vale Gris</div>
+			<div class="t-muted">Última vez: 01/12/2026 21:40  ·  Vale Gris</div>
+			<span class="mk" style="left:-10px;top:-10px">5</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Este personagem / Todos</b>: os inimigos deste personagem ou os de todos os seus, somados por inimigo.<span class="src">everyone · Rows · Hub/Encounters.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Resumo</b>: quantos inimigos, quantas vezes você matou e quantas morreu para eles.<span class="src">Refresh</span></div></li>
+		<li><span class="n">3</span><div><b>Um inimigo por linha</b>, o encontrado por último primeiro: o nome na cor da classe (com o reino, se for de outro) e, embaixo, nível, raça, classe e guilda; quantas vezes você matou (seu golpe final), morreu para ele, as lutas e quando foi a última. Com o painel direito recolhido, “Lutas” sai (fica na dica).<span class="src">UpdateRow · UI.Columns</span></div></li>
+		<li><span class="n">4</span><div><b>Como entra</b> (o cliente não dá registro de combate): um jogador da outra facção que mira você numa luta sua, ou que está no seu alvo e em combate, ganha uma luta quando ela acaba; o seu golpe final num jogador (<code>PARTY_KILL</code>) é um “Matei” (o de alguém do grupo conta à parte); na sua morte, o golpe final do recapitular do jogo, quando é de um inimigo visto na sessão, é um “Morri”. Onde o jogo esconde quem é cada unidade, nada é guardado. Até 1000 inimigos por personagem.<span class="src">Look · StartFight, EndFight · OnPartyKill · Killer, OnDead</span></div></li>
+		<li><span class="n">5</span><div><b>Dica do inimigo</b>: tudo da linha, o reino, as mortes do seu grupo e o primeiro e o último encontro (data e zona).<span class="src">ShowTip</span></div></li>
+		<li><span class="n">6</span><div><b>Medalhão</b>: o ícone de JxJ (<code>char_pvp</code>) enquanto esta visão aparece. Também abrem a visão: o menu do botão do minimapa (Encontros JxJ), Opções &gt; Personagem &gt; “Abrir os encontros JxJ”, <code>/foui pvp</code> e <code>/foui jxj</code>.<span class="src">Kit.CharacterCover · Encounters:Open</span></div></li>
+	</ol>
+</section>
+
 
 <section class="scene">
 	<h2>Mapa da masmorra <small>a mesma run, no primeiro andar, com o mapa em janela</small></h2>

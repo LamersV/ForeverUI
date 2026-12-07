@@ -102,11 +102,13 @@ local function Report()
 	for _, chars in pairs(hub and hub.db and hub.db.realms or {}) do realmChars = realmChars + Count(chars) end
 	local gather = 0
 	for _, list in pairs(map and map.db and map.db.gatherNodes or {}) do gather = gather + #list end
+	local enemies = 0
+	for _, list in pairs(hub and hub.db and hub.db.pvp or {}) do enemies = enemies + Count(list) end
 	Add("Saved: characters %d  ·  bag snapshots %d  ·  character lines %d  ·  bestiary %d  ·  rares %d",
 		Count(saved.characters), realmChars, Count(hub and hub.db and hub.db.alts), Count(saved.bestiaryNpcs),
 		Count(map and map.db and map.db.rareSeen))
-	Add("Saved: dungeon runs %d  ·  gathering places %d  ·  locked items %d  ·  chat history %s",
-		map and map.db and #(map.db.dungeonHistory or {}) or 0, gather,
+	Add("Saved: dungeon runs %d  ·  gathering places %d  ·  pvp enemies %d  ·  locked items %d  ·  chat history %s",
+		map and map.db and #(map.db.dungeonHistory or {}) or 0, gather, enemies,
 		Count(hub and hub.db and hub.db.bags and hub.db.bags.locked), Yes(hub and hub.db and hub.db.chatHistory))
 
 	-- errors and the other addons

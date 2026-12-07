@@ -105,6 +105,9 @@ local function Menu(owner)
 		if map and map.Gathering then
 			root:CreateButton(L.MENU_GATHER, function() map.Gathering:Open() end)
 		end
+		if hub.Encounters then
+			root:CreateButton(L.MENU_PVP, function() hub.Encounters:Open() end)
+		end
 		if owner and owner == buttons.options and owner:IsShown() then
 			root:CreateDivider()
 			root:CreateButton(L.MENU_HIDE, function()

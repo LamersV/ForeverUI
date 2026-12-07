@@ -1144,8 +1144,9 @@ Falhas e ideias da análise do MapWise (`docs/ANALISE-MAPWISE.md`, itens 1.1 a 1
 | (novo, 22/11) | `/foui inspect` · `/foui inspect <busca>` · `/foui inspect forget` | Janela Inspecionar e bestiário; tecla nova FOREVERUI_INSPECT no grupo "ForeverUI" |
 | (novo, 01/12) | `/foui chars` · `/foui personagens` | Aba Personagens da janela do personagem (R37-01, R38-02) |
 | (novo, 01/12) | `/foui debug` | Diagnóstico para copiar junto de um erro (R37-13) |
-| (novo, 01/12) | `/foui map historico [nome]` (`history`) | Aba Runs de masmorra da janela do personagem (R37-04, R38-03) |
+| (novo, 01/12) | `/foui map historico [nome]` (`history`) | Visão Masmorras da aba Histórico (R37-04, R38-03, R39-02) |
 | (novo, 01/12) | `/foui map coleta [limpar]` (`gather [clear]`) | Aba Coleta da janela do personagem, ou esquecer todos (R37-06, R38-04) |
+| (novo, 01/12) | `/foui pvp` · `/foui jxj` | Encontros JxJ: visão JxJ da aba Histórico (R39-01) |
 
 ## Removido de propósito
 
@@ -1380,6 +1381,19 @@ Pedido de 01/12/2026: um clique em vez de digitar. As telas da R37 viraram abas 
 | R38-06 | Barra de XP: faixas arredondadas | Com missões no registro (e prontas para entregar): a ponta arredondada do preenchimento fica sobre o dourado, sem o degrau escuro na junção; a faixa dourada forte e a fraca terminam arredondadas como o preenchimento, também quando chegam ao fim da barra (rente à borda redonda do trilho). A faixa azul de descanso, quando aparece, também termina arredondada. As cores continuam as mesmas (a forte um pouco mais transparente, porque agora fica sobre a fraca) | ⬜ |
 | R38-07 | Ícones pintados | O cadeado nas bolsas (item travado) e os três marcadores novos da janela do personagem (capacetes, arco de pedra com ampulheta, cesto com erva e minério) são os pintados das folhas 71 e 72, também no medalhão quando a aba está aberta | ⬜ |
 | R38-08 | Margem sob as abas | Janela do personagem (com o visual do ForeverUI): o corpo escuro desce um pouco além da base da janela, e a última aba (Coleta) fica com uma margem de ~12 px até a borda de baixo, em vez de rente a ela. Com uma página nossa aberta, ela vai até essa borda (sem faixa de outra cor embaixo). Nas abas do jogo, a faixa extra fica vazia abaixo do modelo e dos atributos. Também com o painel direito recolhido | ⬜ |
+
+## Encontros JxJ e a aba Histórico (01/12/2026, R39)
+
+Pedido de 01/12/2026: uma tela com os jogadores inimigos com quem você lutou, quantas vezes matou e morreu para cada um. Decisão do usuário: junto das runs de masmorra. A aba "Runs de masmorra" virou **Histórico**, com duas visões (Masmorras | JxJ); `Kit.CharacterPage` passou a aceitar visões de partes diferentes na mesma página. **Arquivo novo** (`Hub/Encounters.lua`): **reiniciar o jogo**. O cliente não dá registro de combate, então a contagem vem do que ele dá (ver R39-03 a R39-05). Mockup: `masmorra.html` (as duas visões).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R39-01 | Visão JxJ | Janela do personagem > aba Histórico (o arco com ampulheta) > JxJ, no topo: "Este personagem" (alterna com "Todos os personagens", somados por inimigo), o resumo "N inimigos · você matou X · você morreu Y" e uma linha por inimigo, o último encontrado primeiro: nome na cor da classe (com o reino se for de outro), embaixo nível, raça, classe e guilda; Matei (verde), Morri (vermelho), Lutas, Último. Mouse: a dica com tudo, as mortes do seu grupo e o primeiro e o último encontro (data e zona). O medalhão mostra as espadas do JxJ. Também abrem: `/foui pvp` ou `/foui jxj` (com ela aberta, fecha), menu do minimapa > Encontros JxJ, Opções > Personagem > Encontros JxJ > "Abrir os encontros JxJ". Painel recolhido: "Lutas" sai | ⬜ |
+| R39-02 | Aba Histórico | A aba de masmorras se chama "Histórico" (dica: runs de masmorra e jogadores inimigos); no topo, Masmorras | JxJ. Trocar de visão muda a dica e o medalhão. Fechar e reabrir pelo marcador volta na última visão; o link "Histórico" do painel da masmorra, `/foui map historico` e o menu > Runs de masmorra abrem direto em Masmorras | ⬜ |
+| R39-03 | Lutas | Com um inimigo da outra facção mirando você numa luta (ou no seu alvo e em combate): quando a luta acaba (sai de combate), ele aparece com "Lutas" 1. Um jogador da sua facção, um duelo ou um inimigo só visto de passagem, fora de luta, não entram | ⬜ |
+| R39-04 | Matei | Dar o golpe final num inimigo da outra facção: "Matei" +1. Se outro do grupo der o golpe final, "Matei" não muda e a dica diz "Seu grupo matou: N". Anotar se algum abate seu não contou (por exemplo, numa batalha, onde o jogo pode esconder quem é cada unidade) | ⬜ |
+| R39-05 | Morri | Morrer para um inimigo da outra facção: "Morri" +1 nele (vem do golpe final do recapitular do jogo, o mesmo do Registro da morte). Se o assassino não foi visto na sessão (alvo, mouse ou placa de nome), a morte não conta: anotar se acontecer. Morrer para um NPC (guarda) não conta | ⬜ |
+| R39-06 | Desligar e `/foui debug` | Opções > Personagem > Encontros JxJ > "Guardar os encontros JxJ" desligado: lutas, abates e mortes não entram mais. `/foui debug` mostra "pvp enemies N" na linha "Saved" | ⬜ |
 
 ## MapUtils 1.10.1 (03/12/2026, R40)
 
