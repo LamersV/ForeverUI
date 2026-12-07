@@ -43,7 +43,7 @@ F.AddStrings({
 	CHARS_TITLE = "Characters",
 	CHARS_OPEN = "Open the Characters tab",
 	CHARS_HINT = "Every character of the account. Hover a row for the rest.",
-	CHARS_FORGET = "To forget a character: Options > Profiles.",
+	CHARS_FORGET_TIP = "To forget a character: Options > Profiles.",
 	CHARS_RESTED_TIP = "Rested: %d%% (%s)",
 	CHARS_GOLD_TIP = "Gold: %s",
 	CHARS_WHERE_TIP = "Where: %s  ·  %s",
@@ -68,7 +68,7 @@ F.AddStrings({
 	CHARS_READY = "ready",
 	CHARS_MORE = "+%d more",
 	CHARS_TOTAL = "Total: %s in %d characters",
-	CHARS_EMPTY = "No character known yet.",
+	CHARS_LIST_EMPTY = "No character known yet.",
 	CHARS_PLAYED = "Played: %s",
 	CHARS_REALM = "Realm: %s",
 	CHARS_EQUIPMENT = "Equipment",
@@ -82,7 +82,7 @@ F.AddStrings({
 	CHARS_TITLE = "Personagens",
 	CHARS_OPEN = "Abrir a aba Personagens",
 	CHARS_HINT = "Todos os personagens da conta. Passe o mouse numa linha para ver o resto.",
-	CHARS_FORGET = "Para esquecer um personagem: Opções > Perfis.",
+	CHARS_FORGET_TIP = "Para esquecer um personagem: Opções > Perfis.",
 	CHARS_RESTED_TIP = "Descanso: %d%% (%s)",
 	CHARS_GOLD_TIP = "Ouro: %s",
 	CHARS_WHERE_TIP = "Onde: %s  ·  %s",
@@ -107,7 +107,7 @@ F.AddStrings({
 	CHARS_READY = "pronta",
 	CHARS_MORE = "+%d",
 	CHARS_TOTAL = "Total: %s em %d personagens",
-	CHARS_EMPTY = "Nenhum personagem conhecido ainda.",
+	CHARS_LIST_EMPTY = "Nenhum personagem conhecido ainda.",
 	CHARS_PLAYED = "Tempo jogado: %s",
 	CHARS_REALM = "Reino: %s",
 	CHARS_EQUIPMENT = "Equipamento",
@@ -516,7 +516,7 @@ local function ShowTip(row)
 		end
 	end
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(L.CHARS_FORGET, 0.6, 0.6, 0.6, true)
+	GameTooltip:AddLine(L.CHARS_FORGET_TIP, 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
 end
 
@@ -592,7 +592,7 @@ local function Build(frame, content)
 		head[key] = label
 	end
 	frame.head = head
-	frame.list = UI.List(content, {rowHeight = ROW, empty = L.CHARS_EMPTY, build = BuildRow, update = UpdateRow})
+	frame.list = UI.List(content, {rowHeight = ROW, empty = L.CHARS_LIST_EMPTY, build = BuildRow, update = UpdateRow})
 	frame.list:SetPoint("TOPLEFT", 0, -HEAD)
 	frame.list:SetPoint("BOTTOMRIGHT", 0, T.size.control)
 	frame.total = UI.Label(content, nil, "Body")
