@@ -1,18 +1,25 @@
 """Regenerates Map\\Data\\DungeonMaps.lua: the map of each dungeon, for our map inside it (DungeonMap.lua).
 
-    python -I convert_dungeons.py [AddOns dir]
+    python -P convert_dungeons.py [AddOns dir]   (-P, not -I: Pillow, in the user's site-packages)
 
-Taken from two installed addons:
+Taken from three installed addons:
   * OpenMap (MIT): the classic dungeons' floors (the game's own art, by file ID) and where each
     boss is on them (Data\\Forever\\DungeonMaps.lua, DungeonBosses.lua);
   * DungeonJournal (Exehn): WoW Forever's own dungeons (their drawn art, copied into
     Map\\Media\\Dungeons: the game has none of them) and their bosses' places, the bosses' encounter IDs (a kill
     reported by ENCOUNTER_END, the same number in every language), their Portuguese names, their NPC IDs
     and portraits (Media\\Portraits, copied into Map\\Media\\Portraits) and each dungeon's rares, for the
-    dungeon tracker (Map\\DungeonRun.lua).
+    dungeon tracker (Map\\DungeonRun.lua);
+  * MapUtils (D4KiR, all rights reserved: personal use, the header says "Do not distribute"): its
+    pins inside the dungeons (shared\\InstancePins), on our floors (the same art: the game's, or
+    the DungeonJournal's), matched by name, by the bosses both place, or by order: the entrances,
+    the ways between floors, the quests given and turned in, and the places of the bosses the
+    others leave out (not its "parking row" of the unplaced ones); and the floors it draws where
+    the game has none (Sunken Temple's, Santiago Reyes', its .blp turned into our .tga).
 ForeverUI is internal, not sold (the user, 22/11/2026): its art is ours to carry.
 """
 
+import math
 import os
 import re
 import shutil
@@ -25,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADDONS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..")
 OPENMAP = os.path.join(ADDONS, "OpenMap")
 JOURNAL = os.path.join(ADDONS, "ForeverDungeonJournal")
+MAPUTILS = os.path.join(ADDONS, "MapUtils")
 OUT = os.path.join(HERE, "..", "Map", "Data", "DungeonMaps.lua")
 ART_OUT = os.path.join(HERE, "..", "Map", "Media", "Dungeons")
 
@@ -123,6 +131,126 @@ def lua(v):
             parts.append("%s = %s" % (key, lua(x)))
         return "{" + ", ".join(parts) + "}"
     raise TypeError(type(v))
+
+
+def mu_parked(x, y):
+    """MapUtils' parking row: the bosses it has no place for, in a grid at the top left (instancepinrows.lua)."""
+    column, row = (x - 0.05) / 0.075, (y - 0.08) / 0.11
+    return (-0.01 < column < 7.01 and row > -0.01 and abs(column - math.floor(column + 0.5)) < 0.01
+            and abs(row - math.floor(row + 0.5)) < 0.01)
+
+
+def mu_levels():
+    """MapUtils' floors of each instance: {instance map ID: [(pin key, name, credit)]} (data\\*\\instances.lua)."""
+    info = os.path.join(MAPUTILS, "shared", "InstancePins", "instance_pin_info.lua")
+    key_of = {v: k for k, v in table(info, '["keys"] = {').items()}  # "220_3" -> 220003
+    levels, alias = {}, {}
+    for flavor in ("classic", "forever"):
+        text = read(os.path.join(MAPUTILS, "data", flavor, "instances.lua"))
+        for var, value in re.findall(r'^local (\w+) = ("[^"\n]*")$', text, re.M):  # (ATLAS_FOREVER)
+            text = re.sub(r"\b%s\b(?! =)" % var, lambda _, v=value: v, text)
+        for m in re.finditer(r"^data\.art\[(\d+)\] = (\{.*\})$", text, re.M):
+            floors = as_list(table_at(m.group(2), 0)[0])[1]
+            found = []
+            for f in as_list(floors):
+                f = as_list(f)
+                art = f[0]
+                key = art if isinstance(art, int) else key_of.get(art)
+                found.append((key, art, f[1] if len(f) > 1 else None, f[2] if len(f) > 2 else None))
+            levels[int(m.group(1))] = found
+        for a, b in re.findall(r"^data\.art\[(\d+)\] = data\.art\[(\d+)\]$", text, re.M):
+            alias[int(a)] = int(b)
+    for a, b in alias.items():
+        levels[a] = levels[b]
+    return levels
+
+
+def with_maputils(out):
+    """MapUtils (D4KiR): on our floors, the bosses' places we lack, the entrances, the ways between
+    floors and the quests given or turned in; Sunken Temple's floors drawn by Santiago Reyes."""
+    pins_path = os.path.join(MAPUTILS, "shared", "InstancePins", "instance_map_pins.lua")
+    pins = table(pins_path, "Addon.INSTANCEMAPPINS = {")
+    info = os.path.join(MAPUTILS, "shared", "InstancePins", "instance_pin_info.lua")
+    mu_bosses = table(info, '["bosses"] = {')
+    mu_quests = table(info, '["quests"] = {')
+    levels = mu_levels()
+
+    def bare(name):
+        return re.sub(r"\s*<.*?>", "", name).strip()
+
+    for inst, where, entry in out:
+        mine = levels.get(inst)
+        if not mine:
+            continue
+        floors = entry["floors"]
+        by_id = {b["id"]: b for b in entry["bosses"] if b.get("id")}
+        by_name = {b["n"]: b for b in entry["bosses"]}
+
+        def ours(npc):
+            b = by_id.get(npc)
+            if b is None and npc in mu_bosses:
+                for n in re.split(r" / ", bare(as_list(mu_bosses[npc])[0])):
+                    b = b or by_name.get(n)
+            return b
+
+        # each MapUtils floor -> ours: the same name, else the bosses both place, else the same place
+        # in the list (the game's floors), else (its own art) a floor of ours added
+        floor_of = {}
+        named = {}
+        for i, f in enumerate(floors, 1):
+            if f.get("name"):
+                named.setdefault(f["name"], []).append(i)
+        game = [lv for lv in mine if isinstance(lv[1], int)]
+        for key, art, name, credit in mine:
+            if name and len(named.get(name, [])) == 1:
+                floor_of[key] = named[name][0]
+                continue
+            votes = {}
+            for p in as_list(pins.get(key)):
+                p = as_list(p)
+                b = p[0] == "boss" and ours(p[3])
+                if b and b.get("f") and abs(b["x"] - p[1]) < 0.05 and abs(b["y"] - p[2]) < 0.05:
+                    votes[b["f"]] = votes.get(b["f"], 0) + 1
+            if votes:
+                floor_of[key] = max(votes, key=votes.get)
+            elif isinstance(art, int) and len(game) == len([f for f in floors if f.get("tiles") or f.get("art")]):
+                floor_of[key] = game.index((key, art, name, credit)) + 1
+            elif isinstance(art, str) and inst not in FOREVER.values():
+                # (MapUtils' own picture of a classic dungeon's floor the game has no art of)
+                from PIL import Image  # (python -P: Pillow is in the user's site-packages)
+                file = "MapUtils_%s" % art
+                Image.open(os.path.join(MAPUTILS, "media", art + ".blp")).convert("RGBA").save(
+                    os.path.join(ART_OUT, file + ".tga"), compression=None)
+                floors.append({"name": name, "art": file, "bottom": 683 / 1024,
+                               "credit": re.sub(r"\s*-\s*sreyesmaps\.com$", "", credit or "") or None})
+                floor_of[key] = len(floors)
+            else:
+                print("MapUtils floor not matched:", where, "/", art, name)
+
+        doors = [entry["entrance"]] if entry.get("entrance") else []
+        links, quests = [], []
+        for key, f in floor_of.items():
+            for p in as_list(pins.get(key)):
+                p = as_list(p)
+                kind, x, y = p[0], p[1], p[2]
+                if mu_parked(x, y):
+                    continue
+                if kind == "boss":
+                    b = ours(p[3])
+                    if b is not None and not b.get("f"):
+                        b.update({"f": f, "x": x, "y": y})
+                elif kind == "entrance":
+                    if not any(d["f"] == f and abs(d["x"] - x) < 0.03 and abs(d["y"] - y) < 0.03 for d in doors):
+                        doors.append({"f": f, "x": x, "y": y})
+                elif kind == "level" and floor_of.get(p[3]) and floor_of[p[3]] != f:
+                    links.append({"f": f, "x": x, "y": y, "to": floor_of[p[3]]})
+                elif kind in ("queststart", "questend") and p[3] in mu_quests:
+                    quests.append({"f": f, "x": x, "y": y, "q": p[3], "n": as_list(mu_quests[p[3]])[0],
+                                   "start": kind == "queststart" or None})
+        entry.pop("entrance", None)
+        for field, rows in (("entrances", doors), ("links", links), ("quests", quests)):
+            if rows:
+                entry[field] = rows
 
 
 def main():
@@ -266,6 +394,8 @@ def main():
             entry["names"] = [dj_name] + ([pt] if pt else [])
         out.append((inst if inst else dj_name, dj_name, entry))
 
+    with_maputils(out)
+
     # New dungeons neither table above knows of (a new release of either addon): name them, so
     # FOREVER or CLASSIC_FROM_JOURNAL can take them in.
     drawn = dict((int(m.group(1)), m.group(2).strip()) for m in re.finditer(
@@ -291,20 +421,26 @@ def main():
         % version(os.path.join(OPENMAP, "OpenMap.toc")),
         "-- bosses) and DungeonJournal %s (Exehn: WoW Forever's dungeons, encounter IDs, Portuguese names)."
         % version(os.path.join(JOURNAL, "ForeverDungeonJournal.toc")),
+        "-- And MapUtils %s (D4KiR, all rights reserved) for personal use: the entrances, the ways between floors,"
+        % version(os.path.join(MAPUTILS, "MapUtils_Camelot.toc")),
+        "-- the quests and the bosses' places the others lack; Sunken Temple's drawn floors. Do not distribute.",
         "-- Internal (not sold); regenerate rather than edit.",
         "--   [instance map ID (GetInstanceInfo's 8th), or a name for one with no known ID] = {",
         "--     floors = { {name, tiles = 12 file IDs (4 x 3 of 256 px, 1002 x 668 shown)} or",
-        "--       {name, art = a picture in Map\\Media\\Dungeons, right/bottom = the art's share of it} },",
+        "--       {name, art = a picture in Map\\Media\\Dungeons, right/bottom = the art's share of it,",
+        "--       credit = whose art, if not the dungeon's} },",
         "--     bosses = { {n = name, pt = in Portuguese, f = floor, x, y (0-1 on the floor), e = encounter IDs,",
         "--       id = NPC ID, p = portrait (Map\\Media\\Portraits\\<p>.tga)} } (no f/x/y: not on the map),",
-        "--     rares = { {n, pt, e, id, p} }, entrance = {f, x, y}, credit = whose art, names = to find it by name }",
+        "--     rares = { {n, pt, e, id, p} }, entrances = { {f, x, y} }, links = { {f, x, y, to = the floor",
+        "--     it leads to} }, quests = { {f, x, y, q = quest ID, n = its name, start = given here, else",
+        "--     turned in} }, credit = whose art, names = to find it by name }",
         "local _, F = ...",
         "local ns = F.Map",
         "ns.DungeonMaps = {",
     ]
     for key, name, entry in out:
         lines.append("\t[%s] = { -- %s" % (lua(key), name))
-        for field in ("credit", "names", "entrance"):
+        for field in ("credit", "names", "entrances"):
             if entry.get(field):
                 lines.append("\t\t%s = %s," % (field, lua(entry[field])))
         lines.append("\t\tfloors = {")
@@ -315,11 +451,12 @@ def main():
         for b in entry["bosses"]:
             lines.append("\t\t\t%s," % lua(b))
         lines.append("\t\t},")
-        if entry.get("rares"):
-            lines.append("\t\trares = {")
-            for b in entry["rares"]:
-                lines.append("\t\t\t%s," % lua(b))
-            lines.append("\t\t},")
+        for field in ("rares", "links", "quests"):
+            if entry.get(field):
+                lines.append("\t\t%s = {" % field)
+                for b in entry[field]:
+                    lines.append("\t\t\t%s," % lua(b))
+                lines.append("\t\t},")
         lines.append("\t},")
     lines.append("}")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:

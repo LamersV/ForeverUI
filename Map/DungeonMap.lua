@@ -8,7 +8,9 @@
 	drag of our map:
 	  * the drawn map (Data\DungeonMaps.lua): the game's art of the classic dungeons, the
 	    DungeonJournal's of WoW Forever's own (copied into Media\Dungeons), with the bosses on it,
-	    numbered (a right-click on one marks it defeated, or not);
+	    numbered (a right-click on one marks it defeated, or not), and, from MapUtils, the
+	    entrances, the ways to the other floors (a click shows the floor) and the quests given or
+	    turned in there (done ones dimmed);
 	  * the "3D" map (Data\DungeonReal.lua): the dungeon from above as the game's minimap draws it
 	    (its rooms' pictures laid out, tools\game\dungeon_real.py), where the game's files allow it.
 	The list of bosses (a click opens the boss on the drawn map) checks the defeated ones: the
@@ -53,6 +55,10 @@ local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
 local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local ENTRANCE_ICON = ns.PIN_MEDIA .. "dungeon"
+local LINK_ICON = ns.PIN_MEDIA .. "dungeon_path"
+local QUEST_ICON = ns.PIN_MEDIA .. "quest_available"
+local TURNIN_ICON = ns.PIN_MEDIA .. "quest_turnin"
+local MARK_SIZE = 20
 local CHECK_TAG = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
 
 local min, max, abs = math.min, math.max, math.abs
@@ -60,8 +66,8 @@ local issecret = ns.issecret or function() return false end
 local PORTUGUESE = GetLocale() == "ptBR"
 
 local map, scroll
-local view, stage, canvas, pinLayer, artTexture, entrancePin
-local tiles, pins, rows = {}, {}, {}
+local view, stage, canvas, pinLayer, artTexture
+local tiles, pins, marks, rows = {}, {}, {}, {} -- marks: the entrances, the ways and the quests
 local title, where, summary, floorLabel, floorKills, prevButton, nextButton, worldButton, modeButton, backButton, credit
 local missing -- the card shown where there is no map to show
 local list, listHeader
@@ -136,16 +142,13 @@ local function Place()
 	canvas:SetPoint("TOPLEFT", stage, "TOPLEFT", vw / 2 / scale - wantX * ART_W, -(vh / 2 / scale - wantY * ART_H))
 	-- the pins keep their size on screen: placed on the stage
 	local left, top = vw / 2 - wantX * ART_W * scale, vh / 2 - wantY * ART_H * scale
-	for _, pin in ipairs(pins) do
-		if pin:IsShown() then
-			pin:ClearAllPoints()
-			pin:SetPoint("CENTER", stage, "TOPLEFT", left + pin.x * ART_W * scale, -(top + pin.y * ART_H * scale))
+	for _, set in ipairs({pins, marks}) do
+		for _, pin in ipairs(set) do
+			if pin:IsShown() then
+				pin:ClearAllPoints()
+				pin:SetPoint("CENTER", stage, "TOPLEFT", left + pin.x * ART_W * scale, -(top + pin.y * ART_H * scale))
+			end
 		end
-	end
-	if entrancePin:IsShown() then
-		entrancePin:ClearAllPoints()
-		entrancePin:SetPoint("CENTER", stage, "TOPLEFT", left + entrancePin.x * ART_W * scale,
-			-(top + entrancePin.y * ART_H * scale))
 	end
 end
 
@@ -185,14 +188,10 @@ local UpdateList
 
 local function PinEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	if self.boss then
-		GameTooltip:SetText(self.number .. ". " .. BossName(self.boss), T.RGBA("title"))
-		local dead = IsDead(self.boss)
-		GameTooltip:AddLine(dead and L.DUNGEON_DEAD or L.DUNGEON_ALIVE, T.RGBA(dead and "success" or "textMuted"))
-		GameTooltip:AddLine(L.DUNGEON_PIN_HINT, T.RGBA("textMuted"))
-	else
-		GameTooltip:SetText(L.DUNGEON_ENTRANCE, T.RGBA("title"))
-	end
+	GameTooltip:SetText(self.number .. ". " .. BossName(self.boss), T.RGBA("title"))
+	local dead = IsDead(self.boss)
+	GameTooltip:AddLine(dead and L.DUNGEON_DEAD or L.DUNGEON_ALIVE, T.RGBA(dead and "success" or "textMuted"))
+	GameTooltip:AddLine(L.DUNGEON_PIN_HINT, T.RGBA("textMuted"))
 	GameTooltip:Show()
 end
 
@@ -214,6 +213,7 @@ local function Pin(index)
 	if pin then return pin end
 	pin = CreateFrame("Button", nil, pinLayer)
 	pin:SetSize(PIN_SIZE, PIN_SIZE)
+	pin:SetFrameLevel(pinLayer:GetFrameLevel() + 3) -- (over the marks)
 	pin:RegisterForClicks("RightButtonUp")
 	local back = pin:CreateTexture(nil, "BACKGROUND")
 	back:SetAllPoints()
@@ -237,6 +237,113 @@ local function Pin(index)
 	return pin
 end
 
+-- The marks: an entrance, a way to another floor (a click shows it), the quests given or turned in
+-- at a spot (MapUtils' places).
+
+local ShowFloor
+
+local function FloorName(index)
+	local f = entry.floors[index]
+	return f and f.name or L.DUNGEON_FLOOR_N:format(index)
+end
+
+local function QuestTitle(quest)
+	local title = ns.Quests:Title(quest.q)
+	return title ~= tostring(quest.q) and title or quest.n
+end
+
+local function MarkEnter(self)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	if self.kind == "entrance" then
+		GameTooltip:SetText(L.DUNGEON_ENTRANCE, T.RGBA("title"))
+	elseif self.kind == "link" then
+		GameTooltip:SetText(L.DUNGEON_LINK:format(FloorName(self.to)), T.RGBA("title"))
+		GameTooltip:AddLine(L.DUNGEON_LINK_HINT, T.RGBA("textMuted"))
+	else
+		for _, quest in ipairs(self.quests) do
+			local done = ns.Quests:IsDone(quest.q)
+			GameTooltip:AddLine(QuestTitle(quest), T.RGBA(done and "textMuted" or "title"))
+			GameTooltip:AddLine(done and L.DUNGEON_QUEST_DONE or (quest.start and L.DUNGEON_QUEST_START or L.DUNGEON_QUEST_END),
+				T.RGBA(done and "success" or "textMuted"))
+		end
+	end
+	GameTooltip:Show()
+end
+
+local function MarkClick(self)
+	if self.kind == "link" then ShowFloor(self.to, true) end
+end
+
+local function Mark(index)
+	local mark = marks[index]
+	if mark then return mark end
+	mark = CreateFrame("Button", nil, pinLayer)
+	mark:SetFrameLevel(pinLayer:GetFrameLevel() + 1)
+	mark:RegisterForClicks("LeftButtonUp")
+	mark.icon = mark:CreateTexture(nil, "ARTWORK")
+	mark.icon:SetAllPoints()
+	mark.label = T.Text(mark, "Number", "OVERLAY")
+	mark.label:SetPoint("CENTER", mark, "BOTTOMRIGHT", -2, 3)
+	mark.label:SetShadowOffset(1, -1)
+	mark:SetScript("OnEnter", MarkEnter)
+	mark:SetScript("OnLeave", GameTooltip_Hide)
+	mark:SetScript("OnClick", MarkClick)
+	marks[index] = mark
+	return mark
+end
+
+local function UpdateMarks(drawn)
+	local shown = 0
+	local function Add(kind, x, y, icon, size)
+		shown = shown + 1
+		local mark = Mark(shown)
+		mark.kind, mark.x, mark.y = kind, x, y
+		mark:SetSize(size, size)
+		mark.icon:SetTexture(icon)
+		mark.icon:SetDesaturated(false)
+		mark.icon:SetAlpha(1)
+		mark.label:SetText("")
+		mark:Show()
+		return mark
+	end
+	for _, door in ipairs(drawn and entry.entrances or {}) do
+		if door.f == floorIndex then Add("entrance", door.x, door.y, ENTRANCE_ICON, PIN_SIZE) end
+	end
+	for _, link in ipairs(drawn and entry.links or {}) do
+		if link.f == floorIndex then
+			local mark = Add("link", link.x, link.y, LINK_ICON, MARK_SIZE)
+			mark.to = link.to
+			mark.label:SetText(link.to)
+		end
+	end
+	-- the quests of a spot in one mark (given and turned in at the same NPC)
+	local spots = {}
+	for _, quest in ipairs(drawn and entry.quests or {}) do
+		if quest.f == floorIndex then
+			local key = quest.x .. ":" .. quest.y
+			local mark = spots[key]
+			if not mark then
+				mark = Add("quest", quest.x, quest.y, TURNIN_ICON, MARK_SIZE)
+				mark.quests = {}
+				spots[key] = mark
+			end
+			mark.quests[#mark.quests + 1] = quest
+			if quest.start then mark.icon:SetTexture(QUEST_ICON) end
+		end
+	end
+	for _, mark in pairs(spots) do
+		local done = true
+		for _, quest in ipairs(mark.quests) do
+			if not ns.Quests:IsDone(quest.q) then done = false end
+		end
+		mark.icon:SetDesaturated(done)
+		mark.icon:SetAlpha(done and 0.5 or 1)
+	end
+	for index = shown + 1, #marks do
+		marks[index]:Hide()
+	end
+end
+
 -- The bosses of the drawn floor shown (none on the 3D map: their places are the drawing's).
 local function UpdatePins()
 	local shown = 0
@@ -254,12 +361,8 @@ local function UpdatePins()
 	for index = shown + 1, #pins do
 		pins[index]:Hide()
 	end
-	local door = drawn and entry.entrance
-	entrancePin:SetShown(door and door.f == floorIndex or false)
-	if door then entrancePin.x, entrancePin.y = door.x, door.y end
+	UpdateMarks(drawn)
 end
-
-local ShowFloor
 
 local function RowClick(self)
 	local boss = self.boss
@@ -435,7 +538,9 @@ ShowFloor = function(index, manual)
 	nextButton:SetEnabled(index < #floors)
 	UI.Refresh(prevButton)
 	UI.Refresh(nextButton)
-	credit:SetShown(not realView and entry.credit ~= nil)
+	local by = not realView and (f.credit or entry.credit)
+	credit:SetText(by and L.DUNGEON_CREDIT:format(by) or "")
+	credit:SetShown(by and true or false)
 	if changed then zoom, wantX, wantY = 1, 0.5, 0.5 end
 	UpdatePins()
 	UpdateList()
@@ -573,14 +678,6 @@ local function Create()
 	pinLayer = CreateFrame("Frame", nil, stage)
 	pinLayer:SetAllPoints()
 	pinLayer:SetFrameLevel(stage:GetFrameLevel() + 10)
-	entrancePin = CreateFrame("Button", nil, pinLayer)
-	entrancePin:SetSize(PIN_SIZE, PIN_SIZE)
-	local door = entrancePin:CreateTexture(nil, "ARTWORK")
-	door:SetAllPoints()
-	door:SetTexture(ENTRANCE_ICON)
-	entrancePin:SetScript("OnEnter", PinEnter)
-	entrancePin:SetScript("OnLeave", GameTooltip_Hide)
-	entrancePin:Hide()
 
 	-- the top: the dungeon and where in it, the floors, the buttons
 	local top = CreateFrame("Frame", nil, view)
@@ -664,7 +761,6 @@ local function Create()
 	missing:Hide()
 	credit = T.Text(view, "Small")
 	credit:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", MARGIN, MARGIN)
-	credit:SetText(L.DUNGEON_CREDIT)
 
 	view:SetScript("OnSizeChanged", Place)
 	view:SetScript("OnHide", function()
@@ -781,6 +877,13 @@ ns:RegisterEvent("ZONE_CHANGED_INDOORS", PlaceChanged)
 for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
 	ns:RegisterEvent(event, function() F.Call(DungeonMap.Refresh, DungeonMap) end)
 end
+
+-- A quest turned in: its mark dimmed (a moment after: Quests.lua learns it on the same event).
+ns:RegisterEvent("QUEST_TURNED_IN", function()
+	ns:Defer("dungeonMapQuests", function()
+		if DungeonMap:IsShown() then UpdatePins() end
+	end, 0.5)
+end)
 
 -- The run changed (a boss down, an enemy killed, a boss marked by hand): what the map shows of it.
 ns:On("DungeonRunChanged", function()

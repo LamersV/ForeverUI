@@ -462,6 +462,16 @@ local function Title(questID)
 	return quest and quest[3] or tostring(questID)
 end
 
+-- For others (the dungeon map's quests): the name in the client's language, else the data's or
+-- the ID; whether the character turned it in.
+function Quests:Title(questID)
+	return Title(questID)
+end
+
+function Quests:IsDone(questID)
+	return IsDone(questID) and true or false
+end
+
 -- "[31] Title" in the color of its difficulty (as in the quest log): the level the log gives
 -- (turn-ins and quests in progress are in it), else the quest data's.
 local function TitleText(questID)

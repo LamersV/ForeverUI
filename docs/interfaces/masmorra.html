@@ -115,6 +115,10 @@
 	.bpin .ok { position: absolute; left: 16px; top: 16px; width: 14px; height: 14px; }
 	.bpin.dead > img.sk { filter: grayscale(1); opacity: .55; }
 	.door { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+	/* passagem para outro andar: 20, o ícone de caminho, o número do andar no canto de baixo à direita */
+	.lpin { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+	.lpin > img { width: 20px; height: 20px; }
+	.lpin .n { position: absolute; left: 12px; top: 10px; width: 12px; text-align: center; font: 12px var(--font-num); color: var(--text); text-shadow: 1px -1px 0 #000; }
 	.credit { left: 10px; bottom: 10px; font-size: 11px; color: var(--textMuted); }
 	.rb { width: 26px; height: 26px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--text); box-sizing: border-box; }
 	.rb .glyph { width: 14px; height: 14px; }
@@ -305,6 +309,10 @@
 				<img class="art" src="img/Map/Media/Dungeons/BlackmawHoldGroveMap.png" alt="Bosque Faucenegra, arte do DungeonJournal">
 				<!-- posições = x * 697, y * 465 (Data/DungeonMaps.lua, andar 1) -->
 				<span class="door" style="left:128px;top:344px"><img src="img/Map/Media/Pins/dungeon.png" alt="" style="width:26px;height:26px"></span>
+				<!-- passagens (MapUtils): para o andar 2, duas, e para o 4 -->
+				<span class="lpin" style="left:496px;top:153px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">2</span></span>
+				<span class="lpin" style="left:344px;top:156px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">2</span></span>
+				<span class="lpin" style="left:549px;top:239px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">4</span></span>
 				<span class="bpin dead" style="left:296px;top:326px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">1</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
 				<span class="bpin dead" style="left:411px;top:392px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">2</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
 				<span class="bpin dead" style="left:496px;top:359px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">3</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
@@ -346,6 +354,7 @@
 				<span class="mk" style="left:296px;top:300px">8</span>
 				<span class="mk" style="left:128px;top:318px">9</span>
 				<span class="mk" style="left:190px;top:446px">10</span>
+				<span class="mk" style="left:556px;top:212px">11</span>
 			</div>
 		</div>
 	</div>
@@ -358,8 +367,9 @@
 		<li><span class="n">6</span><div><b>A run em uma ou duas linhas</b>: tempo (correndo), chefes, inimigos e saque, os mesmos do painel. A lista desce para caber.<span class="src">UpdateSummary</span></div></li>
 		<li><span class="n">7</span><div><b>Lista</b>: derrotados com o visto e apagados; os do andar aberto em branco, os outros cinza, com o andar entre parênteses. Clique abre o chefe no andar dele.<span class="src">RowClick</span></div></li>
 		<li><span class="n">8</span><div><b>Chefe no mapa</b>: caveira num disco escuro, o número e o visto quando derrotado; clique direito marca ou desmarca (e o painel acompanha).<span class="src">PinClick · Run:SetDead</span></div></li>
-		<li><span class="n">9</span><div><b>Entrada</b>: o ícone de masmorra do nosso mapa.<span class="src">entrancePin</span></div></li>
-		<li><span class="n">10</span><div><b>Crédito da arte</b>: para as masmorras do Forever (a arte é do DungeonJournal).<span class="src">credit</span></div></li>
+		<li><span class="n">9</span><div><b>Entrada</b>: o ícone de masmorra do nosso mapa; uma masmorra pode ter várias (as clássicas vêm do MapUtils).<span class="src">UpdateMarks · entrances</span></div></li>
+		<li><span class="n">10</span><div><b>Crédito da arte</b>: para as masmorras do Forever (a arte é do DungeonJournal) e para os andares desenhados do Templo Submerso (“Arte do mapa: Santiago Reyes”). Nos andares com a arte do jogo, nada.<span class="src">credit · f.credit</span></div></li>
+		<li><span class="n">11</span><div><b>Passagem</b> (MapUtils): o ícone de caminho com o número do andar a que leva. Dica “Passagem para: Festering Grotto”; clique mostra esse andar. Fica sob os chefes.<span class="src">UpdateMarks · MarkClick · links</span></div></li>
 	</ol>
 </section>
 
@@ -370,6 +380,7 @@
 		<li>Tempo e resumo do mapa correm uma vez por segundo; o mapa aproxima com a roda e arrasta, e o clique num chefe do painel abre o mapa já aproximado nele.</li>
 		<li>Os números da run (XP, saque, inimigos) são de exemplo. O total de inimigos (118) só existe depois de uma run completa.</li>
 		<li>A barra de navegação do mapa (“Mundo”) e os botões de zoom à direita são do mapa do mundo; o que eles mostram dentro de uma masmorra depende do jogo.</li>
+		<li>Missões (MapUtils, não neste andar; em Faucenegra nos andares 5 e 6): “!” onde é dada, “?” onde é entregue, um pino por lugar com todas as missões dele na dica (nome do jogo, em português quando ele souber; “Feita” em verde). Todas feitas: o pino fica apagado.</li>
 		<li>A arte do andar e os retratos foram reduzidos para a página (a arte para 512 px); no jogo a arte tem 1024 px.</li>
 		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
 	</ul>
