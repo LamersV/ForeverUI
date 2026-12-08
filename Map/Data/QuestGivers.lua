@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.15 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.17 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 -- Wrapped in a function: the tables only exist once quest givers are first shown,
@@ -6802,7 +6802,7 @@ ns.questInfo = {
 	[94744] = {43, 38, "The Wayward Warrior", 2, nil, nil, nil, nil, nil, {95428}},
 	[94745] = {44, 38, "Carving a Path", 2, nil, nil, nil, nil, nil, {94744}},
 	[94748] = {44, 38, "Break Their Chains", 2, nil, nil, nil, nil, nil, {94744}},
-	[94768] = {46, 38, "Bring Me His Head", 2, nil, nil, nil, nil, {94745, 94748}},
+	[94768] = {46, 38, "Bring Me His Head", 2, nil, nil, nil, nil, {94745, 94748, 95431}},
 	[94773] = {10, 10, "Divine Grace", 1, nil, nil, 5, 16, nil, nil, {94774, 94775, 94776, 94777, 94778, 94779}},
 	[94774] = {10, 10, "Divine Grace", 1, nil, nil, 1, 16, nil, nil, {94773, 94775, 94776, 94777, 94778, 94779}},
 	[94775] = {10, 10, "Divine Grace", 1, nil, nil, nil, 16, nil, nil, {94773, 94774, 94776, 94777, 94778, 94779}},
