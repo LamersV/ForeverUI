@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.17 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.18 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 if GetLocale() ~= "ptBR" then return end
