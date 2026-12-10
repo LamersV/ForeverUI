@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.23 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.31 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
@@ -108,6 +108,10 @@ ns.dungeons = {
 	},
 	[1458] = {
 		{n = "Ruins of Lordaeron", x = 0.722, y = 0.1147, min = 15, max = 22, lfg = 3272},
+	},
+	[2482] = {
+		{n = "Hyjal Summit", x = 0.89, y = 0.32, min = 60, max = 60, e = "raid"},
+		{n = "The Barrow Deeps", x = 0.7, y = 0.62, min = 60, max = 60, e = "raid"},
 	},
 	[2548] = {
 		{n = "Krol'dok Stronghold", x = 0.375, y = 0.375, min = 40, max = 47},

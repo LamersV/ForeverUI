@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.23 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.31 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 -- Wrapped in a function: the tables only exist once quest givers are first shown,
@@ -3130,8 +3130,8 @@ ns.questInfo = {
 	[831] = {7, 1, "The Admiral's Orders", 2, nil, nil, nil, nil, nil, {830}},
 	[832] = {12, 4, "Burning Shadows", 2},
 	[833] = {10, 7, "A Sacred Burial", 2},
-	[834] = {9, 7, "Winds in the Desert", 2, nil, nil, nil, nil, nil, nil, {835}},
-	[835] = {11, 7, "Securing the Lines", 2, nil, nil, nil, nil, nil, {834}},
+	[834] = {9, 7, "Winds in the Desert", nil, nil, nil, nil, nil, nil, nil, {835}},
+	[835] = {11, 7, "Securing the Lines", nil, nil, nil, nil, nil, nil, {834}},
 	[836] = {48, 43, "Rescue OOX-09/HL!", nil, nil, nil, nil, nil, nil, {485}},
 	[837] = {10, 6, "Encroachment", 2},
 	[838] = {55, 55, "Scholomance", 2, nil, nil, nil, nil, nil, {5098}, {964}},
@@ -7280,8 +7280,8 @@ ns.questInfo = {
 	[97275] = {15, 9, "Whuut's the Rush", 2, nil, nil, nil, nil, nil, {97242}},
 	[97277] = {6, 4, "Grund and Gozwin", 1},
 	[97279] = {2, 1, "Wayward Weapons", 2},
-	[97281] = {11, 7, "A Simmering Storm", 2, nil, nil, nil, nil, nil, nil, {97282}},
-	[97282] = {10, 6, "Stormy Potential", 2, nil, nil, nil, nil, nil, {97281}},
+	[97281] = {11, 7, "A Simmering Storm", nil, nil, nil, nil, nil, nil, nil, {97282}},
+	[97282] = {10, 6, "Stormy Potential", nil, nil, nil, nil, nil, nil, {97281}},
 	[97284] = {33, 30, "Vahlarriel's Vengeance", 1, nil, nil, nil, nil, nil, {1465}},
 	[97286] = {20, 1, "Research Access", nil, nil, nil, nil, 128, nil, {78124, 78127, 78142, 78143, 78145, 78146, 78147, 78148, 78149, 79091, 79092, 79093, 79094, 79095, 79096, 79097, 79535, 79947, 79948, 79949, 79950, 79951, 79952, 79953, 81947, 81949, 81951, 81952, 81953, 81954, 81955, 81956, 84395, 84396, 84397, 84398, 84399, 84400, 84401, 84402}},
 	[97287] = {33, 24, "Shrewd Negotiations", 2, nil, nil, nil, nil, nil, {92458, 96984}},
