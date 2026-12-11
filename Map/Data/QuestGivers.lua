@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.31 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.35 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 -- Wrapped in a function: the tables only exist once quest givers are first shown,
@@ -7111,8 +7111,8 @@ ns.questInfo = {
 	[96403] = {15, 10, "Important Heirlooms"},
 	[96408] = {13, 9, "A Visitor to Dun Morogh", 1, nil, nil, nil, nil, nil, nil, {96392}, 96392},
 	[96435] = {58, 54, "A Fitting End", nil, nil, nil, nil, nil, nil, {95378}, {96255}},
-	[96438] = {40, 35, "Battle at the Mannoroc Coven", 1, nil, nil, nil, 2},
-	[96449] = {40, 35, "Aeonas's Secret Refuge", 1, nil, nil, nil, 2},
+	[96438] = {40, 35, "Battle at the Mannoroc Coven", 1, nil, nil, nil, 2, {78093}, nil, nil, 79939},
+	[96449] = {40, 35, "Aeonas's Secret Refuge", 1, nil, nil, nil, 2, {78093, 79940}},
 	[96476] = {53, 45, "In Search of Aeonas", 1, nil, nil, nil, 2, nil, {81766}},
 	[96494] = {59, 54, "Gathering Storm", 1, nil, nil, nil, nil, nil, {92593}},
 	[96529] = {59, 54, "A Shaw Deal", 1, nil, nil, nil, nil, nil, {96494}},
