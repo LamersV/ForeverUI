@@ -48,6 +48,7 @@ FOREVER = {
     "Krol'dok Stronghold": 3039,
     "Hall of Thanes": 3065,
     "Alcaz Prison": 2994,
+    "Hyjal Summit": 2981,  # MapUtils data\forever\instances.lua (not in OpenMap)
 }
 # Classic dungeons whose bosses OpenMap has not placed: the DungeonJournal's, on the same art (its
 # floor "Interface\WorldMap\<Name>\<Name><n>_" is the game's floor n, OpenMap's n-th).
