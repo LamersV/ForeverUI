@@ -1,6 +1,10 @@
 --[[
 	ForeverUI - Guild: the game's Guild & Communities window in our look (see Blizzard/Core.lua for the rules)
 
+	Since 13/12/2026 the guild itself opens in our own window (Guild/: members, chat, information);
+	this skin dresses the game's window for what stays there: communities, the finder and the "no
+	guild" panel, and the guild when "Game window" asks for it (or the option is off).
+
 	One window like ours (Blizzard/Window.lua): dark body, thin gold rim, a line under the title,
 	our close and maximize / minimize buttons; the portrait (guild tabard or community avatar)
 	in our medallion in the top left corner (the gold-rimmed rounded square, our mask on it);

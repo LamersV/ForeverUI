@@ -600,6 +600,7 @@ local REQUIRED = {
 	function() return F.Map and F.Map.OwnMap and F.Map.OpenSettings end,
 	function() return F.Groups and F.Groups.ToggleWindow and F.Groups.OpenSettings end,
 	function() return F.Bestiary and F.Bestiary.Open and F.Bestiary.Rules end,
+	function() return F.Guild and F.Guild.Open and F.Guild.ApplyScale end,
 }
 
 F:RegisterEventOnce("PLAYER_LOGIN", function()

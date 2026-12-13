@@ -262,5 +262,10 @@ Bestiary\Window.lua
 Bestiary\PlayerGear.lua
 Bestiary\Settings.lua
 
+# Guild: our own guild window (members, chat, information) in place of the game's for the guild
+Guild\Core.lua
+Guild\Window.lua
+Guild\Settings.lua
+
 # Last: publishes the options page to the game's list, once every part has logged in
 Core\Finish.lua

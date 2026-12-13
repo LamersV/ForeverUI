@@ -25,6 +25,11 @@ globals = {
 
 -- read: the WoW API and Blizzard frames/strings the addon uses
 read_globals = {
+	-- the guild window (Guild/): club streams, news, the game's window toggles
+	"C_Club", "GetClassInfo", "SetItemRef", "GetNumGuildNews", "QueryGuildNews", "ToggleGuildFrame",
+	"ToggleCommunitiesFrame",
+	"GetGuildRosterLastOnline", "GetMaxPlayerLevel", "GuildControlGetNumRanks", "CanGuildPromote", "CanGuildDemote",
+	"CanGuildRemove", "CanEditPublicNote", "CanGuildInvite", "CanEditMOTD", "CanEditGuildInfo",
 	-- (26/11/2026) dungeon run: the loot and reset lines (the DungeonJournal reads them on this client)
 	"LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "INSTANCE_RESET_SUCCESS", "OpenWorldMap",
 	-- (24/11/2026) death log, Enter on dialogs
