@@ -1428,3 +1428,15 @@ Pedido de 05/12/2026: o minimapa quadrado escondia a bússola redonda do jogo. A
 | R42-03 | Opção | Desligar "Bússola" some com as letras na hora; religar traz de volta. Com "Minimapa quadrado" desligado (depois do `/reload`), nada nosso: só a bússola redonda do jogo | ⬜ |
 | R42-04 | Girar minimapa | Interface > "Girar minimapa" ligado: virando o personagem, as letras correm pela borda (olhando para o leste, o L fica em cima). Desligado: voltam ao lugar e ficam paradas | ⬜ |
 | R42-05 | Tamanho | Mudar "Tamanho do minimapa" (escala) e o tamanho no Modo de Edição: as letras continuam no meio das bordas | ⬜ |
+
+## Itens e objetivos de missão nos mapas de masmorra (13/12/2026, R43)
+
+Pedido de 13/12/2026: os pinos de objetivo e de item do MapUtils (1.10.40 e 1.10.42, os de Maraudon). `tools/convert_dungeons.py` leva os tipos `item` e `objective` para `objects` de cada masmorra e, os de fora das instâncias, para `ns.DungeonWorldPins` (por zona). As missões de cada item vêm das listas do MapUtils (`ITEM_PIN_QUESTS` e `QUESTITEMS`). Entraram 25 em 7 masmorras (Maraudon, Uldaman, Zul'Farrak, Ruínas de Lordaeron, Krol'dok...) e 5 em 2 zonas (Desolação, Sertões). Regras de visibilidade iguais às do MapUtils (`Map/DungeonMap.lua`). Só arquivos alterados: `/reload` basta.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R43-01 | Objetivo na masmorra | Com "Vyletongue Corruption" no registro, em Maraudon, abrir o mapa no andar 1: quatro ícones de erva (20 px, sem moldura). Dica: "Vyletongue Corruption" e "Missão: ...". Com a missão pronta para entregar, somem. Sem a missão, não aparecem | ⬜ |
+| R43-02 | Item na masmorra | Com a missão dos Khans (7067) no registro: Gem of the Fourth/Fifth Khan em Maraudon, com a dica do item do jogo, "Missão: ..." e "Com um inimigo que patrulha". Sem a missão, não aparecem | ⬜ |
+| R43-03 | Item que inicia missão | Ruínas de Lordaeron / Krol'dok: Crest of Lordaeron e Krol'dok Moulding aparecem sempre (iniciam missão). Krol'dok: a dica diz "Dropped by Tunk". Missão já entregue: o ícone fica cinza e apagado | ⬜ |
+| R43-04 | Fora da masmorra | Mapa-múndi em Desolação, com a missão dos Khans ou a da Corrupção no registro: as gemas 1-3 e o Filled Cerulean Vial ("Use: Vyletongue Corruption"). Nos Sertões, com a missão 93604: o caldeirão perto de Razorfen Downs. Também no minimapa ao passar perto. Desligando "Entradas de masmorras e raides" em Opções > Mapa, somem | ⬜ |
+| R43-05 | Atualização | Pegar ou abandonar a missão com o mapa aberto: os pinos aparecem ou somem em menos de um segundo, no mapa da masmorra e no mapa-múndi | ⬜ |

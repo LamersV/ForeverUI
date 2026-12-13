@@ -9,8 +9,9 @@
 	  * the drawn map (Data\DungeonMaps.lua): the game's art of the classic dungeons, the
 	    DungeonJournal's of WoW Forever's own (copied into Media\Dungeons), with the bosses on it,
 	    numbered (a right-click on one marks it defeated, or not), and, from MapUtils, the
-	    entrances, the ways to the other floors (a click shows the floor) and the quests given or
-	    turned in there (done ones dimmed);
+	    entrances, the ways to the other floors (a click shows the floor), the quests given or
+	    turned in there (done ones dimmed) and, while a quest is in the log, its items and
+	    objectives (also on the zones' maps outside: WorldObjects below);
 	  * the "3D" map (Data\DungeonReal.lua): the dungeon from above as the game's minimap draws it
 	    (its rooms' pictures laid out, tools\game\dungeon_real.py), where the game's files allow it.
 	The list of bosses (a click opens the boss on the drawn map) checks the defeated ones: the
@@ -252,9 +253,73 @@ local function QuestTitle(quest)
 	return title ~= tostring(quest.q) and title or quest.n
 end
 
+--[[ The quests' items and objectives (MapUtils' places): in the dungeon (entry.objects) and in
+the zones outside (ns.DungeonWorldPins, pins of the world map and the minimap). Shown as MapUtils
+does: an objective while one of its quests is in the log and not yet complete; an item while one
+of its quests is in the log, or always when it starts one (or no quest of it is known), dimmed
+once one is turned in. ]]
+
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+local ICON_COORDS = {0.08, 0.92, 0.08, 0.92} -- (the icon's frame cut off)
+local GetItemIconByID = C_Item.GetItemIconByID or GetItemIcon
+
+local function InLog(questID)
+	return C_QuestLog.GetLogIndexForQuestID(questID) ~= nil
+end
+
+local function ObjectShown(object)
+	if not object.q then return object.icon == nil end
+	if object.item and object.start then return true end
+	for _, questID in ipairs(object.q) do
+		if InLog(questID) and not (object.icon and C_QuestLog.IsComplete(questID)) then return true end
+	end
+	return false
+end
+
+local function ObjectDone(object)
+	for _, questID in ipairs(object.item and object.q or {}) do
+		if ns.Quests:IsDone(questID) then return true end
+	end
+	return false
+end
+
+local function ObjectIcon(object)
+	return object.icon or GetItemIconByID(object.item) or QUESTION
+end
+
+local function ItemName(itemID)
+	return C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID) or GetItemInfo(itemID)
+end
+
+-- An item or an objective in the tooltip (its owner set): one alone, an item as the game shows it;
+-- several, a line each.
+local function ObjectTooltip(object, alone)
+	if object.item and alone then
+		GameTooltip:SetItemByID(object.item)
+	else
+		local name = object.item and (ItemName(object.item) or ("#" .. object.item)) or object.n
+		if not name and object.q then name = ns.Quests:Title(object.q[1]) end
+		GameTooltip:AddLine(("|T%s:14:14|t %s"):format(ObjectIcon(object), name or "?"), T.RGBA("title"))
+	end
+	local seen = {}
+	for _, questID in ipairs(object.q or {}) do
+		local title = ns.Quests:Title(questID)
+		if not seen[title] and title ~= tostring(questID) then
+			seen[title] = true
+			local done = ns.Quests:IsDone(questID)
+			GameTooltip:AddLine(L.DUNGEON_OBJECT_QUEST:format(title) .. (done and " (" .. L.DUNGEON_QUEST_DONE .. ")" or ""),
+				T.RGBA(done and "textMuted" or "title"))
+		end
+	end
+	if object.patrol then GameTooltip:AddLine(L.DUNGEON_OBJECT_PATROL, T.RGBA("textMuted")) end
+	if object.hint then GameTooltip:AddLine(object.hint, T.RGBA("textMuted")) end
+end
+
 local function MarkEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	if self.kind == "entrance" then
+	if self.kind == "object" then
+		ObjectTooltip(self.object, true)
+	elseif self.kind == "entrance" then
 		GameTooltip:SetText(L.DUNGEON_ENTRANCE, T.RGBA("title"))
 	elseif self.kind == "link" then
 		GameTooltip:SetText(L.DUNGEON_LINK:format(FloorName(self.to)), T.RGBA("title"))
@@ -300,6 +365,7 @@ local function UpdateMarks(drawn)
 		mark.kind, mark.x, mark.y = kind, x, y
 		mark:SetSize(size, size)
 		mark.icon:SetTexture(icon)
+		mark.icon:SetTexCoord(0, 1, 0, 1)
 		mark.icon:SetDesaturated(false)
 		mark.icon:SetAlpha(1)
 		mark.label:SetText("")
@@ -338,6 +404,17 @@ local function UpdateMarks(drawn)
 		end
 		mark.icon:SetDesaturated(done)
 		mark.icon:SetAlpha(done and 0.5 or 1)
+	end
+	-- the quests' items and objectives (only while their quests are in the log)
+	for _, object in ipairs(drawn and entry.objects or {}) do
+		if object.f == floorIndex and ObjectShown(object) then
+			local mark = Add("object", object.x, object.y, ObjectIcon(object), MARK_SIZE)
+			mark.object = object
+			mark.icon:SetTexCoord(unpack(ICON_COORDS))
+			local done = ObjectDone(object)
+			mark.icon:SetDesaturated(done)
+			mark.icon:SetAlpha(done and 0.5 or 1)
+		end
 	end
 	for index = shown + 1, #marks do
 		marks[index]:Hide()
@@ -878,12 +955,63 @@ for _, event in ipairs({"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do
 	ns:RegisterEvent(event, function() F.Call(DungeonMap.Refresh, DungeonMap) end)
 end
 
--- A quest turned in: its mark dimmed (a moment after: Quests.lua learns it on the same event).
-ns:RegisterEvent("QUEST_TURNED_IN", function()
+--[[ The zones' pins of the dungeons' quests: their items and objectives outside (as in the
+dungeon), on the world map and the minimap, with the dungeons' entrances (option "dungeons"). ]]
+
+local WorldObjects = {}
+
+function WorldObjects:IsEnabled()
+	return ns.db.dungeons and ns.DungeonWorldPins ~= nil
+end
+
+function WorldObjects:Collect(mapID, _, add, context)
+	if context and context.neighbor then return end -- (reads the quest log)
+	for _, object in ipairs(ns.DungeonWorldPins[mapID] or {}) do
+		if ObjectShown(object) then
+			add({x = object.x, y = object.y, icon = ObjectIcon(object), coords = ICON_COORDS, scale = 0.8,
+				desaturate = ObjectDone(object) or nil, object = object, level = 1})
+		end
+	end
+end
+
+function WorldObjects:Tooltip(_, list)
+	for _, entry in ipairs(list) do
+		ObjectTooltip(entry.object, #list == 1)
+	end
+end
+
+ns.Pins:Register(WorldObjects)
+
+-- What the zones' pins show now, in one string (pins laid again only when it changes).
+local worldState
+local function WorldState()
+	local parts = {}
+	for mapID, list in pairs(ns.DungeonWorldPins or {}) do
+		for index, object in ipairs(list) do
+			if ObjectShown(object) then
+				parts[#parts + 1] = mapID .. ":" .. index .. (ObjectDone(object) and "d" or "")
+			end
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
+
+-- A quest taken, dropped, advanced or turned in: the items and objectives shown, and the quests'
+-- marks dimmed (a moment after: Quests.lua learns a turn-in on the same event).
+local function QuestsChanged()
 	ns:Defer("dungeonMapQuests", function()
 		if DungeonMap:IsShown() then UpdatePins() end
+		local state = WorldState()
+		if state ~= worldState then
+			worldState = state
+			ns.Pins:MarkDirty()
+		end
 	end, 0.5)
-end)
+end
+for _, event in ipairs({"QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_LOG_UPDATE"}) do
+	ns:RegisterEvent(event, QuestsChanged)
+end
 
 -- The run changed (a boss down, an enemy killed, a boss marked by hand): what the map shows of it.
 ns:On("DungeonRunChanged", function()

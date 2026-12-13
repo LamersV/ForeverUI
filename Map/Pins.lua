@@ -66,6 +66,7 @@ end
 local atlases = {}
 
 function ns.HasAtlas(name)
+	if type(name) ~= "string" then return false end -- (a file ID: an item's icon)
 	local known = atlases[name]
 	if known == nil then
 		known = C_Texture.GetAtlasInfo(name) ~= nil

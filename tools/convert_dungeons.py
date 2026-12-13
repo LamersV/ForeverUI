@@ -13,7 +13,8 @@ Taken from three installed addons:
   * MapUtils (D4KiR, all rights reserved: personal use, the header says "Do not distribute"): its
     pins inside the dungeons (shared\\InstancePins), on our floors (the same art: the game's, or
     the DungeonJournal's), matched by name, by the bosses both place, or by order: the entrances,
-    the ways between floors, the quests given and turned in, and the places of the bosses the
+    the ways between floors, the quests given and turned in, their items and objectives (and those
+    outside, in the zones: ns.DungeonWorldPins), and the places of the bosses the
     others leave out (not its "parking row" of the unplaced ones); and the floors it draws where
     the game has none (Sunken Temple's, Santiago Reyes', its .blp turned into our .tga).
 ForeverUI is internal, not sold (the user, 22/11/2026): its art is ours to carry.
@@ -175,6 +176,41 @@ def with_maputils(out):
     mu_bosses = table(info, '["bosses"] = {')
     mu_quests = table(info, '["quests"] = {')
     levels = mu_levels()
+    # every floor key of an instance (left out of the zones' pins below), and those put on ours
+    used = {lv[0] for floors in levels.values() for lv in floors}
+    # an item's quests (a negative ID: the item starts it): MapUtils' own list for its pins
+    # (instance_pins.lua) and its quest data's (QUESTITEMS)
+    item_quests = {}
+    for path, marker in ((os.path.join(MAPUTILS, "shared", "InstancePins", "instance_pins.lua"),
+                          "local ITEM_PIN_QUESTS = {"),
+                         (os.path.join(MAPUTILS, "data", "forever", "questgivers.lua"), "MapUtils.QUESTITEMS = {")):
+        for item, qs in table(path, marker).items():
+            for q in (qs if isinstance(qs, list) else as_list(qs) if isinstance(qs, dict) else [qs]):
+                if isinstance(q, int) and q != 0 and q not in item_quests.setdefault(item, []):
+                    item_quests[item].append(q)
+
+    def thing(row):
+        """An item or an objective pin: {x, y, item = item ID | icon = texture, n = name, q = quests,
+        start = the item starts one, patrol = carried by a patrolling enemy, hint = MapUtils' note}."""
+        p = as_list(row)
+        named = row if isinstance(row, dict) else {}
+        hint = named.get("hint")
+        out = {"x": p[1], "y": p[2]}
+        if p[0] == "item":
+            qs = item_quests.get(p[3], [])
+            out.update(item=p[3], start=any(q < 0 for q in qs) or None)
+        else:
+            q = named.get("quest")
+            qs = q if isinstance(q, list) else as_list(q) if isinstance(q, dict) else [q] if q else []
+            first = abs(qs[0]) if qs else None
+            name = named.get("tip") or (first in mu_quests and as_list(mu_quests[first])[0]) or None
+            out.update(icon=p[3], n=name)
+        seen = []
+        for q in qs:
+            if abs(q) not in seen:
+                seen.append(abs(q))
+        out.update(q=seen or None, patrol=hint == "PAT" or None, hint=hint if hint and hint != "PAT" else None)
+        return out
 
     def bare(name):
         return re.sub(r"\s*<.*?>", "", name).strip()
@@ -229,11 +265,15 @@ def with_maputils(out):
                 print("MapUtils floor not matched:", where, "/", art, name)
 
         doors = [entry["entrance"]] if entry.get("entrance") else []
-        links, quests = [], []
+        links, quests, objects = [], [], []
         for key, f in floor_of.items():
-            for p in as_list(pins.get(key)):
-                p = as_list(p)
+            used.add(key)
+            for row in as_list(pins.get(key)):
+                p = as_list(row)
                 kind, x, y = p[0], p[1], p[2]
+                if kind in ("item", "objective"):
+                    objects.append(dict(f=f, **thing(row)))
+                    continue
                 if mu_parked(x, y):
                     continue
                 if kind == "boss":
@@ -249,9 +289,20 @@ def with_maputils(out):
                     quests.append({"f": f, "x": x, "y": y, "q": p[3], "n": as_list(mu_quests[p[3]])[0],
                                    "start": kind == "queststart" or None})
         entry.pop("entrance", None)
-        for field, rows in (("entrances", doors), ("links", links), ("quests", quests)):
+        for field, rows in (("entrances", doors), ("links", links), ("quests", quests), ("objects", objects)):
             if rows:
                 entry[field] = rows
+
+    # the zones' (outside the instances: a UiMap ID, not a floor) pins of these quests: items and
+    # objectives only (a raid's floors not taken above hold bosses)
+    world = {}
+    for key, rows in pins.items():
+        rows = as_list(rows)
+        if key in used or not rows or not isinstance(key, int):
+            continue
+        if all(as_list(r)[0] in ("item", "objective") for r in rows):
+            world[key] = [thing(r) for r in rows]
+    return world
 
 
 def main():
@@ -395,7 +446,7 @@ def main():
             entry["names"] = [dj_name] + ([pt] if pt else [])
         out.append((inst if inst else dj_name, dj_name, entry))
 
-    with_maputils(out)
+    world = with_maputils(out)
 
     # New dungeons neither table above knows of (a new release of either addon): name them, so
     # FOREVER or CLASSIC_FROM_JOURNAL can take them in.
@@ -424,7 +475,8 @@ def main():
         % version(os.path.join(JOURNAL, "ForeverDungeonJournal.toc")),
         "-- And MapUtils %s (D4KiR, all rights reserved) for personal use: the entrances, the ways between floors,"
         % version(os.path.join(MAPUTILS, "MapUtils_Camelot.toc")),
-        "-- the quests and the bosses' places the others lack; Sunken Temple's drawn floors. Do not distribute.",
+        "-- the quests, their items and objectives, and the bosses' places the others lack; Sunken Temple's",
+        "-- drawn floors. Do not distribute.",
         "-- Internal (not sold); regenerate rather than edit.",
         "--   [instance map ID (GetInstanceInfo's 8th), or a name for one with no known ID] = {",
         "--     floors = { {name, tiles = 12 file IDs (4 x 3 of 256 px, 1002 x 668 shown)} or",
@@ -434,7 +486,10 @@ def main():
         "--       id = NPC ID, p = portrait (Map\\Media\\Portraits\\<p>.tga)} } (no f/x/y: not on the map),",
         "--     rares = { {n, pt, e, id, p} }, entrances = { {f, x, y} }, links = { {f, x, y, to = the floor",
         "--     it leads to} }, quests = { {f, x, y, q = quest ID, n = its name, start = given here, else",
-        "--     turned in} }, credit = whose art, names = to find it by name }",
+        "--     turned in} }, objects = { {f, x, y, item = item ID | icon = a texture, n = name, q = its",
+        "--     quests, start = the item starts one, patrol = carried by a patrolling enemy, hint = a note} },",
+        "--     credit = whose art, names = to find it by name }",
+        "-- ns.DungeonWorldPins: [zone's UiMap ID] = the objects (no f) of these quests outside the instances",
         "local _, F = ...",
         "local ns = F.Map",
         "ns.DungeonMaps = {",
@@ -452,7 +507,7 @@ def main():
         for b in entry["bosses"]:
             lines.append("\t\t\t%s," % lua(b))
         lines.append("\t\t},")
-        for field in ("rares", "links", "quests"):
+        for field in ("rares", "links", "quests", "objects"):
             if entry.get(field):
                 lines.append("\t\t%s = {" % field)
                 for b in entry[field]:
@@ -460,9 +515,18 @@ def main():
                 lines.append("\t\t},")
         lines.append("\t},")
     lines.append("}")
+    lines.append("ns.DungeonWorldPins = {")
+    for key in sorted(world):
+        lines.append("\t[%d] = {" % key)
+        for row in world[key]:
+            lines.append("\t\t%s," % lua(row))
+        lines.append("\t},")
+    lines.append("}")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print("wrote", OUT, len(out), "dungeons,", len(used_portraits), "portraits")
+    print("wrote", OUT, len(out), "dungeons,", len(used_portraits), "portraits,",
+          sum(len(e.get("objects", [])) for _, _, e in out), "items and objectives,",
+          sum(len(v) for v in world.values()), "in", len(world), "zones")
 
 
 if __name__ == "__main__":
