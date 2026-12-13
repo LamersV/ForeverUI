@@ -106,10 +106,16 @@ local function RememberOriginal(frame, data)
 	end
 end
 
+-- A game window our own window stands in for (Auction/, Crafting/) is kept open but shrunk to
+-- nothing, as hiding it would end the NPC's session: left alone while it is.
+local function Parked(frame)
+	return frame:GetScale() < 0.01
+end
+
 local function Apply(frame)
 	local data = registry[frame]
 	local pos = data and Positions()[data.name]
-	if not pos then return end
+	if not pos or Parked(frame) then return end
 
 	if IsLocked(frame) then
 		return ns:RunOutOfCombat("mover:" .. data.name, function() Apply(frame) end)
@@ -146,7 +152,7 @@ end
 local function Hold(frame)
 	local data = registry[frame]
 	local held = data.held
-	if not (held and settings.hold and frame:IsShown()) then return end
+	if not (held and settings.hold and frame:IsShown()) or Parked(frame) then return end
 	if IsLocked(frame) then
 		return ns:RunOutOfCombat("mover-hold:" .. data.name, function() Hold(frame) end)
 	end
@@ -162,7 +168,8 @@ local function Capture(frame)
 	local data = registry[frame]
 	data.held = nil
 	-- (a window moved by the player keeps its own place; the world map places itself, maximized or not)
-	if not (settings.hold and frame:IsShown()) or Positions()[data.name] or frame == WorldMapFrame then return end
+	if not (settings.hold and frame:IsShown()) or Positions()[data.name] or frame == WorldMapFrame
+		or Parked(frame) then return end
 	local left, top = frame:GetLeft(), frame:GetTop()
 	if left and top then data.held = {left, top, frame:GetScale()} end
 end

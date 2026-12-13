@@ -24,6 +24,10 @@
 	    vertical gradient and a gloss line; the game's fill, flare and frame faded
 	What everything does stays the game's; the gear slots, the link button, the favourite star,
 	the concentration display and ForeverUI's own buttons on this window stay as they are.
+	With ForeverUI's own professions window on (Crafting/, Game > Crafting), the recipes of the
+	character's own professions open there and this window is parked under it (alpha 0, a
+	speck's scale: Crafting/Core.lua); this dress then shows on the overview page, on linked and
+	guild professions and through "Game window".
 
 	What this client's code is (Camelot files, build 1.60.1):
 	  * the window is ProfessionsFrame (Blizzard_Professions, load on demand; Camelot/

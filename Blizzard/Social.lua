@@ -11,6 +11,11 @@
 	one dimmer, a gold rim under the mouse), the cards' square buttons in our box, our scroll bars,
 	our lines for the game's dividers. What everything does stays the game's.
 
+	Since 13/12/2026 friends, recent allies, friend requests and the ignore list open in our own
+	window (Friends/, option Social > Friends): this window is then hidden the frame it shows. It
+	still opens, dressed by this skin, for the raid tab, quick join and recruit a friend, through
+	"Game window" in ours, and for everything when that option is off.
+
 	What this client's code is (Blizzard_SocialUI, on Forever in place of FriendsFrame:
 	FriendsFrame.lua's Toggle* functions call SocialUIControl when it is enabled):
 	  * SocialUIFrame (PortraitFrameTemplate, 410 x 675): NineSlice, PortraitContainer,

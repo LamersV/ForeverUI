@@ -267,5 +267,32 @@ Guild\Core.lua
 Guild\Window.lua
 Guild\Settings.lua
 
+# Friends: our own friends window (friends, recent allies, requests, ignored) in place of the game's social window
+Friends\Core.lua
+Friends\Window.lua
+Friends\Settings.lua
+
+# Mailbox: our own mail window (every letter in one list, take all, send) in place of the game's at a mailbox
+Mailbox\Core.lua
+Mailbox\Window.lua
+Mailbox\Inbox.lua
+Mailbox\Send.lua
+Mailbox\Settings.lua
+
+# Crafting: our professions window (recipes, level up) in place of the game's recipes page
+Crafting\Core.lua
+Crafting\Window.lua
+Crafting\Level.lua
+Crafting\Settings.lua
+
+# Auction: our own auction house window (buy, sell, my auctions, learned prices) in place of the game's
+Auction\Core.lua
+Auction\Window.lua
+Auction\Buy.lua
+Auction\Sell.lua
+Auction\Mine.lua
+Auction\Tooltip.lua
+Auction\Settings.lua
+
 # Last: publishes the options page to the game's list, once every part has logged in
 Core\Finish.lua

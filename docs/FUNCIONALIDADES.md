@@ -1460,3 +1460,98 @@ Pedido de 13/12/2026: refazer a tela de guilda. A janela do jogo, mesmo vestida,
 | R44-11 | Página Guilda | Informações da guilda inteiras com rolagem; "Editar" (quem pode) troca por uma caixa com Salvar e Cancelar. "Quem joga o quê": resumo e uma barra por classe (apagada = todos, forte = online). Notícias embaixo, ou "Nenhuma notícia da guilda" | ⬜ |
 | R44-12 | Opções | Social > Guilda: desligar "Nossa janela de guilda" faz J abrir a do jogo; o tamanho muda a escala na hora; "Voltar a janela..." recoloca no centro | ⬜ |
 | R44-13 | Desempenho | `/foui cpu` com a janela fechada: a parte Guild quase zerada. Aberta na lista: um pedido a cada 15 s, sem travada ao rolar 150 membros | ⬜ |
+
+## Correio próprio (13/12/2026, R45)
+
+Pedido de 13/12/2026. A caixa de correio agora abre a janela própria `Mailbox/` (`Core.lua`, `Window.lua`, `Inbox.lua`, `Send.lua`, `Settings.lua`; mockup em `docs/interfaces/correio.html`).
+
+A `MailFrame` do jogo fica aberta, invisível e sem mouse, porque o `OnHide` dela encerra o correio. "Janela do jogo" a devolve, com a skin de `Blizzard/Mail.lua`. `Hub/Mail.lua` só expõe os destinatários (`Mail.Recipients`/`FullName`/`IsFullName`/`Last`). Opções em Social > Correio. **Reiniciar o jogo** (arquivos novos no TOC).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R45-01 | Arquivos novos | **Reiniciar o jogo.** Abrir uma caixa de correio abre a janela "Correio" do ForeverUI, sem piscar a do jogo. As bolsas abrem como antes | ⬜ |
+| R45-02 | Janela do jogo invisível | Com a nossa aberta, clicar e girar a roda do mouse no canto superior esquerdo da tela, onde ficava a do jogo: nada responde e a câmera gira normal. Nenhuma carta abre sozinha | ⬜ |
+| R45-03 | Fechar | Fechar pelo X, por Esc e afastando-se da caixa: a janela fecha e o correio encerra. Reabrir na caixa funciona. Nenhuma "ação bloqueada" | ⬜ |
+| R45-04 | Janela do jogo | "Janela do jogo" na barra de título: a do jogo aparece com a skin, clicável, e o correio continua aberto. `/foui mail` volta para a nossa; a do jogo some sem fechar o correio | ⬜ |
+| R45-05 | Lista | Todas as cartas numa lista, sem páginas de 7.<br>• Cada linha: ícone com quantidade, remetente dourado sobre o assunto, dias restantes (laranja abaixo de 3 d, vermelho e em horas abaixo de 1 d), ouro, COD em vermelho e "xN" itens.<br>• Carta lida fica apagada.<br>• Com mais de 50 cartas no servidor, "N de M" aparece no título e na barra, com a dica | ⬜ |
+| R45-06 | Busca e filtros | A busca acha por remetente e assunto, sem acento. Os filtros Ouro, Itens, Leilão e Não lidas valem um de cada vez; clicar no aceso apaga. **Anotar** se "Leilão" pega as cartas da casa de leilões | ⬜ |
+| R45-07 | Carta aberta | Clique numa carta abre à direita: remetente, prazo (apagada ou volta ao remetente), assunto e texto com rolagem. A nota de leilão mostra vendido, comprador, preço, depósito, taxa e recebido. A carta passa a lida | ⬜ |
+| R45-08 | Pegar | • Clique num anexo pega o item; Shift-clique põe o link no chat.<br>• "Ouro anexado" pega o ouro.<br>• "Pegar" pega tudo da carta, um a um.<br>• Carta COD pergunta "pagar X para Y?" e paga; sem ouro bastante, avisa no chat.<br>• Shift-clique numa linha da lista pega a carta inteira | ⬜ |
+| R45-09 | Responder, Devolver, Apagar | • Responder abre Enviar com o remetente e "Re: assunto", com o foco no texto.<br>• Carta de jogador: "Devolver" com confirmação.<br>• Carta do leilão ou de NPC: "Apagar" com confirmação, que avisa o que ainda está anexado | ⬜ |
+| R45-10 | Pegar tudo | Com várias cartas, um clique pega ouro e itens de todas, uma a uma. O botão vira "Parar" e a barra mostra "Pegando... N".<br>• Pula COD e cartas de GM, com uma linha no chat dizendo quantas.<br>• Com a bolsa cheia, para e avisa.<br>• No fim: "Correio: recebido Xo Yp e N itens ([item] xN, ...)".<br>• "Parar" interrompe e mostra o resumo | ⬜ |
+| R45-11 | Enviar: nome | Na página Enviar, o último destinatário vem preenchido e selecionado. A seta lista seus personagens e os recentes. Só o primeiro nome: aviso laranja e Enviar apagado. O primeiro nome de um personagem seu vira o nome completo ao sair da caixa | ⬜ |
+| R45-12 | Enviar: anexos | • Soltar um item num espaço anexa; botão direito no espaço devolve.<br>• Com a página aberta, **botão direito num item da bolsa anexa** (bolsa do ForeverUI e do jogo).<br>• O assunto recebe o nome do primeiro item.<br>• Item não reembolsável mostra o aviso do jogo | ⬜ |
+| R45-13 | Enviar: ouro e COD | • "Enviar ouro" com valor avisa se passar do seu ouro.<br>• "Cobrar (COD)" só fica ativo com itens; acima de 10.000 de ouro, avisa.<br>• A postagem e "Você tem" aparecem no pé.<br>• Enviar limpa a página e mostra "Correio: enviado para X" no chat. O teclado não fica preso: andar com WASD funciona | ⬜ |
+| R45-14 | Opções | Social > Correio:<br>• desligar "Nossa janela de correio" com a caixa aberta passa para a do jogo sem fechar o correio, e da próxima vez abre a do jogo;<br>• o resumo no chat liga e desliga;<br>• o tamanho e "Voltar a janela" funcionam | ⬜ |
+| R45-15 | Desempenho | `/foui cpu` com a janela fechada: a parte Mailbox fica quase zerada. Pegar tudo com 50 cartas não trava | ⬜ |
+
+## Janela de amigos própria (13/12/2026, R46)
+
+Pedido de 13/12/2026. No Forever, a janela social do jogo é a `Blizzard_SocialUI` (`SocialUIFrame`), no lugar da `FriendsFrame`. Agora amigos, aliados recentes, pedidos de amizade e ignorados têm janela própria, na parte nova `Friends/` (`Core.lua`, `Window.lua`, `Settings.lua`; mockup em `docs/interfaces/amigos.html`).
+
+Quando a janela social do jogo abre numa dessas páginas (O, micromenu, teclas, a lista de ignorados), ela some na hora e a nossa abre na página pedida; O de novo fecha. A Raide, o Entrar rápido e o Recrute um amigo ficam na janela do jogo, pelo link "Janela do jogo" (com a skin de `Blizzard/Social.lua`). Opções em Social > Amigos. **Reiniciar o jogo** (arquivos novos no TOC).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R46-01 | Troca de janela | **Reiniciar o jogo.**<br>• O abre a nossa janela sem piscar a do jogo; O de novo fecha.<br>• Micromenu > Social faz o mesmo.<br>• Esc fecha.<br>• `/foui friends` abre e fecha.<br>• A tecla de Raide (ou `/raidinfo`) abre a do jogo, na Raide, e fecha a nossa se estiver aberta | ⬜ |
+| R46-02 | Janela do jogo | "Janela do jogo" na barra de título fecha a nossa e abre a do jogo, vestida, na mesma página (ou com a lista de ignorados ao lado). Ela fica aberta, sem troca. Fechar a do jogo e apertar O volta a nossa. **Anotar** qualquer "ação bloqueada" | ⬜ |
+| R46-03 | Barra do Battle.net | Faixa no topo de todas as páginas:<br>• o ponto e o menu de status (Disponível, Ausente, Ocupado, Aparecer offline); trocar muda o ponto e o que os amigos veem;<br>• o seu BattleTag em dourado; o clique abre um diálogo para copiar;<br>• a sua mensagem; um clique na faixa ou em "Editar" abre um diálogo, e salvar troca a faixa.<br>Sem Battle.net, só aparece a frase de indisponível | ⬜ |
+| R46-04 | Amigos | Uma lista só, com "Online (n)" e "Desconectados (n)" em dourado e os amigos do jogo e do Battle.net juntos.<br>• Amigo do Battle.net no jogo: o personagem na cor da classe e o BattleTag em cinza.<br>• Fora do jogo: o nome da conta, o ícone provisório e o jogo ou app em ciano na coluna Onde.<br>• "ausente"/"ocupado" depois do nome.<br>• Desconectados apagados ("Visto há 3 d" para o Battle.net); desmarcar "Desconectados" some com a seção.<br>• A busca acha nome, BattleTag, zona, nota e classe sem acento, e a contagem acompanha.<br>**Anotar** se os amigos do jogo (não Battle.net) não aparecerem: o cliente pode ter o sistema antigo desligado | ⬜ |
+| R46-05 | Larguras | Estreitar a janela: as colunas saem na ordem Nota, Onde, Nível, sem cortar o nome. Com a ficha aberta, a Nota sai | ⬜ |
+| R46-06 | Ficha | Clique num amigo abre a ficha à direita: ícone, nome, nível e classe, BattleTag ou "Amigo no jogo", onde está, nota e a mensagem dele.<br>• "Sussurrar" abre o sussurro certo: Battle.net pelo Battle.net, e nome com sobrenome e acento funciona.<br>• "Convidar para o grupo" só aparece para quem está neste jogo.<br>• "Editar" salva a nota, e a lista atualiza.<br>• Copiar nome / BattleTag abre o diálogo.<br>• "Remover" pede confirmação e tira da lista | ⬜ |
+| R46-07 | Menu | Botão direito numa linha: título, sussurrar, convidar, nota, copiar e remover, só o que cabe. Nenhuma "ação bloqueada" | ⬜ |
+| R46-08 | Adicionar amigo | "Adicionar amigo":<br>• com um BattleTag (Nome#1234), envia um pedido do Battle.net;<br>• com o nome completo de um personagem, envia como amigo do jogo;<br>• o chat confirma "Pedido enviado para ...".<br>**Anotar** o que o jogo responde em cada caso | ⬜ |
+| R46-09 | Aliados recentes | Aba Aliados recentes: quem jogou com você (online primeiro, depois fixados, depois o mais recente), o que fizeram juntos e há quanto tempo.<br>• Na primeira abertura aparece "Perguntando ao servidor..." e a lista chega.<br>• Um clique abre o menu: sussurrar, convidar, adicionar como amigo, nota, fixar/soltar e copiar.<br>**Anotar** se a aba disser que não existe neste cliente | ⬜ |
+| R46-10 | Pedidos | Com um pedido de amizade pendente, o número aparece em ciano no marcador. Na aba: o nome, "há X", e Aceitar e Recusar na linha. O pedido some; aceitar põe a pessoa na lista de amigos | ⬜ |
+| R46-11 | Ignorados | Aba Ignorados:<br>• "Ignorar um jogador" pede o nome e põe a pessoa em "Jogadores ignorados"; "Deixar de ignorar" tira.<br>• Os bloqueados no Battle.net ficam em outra seção, com "Desbloquear".<br>• A tecla ou o menu do jogo que abre a lista de ignorados abre esta aba | ⬜ |
+| R46-12 | Opções | Social > Amigos:<br>• desligar "Nossa janela de amigos" faz o O abrir a do jogo;<br>• o tamanho muda a escala na hora;<br>• "Voltar a janela..." recoloca a janela no centro | ⬜ |
+| R46-13 | Desempenho | `/foui cpu` com a janela fechada: a parte Friends fica zerada (nenhum evento registrado). Com ela aberta, amigos entrando e saindo atualizam a lista sem travar | ⬜ |
+
+## Janela de profissões própria (13/12/2026, R47)
+
+Pedido de 13/12/2026. Abrir uma profissão do personagem agora mostra a janela própria `Crafting/` (`Core.lua`, `Window.lua`, `Level.lua`, `Settings.lua`; mockup em `docs/interfaces/profissoes.html`) no lugar da página de receitas da `ProfessionsFrame`.
+
+A do jogo fica "estacionada" (alpha 0, escala 0,001), porque o `OnHide` dela fecha a profissão; o Mover do Hub deixa em paz uma janela estacionada. A visão geral, o link de profissão de outro jogador e a profissão da guilda abrem a do jogo, assim como "Janela do jogo". `Hub/Professions` expõe `Prof.ReadReagents` e `Guide:Suggestions()`, e o painel do guia some com a nossa aberta. Opções em Jogo > Fabricação. **Reiniciar o jogo** (arquivos novos no TOC).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R47-01 | Arquivos novos | **Reiniciar o jogo.** Abrir Alfaiataria (ou outra) pela magia abre a janela do ForeverUI, com o ícone da profissão no medalhão e o nome no título. A do jogo não pisca nem aparece, e não fica nada clicável invisível no canto superior esquerdo da tela | ⬜ |
+| R47-02 | Abas das profissões | No topo, uma aba por profissão com receitas e a barra perícia/máximo. Herborismo e Esfolamento não aparecem; Mineração só se a Fundição abrir receitas. Clicar noutra aba troca a profissão na mesma janela. **Anotar** "O jogo não abriu essa profissão daqui" ou "ação bloqueada" | ⬜ |
+| R47-03 | Busca e filtros | A busca é sem acento ("tunica" acha "Túnica") e procura por nome, produto e reagente. Os filtros são Dá para fazer, Dá ponto e Na lista. As categorias recolhem com um clique, e a busca mostra todas | ⬜ |
+| R47-04 | Lista | Cada receita aparece na cor de dificuldade, com "(n)" = quantas dá para fazer com as bolsas. Um ponto dourado marca as que estão na lista de compras. Shift-clique põe o link no chat | ⬜ |
+| R47-05 | Receita | A receita escolhida mostra:<br>• ícone e nome na cor da qualidade, com a dica do item;<br>• "Requer: ..." em verde ou vermelho;<br>• a recarga, quando houver;<br>• os reagentes como "bolsas/precisa", em verde, amarelo (+N no banco) ou vermelho | ⬜ |
+| R47-06 | Fabricar | • −, + e Máx. escolhem a quantidade, e Fabricar faz essa quantidade; Fabricar tudo faz o máximo.<br>• Durante: "Fabricando 3 / 10" na barra, com os botões apagados.<br>• No fim aparece "Pronto: 10", que some em cerca de 5 s | ⬜ |
+| R47-07 | Interromper | Fabricar 10 e andar no meio: o jogo interrompe, e a barra diz "Você se mexeu: parou em x / 10". Repetir sem andar e conferir que não para sozinho entre um e outro | ⬜ |
+| R47-08 | Encantamento | Um por vez. Aparece o aviso "Depois do clique, escolha o item a encantar", e depois o cursor de alvo | ⬜ |
+| R47-09 | Lista de compras | "Adicionar à lista de compras" põe a quantidade na lista do Hub, e a janelinha da lista mostra os reagentes | ⬜ |
+| R47-10 | Subir nível | O marcador Subir nível mostra as mesmas sugestões do guia do Hub.<br>• Um clique abre a receita.<br>• Shift ou Ctrl põem 1 ou 5 na lista.<br>• O painel do guia ao lado da janela do jogo não aparece com a nossa aberta | ⬜ |
+| R47-11 | Fechar | X, Esc, `/foui craft` e o botão Profissões do micromenu fecham as duas janelas e a profissão. Abrir de novo funciona | ⬜ |
+| R47-12 | Janela do jogo | "Janela do jogo": a nossa fecha e a do jogo aparece no lugar e no tamanho certos, com a profissão aberta e o guia do Hub ao lado. `/foui craft` volta para a nossa | ⬜ |
+| R47-13 | Links e visão geral | Com a nossa aberta, clicar num link de profissão de outro jogador no chat: a do jogo aparece com a profissão dele. Repetir com a página "Profissões" (visão geral) do micromenu | ⬜ |
+| R47-14 | Outros painéis e Mover | Com a nossa aberta, abrir a janela do personagem (C), o mapa e o grimório: abrem normalmente, e a de profissões não aparece.<br>Fechar a nossa e reabrir a do jogo pela visão geral: ela volta no lugar e na escala certos, sem ficar minúscula nem fora da tela.<br>Repetir com uma posição salva no Mover do Hub para a janela de profissões | ⬜ |
+| R47-15 | Opções | Opções > Jogo > Fabricação: desligar devolve a janela do jogo. A escala e "voltar ao lugar" funcionam | ⬜ |
+| R47-16 | Desempenho | `/foui cpu` com a janela fechada não mostra Crafting rodando | ⬜ |
+
+## Casa de leilões própria (13/12/2026, R48)
+
+Pedido de 13/12/2026. O leiloeiro agora abre a janela própria `Auction/` (`Core.lua`, `Window.lua`, `Buy.lua`, `Sell.lua`, `Mine.lua`, `Tooltip.lua`, `Settings.lua`; mockup em `docs/interfaces/leilao.html`). O cliente usa o modelo moderno (`C_AuctionHouse`, com mercadorias e itens).
+
+A `AuctionHouseFrame` fica aberta e invisível (alpha 0, escala 0,001), porque o `OnHide` dela fecha o leiloeiro. "Janela do jogo" a mostra, com a skin de `Blizzard/AuctionHouse.lua`. O preço aprendido aparece na dica dos itens. Opções em Jogo > Casa de leilões. **Reiniciar o jogo** (arquivos novos no TOC).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R48-01 | Arquivos novos | **Reiniciar o jogo.** Falar com um leiloeiro abre a janela "Casa de Leilões" do ForeverUI, e a do jogo não aparece. Clicar onde a do jogo ficaria não pega nada, nem dica de item | ⬜ |
+| R48-02 | Fechar | Fechar pelo X, por Esc e andando para longe: a nossa fecha e o leiloeiro também (falar de novo reabre). Nenhum erro | ⬜ |
+| R48-03 | Janela do jogo | • "Janela do jogo" na barra de título: a do jogo aparece como sempre, com a skin, e a nossa fecha.<br>• O link "ForeverUI" na do jogo (ou `/foui ah`) volta para a nossa.<br>• Com o mover de janelas ligado, abrir a ficha do personagem (C) com a nossa aberta: a do jogo continua invisível | ⬜ |
+| R48-04 | Comprar | Buscar "tecido" (Enter ou Buscar).<br>• A barra de título diz "Buscando..." e depois "N itens".<br>• As colunas Item / Qtd / Menor preço ordenam pelo cabeçalho, com o menor preço primeiro.<br>• "Mais" só aparece com resultados em partes.<br>• O botão das categorias esconde e mostra a coluna; escolher uma categoria busca nela | ⬜ |
+| R48-05 | Recentes e favoritos | • Recentes lista as últimas buscas.<br>• Favoritos busca os favoritos do jogo.<br>• Botão direito num resultado põe ou tira o item dos favoritos.<br>• Shift-clique põe o link no chat | ⬜ |
+| R48-06 | Comprar mercadoria | Clique numa mercadoria mostra os leilões dela (preço unitário, total, tempo), "Voltar" e "Visto: X (há N d)".<br>• Clique numa linha muda a quantidade para tudo até aquele preço; "Máx" e o total também.<br>• Comprar abre o diálogo com o total cotado pelo servidor; confirmar compra, cancelar não compra nada.<br>**Anotar** se a compra falhar por demorar no diálogo (a cotação expira) | ⬜ |
+| R48-07 | Comprar item | Clique num item (equipamento): escolher um leilão e Comprar abre o diálogo com o arremate; confirmar compra. Sem arremate, o botão diz "Dar lance" | ⬜ |
+| R48-08 | Vender | A lista das bolsas mostra só o que pode ir ao leilão, com as mercadorias somadas.<br>• Escolher um item busca o preço e sugere o menor menos 1 cobre (1 prata se a casa não aceita cobre), ou o último preço visto.<br>• Depósito e total certos; a duração fica lembrada.<br>• "Pôr à venda" posta e diz "Leilão posto à venda." | ⬜ |
+| R48-09 | Das bolsas | Com a nossa aberta, botão direito num item das bolsas vai para Vender com ele escolhido. Arrastar um item para a lista ou para o quadro também funciona | ⬜ |
+| R48-10 | Aviso de preço | Pôr um item a um preço absurdo: se o jogo pedir confirmação, aparece o nosso diálogo (o do jogo some, pode piscar um quadro), e confirmar posta | ⬜ |
+| R48-11 | Meus leilões | A lista mostra "Vendido" e o tempo, com as abas Leilões e Lances. Escolher um leilão e "Cancelar leilão": o diálogo diz o custo, e confirmar cancela | ⬜ |
+| R48-12 | Limite do servidor | Buscar rápido várias vezes: enquanto o servidor ainda atende, a barra diz "A casa de leilões ainda está atendendo..." e nada é enviado | ⬜ |
+| R48-13 | Preço na dica | A dica de um item já visto numa busca tem a linha "Leilão: X (hoje)". A opção em Jogo > Casa de leilões a desliga. "Esquecer os preços aprendidos" apaga tudo | ⬜ |
+| R48-14 | Opção desligada | Com "Nossa janela de leilões" desligada, o leiloeiro abre a janela do jogo como antes, sem o link "ForeverUI" | ⬜ |
+| R48-15 | Desempenho | `/foui cpu` com a janela fechada: nenhum custo de Auction | ⬜ |

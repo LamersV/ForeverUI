@@ -121,6 +121,34 @@ local function CreateRecipients()
 end
 
 
+--[[ For ForeverUI's own mail window (Mailbox/Send.lua): the same names, read only ]]--
+
+-- this realm's characters of the same faction (full names when learned) and the latest
+-- recipients, newest first: copies, safe to keep
+function Mail.Recipients()
+	if not store then return {}, {} end
+	local recent = {}
+	for i, name in ipairs(Recent()) do recent[i] = name end
+	return Alts(), recent
+end
+
+-- the full name a first name stands for, once a letter reached it (else the name as given)
+function Mail.FullName(name)
+	if not store or type(name) ~= "string" or name == "" then return name end
+	return FullName(name)
+end
+
+-- a name the server takes: "Name Surname" (the first name alone is refused)
+function Mail.IsFullName(name)
+	return type(name) == "string" and name:match("^%S+%s+%S") ~= nil
+end
+
+-- the last recipient, when the option to fill it in is on
+function Mail.Last()
+	return store and settings and settings.mailRecipients and store.last or nil
+end
+
+
 --[[ Module ]]--
 
 function Mail:Refresh()

@@ -4,191 +4,226 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>Caixa de correio</title>
+<title>Correio</title>
 <link rel="stylesheet" href="assets/foui.css">
 <script src="assets/foui.js"></script>
 <style>
-	/* ---- janela do jogo no tema (Blizzard/Window.lua): igual nas páginas deste grupo ---- */
-	.gw { display: block; }
-	.gw > * { position: absolute; }
-	.gw > .fw-titlebar { left: 0; right: 0; top: 0; height: 22px; justify-content: center; padding: 0; }
-	.gw > .fw-titlebar .t-title { flex: none; text-shadow: 1px -1px 0 #000; }
-	.gw > .fw-titlebar .fib { position: absolute; right: 5px; top: 0; }
-	.gw .card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
-	.bms { left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
+	/* ---- a janela própria (Mailbox/Window.lua): 820 × 500 + a barra do medalhão, redimensionável ---- */
+	.mwin { width: 820px; height: 520px; }
+	.mwin .fw-titlebar { gap: 12px; }
+	.mwin .fw-content { display: flex; flex-direction: column; gap: 8px; }
+	.lnk { font-size: 11px; color: var(--textMuted); flex: none; }
+	.muted { color: var(--textMuted); }
+	.box { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); position: relative; }
+	.bar { display: flex; align-items: center; gap: 12px; height: 24px; flex: none; }
+	.bar .fi { width: 180px; }
+	.bar .sp { flex: 1; }
+	.page { flex: 1; min-height: 0; position: relative; display: flex; gap: 8px; }
+
+	/* a lista de cartas */
+	.mlist { flex: 1; padding: 4px 22px 4px 4px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+	.lrow { height: 40px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; border-radius: 4px; }
+	.lrow.hov { background: var(--goldSoft); }
+	.lrow.sel { background: var(--accentSoft); }
+	.lrow .slot { width: 34px; height: 34px; }
+	.lrow .slot > img { width: 30px; height: 30px; }
+	.lrow .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+	.lrow .l1, .lrow .l2 { display: flex; gap: 8px; align-items: baseline; }
+	.lrow .snd { flex: 1; font-size: 12px; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.lrow .sub { flex: 1; font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.lrow .dl { font-size: 11px; color: var(--textMuted); }
+	.lrow .dl.warn { color: var(--warning); } .lrow .dl.bad { color: var(--danger); }
+	.lrow .ex { font-size: 11px; color: var(--text); white-space: nowrap; }
+	.lrow.read .snd { color: var(--text); }
+	.lrow.read .snd, .lrow.read .sub, .lrow.read .ex, .lrow.read .slot img { opacity: .55; }
+	.lrow.read .slot img { filter: grayscale(1); }
+	.coin { font-family: var(--font-num); }
+	.coin .g { color: var(--gold); } .coin .s { color: #c7ccd6; } .coin .c { color: #d08a4a; }
+	.cod { color: var(--danger); }
+	.tag { font-size: 11px; color: var(--textMuted); margin-left: 6px; }
+
+	/* a carta aberta */
+	.letter { width: 300px; flex: none; padding: 12px; display: flex; flex-direction: column; margin-top: 32px; }
+	.letter .hd { display: flex; gap: 8px; }
+	.letter .hd .slot { width: 34px; height: 34px; }
+	.letter .hd b { display: block; font-weight: normal; font-size: 13px; color: var(--title); }
+	.letter .hd small { font-size: 11px; color: var(--textMuted); }
+	.letter .sj { margin-top: 8px; font-size: 12px; color: var(--text); }
+	.letter .ln { height: 1px; background: var(--line); margin: 8px 0; }
+	.letter .bd { flex: 1; font-size: 12px; line-height: 1.5; color: var(--text); white-space: pre-line; overflow: hidden; }
+	.letter .ah { font-size: 11px; color: var(--title); margin-top: 8px; }
+	.letter .att { display: grid; grid-template-columns: repeat(6, 37px); gap: 4px; margin-top: 4px; }
+	.letter .gl { margin-top: 4px; }
+	.letter .btns { display: flex; gap: 8px; margin-top: 8px; }
+	.letter .btns .fb { flex: 1; justify-content: center; }
+	.letter .acts { margin-top: 6px; }
+
+	/* enviar */
+	.form { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+	.frow { display: flex; align-items: center; gap: 8px; height: 24px; flex: none; }
+	.frow .fl { width: 64px; text-align: right; font-size: 12px; color: var(--title); }
+	.warnt { font-size: 11px; color: var(--warning); }
+	.dangert { font-size: 11px; color: var(--danger); }
+	.body { flex: 1; padding: 8px 12px; font-size: 12px; line-height: 1.5; color: var(--text); white-space: pre-line; }
+	.slots { display: flex; gap: 4px; flex: none; }
+	.slots .slot { width: 36px; height: 36px; }
+	.coinin { display: flex; align-items: center; gap: 4px; }
+	.coinin .fi { justify-content: flex-end; font-family: var(--font-num); }
+	.foot { display: flex; align-items: center; gap: 12px; height: 24px; flex: none; }
+
+	.bms { position: absolute; left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
 	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
 		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
 	.bm img { width: 38px; height: 38px; }
 	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
-	.pagebtn { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--gold); }
-	.pagebtn .glyph { width: 12px; height: 12px; }
-	.pagebtn.off { color: var(--textDisabled); border-color: var(--line); opacity: .7; }
-	.stage.mail { gap: 64px; }
-
-	/* ---- só desta página: MailFrame / OpenMailFrame 338 × 424 (ButtonFrameTemplate) ---- */
-	.mail-w { width: 338px; height: 424px; }
-	.count { left: 60px; top: 36px; right: 12px; height: 20px; display: flex; align-items: center; justify-content: center; }
-	.letter { left: 13px; width: 305px; height: 43px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 3px;
-		background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
-	.letter.sel { background: linear-gradient(var(--accentSoft), var(--accentSoft)), var(--surface); border-color: var(--accent); }
-	.letter.is-hover { background: linear-gradient(var(--goldSoft), var(--goldSoft)), var(--surface); border-color: var(--rimStrong); }
-	.letter .slot { width: 36px; height: 36px; }
-	.letter .slot > img { width: 32px; height: 32px; }
-	.letter .who { flex: 1; min-width: 0; line-height: 1.3; }
-	.letter .who b { display: block; font-weight: 400; color: var(--title); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.letter .who span { display: block; font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.letter.read .who b, .letter.read .who span { color: var(--textMuted); }
-	.letter .exp { font-size: 11px; text-align: right; }
-	.cod { position: absolute; left: 0; right: 0; top: 2px; text-align: center; font: 10px var(--font); color: var(--danger); text-shadow: 1px 1px 0 #000; }
-	.slot.soft { border-color: var(--rimSoft); }
-	.page { background: var(--control); border: 1.5px solid var(--rimSoft); border-radius: var(--radius); padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--text); }
-	.lbl { font-size: 12px; color: var(--title); }
-	.att { display: grid; grid-template-columns: repeat(7, 37px); gap: 4px; }
-	.att .slot.empty { opacity: .8; }
-	.mi-w { width: 150px; }
-	.moneyin { display: flex; gap: 6px; }
-	.moneyin .fi { width: 64px; justify-content: flex-end; font-family: var(--font-num); }
-	.moneyin .fi.small { width: 44px; }
-	.mbox { height: 22px; padding: 0 8px; background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); display: flex; align-items: center; font-size: 12px; }
-	.fc.radio .box { width: 14px; height: 14px; }
-	.fc.radio.on .box::after { width: 6px; height: 6px; }
+	.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; font-size: 12px; line-height: 1.45; }
+	.compare h4 { margin: 0 0 4px; font-size: 12px; color: var(--title); font-weight: normal; }
+	.compare ul { margin: 0; padding-left: 18px; }
 </style>
 </head>
 <body>
 <header class="page-head">
 	<div>
-		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas do jogo no tema</div>
-		<h1>Caixa de correio</h1>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · Janelas próprias</div>
+		<h1>Correio</h1>
 	</div>
 	<div class="meta">
-		<span>Abre ao clicar numa caixa de correio</span>
-		<span>Código <code>Blizzard/Mail.lua</code> · <code>Hub/Mail.lua</code> (destinatários) · kit em <code>Blizzard/Window.lua</code></span>
+		<span>Abre na caixa de correio; <code>/foui mail</code> volta para ela, <code>/foui mail game</code> abre a do jogo</span>
+		<span>Código <code>Mailbox/Core.lua</code>, <code>Window.lua</code>, <code>Inbox.lua</code>, <code>Send.lua</code> · opções em Social &gt; Correio</span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">As duas janelas do correio do jogo (a caixa e a carta aberta, 338 × 424 cada, o tamanho do jogo) vestidas no tema: cada carta numa caixa de linha escura, o item com a borda na cor da qualidade, as abas como marcadores laterais e a carta com texto claro numa página escura em vez do pergaminho. O Hub acrescenta um botão ao lado do destinatário com os seus personagens e os últimos destinatários.</p>
+<p class="intro">A janela de correio é nossa desde 13/12/2026. Na caixa de correio, a janela do jogo continua aberta, mas invisível e sem mouse: ela é quem mantém a sessão do correio, e esconder ela fecharia o correio. Esta mostra todas as cartas numa lista só, com busca, filtros, a carta aberta ao lado e um “Pegar tudo” com resumo no chat. A página Enviar usa os nomes dos seus personagens. A do jogo continua pelo link “Janela do jogo”, com a skin de <code>Blizzard/Mail.lua</code>. Os nomes, textos e números desta página são de exemplo.</p>
 
 <section class="scene">
-	<h2>Caixa de entrada e carta aberta <small>9 cartas, a terceira aberta, o mouse sobre a quinta</small></h2>
-	<div class="stage mail">
-		<div class="ui fw gw has-medal mail-w">
+	<h2>Caixa de entrada <small>todas as cartas numa lista, o filtro “Itens” aceso, uma carta aberta</small></h2>
+	<div class="stage">
+		<div class="ui fw has-medal mwin">
 			<div class="fw-titlebar">
-				<span class="t-title">Caixa de Entrada</span>
+				<span class="t-title">Correio <span class="muted">&nbsp;50 de 72</span></span>
+				<span class="lnk">Janela do jogo</span>
 				<span class="fib"><i class="glyph g-close"></i></span>
+				<span class="mk" style="left:120px;top:16px">1</span>
+				<span class="mk" style="left:680px;top:16px">2</span>
 			</div>
 			<div class="medal"><img src="img/Media/Tabs/mail_inbox.png" alt=""></div>
-			<span class="mk" style="left:46px;top:46px">1</span>
-			<div class="count t-muted">9 cartas</div>
-			<span class="mk" style="left:228px;top:46px">2</span>
+			<div class="fw-content">
+				<div class="bar">
+					<span class="fi"><i class="glyph g-search"></i><span class="ph">Remetente ou assunto</span></span>
+					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Ouro</label>
+					<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Itens</label>
+					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Leilão</label>
+					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Não lidas</label>
+					<span class="sp"></span>
+					<span class="t-small">50 de 72</span>
+					<span class="fb primary">Pegar tudo</span>
+					<span class="mk" style="left:90px;top:4px">3</span>
+					<span class="mk" style="left:300px;top:4px">4</span>
+					<span class="mk" style="left:560px;top:4px">5</span>
+					<span class="mk" style="left:700px;top:4px">6</span>
+				</div>
+				<div class="page">
+					<div class="box mlist">
+						<div class="lrow"><span class="slot q2"><img src="img/game/inv_fabric_silk_01.png" alt=""><span class="cnt">20</span></span><span class="tx"><span class="l1"><span class="snd">Casa de Leilões de Ventobravo</span><span class="dl">29 d</span></span><span class="l2"><span class="sub">Leilão vencido: Tecido de Seda</span></span></span></div>
+						<div class="lrow sel"><span class="slot"><img src="img/game/inv_potion_54.png" alt=""><span class="cnt">5</span></span><span class="tx"><span class="l1"><span class="snd">Kael Altovento</span><span class="dl">3 d</span></span><span class="l2"><span class="sub">Os frascos que você pediu</span><span class="ex"><span class="coin">2<span class="g">o</span> 50<span class="s">p</span></span> &nbsp;<span class="muted">x3</span></span></span></span></div>
+						<div class="lrow"><span class="slot"><img src="img/game/inv_ore_copper_01.png" alt=""><span class="cnt">10</span></span><span class="tx"><span class="l1"><span class="snd">Thorgrim Barbaferro</span><span class="dl bad">5 h</span></span><span class="l2"><span class="sub">Cobre para a sua engenharia</span><span class="ex cod">COD <span class="coin">4<span class="g">o</span></span></span></span></span></div>
+						<div class="lrow hov read"><span class="slot q2"><img src="img/game/inv_sword_27.png" alt=""></span><span class="tx"><span class="l1"><span class="snd">Brisa Folhaverde<span class="tag">devolvida</span></span><span class="dl warn">2 d</span></span><span class="l2"><span class="sub">Espada para o seu alt</span></span></span></div>
+						<div class="lrow read"><span class="slot"><img src="img/game/inv_ore_iron_01.png" alt=""><span class="cnt">20</span></span><span class="tx"><span class="l1"><span class="snd">Casa de Leilões de Ventobravo</span><span class="dl">27 d</span></span><span class="l2"><span class="sub">Leilão cancelado: Minério de Ferro</span></span></span></div>
+						<div class="lrow"><span class="slot"><img src="img/game/inv_misc_bag_10.png" alt=""></span><span class="tx"><span class="l1"><span class="snd">Aldren Luzforte</span><span class="dl">14 d</span></span><span class="l2"><span class="sub">Bolsa para a raide de quinta</span></span></span></div>
+						<div class="lrow"><span class="slot"><img src="img/game/inv_potion_54.png" alt=""><span class="cnt">4</span></span><span class="tx"><span class="l1"><span class="snd">Lyanna Solaris</span><span class="dl">22 d</span></span><span class="l2"><span class="sub">Sobras de Scholomance</span><span class="ex"><span class="muted">x6</span></span></span></span></div>
+						<div class="fscroll" style="--top:0%;--h:45%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+						<span class="mk" style="left:16px;top:6px">7</span>
+						<span class="mk" style="left:300px;top:50px">8</span>
+						<span class="mk" style="left:300px;top:94px">9</span>
+						<span class="mk" style="left:300px;top:140px">10</span>
+					</div>
+					<div class="box letter">
+						<div class="hd"><span class="slot"><img src="img/game/inv_potion_54.png" alt=""></span><div><b>Kael Altovento</b><small>Volta ao remetente em 3 d</small></div></div>
+						<div class="sj">Os frascos que você pediu</div>
+						<div class="ln"></div>
+						<div class="bd">Oi! Seguem os frascos de Cura Superior e um pouco de ouro pelas ervas da semana passada.
 
-			<div class="letter" style="top:65px"><span class="slot"><img src="img/game/inv_misc_coin_02.png" alt=""></span><span class="who"><b>Casa de Leilões de Ventobravo</b><span>Leilão bem-sucedido: Tecido de Seda</span></span><span class="exp t-ok">29 dias</span></div>
-			<div class="letter" style="top:110px"><span class="slot"><img src="img/game/inv_ore_iron_01.png" alt=""><span class="cnt">20</span></span><span class="who"><b>Casa de Leilões de Ventobravo</b><span>Leilão vencido: Minério de Ferro</span></span><span class="exp t-ok">29 dias</span></div>
-			<div class="letter sel" style="top:155px"><span class="slot soft"><img src="img/game/inv_potion_54.png" alt=""><span class="cnt">5</span></span><span class="who"><b>Kael</b><span>Os frascos que você pediu</span></span><span class="exp t-ok">3 dias</span></div>
-			<div class="letter" style="top:200px"><span class="slot soft"><img src="img/game/inv_ore_copper_01.png" alt=""><span class="cnt">10</span><span class="cod">COD</span></span><span class="who"><b>Thorgrim</b><span>Cobre para a sua engenharia</span></span><span class="exp t-bad">5 horas</span></div>
-			<div class="letter read is-hover" style="top:245px"><span class="slot soft"><img src="img/game/inv_misc_note_01.png" alt=""></span><span class="who"><b>Lyanna</b><span>Obrigada pela ajuda em Scholomance!</span></span><span class="exp t-ok">12 dias</span></div>
-			<div class="letter read" style="top:290px"><span class="slot q2" style="border-color:color-mix(in srgb, var(--q2) 75%, transparent)"><img src="img/game/inv_sword_27.png" alt=""></span><span class="who"><b>Casa de Leilões de Ventobravo</b><span>Leilão expirado: Lâmina da Vingança</span></span><span class="exp t-ok">27 dias</span></div>
-			<div class="letter read" style="top:335px"><span class="slot soft"><img src="img/game/inv_fabric_silk_01.png" alt=""><span class="cnt">20</span></span><span class="who"><b>Aldren</b><span>Seda para as bolsas</span></span><span class="exp t-ok">21 dias</span></div>
-			<span class="mk" style="left:330px;top:86px">3</span>
-			<span class="mk" style="left:330px;top:176px">4</span>
-			<span class="mk" style="left:16px;top:200px">5</span>
-			<span class="mk" style="left:330px;top:266px">6</span>
-
-			<span class="pagebtn off" style="left:13px;top:390px"><i class="glyph g-chevron g-left"></i></span>
-			<span class="fb" style="left:124px;top:390px;width:90px">Abrir tudo</span>
-			<span class="pagebtn" style="left:301px;top:390px"><i class="glyph g-chevron g-right"></i></span>
-			<span class="mk" style="left:25px;top:380px">7</span>
-			<span class="mk" style="left:169px;top:380px">8</span>
-
+Até quinta na raide.</div>
+						<div class="ah">Anexos</div>
+						<div class="att"><span class="slot"><img src="img/game/inv_potion_54.png" alt=""><span class="cnt">5</span></span><span class="slot"><img src="img/game/inv_potion_54.png" alt=""><span class="cnt">5</span></span><span class="slot q2"><img src="img/game/inv_fabric_silk_01.png" alt=""><span class="cnt">10</span></span></div>
+						<div class="gl lnk">Ouro anexado: <span class="coin">2<span class="g">o</span> 50<span class="s">p</span></span></div>
+						<div class="btns"><span class="fb primary">Pegar</span><span class="fb">Responder</span></div>
+						<div class="acts"><span class="lnk">Devolver</span></div>
+						<span class="mk" style="left:150px;top:12px">11</span>
+						<span class="mk" style="left:240px;top:110px">12</span>
+						<span class="mk" style="left:200px;top:250px">13</span>
+						<span class="mk" style="left:240px;top:330px">14</span>
+					</div>
+				</div>
+			</div>
+			<div class="fw-grip"></div>
 			<div class="bms">
 				<span class="bm on"><img src="img/Media/Tabs/mail_inbox.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/mail_send.png" alt=""></span>
 			</div>
-			<span class="mk" style="left:364px;top:36px">9</span>
-		</div>
-
-		<div class="ui fw gw has-medal mail-w">
-			<div class="fw-titlebar">
-				<span class="t-title">Abrir carta</span>
-				<span class="fib"><i class="glyph g-close"></i></span>
-			</div>
-			<div class="medal"><img src="img/Media/Tabs/mail_inbox.png" alt=""></div>
-			<span class="mk" style="left:46px;top:46px">10</span>
-			<div style="left:60px;top:30px;line-height:1.6"><span class="lbl">De:</span> <span class="t-body">Kael</span><br><span class="lbl">Assunto:</span> <span class="t-body">Os frascos que você pediu</span></div>
-			<div class="page" style="left:14px;top:72px;width:310px;height:212px">
-				Fiz os 5 Frascos de Proteção contra Fogo que você pediu. Usei as ervas que sobraram da última ida a Montanha Rocha Negra.<br><br>Não precisa pagar, só me leva junto no Núcleo Derretido quinta.<br><br>— Kael
-				<div class="fscroll" style="--top:0%;--h:100%;opacity:.35"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
-			</div>
-			<span class="mk" style="left:300px;top:96px">11</span>
-			<div style="left:14px;top:296px"><div class="lbl" style="margin-bottom:6px">Anexos</div>
-				<div class="att"><span class="slot soft"><img src="img/game/inv_potion_54.png" alt=""><span class="cnt">5</span></span></div></div>
-			<span class="mk" style="left:58px;top:330px">12</span>
-			<span class="fb" style="left:14px;top:390px">Responder</span>
-			<span class="fb" style="left:129px;top:390px">Apagar</span>
-			<span class="fb" style="left:244px;top:390px">Fechar</span>
+			<span class="mk" style="left:840px;top:40px">15</span>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Medalhão</b> — o retrato do jogo dá lugar ao nosso ícone pintado da aba escolhida (<code>mail_inbox</code> aqui, <code>mail_send</code> no envio).<span class="src">TAB_ICONS (Mail.lua:112) · PaintTabs (Mail.lua:203) · Kit.MedallionIcon (Window.lua:657)</span></div></li>
-		<li><span class="n">2</span><div><b>Quantas cartas</b> — na faixa entre o título e a primeira carta, à direita do medalhão; quando o servidor guarda mais do que mandou: “7 de 12 cartas (as outras chegam ao pegar estas)”.<span class="src">COUNT_X/Y (Mail.lua:106) · PaintCount (Mail.lua:286) · MAIL_COUNT_* (Mail.lua:80-90)</span></div></li>
-		<li><span class="n">3</span><div><b>Carta</b> — caixa de linha escura (305 × 45, 1 px de folga em cima e embaixo: as linhas se tocam), a primeira 64 px abaixo do topo (no jogo, 70); remetente em dourado, assunto embaixo, validade à direita.<span class="src">ROW_GAP, LIST_TOP (Mail.lua:100, 109) · DressRow (Mail.lua:233)</span></div></li>
-		<li><span class="n">4</span><div><b>Carta aberta</b> — fundo e filete em ciano (a marca do jogo some).<span class="src">PaintRows (Mail.lua:270)</span></div></li>
-		<li><span class="n">5</span><div><b>Item da carta</b> — na nossa caixa, borda na cor da qualidade (branco e cinza ficam no dourado suave); cinza numa carta já lida; o “COD” do jogo continua por cima.<span class="src">PaintSlot / DressSlot (Mail.lua:153-168)</span></div></li>
-		<li><span class="n">6</span><div><b>Carta inteira clicável</b> — a área de clique do item cresce sobre a linha: remetente e assunto também abrem a carta; dourado com o mouse em cima.<span class="src">Kit.RowHover / Kit.CoverRect (Window.lua:413-426) · PaintRows (Mail.lua:270)</span></div></li>
-		<li><span class="n">7</span><div><b>Setas de página</b> — caixa quadrada de 24 px com o nosso chevron, cinza enquanto desligadas; 7 px acima da base (no jogo, 10).<span class="src">SQUARE, BUTTONS_Y (Mail.lua:101, 109) · DressPage (Mail.lua:224) · Kit.PageButton (Window.lua:1129)</span></div></li>
-		<li><span class="n">8</span><div><b>“Abrir tudo”</b> — o botão do jogo (ou o “Pegar tudo” do Hub, quando o jogo não tem o dele) na nossa caixa de botão.<span class="src">DressInboxButtons (Mail.lua:260)</span></div></li>
-		<li><span class="n">9</span><div><b>Marcadores laterais</b> — Caixa de Entrada e Enviar Correio (no jogo, abas embaixo da janela).<span class="src">DressTabs (Mail.lua:212) · Kit.SideTabs (Window.lua:722)</span></div></li>
-		<li><span class="n">10</span><div><b>Janela da carta</b> — o mesmo corpo, título e medalhão (com <code>mail_inbox</code>).<span class="src">DressFrame (Mail.lua:191) · DressOpen (Mail.lua:430)</span></div></li>
-		<li><span class="n">11</span><div><b>Página escura</b> — a carta (ou a nota fiscal do leilão) com texto claro, 4 px além da área de rolagem, no lugar do pergaminho.<span class="src">PAGE (Mail.lua:102) · Page / Light (Mail.lua:128-136) · LightLetter (Mail.lua:418)</span></div></li>
-		<li><span class="n">12</span><div><b>Anexos e botões</b> — os anexos como os itens do tema; responder, apagar e fechar nas nossas caixas.<span class="src">Kit.ItemButton (Window.lua:1003) · Kit.PanelButton (Window.lua:1115)</span></div></li>
+		<li><span class="n">1</span><div><b>Título</b>: “Correio” e a contagem de cartas; “N de M” quando o servidor guarda mais cartas do que a caixa mostra.<span class="src">UpdateTitle (Mailbox/Window.lua)</span></div></li>
+		<li><span class="n">2</span><div><b>Janela do jogo</b>: fecha a nossa sem fechar o correio e devolve a do jogo como ela era (com a skin). <code>/foui mail</code> volta para a nossa.<span class="src">ns.OpenGameWindow · ns.TakeBack (Mailbox/Core.lua)</span></div></li>
+		<li><span class="n">3</span><div><b>Busca</b>: procura no remetente e no assunto, sem acento nem maiúscula.<span class="src">FillList · ns.Fold · ns.SearchText</span></div></li>
+		<li><span class="n">4</span><div><b>Filtros rápidos</b>: Ouro, Itens, Leilão (pelos assuntos das cartas do leilão ou o remetente “Leilão”) e Não lidas. Um de cada vez; clicar no aceso apaga.<span class="src">FILTERS · SetFilter · IsAuction</span></div></li>
+		<li><span class="n">5</span><div><b>N de M</b>: aparece só quando há mais cartas no servidor que na caixa. A dica explica que as outras chegam ao pegar estas. Durante o “Pegar tudo”, mostra “Pegando... N”.<span class="src">PaintRun · MBX_COUNT_MORE_TIP</span></div></li>
+		<li><span class="n">6</span><div><b>Pegar tudo</b>: com um clique, pega o ouro e os itens de todas as cartas, um de cada vez, a 0,15 s e só quando o servidor não tem comando pendente, como o “Abrir tudo” do jogo. Pula COD e cartas de Mestre de Jogo; para com a bolsa cheia. Vira “Parar” enquanto roda. No fim, uma linha no chat: “Correio: recebido 12o 30p e 7 itens ([Tecido de Seda] x20, ...)”.<span class="src">Run:Start · Step · NextTake · Summary (Mailbox/Core.lua)</span></div></li>
+		<li><span class="n">7</span><div><b>A lista</b>: todas as cartas, sem páginas de 7, na ordem do jogo. Ícone do primeiro item (ou da carta) com o aro na cor da qualidade e a quantidade; remetente em dourado sobre o assunto. A dica mostra tudo e diz se a carta é apagada ou volta ao remetente. Shift-clique pega a carta inteira.<span class="src">BuildRow · UpdateRow · LetterTip · ClickRow (Mailbox/Inbox.lua)</span></div></li>
+		<li><span class="n">8</span><div><b>Carta aberta</b>: fundo ciano. À direita do assunto, o ouro anexado e “xN” quando tem mais de um item.<span class="src">UpdateRow</span></div></li>
+		<li><span class="n">9</span><div><b>COD e prazo</b>: a cobrança em vermelho. Os dias restantes em cinza, laranja com menos de 3 dias e vermelho em horas com menos de um dia.<span class="src">LeftToken · ns.Left</span></div></li>
+		<li><span class="n">10</span><div><b>Já lida</b>: o remetente sai do dourado e a linha fica apagada (55%), com o ícone em cinza. Uma carta devolvida diz “devolvida”.<span class="src">UpdateRow · DIM</span></div></li>
+		<li><span class="n">11</span><div><b>Cabeçalho da carta</b>: remetente, quando ela é apagada ou volta, e o assunto. Abrir a carta a marca como lida, como na janela do jogo. Uma nota do leilão vem como linhas: vendido, comprador, preço, depósito, taxa e recebido.<span class="src">ShowLetter · ns.Details</span></div></li>
+		<li><span class="n">12</span><div><b>Texto</b>: com rolagem quando é longo.<span class="src">BuildPanel (UI.ScrollArea)</span></div></li>
+		<li><span class="n">13</span><div><b>Anexos e ouro</b>: até 16 itens em linhas de 6. Clique pega um item (COD pergunta antes e confere o seu ouro); Shift-clique põe o link no chat. “Ouro anexado” é clicável e pega o ouro.<span class="src">NewSlot · ns.TakeOne</span></div></li>
+		<li><span class="n">14</span><div><b>Ações</b>: “Pegar” (ouro e itens desta carta, um a um; numa COD, pergunta e paga) e “Responder” (abre Enviar com o remetente e “Re: assunto”). Embaixo, “Devolver” ou “Apagar”, o que o jogo permite para a carta; os dois pedem confirmação, e Apagar avisa o que ainda está anexado.<span class="src">ns.TakeLetter · ns.Reply · ns.Return · ns.Delete</span></div></li>
+		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Caixa de entrada e Enviar. A janela sempre abre na caixa de entrada, como a do jogo.<span class="src">BuildTabs · ns.ShowTab</span></div></li>
 	</ol>
 </section>
 
 <section class="scene">
-	<h2>Enviar correio <small>com o menu de destinatários do Hub aberto</small></h2>
+	<h2>Enviar <small>para um personagem seu, com anexos e cobrança na entrega</small></h2>
 	<div class="stage">
-		<div class="ui fw gw has-medal mail-w">
+		<div class="ui fw has-medal mwin">
 			<div class="fw-titlebar">
-				<span class="t-title">Enviar Correio</span>
+				<span class="t-title">Correio <span class="muted">&nbsp;12 cartas</span></span>
+				<span class="lnk">Janela do jogo</span>
 				<span class="fib"><i class="glyph g-close"></i></span>
 			</div>
-			<div class="medal"><img src="img/Media/Tabs/mail_send.png" alt=""></div>
-			<span class="lbl" style="left:60px;top:35px">Para:</span>
-			<span class="fi focus" style="left:112px;top:30px;width:170px"><span style="background:rgba(79,195,247,.35)">Brisa</span></span>
-			<span class="fib boxed" style="left:284px;top:31px;width:22px;height:22px;color:var(--gold)"><i class="glyph g-chevron" style="width:12px;height:12px"></i></span>
-			<span class="mk" style="left:310px;top:30px">1</span>
-			<div class="fmenu" style="left:150px;top:56px;z-index:5;min-width:150px">
-				<div class="mh">Seus personagens</div>
-				<div class="mi is-hover">Brisa</div>
-				<div class="mi">Merwen</div>
-				<div class="mi">Tiliel</div>
-				<div class="mh">Recentes</div>
-				<div class="mi">Kael</div>
-				<div class="mi">Thorgrim</div>
-				<div class="mi">Lyanna</div>
+			<div class="medal"><img src="img/Media/Tabs/mail_inbox.png" alt=""></div>
+			<div class="fw-content">
+				<div class="form">
+					<div class="frow"><span class="fl">Para</span><span class="fi focus" style="width:260px"><span>Brisa</span></span><span class="fib boxed"><i class="glyph g-chevron"></i></span><span class="warnt">O nome completo, com o sobrenome</span>
+						<span class="mk" style="left:200px;top:4px">1</span><span class="mk" style="left:380px;top:4px">2</span><span class="mk" style="left:560px;top:4px">3</span></div>
+					<div class="frow"><span class="fl">Assunto</span><span class="fi" style="flex:1"><span>Cobre (20)</span></span><span class="mk" style="left:300px;top:4px">4</span></div>
+					<div class="box body">Os minérios que sobraram. Paga quando puder!<span class="mk" style="left:400px;top:40px">5</span></div>
+					<div class="frow" style="height:14px"><span class="t-small" style="color:var(--title)">Anexos</span><span class="t-small">Solte um item num espaço, ou clique com o botão direito nele na bolsa. Botão direito num espaço devolve o item.</span></div>
+					<div class="slots">
+						<span class="slot"><img src="img/game/inv_ore_copper_01.png" alt=""><span class="cnt">20</span></span>
+						<span class="slot"><img src="img/game/inv_ore_iron_01.png" alt=""><span class="cnt">10</span></span>
+						<span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+						<span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+						<span class="mk" style="left:120px;top:8px">6</span>
+					</div>
+					<div class="frow">
+						<label class="fc radio"><span class="box"></span>Enviar ouro</label>
+						<label class="fc radio on"><span class="box"></span>Cobrar (COD)</label>
+						<span class="coinin"><span class="fi" style="width:72px">3</span><span class="coin"><span class="g">o</span></span><span class="fi" style="width:40px">50</span><span class="coin"><span class="s">p</span></span><span class="fi" style="width:40px"></span><span class="coin"><span class="c">c</span></span></span>
+						<span class="mk" style="left:110px;top:4px">7</span><span class="mk" style="left:420px;top:4px">8</span>
+					</div>
+					<div class="foot">
+						<span class="t-small">Postagem: <span class="coin">60<span class="c">c</span></span> &nbsp;&nbsp;&nbsp; Você tem <span class="coin">152<span class="g">o</span> 7<span class="s">p</span></span></span>
+						<span style="flex:1"></span>
+						<span class="lnk">Limpar</span>
+						<span class="fb primary is-disabled" style="width:120px;justify-content:center">Enviar</span>
+						<span class="mk" style="left:100px;top:4px">9</span><span class="mk" style="left:700px;top:4px">10</span>
+					</div>
+				</div>
 			</div>
-			<span class="mk" style="left:300px;top:66px">2</span>
-			<span class="lbl" style="left:60px;top:63px">Assunto:</span>
-			<span class="fi" style="left:112px;top:58px;width:170px">Bolsas novas</span>
-			<span class="mk" style="left:52px;top:84px">3</span>
-			<div class="page" style="left:14px;top:92px;width:310px;height:150px">Fiz quatro Bolsas de Seda Rúnica… brincadeira, são de seda comum. Uma para cada alt. Abraço!</div>
-			<span class="mk" style="left:28px;top:226px">4</span>
-			<div class="att" style="left:14px;top:252px">
-				<span class="slot q2" style="border-color:color-mix(in srgb, var(--q2) 75%, transparent)"><img src="img/game/inv_misc_bag_10.png" alt=""><span class="cnt">4</span></span>
-				<span class="slot empty"></span><span class="slot empty"></span><span class="slot empty"></span><span class="slot empty"></span><span class="slot empty"></span><span class="slot empty"></span>
-				<span class="slot empty"></span><span class="slot empty"></span><span class="slot empty"></span><span class="slot empty"></span><span class="slot empty"></span>
-			</div>
-			<span class="mk" style="left:58px;top:262px">5</span>
-			<label class="fc radio on" style="left:14px;top:330px"><span class="box"></span>Enviar dinheiro</label>
-			<label class="fc radio" style="left:150px;top:330px"><span class="box"></span>Cobrança na entrega</label>
-			<span class="mk" style="left:14px;top:342px">6</span>
-			<div class="moneyin" style="left:14px;top:360px"><span class="fi">0<span class="money"><span class="g"><i></i></span></span></span><span class="fi small">50<span class="money"><span class="s"><i></i></span></span></span><span class="fi small">0<span class="money"><span class="c"><i></i></span></span></span></div>
-			<span class="t-muted" style="left:200px;top:366px">Postagem: <span class="num t-body">30</span> <span class="money"><span class="c"><i></i></span></span></span>
-			<span class="mbox num" style="left:14px;top:392px"><span class="money"><span class="g">58<i></i></span><span class="s">23<i></i></span><span class="c">11<i></i></span></span></span>
-			<span class="mk" style="left:4px;top:403px">7</span>
-			<span class="fb" style="left:166px;top:391px">Enviar</span>
-			<span class="fb" style="left:250px;top:391px">Cancelar</span>
-			<span class="mk" style="left:330px;top:403px">8</span>
+			<div class="fw-grip"></div>
 			<div class="bms">
 				<span class="bm"><img src="img/Media/Tabs/mail_inbox.png" alt=""></span>
 				<span class="bm on"><img src="img/Media/Tabs/mail_send.png" alt=""></span>
@@ -196,25 +231,50 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Botão de destinatários</b> (Hub) — botão de ícone do tema (22 px, chevron de 12) 2 px à direita do campo; ao abrir o envio, o último destinatário já vem escrito e selecionado (digitar troca).<span class="src">Hub/Mail.lua:58-95</span></div></li>
-		<li><span class="n">2</span><div><b>Menu de destinatários</b> — “Seus personagens” (deste reino e facção, dos dados das bolsas) e “Recentes” (até 10); sem nenhum: “Nenhum nome ainda”. Escolher um nome passa o foco para o assunto.<span class="src">Hub/Mail.lua:62-82 · Alts / Remember (Hub/Mail.lua:21-50)</span></div></li>
-		<li><span class="n">3</span><div><b>Campos Para e Assunto</b> — a arte de três partes do jogo vira a nossa caixa de campo; ciano com o foco.<span class="src">Kit.InputBox (Window.lua:1179) · DressSend (Mail.lua:383)</span></div></li>
-		<li><span class="n">4</span><div><b>Página da carta</b> — o papel de carta (que o jogo troca de altura a cada atualização) some; a página escura acompanha a área de rolagem.<span class="src">Page (Mail.lua:128) · PaintSend (Mail.lua:378)</span></div></li>
-		<li><span class="n">5</span><div><b>Anexos</b> — 12 espaços nas nossas caixas, o item com a borda da qualidade; os vazios mais apagados.<span class="src">DressSlot (Mail.lua:168) · EachAttachment (Mail.lua:371)</span></div></li>
-		<li><span class="n">6</span><div><b>Enviar dinheiro / cobrança na entrega</b> — caixa redonda de 14 px, o ponto do jogo pintado de ciano.<span class="src">RADIO (Mail.lua:103) · DressRadio (Mail.lua:346)</span></div></li>
-		<li><span class="n">7</span><div><b>Seu dinheiro</b> — a caixa com filete dourado do jogo vira a nossa caixa escura; as três caixas de moeda como campos.<span class="src">Kit.MoneyBox (Window.lua:1161)</span></div></li>
-		<li><span class="n">8</span><div><b>Enviar e Cancelar</b> — nas nossas caixas de botão.<span class="src">Kit.PanelButton (Window.lua:1115)</span></div></li>
+		<li><span class="n">1</span><div><b>Para</b>: o nome completo. Ao sair da caixa, um primeiro nome que o addon já conhece (de uma carta que chegou a ele) vira o nome completo. Ao abrir a página vazia, o último destinatário vem preenchido e selecionado (opção do Hub “destinatários”).<span class="src">Complete · ns.FullName · ns.LastRecipient (Hub/Mail.lua)</span></div></li>
+		<li><span class="n">2</span><div><b>Destinatários</b>: a lista dos seus personagens neste reino e facção e dos recentes, a mesma do botão do Hub na janela do jogo.<span class="src">RecipientsMenu · ns.Recipients → Hub Mail.Recipients</span></div></li>
+		<li><span class="n">3</span><div><b>Sem sobrenome</b>: o aviso em laranja e o Enviar apagado. O servidor recusa o primeiro nome sozinho.<span class="src">Validate · ns.IsFullName</span></div></li>
+		<li><span class="n">4</span><div><b>Assunto</b>: enquanto está vazio, recebe o nome do primeiro anexo (como o jogo). Tab passa de campo em campo; Enter no assunto vai para o texto.<span class="src">FillSlots</span></div></li>
+		<li><span class="n">5</span><div><b>Texto</b>: até 500 letras. Clicar na página com um item no cursor anexa o item.<span class="src">Build · ClickSendMailItemButton()</span></div></li>
+		<li><span class="n">6</span><div><b>Anexos</b>: os 12 espaços do jogo (o estado é o do próprio jogo). Soltar um item anexa; botão direito devolve o item à bolsa; arrastar pega. Com esta página aberta, o botão direito num item da bolsa anexa direto, como na janela do jogo.<span class="src">NewSlot · ns.SendShowing (SetSendMailShowing)</span></div></li>
+		<li><span class="n">7</span><div><b>Ouro ou COD</b>: a cobrança só existe com itens anexados e quando o servidor permite.<span class="src">CodAllowed</span></div></li>
+		<li><span class="n">8</span><div><b>Valor</b>: ouro, prata e cobre. Avisa em vermelho quando é mais ouro do que você tem (envio) ou passa de 10.000 de ouro (COD).<span class="src">Copper · Validate</span></div></li>
+		<li><span class="n">9</span><div><b>Postagem e seu ouro</b>: a postagem fica vermelha quando você não tem o bastante.<span class="src">Validate (GetSendMailPrice)</span></div></li>
+		<li><span class="n">10</span><div><b>Enviar</b>: só com nome completo, assunto e o ouro certo. Fica apagado até o servidor responder; deu certo, a página limpa e uma linha no chat confirma. “Limpar” apaga os textos e o valor (os anexos ficam).<span class="src">Send · Done · Reset</span></div></li>
 	</ol>
+</section>
+
+<section class="scene">
+	<h2>Por que trocar <small>o que a janela do jogo tinha de ruim</small></h2>
+	<div class="compare">
+		<div>
+			<h4>A janela do jogo, mesmo vestida</h4>
+			<ul>
+				<li>Páginas de 7 cartas, sem busca nem filtro.</li>
+				<li>A carta abre numa segunda janela, por cima da lista.</li>
+				<li>“Abrir tudo” sem dizer o que pegou.</li>
+				<li>O nome do destinatário sem o sobrenome dá erro do servidor só ao enviar.</li>
+			</ul>
+		</div>
+		<div>
+			<h4>Na nossa</h4>
+			<ul>
+				<li>Todas as cartas numa lista, com busca, filtros e a carta aberta ao lado.</li>
+				<li>“Pegar tudo” no mesmo ritmo do jogo, com o resumo no chat.</li>
+				<li>Enviar com os nomes completos dos seus personagens e o Enviar só aceso quando o servidor aceita.</li>
+				<li>Fechada, não roda nada. Aberta, a caixa é lida uma vez por rajada de eventos, em tabelas reaproveitadas.</li>
+			</ul>
+		</div>
+	</div>
 </section>
 
 <div class="notes">
 	<h3>O que o HTML não mostra</h3>
 	<ul>
-		<li>Tamanho: 338 × 424 é o da <code>MailFrame</code>/<code>OpenMailFrame</code> do jogo (ButtonFrameTemplate); o código do addon não muda o tamanho. No jogo a carta aberta encosta à direita da caixa; aqui elas estão afastadas para os marcadores aparecerem.</li>
-		<li>Medalhão: a classe comum <code>.medal</code> (56 px, 10 px para fora); no código ele tem 50 px (<code>MEDALLION</code>, Window.lua:103) e fica rente ao canto.</li>
-		<li>O título da janela da carta aberta, a posição exata dos campos do envio e a disposição dos 12 anexos (o jogo os reposiciona a cada atualização) são aproximados; “Abrir tudo”, setas e textos do jogo em português do cliente.</li>
-		<li>A cor da validade (verde ou vermelho) e o “COD” sobre o item são do jogo. Os nomes, assuntos e itens são de exemplo.</li>
-		<li>O menu de destinatários é o menu do jogo com a nossa caixa (skin de menus); aqui está aberto logo abaixo do botão.</li>
+		<li>A janela do jogo fica aberta por baixo, com transparência total e sem mouse (ela e cada filho que pegava o mouse, devolvidos ao fechar). Esc, afastar-se ou fechar a nossa encerram o correio.</li>
+		<li>Os diálogos (apagar, devolver, pagar COD) são o nosso <code>UI.Confirm</code>. O aviso de item não reembolsável continua sendo o do jogo.</li>
+		<li>A janela é redimensionável (mínimo 720 × 420) e tem escala na opção Social &gt; Correio &gt; Tamanho da janela.</li>
+		<li>Medalhão provisório: o ícone da caixa de entrada (prompt <code>temp/prompts/icons/73-mailbox.md</code>).</li>
 		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
 	</ul>
 </div>

@@ -601,6 +601,10 @@ local REQUIRED = {
 	function() return F.Groups and F.Groups.ToggleWindow and F.Groups.OpenSettings end,
 	function() return F.Bestiary and F.Bestiary.Open and F.Bestiary.Rules end,
 	function() return F.Guild and F.Guild.Open and F.Guild.ApplyScale end,
+	function() return F.Friends and F.Friends.Open and F.Friends.ApplyScale end,
+	function() return F.Mailbox and F.Mailbox.Open and F.Mailbox.Run and F.Mailbox.ApplyScale end,
+	function() return F.Crafting and F.Crafting.Open and F.Crafting.ApplyScale and F.Crafting.BuildLevel end,
+	function() return F.Auction and F.Auction.Open and F.Auction.ApplyScale end,
 }
 
 F:RegisterEventOnce("PLAYER_LOGIN", function()

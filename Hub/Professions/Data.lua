@@ -167,6 +167,9 @@ local function ReadReagents(recipeID)
 	end
 end
 
+-- (also for Crafting/Core.lua: a recipe the scan has not kept yet)
+Prof.ReadReagents = ReadReagents
+
 function Prof:Scan()
 	-- another window (a linked or guild profession, a crafter's): the guide and the list
 	-- buttons must not keep showing this character's recipes over it

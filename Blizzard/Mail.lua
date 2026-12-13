@@ -1,6 +1,10 @@
 --[[
 	ForeverUI - Mail: the mailbox window in our look (see Blizzard/Core.lua for the rules)
 
+	Since 13/12/2026 ForeverUI has a mail window of its own (Mailbox/): with its option on, this
+	window stays open but invisible and deaf under ours (it keeps the mail session); this skin
+	dresses it when it shows: "Game window" in ours, /foui mail game, or the option off.
+
 	Two windows like ours (Blizzard/Window.lua): the mailbox and the open letter, each a dark
 	body, thin gold rim, a line under the title, our close button; the game's portrait as a
 	medallion in the top left corner (our dark disc and gold ring, the picture made smaller;

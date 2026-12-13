@@ -9,6 +9,8 @@
 
 	Also adds an "add to shopping list" button next to the craft buttons.
 	Only our own frames are created on Blizzard's window; nothing of it is replaced.
+	While ForeverUI's own professions window (Crafting/) is open, the panel and the button
+	stay hidden: its "Level up" page shows the same suggestions (Guide:Suggestions).
 --]]
 
 local _, F = ...
@@ -94,6 +96,14 @@ local function Collect()
 		end
 	end
 	table.sort(candidates, Compare)
+end
+
+-- The suggestions, best first (Crafting/Window.lua shows them in ForeverUI's professions
+-- window): {id, name, icon, difficulty, crafts, bags, missing, missingCount, perPoint}. The
+-- table is filled again on each call.
+function Guide:Suggestions()
+	Collect()
+	return candidates
 end
 
 
@@ -252,11 +262,19 @@ local function PlacePanel()
 	panel:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", edge - right + 4, -24)
 end
 
+-- ForeverUI's professions window (Crafting/) open: the game's is parked under it, and the
+-- suggestions and the list button are in ours
+local function OursOpen()
+	local crafting = F.Crafting
+	return crafting and crafting.IsShown and crafting.IsShown() or false
+end
+
 function Guide:Refresh()
 	local craftingPage = ProfessionsFrame and ProfessionsFrame.CraftingPage
-	local show = settings.guide and craftingPage and craftingPage:IsVisible() and Prof:IsOwnProfessionOpen()
+	local onGame = craftingPage and craftingPage:IsVisible() and not OursOpen() and Prof:IsOwnProfessionOpen()
+	local show = settings.guide and onGame
 	if addButton then
-		addButton:SetShown(settings.shopping and craftingPage and craftingPage:IsVisible() and Prof:IsOwnProfessionOpen())
+		addButton:SetShown(settings.shopping and onGame and true or false)
 	end
 	if not show then
 		if panel then panel:Hide() end

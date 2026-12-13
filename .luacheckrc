@@ -26,6 +26,16 @@ globals = {
 -- read: the WoW API and Blizzard frames/strings the addon uses
 read_globals = {
 	-- the guild window (Guild/): club streams, news, the game's window toggles
+	"BNGetInfo", "BNConnected", "BNFeaturesEnabled", "BNGetNumFriendInvites", "BNAcceptFriendInvite",
+	"BNDeclineFriendInvite", "BNSetFriendNote", "BNRemoveFriend", "BNSendFriendInvite", "BNGetNumBlocked",
+	"BNGetBlockedInfo", "C_RecentAllies", "SocialUITabType", "SocialUISideWindowType", "ToggleFriendsFrame",
+	"LOCALIZED_CLASS_NAMES_FEMALE", "FriendsListUtil",
+	"GetInboxText", "HasInboxItem", "DeleteInboxItem", "ReturnInboxItem", "InboxItemCanDelete", "CloseMail",
+	"SetSendMailMoney", "SetSendMailCOD", "GetSendMailPrice", "HasSendMailItem", "ClickSendMailItemButton",
+	"SetSendMailShowing", "GetInboxInvoiceInfo",
+	"UpdateUIPanelPositions", "ToggleProfessionsBook", "SecondsToTime",
+	"C_AuctionHouse", "ItemLocation", "C_Cursor", "GetServerTime", "StaticPopup_Hide", "AUCTION_DURATION_ONE",
+	"AUCTION_DURATION_TWO", "AUCTION_DURATION_THREE",
 	"C_Club", "GetClassInfo", "SetItemRef", "GetNumGuildNews", "QueryGuildNews", "ToggleGuildFrame",
 	"ToggleCommunitiesFrame",
 	"GetGuildRosterLastOnline", "GetMaxPlayerLevel", "GuildControlGetNumRanks", "CanGuildPromote", "CanGuildDemote",
