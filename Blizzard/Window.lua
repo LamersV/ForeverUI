@@ -82,6 +82,9 @@
 		Kit.OutOfCombat(fn)             fn now, or once combat ends
 		Kit.MustWait(frame)             true in combat for a protected window only: the skins' Setup
 		                                waits out combat then; any other window is dressed at once
+		Kit.Conceal(frame), Kit.Reveal(frame), Kit.IsConcealed(frame)   a game window that holds an NPC's
+		                                session (its OnHide ends it) kept shown but invisible and deaf while
+		                                our own window stands in for it; Reveal gives it back as it was
 
 	Taint: as every skin, only looks; our textures are made on the game's frames but kept in Kit.parts;
 	hooks are hooksecurefunc (the global SetItemButtonQuality, each scroll box's Update, a styled
@@ -1835,4 +1838,79 @@ end
 -- (the core's combat queue, keyed by the function: asked twice in combat, it runs once)
 function Kit.OutOfCombat(fn)
 	F:RunOutOfCombat(fn, fn)
+end
+
+
+--[[ A game window kept open but out of sight (our own window stands in for it) ]]--
+
+-- Some of the game's windows hold a session with an NPC: their OnHide ends it (MailFrame's calls
+-- CloseMail, ClassTrainerFrame's CloseTrainer, MerchantFrame's CloseMerchant), and other code tests
+-- that they are shown (the bags sell on a right click only while MerchantFrame:IsShown()). While
+-- our window stands in for one, the game's stays shown: invisible (alpha 0) and deaf (click,
+-- motion and wheel off on it and on every child that had them). What it had is kept here, in a
+-- weak table, and given back by Kit.Reveal. Nothing is written on its frames; calls only.
+local concealed = setmetatable({}, {__mode = "k"}) -- frame -> {alpha, frames = {frame -> {click, motion, wheel}}}
+
+-- what of the mouse a frame takes: click, motion, wheel
+local function MouseOf(frame)
+	local click, motion
+	if frame.IsMouseClickEnabled then
+		click, motion = frame:IsMouseClickEnabled(), frame:IsMouseMotionEnabled()
+	else
+		click = frame:IsMouseEnabled()
+		motion = click
+	end
+	return click, motion, frame:IsMouseWheelEnabled()
+end
+
+local function SetMouse(frame, click, motion, wheel)
+	if frame.SetMouseClickEnabled then
+		frame:SetMouseClickEnabled(click)
+		frame:SetMouseMotionEnabled(motion)
+	else
+		frame:EnableMouse(click or motion)
+	end
+	frame:EnableMouseWheel(wheel)
+end
+
+-- every frame under frame that takes the mouse: off, kept in frames to be given back (a protected
+-- one is left alone in combat: the game refuses it)
+local function Deafen(frame, frames, combat)
+	if not IsFrame(frame) or frame.IsMouseEnabled == nil then return end
+	if not frames[frame] and not (combat and frame:IsProtected()) then
+		local click, motion, wheel = MouseOf(frame)
+		if click or motion or wheel then
+			frames[frame] = {click, motion, wheel}
+			SetMouse(frame, false, false, false)
+		end
+	end
+	for _, child in ipairs({frame:GetChildren()}) do Deafen(child, frames, combat) end
+end
+
+-- The game's window invisible and deaf. Call it again after the window makes new frames (a list's
+-- rows): those are caught too.
+function Kit.Conceal(frame)
+	if not IsFrame(frame) then return end
+	local state = concealed[frame]
+	if not state then
+		state = {alpha = frame:GetAlpha(), frames = setmetatable({}, {__mode = "k"})}
+		concealed[frame] = state
+	end
+	frame:SetAlpha(0)
+	Deafen(frame, state.frames, InCombatLockdown())
+end
+
+-- The game's window as it was.
+function Kit.Reveal(frame)
+	local state = IsFrame(frame) and concealed[frame]
+	if not state then return end
+	concealed[frame] = nil
+	for each, mouse in pairs(state.frames) do
+		if IsFrame(each) then pcall(SetMouse, each, mouse[1], mouse[2], mouse[3]) end
+	end
+	frame:SetAlpha(state.alpha)
+end
+
+function Kit.IsConcealed(frame)
+	return IsFrame(frame) and concealed[frame] ~= nil or false
 end

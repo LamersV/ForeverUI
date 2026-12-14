@@ -30,6 +30,8 @@ Não retomar sem pedido.
 | **Pular cinemáticas** (Shift segura) | `Hub/Automation.lua` | `ANALISE-DAYLIGHTUI.md` 2.5 |
 | **Preencher "DELETE"** ao destruir um item bom (o jogador ainda aperta o botão) | `Blizzard/Popups.lua` | `ANALISE-DAYLIGHTUI.md` 2.6; FlareUI 5.1.4 (em espera) |
 | **Cardumes na coleta**: só se o jogo disser que a linha caiu num cardume (ver a origem do saque ao pescar num cardume) | `Map/Gathering.lua` | Rodada de 01/12 (R37-06) |
+| **Receitas comuns nas janelas antigas**: trocar os `ns.Fold` de Guild, Friends, Mailbox, Crafting e Bestiary por `F.Fold`, e o `Conceal`/`Park` de Mailbox, Auction e Crafting por `Kit.Conceal`/`Kit.Reveal` (receitas de 14/12) | os arquivos citados | `ARQUITETURA.md` seção 2 |
+
 
 ## Médias
 
@@ -50,7 +52,6 @@ Não retomar sem pedido.
 | **Bolsas por categoria** (Consumíveis, Materiais, Equipamento, Missão, Lixo) | `hub/MELHORIAS.md` 7 e 12 |
 | **Construções de talentos com nome** e o texto de carregamento do jogo | `ANALISE-DAYLIGHTUI.md` 3 |
 | **Medidor de dano próprio** sobre `C_DamageMeter` (secreto em combate, legível depois) | `ANALISE-DAYLIGHTUI.md` 3 |
-| **Janela própria do treinador**: lista nos grupos do What's Training, total por grupo, "Aprender tudo" já existente, barra de perícia (recomendada como a próxima janela) | `PLANO-JANELAS.md` 1 |
 | **Janela própria do vendedor**: lista com busca, filtros (posso usar, receita conhecida, melhoria), quantidade, recompra; a `MerchantFrame` fica aberta e invisível | `PLANO-JANELAS.md` 2 |
 | **Janela própria de macros**: editor maior, busca por nome e texto, busca de ícone, "fora das barras", copiar entre conta e personagem | `PLANO-JANELAS.md` 3 |
 | **Grimório em janela própria** (só o livro), apenas se a aba "Todas" não bastar | `PLANO-JANELAS.md` 5b |

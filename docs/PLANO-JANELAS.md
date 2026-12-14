@@ -4,7 +4,7 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 
 | # | Janela | Tipo | Tamanho | Recomendação |
 |---|---|---|---|---|
-| 1 | Treinador | janela própria | médio-pequeno | fazer primeiro |
+| 1 | Treinador | janela própria | médio-pequeno | **feito em 14/12** (`Trainer/`, R52), esperando o teste no jogo |
 | 2 | Vendedor | janela própria | médio | vale para vendedor de receitas e reagentes |
 | 3 | Macros | janela própria | médio | ganho real, uso raro |
 | 4 | Voo | gaveta ao lado do mapa de voo da skin | pequeno | barata, fazer quando quiser |
@@ -17,14 +17,16 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 - **Uma pasta por janela**, como `Guild/` e `Mailbox/`: `Core.lua` (tomar a janela do jogo, comando, eventos), `Window.lua` (a janela e as abas), uma página por arquivo. Entram no `!ForeverUI.toc` depois de `Blizzard/` e antes de `Core/Finish.lua`.
 - **Receitas, nunca cópias** (`ARQUITETURA.md` seção 2): `Kit.Window`, `UI.List`/`UI.ScrollBox`, `Kit.SearchBox`, `Skin.RowHover`, `Kit.ItemButton`, `Kit.Medallion`, `Bars.RoundFill`. Busca sem acento, colunas que cabem e a ficha ao lado seguem o que guilda e amigos já fazem.
 - **Tomar a janela do jogo.** Há duas famílias:
-  - **Janela de sessão com NPC**, cujo `OnHide` encerra a sessão: `MerchantFrame_OnHide` chama `CloseMerchant` (e `CloseAllBags`), o `OnHide` da `TaxiFrame` chama `CloseTaxiMap`, e o treinador provavelmente faz o mesmo (conferir). A janela do jogo **fica aberta e invisível** enquanto a nossa está aberta, como `Conceal`/`Reveal` em `Mailbox/Core.lua`, ou estacionada como em `Auction/` e `Crafting/` (alpha 0, escala 0,001).
+  - **Janela de sessão com NPC**, cujo `OnHide` encerra a sessão: `MerchantFrame_OnHide` chama `CloseMerchant` (e `CloseAllBags`), o `OnHide` da `TaxiFrame` chama `CloseTaxiMap`, e o da `ClassTrainerFrame` chama `CloseTrainer` (conferido em 14/12). A janela do jogo **fica aberta e invisível** enquanto a nossa está aberta: `Kit.Conceal`/`Kit.Reveal` (`Blizzard/Window.lua`, desde 14/12; o `Trainer/Core.lua` é o exemplo). Chame `Kit.Conceal` de novo depois de cada atualização da janela do jogo, para os frames novos dela também ficarem sem mouse.
   - **Janela sem sessão** (macros, grimório): é só esconder a do jogo e abrir a nossa, como o `Take` de `Guild/Core.lua` e `Friends/Core.lua`.
 - **"Janela do jogo"** em toda janela própria, com o link "ForeverUI" na do jogo para voltar. A skin atual (`Blizzard/<X>.lua`) continua valendo para a janela do jogo e para quem desligar a opção.
 - **Fechada, nenhum evento registrado.** Comando `/foui <x>`, opções com `S:AddPage` (grupo Jogo), dados em `ForeverUIDB.<x>`.
 - **Fechamento de rodada:** mockup em `docs/interfaces/` (e no índice), roteiro R novo em `FUNCIONALIDADES.md`, luacheck 0 warnings, `check_strings.py` 0 repetidas. Arquivo novo pede **reiniciar o jogo**.
-- **Código do jogo:** extrair com `tools/game/casc.py` o addon da janela para `temp/jogo/codigo/addons` antes de começar, se ainda não estiver lá. Hoje estão: `blizzard_uipanels_game` (vendedor, voo, bolsas), `blizzard_macroui`. Faltam `Blizzard_TrainerUI` e `Blizzard_PlayerSpells`, que já foram lidos para as skins (os cabeçalhos de `Blizzard/Trainer.lua` e `Blizzard/SpellBook.lua` resumem o que se sabe deles).
+- **Código do jogo:** extrair com `tools/game/casc.py` o addon da janela para `temp/jogo/codigo/addons` antes de começar, se ainda não estiver lá. Hoje estão: `blizzard_uipanels_game` (vendedor, voo, bolsas), `blizzard_macroui`, `blizzard_trainerui` e `blizzard_apidocumentationgenerated` inteiro (14/12). Falta `Blizzard_PlayerSpells`, que já foi lido para a skin (o cabeçalho de `Blizzard/SpellBook.lua` resume o que se sabe dele). Um addon inteiro sai pelo TOC: `casc.id_by_name("interface/addons/<nome>/<nome>.toc")`, trocando `[Family]` por `Mainline` e `[Game]` por `Camelot` e tirando as anotações depois do espaço.
 
 ## 1. Treinador
+
+**Feito em 14/12/2026:** `Trainer/` (Core, Window, Settings), roteiro R52 em `FUNCIONALIDADES.md`, mockup em `treinador.html` (cena "Nossa janela"). Saíram também as receitas `Kit.Conceal`/`Kit.Reveal` (`Blizzard/Window.lua`) e `F.Fold` (`Core/Core.lua`), e o "Treinar tudo" passou para `Training.Learnable`/`Training.TrainAll` (`Blizzard/Training/Core.lua`). O que segue abaixo é o plano original.
 
 **Hoje:** `Blizzard/Trainer.lua` é a skin da `ClassTrainerFrame` (treinador de classe, de profissão e de pet). Ela **já tem "Aprender tudo"**: soma o que pode ser aprendido agora, chama `BuyTrainerService` do último índice para o primeiro e deixa de fora o que o jogo confirma antes (profissão nova, posto de profissão) e o treinador de pet (pontos de treino). O "O que treinar" do grimório (`Blizzard/Training/`) já mostra o plano completo da classe com os dados do What's Training.
 

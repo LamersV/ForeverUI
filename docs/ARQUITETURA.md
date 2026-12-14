@@ -93,6 +93,8 @@ Hub/ Map/ Groups/ UnitFrames/ Settings/ Launcher/   funcionalidades: UI.* e Skin
 | uma skin nova e a sua opção | `F.Skins:Register(chave, módulo, spec)` | linha escrita na página de opções |
 | cor, espaço, tamanho, fonte | `T.color`/`T.RGBA`, `T.space`, `T.size`, `T.font` | número literal |
 | saber se um valor serve | `F.IsFrame`, `F.Readable`, `F.IsSecret` | cópia local |
+| buscar sem acento e sem maiúsculas | `F.Fold` (a busca e o texto buscado) | outra tabela de acentos (`ns.Fold` antigos em Guild, Friends, Mailbox, Crafting e Bestiary: migrar quando mexer neles) |
+| uma janela nossa no lugar de uma janela do jogo que guarda uma conversa com NPC (o `OnHide` dela encerra a conversa) | `Kit.Conceal(frame)` / `Kit.Reveal(frame)`: a do jogo fica aberta, invisível e sem mouse | esconder a do jogo, ou copiar o código de esconder (Mailbox, Auction e Crafting ainda têm o seu: migrar quando mexer neles) |
 
 **Kit e Theme:** o Kit reexporta as primitivas do Theme (`Kit.Sliced = Skin.Sliced`...). São as mesmas funções, não cópias. Assim, uma skin lê tudo pelo Kit, e um módulo de funcionalidade lê tudo por `Skin`/`UI`.
 

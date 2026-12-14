@@ -307,30 +307,9 @@ local ALL_H, ALL_PAD, ALL_GAP = 22, 10, 6 -- our button: as high as Train, its t
 local ALL_ROOM = 6 -- kept clear right of the money's box
 local allButton -- ours
 
--- The services to learn now (the list as the game filters it) and their total cost. Those the
--- game confirms first (a new profession or a profession rank: GetTrainerServiceCost's second
--- value) are left out, as is the pet trainer (its costs are training points).
-local function Learnable()
-	local list, total, skipped = {}, 0, false
-	if not (GetNumTrainerServices and GetTrainerServiceInfo and GetTrainerServiceCost) then return list, total, skipped end
-	local trainer = C_Trainer
-	if trainer and trainer.GetTrainerType and Enum.TrainerType and trainer.GetTrainerType() == Enum.TrainerType.Pet then
-		return list, total, skipped
-	end
-	for index = 1, GetNumTrainerServices() or 0 do
-		local _, kind = GetTrainerServiceInfo(index)
-		if kind == "available" then
-			local cost, isProfession = GetTrainerServiceCost(index)
-			if isProfession then
-				skipped = true
-			elseif type(cost) == "number" then
-				list[#list + 1] = {index = index, cost = cost}
-				total = total + cost
-			end
-		end
-	end
-	return list, total, skipped
-end
+-- (the services to learn now and Train all itself: Blizzard/Training/Core.lua, shared with
+-- Trainer/, our own trainer window)
+local Learnable = function() return F.Training.Learnable() end
 
 local Coins = Kit.Coins -- gold / silver / copper with the coin icons
 
@@ -372,22 +351,8 @@ local function AllTooltip(button)
 	GameTooltip:Show()
 end
 
--- Every service at once, the cheapest first while the money lasts; bought from the last index
--- down, so a service learned (and dropped from a filtered list) moves none of those still to buy.
 local function TrainAll()
-	local list = Learnable()
-	if #list == 0 then return end
-	local money = GetMoney() or 0
-	table.sort(list, function(a, b) return a.cost < b.cost end)
-	local buy = {}
-	for _, service in ipairs(list) do
-		if service.cost <= money then
-			money = money - service.cost
-			buy[#buy + 1] = service.index
-		end
-	end
-	table.sort(buy, function(a, b) return a > b end)
-	for _, index in ipairs(buy) do BuyTrainerService(index) end
+	F.Training.TrainAll()
 end
 
 -- Our button left of Train (a frame of ours: our scripts on it), repainted after each update of

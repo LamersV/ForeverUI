@@ -274,6 +274,56 @@ end
 function Training.IsKnown(id) return Known(id) end
 
 
+--[[ The open trainer: Train all (the trainer skin's button and Trainer/, our trainer window) ]]--
+
+-- The services the open trainer can teach now (the list as the game filters it) and their total
+-- cost: {{index, cost}...}, total, skipped. Those the game confirms first (a new profession:
+-- GetTrainerServiceCost's second value) are left out (skipped true), as is the pet trainer (its
+-- costs are training points).
+function Training.Learnable()
+	local list, total, skipped = {}, 0, false
+	if not (GetNumTrainerServices and GetTrainerServiceInfo and GetTrainerServiceCost) then return list, total, skipped end
+	local trainer = C_Trainer
+	if trainer and trainer.GetTrainerType and Enum.TrainerType and trainer.GetTrainerType() == Enum.TrainerType.Pet then
+		return list, total, skipped
+	end
+	for index = 1, GetNumTrainerServices() or 0 do
+		local _, kind = GetTrainerServiceInfo(index)
+		if kind == "available" then
+			local cost, isProfession = GetTrainerServiceCost(index)
+			if isProfession then
+				skipped = true
+			elseif type(cost) == "number" then
+				list[#list + 1] = {index = index, cost = cost}
+				total = total + cost
+			end
+		end
+	end
+	return list, total, skipped
+end
+
+-- Every service at once, the cheapest first while the money lasts; bought from the last index
+-- down, so a service learned (and dropped from a filtered list) moves none of those still to buy.
+-- Returns how many were asked for. (BuyTrainerService is not protected; a skill that opens only
+-- after the one before needs a second click.)
+function Training.TrainAll()
+	local list = Training.Learnable()
+	if #list == 0 then return 0 end
+	local money = GetMoney() or 0
+	table.sort(list, function(a, b) return a.cost < b.cost end)
+	local buy = {}
+	for _, service in ipairs(list) do
+		if service.cost <= money then
+			money = money - service.cost
+			buy[#buy + 1] = service.index
+		end
+	end
+	table.sort(buy, function(a, b) return a > b end)
+	for _, index in ipairs(buy) do BuyTrainerService(index) end
+	return #buy
+end
+
+
 --[[ Events: what changes the list ]]--
 
 local events = CreateFrame("Frame")

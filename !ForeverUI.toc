@@ -285,6 +285,11 @@ Crafting\Window.lua
 Crafting\Level.lua
 Crafting\Settings.lua
 
+# Trainer: our own trainer window (what to learn now, next and later, Train all) in place of the game's at a trainer
+Trainer\Core.lua
+Trainer\Window.lua
+Trainer\Settings.lua
+
 # Auction: our own auction house window (buy, sell, my auctions, learned prices) in place of the game's
 Auction\Core.lua
 Auction\Window.lua

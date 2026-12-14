@@ -58,6 +58,19 @@ function F.ReadableText(value)
 	if type(value) == "string" and not issecretvalue(value) and value ~= "" then return value end
 end
 
+-- A text lower case and without the Portuguese accents, for a search that ignores both ("" for
+-- anything not a string). The windows' searches fold the query and what they look in alike.
+local ACCENTS = {
+	["á"] = "a", ["â"] = "a", ["ã"] = "a", ["à"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i",
+	["ó"] = "o", ["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ü"] = "u", ["ç"] = "c",
+	["Á"] = "a", ["Â"] = "a", ["Ã"] = "a", ["À"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i",
+	["Ó"] = "o", ["Ô"] = "o", ["Õ"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ç"] = "c",
+}
+function F.Fold(text)
+	if type(text) ~= "string" or issecretvalue(text) then return "" end
+	return (text:gsub("[\192-\223][\128-\191]", ACCENTS):lower())
+end
+
 -- A usable widget: a frame, texture or font string that is not forbidden (the game's frames we
 -- dress may be missing, renamed or forbidden on this client). The one check every part uses.
 function F.IsFrame(value)
@@ -605,6 +618,7 @@ local REQUIRED = {
 	function() return F.Mailbox and F.Mailbox.Open and F.Mailbox.Run and F.Mailbox.ApplyScale end,
 	function() return F.Crafting and F.Crafting.Open and F.Crafting.ApplyScale and F.Crafting.BuildLevel end,
 	function() return F.Auction and F.Auction.Open and F.Auction.ApplyScale end,
+	function() return F.Trainer and F.Trainer.Open and F.Trainer.ApplyScale end,
 }
 
 F:RegisterEventOnce("PLAYER_LOGIN", function()
