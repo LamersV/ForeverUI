@@ -18,6 +18,12 @@
 	(SpellBook.lua asks Training.IsOpen). The search box is narrowed when it would run under our
 	tab (the book sizes it from its tabs' right edge, ours not counted).
 
+	More pages of ours (14/12): Training.AddBookPage({key, icon, tip(owner), build(page), refresh()})
+	before the book is dressed puts another tab after this one, with its page over the book's pages
+	on the same card (Blizzard/Training/All.lua: every spell in one list). One of ours is open at a
+	time; Training.IsOpen() says whether any is (the book's tabs are painted unselected then), and
+	the search box is kept clear of the last of our tabs.
+
 	Taint: all of it is frames of ours (children of the book, so they go with it); on the game's
 	frames only hooksecurefunc (the tab system's SetTab) and HookScript (the search box's text,
 	the tab system's size) and the search box's width (geometry, out of combat).
@@ -91,8 +97,15 @@ local ICON, ICON_LEFT = 28, 10
 local LEVEL_ABOVE = 50 -- the page over the book's pages and paging controls
 
 local book, tabs, card, repaint
-local tabButton, tabBox, page, scrollBox, title, totals, note
-local open, dirty = false, true
+local page, scrollBox, title, totals, note -- the training page's
+local openKey -- the key of our page shown over the book (nil: the book's own pages)
+local pages = {} -- our pages, in their tabs' order: {key, icon, tip, build, refresh, button, box, frame, dirty}
+
+-- another page of ours in the book (see the header); before the book is dressed
+function Training.AddBookPage(spec)
+	spec.dirty = true
+	pages[#pages + 1] = spec
+end
 
 
 --[[ The list's frames (one kind of button for headers and rows: regions made on first use) ]]--
@@ -305,7 +318,6 @@ end
 
 function Refresh()
 	if not page then return end
-	dirty = false
 	local groups, pct, where, waiting = Training.Build()
 	local provider = CreateDataProvider()
 	local any = false
@@ -332,21 +344,9 @@ function Refresh()
 	Stack()
 end
 
-local function MakePage()
-	page = CreateFrame("Frame", nil, book)
-	page:SetAllPoints(card)
-	local paged = book.PagedSpellsFrame
-	page:SetFrameLevel((Kit.IsFrame(paged) and paged:GetFrameLevel() or book:GetFrameLevel()) + LEVEL_ABOVE)
-	page:EnableMouse(true)
-	page:EnableMouseWheel(true)
-	-- opaque under our card: the book's spells must not show through
-	local base = page:CreateTexture(nil, "BACKGROUND", nil, -8)
-	base:SetPoint("TOPLEFT", 1, -1)
-	base:SetPoint("BOTTOMRIGHT", -1, 1)
-	local r, g, b = T.RGBA("window")
-	base:SetColorTexture(r, g, b, 1)
-	T.Skin.Box(page, "card")
-	page:Hide()
+-- the training page's contents, on our page frame (MakeFrame)
+local function BuildTraining(frame)
+	page = frame
 
 	title = page:CreateFontString(nil, "OVERLAY")
 	title:SetFontObject(T.font.Title)
@@ -375,72 +375,129 @@ local function MakePage()
 	view:SetElementInitializer("Button", function(frame, data) F.Call(Init, frame, data) end)
 	ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, bar, view)
 	Kit.ScrollBar(bar)
+end
 
-	page:SetScript("OnShow", function() if dirty then F.Call(Refresh) end end)
-	Training.OnChange(function()
-		dirty = true
-		if page:IsShown() then Refresh() end
+local trainingPage = {key = "training", icon = TAB_ICON,
+	tip = function(owner)
+		GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L.TRAINING_TAB)
+		GameTooltip:AddLine(L.TRAINING_DATA, 0.6, 0.6, 0.6)
+		GameTooltip:Show()
+	end,
+	build = BuildTraining, refresh = function() Refresh() end}
+Training.AddBookPage(trainingPage)
+Training.OnChange(function()
+	trainingPage.dirty = true
+	if page and page:IsShown() then
+		trainingPage.dirty = false
+		Refresh()
+	end
+end)
+
+
+--[[ Our pages' frames: over the book's pages, on our card ]]--
+
+local function MakeFrame(spec)
+	local frame = CreateFrame("Frame", nil, book)
+	frame:SetAllPoints(card)
+	local paged = book.PagedSpellsFrame
+	frame:SetFrameLevel((Kit.IsFrame(paged) and paged:GetFrameLevel() or book:GetFrameLevel()) + LEVEL_ABOVE)
+	frame:EnableMouse(true)
+	frame:EnableMouseWheel(true)
+	-- opaque under our card: the book's spells must not show through
+	local base = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+	base:SetPoint("TOPLEFT", 1, -1)
+	base:SetPoint("BOTTOMRIGHT", -1, 1)
+	local r, g, b = T.RGBA("window")
+	base:SetColorTexture(r, g, b, 1)
+	T.Skin.Box(frame, "card")
+	frame:Hide()
+	frame:SetScript("OnShow", function()
+		if spec.dirty then
+			spec.dirty = false
+			F.Call(spec.refresh)
+		end
 	end)
+	spec.frame = frame
+	F.Call(spec.build, frame)
 end
 
 
---[[ Our tab; the book's search box clear of it ]]--
+--[[ Our tabs; the book's search box clear of the last ]]--
 
 local function FitSearch()
 	local box = book.SearchBox
-	if InCombatLockdown() or not (Kit.IsFrame(box) and tabButton:IsShown()) then return end
-	local mine, left, right = tabButton:GetRight(), box:GetLeft(), box:GetRight()
+	local last = pages[#pages] and pages[#pages].button
+	if InCombatLockdown() or not (Kit.IsFrame(box) and last and last:IsShown()) then return end
+	local mine, left, right = last:GetRight(), box:GetLeft(), box:GetRight()
 	if not (mine and left and right) or left >= mine + SEARCH_ROOM then return end
 	box:SetWidth(math.max(SEARCH_MIN, right - mine - SEARCH_ROOM))
 end
 
-local function SetOpen(state)
-	open = state and true or false
-	page:SetShown(open)
-	Kit.PaintTabBox(tabBox, open)
+-- our page key shown over the book (nil: none, the book's own pages)
+local function SetOpen(key)
+	openKey = key
+	for _, spec in ipairs(pages) do
+		local shown = spec.key == key
+		if spec.frame then spec.frame:SetShown(shown) end
+		if spec.box then Kit.PaintTabBox(spec.box, shown) end
+	end
 	if repaint then F.Call(repaint) end
 end
 
-function Training.IsOpen() return open end
+function Training.IsOpen() return openKey ~= nil end
 
-local function MakeTab()
-	tabButton = CreateFrame("Button", nil, book)
-	tabButton:SetSize(TAB_W, TAB_H)
-	tabButton:SetPoint("LEFT", tabs, "RIGHT", TAB_GAP, 0)
-	tabBox = Kit.TabBox(tabButton, nil, nil, 0, 0, true)
-	Kit.SetTabIcon(tabBox, TAB_ICON)
-	Kit.PaintTabBox(tabBox, false)
-	tabButton:SetScript("OnClick", function()
+-- a page of ours asks to be refreshed (shown now: at once; else the next time it shows)
+function Training.PageChanged(key)
+	for _, spec in ipairs(pages) do
+		if spec.key == key then
+			spec.dirty = true
+			if spec.frame and spec.frame:IsShown() then
+				spec.dirty = false
+				F.Call(spec.refresh)
+			end
+		end
+	end
+end
+
+local function MakeTab(spec, after)
+	local button = CreateFrame("Button", nil, book)
+	button:SetSize(TAB_W, TAB_H)
+	button:SetPoint("LEFT", after, "RIGHT", TAB_GAP, 0)
+	local box = Kit.TabBox(button, nil, nil, 0, 0, true)
+	Kit.SetTabIcon(box, spec.icon)
+	Kit.PaintTabBox(box, false)
+	button:SetScript("OnClick", function()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-		SetOpen(not open)
+		SetOpen(openKey ~= spec.key and spec.key or nil)
 	end)
-	tabButton:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L.TRAINING_TAB)
-		GameTooltip:AddLine(L.TRAINING_DATA, 0.6, 0.6, 0.6)
-		GameTooltip:Show()
-	end)
-	tabButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	tabButton:SetScript("OnShow", function() F.Call(FitSearch) end)
+	button:SetScript("OnEnter", function(self) F.Call(spec.tip, self) end)
+	button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	button:SetScript("OnShow", function() F.Call(FitSearch) end)
+	spec.button, spec.box = button, box
+	return button
 end
 
 -- From SpellBook.lua's Setup: book (SpellBookFrame), its card (our panel frame), and a function
 -- that paints the book's tabs again (they show unselected while our page is open).
 function Training.Attach(theBook, theCard, repaintTabs)
-	if page or not (Kit.IsFrame(theBook) and Kit.IsFrame(theCard)) then return end
-	book, card, repaint = theBook, theCard, repaintTabs
-	tabs = book.CategoryTabSystem
+	if book or not (Kit.IsFrame(theBook) and Kit.IsFrame(theCard)) then return end
+	tabs = theBook.CategoryTabSystem
 	if not Kit.IsFrame(tabs) then return end
-	MakePage()
-	MakeTab()
+	book, card, repaint = theBook, theCard, repaintTabs
+	local after = tabs
+	for _, spec in ipairs(pages) do
+		F.Call(MakeFrame, spec)
+		after = MakeTab(spec, after)
+	end
 	-- a click on one of the book's tabs (TabSystemMixin:SetTab), or a search: back to the book
 	if type(tabs.SetTab) == "function" then
-		hooksecurefunc(tabs, "SetTab", function() if open then SetOpen(false) end end)
+		hooksecurefunc(tabs, "SetTab", function() if openKey then SetOpen(nil) end end)
 	end
 	local search = book.SearchBox
 	if Kit.IsFrame(search) then
 		search:HookScript("OnTextChanged", function(_, userInput)
-			if userInput and open then SetOpen(false) end
+			if userInput and openKey then SetOpen(nil) end
 		end)
 	end
 	tabs:HookScript("OnSizeChanged", function() F.Call(FitSearch) end)

@@ -8,7 +8,7 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 | 2 | Vendedor | janela própria | médio | **feito em 14/12** (`Vendor/`, R53), esperando o teste no jogo |
 | 3 | Macros | janela própria | médio | **feito em 14/12** (`Macros/`, R54), esperando o teste no jogo |
 | 4 | Voo | gaveta ao lado do mapa de voo da skin | pequeno | **feito em 14/12** (`Map/FlightList.lua`, R55), esperando o teste no jogo |
-| 5a | Grimório: aba "Todas" | página nossa dentro do grimório do jogo | médio-pequeno | preferível à 5b |
+| 5a | Grimório: aba "Todas" | página nossa dentro do grimório do jogo | médio-pequeno | **feito em 14/12** (`Blizzard/Training/All.lua`, R56), esperando o teste no jogo |
 | 5b | Grimório: janela própria | janela própria (só o livro) | grande | só se a 5a não bastar |
 | — | Talentos, coleções, transmog, calendário, saque | — | — | não fazer (fim do documento) |
 
@@ -109,6 +109,8 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 **Hoje:** `Blizzard/SpellBook.lua` (705 linhas) veste o `PlayerSpellsFrame`, que é dividido com os talentos (`Blizzard/Talents.lua`). O cabeçalho registra o que a skin **não pode** fazer sem espalhar taint pelo gerenciador de painéis: linhas mais juntas, 3 colunas, mais de 7 linhas por página, clicar no texto para lançar. `Blizzard/Training/Tab.lua` põe a aba "O que treinar" como página nossa sobre o livro.
 
 ### 5a. Aba "Todas" (recomendada)
+
+**Feito em 14/12/2026:** `Blizzard/Training/All.lua`, roteiro R56, cena nova em `grimorio.html`. O `Tab.lua` virou um registro de páginas nossas (`Training.AddBookPage`, `Training.PageChanged`, `Training.IsOpen` = alguma aberta). Sem clique para lançar. O ícone da aba é provisório (`char_skills`; prompt `temp/prompts/icons/81-spellbook-all.md`). Se depois quiser o clique para lançar, ou se a aba não bastar, a 5b continua descrita abaixo, à espera de decisão. O que segue abaixo é o plano original.
 
 Uma segunda página nossa, pelo mesmo caminho da "O que treinar":
 - Todas as magias numa lista compacta com rolagem, em seções por aba (classe, geral, pet).

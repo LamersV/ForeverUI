@@ -41,7 +41,6 @@ Não retomar sem pedido.
 | **Bolsas: juntar meias pilhas** ao abrir, e **mandar o resultado da busca** para o correio, o banco, a troca ou o vendedor (um item por vez, espaçado, nunca em combate) | `Hub/Bags/` | `ANALISE-DAYLIGHTUI.md` 2.10 |
 | **Marcador do destino no mundo no nosso visual** (`C_Navigation.GetFrame()`, conferir se existe no cliente), com distância e estados | `Map/Waypoint.lua` | `ANALISE-DAYLIGHTUI.md` 3 |
 | **Perfil por personagem**: hoje as opções são da conta, com perfis nomeados para trocar à mão | `Settings/Profiles.lua` | `hub/MELHORIAS.md` 5 e 12 |
-| **Grimório: aba "Todas"**: todas as magias numa lista com busca e filtros ("fora das barras"), arrastar e linkar, sem clique para lançar | `Blizzard/Training/` ou arquivo novo ao lado | `PLANO-JANELAS.md` 5a |
 
 ## Grandes (planejar à parte)
 
