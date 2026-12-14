@@ -107,6 +107,7 @@ S:AddPage(Page("worldmap", L.SECTION_MAP, "INV_Misc_Map_01", 10), function(P)
 	local flight = P:Check{"flightTimer", F.L.OPT_FLIGHT_TIMER, tip = F.L.OPT_FLIGHT_TIMER_TIP,
 		apply = function() ns.FlightTimer:Apply() end}
 	P:Button{F.L.FLIGHT_FORGET, parent = flight, onClick = function() ns.FlightTimer:Forget() end}
+	P:Check{"flightList", F.L.OPT_FLIGHT_LIST, tip = F.L.OPT_FLIGHT_LIST_TIP, apply = function() ns.FlightList:Apply() end}
 
 	P:Section(L.SEC_WINDOW)
 	local fade = P:Check{"fade", L.OPT_FADE, tip = L.OPT_FADE_TIP, apply = function() ns.MapFrame:ApplyGameFade() end}

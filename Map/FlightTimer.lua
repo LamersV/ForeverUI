@@ -100,12 +100,13 @@ local function NodeIDs()
 end
 
 -- A flight to the map's slot: seconds (nil: a hop unknown), the first and last node IDs, and
--- whether the time is the character's own flight of the whole route.
-local function Estimate(slot)
+-- whether the time is the character's own flight of the whole route. ids: NodeIDs() already
+-- read (Map/FlightList.lua asks for every destination at once).
+local function Estimate(slot, ids)
 	if not (GetNumRoutes and TaxiGetNodeSlot and NumTaxiNodes and C_TaxiMap.GetAllTaxiNodes) then return end
 	local hops = GetNumRoutes(slot) or 0
 	if hops < 1 then return end
-	local ids = NodeIDs()
+	ids = ids or NodeIDs()
 	local first, last = ids[TaxiGetNodeSlot(slot, 1, true)], ids[slot]
 	if not (first and last) then return end
 	local learned = ns.db.flightLearned
@@ -118,6 +119,14 @@ local function Estimate(slot)
 		total = total + seconds
 	end
 	return total, first, last, false
+end
+
+
+-- (for Map/FlightList.lua, the destinations beside the flight map)
+FlightTimer.NodeIDs = NodeIDs
+FlightTimer.Clock = Clock
+function FlightTimer:Estimate(slot, ids)
+	return Estimate(slot, ids)
 end
 
 

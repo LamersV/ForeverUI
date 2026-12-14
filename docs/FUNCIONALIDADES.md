@@ -1628,3 +1628,15 @@ Trocar de macro ou fechar salva o que mudou, como a janela do jogo. A janela do 
 | R54-07 | Arrastar | Arrastar a linha ou o ícone grande para uma barra de ações põe a macro lá | ⬜ |
 | R54-08 | Combate | Em combate com a janela aberta: "Fora de combate: o jogo não deixa mudar macros agora", e Salvar, Apagar, Mover e os dois "+" desligam. Arrastar continua. Depois do combate, tudo volta | ⬜ |
 | R54-09 | Janela do jogo e opção | "Janela do jogo" salva o que mudou e abre a do jogo com a skin. `/macro` com ela aberta não troca para a nossa enquanto ela estiver aberta. Com Opções > Jogo > Macros desligado, `/macro` abre a do jogo. Nenhum erro no capturador; `/foui taint` sem nada novo | ⬜ |
+
+## Voo: os destinos ao lado do mapa (14/12/2026, R55)
+
+Item 4 do `docs/PLANO-JANELAS.md`. No mestre de voo, a gaveta "Destinos" (`Map/FlightList.lua`, arquivo novo) fica à direita do mapa, da altura dele. Mostra onde você está e todo lugar para onde dá para voar agora, agrupado por zona e com os favoritos no topo, com o preço e o tempo. O tempo é o do `Map/FlightTimer.lua`, que agora expõe a estimativa: o seu último voo daquela rota (em ciano) ou a soma dos trechos. Tem busca. Mouse numa linha acende a rota no mapa, e o clique voa. A janela do jogo continua a do jogo (com a skin). Glifo novo `Theme/Media/star.tga` (gerado por `tools/make_ui_media.py`). **Reiniciar o jogo** (arquivos novos). Opção: Mapa > Informações > "Os destinos ao lado do mapa de voo". Mockup: `voo.html`, cena "Destinos ao lado do mapa" (marcadores 8 a 13).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R55-01 | A gaveta | **Reiniciar o jogo.** Falar com um mestre de voo: à direita do mapa, "Destinos" com "N lugares", "Você está em ..." e os lugares por zona. Os sem voo daqui (cinza no mapa) não aparecem. Fechar o mapa fecha a gaveta | ⬜ |
+| R55-02 | Tempo e preço | Cada lugar tem o preço (vermelho se faltar dinheiro) e o tempo. Uma rota que você já voou aparece em ciano (o seu tempo), as outras com a soma dos trechos, e "tempo desconhecido" quando falta um trecho. O tempo bate com o da dica do ponto no mapa | ⬜ |
+| R55-03 | Rota e voo | Mouse numa linha: a rota acende no mapa e a dica do jogo aparece no ponto, como com o mouse no próprio ponto. Tirar o mouse volta às linhas de um salto. Clicar voa (e o letreiro do tempo de voo aparece, se ligado) | ⬜ |
+| R55-04 | Favoritos e busca | A estrela põe o lugar em "Favoritos", no topo, e vale em outro personagem e em outro mestre de voo. A busca acha pelo lugar ou pela zona, sem acento | ⬜ |
+| R55-05 | Opção | Mapa > Informações > "Os destinos ao lado do mapa de voo" desligado: a gaveta some na hora (com o mapa aberto) e não volta | ⬜ |

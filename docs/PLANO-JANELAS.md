@@ -7,7 +7,7 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 | 1 | Treinador | janela própria | médio-pequeno | **feito em 14/12** (`Trainer/`, R52), esperando o teste no jogo |
 | 2 | Vendedor | janela própria | médio | **feito em 14/12** (`Vendor/`, R53), esperando o teste no jogo |
 | 3 | Macros | janela própria | médio | **feito em 14/12** (`Macros/`, R54), esperando o teste no jogo |
-| 4 | Voo | gaveta ao lado do mapa de voo da skin | pequeno | barata, fazer quando quiser |
+| 4 | Voo | gaveta ao lado do mapa de voo da skin | pequeno | **feito em 14/12** (`Map/FlightList.lua`, R55), esperando o teste no jogo |
 | 5a | Grimório: aba "Todas" | página nossa dentro do grimório do jogo | médio-pequeno | preferível à 5b |
 | 5b | Grimório: janela própria | janela própria (só o livro) | grande | só se a 5a não bastar |
 | — | Talentos, coleções, transmog, calendário, saque | — | — | não fazer (fim do documento) |
@@ -89,6 +89,8 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 - Evento `UPDATE_MACROS`; o ícone dinâmico (o ponto de interrogação, 134400) que o jogo troca pelo do `#showtooltip`.
 
 ## 4. Voo: gaveta ao lado do mapa de voo
+
+**Feito em 14/12/2026:** `Map/FlightList.lua`, roteiro R55, cena nova em `voo.html`. O tempo vem do `Map/FlightTimer.lua` (que já somava os trechos e aprendia o tempo de cada rota voada: `FlightTimer:Estimate`, `NodeIDs`, `Clock` agora são públicos). A rota acende chamando o `TaxiNodeOnButtonEnter` do jogo no botão do ponto, então a skin e o tempo de voo seguem como sempre. A estrela é um glifo novo do tema (`Theme/Media/star.tga`). O que segue abaixo é o plano original.
 
 **Hoje:** `Blizzard/Taxi.lua` veste a `TaxiFrame` com as nossas asas e rotas. `Map/Data/FlightTimes.lua` tem o tempo de cada voo **direto** (`["de:para"]`, IDs de nó do `C_TaxiMap`), gerado por `tools/game/taxi_times.py`.
 

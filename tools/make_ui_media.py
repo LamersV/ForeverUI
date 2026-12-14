@@ -10,6 +10,7 @@ fill / rim      rounded rectangle and its 1.5 px outline (nine-slice, 8 px margi
 shadow          soft shadow around a rounded rectangle (nine-slice, 24 px margins)
 check, close, chevron, search, plus, minus     line icons (2-3 px strokes, round ends)
 dot, ring       filled circle and circle outline (radio buttons, slider thumb)
+star            filled five-pointed star (favourites: Map/FlightList.lua)
 glow            round soft light (focus and hover halos)
 """
 import math
@@ -116,6 +117,25 @@ def main():
 
     save("dot", 32, lambda x, y: inside(math.hypot(x - 16, y - 16) - 13))
     save("ring", 32, lambda x, y: inside(abs(math.hypot(x - 16, y - 16) - 12.5) - 1.25))
+
+    # five points, outer radius 14, inner 6, the top point up
+    star = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        r = 14 if i % 2 == 0 else 6
+        star.append((16 + r * math.cos(a), 16.5 + r * math.sin(a)))
+
+    def in_star(x, y):
+        inside_poly = False
+        j = len(star) - 1
+        for i in range(len(star)):
+            xi, yi = star[i]
+            xj, yj = star[j]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                inside_poly = not inside_poly
+            j = i
+        return 1.0 if inside_poly else 0.0
+    save("star", 32, in_star)
 
     def glow(px, py):
         d = math.hypot(px + 0.5 - 32, py + 0.5 - 32) / 32

@@ -30,6 +30,27 @@
 	.keyc .k .pin.far { width: 20px; }
 	.coin { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-num); }
 	.coin img { width: 12px; height: 12px; margin-right: 3px; }
+	/* ---- a gaveta (Map/FlightList.lua): PANE_W 300, ROW 34, STAR 16, à direita do mapa, da altura dele ---- */
+	.fl-wrap { display: flex; gap: 8px; align-items: stretch; }
+	.fl-map { width: 200px; height: 608px; overflow: hidden; position: relative; border-radius: var(--radius); box-shadow: 0 0 0 1.5px var(--rim); background: #0b0d10; }
+	.fl-map img { position: absolute; right: 6px; top: 24px; width: 578px; height: 578px; }
+	.fl { width: 300px; height: 608px; position: relative; display: flex; flex-direction: column; }
+	.fl .hd { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-bottom: 1px solid var(--rimSoft); margin: 0 8px; padding: 0 4px; }
+	.fl .hd .t-title { font-size: 15px; }
+	.fl .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; position: relative; }
+	.fl .here { font-size: 11px; color: var(--textMuted); }
+	.fl .here b { font-weight: normal; color: var(--text); }
+	.fl .flist { flex: 1; min-height: 0; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: 4px 18px 4px 4px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; position: relative; }
+	.fl .zh { height: 34px; flex: none; display: flex; align-items: center; padding: 0 8px; font-size: 13px; color: var(--title); }
+	.fl .fr { height: 34px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; border-radius: 4px; }
+	.fl .fr.hov { background: var(--goldSoft); }
+	.fl .fr .st { width: 16px; text-align: center; color: var(--textMuted); opacity: .5; font-size: 13px; }
+	.fl .fr .st.on { color: var(--gold); opacity: 1; }
+	.fl .fr .ft { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+	.fl .fr .nm { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.fl .fr .zn { font-size: 11px; color: var(--text); opacity: .8; }
+	.fl .fr .rt { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-family: var(--font-num); font-size: 12px; }
+	.fl .fr .rt .tm { font-size: 11px; color: var(--text); } .fl .fr .rt .tm.own { color: var(--accent); } .fl .fr .rt .tm.unk { color: var(--textMuted); }
 </style>
 </head>
 <body>
@@ -40,12 +61,12 @@
 	</div>
 	<div class="meta">
 		<span>Abre ao falar com um mestre de voo</span>
-		<span>Código <code>Blizzard/Taxi.lua</code> · asas em <code>Map/Media/Pins/flight_*</code> · opção “Mapa de voo no visual do ForeverUI”</span>
+		<span>Código <code>Blizzard/Taxi.lua</code> · a gaveta de destinos em <code>Map/FlightList.lua</code> (opção em Mapa &gt; Informações) · asas em <code>Map/Media/Pins/flight_*</code> · opção “Mapa de voo no visual do ForeverUI”</span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">O mapa do mestre de voo do próprio jogo (TaxiFrame) com o corpo e o filete do tema. Os pontos de voo viram as asas pintadas do mapa-múndi do ForeverUI: a da facção onde dá para voar, com anel ciano onde o jogador está, cinza onde não há voo; as rotas que o jogo desenha ficam em ciano. Tudo o que os botões fazem continua do jogo.</p>
+<p class="intro">O mapa do mestre de voo do próprio jogo (TaxiFrame) com o corpo e o filete do tema. Os pontos de voo viram as asas pintadas do mapa-múndi do ForeverUI: a da facção onde dá para voar, com anel ciano onde o jogador está, cinza onde não há voo; as rotas que o jogo desenha ficam em ciano. Tudo o que os botões fazem continua do jogo. À direita, a gaveta “Destinos” (nossa): todo lugar para onde dá para voar agora, com o tempo e o preço, busca e favoritos; clique voa.</p>
 
 <section class="scene">
 	<h2>Kalimdor pela Horda <small>na Encruzilhada, com o mouse em Orgrimmar (a rota aparece)</small></h2>
@@ -114,6 +135,48 @@
 		<li><span class="n">5</span><div><b>Ponto alcançável</b> — a asa da facção do jogador, 22 px; o botão cresce de 16 para 20 px (clique mais fácil).<span class="src">BUTTON / WING · Taxi.lua:54-55, 113</span></div></li>
 		<li><span class="n">6</span><div><b>Sem voo</b> — a asa cinza (<code>flight_unknown</code>); fica vermelha sob o mouse, como o arquivo do jogo.<span class="src">Taxi.lua:143-145</span></div></li>
 		<li><span class="n">7</span><div><b>Mapa</b> — a arte do continente do jogo, acima do nosso corpo, com um filete neutro 1 px para fora.<span class="src">MAP_RIM · Taxi.lua:94-100</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Destinos ao lado do mapa <small>na Encruzilhada, Orgrimmar nos favoritos, o mouse em Catraca (a rota acende no mapa)</small></h2>
+	<div class="stage">
+		<div class="fl-wrap">
+			<div class="fl-map"><img src="img/game/taximap1.png" alt=""></div>
+			<div class="ui fw fl">
+				<div class="hd"><span class="t-title">Destinos</span><span class="t-small">6 lugares</span></div>
+				<div class="body">
+					<span class="here">Você está em <b>Encruzilhada, Sertões</b></span>
+					<span class="fi"><i class="glyph g-search"></i><span class="ph">Lugar ou zona</span></span>
+					<div class="flist">
+						<div class="zh">Favoritos</div>
+						<div class="fr "><span class="st on">★</span><span class="ft"><span class="nm">Orgrimmar</span><span class="zn">Durotar</span></span><span class="rt"><span>50<img src="img/game/ui-coppericon.png" alt="" style="width:12px;height:12px"></span><span class="tm own">1:42</span></span></div>
+						<div class="zh">Durotar</div>
+						<div class="fr "><span class="st ">★</span><span class="ft"><span class="nm">Vila Sen'jin</span><span class="zn">Durotar</span></span><span class="rt"><span>45<img src="img/game/ui-coppericon.png" alt="" style="width:12px;height:12px"></span><span class="tm ">2:05</span></span></div>
+						<div class="zh">Sertões</div>
+						<div class="fr hov"><span class="st ">★</span><span class="ft"><span class="nm">Catraca</span><span class="zn">Sertões</span></span><span class="rt"><span>35<img src="img/game/ui-coppericon.png" alt="" style="width:12px;height:12px"></span><span class="tm ">0:58</span></span></div>
+						<div class="fr "><span class="st ">★</span><span class="ft"><span class="nm">Acampamento Taurajo</span><span class="zn">Sertões</span></span><span class="rt"><span>1<img src="img/game/ui-silvericon.png" alt="" style="width:12px;height:12px"> 10<img src="img/game/ui-coppericon.png" alt="" style="width:12px;height:12px"></span><span class="tm unk">tempo desconhecido</span></span></div>
+						<div class="zh">Mulgore</div>
+						<div class="fr "><span class="st ">★</span><span class="ft"><span class="nm">Penhasco do Trovão</span><span class="zn">Mulgore</span></span><span class="rt"><span>1<img src="img/game/ui-silvericon.png" alt="" style="width:12px;height:12px"> 20<img src="img/game/ui-coppericon.png" alt="" style="width:12px;height:12px"></span><span class="tm ">2:31</span></span></div>
+						<div class="fr "><span class="st ">★</span><span class="ft"><span class="nm">Bloodhoof</span><span class="zn">Mulgore</span></span><span class="rt"><span>1<img src="img/game/ui-silvericon.png" alt="" style="width:12px;height:12px"> 40<img src="img/game/ui-coppericon.png" alt="" style="width:12px;height:12px"></span><span class="tm ">3:10</span></span></div>
+						<span class="mk" style="left:14px;top:46px">8</span>
+						<span class="mk" style="left:150px;top:46px">9</span>
+						<span class="mk" style="left:240px;top:170px">10</span>
+						<span class="mk" style="left:150px;top:250px">11</span>
+					</div>
+					<span class="mk" style="left:40px;top:6px">12</span>
+					<span class="mk" style="left:150px;top:30px">13</span>
+				</div>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">8</span><div><b>Estrela</b> — clique guarda o lugar nos Favoritos, que ficam no topo da lista (valem para a conta toda).<span class="src">BuildRow · Map/FlightList.lua</span></div></li>
+		<li><span class="n">9</span><div><b>Tempo do seu último voo</b> — em ciano quando é o tempo que você mesmo levou nessa rota; em branco, a soma dos trechos.<span class="src">FlightTimer:Estimate · Map/FlightTimer.lua</span></div></li>
+		<li><span class="n">10</span><div><b>Sob o mouse</b> — a rota acende no mapa, como com o mouse no ponto (a função do próprio jogo, no botão do jogo). Clique voa.<span class="src">ShowRoute · ClickRow</span></div></li>
+		<li><span class="n">11</span><div><b>Tempo desconhecido</b> — algum trecho da rota sem tempo (nem aprendido, nem nas tabelas do jogo).<span class="src">TimeText · Map/FlightList.lua</span></div></li>
+		<li><span class="n">12</span><div><b>Onde você está</b> — o ponto de voo atual.<span class="src">Read · Map/FlightList.lua</span></div></li>
+		<li><span class="n">13</span><div><b>Busca</b> — pelo lugar ou pela zona, sem acento; os lugares ficam agrupados por zona, e o preço fica vermelho além do seu dinheiro.<span class="src">Fill · Map/FlightList.lua</span></div></li>
 	</ol>
 </section>
 

@@ -217,6 +217,7 @@ Map\Directions.lua
 Map\Rares.lua
 Map\Gathering.lua
 Map\FlightTimer.lua
+Map\FlightList.lua
 Map\Markers.lua
 Map\QuestAreas.lua
 Map\MapDetail.lua

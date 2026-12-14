@@ -133,6 +133,8 @@ ns.defaults = {
 	flightTimer = true, -- the banner while flying and the flight time on the flight map (FlightTimer.lua)
 	flightLearned = {}, -- "fromNode:toNode" -> seconds of the last flight made there (any character)
 	flightPositions = {}, -- the banner's place
+	flightList = true, -- the destinations beside the flight map (FlightList.lua)
+	flightFavorites = {}, -- flight point name -> true: listed first (any character)
 }
 
 ns.charDefaults = {
