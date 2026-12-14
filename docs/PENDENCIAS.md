@@ -39,6 +39,8 @@ Não retomar sem pedido.
 | **Bolsas: juntar meias pilhas** ao abrir, e **mandar o resultado da busca** para o correio, o banco, a troca ou o vendedor (um item por vez, espaçado, nunca em combate) | `Hub/Bags/` | `ANALISE-DAYLIGHTUI.md` 2.10 |
 | **Marcador do destino no mundo no nosso visual** (`C_Navigation.GetFrame()`, conferir se existe no cliente), com distância e estados | `Map/Waypoint.lua` | `ANALISE-DAYLIGHTUI.md` 3 |
 | **Perfil por personagem**: hoje as opções são da conta, com perfis nomeados para trocar à mão | `Settings/Profiles.lua` | `hub/MELHORIAS.md` 5 e 12 |
+| **Voo: gaveta de destinos** ao lado do mapa de voo (busca, tempo somado dos trechos, custo, favoritos, clique voa) | `Map/FlightList.lua` | `PLANO-JANELAS.md` 4 |
+| **Grimório: aba "Todas"**: todas as magias numa lista com busca e filtros ("fora das barras"), arrastar e linkar, sem clique para lançar | `Blizzard/Training/` ou arquivo novo ao lado | `PLANO-JANELAS.md` 5a |
 
 ## Grandes (planejar à parte)
 
@@ -48,6 +50,10 @@ Não retomar sem pedido.
 | **Bolsas por categoria** (Consumíveis, Materiais, Equipamento, Missão, Lixo) | `hub/MELHORIAS.md` 7 e 12 |
 | **Construções de talentos com nome** e o texto de carregamento do jogo | `ANALISE-DAYLIGHTUI.md` 3 |
 | **Medidor de dano próprio** sobre `C_DamageMeter` (secreto em combate, legível depois) | `ANALISE-DAYLIGHTUI.md` 3 |
+| **Janela própria do treinador**: lista nos grupos do What's Training, total por grupo, "Aprender tudo" já existente, barra de perícia (recomendada como a próxima janela) | `PLANO-JANELAS.md` 1 |
+| **Janela própria do vendedor**: lista com busca, filtros (posso usar, receita conhecida, melhoria), quantidade, recompra; a `MerchantFrame` fica aberta e invisível | `PLANO-JANELAS.md` 2 |
+| **Janela própria de macros**: editor maior, busca por nome e texto, busca de ícone, "fora das barras", copiar entre conta e personagem | `PLANO-JANELAS.md` 3 |
+| **Grimório em janela própria** (só o livro), apenas se a aba "Todas" não bastar | `PLANO-JANELAS.md` 5b |
 
 ## Descartado
 
@@ -60,3 +66,4 @@ Não retomar sem pedido.
 | Travar espaços na organização | A organização do jogo só ignora bolsas inteiras, não itens; a trava de item (R37-09) cobre a venda e o desencante |
 | Onde fazer cada missão, raros e coleta do QuestieDB | Sem QuestieDB, decisão do usuário (`ANALISE-MAPWISE.md`); a coleta passou a ser aprendida (R37-06) |
 | Rotas a pé e de voo do MapWise | Enorme e de manutenção cara; `Map/Directions.lua` cobre o essencial |
+| Janelas próprias de talentos, coleções, transmog, calendário e saque | Análise de 13/12 (`PLANO-JANELAS.md`, fim): muito trabalho ou ganho pequeno sobre as skins |
