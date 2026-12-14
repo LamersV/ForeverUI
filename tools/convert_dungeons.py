@@ -73,6 +73,11 @@ JOURNAL_OF = {
     429: ["Dire Maul: East", "Dire Maul: West", "Dire Maul: North"],
 }
 PORTRAIT_OUT = os.path.join(HERE, "..", "Map", "Media", "Portraits")
+# The journal's groups of bosses (one portrait on the tracker) it has no Portuguese name for.
+GROUP_PT = {
+    "Ring of Law": "Anel da Lei",
+    "Altar Bosses": "Guardiões do altar",
+}
 
 
 def read(path):
@@ -362,35 +367,100 @@ def main():
         entry.update({"f": floor, "x": x, "y": y})
         return entry
 
+    def marks(e, jb):
+        """The journal's word on the tracker: shown only once killed, one faction's only, hidden."""
+        if jb.get("trackerOnlyIfKilled"):
+            e["opt"] = True
+        if jb.get("factionOnly"):
+            e["fa"] = jb["factionOnly"]
+        if jb.get("rare") and (jb.get("trackerHidden") or jb.get("runLogHidden")):
+            e["hide"] = True
+
     def enrich(entry, dj_names, where):
-        """Each boss's NPC ID and portrait; the rares; the journal's bosses with no place on the map."""
+        """Each boss's NPC ID and portrait; the rares; the journal's bosses with no place on the map;
+        the tracker's portraits (panel)."""
         journal = journal_bosses(dj_names)
         if not journal:
             print("no DungeonJournal page for:", where)
             return
-        taken = set()
+        ours_of = {}  # journal index -> our boss (or rare)
         for b in entry["bosses"]:
             for i, (names, jb) in enumerate(journal):
-                if b["n"] in names and i not in taken:
-                    taken.add(i)
+                if b["n"] in names and i not in ours_of:
+                    ours_of[i] = b
                     identity(b, jb)
+                    marks(b, jb)
                     break
             else:
                 print("boss not in the DungeonJournal:", where, "/", b["n"])
         rares = []
         for i, (names, jb) in enumerate(journal):
-            if i in taken:
+            if i in ours_of:
                 continue
             if not jb.get("npcID"):
                 continue  # (its loot pages: "Trash Drops", a chest, a group of bosses)
             extra = named(jb["name"])
             identity(extra, jb)
+            marks(extra, jb)
+            ours_of[i] = extra
             if jb.get("rare"):
                 rares.append(extra)
             else:
                 entry["bosses"].append(extra)  # (no f/x/y: listed, not on the map)
         if rares:
             entry["rares"] = rares
+        entry["panel"] = panel_of(entry, journal, ours_of)
+
+    def panel_of(entry, journal, ours_of):
+        """The tracker's portraits, in the journal's order (its route): a boss's name, or a group as one
+        {n, pt, p, one = any of them (the Ring of Law's fighter) else all, m = its members, with = the
+        bosses whose death ends it too}. The journal's hidden ones and its loot pages left out; our
+        bosses it does not know of last."""
+        panel, groups, known = [], {}, set()
+
+        def group(name):
+            if name not in groups:
+                g = named(name)
+                g.pop("e", None)
+                if not g.get("pt") and GROUP_PT.get(name):
+                    g["pt"] = GROUP_PT[name]
+                g["m"] = []
+                groups[name] = g
+            return groups[name]
+
+        for i, (_, jb) in enumerate(journal):
+            b = ours_of.get(i)
+            if b is not None:
+                known.add(b["n"])
+            if jb.get("rare") or jb.get("trash") or jb.get("recipeTab"):
+                continue
+            if jb.get("children"):  # (the altar's six trolls: one portrait, down when all are)
+                g = group(jb["name"])
+                with_ = [jb["deadWith"]] if jb.get("deadWith") else []
+                g["with"] = with_ + as_list(jb.get("deadWithAlso")) or None
+                if jb.get("portraitNpcID"):
+                    face = {}
+                    identity(face, {"npcID": jb["portraitNpcID"]})
+                    g["p"] = face.get("p")
+                panel.append(g)
+            elif jb.get("childOf"):
+                if b is not None:
+                    group(jb["childOf"])["m"].append(b["n"])
+            elif jb.get("trackerHidden") or jb.get("runLogHidden") or b is None:
+                continue
+            elif jb.get("fightGroup"):  # (the Ring of Law: one of six fighters, at random)
+                fresh = jb["fightGroup"] not in groups
+                g = group(jb["fightGroup"])
+                g["one"] = True
+                g["m"].append(b["n"])
+                if fresh:
+                    panel.append(g)
+            else:
+                panel.append(b["n"])
+        for b in entry["bosses"]:
+            if b["n"] not in known and b["n"] not in groups and b["n"] not in panel:
+                panel.append(b["n"])
+        return panel
 
     out = []
     # the classic dungeons, the game's art (OpenMap)
@@ -485,7 +555,10 @@ def main():
         "--       credit = whose art, if not the dungeon's} },",
         "--     bosses = { {n = name, pt = in Portuguese, f = floor, x, y (0-1 on the floor), e = encounter IDs,",
         "--       id = NPC ID, p = portrait (Map\\Media\\Portraits\\<p>.tga)} } (no f/x/y: not on the map),",
-        "--     rares = { {n, pt, e, id, p} }, entrances = { {f, x, y} }, links = { {f, x, y, to = the floor",
+        "--       opt = the tracker shows it only once killed, fa = \"Horde\"/\"Alliance\": that faction's only,",
+        "--     panel = the tracker's portraits in the journal's order: a boss's n, or a group as one {n, pt, p,",
+        "--       one = down with any member (else with all), m = the members' n, with = bosses ending it too},",
+        "--     rares = { {n, pt, e, id, p, fa, hide = not on the tracker} }, entrances = { {f, x, y} }, links = { {f, x, y, to = the floor",
         "--     it leads to} }, quests = { {f, x, y, q = quest ID, n = its name, start = given here, else",
         "--     turned in} }, objects = { {f, x, y, item = item ID | icon = a texture, n = name, q = its",
         "--     quests, start = the item starts one, patrol = carried by a patrolling enemy, hint = a note} },",
@@ -508,7 +581,7 @@ def main():
         for b in entry["bosses"]:
             lines.append("\t\t\t%s," % lua(b))
         lines.append("\t\t},")
-        for field in ("rares", "links", "quests", "objects"):
+        for field in ("panel", "rares", "links", "quests", "objects"):
             if entry.get(field):
                 lines.append("\t\t%s = {" % field)
                 for b in entry[field]:

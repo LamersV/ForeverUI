@@ -227,7 +227,7 @@
 				<div class="t-heading">Os retratos, 1:1</div>
 				<div class="k"><span class="por"><img class="pic" src="img/Map/Media/Portraits/130440.png" alt=""></span><span class="t-small">Chefe vivo (40 px, anel dourado suave)</span></div>
 				<div class="k"><span class="por dead"><img class="pic" src="img/Map/Media/Portraits/130432.png" alt=""><i class="glyph g-check ok"></i></span><span class="t-small">Derrotado: cinza a 50% e o visto verde</span></div>
-				<div class="k"><span class="por"><span class="num">4</span></span><span class="t-small">Sem retrato: o número no disco escuro</span></div>
+				<div class="k"><span class="por"><span class="num">4</span></span><span class="t-small">Sem retrato: o número no disco escuro (“?” num grupo cujo lutador ainda não foi visto)</span></div>
 				<div class="k"><span class="por faint"><img class="pic" src="img/Map/Media/Portraits/6829.png" alt=""></span><span class="t-small">Raro não encontrado nesta run (30%)</span></div>
 				<div class="k"><span class="por"><img class="pic" src="img/Map/Media/Portraits/2424.png" alt=""></span><span class="t-small">Raro encontrado, vivo (colorido)</span></div>
 			</div>
@@ -242,10 +242,10 @@
 		<li><span class="n">6</span><div><b>Valor do saque</b>: moedas saqueadas mais o preço de venda dos itens saqueados (o mouse separa os dois). Vendedor, correio e troca não contam.<span class="src">OnMoney · OnLootChat</span></div></li>
 		<li><span class="n">7</span><div><b>Inimigos</b>: os golpes finais do grupo (<code>PARTY_KILL</code>), sem bichinhos e sem o golpe no chefe. “/118” e a porcentagem só depois de uma run completa da masmorra.<span class="src">CountKill · dungeonTrash</span></div></li>
 		<li><span class="n">8</span><div><b>Mortes</b>: do grupo, olhadas uma vez por segundo; soltar o espírito não conta de novo.<span class="src">LookAtGroup</span></div></li>
-		<li><span class="n">9</span><div><b>Chefes</b>: derrotados de quantos a masmorra tem (os sem lugar no mapa também).<span class="src">Redraw</span></div></li>
+		<li><span class="n">9</span><div><b>Chefes</b>: derrotados dos chefes com encontro, a mesma conta do Histórico e do mapa (Abismo Rocha Negra: 19). Os retratos seguem o painel do DungeonJournal: a ordem do journal, um grupo num retrato só (os 6 lutadores do Anel da Lei: o que foi visto, “?” antes; os 6 trolls do altar), um opcional só depois de morto (Moira), sem os da outra facção.<span class="src">Run:Visible · Run:BossCount</span></div></li>
 		<li><span class="n">10</span><div><b>Chefe derrotado</b>: retrato cinza com o visto. Vem do <code>ENCOUNTER_END</code>, de um corpo visto, ou do clique direito.<span class="src">BossDown · Paint</span></div></li>
 		<li><span class="n">11</span><div><b>Chefe vivo</b>: colorido; sob o mouse o anel fica dourado forte. Clique abre o mapa da masmorra no andar dele (em combate, depois da luta); clique direito marca ou desmarca.<span class="src">PortraitClick · OpenOnBoss</span></div></li>
-		<li><span class="n">12</span><div><b>Raros</b>: só quando a masmorra tem (do DungeonJournal). Um raro morto ganha o visto.<span class="src">Layout · RareSeen</span></div></li>
+		<li><span class="n">12</span><div><b>Raros</b>: só quando a masmorra tem (do DungeonJournal), sem os que ele esconde (os de evento de missão, como Theldren). Um raro morto ganha o visto.<span class="src">Layout · RareSeen</span></div></li>
 		<li><span class="n">13</span><div><b>Raro não encontrado</b>: apagado até alguém do grupo mirá-lo, passar o mouse nele ou vê-lo numa placa.<span class="src">Observe</span></div></li>
 		<li><span class="n">14</span><div><b>Histórico</b>: abre a janela do personagem na aba Runs de masmorra, nas runs desta masmorra (abaixo). A dica do Tempo também diz quantas runs há e a melhor.<span class="src">Tracker:OpenHistory · TimeTip</span></div></li>
 	</ol>

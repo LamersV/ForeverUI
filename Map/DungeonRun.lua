@@ -109,6 +109,12 @@ local function Index(key, data)
 	for _, rare in ipairs(data.rares or {}) do
 		if rare.id then found[rare.id] = {rare = rare} end
 	end
+	-- (a one-of group's fighters: the one seen is the one the tracker shows)
+	for _, slot in ipairs(Run:Slots(data)) do
+		for _, boss in ipairs(slot.one and slot.members or {}) do
+			if boss.id and found[boss.id] then found[boss.id].group = slot end
+		end
+	end
 	index[key] = found
 	return found
 end
@@ -130,14 +136,114 @@ end
 
 local HISTORY_MAX = 100
 
+-- Not one faction's only (the journal's "fa": the Alliance's friend only the Horde kills), or yours.
+local function Mine(entry)
+	if not entry.fa then return true end
+	local faction = Plain(UnitFactionGroup("player"))
+	return not faction or entry.fa == faction
+end
+
 -- The bosses a run is done with: those with an encounter (the game's own bosses), else all. (The
 -- others, as the Sunken Temple's altar trolls, are often left alone.)
 local function Needed(bosses)
 	local needed = {}
 	for _, boss in ipairs(bosses) do
-		if boss.e then needed[#needed + 1] = boss end
+		if boss.e and Mine(boss) then needed[#needed + 1] = boss end
 	end
 	return #needed > 0 and needed or bosses
+end
+
+-- How many of the bosses a run counts (Needed: the tracker's, the map's and the history's) are
+-- down, of how many.
+function Run:BossCount(run, data)
+	local needed = data and data.bosses and Needed(data.bosses) or {}
+	local dead = 0
+	for _, boss in ipairs(needed) do
+		if run and run.dead and run.dead[boss.n] then dead = dead + 1 end
+	end
+	return dead, #needed
+end
+
+
+--[[ The tracker's portraits ]]--
+
+local slotCache = {} -- data -> its slots
+
+-- A dungeon's portraits (its data's panel: the journal's order; else its bosses), each a slot:
+-- {n, pt, p, boss = its own entry, opt, fa} or a group as one {n, pt, p, boss (the Ring of Law's
+-- encounter), one = down with any member (else with all), members, with = bosses ending it too}.
+function Run:Slots(data)
+	if not data then return {} end
+	local slots = slotCache[data]
+	if slots then return slots end
+	local byName = {}
+	for _, boss in ipairs(data.bosses or {}) do byName[boss.n] = boss end
+	slots = {}
+	for _, item in ipairs(data.panel or data.bosses or {}) do
+		if type(item) == "table" and item.m then
+			local slot = {n = item.n, pt = item.pt, p = item.p, boss = byName[item.n], one = item.one, members = {}, with = {}}
+			for _, name in ipairs(item.m) do slot.members[#slot.members + 1] = byName[name] end
+			for _, name in ipairs(item.with or {}) do slot.with[#slot.with + 1] = byName[name] end
+			slots[#slots + 1] = slot
+		else
+			local boss = type(item) == "table" and item or byName[item]
+			if boss then
+				slots[#slots + 1] = {n = boss.n, pt = boss.pt, p = boss.p, boss = boss, opt = boss.opt, fa = boss.fa}
+			end
+		end
+	end
+	slotCache[data] = slots
+	return slots
+end
+
+-- A slot down: itself (its encounter, or marked by hand), a boss ending it, or its members (any
+-- of a one-of group, else all).
+function Run:SlotDead(run, slot)
+	local dead = run and run.dead
+	if not dead then return false end
+	if dead[slot.n] then return true end
+	for _, boss in ipairs(slot.with or {}) do
+		if dead[boss.n] then return true end
+	end
+	local members = slot.members
+	if not members or #members == 0 then return false end
+	local down = 0
+	for _, boss in ipairs(members) do
+		if dead[boss.n] then down = down + 1 end
+	end
+	if slot.one then return down > 0 end
+	return down == #members
+end
+
+-- Whose portrait a slot shows: a one-of group's fighter once seen or dead (nil before); else its own.
+function Run:SlotFace(run, slot)
+	if not slot.one then return slot end
+	local dead = run and run.dead or {}
+	local pick = run and run.picks and run.picks[slot.n]
+	for _, boss in ipairs(slot.members) do
+		if dead[boss.n] then return boss end
+	end
+	for _, boss in ipairs(slot.members) do
+		if boss.n == pick then return boss end
+	end
+end
+
+-- The portraits of a run: the other faction's left out, the optional ones (opt) only once down.
+function Run:Visible(run, data)
+	local list = {}
+	for _, slot in ipairs(self:Slots(data)) do
+		if Mine(slot) and (not slot.opt or self:SlotDead(run, slot)) then list[#list + 1] = slot end
+	end
+	return list
+end
+
+-- The rares shown: not the journal's hidden ones (a quest event's), not the other faction's.
+function Run:Rares(data)
+	local list = {}
+	for _, rare in ipairs(data and data.rares or {}) do
+		if not rare.hide and Mine(rare) then list[#list + 1] = rare end
+	end
+	return list
 end
 
 local function DataOf(key)
@@ -332,11 +438,15 @@ function Run:DeadAt(run, boss)
 	return type(at) == "number" and at or nil
 end
 
--- Marked by hand (the map's right-click, the tracker's): no time of death, no enemies moved.
+-- Marked by hand (the map's right-click, the tracker's): no time of death, no enemies moved. A
+-- tracker's group (a slot) unmarked takes its members with it.
 function Run:SetDead(key, boss, dead)
 	if not here or tostring(here.key) ~= tostring(key) then return end
 	local run = Ensure()
 	run.dead[boss.n] = dead and true or nil
+	if not dead then
+		for _, member in ipairs(boss.members or {}) do run.dead[member.n] = nil end
+	end
 	if dead then CheckDone(run) else run.finish = nil end
 	Changed()
 end
@@ -369,7 +479,17 @@ local function RareSeen(rare, dead)
 	Changed()
 end
 
--- A unit in sight: a rare (seen, or dead), a boss lying dead.
+-- A one-of group's fighter seen (the Ring of Law's): its portrait on the tracker.
+local function Picked(slot, boss)
+	local run = Ensure()
+	if not run then return end
+	run.picks = run.picks or {}
+	if run.picks[slot.n] == boss.n then return end
+	run.picks[slot.n] = boss.n
+	Changed()
+end
+
+-- A unit in sight: a rare (seen, or dead), a one-of group's fighter, a boss lying dead.
 local function Observe(unit)
 	if not (here and UnitExists(unit)) then return end
 	local npc = NpcOf(UnitGUID(unit))
@@ -378,9 +498,10 @@ local function Observe(unit)
 	local dead = F.Readable(UnitIsDead(unit), false) == true
 	if known.rare then
 		RareSeen(known.rare, dead)
-	elseif dead then
-		BossDown(known.boss)
+		return
 	end
+	if known.group then Picked(known.group, known.boss) end
+	if dead then BossDown(known.boss) end
 end
 
 local GROUP_TARGETS = {"target", "focus", "mouseover", "party1target", "party2target", "party3target", "party4target"}

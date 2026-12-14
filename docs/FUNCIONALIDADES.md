@@ -1555,3 +1555,21 @@ A `AuctionHouseFrame` fica aberta e invisível (alpha 0, escala 0,001), porque o
 | R48-13 | Preço na dica | A dica de um item já visto numa busca tem a linha "Leilão: X (hoje)". A opção em Jogo > Casa de leilões a desliga. "Esquecer os preços aprendidos" apaga tudo | ⬜ |
 | R48-14 | Opção desligada | Com "Nossa janela de leilões" desligada, o leiloeiro abre a janela do jogo como antes, sem o link "ForeverUI" | ⬜ |
 | R48-15 | Desempenho | `/foui cpu` com a janela fechada: nenhum custo de Auction | ⬜ |
+
+## Painel da masmorra igual ao do DungeonJournal (14/12/2026, R51)
+
+Comparado com o painel do DungeonJournal na Abismo Rocha Negra, o nosso mostrava 26 chefes e "8/26", e o dele 19. O nosso tinha uma vaga "Anel da Lei" com o número 5, mais os 6 lutadores do anel (que nunca ficavam marcados), a Moira e o raro Theldren (de evento de missão).
+
+- **Conversor** (`tools/convert_dungeons.py`): passa a ler as marcações do DungeonJournal e gera em `Map/Data/DungeonMaps.lua` uma lista `panel` por masmorra, na ordem do journal. Um grupo vira um retrato só: o Anel da Lei, que é qualquer um dos 6 lutadores, e os 6 trolls do altar do Templo Submerso, que exigem todos (ou a queda de Atal'alarion ou de Jammal'an). Também marca `opt` (só depois de morto: Moira), `fa` (uma facção só) e `hide` (raro escondido). A lista `bosses` do mapa não muda.
+- **Painel** (`Map/DungeonTracker.lua`, `Map/DungeonRun.lua`): mostra os retratos da lista `panel`. No Anel da Lei, aparece o retrato do lutador que alguém do grupo mirou, passou o mouse ou viu na placa ("?" antes). A dica diz quem pode lutar. Os chefes contam como no Histórico (os com encontro): a Abismo Rocha Negra dá 19. O resumo no mapa da masmorra usa a mesma conta.
+
+`/reload` basta (nenhum arquivo novo).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R51-01 | Retratos da Abismo Rocha Negra | Entrar na Abismo Rocha Negra: 19 retratos na ordem do DungeonJournal (Gerstahn, Roccor, Grebmar, Anel da Lei com "?", Loregrain...), sem Moira, e só Panzor em Raros. "Chefes" mostra x/19, como o painel do DungeonJournal | ⬜ |
+| R51-02 | Anel da Lei | Mirar o lutador do anel: o "?" vira o retrato dele. Depois da luta, o retrato fica cinza com o visto. A dica do retrato lista os 6 lutadores | ⬜ |
+| R51-03 | Moira | Matar a Moira (ou marcá-la no mapa com clique direito): o retrato dela aparece no fim, e "Chefes" não muda o total | ⬜ |
+| R51-04 | Templo Submerso | No Templo Submerso: um retrato "Guardiões do altar" no lugar dos 6 trolls. Fica marcado quando os 6 caem ou quando Atal'alarion morre | ⬜ |
+| R51-05 | Clique direito num grupo | Clique direito no Anel da Lei marca e desmarca. Clique esquerdo abre o mapa no anel | ⬜ |
+| R51-06 | Mapa da masmorra | No mapa da masmorra, os números dos chefes e a lista continuam como antes. O resumo diz "chefes x/19" | ⬜ |

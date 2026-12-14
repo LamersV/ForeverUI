@@ -3,7 +3,11 @@
 	(DungeonRun.lua): the time, the experience from mobs, the loot's worth, the enemies killed (of
 	the dungeon's, once a full run has been seen), the group's deaths and the bosses and rares,
 	each by its portrait (Map\Media\Portraits, from the DungeonJournal; a number where there is
-	none): a check over the defeated, the rares not found yet greyed out.
+	none): a check over the defeated, the rares not found yet greyed out. The bosses as the
+	DungeonJournal's tracker has them (DungeonRun.lua's slots, the data's panel): the journal's order,
+	a group as one portrait (the Ring of Law's fighters: the one seen, a "?" before; the altar's
+	trolls), the optional ones only once down, the other faction's and the hidden rares left out. The
+	count is the history's: the bosses with an encounter.
 
 	Tied to the dungeon's map (DungeonMap.lua): the same run, so a boss marked on one is marked on
 	the other; a click on a boss opens the map on its floor, the boss in view (after the fight, if
@@ -53,6 +57,8 @@ F.AddStrings({
 	TRACKER_ALIVE = "Not defeated yet",
 	TRACKER_RARE_UNSEEN = "Not found in this run",
 	TRACKER_RARE_SEEN = "Found, not killed",
+	TRACKER_GROUP_ONE = "One of them fights, at random: %s",
+	TRACKER_GROUP_ALL = "All of them: %s",
 	TRACKER_CLICK_MAP = "Click: show it on the dungeon's map",
 	TRACKER_RIGHT_DEAD = "Right-click: mark it defeated, or not",
 	TRACKER_COMBAT = "The map opens after the fight.",
@@ -108,6 +114,8 @@ F.AddStrings({
 	TRACKER_ALIVE = "Ainda não derrotado",
 	TRACKER_RARE_UNSEEN = "Não encontrado nesta run",
 	TRACKER_RARE_SEEN = "Encontrado, não morto",
+	TRACKER_GROUP_ONE = "Um deles luta, ao acaso: %s",
+	TRACKER_GROUP_ALL = "Todos eles: %s",
 	TRACKER_CLICK_MAP = "Clique: ver no mapa da masmorra",
 	TRACKER_RIGHT_DEAD = "Clique direito: marcar como derrotado, ou não",
 	TRACKER_COMBAT = "O mapa abre depois da luta.",
@@ -205,23 +213,47 @@ end
 
 --[[ The portraits ]]--
 
+-- Where a slot is on the dungeon's map: its own place, else its fighter's, else a member's.
+local function MapBoss(slot, run)
+	if slot.boss and slot.boss.f then return slot.boss end
+	local face = Run:SlotFace(run, slot)
+	if face and face.f then return face end
+	for _, boss in ipairs(slot.members or {}) do
+		if boss.f then return boss end
+	end
+end
+
+local function MemberNames(slot)
+	local names = {}
+	for _, boss in ipairs(slot.members) do names[#names + 1] = BossName(boss) end
+	return table.concat(names, ", ")
+end
+
 local function PortraitEnter(self)
-	local boss, run = self.boss, Run:Get()
+	local run = Run:Get()
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText(BossName(boss), T.RGBA("title"))
 	if self.rare then
+		local boss = self.boss
+		GameTooltip:SetText(BossName(boss), T.RGBA("title"))
 		local state = run and run.rares[boss.n]
 		local text = state == "dead" and L.TRACKER_DEAD or (state == "seen" and L.TRACKER_RARE_SEEN or L.TRACKER_RARE_UNSEEN)
 		GameTooltip:AddLine(text, T.RGBA(state == "dead" and "success" or "textMuted"))
 	else
-		local key = Run:Here()
-		if Run:IsDead(key, boss) then
-			local at = Run:DeadAt(run, boss)
+		local slot = self.slot
+		GameTooltip:SetText(BossName(slot), T.RGBA("title"))
+		if slot.members and #slot.members > 0 then
+			local face = slot.one and Run:SlotFace(run, slot)
+			if face then GameTooltip:AddLine(BossName(face), T.RGBA("text")) end
+			GameTooltip:AddLine((slot.one and L.TRACKER_GROUP_ONE or L.TRACKER_GROUP_ALL):format(MemberNames(slot)),
+				T.RGBA("textMuted"), true)
+		end
+		if Run:SlotDead(run, slot) then
+			local at = Run:DeadAt(run, slot)
 			GameTooltip:AddLine(at and L.TRACKER_DEAD_AT:format(Run:Clock(at)) or L.TRACKER_DEAD, T.RGBA("success"))
 		else
 			GameTooltip:AddLine(L.TRACKER_ALIVE, T.RGBA("textMuted"))
 		end
-		if boss.f then GameTooltip:AddLine(L.TRACKER_CLICK_MAP, T.RGBA("textMuted")) end
+		if MapBoss(slot, run) then GameTooltip:AddLine(L.TRACKER_CLICK_MAP, T.RGBA("textMuted")) end
 		GameTooltip:AddLine(L.TRACKER_RIGHT_DEAD, T.RGBA("textMuted"))
 	end
 	GameTooltip:Show()
@@ -246,13 +278,15 @@ end
 
 local function PortraitClick(self, button)
 	if self.rare then return end
-	local key = Run:Here()
+	local key, run, slot = Run:Here(), Run:Get(), self.slot
 	if button == "RightButton" then
-		Run:SetDead(key, self.boss, not Run:IsDead(key, self.boss))
+		Run:SetDead(key, slot, not Run:SlotDead(run, slot))
 		if GameTooltip:IsOwned(self) then PortraitEnter(self) end
-	elseif self.boss.f then
+	else
+		local boss = MapBoss(slot, run)
+		if not boss then return end
 		T.Play("click")
-		OpenOnBoss(self.boss)
+		OpenOnBoss(boss)
 	end
 end
 
@@ -282,11 +316,11 @@ local function Portrait(list, index)
 	return button
 end
 
--- A portrait's picture: the boss's, else its number on the dark disc.
-local function Dress(button, boss, number)
-	button.boss = boss
-	if boss.p then
-		button.picture:SetTexture(PORTRAITS .. boss.p)
+-- A portrait's picture: the boss's (face), else its number (a "?" for a fighter not seen yet) on the
+-- dark disc.
+local function Dress(button, face, number)
+	if face and face.p then
+		button.picture:SetTexture(PORTRAITS .. face.p)
 		button.picture:Show()
 		button.number:SetText("")
 	else
@@ -303,12 +337,18 @@ local function Paint(button, dead, faint)
 	button.check:SetShown(dead)
 end
 
--- The portraits in rows of PER_ROW from y down; returns the y below them.
+-- The portraits in rows of PER_ROW from y down (a boss's slot, a rare dressed here); returns the y
+-- below them.
 local function Grid(list, entries, y, rare)
-	for index, boss in ipairs(entries) do
+	for index, entry in ipairs(entries) do
 		local button = Portrait(list, index)
 		button.rare = rare
-		Dress(button, boss, index)
+		if rare then
+			button.boss = entry
+			Dress(button, entry, index)
+		else
+			button.slot = entry
+		end
 		button:ClearAllPoints()
 		local column, row = (index - 1) % PER_ROW, math.floor((index - 1) / PER_ROW)
 		button:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD + column * (PORTRAIT + GAP), y - row * (PORTRAIT + GAP))
@@ -321,15 +361,14 @@ local function Grid(list, entries, y, rare)
 	return y - math.ceil(#entries / PER_ROW) * (PORTRAIT + GAP) + GAP
 end
 
--- Laid out again for another dungeon: the portraits and the panel's height.
-local function Layout(key, data)
-	builtFor = key
+-- Laid out again for another dungeon (or a boss shown only once down, down): the portraits and the
+-- panel's height.
+local function Layout(slots, rares)
 	local y = -HEADER_H - 2 * STAT_H - T.space.sm
 	rule:SetPoint("TOPLEFT", PAD, y)
 	rule:SetPoint("TOPRIGHT", -PAD, y)
 	y = y - T.space.sm
-	y = Grid(bossButtons, data and data.bosses or {}, y, false)
-	local rares = data and data.rares or {}
+	y = Grid(bossButtons, slots, y, false)
 	raresLabel:SetShown(#rares > 0)
 	if #rares > 0 then
 		y = y - T.space.sm
@@ -348,7 +387,12 @@ local function Redraw()
 	local run = Run:Get()
 	if not (panel and run) then return end
 	local key, data, name = Run:Here()
-	if builtFor ~= key then Layout(key, data) end
+	local slots, rares = Run:Visible(run, data), Run:Rares(data)
+	local layout = tostring(key) .. ":" .. #slots
+	if builtFor ~= layout then
+		builtFor = layout
+		Layout(slots, rares)
+	end
 	title:SetText(name or run.name or "")
 	stats.time.value:SetText(Run:Clock(Run:Elapsed(run)))
 	stats.xp.value:SetText(BreakUpLargeNumbers and BreakUpLargeNumbers(Run:MobXP(run)) or Run:MobXP(run))
@@ -358,14 +402,13 @@ local function Redraw()
 	stats.kills.value:SetText(total and ("%d/%d  %s"):format(run.kills, total,
 		T.Paint("textMuted", ("%d%%"):format(math.min(100, math.floor(run.kills / total * 100 + 0.5))))) or run.kills)
 	stats.deaths.value:SetText(run.deaths)
-	local dead = 0
-	for index, boss in ipairs(data and data.bosses or {}) do
-		local down = Run:IsDead(key, boss)
-		if down then dead = dead + 1 end
-		Paint(bossButtons[index], down, false)
+	for index, slot in ipairs(slots) do
+		local button = bossButtons[index]
+		Dress(button, Run:SlotFace(run, slot), slot.one and "?" or index)
+		Paint(button, Run:SlotDead(run, slot), false)
 	end
-	stats.bosses.value:SetText(("%d/%d"):format(dead, data and #data.bosses or 0))
-	for index, rare in ipairs(data and data.rares or {}) do
+	stats.bosses.value:SetText(("%d/%d"):format(Run:BossCount(run, data)))
+	for index, rare in ipairs(rares) do
 		local state = run.rares[rare.n]
 		Paint(rareButtons[index], state == "dead", state == nil)
 	end

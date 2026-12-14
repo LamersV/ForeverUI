@@ -661,10 +661,7 @@ local function UpdateSummary()
 		end
 		return
 	end
-	local dead, total = 0, entry and #entry.bosses or 0
-	for _, boss in ipairs(entry and entry.bosses or {}) do
-		if IsDead(boss) then dead = dead + 1 end
-	end
+	local dead, total = Run:BossCount(run, entry) -- (the tracker's and the history's count)
 	local parts = {Run:Clock(Run:Elapsed(run))}
 	if total > 0 then parts[#parts + 1] = F.L.RUN_SUMMARY_BOSSES:format(dead, total) end
 	local trash = Run:TrashTotal(entryKey)
