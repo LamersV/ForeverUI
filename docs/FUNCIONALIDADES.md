@@ -1589,3 +1589,21 @@ Primeira janela do `docs/PLANO-JANELAS.md` (item 1). Ao falar com um treinador d
 | R52-07 | Janela do jogo | "Janela do jogo" na barra de título: a nossa fecha e a do jogo aparece com a skin, clicável, com a conversa aberta e **com os filtros que você usava** (se tinha desligado "Indisponível", continua desligado). `/foui trainer` volta para a nossa | ⬜ |
 | R52-08 | Ajudante e opção | O treinador de ajudante (caçador) abre a janela do jogo. Com Opções > Jogo > Treinador > "Nossa janela de treinador" desligada, todo treinador abre a do jogo. Com a janela aberta, desligar a opção troca para a do jogo | ⬜ |
 | R52-09 | Sem erro nem clique perdido | Com a nossa aberta, clicar no lugar onde a do jogo estaria (invisível, à esquerda) não seleciona nada nem aprende nada. Nenhum erro no capturador; `/foui taint` sem nada novo. `/foui cpu` com a janela fechada: nenhum custo de Trainer | ⬜ |
+
+## Vendedor: janela própria (14/12/2026, R53)
+
+Item 2 do `docs/PLANO-JANELAS.md`. Num vendedor abre a nossa janela (`Vendor/`, arquivos novos), com os marcadores Comprar e Recompra. Comprar tem todos os itens numa lista, busca, os filtros Posso usar, Sem as conhecidas e Melhorias, quantidade com Máx e "Comprar". Recompra lista o que foi vendido nesta sessão. O rodapé tem o dinheiro, "Vender lixo" e "Consertar"/"Guilda".
+
+A janela do jogo fica aberta e invisível atrás (`Kit.Conceal`), porque fechá-la encerra a conversa e porque as bolsas só vendem com o clique direito enquanto ela está aberta. O lixo, o conserto e o "já conhecida" são os do Hub (`Hub/Bags/Merchant.lua` ganhou `Merchant:IsKnown` e `Merchant:RepairNow`). A melhoria é a do `Hub/Upgrade.lua`. **Reiniciar o jogo** (arquivos novos no TOC). Mockup: `vendedor.html`, cena "Nossa janela" (marcadores 14 a 27).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R53-01 | Troca de janela | **Reiniciar o jogo.** Falar com um vendedor: abre a nossa janela (título com o nome do vendedor e "N itens"), sem piscar a do jogo, e as bolsas abrem como sempre. Esc ou o X fecha a janela e a conversa. Afastar-se fecha a nossa | ⬜ |
+| R53-02 | Lista e filtros | Todos os itens numa lista, sem páginas: ícone com o tamanho do lote (água x5, flechas x200), nome na cor da qualidade, tipo e estoque embaixo, preço à direita (vermelho se não dá para pagar). "Posso usar" tira o que fica em vermelho no jogo. "Sem as conhecidas" tira receitas já aprendidas (que aparecem apagadas com "Já conhecida"). "Melhorias" deixa só equipamento com "+N%". Os filtros continuam ligados no próximo vendedor | ⬜ |
+| R53-03 | Vender pelas bolsas | Com a nossa janela aberta, clique direito num item das bolsas **vende** como sempre, e ele aparece na Recompra | ⬜ |
+| R53-04 | Comprar | Clicar num item: ele vai para a linha de baixo. − e + andam de lote em lote, o campo aceita digitar, "Máx" põe o que o dinheiro deixa, e "Total" acompanha. "Comprar" compra (20 águas = 4 lotes de 5). Botão direito num item compra um lote na hora. Shift+clique põe o link e Ctrl+clique prova | ⬜ |
+| R53-05 | Confirmações | Um item pago com outro item ou moeda (marcas, fichas) pergunta antes, com o custo. Um item de 150 ouro ou mais também pergunta. Comida e flechas não perguntam | ⬜ |
+| R53-06 | Recompra | O marcador Recompra mostra o que foi vendido, o último primeiro. Clicar compra de volta. Um item ainda reembolsável faz o jogo perguntar (a pergunta dele) | ⬜ |
+| R53-07 | Lixo e conserto | "Vender lixo (N)" vende como o botão do Hub, com a mesma linha no chat. Num vendedor que conserta, "Consertar" mostra o custo e conserta. "Guilda" aparece quando a guilda pode pagar. Num vendedor que não conserta, os dois somem. O dinheiro no rodapé acompanha | ⬜ |
+| R53-08 | Janela do jogo e opção | "Janela do jogo": a nossa fecha e a do jogo aparece com a skin, clicável, com a conversa aberta. `/foui vendor` volta para a nossa. Com Opções > Jogo > Vendedor > "Nossa janela de vendedor" desligada, o vendedor abre a do jogo. O Hub continua vendendo o lixo e consertando sozinho ao abrir (Shift pula) | ⬜ |
+| R53-09 | Sem erro nem clique perdido | Clicar onde a do jogo estaria (invisível) não compra nada. Nenhum erro no capturador; `/foui taint` sem nada novo. `/foui cpu` com a janela fechada: nenhum custo de Vendor | ⬜ |

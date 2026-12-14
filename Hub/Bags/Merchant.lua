@@ -332,6 +332,19 @@ local function RepairOwn(cost)
 	end
 end
 
+-- for Vendor/ (our vendor window's button): everything repaired now, from guild funds (guild true)
+-- or the character's money, with the same chat line as the automatic repair
+function Merchant:RepairNow(guild)
+	local cost, needed = GetRepairAllCost()
+	if not needed or not cost or cost <= 0 then return end
+	if guild then
+		RepairAllItems(true)
+		ns:Print(L.REPAIRED_GUILD:format(GetMoneyString(cost, true)))
+	else
+		RepairOwn(cost)
+	end
+end
+
 -- Returns the money to keep for the repair (see Restock).
 local function Repair()
 	if not ns.db.merchant.autoRepair then return 0 end
@@ -378,6 +391,11 @@ local function IsKnown(index, link)
 	end
 	knownCache[link] = known
 	return known
+end
+
+-- for Vendor/ (our vendor window): does this character already know the item at index (its link)?
+function Merchant:IsKnown(index, link)
+	return link ~= nil and IsKnown(index, link) or false
 end
 
 local function GreyKnown()

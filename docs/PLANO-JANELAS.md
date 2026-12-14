@@ -5,7 +5,7 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 | # | Janela | Tipo | Tamanho | Recomendação |
 |---|---|---|---|---|
 | 1 | Treinador | janela própria | médio-pequeno | **feito em 14/12** (`Trainer/`, R52), esperando o teste no jogo |
-| 2 | Vendedor | janela própria | médio | vale para vendedor de receitas e reagentes |
+| 2 | Vendedor | janela própria | médio | **feito em 14/12** (`Vendor/`, R53), esperando o teste no jogo |
 | 3 | Macros | janela própria | médio | ganho real, uso raro |
 | 4 | Voo | gaveta ao lado do mapa de voo da skin | pequeno | barata, fazer quando quiser |
 | 5a | Grimório: aba "Todas" | página nossa dentro do grimório do jogo | médio-pequeno | preferível à 5b |
@@ -49,6 +49,8 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 **Fora do escopo:** o treinador de pet (pontos de treino) fica na janela do jogo, aberta pelo "Janela do jogo" automaticamente.
 
 ## 2. Vendedor
+
+**Feito em 14/12/2026:** `Vendor/` (Core, Window, Buy, Buyback, Settings), roteiro R53, mockup em `vendedor.html` (cena "Nossa janela"). As confirmações de compra são nossas (`ns.Buy`): pago com item ou moeda pergunta sempre, e a partir de 150 de ouro também. A recompra de item reembolsável é perguntada pelo próprio jogo. `Hub/Bags/Merchant.lua` ganhou `Merchant:IsKnown` e `Merchant:RepairNow`. Ficou de fora: o filtro de classe do jogo (`SetMerchantFilter`), que a lista segue como o jogo deixar. O que segue abaixo é o plano original.
 
 **Hoje:** `Blizzard/Merchant.lua` é a skin da `MerchantFrame` (10 itens por página, 12 na recompra). `Hub/Bags/Merchant.lua` já conserta e vende o lixo sozinho ao abrir (`autoRepair`, `autoSell`).
 

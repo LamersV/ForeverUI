@@ -619,6 +619,7 @@ local REQUIRED = {
 	function() return F.Crafting and F.Crafting.Open and F.Crafting.ApplyScale and F.Crafting.BuildLevel end,
 	function() return F.Auction and F.Auction.Open and F.Auction.ApplyScale end,
 	function() return F.Trainer and F.Trainer.Open and F.Trainer.ApplyScale end,
+	function() return F.Vendor and F.Vendor.Open and F.Vendor.ApplyScale end,
 }
 
 F:RegisterEventOnce("PLAYER_LOGIN", function()

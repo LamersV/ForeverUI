@@ -52,7 +52,6 @@ Não retomar sem pedido.
 | **Bolsas por categoria** (Consumíveis, Materiais, Equipamento, Missão, Lixo) | `hub/MELHORIAS.md` 7 e 12 |
 | **Construções de talentos com nome** e o texto de carregamento do jogo | `ANALISE-DAYLIGHTUI.md` 3 |
 | **Medidor de dano próprio** sobre `C_DamageMeter` (secreto em combate, legível depois) | `ANALISE-DAYLIGHTUI.md` 3 |
-| **Janela própria do vendedor**: lista com busca, filtros (posso usar, receita conhecida, melhoria), quantidade, recompra; a `MerchantFrame` fica aberta e invisível | `PLANO-JANELAS.md` 2 |
 | **Janela própria de macros**: editor maior, busca por nome e texto, busca de ícone, "fora das barras", copiar entre conta e personagem | `PLANO-JANELAS.md` 3 |
 | **Grimório em janela própria** (só o livro), apenas se a aba "Todas" não bastar | `PLANO-JANELAS.md` 5b |
 

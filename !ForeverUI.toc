@@ -290,6 +290,13 @@ Trainer\Core.lua
 Trainer\Window.lua
 Trainer\Settings.lua
 
+# Vendor: our own vendor window (every item in one list, filters, quantity, buyback) in place of the game's at a merchant
+Vendor\Core.lua
+Vendor\Window.lua
+Vendor\Buy.lua
+Vendor\Buyback.lua
+Vendor\Settings.lua
+
 # Auction: our own auction house window (buy, sell, my auctions, learned prices) in place of the game's
 Auction\Core.lua
 Auction\Window.lua
