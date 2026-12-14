@@ -6,7 +6,7 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 |---|---|---|---|---|
 | 1 | Treinador | janela própria | médio-pequeno | **feito em 14/12** (`Trainer/`, R52), esperando o teste no jogo |
 | 2 | Vendedor | janela própria | médio | **feito em 14/12** (`Vendor/`, R53), esperando o teste no jogo |
-| 3 | Macros | janela própria | médio | ganho real, uso raro |
+| 3 | Macros | janela própria | médio | **feito em 14/12** (`Macros/`, R54), esperando o teste no jogo |
 | 4 | Voo | gaveta ao lado do mapa de voo da skin | pequeno | barata, fazer quando quiser |
 | 5a | Grimório: aba "Todas" | página nossa dentro do grimório do jogo | médio-pequeno | preferível à 5b |
 | 5b | Grimório: janela própria | janela própria (só o livro) | grande | só se a 5a não bastar |
@@ -70,6 +70,8 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 - Moedas alternativas (`MerchantToken1..6`) e o filtro de classe do jogo: conferir o que a API dá para mostrar o custo em moeda na linha.
 
 ## 3. Macros
+
+**Feito em 14/12/2026:** `Macros/` (Core, Window, Settings), roteiro R54, mockup novo `macros.html`. Neste cliente, o texto de um espaço da barra é `C_ActionBar.GetActionText` (não há o global), e o "fora das barras" compara os nomes que os espaços de macro mostram. O jogo ordena as macros pelo nome, então os índices mudam ao salvar: a janela relê e reencontra a macro pelo nome e pelo texto antes de trocar de seleção, e "Mover" não salva antes. Ficaram de fora o destaque de cores no texto e o copiar (só mover). O que segue abaixo é o plano original.
 
 **Hoje:** `Blizzard/Macro.lua` é a skin da `MacroFrame` (`Blizzard_MacroUI`, carregada sob demanda), com o seletor de ícones em `Kit.IconPicker`.
 

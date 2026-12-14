@@ -89,7 +89,7 @@ read_globals = {
 	"GetItemInfo", "GetItemInfoInstant", "GetItemSpell", "GetItemStats", "GetLFGDungeonInfo", "GetLocale",
 	"GetLootSlotInfo", "GetLootSlotLink", "GetLootSlotType", "GetLootSourceInfo", "GetMacroSpell", "GetMacroInfo",
 	"GetMaxLevelForPlayerExpansion", "GetMerchantItemID", "GetMerchantItemInfo", "GetMerchantItemLink",
-	"GetMerchantItemMaxStack", "CanAffordMerchantItem", "MAX_ITEM_COST", "MERCHANT_HIGH_PRICE_COST", "GetMerchantItemCostInfo", "GetMerchantItemCostItem", "CurrencyContainerUtil", "GetNumBuybackItems", "GetBuybackItemInfo", "GetBuybackItemLink", "BuybackItem", "CloseMerchant", "GetMerchantNumItems", "GetMoney", "GetMoneyString", "GetNetStats",
+	"GetMerchantItemMaxStack", "GetNumMacros", "EditMacro", "CreateMacro", "DeleteMacro", "PickupMacro", "CreateAndInitFromMixin", "IconDataProviderMixin", "IconDataProviderExtraType", "ShowMacroFrame", "CanAffordMerchantItem", "MAX_ITEM_COST", "MERCHANT_HIGH_PRICE_COST", "GetMerchantItemCostInfo", "GetMerchantItemCostItem", "CurrencyContainerUtil", "GetNumBuybackItems", "GetBuybackItemInfo", "GetBuybackItemLink", "BuybackItem", "CloseMerchant", "GetMerchantNumItems", "GetMoney", "GetMoneyString", "GetNetStats",
 	"GetNumBankSlots", "GetNumGroupMembers", "GetNumGuildMembers", "GetNumLootItems", "GetNumQuestChoices",
 	"GetNumQuestLeaderBoards", "GetNumQuestItemDrops", "GetQuestLogItemDrop", "GetNumSkillLines", "GetNumSubgroupMembers", "GetNumTalentTabs",
 	"GetPetHappiness", "GetPlayerFacing", "GetPlayerInfoByGUID", "GetProfessionInfo", "GetProfessions",

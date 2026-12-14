@@ -297,6 +297,11 @@ Vendor\Buy.lua
 Vendor\Buyback.lua
 Vendor\Settings.lua
 
+# Macros: our own macro window (every macro in one list, a larger editor, icons by name, not on the bars) in place of the game's
+Macros\Core.lua
+Macros\Window.lua
+Macros\Settings.lua
+
 # Auction: our own auction house window (buy, sell, my auctions, learned prices) in place of the game's
 Auction\Core.lua
 Auction\Window.lua

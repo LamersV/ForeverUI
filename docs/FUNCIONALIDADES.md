@@ -1607,3 +1607,24 @@ A janela do jogo fica aberta e invisível atrás (`Kit.Conceal`), porque fechá-
 | R53-07 | Lixo e conserto | "Vender lixo (N)" vende como o botão do Hub, com a mesma linha no chat. Num vendedor que conserta, "Consertar" mostra o custo e conserta. "Guilda" aparece quando a guilda pode pagar. Num vendedor que não conserta, os dois somem. O dinheiro no rodapé acompanha | ⬜ |
 | R53-08 | Janela do jogo e opção | "Janela do jogo": a nossa fecha e a do jogo aparece com a skin, clicável, com a conversa aberta. `/foui vendor` volta para a nossa. Com Opções > Jogo > Vendedor > "Nossa janela de vendedor" desligada, o vendedor abre a do jogo. O Hub continua vendendo o lixo e consertando sozinho ao abrir (Shift pula) | ⬜ |
 | R53-09 | Sem erro nem clique perdido | Clicar onde a do jogo estaria (invisível) não compra nada. Nenhum erro no capturador; `/foui taint` sem nada novo. `/foui cpu` com a janela fechada: nenhum custo de Vendor | ⬜ |
+
+## Macros: janela própria (14/12/2026, R54)
+
+Item 3 do `docs/PLANO-JANELAS.md`. `/macro`, o menu do jogo (Macros) e `/foui macros` abrem a nossa janela (`Macros/`, arquivos novos). A da conta e a do personagem ficam numa lista só, com busca pelo nome ou pelo texto e o filtro "Fora das barras". O editor é maior e tem:
+- a contagem dos 255 caracteres;
+- o ícone, com busca pelo nome das suas magias e itens;
+- "Mover para o personagem / a conta", Apagar, Desfazer e Salvar.
+
+Trocar de macro ou fechar salva o que mudou, como a janela do jogo. A janela do jogo some no quadro seguinte (ela não guarda conversa com NPC). Em combate o jogo recusa mudanças: o editor avisa e só lê. **Reiniciar o jogo** (arquivos novos no TOC). Mockup novo: `macros.html` (no índice, em "Bolsas e janelas próprias", junto com Treinador e Vendedor). Ficou de fora o destaque de cores no texto (o campo de edição do jogo mostraria os códigos de cor).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R54-01 | Troca de janela | **Reiniciar o jogo.** `/macro` abre a nossa janela, sem piscar a do jogo. Menu do jogo (Esc) > Macros: o mesmo. `/foui macros` abre e fecha. Esc fecha | ⬜ |
+| R54-02 | Lista | As macros da conta e do personagem numa lista, cada grupo com o cabeçalho e "n / 120" ou "n / 30" (também no título). Cada linha mostra o ícone, o nome e a primeira linha do texto (a dica mostra o texto inteiro). Busca por um pedaço do texto (`mouseover`) acha. "Fora das barras" deixa só as que nenhuma barra tem, e a linha mostra "Fora das barras" em âmbar. Pôr uma na barra (arrastando) tira a marca | ⬜ |
+| R54-03 | Editar e salvar | Mudar o texto: aparece "Não salva" e "Salvar" acende. "Salvar" guarda, e Enter no nome também. "Desfazer" volta ao salvo. A contagem acompanha e para em 255. Renomear e salvar reordena a lista, e a seleção continua na mesma macro | ⬜ |
+| R54-04 | Trocar de macro salva | Mudar o texto de uma e clicar em outra: a primeira fica salva (como no jogo), inclusive quando o nome novo muda a ordem. Fechar a janela com algo mudado também salva | ⬜ |
+| R54-05 | Nova, apagar, mover | "+ Conta" e "+ Personagem" criam "Nova macro" e a selecionam. "Apagar" pergunta e apaga. "Mover para o personagem" leva a macro (com o que está no editor) para a outra lista e apaga a original. Com a lista cheia, uma linha no chat diz o limite | ⬜ |
+| R54-06 | Ícones | Clicar no ícone: a grade aparece no lugar do texto, com o ponto de interrogação primeiro e o atual com filete ciano. Buscar "gelo" mostra os ícones das magias e itens com esse nome. Escolher um volta ao texto com o ícone novo ("Não salva"); "Salvar" guarda. O ponto de interrogação segue o `#showtooltip` | ⬜ |
+| R54-07 | Arrastar | Arrastar a linha ou o ícone grande para uma barra de ações põe a macro lá | ⬜ |
+| R54-08 | Combate | Em combate com a janela aberta: "Fora de combate: o jogo não deixa mudar macros agora", e Salvar, Apagar, Mover e os dois "+" desligam. Arrastar continua. Depois do combate, tudo volta | ⬜ |
+| R54-09 | Janela do jogo e opção | "Janela do jogo" salva o que mudou e abre a do jogo com a skin. `/macro` com ela aberta não troca para a nossa enquanto ela estiver aberta. Com Opções > Jogo > Macros desligado, `/macro` abre a do jogo. Nenhum erro no capturador; `/foui taint` sem nada novo | ⬜ |
