@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.42 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.47 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 -- Wrapped in a function: the tables only exist once quest givers are first shown,
@@ -219,7 +219,7 @@ ns.questGivers = {
 		{"Archmage Lan'dalock", {153739}, {96773, 96770, 96772}, nil, {96773, 96770, 96772}},
 		{"Archmage Timear", {154741}, {97130, 97173}, nil, {97130, 97173}},
 		{"Arille Azuregaze", {185657}, {96609}, 1, {96609}},
-		{"Bath'rah the Windwatcher", {805669}, {1712, 1713, 1792, 8411, 8412, 8413}, nil, {1791, 1712, 1713, 1792, 96016, 8410, 8411, 8412, 8413, 94251}},
+		{"Bath'rah the Windwatcher", {805669}, {1712, 1713, 1792, 8411, 8412, 8413}, nil, {1791, 1712, 1713, 1792, 79360, 96016, 8410, 8411, 8412, 8413, 94251}},
 		{"Bath'rah's Cauldron", {793668}, {1714}, nil, {1714}},
 		{"Belanaa Windveil", {116578}, {99191, 99192, 99193, 99194, 99195}, 1, {99191, 99192, 99193, 99194, 99195}},
 		{"Corporal Teeka Bloodsnarl", {656551}, {7082, 7101, 7124}, 2, {7082, 7101, 7124}},
@@ -1263,7 +1263,7 @@ ns.questGivers = {
 		{"Motega Firemane", {215324}, {5062}, 2, {4865, 5088, 4770}},
 		{"Pao'ka Swiftmountain", {179406}, {4770}, 2},
 		{"Pozzik", {802759}, {1176, 1178, 1186, 1190, 1192}, nil, {1176, 1183, 1194, 1192}},
-		{"Prate Cloudseer", {535426}, {}, 2, {1531, 1532, 96136}},
+		{"Prate Cloudseer", {535426}, {79360}, 2, {1531, 1532, 96136}},
 		{"Quentin", {784747}, {3842, 3843}, 1, {3841, 3842}},
 		{"Rau Cliffrunner", {461517}, {1197}, 2, {1196, 1197}},
 		{"Razzeric", {803761}, {1187, 1188}, nil, {1186, 1187, 1189, 94236}},
@@ -6018,6 +6018,7 @@ ns.questInfo = {
 	[79007] = {22, 14, "... and that note you found", 2, nil, nil, nil, nil, nil, nil, {79192}},
 	[79008] = {22, 14, "... and that note you found", 1, nil, nil, nil, nil, nil, nil, {79192}},
 	[79192] = {24, 14, "Stepping Stones", nil, nil, nil, nil, nil, nil, {79007, 79008}, {79980}},
+	[79360] = {33, 30, "Elemental Aid", 2, nil, nil, nil, 64, nil, {1531, 1532, 96136}},
 	[79974] = {32, 14, "Wet Job", nil, nil, nil, nil, nil, nil, {79980}, {79975}},
 	[79975] = {32, 14, "Eagle's Fist", nil, nil, nil, nil, nil, nil, {79974}, {79976}},
 	[79976] = {32, 14, "This Must Be The Place", nil, nil, nil, nil, nil, nil, {79975}},

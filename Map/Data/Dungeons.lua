@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.42 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.47 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
@@ -95,6 +95,9 @@ ns.dungeons = {
 	},
 	[1451] = {
 		{n = "Ahn'Qiraj", x = 0.286, y = 0.924, min = 60, max = 60, e = "raid", c = {"Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj"}},
+	},
+	[1452] = {
+		{n = "The Barrow Deeps", x = 0.497, y = 0.473, min = 60, max = 60, e = "raid"},
 	},
 	[1453] = {
 		{n = "The Stockade", x = 0.524, y = 0.7, min = 24, max = 32, lfg = 11},
