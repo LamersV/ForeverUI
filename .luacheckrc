@@ -33,7 +33,7 @@ read_globals = {
 	"GetInboxText", "HasInboxItem", "DeleteInboxItem", "ReturnInboxItem", "InboxItemCanDelete", "CloseMail",
 	"SetSendMailMoney", "SetSendMailCOD", "GetSendMailPrice", "HasSendMailItem", "ClickSendMailItemButton",
 	"SetSendMailShowing", "GetInboxInvoiceInfo",
-	"UpdateUIPanelPositions", "ToggleProfessionsBook", "SecondsToTime",
+	"AbandonSkill", "UpdateUIPanelPositions", "ToggleProfessionsBook", "SecondsToTime",
 	"C_AuctionHouse", "ItemLocation", "C_Cursor", "GetServerTime", "StaticPopup_Hide", "AUCTION_DURATION_ONE",
 	"AUCTION_DURATION_TWO", "AUCTION_DURATION_THREE",
 	"C_Club", "GetClassInfo", "SetItemRef", "GetNumGuildNews", "QueryGuildNews", "ToggleGuildFrame",

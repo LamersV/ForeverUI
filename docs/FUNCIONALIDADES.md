@@ -1556,6 +1556,26 @@ A `AuctionHouseFrame` fica aberta e invisível (alpha 0, escala 0,001), porque o
 | R48-14 | Opção desligada | Com "Nossa janela de leilões" desligada, o leiloeiro abre a janela do jogo como antes, sem o link "ForeverUI" | ⬜ |
 | R48-15 | Desempenho | `/foui cpu` com a janela fechada: nenhum custo de Auction | ⬜ |
 
+## Profissões: visão geral própria e chance de ponto em barras (13/12/2026, R49)
+
+Pedido de 13/12/2026, depois do primeiro teste do R47:
+- A página "Profissões" (visão geral) ainda era a do jogo. Ao clicar numa profissão, a nossa abria noutro lugar da tela.
+- A chance de ponto dependia só da cor.
+
+Agora a visão geral é uma página da nossa janela (`Crafting/Overview.lua`, arquivo novo). Os marcadores são Profissões, Receitas e Subir nível. Trocar de profissão pelas abas não fecha nem reabre a nossa janela (`ns.OpenProfession` marca a troca; `Crafting/Core.lua`). Receitas, Subir nível e o detalhe da receita mostram a chance de ponto em três barras (3 sempre, 2 quase sempre, 1 raramente, nenhuma: não dá mais), além da cor. **Reiniciar o jogo** (arquivo novo no TOC).
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R49-01 | Visão geral | **Reiniciar o jogo.** K (ou micromenu > Profissões) sem profissão aberta abre a nossa janela no marcador Profissões, e a do jogo não aparece.<br>• As duas principais ficam em cartões em cima e as secundárias embaixo.<br>• Cada cartão tem ícone pintado, nome, nível (Aprendiz...), barra de perícia (laranja no máximo) e as magias.<br>K de novo fecha | ⬜ |
+| R49-02 | Abrir receitas | Clicar no cartão de Couraria abre as receitas na mesma janela, **no mesmo lugar**, no marcador Receitas (com o ícone de Couraria). Esfolamento sem receitas não abre nada | ⬜ |
+| R49-03 | Magias | Clicar no ícone ou no nome de uma magia (Pesca, Curtimento, Desencantar, fogueira) usa a magia. Arrastar uma magia a põe numa barra de ações. A dica é a da magia | ⬜ |
+| R49-04 | Combate | Em combate, com a visão geral aberta: as magias não respondem (a dica do cartão diz "Fora de combate"), e a janela ainda move e fecha sem "ação bloqueada". Depois do combate, as magias voltam a funcionar | ⬜ |
+| R49-05 | Esquecer | "Esquecer" num cartão principal pede confirmação e esquece a profissão. **Testar só se quiser perder a profissão**; senão, só abra a pergunta e cancele | ⬜ |
+| R49-06 | Trocar de profissão | Nas receitas, clicar noutra profissão nas abas de cima troca as receitas sem a janela piscar, fechar ou mudar de lugar (sem o som de abrir e fechar) | ⬜ |
+| R49-07 | Marcadores sem profissão | Na visão geral, sem profissão aberta, clicar em Receitas ou Subir nível abre a última profissão usada, já nessa página | ⬜ |
+| R49-08 | Barras de chance | Nas receitas, à direita de cada linha: três barras laranja (sempre dá ponto), duas amarelas (quase sempre), uma verde (raramente) ou nenhuma acesa (cinza). O detalhe da receita mostra as mesmas barras antes de "Sempre dá ponto", e a dica da linha diz a chance por extenso. Subir nível também mostra as barras antes do nome | ⬜ |
+| R49-09 | Profissão aberta atrás | Com as receitas abertas, clicar no marcador Profissões mostra a visão geral sem fechar a profissão. Clicar de novo no cartão dela volta às receitas na hora | ⬜ |
+
 ## Painel da masmorra igual ao do DungeonJournal (14/12/2026, R51)
 
 Comparado com o painel do DungeonJournal na Abismo Rocha Negra, o nosso mostrava 26 chefes e "8/26", e o dele 19. O nosso tinha uma vaga "Anel da Lei" com o número 5, mais os 6 lutadores do anel (que nunca ficavam marcados), a Moira e o raro Theldren (de evento de missão).
@@ -1662,3 +1682,13 @@ Com as duas abas nossas, a busca do jogo passava por baixo da segunda: o jogo re
 | R57-01 | Busca do livro | `/reload`, abrir o grimório (P): a busca do jogo começa depois da aba "Todas as magias", sem passar por baixo. Continua assim ao trocar de aba do livro, abrir as nossas páginas, maximizar e minimizar a janela, e depois de aprender uma magia | ⬜ |
 | R57-02 | Busca da página | Em "Todas as magias", a busca fica à direita do título, e os três filtros na linha de baixo, sem cortar nada | ⬜ |
 | R57-03 | Só o grau mais alto | Ligar: de Arma da Marca Gélida fica só o maior grau aprendido (Grau 4), e o mesmo nas outras magias com graus. Magias sem grau (Atacar, Racial, Passiva) continuam. Uma magia com nenhum grau aprendido mostra só o próximo a aprender. Junto com "Fora das barras": uma magia cujo maior grau está na barra não aparece, mesmo com os graus menores fora. O filtro continua ligado depois de `/reload` e em outro personagem (os outros dois voltam desligados) | ⬜ |
+
+## Profissões: o cartão abre as receitas no primeiro clique (15/12/2026, R58)
+
+Na visão geral, o primeiro clique num cartão abria a profissão (título e ícone trocavam), mas a janela ficava na visão geral: a janela do jogo reabre na página Profissões em que estava antes de ir para a da profissão, e isso era lido como um pedido da visão geral (`TakeBook` em `Crafting/Core.lua`). Agora, com uma profissão pedida pela nossa janela, a página Profissões do jogo é ignorada. Só `/reload`.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R58-01 | Primeiro clique | `/reload`, K: a visão geral. Clicar no cartão de Pesca (ou Couraria): abre direto nas receitas, no primeiro clique, sem a janela do jogo piscar | ⬜ |
+| R58-02 | Outra profissão | Das receitas de uma, voltar ao marcador Profissões e clicar no cartão de outra: abre as receitas dela no primeiro clique | ⬜ |
+| R58-03 | K continua | Com a visão geral aberta, K fecha (como antes). Com as receitas abertas, K mostra a visão geral (R49-09) | ⬜ |

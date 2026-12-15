@@ -42,6 +42,35 @@
 	.rrow.hov { background: var(--goldSoft); }
 	.rrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 	.d0 { color: #FF8040; } .d1 { color: #FFFF00; } .d2 { color: #40BF40; } .d3 { color: #8C8C8C; }
+	/* a chance de ponto em barras: 3 sempre, 2 quase sempre, 1 raramente, nenhuma */
+	.pips { display: inline-flex; align-items: flex-end; gap: 1px; height: 10px; flex: none; }
+	.pips b { width: 3px; background: rgba(140,140,140,.35); }
+	.pips b:nth-child(1) { height: 4px; } .pips b:nth-child(2) { height: 7px; } .pips b:nth-child(3) { height: 10px; }
+	.pips.d0 b { background: #FF8040; }
+	.pips.d1 b:nth-child(-n+2) { background: #FFFF00; }
+	.pips.d2 b:nth-child(1) { background: #40BF40; }
+	.rrow .dot + .pips, .rrow .nm + .pips { margin-left: 2px; }
+
+	/* a visão geral */
+	.ov { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 124px 1fr; gap: 8px; position: relative; }
+	.ov .prim { grid-column: span 1; }
+	.ov .card { padding: 12px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+	.ov .card.p { grid-column: span 1; }
+	.ov .top { display: flex; gap: 8px; }
+	.ov .top .ic { width: 40px; height: 40px; border: 1.5px solid var(--rimSoft); border-radius: 4px; background: var(--control); flex: none; }
+	.ov .top .ic img { width: 100%; height: 100%; display: block; }
+	.ov .top b { font-weight: normal; font-size: 14px; color: var(--title); display: block; }
+	.ov .top small { font-size: 11px; color: var(--textMuted); }
+	.ov .top .lnk { margin-left: auto; align-self: flex-start; }
+	.ov .sk { height: 14px; background: var(--track); border: 1.5px solid var(--rimSoft); border-radius: 7px; position: relative; overflow: hidden; }
+	.ov .sk i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: linear-gradient(#7fd6fa, #3a9fd0); }
+	.ov .sk.full i { background: linear-gradient(#ffc46a, #e0902a); }
+	.ov .sk span { position: absolute; inset: 0; display: grid; place-items: center; font: 10px var(--font-num); color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.ov .spells { display: flex; gap: 8px; margin-top: auto; }
+	.ov .sp { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 11px; min-width: 0; }
+	.ov .sp img { width: 28px; height: 28px; border: 1.5px solid var(--rimSoft); border-radius: 4px; }
+	.ov .card.hov { background: var(--goldSoft); border-color: var(--rimStrong); }
+	.ov .row1 { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 	/* a receita escolhida */
 	.det { flex: 1; min-width: 0; padding: 12px; display: flex; flex-direction: column; }
@@ -96,12 +125,79 @@
 	</div>
 	<div class="meta">
 		<span>Abre com a magia de uma profissão, a janela Profissões do jogo ou <code>/foui craft</code></span>
-		<span>Código <code>Crafting/Core.lua</code>, <code>Crafting/Window.lua</code>, <code>Crafting/Level.lua</code> · opções em Jogo &gt; Fabricação</span>
+		<span>Código <code>Crafting/Core.lua</code>, <code>Crafting/Window.lua</code>, <code>Crafting/Level.lua</code>, <code>Crafting/Overview.lua</code> · opções em Jogo &gt; Fabricação</span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">A janela de receitas é nossa desde 13/12/2026. Quando a janela de profissões do jogo abre nas receitas de uma profissão sua, ela fica escondida embaixo (transparente e reduzida a menos de um pixel, porque fechar a do jogo encerra a profissão) e esta abre no lugar. A página “Profissões” de visão geral, as profissões de outros jogadores (link) e as da guilda continuam na janela do jogo, com a skin de <code>Blizzard/Professions.lua</code>. Os nomes, textos e números desta página são de exemplo.</p>
+<p class="intro">A janela de receitas é nossa desde 13/12/2026. Quando a janela de profissões do jogo abre nas receitas de uma profissão sua, ela fica escondida embaixo (transparente e reduzida a menos de um pixel, porque fechar a do jogo encerra a profissão) e esta abre no lugar. Desde 13/12/2026 a página “Profissões” (visão geral) também é nossa, na mesma janela: trocar entre ela e as receitas não muda a janela de lugar. As profissões de outros jogadores (link) e as da guilda continuam na janela do jogo, com a skin de <code>Blizzard/Professions.lua</code>. Os nomes, textos e números desta página são de exemplo.</p>
+
+<section class="scene">
+	<h2>Profissões <small>a visão geral, no lugar da página do livro do jogo: duas principais em cima, as secundárias embaixo</small></h2>
+	<div class="stage">
+		<div class="ui fw has-medal cwin">
+			<div class="fw-titlebar">
+				<span class="t-title">Profissões</span>
+				<span class="lnk">Janela do jogo</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<div class="medal"><img src="img/Media/Micro/micro_professions.png" alt=""></div>
+			<div class="fw-content">
+				<div class="ov">
+					<div class="row1">
+						<div class="box card">
+							<div class="top"><span class="ic"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span><div><b>Alfaiataria</b><small>Artesão</small></div><span class="lnk">Esquecer</span></div>
+							<div class="sk"><i style="width:62%"></i><span>187 / 300</span></div>
+							<div class="spells"><span class="sp"><img src="img/game/trade_tailoring.png" alt="">Alfaiataria</span><span class="sp"></span></div>
+							<span class="mk" style="left:8px;top:8px">1</span>
+							<span class="mk" style="left:300px;top:60px">2</span>
+							<span class="mk" style="left:120px;top:92px">3</span>
+							<span class="mk" style="left:380px;top:8px">4</span>
+						</div>
+						<div class="box card hov">
+							<div class="top"><span class="ic"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span><div><b>Encantamento</b><small>Artesão</small></div><span class="lnk">Esquecer</span></div>
+							<div class="sk full"><i style="width:100%"></i><span>150 / 150</span></div>
+							<div class="spells"><span class="sp"><img src="img/game/trade_engraving.png" alt="">Encantamento</span><span class="sp"><img src="img/game/inv_enchant_disenchant.png" alt="">Desencantar</span></div>
+							<span class="mk" style="left:200px;top:8px">5</span>
+						</div>
+					</div>
+					<div class="box card">
+						<div class="top"><span class="ic"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span><div><b>Culinária</b><small>Aprendiz</small></div></div>
+						<div class="sk"><i style="width:16%"></i><span>12 / 75</span></div>
+						<div class="spells"><span class="sp"><img src="img/game/inv_misc_food_15.png" alt="">Culinária</span></div>
+					</div>
+					<div class="box card">
+						<div class="top"><span class="ic"><img src="img/Media/Tabs/prof_fishing.png" alt=""></span><div><b>Pesca</b><small>Artesão</small></div></div>
+						<div class="sk"><i style="width:53%"></i><span>80 / 150</span></div>
+						<div class="spells"><span class="sp"><img src="img/game/inv_fishingpole_02.png" alt="">Pesca</span></div>
+						<span class="mk" style="left:100px;top:300px">6</span>
+					</div>
+					<div class="box card">
+						<div class="top"><span class="ic"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span><div><b>Primeiros Socorros</b><small>Artífice</small></div></div>
+						<div class="sk"><i style="width:88%"></i><span>264 / 300</span></div>
+						<div class="spells"><span class="sp"><img src="img/game/inv_misc_bandage_15.png" alt="">Primeiros Socorros</span></div>
+					</div>
+				</div>
+			</div>
+			<div class="fw-grip"></div>
+			<div class="bms">
+				<span class="bm on"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:920px;top:40px">7</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Uma profissão</b>: o ícone pintado dela, o nome e o nível (Aprendiz, Artesão, Perito, Artífice...). A abertura pelo jogo (K, micromenu, a página Profissões) chega aqui: a janela do jogo some, porque nenhuma profissão está aberta atrás dela.<span class="src">Read · FillCard (Crafting/Overview.lua) · TakeBook (Crafting/Core.lua)</span></div></li>
+		<li><span class="n">2</span><div><b>Perícia</b>: perícia / máximo na barra do addon (com o bônus entre parênteses), laranja no máximo.<span class="src">FillCard · Bars.RoundFill</span></div></li>
+		<li><span class="n">3</span><div><b>Magias</b>: as da profissão (a dela, Fundição, Curtimento, Pesca, uma fogueira...). Um clique usa a magia; dá para arrastar para uma barra de ações. São botões seguros nossos, por cima dos lugares, só fora de combate.<span class="src">Place · SecureButton (SecureActionButtonTemplate)</span></div></li>
+		<li><span class="n">4</span><div><b>Esquecer</b>: só nas principais, com confirmação; a perícia e as receitas se perdem.<span class="src">Unlearn (AbandonSkill)</span></div></li>
+		<li><span class="n">5</span><div><b>Clique no cartão</b>: abre as receitas daquela profissão nesta mesma janela, na página Receitas. Coleta sem receitas (Herborismo, Esfolamento sem Curtimento) não abre nada.<span class="src">OpenCard · ns.OpenProfession</span></div></li>
+		<li><span class="n">6</span><div><b>Secundárias</b>: lado a lado embaixo, tantas quantas o personagem tiver.<span class="src">Fill</span></div></li>
+		<li><span class="n">7</span><div><b>Marcadores</b>: Profissões (esta página), Receitas (com o ícone da profissão aberta) e Subir nível. Receitas ou Subir nível sem profissão aberta abrem a última usada.<span class="src">BuildTabs · ShowTab (Crafting/Window.lua)</span></div></li>
+	</ol>
+</section>
 
 <section class="scene">
 	<h2>Receitas <small>Alfaiataria aberta, filtro “Dá ponto”, uma receita escolhida e 3 de 10 fabricando</small></h2>
@@ -134,13 +230,13 @@
 						</div>
 						<div class="box rlist">
 							<div class="rrow hd"><i class="glyph g-minus"></i><span class="nm">Tecido</span><span class="n">2</span></div>
-							<div class="rrow rec"><img src="img/game/inv_fabric_linen_02.png" alt=""><span class="nm d3">Rolo de Linho <span class="muted">(6)</span></span></div>
-							<div class="rrow rec"><img src="img/game/inv_fabric_wool_01.png" alt=""><span class="nm d1">Rolo de Lã <span class="muted">(3)</span></span><i class="dot"></i></div>
+							<div class="rrow rec"><img src="img/game/inv_fabric_linen_02.png" alt=""><span class="nm d3">Rolo de Linho <span class="muted">(6)</span></span><i class="pips d3"><b></b><b></b><b></b></i></div>
+							<div class="rrow rec"><img src="img/game/inv_fabric_wool_01.png" alt=""><span class="nm d1">Rolo de Lã <span class="muted">(3)</span></span><i class="dot"></i><i class="pips d1"><b></b><b></b><b></b></i></div>
 							<div class="rrow hd"><i class="glyph g-minus"></i><span class="nm">Armadura de tecido</span><span class="n">4</span></div>
-							<div class="rrow rec sel"><img src="img/game/inv_chest_cloth_17.png" alt=""><span class="nm d0">Túnica de Linho Verde <span class="muted">(3)</span></span></div>
-							<div class="rrow rec hov"><img src="img/game/inv_pants_03.png" alt=""><span class="nm d0">Calças de Lã Reforçadas</span></div>
-							<div class="rrow rec"><img src="img/game/inv_boots_cloth_03.png" alt=""><span class="nm d1">Botas de Lã <span class="muted">(1)</span></span><i class="dot"></i></div>
-							<div class="rrow rec"><img src="img/game/inv_bracer_03.png" alt=""><span class="nm d2">Braçadeiras de Linho</span></div>
+							<div class="rrow rec sel"><img src="img/game/inv_chest_cloth_17.png" alt=""><span class="nm d0">Túnica de Linho Verde <span class="muted">(3)</span></span><i class="pips d0"><b></b><b></b><b></b></i></div>
+							<div class="rrow rec hov"><img src="img/game/inv_pants_03.png" alt=""><span class="nm d0">Calças de Lã Reforçadas</span><i class="pips d0"><b></b><b></b><b></b></i></div>
+							<div class="rrow rec"><img src="img/game/inv_boots_cloth_03.png" alt=""><span class="nm d1">Botas de Lã <span class="muted">(1)</span></span><i class="dot"></i><i class="pips d1"><b></b><b></b><b></b></i></div>
+							<div class="rrow rec"><img src="img/game/inv_bracer_03.png" alt=""><span class="nm d2">Braçadeiras de Linho</span><i class="pips d2"><b></b><b></b><b></b></i></div>
 							<div class="rrow hd"><i class="glyph g-plus"></i><span class="nm">Bolsas</span><span class="n">2</span></div>
 							<div class="rrow hd"><i class="glyph g-plus"></i><span class="nm">Camisas</span><span class="n">3</span></div>
 							<div class="fscroll" style="--top:0%;--h:60%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
@@ -154,7 +250,7 @@
 					<div class="box det">
 						<div class="prod">
 							<span class="ic"><img src="img/game/inv_chest_cloth_17.png" alt=""></span>
-							<div><b>Túnica de Linho Verde</b><small class="d0">Sempre dá ponto</small></div>
+							<div><b>Túnica de Linho Verde</b><i class="pips d0"><b></b><b></b><b></b></i> <small class="d0">Sempre dá ponto</small></div>
 						</div>
 						<div class="ext">Requer: <span class="ok">Ferramentas de alfaiate</span></div>
 						<div class="ln"></div>
@@ -185,7 +281,8 @@
 			</div>
 			<div class="fw-grip"></div>
 			<div class="bms">
-				<span class="bm on"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:920px;top:40px">15</span>
@@ -198,15 +295,15 @@
 		<li><span class="n">4</span><div><b>Busca</b>: procura no nome da receita, no produto e nos reagentes, sem acento nem maiúscula. Com busca, todas as categorias aparecem abertas.<span class="src">FillList · ns.SearchText · ns.Fold</span></div></li>
 		<li><span class="n">5</span><div><b>Filtros rápidos</b>: “Dá para fazer” (todos os reagentes nas bolsas), “Dá ponto” (laranja, amarela e verde) e “Na lista” (lista de compras do Hub). A janela lembra os três.<span class="src">Match · ns.db.make / skill / list</span></div></li>
 		<li><span class="n">6</span><div><b>Categorias</b>: as do jogo, na ordem dele, com quantas receitas passam nos filtros. Um clique recolhe ou abre (lembrado por categoria).<span class="src">ClickRow · ns.Category · ns.db.collapsed</span></div></li>
-		<li><span class="n">7</span><div><b>Receitas</b>: na cor de dificuldade (laranja, amarela, verde, cinza), primeiro as que dão mais ponto. Entre parênteses, quantas dá para fazer com as bolsas. A dica é a do produto; Shift+clique põe o link no chat.<span class="src">UpdateRow · RecipeTip · Book:Count (GetCraftableCount)</span></div></li>
+		<li><span class="n">7</span><div><b>Receitas</b>: na cor de dificuldade (laranja, amarela, verde, cinza) e com a chance de ponto em três barras à direita (3: sempre; 2: quase sempre; 1: raramente; nenhuma acesa: não dá mais), para não depender só da cor; a dica diz a chance por extenso. Primeiro as que dão mais ponto. Entre parênteses, quantas dá para fazer com as bolsas. A dica é a do produto; Shift+clique põe o link no chat.<span class="src">UpdateRow · RecipeTip · Book:Count (GetCraftableCount)</span></div></li>
 		<li><span class="n">8</span><div><b>Na lista de compras</b>: o ponto dourado à direita. A dica diz quantas vezes ela está na lista.<span class="src">ns.OnList (Hub/Professions)</span></div></li>
-		<li><span class="n">9</span><div><b>Produto</b>: ícone com o aro na cor da qualidade, o nome na mesma cor, e a chance de ponto na cor de dificuldade (com “N pontos” quando uma laranja dá mais de um). “Faz 2-4” quando a receita faz mais de um. Dica do item; Shift+clique faz o link.<span class="src">UpdateDetail · ProductTip · ns.Link · ns.Quantity</span></div></li>
+		<li><span class="n">9</span><div><b>Produto</b>: ícone com o aro na cor da qualidade, o nome na mesma cor, e a chance de ponto nas mesmas três barras e por extenso, na cor de dificuldade (com “N pontos” quando uma laranja dá mais de um). “Faz 2-4” quando a receita faz mais de um. Dica do item; Shift+clique faz o link.<span class="src">UpdateDetail · ProductTip · ns.Link · ns.Quantity</span></div></li>
 		<li><span class="n">10</span><div><b>Requisitos e recarga</b>: o que a receita precisa por perto (verde se tem, vermelho se falta) e a recarga, quando houver; com recarga, Fabricar fica apagado.<span class="src">ns.Requirements · ns.Cooldown</span></div></li>
 		<li><span class="n">11</span><div><b>Reagentes</b>: “bolsas / precisa”, verde se as bolsas bastam, amarelo se o banco tem o resto (“+4 no banco”) e vermelho se falta. O banco é o que o jogo guardou da última visita. A dica é a do item, com bolsas, banco e quanto precisa.<span class="src">FillReagents · ReagentTip · ns.Count</span></div></li>
 		<li><span class="n">12</span><div><b>Adicionar à lista de compras</b>: põe a quantidade escolhida embaixo na lista de compras do Hub, a janelinha que mostra os reagentes que faltam e compra no vendedor.<span class="src">ns.AddToList (Hub/Professions/Shopping.lua)</span></div></li>
 		<li><span class="n">13</span><div><b>Andamento</b>: “Fabricando 3 / 10” na barra enquanto fabrica, depois “Pronto: 10”, “Parou em 4 / 10” ou “Você se mexeu: parou em 4 / 10” por alguns segundos. Andar interrompe o lançamento e o jogo descarta o resto. Para um encantamento, no lugar da barra: “Depois do clique, escolha o item a encantar.”<span class="src">UpdateProgress · ns.Craft · Run (Crafting/Core.lua)</span></div></li>
 		<li><span class="n">14</span><div><b>Quantidade e botões</b>: − / + e “Máx.” (quantos as bolsas permitem). Fabricar faz a quantidade e Fabricar tudo faz o máximo; cada clique é um <code>C_TradeSkillUI.CraftRecipe</code>. Apagados enquanto fabrica, sem reagentes ou em recarga. Encantamento: um por vez, sem quantidade.<span class="src">UpdateButtons · SetQty · Craft</span></div></li>
-		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Receitas e Subir nível. Ícones provisórios (<code>prof_overview</code>, <code>spell_training</code>); os definitivos estão nos prompts 77 e 78.<span class="src">BuildTabs · ShowTab · Kit.SideTabBox</span></div></li>
+		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Profissões (visão geral), Receitas (com o ícone pintado da profissão aberta) e Subir nível. Ícones provisórios (<code>prof_overview</code>, <code>spell_training</code>); os definitivos estão nos prompts 77 e 78.<span class="src">BuildTabs · ShowTab · Kit.SideTabBox</span></div></li>
 	</ol>
 </section>
 
@@ -233,10 +330,10 @@
 						<div class="hd">O que fabricar para subir Alfaiataria</div>
 						<div class="t-small">187 / 300</div>
 						<div class="box llist">
-							<div class="lrow"><img src="img/game/inv_chest_cloth_17.png" alt=""><span class="tx"><span class="d0">Túnica de Linho Verde</span><small>Dá para fazer 3</small></span><span class="cost">42c</span></div>
-							<div class="lrow hov"><img src="img/game/inv_boots_cloth_03.png" alt=""><span class="tx"><span class="d1">Botas de Lã</span><small>Dá para fazer 2 <span class="muted">(com o banco)</span></small></span><span class="cost">1p 10c</span></div>
-							<div class="lrow"><img src="img/game/inv_pants_03.png" alt=""><span class="tx"><span class="d0">Calças de Lã Reforçadas</span><small class="bad">Faltam 2 x Rolo de Lã</small></span><span class="cost">1p 35c</span></div>
-							<div class="lrow"><img src="img/game/inv_bracer_03.png" alt=""><span class="tx"><span class="d2">Braçadeiras de Linho</span><small class="bad">Faltam 1 x Linha Grossa</small></span><span class="cost">2p 80c</span></div>
+							<div class="lrow"><img src="img/game/inv_chest_cloth_17.png" alt=""><span class="tx"><span class="d0"><i class="pips d0"><b></b><b></b><b></b></i> Túnica de Linho Verde</span><small>Dá para fazer 3</small></span><span class="cost">42c</span></div>
+							<div class="lrow hov"><img src="img/game/inv_boots_cloth_03.png" alt=""><span class="tx"><span class="d1"><i class="pips d1"><b></b><b></b><b></b></i> Botas de Lã</span><small>Dá para fazer 2 <span class="muted">(com o banco)</span></small></span><span class="cost">1p 10c</span></div>
+							<div class="lrow"><img src="img/game/inv_pants_03.png" alt=""><span class="tx"><span class="d0"><i class="pips d0"><b></b><b></b><b></b></i> Calças de Lã Reforçadas</span><small class="bad">Faltam 2 x Rolo de Lã</small></span><span class="cost">1p 35c</span></div>
+							<div class="lrow"><img src="img/game/inv_bracer_03.png" alt=""><span class="tx"><span class="d2"><i class="pips d2"><b></b><b></b><b></b></i> Braçadeiras de Linho</span><small class="bad">Faltam 1 x Linha Grossa</small></span><span class="cost">2p 80c</span></div>
 							<div class="fscroll" style="--top:0%;--h:70%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
 							<span class="mk" style="left:260px;top:8px">2</span>
 							<span class="mk" style="left:420px;top:44px">3</span>
@@ -250,6 +347,7 @@
 			<div class="fw-grip"></div>
 			<div class="bms">
 				<span class="bm"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
 				<span class="bm on"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
 			</div>
 		</div>

@@ -5,7 +5,8 @@
 	place of its panel beside the game's: the known recipes that still give points, those the
 	bags and bank allow first, then by cost per expected point (the materials at a vendor's price
 	or their sell price). A row: the recipe in its difficulty colour, how many can be made (or
-	the first reagent missing) and the cost per point. A click opens the recipe on the Recipes
+	the first reagent missing) and the cost per point; the chance of a point as three bars before
+	the name, as on the Recipes page. A click opens the recipe on the Recipes
 	page; Shift / Ctrl add 1 / 5 to the shopping list.
 
 	Filled when the page shows, on a new reading of the recipes, the bags and the Hub's scan.
@@ -57,7 +58,9 @@ local function BuildLevelRow(row)
 	row.cost:SetPoint("RIGHT", -GAP, 0)
 	row.cost:SetTextColor(T.RGBA("textMuted"))
 	row.name = UI.Label(row, nil, "Body")
-	row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", GAP, -1)
+	row.pips = W.Pips(row)
+	row.pips:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", GAP, -3)
+	row.name:SetPoint("TOPLEFT", row.pips, "TOPRIGHT", GAP, 2)
 	row.name:SetPoint("RIGHT", row.cost, "LEFT", -GAP, 0)
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
@@ -74,6 +77,7 @@ local function UpdateLevelRow(row, item)
 	row.icon:SetTexture(item.icon)
 	row.name:SetText(item.name)
 	row.name:SetTextColor(W.DiffColor(item.difficulty))
+	W.PaintPips(row.pips, item.difficulty)
 	if (item.crafts or 0) > 0 then
 		local text = L.CRF_LEVEL_CAN:format(item.crafts)
 		if (item.bags or 0) < item.crafts then text = text .. " " .. T.Paint("textMuted", L.CRF_LEVEL_BANK) end

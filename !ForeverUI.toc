@@ -285,6 +285,7 @@ Mailbox\Settings.lua
 Crafting\Core.lua
 Crafting\Window.lua
 Crafting\Level.lua
+Crafting\Overview.lua
 Crafting\Settings.lua
 
 # Trainer: our own trainer window (what to learn now, next and later, Train all) in place of the game's at a trainer

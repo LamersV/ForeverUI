@@ -67,8 +67,19 @@ F.AddStrings({
 	CRF_TRAIN = "Train the next rank",
 	CRF_TAB_TIP = "Skill %d / %d. A click opens this profession.",
 	-- pages
+	CRF_TAB_OVERVIEW = "Professions",
 	CRF_TAB_RECIPES = "Recipes",
 	CRF_TAB_LEVEL = "Level up",
+	-- the overview
+	CRF_OV_NONE = "No profession",
+	CRF_OV_NONE_TIP = "A trainer in a city teaches one.",
+	CRF_OV_SKILL = "%d / %d",
+	CRF_OV_SKILL_MOD = "%d (+%d) / %d",
+	CRF_OV_OPEN = "Click: open its recipes here.",
+	CRF_OV_SPELL = "Click: use it. Drag it to an action bar.",
+	CRF_OV_COMBAT = "Not in combat.",
+	CRF_OV_UNLEARN = "Unlearn",
+	CRF_OV_UNLEARN_Q = "Unlearn %s? Its skill and every recipe of it are lost.",
 	-- recipes
 	CRF_SEARCH = "Name, product or reagent",
 	CRF_F_MAKE = "Can make",
@@ -135,8 +146,18 @@ F.AddStrings({
 	CRF_SKILL = "%s  %d / %d",
 	CRF_TRAIN = "Treine o próximo nível",
 	CRF_TAB_TIP = "Perícia %d / %d. Um clique abre esta profissão.",
+	CRF_TAB_OVERVIEW = "Profissões",
 	CRF_TAB_RECIPES = "Receitas",
 	CRF_TAB_LEVEL = "Subir nível",
+	CRF_OV_NONE = "Nenhuma profissão",
+	CRF_OV_NONE_TIP = "Um instrutor numa cidade ensina.",
+	CRF_OV_SKILL = "%d / %d",
+	CRF_OV_SKILL_MOD = "%d (+%d) / %d",
+	CRF_OV_OPEN = "Clique: abrir as receitas aqui.",
+	CRF_OV_SPELL = "Clique: usar. Arraste para uma barra de ações.",
+	CRF_OV_COMBAT = "Fora de combate.",
+	CRF_OV_UNLEARN = "Esquecer",
+	CRF_OV_UNLEARN_Q = "Esquecer %s? A perícia e todas as receitas dela se perdem.",
 	CRF_SEARCH = "Nome, produto ou reagente",
 	CRF_F_MAKE = "Dá para fazer",
 	CRF_F_MAKE_TIP = "Só as receitas com todos os reagentes nas bolsas.",
@@ -184,7 +205,7 @@ F.AddStrings({
 	CRF_PAGE = "Fabricação",
 	CRF_SET_DESC = "A janela de profissões própria do ForeverUI, no lugar da página de receitas da janela do jogo quando uma das suas profissões abre.",
 	CRF_SET_ENABLED = "Nossa janela de profissões",
-	CRF_SET_ENABLED_TIP = "As suas profissões abrem na janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada). A página Profissões (visão geral) e as profissões de outros jogadores ou da guilda sempre abrem na do jogo.",
+	CRF_SET_ENABLED_TIP = "As suas profissões e a página Profissões (visão geral) abrem na janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada). As profissões de outros jogadores ou da guilda sempre abrem na do jogo.",
 	CRF_SET_SCALE = "Tamanho da janela",
 	CRF_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
 	CRF_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
@@ -212,7 +233,8 @@ local RESULT_TIME = 5 -- "Done" / "Stopped" stays this long under the buttons
 
 ns.defaults = {
 	enabled = true, -- our window in place of the game's recipes page
-	tab = "recipes", -- the last page: recipes or level
+	tab = "recipes", -- the last page: overview, recipes or level
+	lastLine = false, -- the skill line of the profession last opened here
 	make = false, -- the filters: can make, gives points, on the shopping list
 	skill = false,
 	list = false,
@@ -379,6 +401,7 @@ function Book:Read()
 		wipe(self.byID)
 		self.line = line
 	end
+	if line and ns.db then ns.db.lastLine = line end
 	self.name, self.skill, self.max = name, skill or 0, maxSkill or 0
 	local list, count = self.list, 0
 	local ids = Ask("GetAllRecipeIDs")
@@ -519,11 +542,35 @@ function ns.Professions()
 	return list
 end
 
--- another of the character's professions, from a click on its tab
+local switching = 0 -- GetTime() of a profession asked from ours (the game's window closes and opens again)
+local SWITCH_TIME = 1
+
+-- another of the character's professions, from a click on its tab or card: true when asked
 function ns.OpenProfession(line)
-	if not line or line == Book.line then return end
+	if not line then return false end
+	if line == Book.line and ns.OwnOpen() then return true end
+	switching = GetTime()
 	local opened = Ask("OpenTradeSkill", line)
-	if not opened then F:Print(L.CRF_SWITCH_FAILED) end
+	if not opened then
+		switching = 0
+		F:Print(L.CRF_SWITCH_FAILED)
+		return false
+	end
+	return true
+end
+
+-- the profession last opened here, else the first with recipes
+function ns.LastLine()
+	local last = ns.db and ns.db.lastLine
+	local list = ns.Professions()
+	for _, info in ipairs(list) do
+		if info.line == last then return last end
+	end
+	return list[1] and list[1].line or nil
+end
+
+local function Switching()
+	return GetTime() - switching < SWITCH_TIME
 end
 
 
@@ -668,6 +715,7 @@ local passthrough = false -- the game's window was asked for (Game window): left
 local handing = false -- ours closing without closing the trade skill (the game's comes back)
 local holding = false -- alpha 0 while a profession may be opening (see Hold)
 local oldScale -- the game's scale before it was parked
+local TakeBook
 
 local function Shown(frame)
 	return F.IsFrame(frame) and frame:IsShown()
@@ -719,12 +767,12 @@ end
 
 local function Take()
 	if parked then
-		if not ns.OwnOpen() or Shown(game.BookPage) then HandOver() end
+		if not ns.OwnOpen() then HandOver() end
 		return
 	end
 	if not Eligible() then return end
 	Park()
-	ns:Open()
+	ns:OpenRecipes()
 end
 
 -- The game's window shown while no profession is open yet (its OnShow casts the last one again):
@@ -744,6 +792,41 @@ local function Check()
 	C_Timer.After(0, function() F.Call(Take) end)
 end
 
+-- The game's Professions page (its book page): our overview in its place. Its window goes away
+-- (nothing to keep: no profession of ours behind it), or stays parked when one is (then ours just
+-- shows its overview). A second ask while ours shows it closes ours, as the game's toggles.
+-- In combat the game's stays (hiding a panel from here is refused then).
+TakeBook = function()
+	if passthrough or not (ns.db and ns.db.enabled) or InCombatLockdown() then
+		if parked then HandOver() end
+		return
+	end
+	if parked then
+		ns:Open("overview")
+		return
+	end
+	local toggle = ns.IsShown and ns.IsShown() and ns.db.tab == "overview"
+	game:SetAlpha(0)
+	C_Timer.After(0, function()
+		-- A card of our overview asked for a profession: the game's window opens again on the page
+		-- it had (this one) and moves to the profession's. Not an ask for the overview: Take parks
+		-- it and ours shows the recipes (were the profession not to come, the game's comes back).
+		if parked then return end
+		if Switching() then
+			C_Timer.After(SWITCH_TIME, function()
+				if not parked and Shown(game) then game:SetAlpha(1) end
+			end)
+			return
+		end
+		if Shown(game) and Shown(game.BookPage) then
+			pcall(HideUIPanel, game)
+			if game:IsShown() then game:Hide() end
+		end
+		if not parked then game:SetAlpha(1) end
+		if toggle then ns:Close() else ns:Open("overview") end
+	end)
+end
+
 local function HookGameWindow()
 	game = _G.ProfessionsFrame
 	if not F.IsFrame(game) then
@@ -753,7 +836,7 @@ local function HookGameWindow()
 	game:HookScript("OnShow", function()
 		if Eligible() then
 			F.Call(Park)
-			ns:Open()
+			ns:OpenRecipes()
 		else
 			F.Call(Hold)
 			Check()
@@ -767,14 +850,20 @@ local function HookGameWindow()
 			return
 		end
 		Unpark()
-		if ns.IsShown and ns.IsShown() then
-			handing = true
-			ns:Close()
-			handing = false
+		if not (ns.IsShown and ns.IsShown()) then return end
+		if Switching() then
+			-- another profession asked from ours: the game's window opens again with it; if not, the overview
+			C_Timer.After(SWITCH_TIME, function()
+				if not parked and ns.IsShown() then ns:Open("overview") end
+			end)
+			return
 		end
+		handing = true
+		ns:Close()
+		handing = false
 	end)
 	if F.IsFrame(game.BookPage) then
-		game.BookPage:HookScript("OnShow", function() if parked then F.Call(HandOver) end end)
+		game.BookPage:HookScript("OnShow", function() F.Call(TakeBook) end)
 	end
 	for _, name in ipairs({"ShowUIPanel", "HideUIPanel", "UpdateUIPanelPositions", "UpdateScaleForFitForOpenPanels"}) do
 		if type(_G[name]) == "function" then
@@ -824,7 +913,7 @@ local function TakeBack()
 	passthrough = false
 	if Eligible() then
 		Park()
-		ns:Open()
+		ns:OpenRecipes()
 		return true
 	end
 	return false
@@ -850,11 +939,10 @@ ns:RegisterCommand("craft", function(rest)
 	elseif ns.IsShown and ns.IsShown() then
 		ns:Close()
 	elseif not TakeBack() then
-		if Shown(game) or not ToggleProfessionsBook then
+		if Shown(game) then
 			F:Print(L.CRF_NO_PROFESSION)
 		else
-			-- the game's Professions page: a profession picked there opens in ours
-			pcall(ToggleProfessionsBook)
+			ns:Open("overview") -- (our overview: a profession picked there opens in ours)
 		end
 	end
 end, function() return L.CRF_CMD end)

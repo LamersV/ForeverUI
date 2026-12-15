@@ -7,10 +7,14 @@
 	skill bar (skill / maximum; at the maximum its tip says to train). The pages are bookmarks on
 	the right edge, as the other windows' side tabs:
 
+	  * Professions: the overview (Overview.lua), in place of the game's book page: every
+	    profession on a card with its skill and its spells; a click opens its recipes here.
 	  * Recipes: on the left the search (name, product and reagents, without accents), three
 	    quick filters (can make, gives points, on the shopping list) and the recipes by category
 	    (a click on a category folds it; a search shows them all), each in its difficulty colour
-	    with how many the bags allow in brackets and a gold dot when it is on the shopping list.
+	    with how many the bags allow in brackets, a gold dot when it is on the shopping list and
+	    the chance of a skill point as three bars (3 always, 2 usually, 1 seldom, none), so it
+	    does not rest on the colour alone.
 	    On the right the selected recipe: the product (icon with the quality's rim, name in the
 	    quality's colour, its tip), how sure the skill point is, what it needs nearby and its
 	    cooldown, the reagents with "bags / needed" (green: in the bags; yellow: the bank has the
@@ -55,11 +59,17 @@ local QTY_W = 44
 local STEP = 20 -- the - and + buttons
 local PROGRESS_H = 14
 
--- the pages as bookmarks: key, string, our painted icon (provisional: temp/prompts/icons/77-*, 78-*)
+-- the pages as bookmarks: key, string, our painted icon (provisional: temp/prompts/icons/77-*, 78-*;
+-- the recipes' one is the open profession's, UpdateTop)
 local TABS = {
-	{"recipes", "CRF_TAB_RECIPES", "Media\\Tabs\\prof_overview"},
+	{"overview", "CRF_TAB_OVERVIEW", "Media\\Tabs\\prof_overview"},
+	{"recipes", "CRF_TAB_RECIPES", "Media\\Tabs\\char_skills"},
 	{"level", "CRF_TAB_LEVEL", "Media\\Tabs\\spell_training"},
 }
+local RECIPES_ICON = "Media\\Tabs\\char_skills" -- the recipes' bookmark with no profession open
+local PIP_W, PIP_GAP = 3, 1 -- the chance of a skill point: three bars, each this wide
+local PIP_H = {4, 7, 10}
+local PIPS_W = 3 * PIP_W + 2 * PIP_GAP
 
 local frame
 local pages = {}
@@ -97,6 +107,37 @@ end
 local function GivesPoints(diff)
 	local prof = ns.Prof()
 	return prof ~= nil and diff ~= nil and (diff == prof.ORANGE or diff == prof.YELLOW or diff == prof.GREEN)
+end
+
+-- the difficulty's words (Core.lua's strings)
+local DIFF_TEXT = {[0] = "CRF_DIFF_0", [1] = "CRF_DIFF_1", [2] = "CRF_DIFF_2", [3] = "CRF_DIFF_3"}
+
+-- The chance of a skill point as bars, not only a colour: 3 (always), 2 (usually), 1 (seldom),
+-- 0 (no more points), the lit ones in the difficulty's colour.
+local function Pips(parent)
+	local pips = CreateFrame("Frame", nil, parent)
+	pips:SetSize(PIPS_W, PIP_H[3])
+	for i = 1, 3 do
+		local bar = pips:CreateTexture(nil, "ARTWORK")
+		bar:SetTexture("Interface\\Buttons\\WHITE8x8")
+		bar:SetSize(PIP_W, PIP_H[i])
+		bar:SetPoint("BOTTOMLEFT", (i - 1) * (PIP_W + PIP_GAP), 0)
+		pips[i] = bar
+	end
+	return pips
+end
+
+local function PaintPips(pips, diff)
+	local lit = (type(diff) == "number" and diff >= 0 and diff <= 3) and 3 - diff or 0
+	local r, g, b = DiffColor(diff)
+	for i = 1, 3 do
+		if i <= lit then
+			pips[i]:SetVertexColor(r, g, b, 1)
+		else
+			local mr, mg, mb = T.RGBA("textMuted")
+			pips[i]:SetVertexColor(mr, mg, mb, 0.35)
+		end
+	end
 end
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
@@ -177,6 +218,16 @@ end
 
 local function UpdateTop()
 	if not frame then return end
+	for _, tab in ipairs(frame.Tabs or {}) do
+		if tab.key == "recipes" and not Kit.SetTabIcon(tab.box, ns.OwnOpen() and ns.ICONS[Book.line] or nil) then
+			tab.box.icon:SetTexture(F.media .. RECIPES_ICON, nil, nil, "TRILINEAR")
+		end
+	end
+	if ns.db.tab == "overview" then
+		frame:SetTitle(L.CRF_TITLE)
+		frame:SetMedallion(ns.icon)
+		return
+	end
 	frame:SetTitle(Book.name or L.CRF_TITLE)
 	frame:SetMedallion(ns.ICONS[Book.line] or ns.icon)
 	local skill, top = Book.skill or 0, Book.max or 0
@@ -296,6 +347,8 @@ local function RecipeTip(row)
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	local link = ns.Link(e)
 	if link then GameTooltip:SetHyperlink(link) else GameTooltip:SetText(e.name, DiffColor(e.diff)) end
+	local diffKey = DIFF_TEXT[e.diff]
+	if diffKey then GameTooltip:AddLine(L[diffKey], DiffColor(e.diff)) end
 	local onList = ns.OnList(e.id)
 	local mr, mg, mb = T.RGBA("textMuted")
 	if onList then GameTooltip:AddLine(L.CRF_ON_LIST:format(onList), T.RGBA("gold")) end
@@ -312,8 +365,10 @@ local function BuildRow(row)
 	Crop(row.icon)
 	row.right = UI.Label(row, nil, "Small")
 	row.right:SetPoint("RIGHT", -SMALL, 0)
+	row.pips = Pips(row)
+	row.pips:SetPoint("RIGHT", -GAP, 0)
 	row.mark = Skin.Glyph(row, "dot", DOT, "OVERLAY", nil, "gold")
-	row.mark:SetPoint("RIGHT", -SMALL, 0)
+	row.mark:SetPoint("RIGHT", row.pips, "LEFT", -GAP, 0)
 	row.text = UI.Label(row, nil, "Body")
 	row.text:SetPoint("RIGHT", row.right, "LEFT", -SMALL, 0)
 	row.text:SetJustifyH("LEFT")
@@ -330,7 +385,9 @@ local function UpdateRow(row, item)
 		row.glyph:Show()
 		row.icon:Hide()
 		row.mark:Hide()
+		row.pips:Hide()
 		row.text:SetPoint("LEFT", row.glyph, "RIGHT", GAP, 0)
+		row.text:SetPoint("RIGHT", row.right, "LEFT", -SMALL, 0)
 		row.text:SetText(item.name)
 		row.text:SetTextColor(T.RGBA("title"))
 		row.right:SetText(item.count)
@@ -343,6 +400,9 @@ local function UpdateRow(row, item)
 	row.icon:SetTexture(item.icon)
 	row.icon:Show()
 	row.text:SetPoint("LEFT", row.icon, "RIGHT", GAP - 2, 0)
+	row.text:SetPoint("RIGHT", row.pips, "LEFT", -(GAP + DOT + GAP), 0)
+	PaintPips(row.pips, item.diff)
+	row.pips:Show()
 	local text = item.name
 	if (item.count or 0) > 0 then text = text .. " " .. T.Paint("textMuted", "(" .. item.count .. ")") end
 	row.text:SetText(text)
@@ -532,8 +592,6 @@ local function UpdateProgress()
 	D.progress:Show()
 end
 
-local DIFF_TEXT = {[0] = "CRF_DIFF_0", [1] = "CRF_DIFF_1", [2] = "CRF_DIFF_2", [3] = "CRF_DIFF_3"}
-
 UpdateDetail = function()
 	if not (frame and pages.recipes:IsShown()) then return end
 	local e = Selected()
@@ -549,6 +607,9 @@ UpdateDetail = function()
 	if r then D.name:SetTextColor(r, g, b) else D.name:SetTextColor(T.RGBA("text")) end
 	local parts = {}
 	local diffKey = DIFF_TEXT[e.diff]
+	D.pips:SetShown(diffKey ~= nil)
+	D.sub:SetPoint("TOPLEFT", D.name, "BOTTOMLEFT", diffKey and PIPS_W + GAP or 0, -SMALL)
+	if diffKey then PaintPips(D.pips, e.diff) end
 	if diffKey then
 		local dr, dg, db = DiffColor(e.diff)
 		local text = L[diffKey]
@@ -620,6 +681,8 @@ local function BuildDetail(page, left)
 	D.name:SetPoint("RIGHT", -PAD, 0)
 	D.name:SetJustifyH("LEFT")
 	D.name:SetWordWrap(false)
+	D.pips = Pips(body)
+	D.pips:SetPoint("TOPLEFT", D.name, "BOTTOMLEFT", 0, -SMALL - 1)
 	D.sub = UI.Label(body, nil, "Small")
 	D.sub:SetPoint("TOPLEFT", D.name, "BOTTOMLEFT", 0, -SMALL)
 	D.sub:SetPoint("RIGHT", -PAD, 0)
@@ -728,6 +791,9 @@ ns.W = {
 	DiffColor = DiffColor,
 	ItemName = ItemName,
 	Crop = Crop,
+	Pips = Pips,
+	PaintPips = PaintPips,
+	ShowTab = function(key) ShowTab(key) end,
 	-- the page is shown (the window open on it)
 	LevelShown = function() return frame ~= nil and frame:IsShown() and pages.level ~= nil and pages.level:IsShown() end,
 	-- the skill at its maximum (train)
@@ -742,11 +808,23 @@ ns.W = {
 
 --[[ Pages and side tabs ]]--
 
-ShowTab = function(key)
+ShowTab = function(key, clicked)
 	if not pages[key] then key = "recipes" end
+	if key ~= "overview" and not ns.OwnOpen() then
+		-- no profession open: a click opens the last one (its page comes with it, Core.lua's Take)
+		if clicked then
+			ns.db.tab = key
+			if ns.OpenProfession(ns.LastLine()) then return end
+		end
+		key = "overview"
+	end
 	ns.db.tab = key
+	local over = key == "overview"
+	H.strip:SetShown(not over)
+	H.body:SetShown(not over)
 	for name, page in pairs(pages) do page:SetShown(name == key) end
 	for _, tab in ipairs(frame.Tabs) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	F.Call(UpdateTop)
 end
 
 local function BuildTabs()
@@ -767,7 +845,7 @@ local function BuildTabs()
 		tab:SetScript("OnClick", function(self)
 			if ns.db.tab == self.key and pages[self.key]:IsShown() then return end
 			T.Play("tab")
-			ShowTab(self.key)
+			ShowTab(self.key, true)
 		end)
 		frame.Tabs[#frame.Tabs + 1] = tab
 		above = tab
@@ -792,14 +870,16 @@ local function Build()
 	local body = CreateFrame("Frame", nil, frame.content)
 	body:SetPoint("TOPLEFT", H.strip, "BOTTOMLEFT", 0, -GAP)
 	body:SetPoint("BOTTOMRIGHT")
+	H.body = body
 	for _, spec in ipairs(TABS) do
-		local page = CreateFrame("Frame", nil, body)
+		local page = CreateFrame("Frame", nil, spec[1] == "overview" and frame.content or body)
 		page:SetAllPoints()
 		page:Hide()
 		pages[spec[1]] = page
 	end
 	BuildRecipes(pages.recipes)
 	ns.BuildLevel(pages.level)
+	ns.BuildOverview(pages.overview)
 	ns.ApplyScale()
 
 	frame:HookScript("OnShow", function()
@@ -856,13 +936,17 @@ ns:On("Loaded", function()
 	end)
 end)
 
-function ns:Open()
-	if not ns.OwnOpen() then
-		F:Print(L.CRF_NO_PROFESSION)
-		return
-	end
+-- the window on a page (tab: overview, recipes or level; the overview when no profession is open)
+function ns:Open(tab)
 	Build()
-	if not frame:IsShown() then frame:Show() end
+	if tab then ns.db.tab = tab end
+	if not ns.OwnOpen() then ns.db.tab = "overview" end
+	if frame:IsShown() then ShowTab(ns.db.tab) else frame:Show() end
+end
+
+-- a profession of ours opened (Core.lua's Take): its recipes, or the page last used with one
+function ns:OpenRecipes()
+	ns:Open(ns.db.tab == "overview" and "recipes" or nil)
 end
 
 function ns:Close()
