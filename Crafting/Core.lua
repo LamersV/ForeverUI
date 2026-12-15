@@ -767,7 +767,13 @@ end
 
 local function Take()
 	if parked then
-		if not ns.OwnOpen() then HandOver() end
+		if not ns.OwnOpen() then
+			HandOver()
+		elseif Switching() and ns.IsShown and ns.IsShown() then
+			-- another of ours asked from ours while one was parked: the game's window stays shown
+			-- (no OnShow), so the page asked (a card of the overview: the recipes) is shown here
+			ns:Open()
+		end
 		return
 	end
 	if not Eligible() then return end

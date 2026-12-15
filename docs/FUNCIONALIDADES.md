@@ -1702,11 +1702,12 @@ Com as duas abas nossas, a busca do jogo passava por baixo da segunda: o jogo re
 
 ## Profissões: o cartão abre as receitas no primeiro clique (15/12/2026, R58)
 
-Na visão geral, o primeiro clique num cartão abria a profissão (título e ícone trocavam), mas a janela ficava na visão geral: a janela do jogo reabre na página Profissões em que estava antes de ir para a da profissão, e isso era lido como um pedido da visão geral (`TakeBook` em `Crafting/Core.lua`). Agora, com uma profissão pedida pela nossa janela, a página Profissões do jogo é ignorada. Só `/reload`.
+Na visão geral, o primeiro clique num cartão abria a profissão (título e ícone trocavam), mas a janela ficava na visão geral: a janela do jogo reabre na página Profissões em que estava antes de ir para a da profissão, e isso era lido como um pedido da visão geral (`TakeBook` em `Crafting/Core.lua`). Agora, com uma profissão pedida pela nossa janela, a página Profissões do jogo é ignorada. **Não bastou (teste de 15/12):** a causa real era outra. Com uma profissão já aberta por trás (a janela do jogo estacionada, R49-09), a troca de profissão não fecha nem reabre a janela do jogo, e só a reabertura levava às receitas. Agora a troca pedida pela nossa janela mostra a página pedida também nesse caso (`Take` em `Crafting/Core.lua`). Só `/reload`.
 
 | # | O quê | Como testar | ✔ |
 |---|---|---|---|
 | R58-01 | Primeiro clique | `/reload`, K: a visão geral. Clicar no cartão de Pesca (ou Couraria): abre direto nas receitas, no primeiro clique, sem a janela do jogo piscar | ⬜ |
+| R58-04 | Com uma profissão aberta | Abrir as receitas de Primeiros Socorros, clicar no marcador Profissões (visão geral, o ícone de Primeiros Socorros na aba do lado) e clicar no cartão de Pesca: abre as receitas de Pesca no primeiro clique. Clicar no cartão de Primeiros Socorros (a que já estava aberta) também volta às receitas | ⬜ |
 | R58-02 | Outra profissão | Das receitas de uma, voltar ao marcador Profissões e clicar no cartão de outra: abre as receitas dela no primeiro clique | ⬜ |
 | R58-03 | K continua | Com a visão geral aberta, K fecha (como antes). Com as receitas abertas, K mostra a visão geral (R49-09) | ⬜ |
 
