@@ -8,8 +8,11 @@
 	passive one or one not learned yet), the name and rank, the level it was learned at, "Passive",
 	its cost (C_Spell.GetSpellPowerCost) and, for an active spell no action bar holds, "Not on the
 	bars" in amber (C_ActionBar.FindSpellActionButtons on its base spell; a macro of the spell does
-	not count). Search (name or rank; no accents, any case), and two filters: Not on the bars,
-	Hide passives.
+	not count). Search (name or rank; no accents, any case, on the title's line), and three
+	filters: Not on the bars, Hide passives, Highest rank only (of the spells of one name in a skill
+	line, the highest rank learned, by the number in the rank, then the level, then the book's
+	order; none learned yet: the next one to learn). Highest rank only is kept for the account
+	(F.Skins:DB().spellsBestOnly); the other two start off.
 
 	No click casts: a drag puts the spell on the cursor for the bars (C_SpellBook.PickupSpellBookItem,
 	not protected), Shift-click links it, the tooltip is the game's (SetSpellBookItem). Flyouts,
@@ -40,6 +43,8 @@ F.AddStrings({
 	SPA_F_OFFBARS_TIP = "Only the active spells no action bar slot holds (a macro of the spell does not count).",
 	SPA_F_PASSIVE = "Hide passives",
 	SPA_F_PASSIVE_TIP = "Leaves out the passive spells.",
+	SPA_F_BEST = "Highest rank only",
+	SPA_F_BEST_TIP = "Of each spell with ranks, only the highest one learned (or the next one to learn, if none is).",
 	SPA_PET = "Pet",
 	SPA_LEVEL = "Level %d",
 	SPA_PASSIVE = "Passive",
@@ -57,6 +62,8 @@ F.AddStrings({
 	SPA_F_OFFBARS_TIP = "Só as magias ativas que nenhum espaço das barras de ação tem (uma macro da magia não conta).",
 	SPA_F_PASSIVE = "Sem passivas",
 	SPA_F_PASSIVE_TIP = "Tira as magias passivas.",
+	SPA_F_BEST = "Só o grau mais alto",
+	SPA_F_BEST_TIP = "De cada magia com graus, só o mais alto aprendido (ou o próximo a aprender, se nenhum foi).",
 	SPA_PET = "Ajudante",
 	SPA_LEVEL = "Nível %d",
 	SPA_PASSIVE = "Passiva",
@@ -76,7 +83,13 @@ local SEARCH_W = 160
 local DIM = 0.55
 
 local page, list, count, search
-local R = {all = {}, view = {}, offBars = false, noPassive = false}
+
+-- the one filter kept between sessions (account): F.Skins:DB(), the skins' table
+if F.Skins and F.Skins.defaults then F.Skins.defaults.spellsBestOnly = false end
+local function Saved()
+	return F.Skins and F.Skins.DB and F.Skins:DB() or nil
+end
+local R = {all = {}, view = {}, offBars = false, noPassive = false, bestOnly = false}
 
 
 --[[ The spells ]]--
@@ -129,6 +142,38 @@ local function Entry(slot, bank)
 	return entry
 end
 
+-- the rank as a number ("Rank 3": 3), to compare the ranks of one spell
+local function RankOf(entry)
+	return entry.sub and tonumber(entry.sub:match("%d+")) or 0
+end
+
+local function Stronger(a, b)
+	local ra, rb = RankOf(a), RankOf(b)
+	if ra ~= rb then return ra > rb end
+	local la, lb = a.level or 0, b.level or 0
+	if la ~= lb then return la > lb end
+	return a.slot > b.slot
+end
+
+-- marks entry.best on one spell per name in a group: the highest rank learned, else the next one
+-- to learn (the weakest not learned)
+local function MarkBest(items)
+	local best = {}
+	for _, entry in ipairs(items) do
+		local held = best[entry.name]
+		if not held then
+			best[entry.name] = entry
+		elseif held.future ~= entry.future then
+			if held.future then best[entry.name] = entry end
+		elseif entry.future then
+			if Stronger(held, entry) then best[entry.name] = entry end
+		elseif Stronger(entry, held) then
+			best[entry.name] = entry
+		end
+	end
+	for _, entry in ipairs(items) do entry.best = best[entry.name] == entry end
+end
+
 -- every skill line's spells, then the pet's: {{header = true, text}, entry, entry...}
 local function Read()
 	local all = R.all
@@ -144,6 +189,7 @@ local function Read()
 				local entry = Entry(slot, player)
 				if entry then group.items[#group.items + 1] = entry end
 			end
+			MarkBest(group.items)
 			if #group.items > 0 then all[#all + 1] = group end
 		end
 	end
@@ -155,6 +201,7 @@ local function Read()
 				local entry = Entry(slot, pet)
 				if entry then group.items[#group.items + 1] = entry end
 			end
+			MarkBest(group.items)
 			if #group.items > 0 then all[#all + 1] = group end
 		end
 	end
@@ -162,6 +209,7 @@ end
 
 local function Keep(entry)
 	if R.noPassive and entry.passive then return false end
+	if R.bestOnly and not entry.best then return false end
 	if R.offBars and entry.onBars ~= false then return false end
 	local query = R.query
 	return not query or query == "" or entry.fold:find(query, 1, true) ~= nil
@@ -303,23 +351,35 @@ local function Build(frame)
 			R.query = F.Fold(text)
 			Fill()
 		end})
-	search:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -GAP)
+	search:SetPoint("RIGHT", page, "RIGHT", -PAD, 0)
+	search:SetPoint("TOP", title, "TOP", 0, 2)
 	local offBars = UI.Check(page, {label = L.SPA_F_OFFBARS, tooltip = {L.SPA_F_OFFBARS, L.SPA_F_OFFBARS_TIP},
 		onChange = function(value)
 			R.offBars = value and true or false
 			Fill()
 		end})
-	offBars:SetPoint("LEFT", search, "RIGHT", GAP, 0)
+	offBars:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -GAP)
 	local passive = UI.Check(page, {label = L.SPA_F_PASSIVE, tooltip = {L.SPA_F_PASSIVE, L.SPA_F_PASSIVE_TIP},
 		onChange = function(value)
 			R.noPassive = value and true or false
 			Fill()
 		end})
 	passive:SetPoint("LEFT", offBars, "RIGHT", GAP, 0)
+	local best = UI.Check(page, {label = L.SPA_F_BEST, tooltip = {L.SPA_F_BEST, L.SPA_F_BEST_TIP},
+		onChange = function(value)
+			R.bestOnly = value and true or false
+			local db = Saved()
+			if db then db.spellsBestOnly = R.bestOnly end
+			Fill()
+		end})
+	local db = Saved()
+	R.bestOnly = db and db.spellsBestOnly and true or false
+	best:SetChecked(R.bestOnly)
+	best:SetPoint("LEFT", passive, "RIGHT", GAP, 0)
 
 	list = UI.List(page, {rowHeight = ROW, spacing = 2, empty = L.SPA_EMPTY,
 		build = BuildRow, update = UpdateRow, onClick = ClickRow})
-	list:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -GAP)
+	list:SetPoint("TOPLEFT", offBars, "BOTTOMLEFT", 0, -GAP)
 	list:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 end
 

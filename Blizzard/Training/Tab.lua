@@ -25,7 +25,8 @@
 	the search box is kept clear of the last of our tabs.
 
 	Taint: all of it is frames of ours (children of the book, so they go with it); on the game's
-	frames only hooksecurefunc (the tab system's SetTab) and HookScript (the search box's text,
+	frames only hooksecurefunc (the tab system's SetTab, the book's ResizeSearchBox and
+	SetMinimized) and HookScript (the search box's text,
 	the tab system's size) and the search box's width (geometry, out of combat).
 --]]
 
@@ -425,12 +426,15 @@ end
 
 --[[ Our tabs; the book's search box clear of the last ]]--
 
+-- The game sizes the box again on many calls (ResizeSearchBox: the tab system's right edge to the
+-- box's, less 70 on Camelot; from UpdateAttic, SetMinimized, the tabs' OnSizeChanged...), which our
+-- tabs outgrow from the second on: each of those is followed here.
 local function FitSearch()
 	local box = book.SearchBox
 	local last = pages[#pages] and pages[#pages].button
 	if InCombatLockdown() or not (Kit.IsFrame(box) and last and last:IsShown()) then return end
-	local mine, left, right = last:GetRight(), box:GetLeft(), box:GetRight()
-	if not (mine and left and right) or left >= mine + SEARCH_ROOM then return end
+	local mine, right, width = last:GetRight(), box:GetRight(), box:GetWidth()
+	if not (mine and right and width) or right - width >= mine + SEARCH_ROOM then return end
 	box:SetWidth(math.max(SEARCH_MIN, right - mine - SEARCH_ROOM))
 end
 
@@ -500,9 +504,13 @@ function Training.Attach(theBook, theCard, repaintTabs)
 			if userInput and openKey then SetOpen(nil) end
 		end)
 	end
+	-- (the tabs' OnSizeChanged calls a closure of the game's ResizeSearchBox made at OnLoad: the
+	-- hook below misses it)
 	tabs:HookScript("OnSizeChanged", function() F.Call(FitSearch) end)
-	if type(book.SetMinimized) == "function" then
-		hooksecurefunc(book, "SetMinimized", function() F.Call(FitSearch) end)
+	for _, method in ipairs({"ResizeSearchBox", "SetMinimized"}) do
+		if type(book[method]) == "function" then
+			hooksecurefunc(book, method, function() F.Call(FitSearch) end)
+		end
 	end
 	FitSearch()
 end

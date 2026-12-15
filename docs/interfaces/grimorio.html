@@ -88,7 +88,7 @@
 	.fw > .medal img { width: 40px; height: 40px; }
 	/* ---- página “Todas as magias” (Blizzard/Training/All.lua): ROW 36, ICON 28, SEARCH_W 160 ---- */
 	.al .bar { position: absolute; left: 12px; top: 40px; display: flex; gap: 8px; align-items: center; }
-	.al .bar .fi { width: 160px; }
+	.al .sx { position: absolute; right: 12px; top: 10px; width: 160px; }
 	.al .lst { position: absolute; left: 12px; right: 12px; top: 72px; bottom: 12px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: 6px; padding: 4px 22px 4px 4px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
 	.al .hh { height: 36px; flex: none; display: flex; align-items: center; padding: 0 8px; font-size: 13px; color: var(--title); }
 	.al .rw { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; border-radius: 4px; position: relative; }
@@ -180,7 +180,7 @@
 		<li><span class="n">1</span><div><b>Barra de título</b> — título na fonte Title, linha suave 25 px abaixo do topo, nossos botões de maximizar e fechar (22, 4 px entre eles).<span class="src">DressTitleButtons · SpellBook.lua:176-186 · TITLE_H 25</span></div></li>
 		<li><span class="n">2</span><div><b>Abas das escolas</b> — uma fileira de caixas separadas de 40 à direita do medalhão (a aba do jogo tem 44 × 32, 1 px entre elas), a aba Geral com o nosso ícone pintado da classe (<code>Media/Classes</code>), as das especializações com o nosso ícone pintado de <code>Media/Specs</code> (o mesmo da janela de talentos); a escolhida em ciano.<span class="src">DressTab · PaintTab · ClassTabIcon · Kit.TabBox · Kit.SpecIcon</span></div></li>
 		<li><span class="n">3</span><div><b>Aba “O que treinar”</b> (do ForeverUI) — mesma caixa, logo depois das abas do livro, com o nosso ícone pintado <code>spell_training</code>. Enquanto ela está aberta, as abas do livro ficam sem seleção.<span class="src">MakeTab · Training/Tab.lua:386-400</span></div></li>
-		<li><span class="n">4</span><div><b>Busca e opções</b> — a busca do jogo na nossa caixa (22 de altura, ciano com o foco); o botão de opções como caixa de 20 × 22 com o chevron. A busca encolhe para não passar por baixo da nossa aba.<span class="src">Kit.SearchBox · DressSettings (SpellBook.lua:327) · FitSearch</span></div></li>
+		<li><span class="n">4</span><div><b>Busca e opções</b> — a busca do jogo na nossa caixa (22 de altura, ciano com o foco); o botão de opções como caixa de 20 × 22 com o chevron. A busca encolhe para não passar por baixo das nossas abas, depois de cada vez que o jogo a redimensiona.<span class="src">Kit.SearchBox · DressSettings (SpellBook.lua:327) · FitSearch</span></div></li>
 		<li><span class="n">5</span><div><b>Cartão das páginas</b> — das abas até a borda do botão de opções, embaixo das páginas; o pergaminho e o marcador do livro somem.<span class="src">DressBook (SpellBook.lua:189) · PANEL_TOP/LEFT 70 · PANEL_RIGHT 20 · PANEL_BOTTOM 16</span></div></li>
 		<li><span class="n">6</span><div><b>Cabeçalho da página</b> — título em 18 (o do jogo é bem maior), dourado, na borda esquerda do conteúdo, com a nossa linha 6 px acima da base do cabeçalho.<span class="src">TITLE_SIZE 18 · HEADER_LINE_Y 6 · TITLE_GAP 8</span></div></li>
 		<li><span class="n">7</span><div><b>Feitiço</b> — ícone de 40 (o do jogo tem 36) recortado e quadrado na nossa caixa; nome em 14, grau em 12 cinza. Duas colunas, linhas de 60 com 10 entre elas: 7 fileiras por página.<span class="src">ICON_SIZE 40 · NAME_SIZE 14 · SUBTEXT_SIZE 12 · VIEW_H 580</span></div></li>
@@ -285,13 +285,14 @@
 
 			<div class="tr al" style="left:23px;top:84px;width:484px;height:616px">
 				<span class="t-title ttl">Todas as magias <span class="t-small" style="color:var(--textMuted)">&nbsp;64 magias</span></span>
+				<span class="fi sx"><i class="glyph g-search"></i><span class="ph">Magia ou grau</span></span>
 				<div class="bar">
-					<span class="fi"><i class="glyph g-search"></i><span class="ph">Magia ou grau</span></span>
 					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Fora das barras</label>
 					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Sem passivas</label>
+					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Só o grau mais alto</label>
 				</div>
-				<span class="mk" style="left:60px;top:42px">13</span>
-				<span class="mk" style="left:230px;top:42px">14</span>
+				<span class="mk" style="left:300px;top:12px">13</span>
+				<span class="mk" style="left:380px;top:42px">14</span>
 				<div class="lst">
 					<div class="hh">Mago</div>
 					<div class="rw "><span class="slot"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><span class="ft"><span class="nm">Seta de Gelo<i>Grau 9</i></span><span class="dt">Nível 50  ·  290 Mana</span></span></div>
@@ -312,8 +313,8 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">12</span><div><b>Todas as magias</b> — a segunda aba nossa, depois de “O que treinar”; uma das duas aberta por vez, as abas do livro apagadas enquanto isso. Ícone provisório (<code>temp/prompts/icons/81-spellbook-all.md</code>).<span class="src">Training.AddBookPage · Blizzard/Training/Tab.lua</span></div></li>
-		<li><span class="n">13</span><div><b>Busca</b> — pelo nome ou pelo grau, sem acento, em todas as escolas de uma vez.<span class="src">Fill · Blizzard/Training/All.lua</span></div></li>
-		<li><span class="n">14</span><div><b>Filtros</b> — Fora das barras (só as ativas que nenhum espaço de barra tem; uma macro da magia não conta) e Sem passivas.<span class="src">Keep · Blizzard/Training/All.lua</span></div></li>
+		<li><span class="n">13</span><div><b>Busca</b> — na linha do título, à direita: pelo nome ou pelo grau, sem acento, em todas as escolas de uma vez.<span class="src">Fill · Blizzard/Training/All.lua</span></div></li>
+		<li><span class="n">14</span><div><b>Filtros</b> — Fora das barras (só as ativas que nenhum espaço de barra tem; uma macro da magia não conta), Sem passivas e Só o grau mais alto (de cada magia com graus, o mais alto aprendido; nenhum aprendido: o próximo a aprender).<span class="src">Keep · Blizzard/Training/All.lua</span></div></li>
 		<li><span class="n">15</span><div><b>Escola</b> — cada aba do livro (a classe, Geral, profissões) e o ajudante viram um cabeçalho; sem páginas, com rolagem.<span class="src">Read · Blizzard/Training/All.lua</span></div></li>
 		<li><span class="n">16</span><div><b>Fora das barras</b> — em âmbar, na magia ativa que nenhuma barra tem. Arrastar a linha põe a magia numa barra; Shift+clique põe o link; a dica é a do jogo. Clique não lança.<span class="src">OnBars · BuildRow</span></div></li>
 		<li><span class="n">17</span><div><b>Passiva</b> — ícone em cinza e “Passiva” na linha de baixo, com o nível em que foi aprendida e o custo das ativas.<span class="src">Detail · Blizzard/Training/All.lua</span></div></li>

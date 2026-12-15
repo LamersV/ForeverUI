@@ -1652,3 +1652,13 @@ Item 5a do `docs/PLANO-JANELAS.md`. Uma segunda aba nossa no grimório, depois d
 | R56-03 | Fora das barras | Uma magia ativa que não está em nenhuma barra mostra "Fora das barras" em âmbar. Arrastá-la para uma barra tira a marca (num instante). O filtro "Fora das barras" deixa só essas. Uma magia que só está numa macro continua marcada (a dica do filtro avisa) | ⬜ |
 | R56-04 | Busca, arrastar, link | A busca acha "gelo" em todas as escolas, sem acento. "Sem passivas" tira as passivas. Arrastar uma linha leva a magia ao cursor. Shift+clique põe o link no chat. A dica é a do jogo, mais a linha de ajuda. O clique simples não faz nada | ⬜ |
 | R56-05 | Sem erro | Abrir e trocar as páginas em combate e fora dele, aprender uma magia com a página aberta (ela atualiza), trocar de especialização. Nenhum erro no capturador; `/foui taint` sem nada novo | ⬜ |
+
+## Grimório: busca do livro e "Só o grau mais alto" (15/12/2026, R57)
+
+Com as duas abas nossas, a busca do jogo passava por baixo da segunda: o jogo recalcula a largura dela (`ResizeSearchBox`, 70 px depois das abas dele) em várias ocasiões, e o nosso ajuste não vinha depois de todas. Agora vem (`Blizzard/Training/Tab.lua`). Na página "Todas as magias", a busca subiu para a linha do título e entrou o filtro "Só o grau mais alto" (`Blizzard/Training/All.lua`). Só `/reload`. Mockup: `grimorio.html`, marcadores 4, 13 e 14.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R57-01 | Busca do livro | `/reload`, abrir o grimório (P): a busca do jogo começa depois da aba "Todas as magias", sem passar por baixo. Continua assim ao trocar de aba do livro, abrir as nossas páginas, maximizar e minimizar a janela, e depois de aprender uma magia | ⬜ |
+| R57-02 | Busca da página | Em "Todas as magias", a busca fica à direita do título, e os três filtros na linha de baixo, sem cortar nada | ⬜ |
+| R57-03 | Só o grau mais alto | Ligar: de Arma da Marca Gélida fica só o maior grau aprendido (Grau 4), e o mesmo nas outras magias com graus. Magias sem grau (Atacar, Racial, Passiva) continuam. Uma magia com nenhum grau aprendido mostra só o próximo a aprender. Junto com "Fora das barras": uma magia cujo maior grau está na barra não aparece, mesmo com os graus menores fora. O filtro continua ligado depois de `/reload` e em outro personagem (os outros dois voltam desligados) | ⬜ |
