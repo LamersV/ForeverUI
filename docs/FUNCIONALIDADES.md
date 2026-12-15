@@ -1720,3 +1720,12 @@ Uma opção da conversa que abre o treinador, o vendedor, o mestre de voo, o ban
 | R59-01 | Treinador | Falar com o treinador da classe e escolher "Ensine-me...": a conversa some e fica só a janela do treinador, que continua funcionando (aprender, Treinar tudo) | ⬜ |
 | R59-02 | Outros | O mesmo num vendedor com conversa (estalajadeiro > "Quero ver suas mercadorias"), no mestre de voo e no banqueiro | ⬜ |
 | R59-03 | Continua igual | Uma opção que leva a outra página de conversa ou a uma missão continua na mesma janela, sem piscar. Esc/"Até logo" fecha a conversa como antes | ⬜ |
+
+## Profissões: o nome do reagente chega sozinho (15/12/2026, R60)
+
+Um reagente que o jogo ainda não tinha carregado aparecia como "item 8152" até a próxima atualização (a dica já mostrava o nome certo). Agora a janela pede o item ao jogo e, quando o nome chega (`GET_ITEM_INFO_RECEIVED`, ouvido só enquanto falta algum nome), desenha de novo a receita e a página Subir nível (`ItemName` em `Crafting/Window.lua`). Só `/reload`.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R60-01 | Nome do reagente | Logo depois de entrar no jogo, abrir as receitas e clicar em receitas com reagentes pouco comuns (Manto do Grande Vodu): se aparecer "item NNNN", em menos de um segundo vira o nome, na cor da qualidade, sem passar o mouse | ⬜ |
+| R60-02 | Subir nível | O mesmo na página Subir nível ("falta ...") | ⬜ |

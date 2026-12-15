@@ -153,9 +153,19 @@ local function QualityColor(itemID)
 	end
 end
 
+-- An item's name, or nil while the game has not loaded it yet ("item 8152" for now): then it is
+-- asked for, and the pages that show names are drawn again once it comes (GET_ITEM_INFO_RECEIVED,
+-- listened to only while a name is awaited; see the end of this file).
+local awaited, names = {}, CreateFrame("Frame")
 local function ItemName(itemID)
 	local prof = ns.Prof()
-	return prof and prof:ItemName(itemID)
+	local name = prof and prof:ItemName(itemID)
+	if not name and type(itemID) == "number" and not awaited[itemID] then
+		awaited[itemID] = true
+		names:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+	end
+	return name
 end
 
 local function ItemIcon(itemID)
@@ -921,6 +931,18 @@ ns:On("Progress", function()
 	if not Shown() then return end
 	F.Call(UpdateProgress)
 	F.Call(UpdateButtons)
+end)
+
+-- a name awaited came (or the game gave up on it): the recipe and Level up drawn again, once per burst
+names:SetScript("OnEvent", function(_, _, itemID)
+	if not awaited[itemID] then return end
+	awaited[itemID] = nil
+	if next(awaited) == nil then names:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
+	ns:Defer("itemNames", function()
+		if not Shown() then return end
+		F.Call(UpdateDetail)
+		F.Call(FillLevel)
+	end, 0.1)
 end)
 
 -- the Hub's shopping list and its reading of the recipes (the guide's suggestions)
