@@ -1709,3 +1709,13 @@ Na visão geral, o primeiro clique num cartão abria a profissão (título e íc
 | R58-01 | Primeiro clique | `/reload`, K: a visão geral. Clicar no cartão de Pesca (ou Couraria): abre direto nas receitas, no primeiro clique, sem a janela do jogo piscar | ⬜ |
 | R58-02 | Outra profissão | Das receitas de uma, voltar ao marcador Profissões e clicar no cartão de outra: abre as receitas dela no primeiro clique | ⬜ |
 | R58-03 | K continua | Com a visão geral aberta, K fecha (como antes). Com as receitas abertas, K mostra a visão geral (R49-09) | ⬜ |
+
+## Conversa: fecha quando o NPC abre outra janela (15/12/2026, R59)
+
+Uma opção da conversa que abre o treinador, o vendedor, o mestre de voo, o banco e afins deixava a nossa janela de conversa aberta por cima (o jogo avisa que a interação continua, e ela esperava a próxima página). Agora ela fecha sozinha quando o jogo abre outra interação (`PLAYER_INTERACTION_MANAGER_FRAME_SHOW`, em `Blizzard/Dialogue/Core.lua`), sem encerrar a nova. Só `/reload`.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R59-01 | Treinador | Falar com o treinador da classe e escolher "Ensine-me...": a conversa some e fica só a janela do treinador, que continua funcionando (aprender, Treinar tudo) | ⬜ |
+| R59-02 | Outros | O mesmo num vendedor com conversa (estalajadeiro > "Quero ver suas mercadorias"), no mestre de voo e no banqueiro | ⬜ |
+| R59-03 | Continua igual | Uma opção que leva a outra página de conversa ou a uma missão continua na mesma janela, sem piscar. Esc/"Até logo" fecha a conversa como antes | ⬜ |

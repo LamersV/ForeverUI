@@ -1079,12 +1079,29 @@ end
 
 local QUEST_KINDS = {detail = true, progress = true, complete = true, greeting = true}
 
+-- The interactions that go on in our window (talk, quests); any other the NPC opens from a gossip
+-- option (trainer, vendor, flight master, bank...: GOSSIP_CLOSED says the interaction continues)
+-- shows the game's window or ours for it, and the conversation hides at once, quietly (closing
+-- the gossip then would end the new interaction).
+local function KeepsTalking(kind)
+	local types = Enum and Enum.PlayerInteractionType
+	if not types then return true end
+	return kind == types.None or kind == types.Gossip or kind == types.QuestGiver
+end
+
 local core = {
 	GOSSIP_CLOSED = function(continuing)
 		if D.kind == "gossip" and not continuing then HideSoon() end
 	end,
 	QUEST_FINISHED = function()
 		if QUEST_KINDS[D.kind] then HideSoon() end
+	end,
+	PLAYER_INTERACTION_MANAGER_FRAME_SHOW = function(kind)
+		if not (window and window:IsShown()) or KeepsTalking(kind) then return end
+		if D.kind ~= "gossip" and D.kind ~= "greeting" then return end
+		quietHide = true
+		window:Hide()
+		quietHide = nil
 	end,
 	PLAYER_REGEN_DISABLED = function()
 		if window then
@@ -1104,7 +1121,7 @@ local EVENTS = {
 	"GOSSIP_SHOW", "GOSSIP_CLOSED", "GOSSIP_CONFIRM", "GOSSIP_CONFIRM_CANCEL", "GOSSIP_ENTER_CODE",
 	"QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_FINISHED",
 	"QUEST_ITEM_UPDATE", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "PLAYER_MONEY",
-	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
 }
 
 local listener = CreateFrame("Frame")
