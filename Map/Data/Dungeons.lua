@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.47 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.53 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
@@ -80,7 +80,7 @@ ns.dungeons = {
 		{n = "Dire Maul (East)", x = 0.648, y = 0.302, min = 54, max = 60},
 	},
 	[1445] = {
-		{n = "Alcaz Prison", x = 0.75, y = 0.147, min = 48, max = 55},
+		{n = "Alcaz Prison", x = 0.753, y = 0.141, min = 48, max = 55},
 		{n = "Onyxia's Lair", x = 0.526, y = 0.768, min = 60, max = 60, e = "raid"},
 	},
 	[1446] = {
