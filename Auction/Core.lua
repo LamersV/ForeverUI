@@ -67,6 +67,8 @@ F.AddStrings({
 	AHX_SEARCHING = "Searching...",
 	AHX_WAITING = "Waiting for the server...",
 	AHX_FAILED = "The game did not allow it now.",
+	AHX_BLOCKED = "The game does not let an addon do that here.",
+	AHX_BLOCKED_Q = "The game does not let an addon do that here (%s).\n\nOpen the game's auction house window to finish it there?",
 	-- time left
 	AHX_TIME_SHORT = "< 30 min",
 	AHX_TIME_MEDIUM = "30 min - 2 h",
@@ -127,6 +129,8 @@ F.AddStrings({
 	AHX_SEARCHING = "Buscando...",
 	AHX_WAITING = "Esperando o servidor...",
 	AHX_FAILED = "O jogo não deixou agora.",
+	AHX_BLOCKED = "O jogo não deixa um addon fazer isso aqui.",
+	AHX_BLOCKED_Q = "O jogo não deixa um addon fazer isso aqui (%s).\n\nAbrir a janela da casa de leilões do jogo para terminar por lá?",
 	AHX_TIME_SHORT = "< 30 min",
 	AHX_TIME_MEDIUM = "30 min - 2 h",
 	AHX_TIME_LONG = "2 - 12 h",
@@ -515,6 +519,40 @@ function ns.ToggleFavorite(itemKey)
 end
 
 
+--[[ The game's actions ]]--
+
+-- Buying, posting and cancelling call the game by name inside a closure: a protected function
+-- called through pcall itself is reported only as "UNKNOWN()". The game fires
+-- ADDON_ACTION_BLOCKED inside the refused call (handled below): Act then returns false, "blocked".
+local acting -- the action being called, while Act runs
+local refusedBy -- the function the game refused during it
+local lastAction, lastActionAt -- in case the event comes after the call
+
+local function Act(name, call)
+	acting, refusedBy = name, nil
+	lastAction, lastActionAt = name, GetTime()
+	local ok, a, b = pcall(call)
+	acting = nil
+	if refusedBy then return false, "blocked" end
+	return ok, a, b
+end
+
+-- The game refused one: our dialog offers its own window, where the purchase works.
+local function Refused(name)
+	F.UI.Confirm({title = L.AHX_BLOCKED, text = L.AHX_BLOCKED_Q:format(name or "?"), accept = L.AHX_GAME_WINDOW,
+		medallion = ns.icon, onAccept = function() ns.OpenGameWindow() end})
+end
+
+local function Failed(why, name)
+	if why == "blocked" then
+		ns.Status(L.AHX_BLOCKED, "danger")
+		Refused(refusedBy or name)
+	else
+		ns.Status(L.AHX_FAILED, "danger")
+	end
+end
+
+
 --[[ Buying ]]--
 
 local buying -- the commodity purchase waiting for the server's price: {itemID, quantity, total, name}
@@ -524,10 +562,11 @@ local buying -- the commodity purchase waiting for the server's price: {itemID, 
 function ns.BuyCommodity(itemID, quantity, total, name)
 	if not (itemID and quantity and quantity > 0) or not ns.Ready() then return end
 	buying = {itemID = itemID, quantity = quantity, total = total or 0, name = name or ""}
-	local ok = pcall(C_AuctionHouse.StartCommoditiesPurchase, itemID, quantity, total and floor(total / quantity) or nil)
+	local unit = total and floor(total / quantity) or nil
+	local ok, why = Act("StartCommoditiesPurchase", function() C_AuctionHouse.StartCommoditiesPurchase(itemID, quantity, unit) end)
 	if not ok then
 		buying = nil
-		ns.Status(L.AHX_FAILED, "danger")
+		Failed(why, "StartCommoditiesPurchase")
 		return
 	end
 	ns.Status(L.AHX_QUOTE)
@@ -545,9 +584,13 @@ local function OnPriceUpdated(_, unit, total)
 	F.UI.Confirm({title = L.AHX_BUY, text = text, accept = L.AHX_BUY, medallion = ns.icon,
 		onAccept = function()
 			if buying ~= want then return end
-			if not pcall(C_AuctionHouse.ConfirmCommoditiesPurchase, want.itemID, want.quantity) then
+			local ok, why = Act("ConfirmCommoditiesPurchase", function()
+				C_AuctionHouse.ConfirmCommoditiesPurchase(want.itemID, want.quantity)
+			end)
+			if not ok then
 				buying = nil
-				ns.Status(L.AHX_FAILED, "danger")
+				pcall(C_AuctionHouse.CancelCommoditiesPurchase)
+				Failed(why, "ConfirmCommoditiesPurchase")
 				return
 			end
 			ns.Status(L.AHX_WAITING)
@@ -579,10 +622,11 @@ function ns.BuyItem(result, name)
 		medallion = ns.icon,
 		onAccept = function()
 			if not ns.Ready() then return end
-			if pcall(C_AuctionHouse.PlaceBid, result.auctionID, amount) then
+			local ok, why = Act("PlaceBid", function() C_AuctionHouse.PlaceBid(result.auctionID, amount) end)
+			if ok then
 				ns.Status(L.AHX_WAITING)
 			else
-				ns.Status(L.AHX_FAILED, "danger")
+				Failed(why, "PlaceBid")
 			end
 		end})
 end
@@ -598,12 +642,16 @@ function ns.Post(item)
 	if not ns.Ready() then return false end
 	local ok, confirm
 	if item.commodity then
-		ok, confirm = pcall(C_AuctionHouse.PostCommodity, item.location, item.duration, item.quantity, item.price)
+		ok, confirm = Act("PostCommodity", function()
+			return C_AuctionHouse.PostCommodity(item.location, item.duration, item.quantity, item.price)
+		end)
 	else
-		ok, confirm = pcall(C_AuctionHouse.PostItem, item.location, item.duration, item.quantity, nil, item.price)
+		ok, confirm = Act("PostItem", function()
+			return C_AuctionHouse.PostItem(item.location, item.duration, item.quantity, nil, item.price)
+		end)
 	end
 	if not ok then
-		ns.Status(L.AHX_FAILED, "danger")
+		Failed(confirm, item.commodity and "PostCommodity" or "PostItem")
 		return false
 	end
 	posting = confirm and item or nil
@@ -624,11 +672,17 @@ local function OnPostWarning()
 		onAccept = function()
 			if posting ~= item then return end
 			posting = nil
+			local ok, why
 			if item.commodity then
-				pcall(C_AuctionHouse.ConfirmPostCommodity, item.location, item.duration, item.quantity, item.price)
+				ok, why = Act("ConfirmPostCommodity", function()
+					C_AuctionHouse.ConfirmPostCommodity(item.location, item.duration, item.quantity, item.price)
+				end)
 			else
-				pcall(C_AuctionHouse.ConfirmPostItem, item.location, item.duration, item.quantity, nil, item.price)
+				ok, why = Act("ConfirmPostItem", function()
+					C_AuctionHouse.ConfirmPostItem(item.location, item.duration, item.quantity, nil, item.price)
+				end)
 			end
+			if not ok then Failed(why, item.commodity and "ConfirmPostCommodity" or "ConfirmPostItem") end
 		end,
 		onCancel = function() if posting == item then posting = nil end end})
 end
@@ -645,10 +699,11 @@ function ns.CancelAuction(auctionID, name)
 	F.UI.Confirm({title = L.AHX_CANCEL, text = text, accept = L.AHX_CANCEL, danger = true, medallion = ns.icon,
 		onAccept = function()
 			if not ns.Ready() then return end
-			if pcall(C_AuctionHouse.CancelAuction, auctionID) then
+			local ok, why = Act("CancelAuction", function() C_AuctionHouse.CancelAuction(auctionID) end)
+			if ok then
 				ns.Status(L.AHX_WAITING)
 			else
-				ns.Status(L.AHX_FAILED, "danger")
+				Failed(why, "CancelAuction")
 			end
 		end})
 end
@@ -690,7 +745,25 @@ local function OnShowError()
 	ns:Fire("Error")
 end
 
+-- ADDON_ACTION_BLOCKED / FORBIDDEN for ForeverUI: inside Act (the usual case) it only marks the
+-- call; arriving just after one, it undoes the purchase waiting and tells (once per action).
+local function OnBlocked(_, addon, func)
+	if addon ~= F.addon then return end
+	local name = (type(func) == "string" and func ~= "UNKNOWN()") and func or nil
+	if acting then
+		refusedBy = name or acting
+	elseif lastAction and GetTime() - (lastActionAt or 0) < 1 then
+		local action = lastAction
+		lastAction = nil
+		buying, posting = nil, nil
+		ns.Status(L.AHX_BLOCKED, "danger")
+		Refused(name or action)
+	end
+end
+
 local HANDLERS = {
+	ADDON_ACTION_BLOCKED = OnBlocked,
+	ADDON_ACTION_FORBIDDEN = OnBlocked,
 	COMMODITY_PRICE_UPDATED = OnPriceUpdated,
 	COMMODITY_PRICE_UNAVAILABLE = function()
 		F.UI.CloseConfirm()

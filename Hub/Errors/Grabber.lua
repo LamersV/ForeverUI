@@ -204,8 +204,12 @@ end
 
 --[[ Game events ]]--
 
+-- The game fires these inside the blocked call: the stack then shows which line of ours made
+-- it (a protected function called through pcall is named only "UNKNOWN()").
 local function OnBlocked(event, addon, func)
-	Grab(L.ERROR_BLOCKED:format(event, addon or "?", func or "?"), true)
+	local stack = debugstack(2)
+	if stack ~= nil and issecretvalue(stack) then stack = nil end
+	Grab(L.ERROR_BLOCKED:format(event, addon or "?", func or "?"), true, stack and {stack = stack} or nil)
 end
 
 local function OnWarning(_, text)

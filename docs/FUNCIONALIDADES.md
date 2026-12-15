@@ -1576,6 +1576,23 @@ Agora a visão geral é uma página da nossa janela (`Crafting/Overview.lua`, ar
 | R49-08 | Barras de chance | Nas receitas, à direita de cada linha: três barras laranja (sempre dá ponto), duas amarelas (quase sempre), uma verde (raramente) ou nenhuma acesa (cinza). O detalhe da receita mostra as mesmas barras antes de "Sempre dá ponto", e a dica da linha diz a chance por extenso. Subir nível também mostra as barras antes do nome | ⬜ |
 | R49-09 | Profissão aberta atrás | Com as receitas abertas, clicar no marcador Profissões mostra a visão geral sem fechar a profissão. Clicar de novo no cartão dela volta às receitas na hora | ⬜ |
 
+## Leilão: compra bloqueada (13/12/2026, R50)
+
+Erro de 13/12/2026, no primeiro teste do R48: ao comprar, "[ADDON_ACTION_BLOCKED] O AddOn '!ForeverUI' tentou chamar a função protegida 'UNKNOWN()'" (x4). A chamada vinha de um `pcall` direto na função do jogo, que esconde o nome. A documentação deste cliente marca `StartCommoditiesPurchase`, `PlaceBid`, `PostItem`, `PostCommodity` e `CancelAuction` com `HasRestrictions`. A suspeita: o cliente não deixa um addon comprar, mesmo dentro do clique.
+
+Agora as ações do leilão chamam o jogo pelo nome (`Act` em `Auction/Core.lua`). Se o jogo bloquear:
+- a nossa janela avisa;
+- desfaz a compra pendente;
+- oferece abrir a janela do jogo para terminar por lá.
+
+O registro de erros passa a guardar a pilha dos bloqueios (`Hub/Errors/Grabber.lua`), que mostra a linha do nosso código. `/reload` basta.
+
+| ID | O que mudou | Como testar no jogo | Status |
+|---|---|---|---|
+| R50-01 | Comprar mercadoria | Comprar uma mercadoria (erva, minério) pela nossa janela. Se der certo: "Comprado". Se o jogo bloquear: a barra diz "O jogo não deixa um addon fazer isso aqui", um diálogo dá o nome da função e "Janela do jogo" abre a do jogo. **Copiar o erro novo da janela de erros (com a pilha)** | ⬜ |
+| R50-02 | Comprar item | O mesmo com um item (equipamento): arremate ou lance | ⬜ |
+| R50-03 | Vender e cancelar | Pôr um item à venda e cancelar um leilão pela nossa janela: funciona, ou mostra o mesmo aviso com o nome da função | ⬜ |
+
 ## Painel da masmorra igual ao do DungeonJournal (14/12/2026, R51)
 
 Comparado com o painel do DungeonJournal na Abismo Rocha Negra, o nosso mostrava 26 chefes e "8/26", e o dele 19. O nosso tinha uma vaga "Anel da Lei" com o número 5, mais os 6 lutadores do anel (que nunca ficavam marcados), a Moira e o raro Theldren (de evento de missão).
