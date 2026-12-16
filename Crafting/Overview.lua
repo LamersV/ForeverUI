@@ -177,7 +177,7 @@ end
 local function OpenCard(card)
 	local info = card.info
 	if not (info and info.craft) then return end
-	T.Play("click")
+	T.Play("tab") -- (as the side tabs)
 	if info.line == ns.Book.line and ns.OwnOpen() then
 		W.ShowTab("recipes")
 		return

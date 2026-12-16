@@ -762,6 +762,20 @@ local function Unpark()
 	if game:IsShown() and UpdateUIPanelPositions then pcall(UpdateUIPanelPositions, game) end
 end
 
+-- A profession of ours opened under ours (parked): its recipes, unless the player just asked for
+-- the Professions page (the game's window, shown again, casts the profession it last showed:
+-- RecastSelectedProfession; that one stays parked under our overview).
+local bookAsked = 0 -- GetTime() of the player's ask for the Professions page
+local BOOK_RECAST = 2
+
+local function ShowParked()
+	if not Switching() and GetTime() - bookAsked < BOOK_RECAST then
+		ns:Open("overview")
+	else
+		ns:OpenRecipes()
+	end
+end
+
 -- ours closes and the game's window comes back with the trade skill still open
 local function HandOver()
 	handing = true
@@ -784,7 +798,7 @@ local function Take()
 	end
 	if not Eligible() then return end
 	Park()
-	ns:OpenRecipes()
+	ShowParked()
 end
 
 -- The game's window shown while no profession is open yet (its OnShow casts the last one again):
@@ -818,6 +832,7 @@ TakeBook = function()
 		return
 	end
 	local toggle = ns.IsShown and ns.IsShown() and ns.db.tab == "overview"
+	if not Switching() then bookAsked = toggle and 0 or GetTime() end
 	game:SetAlpha(0)
 	C_Timer.After(0, function()
 		-- A card of our overview asked for a profession: the game's window opens again on the page
@@ -848,7 +863,7 @@ local function HookGameWindow()
 	game:HookScript("OnShow", function()
 		if Eligible() then
 			F.Call(Park)
-			ns:OpenRecipes()
+			ShowParked()
 		else
 			F.Call(Hold)
 			Check()
@@ -859,6 +874,13 @@ local function HookGameWindow()
 		holding = false
 		if not parked then
 			game:SetAlpha(1)
+			-- (shown unparked a moment, alpha 0, while a profession opened: closing it, as Escape
+			-- does, closes the trade skill, so ours goes too, unless it shows the overview)
+			if ns.IsShown and ns.IsShown() and ns.db.tab ~= "overview" and not Switching() then
+				handing = true
+				ns:Close()
+				handing = false
+			end
 			return
 		end
 		Unpark()
