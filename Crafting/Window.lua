@@ -2,10 +2,10 @@
 	ForeverUI - Crafting: the window (docs/interfaces/profissoes.html)
 
 	900 x 560, resizable (UI.Window with our medallion: the open profession's painted icon). The
-	title is the profession's name, "Game window" at its right. On top, the character's
-	professions as square tabs (our painted prof_* icons; a click opens that profession) and the
-	skill bar (skill / maximum; at the maximum its tip says to train). The pages are bookmarks on
-	the right edge, as the other windows' side tabs:
+	title is the profession's name, "Game window" at its right, the skill bar under it (skill /
+	maximum; at the maximum its tip says to train). The side tabs on the right edge, as the game's
+	window has them: Professions, then each of the character's professions with recipes (our
+	painted prof_* icons; a click opens its recipes), then Level up, a little apart:
 
 	  * Professions: the overview (Overview.lua), in place of the game's book page: every
 	    profession on a card with its skill and its spells; a click opens its recipes here.
@@ -46,8 +46,7 @@ local WIDTH, HEIGHT, MIN_W, MIN_H = 900, 560, 780, 470
 local PAD, GAP, SMALL = T.space.md, T.space.sm, T.space.xs
 local ICON = T.size.icon
 local CROP = Skin.CROP
-local TOP_H = 40 -- the professions and the skill bar
-local PROF_TAB = 36 -- a profession's tab (a square)
+local TOP_H = 40 -- the skill bar
 local BAR_H = 16
 local LIST_W = 340 -- the recipes' column
 local ROW = 20
@@ -59,21 +58,20 @@ local QTY_W = 44
 local STEP = 20 -- the - and + buttons
 local PROGRESS_H = 14
 
--- the pages as bookmarks: key, string, our painted icon (provisional: temp/prompts/icons/77-*, 78-*;
--- the recipes' one is the open profession's, UpdateTop)
+-- the pages as bookmarks: key, string, our painted icon (provisional: temp/prompts/icons/77-*, 78-*);
+-- the recipes have one bookmark per profession between these two (FillTabs)
 local TABS = {
 	{"overview", "CRF_TAB_OVERVIEW", "Media\\Tabs\\prof_overview"},
-	{"recipes", "CRF_TAB_RECIPES", "Media\\Tabs\\char_skills"},
 	{"level", "CRF_TAB_LEVEL", "Media\\Tabs\\spell_training"},
 }
-local RECIPES_ICON = "Media\\Tabs\\char_skills" -- the recipes' bookmark with no profession open
+local PAGES = {"overview", "recipes", "level"}
 local PIP_W, PIP_GAP = 3, 1 -- the chance of a skill point: three bars, each this wide
 local PIP_H = {4, 7, 10}
 local PIPS_W = 3 * PIP_W + 2 * PIP_GAP
 
 local frame
 local pages = {}
-local H = {tabs = {}} -- the top: professions, skill bar
+local H = {tabs = {}} -- the professions' side tabs, the skill bar
 local R = {view = {}, headers = {}, groups = {}, keys = {}, qty = 1} -- the recipes
 local D = {reagents = {}} -- the selected recipe
 
@@ -188,30 +186,52 @@ end
 local function ProfessionTip(tab)
 	local info = tab.info
 	if not info then return end
-	UI.ShowTooltip(tab, info.name, L.CRF_TAB_TIP:format(info.rank, info.max), "ANCHOR_BOTTOM")
+	UI.ShowTooltip(tab, info.name, L.CRF_TAB_TIP:format(info.rank, info.max), "ANCHOR_RIGHT")
+end
+
+-- a profession's bookmark: its recipes here (another profession is opened first)
+local function OpenTab(tab)
+	local info = tab.info
+	if not info then return end
+	if info.line == Book.line and ns.OwnOpen() then
+		if ns.db.tab == "recipes" then return end
+		T.Play("tab")
+		ShowTab("recipes")
+		return
+	end
+	T.Play("tab")
+	ns.db.tab = "recipes"
+	ns.OpenProfession(info.line)
 end
 
 local function ProfessionTab(i)
 	local tab = H.tabs[i]
 	if tab then return tab end
-	tab = CreateFrame("Button", nil, H.strip)
-	tab:SetSize(PROF_TAB, PROF_TAB)
-	tab:SetPoint("LEFT", (i - 1) * (PROF_TAB + SMALL), 0)
-	tab.box = Kit.TabBox(tab, PROF_TAB, "CENTER", 0, 0, true)
-	tab:SetScript("OnClick", function(self)
-		if not self.info or self.info.line == Book.line then return end
-		T.Play("tab")
-		ns.OpenProfession(self.info.line)
-	end)
+	tab = CreateFrame("Button", nil, frame)
+	tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
+	tab.box = Kit.SideTabBox(tab, 0, true)
+	tab:SetScript("OnClick", OpenTab)
 	tab:SetScript("OnEnter", ProfessionTip)
 	tab:SetScript("OnLeave", UI.HideTooltip)
 	H.tabs[i] = tab
 	return tab
 end
 
+-- the selected bookmark in cyan: the page's, or the open profession's on the recipes
+local function PaintTabs()
+	local key = ns.db.tab
+	for _, tab in ipairs(frame.Tabs or {}) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	local open = key == "recipes" and ns.OwnOpen() and Book.line
+	for _, tab in ipairs(H.tabs) do
+		if tab:IsShown() and tab.info then Kit.PaintTabBox(tab.box, tab.info.line == open) end
+	end
+end
+
+-- the side column: Professions, each profession, Level up a little apart
 local function FillTabs()
-	if not frame then return end
+	if not (frame and frame.Tabs) then return end
 	local list = ns.Professions()
+	local above = frame.Tabs[1]
 	for i, info in ipairs(list) do
 		local tab = ProfessionTab(i)
 		tab.info = info
@@ -219,20 +239,21 @@ local function FillTabs()
 			tab.box.icon:SetTexture(info.texture)
 			Crop(tab.box.icon)
 		end
-		Kit.PaintTabBox(tab.box, info.line == Book.line)
+		tab:ClearAllPoints()
+		tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
 		tab:Show()
+		above = tab
 	end
 	for i = #list + 1, #H.tabs do H.tabs[i]:Hide() end
-	H.bar:SetPoint("LEFT", H.strip, "LEFT", #list * (PROF_TAB + SMALL) + GAP, 0)
+	local level = frame.Tabs[2]
+	level:ClearAllPoints()
+	level:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -(Kit.SIDE_TAB_GAP + GAP))
+	PaintTabs()
 end
 
 local function UpdateTop()
 	if not frame then return end
-	for _, tab in ipairs(frame.Tabs or {}) do
-		if tab.key == "recipes" and not Kit.SetTabIcon(tab.box, ns.OwnOpen() and ns.ICONS[Book.line] or nil) then
-			tab.box.icon:SetTexture(F.media .. RECIPES_ICON, nil, nil, "TRILINEAR")
-		end
-	end
+	PaintTabs()
 	if ns.db.tab == "overview" then
 		frame:SetTitle(L.CRF_TITLE)
 		frame:SetMedallion(ns.icon)
@@ -245,9 +266,6 @@ local function UpdateTop()
 	H.bar.text:SetText(L.CRF_SKILL:format(Book.name or "", skill, top))
 	H.full = top > 0 and skill >= top
 	Bars.PaintRoundFill(H.round, T.RGBA(H.full and "warning" or "accent"))
-	for _, tab in ipairs(H.tabs) do
-		if tab:IsShown() and tab.info then Kit.PaintTabBox(tab.box, tab.info.line == Book.line) end
-	end
 end
 
 local function BuildTop()
@@ -818,6 +836,17 @@ ns.W = {
 
 --[[ Pages and side tabs ]]--
 
+-- a page asked while another profession opens: shown when its recipes are read (the "Book"
+-- message), or a moment later; the page it was asked from stays meanwhile
+local wanted
+
+local function ShowWanted(late)
+	if not (wanted and frame and frame:IsShown()) or ns.Awaited() and not late then return end
+	local key = wanted
+	wanted = nil
+	ShowTab(key)
+end
+
 ShowTab = function(key, clicked)
 	if not pages[key] then key = "recipes" end
 	if key ~= "overview" and not ns.OwnOpen() then
@@ -828,12 +857,27 @@ ShowTab = function(key, clicked)
 		end
 		key = "overview"
 	end
+	-- (the game's window, closing and opening again with the profession, asks for the overview
+	-- in between: that does not drop the page waited for; a click does)
+	if clicked or key ~= "overview" or not ns.Awaited() then wanted = nil end
+	if key ~= "overview" and ns.Awaited() then
+		wanted = key
+		C_Timer.After(1.1, function() F.Call(ShowWanted, true) end)
+		local current
+		for name, page in pairs(pages) do
+			if page:IsShown() then current = name end
+		end
+		if current then
+			ns.db.tab = current
+			return
+		end
+		key = "overview"
+	end
 	ns.db.tab = key
 	local over = key == "overview"
 	H.strip:SetShown(not over)
 	H.body:SetShown(not over)
 	for name, page in pairs(pages) do page:SetShown(name == key) end
-	for _, tab in ipairs(frame.Tabs) do Kit.PaintTabBox(tab.box, tab.key == key) end
 	F.Call(UpdateTop)
 end
 
@@ -881,11 +925,11 @@ local function Build()
 	body:SetPoint("TOPLEFT", H.strip, "BOTTOMLEFT", 0, -GAP)
 	body:SetPoint("BOTTOMRIGHT")
 	H.body = body
-	for _, spec in ipairs(TABS) do
-		local page = CreateFrame("Frame", nil, spec[1] == "overview" and frame.content or body)
+	for _, key in ipairs(PAGES) do
+		local page = CreateFrame("Frame", nil, key == "overview" and frame.content or body)
 		page:SetAllPoints()
 		page:Hide()
-		pages[spec[1]] = page
+		pages[key] = page
 	end
 	BuildRecipes(pages.recipes)
 	ns.BuildLevel(pages.level)
@@ -907,6 +951,7 @@ end
 -- a new reading of the recipes (a burst of list updates, another profession, a craft's skill up)
 ns:On("Book", function()
 	if not Shown() then return end
+	F.Call(ShowWanted)
 	F.Call(UpdateTop)
 	F.Call(FillList)
 	Reselect()

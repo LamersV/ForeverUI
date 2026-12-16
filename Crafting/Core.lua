@@ -68,7 +68,6 @@ F.AddStrings({
 	CRF_TAB_TIP = "Skill %d / %d. A click opens this profession.",
 	-- pages
 	CRF_TAB_OVERVIEW = "Professions",
-	CRF_TAB_RECIPES = "Recipes",
 	CRF_TAB_LEVEL = "Level up",
 	-- the overview
 	CRF_OV_NONE = "No profession",
@@ -147,7 +146,6 @@ F.AddStrings({
 	CRF_TRAIN = "Treine o próximo nível",
 	CRF_TAB_TIP = "Perícia %d / %d. Um clique abre esta profissão.",
 	CRF_TAB_OVERVIEW = "Profissões",
-	CRF_TAB_RECIPES = "Receitas",
 	CRF_TAB_LEVEL = "Subir nível",
 	CRF_OV_NONE = "Nenhuma profissão",
 	CRF_OV_NONE_TIP = "Um instrutor numa cidade ensina.",
@@ -543,6 +541,7 @@ function ns.Professions()
 end
 
 local switching = 0 -- GetTime() of a profession asked from ours (the game's window closes and opens again)
+local asked -- its skill line
 local SWITCH_TIME = 1
 
 -- another of the character's professions, from a click on its tab or card: true when asked
@@ -550,6 +549,7 @@ function ns.OpenProfession(line)
 	if not line then return false end
 	if line == Book.line and ns.OwnOpen() then return true end
 	switching = GetTime()
+	asked = line
 	local opened = Ask("OpenTradeSkill", line)
 	if not opened then
 		switching = 0
@@ -571,6 +571,12 @@ end
 
 local function Switching()
 	return GetTime() - switching < SWITCH_TIME
+end
+
+-- the profession asked from ours whose recipes have not been read yet (its page waits for them:
+-- the one open before would show a moment), or nil
+function ns.Awaited()
+	if asked and Switching() and Book.line ~= asked then return asked end
 end
 
 

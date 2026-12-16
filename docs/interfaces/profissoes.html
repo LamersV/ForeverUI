@@ -19,9 +19,6 @@
 
 	/* o topo: as profissões e a barra de perícia */
 	.strip { height: 40px; flex: none; display: flex; align-items: center; gap: 4px; position: relative; }
-	.ptab { width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: var(--control); border: 1.5px solid var(--rimSoft); border-radius: var(--radius); }
-	.ptab img { width: 30px; height: 30px; }
-	.ptab.on { border-color: var(--accent); }
 	.skill { flex: 1; margin-left: 8px; height: 16px; background: var(--track); border: 1.5px solid var(--rimSoft); border-radius: 8px; position: relative; overflow: hidden; }
 	.skill i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: linear-gradient(#7fd6fa, #3a9fd0); }
 	.skill span { position: absolute; inset: 0; display: grid; place-items: center; font: 11px var(--font-num); color: var(--text); text-shadow: 1px -1px 0 #000; }
@@ -111,6 +108,7 @@
 	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
 		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
 	.bm img { width: 38px; height: 38px; }
+	.bm.apart { margin-top: 8px; }
 	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
 	.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; font-size: 12px; line-height: 1.45; }
 	.compare h4 { margin: 0 0 4px; font-size: 12px; color: var(--title); font-weight: normal; }
@@ -183,7 +181,10 @@
 			<div class="bms">
 				<span class="bm on"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
-				<span class="bm"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
+				<span class="bm apart"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:920px;top:40px">7</span>
 		</div>
@@ -195,7 +196,7 @@
 		<li><span class="n">4</span><div><b>Esquecer</b>: só nas principais, com confirmação; a perícia e as receitas se perdem.<span class="src">Unlearn (AbandonSkill)</span></div></li>
 		<li><span class="n">5</span><div><b>Clique no cartão</b>: abre as receitas daquela profissão nesta mesma janela, na página Receitas. Coleta sem receitas (Herborismo, Esfolamento sem Curtimento) não abre nada.<span class="src">OpenCard · ns.OpenProfession</span></div></li>
 		<li><span class="n">6</span><div><b>Secundárias</b>: lado a lado embaixo, tantas quantas o personagem tiver.<span class="src">Fill</span></div></li>
-		<li><span class="n">7</span><div><b>Marcadores</b>: Profissões (esta página), Receitas (com o ícone da profissão aberta) e Subir nível. Receitas ou Subir nível sem profissão aberta abrem a última usada.<span class="src">BuildTabs · ShowTab (Crafting/Window.lua)</span></div></li>
+		<li><span class="n">7</span><div><b>Marcadores</b>: Profissões (esta página), uma por profissão do personagem (abre as receitas dela) e, um pouco separado, Subir nível. Subir nível sem profissão aberta abre a última usada.<span class="src">BuildTabs · FillTabs · ShowTab (Crafting/Window.lua)</span></div></li>
 	</ol>
 </section>
 
@@ -212,12 +213,7 @@
 			<div class="medal"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></div>
 			<div class="fw-content">
 				<div class="strip">
-					<span class="ptab on"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
-					<span class="ptab"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
-					<span class="ptab"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
-					<span class="ptab"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
 					<span class="skill"><i style="width:62%"></i><span>Alfaiataria  187 / 300</span></span>
-					<span class="mk" style="left:40px;top:-6px">2</span>
 					<span class="mk" style="left:460px;top:-6px">3</span>
 				</div>
 				<div class="page">
@@ -283,14 +279,18 @@
 			<div class="bms">
 				<span class="bm"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
 				<span class="bm on"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
-				<span class="bm"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
+				<span class="bm apart"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:920px;top:40px">15</span>
+			<span class="mk" style="left:920px;top:110px">2</span>
 		</div>
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Título e Janela do jogo</b>: o nome da profissão aberta, e o medalhão com o ícone pintado dela. “Janela do jogo” fecha a nossa e devolve a do jogo como ela é (especializações, artesãos da guilda, filtros), sem fechar a profissão; a nossa volta na próxima vez que uma profissão abrir, ou com <code>/foui craft</code>.<span class="src">BuildTop · UpdateTop (Crafting/Window.lua) · ns.OpenGameWindow (Crafting/Core.lua)</span></div></li>
-		<li><span class="n">2</span><div><b>Profissões do personagem</b>: uma aba por profissão que tem receitas (coleta sem receitas não entra), com os ícones pintados <code>prof_*</code>. A aberta fica com aro ciano. A dica mostra a perícia; um clique abre aquela profissão.<span class="src">FillTabs · ns.Professions · ns.OpenProfession (C_TradeSkillUI.OpenTradeSkill)</span></div></li>
+		<li><span class="n">2</span><div><b>Profissões do personagem</b>: na coluna da direita, como na janela do jogo, um marcador por profissão que tem receitas (coleta sem receitas não entra), com os ícones pintados <code>prof_*</code>. O da profissão aberta fica ciano nas Receitas. A dica mostra a perícia; um clique abre as receitas dela.<span class="src">FillTabs · OpenTab · ns.Professions · ns.OpenProfession (C_TradeSkillUI.OpenTradeSkill)</span></div></li>
 		<li><span class="n">3</span><div><b>Barra de perícia</b>: perícia / máximo na barra arredondada do addon. No máximo ela fica laranja e a dica diz para treinar o próximo nível.<span class="src">UpdateTop · Bars.Track · Bars.RoundFill</span></div></li>
 		<li><span class="n">4</span><div><b>Busca</b>: procura no nome da receita, no produto e nos reagentes, sem acento nem maiúscula. Com busca, todas as categorias aparecem abertas.<span class="src">FillList · ns.SearchText · ns.Fold</span></div></li>
 		<li><span class="n">5</span><div><b>Filtros rápidos</b>: “Dá para fazer” (todos os reagentes nas bolsas), “Dá ponto” (laranja, amarela e verde) e “Na lista” (lista de compras do Hub). A janela lembra os três.<span class="src">Match · ns.db.make / skill / list</span></div></li>
@@ -303,7 +303,7 @@
 		<li><span class="n">12</span><div><b>Adicionar à lista de compras</b>: põe a quantidade escolhida embaixo na lista de compras do Hub, a janelinha que mostra os reagentes que faltam e compra no vendedor.<span class="src">ns.AddToList (Hub/Professions/Shopping.lua)</span></div></li>
 		<li><span class="n">13</span><div><b>Andamento</b>: “Fabricando 3 / 10” na barra enquanto fabrica, depois “Pronto: 10”, “Parou em 4 / 10” ou “Você se mexeu: parou em 4 / 10” por alguns segundos. Andar interrompe o lançamento e o jogo descarta o resto. Para um encantamento, no lugar da barra: “Depois do clique, escolha o item a encantar.”<span class="src">UpdateProgress · ns.Craft · Run (Crafting/Core.lua)</span></div></li>
 		<li><span class="n">14</span><div><b>Quantidade e botões</b>: − / + e “Máx.” (quantos as bolsas permitem). Fabricar faz a quantidade e Fabricar tudo faz o máximo; cada clique é um <code>C_TradeSkillUI.CraftRecipe</code>. Apagados enquanto fabrica, sem reagentes ou em recarga. Encantamento: um por vez, sem quantidade.<span class="src">UpdateButtons · SetQty · Craft</span></div></li>
-		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Profissões (visão geral), Receitas (com o ícone pintado da profissão aberta) e Subir nível. Ícones provisórios (<code>prof_overview</code>, <code>spell_training</code>); os definitivos estão nos prompts 77 e 78.<span class="src">BuildTabs · ShowTab · Kit.SideTabBox</span></div></li>
+		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Profissões (visão geral), as profissões do personagem (a aberta em ciano; veja o 2) e Subir nível, um pouco separado. Ícones provisórios (<code>prof_overview</code>, <code>spell_training</code>); os definitivos estão nos prompts 77 e 78.<span class="src">BuildTabs · FillTabs · ShowTab · Kit.SideTabBox</span></div></li>
 	</ol>
 </section>
 
@@ -319,10 +319,6 @@
 			<div class="medal"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></div>
 			<div class="fw-content">
 				<div class="strip">
-					<span class="ptab on"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
-					<span class="ptab"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
-					<span class="ptab"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
-					<span class="ptab"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
 					<span class="skill"><i style="width:62%"></i><span>Alfaiataria  187 / 300</span></span>
 				</div>
 				<div class="page">
@@ -348,7 +344,10 @@
 			<div class="bms">
 				<span class="bm"><img src="img/Media/Tabs/prof_overview.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_tailoring.png" alt=""></span>
-				<span class="bm on"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
+				<span class="bm apart on"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
 			</div>
 		</div>
 	</div>

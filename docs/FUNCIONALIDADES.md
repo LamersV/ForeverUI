@@ -1738,3 +1738,14 @@ O R50-02 respondeu: `C_AuctionHouse.PlaceBid` é protegida neste cliente (`ADDON
 |---|---|---|---|
 | R61-01 | Item | Na nossa janela, escolher um leilão de um equipamento e "Comprar": o diálogo explica e oferece "Janela do jogo". Aceitar: a janela do jogo aparece com o nome do item na busca. Enter, clicar no item, "Arrematar": compra, **sem erro no capturador** | ⬜ |
 | R61-02 | Voltar | Depois da compra, o link "ForeverUI" na janela do jogo (ou `/foui ah`) volta para a nossa | ⬜ |
+
+## Profissões: todas as profissões nas abas laterais (15/12/2026, R62)
+
+Como na janela do jogo, a coluna da direita volta a ter uma aba por profissão do personagem com receitas: Profissões (visão geral), cada profissão (um clique abre as receitas dela; a aberta fica ciano) e, um pouco separada, Subir nível. As abas quadradas do topo saíram (a barra de perícia ocupa a linha) e a aba "Receitas" virou as abas das profissões (`FillTabs`/`OpenTab` em `Crafting/Window.lua`). Só `/reload`.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R62-01 | Coluna | Abrir as profissões (K ou `/foui craft`): à direita, Profissões, uma aba por profissão com receitas (Couraria, Primeiros Socorros, Culinária...; coleta sem receitas não entra) e Subir nível um pouco abaixo | ⬜ |
+| R62-02 | Abrir | Na visão geral, clicar na aba de uma profissão: abre as receitas dela no primeiro clique, a aba fica ciano e o título e a barra são dela. Clicar em outra profissão troca | ⬜ |
+| R62-03 | Páginas | Com uma profissão aberta, Subir nível e Profissões trocam de página; a aba da profissão volta às receitas. A barra de perícia fica sozinha no topo, sem buraco à esquerda | ⬜ |
+| R62-04 | Sem piscar | Com uma profissão já aberta antes (ex.: Couraria), voltar à visão geral e clicar no cartão de outra (Culinária), e depois na aba lateral de outra: a visão geral fica até as receitas novas chegarem e abre direto a clicada, **sem mostrar a anterior por um instante** (`ns.Awaited` em `Crafting/Core.lua`, `ShowWanted` em `Crafting/Window.lua`) | ⬜ |
