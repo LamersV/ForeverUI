@@ -28,8 +28,8 @@
 	is written on the game's frames: our state lives here.
 
 	Every action is a click: a search, buying (a commodity: StartCommoditiesPurchase, then our
-	dialog with the price the server quoted, then ConfirmCommoditiesPurchase; an item: our dialog,
-	then PlaceBid), posting (PostItem / PostCommodity; when the game asks to confirm, our dialog
+	dialog with the price the server quoted, then ConfirmCommoditiesPurchase; an item: handed over
+	to the game's window, PlaceBid being protected here: ns.BuyItem), posting (PostItem / PostCommodity; when the game asks to confirm, our dialog
 	in place of its popup) and cancelling (our dialog with the cost). Nothing scans by itself;
 	a query waits for the server's limit (IsThrottledMessageSystemReady).
 
@@ -82,6 +82,7 @@ F.AddStrings({
 	AHX_BUY_Q = "Buy %s for %s?",
 	AHX_BID_Q = "Bid %s on %s?",
 	AHX_BUY = "Buy",
+	AHX_ITEM_GAME_Q = "The game does not let an addon buy or bid on an item (PlaceBid is protected).\n\nOpen the game's auction house window with %s in its search? There: Enter, the item, then Buyout or Bid.",
 	AHX_BID = "Bid",
 	AHX_PRICE_UP = "The price went up since the search: %s more in all.",
 	AHX_PRICE_GONE = "Those auctions are gone or the price changed too much: search again.",
@@ -142,6 +143,7 @@ F.AddStrings({
 	AHX_BUY_Q = "Comprar %s por %s?",
 	AHX_BID_Q = "Dar um lance de %s em %s?",
 	AHX_BUY = "Comprar",
+	AHX_ITEM_GAME_Q = "O jogo não deixa um addon comprar nem dar lance num item (PlaceBid é protegida).\n\nAbrir a janela da casa de leilões do jogo com %s na busca? Lá: Enter, o item, e Arrematar ou Dar lance.",
 	AHX_BID = "Dar lance",
 	AHX_PRICE_UP = "O preço subiu desde a busca: %s a mais no total.",
 	AHX_PRICE_GONE = "Esses leilões acabaram ou o preço mudou demais: busque de novo.",
@@ -611,23 +613,23 @@ local function PurchaseEnded(ok, text)
 	ns:Fire("Bought", itemID)
 end
 
--- An item's auction (a search result): buy it out, or bid the least when it has no buyout.
+-- An item's auction (a search result). PlaceBid is protected on this client: refused even from
+-- a click (ADDON_ACTION_BLOCKED, R50, 15/12/2026), and so is the game's own BUYOUT_AUCTION popup
+-- fed with our data (its OnAccept would read values we wrote). So ours hands over: the game's
+-- window comes back with the item's name in its search box (text only: its StartSearch writes the
+-- game's filter globals, which our call would taint), and the player buys there with the game's
+-- own buttons.
 function ns.BuyItem(result, name)
 	if type(result) ~= "table" or not result.auctionID then return end
-	local buyout, bid = ReadableNumber(result.buyoutAmount), ReadableNumber(result.minBid)
-	local amount = buyout or bid
-	if not amount then return end
-	local text = buyout and L.AHX_BUY_Q:format(name or "", ns.Money(buyout)) or L.AHX_BID_Q:format(ns.Money(bid), name or "")
-	F.UI.Confirm({title = buyout and L.AHX_BUY or L.AHX_BID, text = text, accept = buyout and L.AHX_BUY or L.AHX_BID,
+	local plain = (name or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	F.UI.Confirm({title = L.AHX_BLOCKED, text = L.AHX_ITEM_GAME_Q:format(name or ""), accept = L.AHX_GAME_WINDOW,
 		medallion = ns.icon,
 		onAccept = function()
-			if not ns.Ready() then return end
-			local ok, why = Act("PlaceBid", function() C_AuctionHouse.PlaceBid(result.auctionID, amount) end)
-			if ok then
-				ns.Status(L.AHX_WAITING)
-			else
-				Failed(why, "PlaceBid")
-			end
+			ns.OpenGameWindow()
+			local frame = _G.AuctionHouseFrame
+			local bar = F.IsFrame(frame) and frame.SearchBar
+			local box = bar and bar.SearchBox
+			if plain ~= "" and F.IsFrame(box) and box.SetText then pcall(box.SetText, box, plain) end
 		end})
 end
 

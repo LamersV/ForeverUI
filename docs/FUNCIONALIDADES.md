@@ -1729,3 +1729,12 @@ Um reagente que o jogo ainda não tinha carregado aparecia como "item 8152" até
 |---|---|---|---|
 | R60-01 | Nome do reagente | Logo depois de entrar no jogo, abrir as receitas e clicar em receitas com reagentes pouco comuns (Manto do Grande Vodu): se aparecer "item NNNN", em menos de um segundo vira o nome, na cor da qualidade, sem passar o mouse | ⬜ |
 | R60-02 | Subir nível | O mesmo na página Subir nível ("falta ...") | ⬜ |
+
+## Leilão: item de leilão comprado na janela do jogo (15/12/2026, R61)
+
+O R50-02 respondeu: `C_AuctionHouse.PlaceBid` é protegida neste cliente (`ADDON_ACTION_BLOCKED` mesmo saindo do clique no nosso diálogo). Também não dá para usar o popup de arremate do jogo com os nossos dados. Agora "Comprar"/"Dar lance" num item (equipamento) não tenta mais: pergunta se abre a janela do jogo, que volta com o nome do item na busca dela (só o texto: a busca é o jogador quem dispara), e a compra é pelos botões do próprio jogo (`ns.BuyItem` em `Auction/Core.lua`). Mercadorias (ervas, minérios), vender e cancelar continuam pela nossa janela, à espera do resultado do R50-01 e do R50-03. Só `/reload`.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R61-01 | Item | Na nossa janela, escolher um leilão de um equipamento e "Comprar": o diálogo explica e oferece "Janela do jogo". Aceitar: a janela do jogo aparece com o nome do item na busca. Enter, clicar no item, "Arrematar": compra, **sem erro no capturador** | ⬜ |
+| R61-02 | Voltar | Depois da compra, o link "ForeverUI" na janela do jogo (ou `/foui ah`) volta para a nossa | ⬜ |
