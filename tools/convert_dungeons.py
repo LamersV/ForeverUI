@@ -6,9 +6,9 @@ Taken from three installed addons:
   * OpenMap (MIT): the classic dungeons' floors (the game's own art, by file ID) and where each
     boss is on them (Data\\Forever\\DungeonMaps.lua, DungeonBosses.lua);
   * DungeonJournal (Exehn): WoW Forever's own dungeons (their drawn art, copied into
-    Map\\Media\\Dungeons: the game has none of them) and their bosses' places, the bosses' encounter IDs (a kill
-    reported by ENCOUNTER_END, the same number in every language), their Portuguese names, their NPC IDs
-    and portraits (Media\\Portraits, copied into Map\\Media\\Portraits) and each dungeon's rares, for the
+    Map\\Media\\Dungeons, a .blp turned into a .tga: the game has none of them) and their bosses'
+    places, the bosses' encounter IDs (a kill reported by ENCOUNTER_END, the same number in every
+    language), their Portuguese names, their NPC IDs and portraits (Media\\Portraits, copied into Map\\Media\\Portraits) and each dungeon's rares, for the
     dungeon tracker (Map\\DungeonRun.lua);
   * MapUtils (D4KiR, all rights reserved: personal use, the header says "Do not distribute"): its
     pins inside the dungeons (shared\\InstancePins), on our floors (the same art: the game's, or
@@ -113,6 +113,33 @@ def journal_db():
     for m in re.finditer(r'^(?:FDJ\.)?DB\["([^"]+)"\] = \{', text, re.M):
         db[m.group(1)] = table_at(text, m.end() - 1)[0]
     return db
+
+
+def journal_art(art):
+    """A floor's picture from the DungeonJournal's Media into Map\\Media\\Dungeons\\<art>.tga.
+
+    A .tga is copied. A .blp (since 3.0.11: the same art, through the lossy DXT compression) is
+    turned into a .tga, unless ours is the same picture: same size, under 0.1% of the pixels more
+    than 48 apart in a channel (the compression's whole loss measured 0.005% at most; a redrawn
+    floor is far above). Ours, from the .tga before, then stays: lossless, and no churn in git.
+    """
+    os.makedirs(ART_OUT, exist_ok=True)
+    source, ours = os.path.join(JOURNAL, "Media", art), os.path.join(ART_OUT, art + ".tga")
+    if os.path.exists(source + ".tga"):
+        shutil.copy2(source + ".tga", ours)
+        return
+    from PIL import Image, ImageChops  # (python -P: Pillow is in the user's site-packages)
+    image = Image.open(source + ".blp").convert("RGBA")
+    if os.path.exists(ours):
+        old = Image.open(ours).convert("RGBA")
+        if old.size == image.size:
+            d = ImageChops.difference(old, image).split()
+            far = ImageChops.lighter(ImageChops.lighter(d[0], d[1]), ImageChops.lighter(d[2], d[3])).histogram()
+            if sum(far[49:]) < 0.001 * sum(far):
+                return
+    if image.getchannel("A").getextrema() == (255, 255):
+        image = image.convert("RGB")
+    image.save(ours, compression=None)
 
 
 def lua(v):
@@ -500,9 +527,9 @@ def main():
             if not f.get("texture"):
                 continue
             # (the picture copied into ours, named as in the DungeonJournal's Media)
-            art = f["texture"].replace("/", "\\").split("\\")[-1]
-            os.makedirs(ART_OUT, exist_ok=True)
-            shutil.copy2(os.path.join(JOURNAL, "Media", art + ".tga"), os.path.join(ART_OUT, art + ".tga"))
+            # (a .tga copied as it is; since 3.0.11 a .blp, turned into our .tga: journal_art)
+            art = re.sub(r"\.(blp|tga)$", "", f["texture"].replace("/", "\\").split("\\")[-1], flags=re.I)
+            journal_art(art)
             floors.append({"name": f.get("label"), "art": art,
                            "right": f.get("texRight"), "bottom": f.get("texBottom")})
         bosses = [boss(b["name"], int(b.get("floor") or 1), float(b["x"]), float(b["y"]))
