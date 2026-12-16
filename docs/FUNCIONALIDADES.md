@@ -1736,7 +1736,7 @@ O R50-02 respondeu: `C_AuctionHouse.PlaceBid` é protegida neste cliente (`ADDON
 
 | # | O quê | Como testar | ✔ |
 |---|---|---|---|
-| R61-01 | Item | Na nossa janela, escolher um leilão de um equipamento e "Comprar": o diálogo explica e oferece "Janela do jogo". Aceitar: a janela do jogo aparece com o nome do item na busca. Enter, clicar no item, "Arrematar": compra, **sem erro no capturador** | ⬜ |
+| R61-01 | Item | Na nossa janela, escolher um leilão de um equipamento e "Comprar": o diálogo "Comprar na janela do jogo" (título inteiro, sem reticências) explica e oferece "Janela do jogo". Aceitar: a janela do jogo aparece com o nome do item na busca. Enter, clicar no item, "Arrematar": compra, **sem erro no capturador** | ⬜ |
 | R61-02 | Voltar | Depois da compra, o link "ForeverUI" na janela do jogo (ou `/foui ah`) volta para a nossa | ⬜ |
 
 ## Profissões: todas as profissões nas abas laterais (15/12/2026, R62)
@@ -1752,3 +1752,19 @@ Como na janela do jogo, a coluna da direita volta a ter uma aba por profissão d
 | R62-05 | Som | Clicar no cartão de uma profissão na visão geral toca o mesmo som das abas laterais (o de aba do jogo) | ⬜ |
 | R62-06 | Abre na visão geral | Abrir uma profissão, fechar e abrir de novo pela tecla (K) ou pelo micro botão: abre em **Profissões** (visão geral), não nas receitas da última. A janela do jogo reabre a última profissão por conta própria (`RecastSelectedProfession`); ela fica escondida sob a visão geral (`ShowParked` em `Crafting/Core.lua`). Lançar a magia da profissão (barra de ações, grimório) continua abrindo direto nas receitas | ⬜ |
 | R62-07 | Esc | Numa profissão (receitas ou Subir nível), um Esc fecha tudo; na visão geral também. Depois, abrir de novo funciona normal | ⬜ |
+
+## Leilão: de volta à janela do jogo, com o preço aprendido (15/12/2026, R63)
+
+Decisão do usuário: a casa de leilões volta a ser a do jogo (com a skin). A nossa janela fica desligada por padrão (Jogo > Casa de leilões > "Nossa janela de leilões"; o código continua). Melhorias na do jogo (`Auction/Tooltip.lua`):
+- o preço aprendido continua: as buscas na janela do jogo (lista de resultados, leilões de um item e de uma mercadoria) também ensinam o menor preço, como a nossa fazia;
+- na dica de um item, "Leilão: preço (quando)", como antes;
+- na venda, sob o botão Anunciar, "Visto: preço (quando)" do item posto à venda, ou "Ainda não visto nas suas buscas" (opção "Preço aprendido ao vender").
+
+Só `/reload`.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R63-01 | Janela do jogo | Falar com um leiloeiro: abre a janela do jogo (com a skin), sem a nossa e sem o link "ForeverUI" no topo | ⬜ |
+| R63-02 | Aprende | Buscar algo na janela do jogo (ex.: "linho") e abrir um item: a dica do item nas bolsas passa a mostrar "Leilão: preço (hoje)" | ⬜ |
+| R63-03 | Na venda | Aba Vender, pôr um item buscado antes: sob "Anunciar" aparece "Visto: preço (hoje)"; um item nunca buscado diz "Ainda não visto nas suas buscas". Trocar o item troca a linha. Anunciar funciona normal, **sem erro no capturador** | ⬜ |
+| R63-04 | Opção | Desligar "Preço aprendido ao vender" (Jogo > Casa de leilões): a linha some; religar volta | ⬜ |

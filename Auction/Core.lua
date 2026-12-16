@@ -68,6 +68,8 @@ F.AddStrings({
 	AHX_WAITING = "Waiting for the server...",
 	AHX_FAILED = "The game did not allow it now.",
 	AHX_BLOCKED = "The game does not let an addon do that here.",
+	AHX_BLOCKED_TITLE = "Blocked by the game",
+	AHX_ITEM_GAME_TITLE = "Buy in the game window",
 	AHX_BLOCKED_Q = "The game does not let an addon do that here (%s).\n\nOpen the game's auction house window to finish it there?",
 	-- time left
 	AHX_TIME_SHORT = "< 30 min",
@@ -82,7 +84,7 @@ F.AddStrings({
 	AHX_BUY_Q = "Buy %s for %s?",
 	AHX_BID_Q = "Bid %s on %s?",
 	AHX_BUY = "Buy",
-	AHX_ITEM_GAME_Q = "The game does not let an addon buy or bid on an item (PlaceBid is protected).\n\nOpen the game's auction house window with %s in its search? There: Enter, the item, then Buyout or Bid.",
+	AHX_ITEM_GAME_Q = "The game does not let an addon buy or bid on an item.\n\nOpen the game's auction house with %s in its search? There: Enter, the item, then Buyout or Bid.",
 	AHX_BID = "Bid",
 	AHX_PRICE_UP = "The price went up since the search: %s more in all.",
 	AHX_PRICE_GONE = "Those auctions are gone or the price changed too much: search again.",
@@ -103,9 +105,13 @@ F.AddStrings({
 	AHX_TIP_AGO = "%s (%s)",
 	-- options
 	AHX_PAGE = "Auction house",
-	AHX_SET_DESC = "ForeverUI's own auction house window, in place of the game's while an auctioneer is open, and the prices it learns from your searches.",
+	AHX_SET_DESC = "The prices learned from your searches in the auction house (the game's window or ours), on item tooltips and when selling; and ForeverUI's own window, off unless turned on.",
 	AHX_SET_ENABLED = "Our auction house window",
-	AHX_SET_ENABLED_TIP = "Talking to an auctioneer opens ForeverUI's window. Off: the game's window (dressed by the skin, if on).",
+	AHX_SET_ENABLED_TIP = "Talking to an auctioneer opens ForeverUI's window instead of the game's. The game does not let an addon buy an item there: that goes back to the game's window. Off (the default): the game's window, dressed by the skin if on.",
+	AHX_SET_SELL_HINT = "Learned price when selling",
+	AHX_SET_SELL_HINT_TIP = "In the game's sell pane, under the Post button: the lowest price seen of the item and when, to compare with the price set.",
+	AHX_SELL_HINT = "Seen: %s (%s)",
+	AHX_SELL_HINT_NONE = "Not seen in your searches yet",
 	AHX_SET_TOOLTIP = "Learned price on item tooltips",
 	AHX_SET_TOOLTIP_TIP = "\"Auction: price (when)\": the lowest price seen of the item in your searches on this realm, kept 14 days.",
 	AHX_SET_UNDERCUT = "Suggest the lowest price minus 1",
@@ -131,6 +137,8 @@ F.AddStrings({
 	AHX_WAITING = "Esperando o servidor...",
 	AHX_FAILED = "O jogo não deixou agora.",
 	AHX_BLOCKED = "O jogo não deixa um addon fazer isso aqui.",
+	AHX_BLOCKED_TITLE = "Bloqueado pelo jogo",
+	AHX_ITEM_GAME_TITLE = "Comprar na janela do jogo",
 	AHX_BLOCKED_Q = "O jogo não deixa um addon fazer isso aqui (%s).\n\nAbrir a janela da casa de leilões do jogo para terminar por lá?",
 	AHX_TIME_SHORT = "< 30 min",
 	AHX_TIME_MEDIUM = "30 min - 2 h",
@@ -143,7 +151,7 @@ F.AddStrings({
 	AHX_BUY_Q = "Comprar %s por %s?",
 	AHX_BID_Q = "Dar um lance de %s em %s?",
 	AHX_BUY = "Comprar",
-	AHX_ITEM_GAME_Q = "O jogo não deixa um addon comprar nem dar lance num item (PlaceBid é protegida).\n\nAbrir a janela da casa de leilões do jogo com %s na busca? Lá: Enter, o item, e Arrematar ou Dar lance.",
+	AHX_ITEM_GAME_Q = "O jogo não deixa um addon comprar nem dar lance num item.\n\nAbrir a casa de leilões do jogo com %s na busca? Lá: Enter, o item e Arrematar ou Dar lance.",
 	AHX_BID = "Dar lance",
 	AHX_PRICE_UP = "O preço subiu desde a busca: %s a mais no total.",
 	AHX_PRICE_GONE = "Esses leilões acabaram ou o preço mudou demais: busque de novo.",
@@ -160,9 +168,13 @@ F.AddStrings({
 	AHX_TIP = "Leilão",
 	AHX_TIP_AGO = "%s (%s)",
 	AHX_PAGE = "Casa de leilões",
-	AHX_SET_DESC = "A janela de leilões própria do ForeverUI, no lugar da do jogo enquanto um leiloeiro está aberto, e os preços que ela aprende das suas buscas.",
+	AHX_SET_DESC = "Os preços aprendidos nas suas buscas na casa de leilões (na janela do jogo ou na nossa), na dica dos itens e na hora de vender; e a janela própria do ForeverUI, desligada a menos que você ligue.",
 	AHX_SET_ENABLED = "Nossa janela de leilões",
-	AHX_SET_ENABLED_TIP = "Falar com um leiloeiro abre a janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada).",
+	AHX_SET_ENABLED_TIP = "Falar com um leiloeiro abre a janela do ForeverUI no lugar da do jogo. O jogo não deixa um addon comprar um item por ela: isso volta para a janela do jogo. Desligado (o padrão): a janela do jogo, com a skin se ligada.",
+	AHX_SET_SELL_HINT = "Preço aprendido ao vender",
+	AHX_SET_SELL_HINT_TIP = "Na venda da janela do jogo, sob o botão Anunciar: o menor preço visto do item e quando, para comparar com o preço posto.",
+	AHX_SELL_HINT = "Visto: %s (%s)",
+	AHX_SELL_HINT_NONE = "Ainda não visto nas suas buscas",
 	AHX_SET_TOOLTIP = "Preço aprendido na dica dos itens",
 	AHX_SET_TOOLTIP_TIP = "\"Leilão: preço (quando)\": o menor preço visto do item nas suas buscas neste reino, guardado por 14 dias.",
 	AHX_SET_UNDERCUT = "Sugerir o menor preço menos 1",
@@ -188,11 +200,12 @@ ns.Sorts = {} -- the server's sort orders, made when the auction house loads (En
 --[[ Saved data ]]--
 
 ns.defaults = {
-	enabled = true, -- our window in place of the game's at an auctioneer
+	enabled = false, -- our window in place of the game's at an auctioneer (off since 15/12: the game's is used)
 	tab = "buy", -- the last page: buy, sell or mine
 	categories = true, -- the categories' column shown
 	usable = false, -- searches: only what you can use
 	tooltip = true, -- the learned price on item tooltips
+	sellHint = true, -- the learned price under the game's sell pane
 	undercut = true, -- selling: the cheapest price minus 1
 	duration = 2, -- selling: 1, 2 or 3 (the game's durations)
 	sort = "price", -- the results' column
@@ -541,7 +554,7 @@ end
 
 -- The game refused one: our dialog offers its own window, where the purchase works.
 local function Refused(name)
-	F.UI.Confirm({title = L.AHX_BLOCKED, text = L.AHX_BLOCKED_Q:format(name or "?"), accept = L.AHX_GAME_WINDOW,
+	F.UI.Confirm({title = L.AHX_BLOCKED_TITLE, text = L.AHX_BLOCKED_Q:format(name or "?"), accept = L.AHX_GAME_WINDOW,
 		medallion = ns.icon, onAccept = function() ns.OpenGameWindow() end})
 end
 
@@ -622,7 +635,7 @@ end
 function ns.BuyItem(result, name)
 	if type(result) ~= "table" or not result.auctionID then return end
 	local plain = (name or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-	F.UI.Confirm({title = L.AHX_BLOCKED, text = L.AHX_ITEM_GAME_Q:format(name or ""), accept = L.AHX_GAME_WINDOW,
+	F.UI.Confirm({title = L.AHX_ITEM_GAME_TITLE, text = L.AHX_ITEM_GAME_Q:format(name or ""), accept = L.AHX_GAME_WINDOW,
 		medallion = ns.icon,
 		onAccept = function()
 			ns.OpenGameWindow()
