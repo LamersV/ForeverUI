@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.54 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.58 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 ns.dungeons = {
@@ -45,9 +45,11 @@ ns.dungeons = {
 	},
 	[1427] = {
 		{n = "Blackrock Mountain", x = 0.348, y = 0.853, min = 52, max = 60, e = "both", c = {"Blackrock Depths", "Lower Blackrock Spire", "Upper Blackrock Spire", "Molten Core", "Blackwing Lair"}},
+		{n = "Blackrock Depths", x = 0.27, y = 0.725, min = 52, max = 60},
 	},
 	[1428] = {
 		{n = "Blackrock Mountain", x = 0.294, y = 0.383, min = 52, max = 60, e = "both", c = {"Blackrock Depths", "Lower Blackrock Spire", "Upper Blackrock Spire", "Molten Core", "Blackwing Lair"}},
+		{n = "Blackrock Spire", x = 0.33, y = 0.252, min = 55, max = 60, c = {"Lower Blackrock Spire", "Upper Blackrock Spire"}},
 	},
 	[1434] = {
 		{n = "The Drowned City", x = 0.21417, y = 0.27817, min = 35, max = 42},

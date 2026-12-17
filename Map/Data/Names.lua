@@ -1,4 +1,4 @@
--- Generated from MapUtils 1.10.54 (D4KiR, all rights reserved) for personal use. Do not distribute.
+-- Generated from MapUtils 1.10.58 (D4KiR, all rights reserved) for personal use. Do not distribute.
 local _, F = ...
 local ns = F.Map
 if GetLocale() ~= "ptBR" then return end
@@ -13,6 +13,7 @@ ns.names = {
 	["Blackfathom Deeps"] = "Profundezas Negras",
 	["Blackrock Depths"] = "Abismo Rocha Negra",
 	["Blackrock Mountain"] = "Montanha Rocha Negra",
+	["Blackrock Spire"] = "Pico da Rocha Negra",
 	["Blackwing Lair"] = "Covil Asa Negra",
 	["Blasted Lands"] = "Barreira do Inferno",
 	["Bloodvenom Post"] = "Posto Peçonha",
