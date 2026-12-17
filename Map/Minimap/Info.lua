@@ -10,7 +10,6 @@
 
 local _, F = ...
 local ns = F.Map
-local TITLE_R, TITLE_G, TITLE_B = F.Theme.RGBA("title") -- (the game's gold, from the theme)
 local L = ns.L
 local MiniMap = ns.Minimap
 local S = ns.MinimapState
@@ -20,7 +19,8 @@ local Skin = T.Skin
 local abs, max = math.abs, math.max
 local Run = S.Run
 
-local BAR, BORDER = 30, 5 -- top bar height; border outside the map
+local BAR, BORDER = T.size.titleBar, 5 -- top bar height; border outside the map
+local CLOCK_EVERY = 10 -- seconds between looks at the clock (it shows minutes: at most this late)
 
 
 -- The day and night indicator: a nameless frame in the minimap's container.
@@ -64,12 +64,22 @@ local function UpdateClock()
 	end
 end
 
+-- The bar's tooltips: the title as the tracking button's (S.ShowTip), the rest in the theme's text
+-- colours, the click's hint muted.
 local function ClockTooltip(self)
-	GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-	GameTooltip:SetText(TIMEMANAGER_TITLE or L.MINI_CLOCK_TITLE)
-	GameTooltip:AddDoubleLine(L.MINI_TIME_LOCAL, date("%H:%M"), TITLE_R, TITLE_G, TITLE_B, 1, 1, 1)
-	GameTooltip:AddDoubleLine(L.MINI_TIME_GAME, GameTimeText(), TITLE_R, TITLE_G, TITLE_B, 1, 1, 1)
-	GameTooltip:AddLine(L.MINI_CLOCK_HINT, 0.6, 0.6, 0.6)
+	S.ShowTip(self, TIMEMANAGER_TITLE or L.MINI_CLOCK_TITLE, nil, "ANCHOR_BOTTOM")
+	local r, g, b = T.RGBA("textMuted")
+	local tr, tg, tb = T.RGBA("text")
+	GameTooltip:AddDoubleLine(L.MINI_TIME_LOCAL, date("%H:%M"), r, g, b, tr, tg, tb)
+	GameTooltip:AddDoubleLine(L.MINI_TIME_GAME, GameTimeText(), r, g, b, tr, tg, tb)
+	GameTooltip:AddLine(L.MINI_CLOCK_HINT, r, g, b)
+	GameTooltip:Show()
+end
+
+local function CalendarTooltip(self)
+	S.ShowTip(self, date(L.MINI_DATE), nil, "ANCHOR_BOTTOM")
+	local r, g, b = T.RGBA("textMuted")
+	GameTooltip:AddLine(L.MINI_CALENDAR_HINT, r, g, b)
 	GameTooltip:Show()
 end
 
@@ -109,12 +119,7 @@ local function CreateBar()
 		elseif GameTimeFrame then
 			GameTimeFrame:Click()
 		end
-	end, function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText(date(L.MINI_DATE))
-		GameTooltip:AddLine(L.MINI_CALENDAR_HINT, 0.7, 0.7, 0.7)
-		GameTooltip:Show()
-	end)
+	end, CalendarTooltip)
 	calendarHome:SetPoint("RIGHT", -3, 0)
 	S.ButtonIcon(calendarHome, S.MEDIA .. "calendar")
 	if ns.db.miniClutter then S.AddHover(calendarHome) end
@@ -124,7 +129,7 @@ local function CreateBar()
 
 	-- real time and game time; a click opens the game's clock (alarm, stopwatch)
 	clock = CreateFrame("Button", nil, bar)
-	clock:SetPoint("RIGHT", calendarHome, "LEFT", -4, 0)
+	clock:SetPoint("RIGHT", calendarHome, "LEFT", -T.space.xs, 0)
 	clock:SetHeight(BAR)
 	clock.Text = T.Text(clock, "Body")
 	clock.Text:SetPoint("RIGHT")
@@ -137,7 +142,11 @@ local function CreateBar()
 			TimeManagerClockButton:Click()
 		end
 	end)
-	C_Timer.NewTicker(1, UpdateClock)
+	-- (looked at while the bar shows, and at once when it shows again)
+	C_Timer.NewTicker(CLOCK_EVERY, function()
+		if bar:IsVisible() then UpdateClock() end
+	end)
+	bar:HookScript("OnShow", UpdateClock)
 	UpdateClock()
 end
 
@@ -152,7 +161,7 @@ local function PlaceBar()
 	bar:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 0, 1 * ratio)
 	bar:SetHeight(BAR)
 
-	local inner = BAR - 4
+	local inner = BAR - T.space.xs
 	weatherHome:SetSize(inner, inner)
 	calendarHome:SetSize(inner, inner)
 	S.Adopt(DayNight(), weatherHome, 0.92, true)
@@ -173,7 +182,7 @@ local function PlaceBar()
 
 	if zone then
 		zone:ClearAllPoints()
-		zone:SetPoint("TOPLEFT", weatherHome, "TOPRIGHT", 4, 2)
+		zone:SetPoint("TOPLEFT", weatherHome, "TOPRIGHT", T.space.xs, 2)
 		zone:SetPoint("BOTTOMRIGHT", clock, "BOTTOMLEFT", -6, 0)
 		zone:SetFrameLevel(bar:GetFrameLevel() + 2)
 		if not ns.Own(zone).faded then

@@ -162,10 +162,12 @@ end
 
 -- Quests of the log whose areas are drawn: not complete (a complete one is turned in at a pin).
 -- Read again only when the log changes: the zoom draws again every frame while it glides.
-local list, listDirty = {}, true
+-- (listVersion: how many times it was read, for the drawing's key: QuestsKey)
+local list, listDirty, listVersion = {}, true, 0
 local function QuestsToDraw()
 	if not listDirty then return list end
 	listDirty = false
+	listVersion = listVersion + 1
 	wipe(list)
 	if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries) then return list end
 	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
@@ -393,9 +395,20 @@ local function Clear(frame, mapID)
 end
 
 -- The quests the data now held has on mapID (a reused set), or nil when the client does not tell.
+-- Read once per map until the next quest event (stamp): a zoom gliding on our map draws at each
+-- frame, the same quests. (onMapFill: how many times the set was read, for the key: QuestsKey)
 local onMapIDs = {}
+local onMapFor, onMapStamp, onMapFill = nil, -1, 0
+
+-- The second look (LATE seconds after a new map or quest) reads the data again: the server may have
+-- sent the map's quests since, without a quest event.
+local function LateLook()
+	onMapFor = nil
+	Redraw()
+end
 local function OnMap(mapID)
 	if not C_QuestLog.GetQuestsOnMap then return end
+	if onMapFor == mapID and onMapStamp == stamp then return onMapIDs end
 	local ok, found = pcall(C_QuestLog.GetQuestsOnMap, mapID)
 	if not ok or type(found) ~= "table" then return end
 	wipe(onMapIDs)
@@ -403,8 +416,38 @@ local function OnMap(mapID)
 		local id = quest.questID
 		if type(id) == "number" and not issecret(id) then onMapIDs[id] = true end
 	end
+	onMapFor, onMapStamp, onMapFill = mapID, stamp, onMapFill + 1
 	return onMapIDs
 end
+
+-- The quests part of a drawing's key (the map, the quests to draw and those in focus, as the data has
+-- them on the map), made again only when one of those changed: while a zoom glides, only the size
+-- changes from one frame to the next.
+local keyOf = {focus = {}}
+local function QuestsKey(mapID, quests, inFocus, onMap)
+	local fill = onMap and onMapFill or -1
+	local same = keyOf.map == mapID and keyOf.fill == fill and keyOf.quests == quests
+		and keyOf.version == listVersion and #keyOf.focus == #inFocus
+	for i = 1, same and #inFocus or 0 do
+		if keyOf.focus[i] ~= inFocus[i] then
+			same = false
+			break
+		end
+	end
+	if same then return keyOf.key end
+	wipe(keyParts)
+	keyParts[1] = mapID
+	KeyQuests(quests, onMap)
+	KeyQuests(inFocus, onMap)
+	keyOf.key = table.concat(keyParts, ",")
+	keyOf.map, keyOf.fill, keyOf.quests, keyOf.version = mapID, fill, quests, listVersion
+	wipe(keyOf.focus)
+	for i = 1, #inFocus do keyOf.focus[i] = inFocus[i] end
+	return keyOf.key
+end
+
+-- The quests a frame was given (good), two sets per frame used in turn: a zoom draws at each frame.
+local spareGiven = {}
 
 local function DrawQuests(target, mapID, quests, skip, stats)
 	target:SetMapID(mapID)
@@ -461,11 +504,7 @@ function QuestAreas:Draw(frame, mapID)
 		return
 	end
 	local onMap = OnMap(mapID)
-	wipe(keyParts)
-	keyParts[1] = mapID
-	KeyQuests(quests, onMap)
-	KeyQuests(inFocus, onMap)
-	local questsKey = table.concat(keyParts, ",")
+	local questsKey = QuestsKey(mapID, quests, inFocus, onMap)
 	local key = questsKey .. "@" .. math.floor(size + 0.5)
 	if key == drawnKey[frame] then return end -- (drawn as it is)
 	local stats = NewStats(frame, mapID)
@@ -487,6 +526,7 @@ function QuestAreas:Draw(frame, mapID)
 		holds[frame] = (holds[frame] or 0) + 1
 		Log(("draw f%d map %s: a quest drawn before is not in the data now, kept (%d)"):format(
 			frameNumber[frame] or 0, tostring(mapID), holds[frame]))
+		onMapFor = nil -- (the next look reads the data again: it may be whole by then, OnMap)
 		ns:Defer("questAreasHold", Redraw, HOLD_EVERY)
 		return
 	end
@@ -500,13 +540,15 @@ function QuestAreas:Draw(frame, mapID)
 		focus:SetFrameLevel(frame:GetFrameLevel())
 		DrawQuests(focus, mapID, inFocus, EMPTY, stats)
 	end
-	local given, count = {}, 0
+	local given, count = spareGiven[frame] or {}, 0
+	wipe(given)
 	for _, questID in ipairs(quests) do
 		if not onMap or onMap[questID] then
 			given[questID] = true
 			count = count + 1
 		end
 	end
+	spareGiven[frame] = before -- (the set it had, free now: the next drawing's)
 	good[frame], drawnKey[frame] = given, key
 	stats.onMap = onMap and count or nil
 	-- (logged when the map or the quests change: not for a new size only, at each frame of a zoom)
@@ -515,7 +557,7 @@ function QuestAreas:Draw(frame, mapID)
 		Log(("draw f%d map %s %dpx: %d given, %s of them in the data"):format(frameNumber[frame] or 0,
 			tostring(mapID), size, stats.drawn, tostring(stats.onMap)))
 	end
-	if newMap then ns:Defer("questAreasLate", Redraw, LATE) end
+	if newMap then ns:Defer("questAreasLate", LateLook, LATE) end
 end
 
 
@@ -594,7 +636,7 @@ local function AfterQuestEvents()
 	if now == signature then return end
 	signature = now
 	Redraw()
-	ns:Defer("questAreasLate", Redraw, LATE)
+	ns:Defer("questAreasLate", LateLook, LATE)
 end
 
 local function QuestEvent()

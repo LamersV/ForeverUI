@@ -33,8 +33,9 @@
 	    ours back.
 
 	Performance: closed, nothing runs but two hooks on ClassTrainerFrame and TRAINER_CLOSED. Open,
-	the services are read once per burst of TRAINER_UPDATE (READ_DELAY later). Values from the
-	game pass F.Readable* first.
+	the services are read once per burst of TRAINER_UPDATE (READ_DELAY later), the class's plan
+	(Training.Build) not at a profession's trainer; the foot's Train all total comes from that
+	reading. Values from the game pass F.Readable* first.
 --]]
 
 local _, F = ...
@@ -177,11 +178,16 @@ end
 
 local function TrainerType()
 	local trainer = C_Trainer
-	return trainer and trainer.GetTrainerType and trainer.GetTrainerType()
+	return trainer and trainer.GetTrainerType and ReadableNumber(trainer.GetTrainerType())
 end
 
 local function IsPetTrainer()
 	return Enum.TrainerType ~= nil and TrainerType() == Enum.TrainerType.Pet
+end
+
+-- a profession's trainer (no class spell to look up)
+local function IsTradeskillTrainer()
+	return Enum.TrainerType ~= nil and TrainerType() == Enum.TrainerType.Tradeskills
 end
 
 local function Money()
@@ -253,7 +259,9 @@ end
 function Book:Read()
 	local list = {}
 	local playerLevel = UnitLevel("player") or 1
-	local byKey, quest = ClassSpells()
+	-- (What's Training's plan of the class: not at a profession's trainer)
+	local byKey, quest = {}, {}
+	if not IsTradeskillTrainer() then byKey, quest = ClassSpells() end
 	local matched = false
 	-- a new profession with both slots taken: the game refuses it (TRAINER_CANNOT_EXCEED_MAX_PROFESSIONS)
 	local noSlot = select(2, GetProfessions()) ~= nil
@@ -353,9 +361,22 @@ function ns.TrainAll()
 	if Training and Training.TrainAll then Training.TrainAll() end
 end
 
+-- What Train all would buy, from the services already read (as Training.Learnable reads the
+-- game's list: available, a new profession left out, the game asks about it first): the
+-- entries, their total cost, and whether a new profession was left out.
 function ns.Learnable()
-	if Training and Training.Learnable then return Training.Learnable() end
-	return {}, 0, false
+	local list, total, skipped = {}, 0, false
+	for _, entry in ipairs(Book.list) do
+		if entry.kind == "available" then
+			if entry.isProfession then
+				skipped = true
+			else
+				list[#list + 1] = entry
+				total = total + entry.cost
+			end
+		end
+	end
+	return list, total, skipped
 end
 
 

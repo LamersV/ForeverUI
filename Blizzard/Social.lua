@@ -7,14 +7,14 @@
 	its own); the side tabs as one column of bookmarks on our body's right edge (Kit.LargeSideTab: the selected one cyan, a copy of the game's icon);
 	the Battle.net bar's art faded (our boxes on the status dropdown, the menu button and the
 	BattleTag), the search box, the filter button and the bottom button in our boxes, the lists'
-	headers and cards in our row boxes (a Battle.net friend's card with a cyan wash, an offline
+	headers in our list header look (Kit.ListHeader) and cards in our row boxes (a Battle.net friend's card with a cyan wash, an offline
 	one dimmer, a gold rim under the mouse), the cards' square buttons in our box, our scroll bars,
 	our lines for the game's dividers. What everything does stays the game's.
 
 	Since 13/12/2026 friends, recent allies, friend requests and the ignore list open in our own
-	window (Friends/, option Social > Friends): this window is then hidden the frame it shows. It
-	still opens, dressed by this skin, for the raid tab, quick join and recruit a friend, through
-	"Game window" in ours, and for everything when that option is off.
+	window (Friends/, option Social > Friends): this window is then hidden the frame after it
+	shows (Friends/Core.lua). It still opens, dressed by this skin, for the raid tab, quick join
+	and recruit a friend, through "Game window" in ours, and for everything when that option is off.
 
 	What this client's code is (Blizzard_SocialUI, on Forever in place of FriendsFrame:
 	FriendsFrame.lua's Toggle* functions call SocialUIControl when it is enabled):
@@ -48,7 +48,7 @@
 	Initialize, each card's Background:SetAtlas, each collapse button's UpdateCollapsedState,
 	each scroll box's Update); no script, attribute or visibility of the game's is touched.
 	Geometry, out of combat only: the side tabs made as high as our bookmarks and placed in the
-	column the other windows use (Kit.SIDE_TAB_TOP / GAP). The first pass waits for the end of
+	column the other windows use (Kit.PlaceSideTabs). The first pass waits for the end of
 	combat when the window is protected then (it holds the raid's secure buttons).
 --]]
 
@@ -100,14 +100,7 @@ local function DressSquare(button, size)
 end
 
 -- SharedButtonTemplate (three-slice: atlases set again on each state, alpha holds) in our box
-local function DressThreeSlice(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Center)
-	Fade(button.Right)
-	Fade(button.GetHighlightTexture and button:GetHighlightTexture())
-	parts[button] = Kit.ButtonBox(button)
-end
+local DressThreeSlice = Kit.ThreeSlice
 
 
 --[[ Window ]]--
@@ -220,39 +213,23 @@ local function DressTabs()
 		order[data] = index
 	end
 	table.sort(list, function(a, b) return (order[a.tabData] or 99) < (order[b.tabData] or 99) end)
-	local above
-	for _, tab in ipairs(list) do
-		if not tab:IsProtected() then
-			tab:ClearAllPoints()
-			if above then
-				tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
-			else
-				tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, Kit.SIDE_TAB_TOP)
-			end
-			above = tab
-		end
-		F.Call(PaintTab, tab)
-	end
+	Kit.PlaceSideTabs(window, list)
+	for _, tab in ipairs(list) do F.Call(PaintTab, tab) end
 end
 
 
 --[[ Lists: headers and cards ]]--
 
--- A header (ListHeaderVisualTemplate: its art faded, set again on each state: alpha holds): our
--- raised strip with a gold rim under the mouse, the title in our heading font, our +/- glyph.
+-- A header (ListHeaderVisualTemplate: its art faded, set again on each state: alpha holds) in
+-- the list headers' look (as the professions' and the trainer's: Kit.ListHeader, a gold wash
+-- under the mouse and a soft gold rule), the title in our heading font, our +/- glyph.
 local function DressHeader(row)
 	Fade(row:GetNormalTexture())
 	Fade(row:GetHighlightTexture())
 	Fade(row.GetPushedTexture and row:GetPushedTexture())
-	local fill = Sliced(row, "fill", "BACKGROUND", -8, "raised")
-	fill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-	fill:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-	Sliced(row, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(row, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	Kit.ListHeader(row)
 	parts[row] = {header = true}
-	if T.font.Heading then
-		Kit.HeadingFont(row)
-	end
+	Kit.HeadingFont(row)
 	Kit.CollapseButton(row.CollapseButton)
 end
 

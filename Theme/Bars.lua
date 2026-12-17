@@ -51,18 +51,26 @@ local fillRefs = setmetatable({}, {__mode = "k"}) -- a game fill region -> our f
 local holdFill = setmetatable({}, {__mode = "k"}) -- ... -> true while ours stands in for it
 local followed = setmetatable({}, {__mode = "k"}) -- ... -> its SetAlpha and Show / Hide followed
 
+-- (both run in hooks on the game's fills, hot paths: through F.Call, an error of ours goes to the
+-- error window and never into the game's call; a secret alpha is never compared, held at 0 too)
+local function HoldFillNow(region, alpha)
+	if holdFill[region] and (F.IsSecret(alpha) or alpha ~= 0) then region:SetAlpha(0) end
+end
 local function HoldFill(region, alpha)
-	if holdFill[region] and alpha ~= 0 then region:SetAlpha(0) end
+	F.Call(HoldFillNow, region, alpha)
 end
 
 -- ours shown with the game's region (the game hides its fill at 0: a texture at width 0 would
 -- show at its full size)
-local function SyncFillShown(region)
+local function SyncFillShownNow(region)
 	local refs = fillRefs[region]
 	if not (refs and refs.region == region) then return end
 	local shown = refs.ours and region:IsShown() and true or false
 	refs.fill:SetShown(shown)
 	refs.gloss:SetShown(shown)
+end
+local function SyncFillShown(region)
+	F.Call(SyncFillShownNow, region)
 end
 
 -- ours (true) or the game's (false) fill on show

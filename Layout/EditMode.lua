@@ -132,12 +132,15 @@ end
 
 --[[ Geometry (UIParent units) ]]--
 
--- A region's rect {l, r, b, t}, or nil without one.
-local function RectOf(region)
+-- A region's rect {l, r, b, t}, or nil without one; into: a table to fill again instead of a new
+-- one (a drag asks every frame).
+local function RectOf(region, into)
 	local left, bottom, width, height = region:GetRect()
 	if not left or not width then return nil end
 	local ratio = region:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	return {left * ratio, (left + width) * ratio, bottom * ratio, (bottom + height) * ratio}
+	local rect = into or {}
+	rect[1], rect[2], rect[3], rect[4] = left * ratio, (left + width) * ratio, bottom * ratio, (bottom + height) * ratio
+	return rect
 end
 
 -- An entry's box: its frame's rect, at least MIN_* around its centre.
@@ -303,7 +306,8 @@ local function Range()
 end
 
 -- What a box can snap to, taken when its drag starts (nothing else moves meanwhile): the
--- game's frames shown, our other boxes but the ones linked to it, and the grid lines.
+-- game's frames shown, our other boxes but the ones linked to it, and the grid lines; with them
+-- the screen, the range and the gap (Snap.Find's opts), read once for the whole drag.
 local function Targets(mover)
 	local own = mover.entry.opts.key
 	local skip = Descendants(own)
@@ -330,21 +334,34 @@ local function Targets(mover)
 			if type(y) == "number" then horizontal[#horizontal + 1] = y end
 		end
 	end
-	return {frames = frames, vertical = vertical, horizontal = horizontal}
+	return {frames = frames, vertical = vertical, horizontal = horizontal,
+		opts = {screen = Screen(), range = Range(), gap = DB().gap}}
 end
 
--- Where a box being dragged snaps now: dx, dy, lineX, lineY, link (nothing when off).
-local function Find(mover)
-	if not mover.targets or not SnapEnabled() then return 0, 0 end
-	local rect = RectOf(mover)
+local dragRect = {} -- the dragged box's rect, filled again at each look (no new table per frame)
+
+-- Where a box being dragged snaps now: dx, dy, lineX, lineY, link (nothing when off). noLink: the
+-- link is not worked out (each frame of a drag wants only the lines; the drop wants it).
+local function Find(mover, noLink)
+	local targets = mover.targets
+	if not targets or not SnapEnabled() then return 0, 0 end
+	local rect = RectOf(mover, dragRect)
 	if not rect then return 0, 0 end
-	return Snap.Find(rect, mover.targets, {screen = Screen(), range = Range(), gap = DB().gap})
+	return Snap.Find(rect, targets, targets.opts, noLink)
 end
 
+-- (the lines hidden and forgotten: the next drag anchors them again and takes their thickness
+-- again, the UI scale may have changed)
 local function HideGuides()
-	if guides then guides:Hide() end
+	if not guides then return end
+	guides:Hide()
+	guides.X:Hide()
+	guides.Y:Hide()
+	guides.lineX, guides.lineY, guides.thick = nil, nil, nil
 end
 
+-- The guide lines where the box snaps now; each frame of a drag asks, a line is anchored again
+-- only when it moved.
 local function ShowGuides(lineX, lineY)
 	if not guides then
 		guides = CreateFrame("Frame", nil, UIParent)
@@ -354,25 +371,37 @@ local function ShowGuides(lineX, lineY)
 		guides.Y = guides:CreateTexture(nil, "OVERLAY")
 		guides.X:SetColorTexture(T.RGBA("danger", 1))
 		guides.Y:SetColorTexture(T.RGBA("danger", 1))
+		guides.X:Hide()
+		guides.Y:Hide()
 	end
-	local thick = GUIDE_PIXELS
-	if PixelUtil and PixelUtil.ConvertPixelsToUI then
-		thick = PixelUtil.ConvertPixelsToUI(GUIDE_PIXELS, UIParent:GetEffectiveScale())
-	end
-	local left, bottom = UIParent:GetRect()
-	guides.X:SetShown(lineX ~= nil)
-	if lineX then
-		guides.X:ClearAllPoints()
-		guides.X:SetPoint("TOP", UIParent, "TOPLEFT", lineX - left, 0)
-		guides.X:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", lineX - left, 0)
+	if not guides.thick then
+		local thick = GUIDE_PIXELS
+		if PixelUtil and PixelUtil.ConvertPixelsToUI then
+			thick = PixelUtil.ConvertPixelsToUI(GUIDE_PIXELS, UIParent:GetEffectiveScale())
+		end
+		guides.thick = thick
 		guides.X:SetWidth(thick)
-	end
-	guides.Y:SetShown(lineY ~= nil)
-	if lineY then
-		guides.Y:ClearAllPoints()
-		guides.Y:SetPoint("LEFT", UIParent, "BOTTOMLEFT", 0, lineY - bottom)
-		guides.Y:SetPoint("RIGHT", UIParent, "BOTTOMRIGHT", 0, lineY - bottom)
 		guides.Y:SetHeight(thick)
+	end
+	if lineX ~= guides.lineX then
+		guides.lineX = lineX
+		guides.X:SetShown(lineX ~= nil)
+		if lineX then
+			local left = UIParent:GetRect()
+			guides.X:ClearAllPoints()
+			guides.X:SetPoint("TOP", UIParent, "TOPLEFT", lineX - left, 0)
+			guides.X:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", lineX - left, 0)
+		end
+	end
+	if lineY ~= guides.lineY then
+		guides.lineY = lineY
+		guides.Y:SetShown(lineY ~= nil)
+		if lineY then
+			local _, bottom = UIParent:GetRect()
+			guides.Y:ClearAllPoints()
+			guides.Y:SetPoint("LEFT", UIParent, "BOTTOMLEFT", 0, lineY - bottom)
+			guides.Y:SetPoint("RIGHT", UIParent, "BOTTOMRIGHT", 0, lineY - bottom)
+		end
 	end
 	guides:SetShown(lineX ~= nil or lineY ~= nil)
 end
@@ -507,7 +536,7 @@ end
 
 -- OnUpdate only while a box is dragged: the guide lines, and the boxes linked to it move along.
 local function OnDragUpdate(mover)
-	local _, _, lineX, lineY = Find(mover)
+	local _, _, lineX, lineY = Find(mover, true)
 	ShowGuides(lineX, lineY)
 	local cx, cy = mover:GetCenter()
 	if not cx or not mover.followers then return end

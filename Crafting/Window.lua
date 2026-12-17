@@ -783,7 +783,7 @@ local function BuildRecipes(page)
 	left:SetWidth(LIST_W)
 	R.search = UI.SearchBox(left, {width = LIST_W, placeholder = L.CRF_SEARCH,
 		onChange = function(text)
-			R.query = ns.Fold(text)
+			R.query = F.Fold(text)
 			FillList()
 		end})
 	R.search:SetPoint("TOPLEFT")

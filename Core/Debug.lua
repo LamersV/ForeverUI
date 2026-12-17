@@ -93,7 +93,8 @@ local function Report()
 		Yes(issecretvalue), Yes(Exists("C_Secrets")), Yes(Exists("TooltipDataProcessor")),
 		Yes(Exists("C_Map.SetUserWaypoint")), Yes(Exists("C_DamageMeter")))
 	local x = UnitPosition("player")
-	Add("Position now: %s", x == nil and "none (inside an instance?)" or (F.IsSecret(x) and "secret" or "readable"))
+	-- (secret first: comparing a secret value, even with nil, is not allowed)
+	Add("Position now: %s", F.IsSecret(x) and "secret" or (x == nil and "none (inside an instance?)" or "readable"))
 
 	-- the saved data
 	Add("")

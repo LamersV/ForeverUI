@@ -35,9 +35,9 @@
 	weak table (no field written on a game frame); hooks are hooksecurefunc only (each mirror
 	timer's Setup and its Text's SetText; the viewer's OnAcquireItemFrame and RefreshLayout;
 	each item's Pip SetShown); nothing of the game's is shown, hidden, moved, sized or scripted.
-	Our coloured textures get their alpha in their colour (never SetAlpha). The first pass waits
-	for the end of combat; an item acquired later in combat is dressed then (no geometry of the
-	game's is touched).
+	Our coloured textures get their alpha in their colour (never SetAlpha). The first pass runs at
+	once, in combat too, and so does an item acquired later (none of these frames is protected,
+	no geometry of the game's is touched).
 --]]
 
 local _, F = ...
@@ -192,7 +192,7 @@ local function DressMirror(frame)
 	-- our label centred on the bar, the game's (under the bar) faded and copied
 	local label = bar:CreateFontString(nil, "OVERLAY")
 	Sharp(label, BODY_FONT, MIRROR_TEXT_SIZE)
-	label:SetTextColor(0.92, 0.92, 0.92, 1)
+	label:SetTextColor(T.RGBA("text"))
 	label:SetJustifyH("CENTER")
 	label:SetWordWrap(false)
 	label:SetPoint("CENTER", bar, "CENTER", 0, 0)
@@ -201,7 +201,7 @@ local function DressMirror(frame)
 	if IsFrame(text) and text.GetText then
 		text:SetAlpha(0)
 		label:SetText(text:GetText()) -- (whatever it holds, straight to the setter)
-		hooksecurefunc(text, "SetText", function(_, value) label:SetText(value) end)
+		hooksecurefunc(text, "SetText", Kit.Safe(function(_, value) label:SetText(value) end))
 	end
 
 	AnchorFill(refs)
@@ -284,7 +284,7 @@ local function DressBuffBar(item)
 		parts[pip] = refs
 		refs.sparkShown = pip:IsShown() and true or false
 		refs.spark:SetShown(refs.sparkShown)
-		hooksecurefunc(pip, "SetShown", SyncBuffSpark)
+		hooksecurefunc(pip, "SetShown", Kit.Safe(SyncBuffSpark)) -- (every frame, from the bar's OnUpdate)
 	else
 		refs.spark:Hide()
 	end
@@ -292,7 +292,7 @@ local function DressBuffBar(item)
 	Sharp(bar.Name, BODY_FONT, SizeOf(bar.Name, BAR_TEXT_SIZE))
 	Sharp(bar.Duration, NUMBER_FONT, SizeOf(bar.Duration, BAR_TEXT_SIZE))
 	for _, text in ipairs({bar.Name, bar.Duration}) do
-		if IsFrame(text) and text.SetTextColor then text:SetTextColor(0.92, 0.92, 0.92, 1) end
+		if IsFrame(text) and text.SetTextColor then text:SetTextColor(T.RGBA("text")) end
 	end
 
 	F.Call(DressBuffIcon, item.Icon)
@@ -321,14 +321,14 @@ end
 
 --[[ Module ]]--
 
+-- Dressed at once, in combat too (a /reload in combat no longer leaves the bars in the game's look
+-- until it ends): only looks on frames that are not protected (Kit.MustWait's rule).
 function TimerBars.Apply()
 	local K = Kit
 	if not K then return end
-	K.OutOfCombat(function()
-		K.WhenLoaded("Blizzard_MirrorTimer", DressMirrors)
-		DressMirrors() -- (loaded with FrameXML: the container may be there under another addon's name)
-		K.WhenLoaded("Blizzard_CooldownViewer", DressViewer)
-	end)
+	K.WhenLoaded("Blizzard_MirrorTimer", DressMirrors)
+	DressMirrors() -- (loaded with FrameXML: the container may be there under another addon's name)
+	K.WhenLoaded("Blizzard_CooldownViewer", DressViewer)
 end
 
 F.Skins:Register("timerbars", TimerBars, {section = "hud"})

@@ -76,19 +76,28 @@ end
 
 --[[ Lines kept ]]--
 
-local function Push(frame, line)
+-- Each slot of the ring keeps its table: a full ring writes over the oldest line's (no table made
+-- per line). The lines are only read in place (Fill, the /foui chattabs counts).
+local function Push(frame, text, r, g, b, place)
 	local buffer = buffers[frame]
 	if not buffer then
 		buffer = {lines = {}, first = 1, count = 0}
 		buffers[frame] = buffer
 	end
+	local index
 	if buffer.count < KEEP then
 		buffer.count = buffer.count + 1
-		buffer.lines[(buffer.first + buffer.count - 2) % KEEP + 1] = line
+		index = (buffer.first + buffer.count - 2) % KEEP + 1
 	else -- full: the oldest gives its place
-		buffer.lines[buffer.first] = line
+		index = buffer.first
 		buffer.first = buffer.first % KEEP + 1
 	end
+	local line = buffer.lines[index]
+	if not line then
+		line = {}
+		buffer.lines[index] = line
+	end
+	line[1], line[2], line[3], line[4], line[5] = text, r, g, b, place
 end
 
 -- Oldest first.
@@ -115,7 +124,7 @@ function ChatTabs:Capture(frame, text, r, g, b, ...)
 	local place = ChatTabs.PlaceOf(text, event)
 	if place then
 		seen.kept = seen.kept + 1
-		Push(frame, {text, r, g, b, place})
+		Push(frame, text, r, g, b, place)
 	end
 end
 

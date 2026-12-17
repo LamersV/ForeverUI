@@ -4,7 +4,8 @@
 	One window like ours (Blizzard/Window.lua): dark body (EDGE past the window's left, right and
 	bottom, so the model's square background sits inside our rim, and FOOT more at the bottom: room
 	under the side tabs, whose column with our pages' tabs reaches the window's bottom; anchored to
-	the window, it follows UpdateSize in both states), thin gold rim, the title centred over the whole window, a
+	the window, it follows UpdateSize in both states), thin gold rim, the title centred over the whole window
+	(Kit.CentredTitle; one of our pages' own title, gold, while it shows), a
 	line under it and one between the two panes, our close button; our medallion in the top
 	left corner (Kit.MedallionArt) with the side tab's painted icon (the character tab's: the
 	player's class), the game's portrait faded; the side tabs as one column
@@ -122,7 +123,7 @@ local TITLE_SIDE = Kit.MEDALLION
 -- (Kit.SideTabBox); the paper doll's sidebar tabs (42 x 42, edge to edge) in boxes of
 -- Kit.TAB_SIZE centred on each (their icons: 36 x 33, or 42 x 42 with the art's own margin,
 -- under our rim)
-local PAGE_BUTTON = 24
+local PAGE_BUTTON = T.size.control -- the pane's collapse arrow: our page button's box
 local BAR_H = 19 -- our box around a bar's 15-high fill
 local STRIPE_ALPHA = 0.04 -- every other stat row
 
@@ -143,41 +144,35 @@ local bars = setmetatable({}, {__mode = "k"}) -- bar -> {kind, r, g, b}
 
 --[[ Window ]]--
 
+-- A page of another part laid over the window with a side tab of its own (Blizzard/CharacterPages.lua:
+-- the gold ledger, the characters, the dungeon runs, the gathering): it sets cover.open (a function,
+-- true while a page shows), cover.icon (its medallion icon, "Media/...") and cover.title (its
+-- title, shown as the window's), and calls cover.Repaint() as a page opens and closes. While
+-- it shows, the game's tabs are painted unselected (the game's own selection is left alone), the
+-- medallion is its and the window's title its own. cover.medallion: the medallion's frame
+-- (ours), to be kept over the page; cover.foot: how far our body reaches below the window's
+-- bottom (past cover.edge, our body past the window's left, right and bottom edges);
+-- cover.body: our body (its gradient runs behind the page); cover.titleH: the title bar's
+-- height; cover.titled: true once the window's title is ours (it then shows the page's).
+local cover = {}
+Kit.CharacterCover = cover
+cover.titleH, cover.edge = TITLE_H, EDGE
+
+local function Covered()
+	return type(cover.open) == "function" and cover.open() and true or false
+end
+
 -- The title on our body, centred over the whole window (the game's TitleContainer runs from 58
--- in to 24 from the right: off centre), a copy of the game's text and colour (faded).
+-- in to 24 from the right: off centre), a copy of the game's text and colour (Kit.CentredTitle;
+-- the Title font's size, as every window's title: no longer the game's 13); while one of our
+-- pages shows, its title in our title colour, as the game's tabs put theirs.
+local RefreshTitle
 local function DressTitle(body)
-	local container = window.TitleContainer
-	local game = type(container) == "table" and container.TitleText
-	if not (IsFrame(game) and game:IsObjectType("FontString")) then return end
-	local title = body:CreateFontString(nil, "OVERLAY")
-	local path, size, flags = T.font.Title:GetFont()
-	-- (the Title font's size, as every window's title: no longer the game's 13)
-	title:SetFont(path, size, flags or "")
-	Kit.Shadowed(title)
-	title:SetJustifyH("CENTER")
-	title:SetWordWrap(false)
-	title:SetPoint("LEFT", window, "TOPLEFT", TITLE_SIDE, -TITLE_H / 2)
-	title:SetPoint("RIGHT", window, "TOPRIGHT", -TITLE_SIDE, -TITLE_H / 2)
-	-- the game's text out of sight twice over (it showed again under ours): alpha 0, kept 0 if
-	-- anything sets it back, and its colour's alpha 0 (SetTitleColor sets the colour again:
-	-- Mirror follows it)
-	Fade(game)
-	hooksecurefunc(game, "SetAlpha", function(self, alpha)
-		if alpha ~= 0 then self:SetAlpha(0) end
-	end)
-	local function Mirror()
-		title:SetText(game:GetText() or "")
-		local r, g, b = game:GetTextColor()
-		title:SetTextColor(r, g, b, 1)
-		game:SetTextColor(r, g, b, 0)
-		game:SetAlpha(0)
-	end
-	for _, method in ipairs({"SetTitle", "SetTitleColor", "SetTitleFormatted"}) do
-		if type(window[method]) == "function" then
-			hooksecurefunc(window, method, function() F.Call(Mirror) end)
-		end
-	end
-	Mirror()
+	local title, refresh = Kit.CentredTitle(window, {parent = body, side = TITLE_SIDE, height = TITLE_H,
+		keepColor = true, override = function() return Covered() and cover.title or nil end})
+	if not title then return end
+	RefreshTitle = refresh
+	cover.titled = true
 end
 
 -- The window's medallion (Kit.MedallionArt: our rounded square in our body's corner, EDGE
@@ -189,7 +184,7 @@ local function DressMedallion()
 	if IsFrame(container) and parts[container] then return end
 	local holder, icon = Kit.MedallionHolder(window, {above = "children", x = -EDGE})
 	medallion = icon
-	Kit.CharacterCover.medallion = holder -- (a cover page raises it over itself: below)
+	cover.medallion = holder -- (a cover page raises it over itself: CharacterPages.lua)
 	parts[holder] = icon
 	if IsFrame(container) then parts[container] = {icon = icon} end
 end
@@ -200,7 +195,7 @@ local function DressWindow()
 	body:ClearAllPoints()
 	body:SetPoint("TOPLEFT", window, "TOPLEFT", -EDGE, 0)
 	body:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", EDGE, -(EDGE + FOOT))
-	Kit.CharacterCover.foot = FOOT
+	cover.foot, cover.body = FOOT, body
 	Kit.FadePortraitFrame(window)
 	F.Call(DressMedallion)
 	F.Call(DressTitle, body)
@@ -221,7 +216,8 @@ local function DressWindow()
 	parts[right] = holder
 end
 
--- The collapse arrow as our page button, pointing where the pane goes.
+-- The collapse arrow as our page button (Kit.PageButton: its art faded, set again by the game:
+-- the alpha holds), pointing where the pane goes.
 local function PaintToggle()
 	local button = window.RightPaneToggleButton
 	local glyph = parts[button]
@@ -233,15 +229,7 @@ end
 local function DressToggle()
 	local button = window.RightPaneToggleButton
 	if not IsFrame(button) or parts[button] then return end
-	FadeRegions(button) -- normal, pushed and highlight art (set again by the game: alpha holds)
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetSize(PAGE_BUTTON, PAGE_BUTTON)
-	fill:SetPoint("CENTER")
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	local glyph = Glyph(button, "chevron", 10, "OVERLAY", 0, "text")
-	glyph:SetPoint("CENTER", fill)
-	parts[button] = glyph
+	Kit.PageButton(button, "left", PAGE_BUTTON)
 	PaintToggle()
 	if type(window.UpdateRightPaneToggleButton) == "function" then
 		hooksecurefunc(window, "UpdateRightPaneToggleButton", PaintToggle)
@@ -265,20 +253,6 @@ local TAB_ICONS = {
 	StatisticsTab = "char_statistics",
 }
 
--- A page of another part laid over the window with a side tab of its own (Blizzard/CharacterPages.lua:
--- the gold ledger, the characters, the dungeon runs, the gathering): it sets cover.open (a function,
--- true while a page shows) and cover.icon (its medallion icon, "Media/..."), and calls
--- cover.Repaint() as a page opens and closes. While
--- it shows, the game's tabs are painted unselected (the game's own selection is left alone) and
--- the medallion is its. cover.medallion: the medallion's frame (ours), to be kept over the page;
--- cover.foot: how far our body reaches below the window's bottom (past EDGE), once dressed.
-local cover = {}
-Kit.CharacterCover = cover
-
-local function Covered()
-	return type(cover.open) == "function" and cover.open() and true or false
-end
-
 local function SyncModeTabIcon(tab)
 	local box = parts[tab]
 	local ours = box and box.icon
@@ -292,10 +266,7 @@ local function SyncModeTabIcon(tab)
 end
 
 -- The medallion follows the selected side tab: its painted icon (TAB_ICONS); the character
--- tab (and a tab not listed) the player's class (Media/Classes), else our equipment icon.
-local CLASS_ICONS = {WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true,
-	SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true}
-
+-- tab (and a tab not listed) the player's class (Kit.ClassMedallionIcon), else our equipment icon.
 local function PaintMedallion()
 	if not medallion then return end
 	if Covered() and cover.icon then
@@ -313,7 +284,7 @@ local function PaintMedallion()
 	end
 	if not name then
 		local _, class = UnitClass("player")
-		name = CLASS_ICONS[class] and ("Media/Classes/class_" .. class:lower()) or "Media/Character/tab_equipment"
+		name = Kit.ClassMedallionIcon(class) or "Media/Character/tab_equipment"
 	end
 	Kit.MedallionIcon(medallion, name)
 end
@@ -332,6 +303,7 @@ function cover.Repaint()
 		if parts[tab] then PaintModeTab(tab) end
 	end
 	F.Call(PaintMedallion)
+	if RefreshTitle then RefreshTitle() end -- (the page's title, or the game's again)
 end
 
 local function DressModeTab(tab)
@@ -362,29 +334,13 @@ end
 
 --[[ Paper doll: slots, sidebar tabs ]]--
 
--- an empty slot's painted icon (Media/Slots) by inventory slot id (0: the ammo)
-local SLOT_ICONS = {
-	[1] = "slot_head", [2] = "slot_neck", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
-	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
-	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [11] = "slot_finger", [12] = "slot_finger",
-	[13] = "slot_trinket", [14] = "slot_trinket", [16] = "slot_mainhand", [17] = "slot_offhand",
-	[18] = "slot_ranged", [0] = "slot_ammo",
-}
-local EMPTY_INSET = 3 -- our icon inside an empty slot's box
-local EMPTY_ALPHA = 0.5 -- ... greyed and dimmed: a place, not an item
-local emptyIcons = setmetatable({}, {__mode = "k"}) -- slot button -> our painted icon
+local slotButtons = setmetatable({}, {__mode = "k"}) -- our slot buttons -> true
 
--- after each PaperDollItemSlotButton_Update: an empty slot shows our painted icon, the game's
--- empty-slot picture (its icon, given the slot's background file) at alpha 0; an item, the game's
--- icon back
+-- after each PaperDollItemSlotButton_Update: an empty slot shows our painted icon (Kit.EmptySlotIcon,
+-- the game's empty-slot picture at alpha 0); an item, the game's icon back
 local function PaintSlot(button)
-	local ours = emptyIcons[button]
-	local icon = button.icon or button.Icon
-	if not (ours and IsFrame(icon)) then return end
 	local id = button:GetID()
-	local empty = type(id) == "number" and not GetInventoryItemTexture("player", id)
-	ours:SetShown(empty and true or false)
-	icon:SetAlpha(empty and 0 or 1)
+	Kit.EmptySlotIcon(button, type(id) == "number" and not GetInventoryItemTexture("player", id))
 end
 
 local function DressSlots()
@@ -393,24 +349,13 @@ local function DressSlots()
 		if IsFrame(button) then
 			FadeRegions(button.BorderFrame) -- the gear-slot frame
 			F.Call(Kit.ItemButton, button)
-			local file = SLOT_ICONS[button:GetID()]
-			local icon = button.icon or button.Icon
-			if file and IsFrame(icon) and not emptyIcons[button] then
-				local ours = button:CreateTexture(nil, "BORDER", nil, 1)
-				ours:SetTexture(F.media .. "Media\\Slots\\" .. file)
-				ours:SetPoint("TOPLEFT", icon, "TOPLEFT", EMPTY_INSET, -EMPTY_INSET)
-				ours:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -EMPTY_INSET, EMPTY_INSET)
-				ours:SetDesaturated(true)
-				ours:SetVertexColor(1, 1, 1, EMPTY_ALPHA)
-				ours:Hide()
-				emptyIcons[button] = ours
-				PaintSlot(button)
-			end
+			slotButtons[button] = true
+			F.Call(PaintSlot, button)
 		end
 	end
 	if type(_G.PaperDollItemSlotButton_Update) == "function" then
 		hooksecurefunc("PaperDollItemSlotButton_Update", function(button)
-			if emptyIcons[button] then F.Call(PaintSlot, button) end
+			if slotButtons[button] then F.Call(PaintSlot, button) end
 		end)
 	end
 end
@@ -578,7 +523,7 @@ end
 local function DressHeader(header)
 	FadeRegions(header) -- its bar, its hover copy and the +/- (StateIcon)
 	Kit.ListHeader(header)
-	local glyph = Glyph(header, "minus", 12, "OVERLAY", 0, "title")
+	local glyph = Glyph(header, "minus", 10, "OVERLAY", 0, "title") -- (every list's +/-: 10)
 	glyph:SetPoint("CENTER", header.StateIcon, "CENTER")
 	Kit.Font(header.Name, "Heading", "title")
 	parts[header] = glyph
@@ -657,6 +602,9 @@ local function DressRows(pane)
 	end
 end
 
+-- the check boxes whose mark stays the game's (Kit.Check's opts): the reputation's "at war" sword
+local KEEP_MARK = {AtWarCheckbox = {keepMark = true}}
+
 local function DressPane(pane, checks)
 	if not IsFrame(pane) or parts[pane] then return end
 	parts[pane] = true
@@ -669,7 +617,7 @@ local function DressPane(pane, checks)
 	end
 	Kit.ScrollBar(pane.DescriptionScrollBar)
 	DressBar(pane.StandingBar or pane.RankBar or {})
-	for _, key in ipairs(checks or {}) do F.Call(Kit.Check, pane[key]) end
+	for _, key in ipairs(checks or {}) do F.Call(Kit.Check, pane[key], KEEP_MARK[key]) end
 	DressRows(pane)
 	if type(pane.LayoutRows) == "function" then hooksecurefunc(pane, "LayoutRows", DressRows) end
 end

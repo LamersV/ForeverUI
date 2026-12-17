@@ -48,7 +48,7 @@ function UI.ColorSwatch(parent, opts)
 	opts = opts or {}
 	local swatch = CreateFrame("Button", nil, parent)
 	UI.Mixin(swatch)
-	swatch:SetHeight(math.max(BOX, 20))
+	swatch:SetHeight(math.max(BOX, T.size.textLine))
 
 	local box = CreateFrame("Frame", nil, swatch)
 	box:SetSize(BOX, BOX)

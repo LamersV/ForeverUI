@@ -4,8 +4,8 @@
 	Each meter window (up to three) as a window of ours: a dark body with a thin gold rim, the
 	header strip with a thin gold line under it (only the strip while the window is minimized),
 	the meter's name in our heading font, the dropdown arrow as our chevron in a square box, the
-	session, settings and minimize buttons in our square boxes (the session letter in cyan, a
-	plain gear, our minus / plus), our scroll bar. Each row: the class / spec / spell icon in our
+	session, settings and minimize buttons in our square boxes (the session letter in cyan, our
+	cog glyph, our minus / plus), our scroll bar. Each row: the class / spec / spell icon in our
 	small box, the bar as our dark track with a rounded fill (the game's colour, class colour or
 	its own, under a soft vertical shade that tones it down a little, and a faint highlight line
 	along its top), the name and the amount in sharp text (our font, no outline, a full shadow,
@@ -80,11 +80,11 @@ local HEADER_MID = -15 -- every header box's centre, from the window's top
 -- each header button's centre from the window's top (the XML's anchors and sizes): our box is
 -- moved by the difference, so the four boxes line up on HEADER_MID
 local MINIMIZE_Y, SETTINGS_Y, SESSION_Y, TYPE_Y = -14.5, -16.5, -13.5, -15.5
-local GEAR_ATLAS, GEAR_SIZE = "questlog-icon-setting", 14
+local GEAR_SIZE = T.size.glyph -- our cog glyph on the settings button
 local SOURCE_INSET_X, SOURCE_INSET_TOP, SOURCE_INSET_BOTTOM = 10, 5, 7 -- the breakdown's body in its art's margins
 local SOURCE_CLOSE_RIGHT = 12 -- its close box from the close button's right edge (inside our body)
 
-local TRACK = {0.045, 0.048, 0.056, 0.92} -- a bar's track
+local TRACK_ALPHA = 0.92 -- a bar's track: the theme's track, a touch see-through
 -- the shade over a fill (black): darker at the bottom, lighter at the top; it tones the game's
 -- colour down as StatusBars' MUTE and gradient do, without reading the colour
 local SHADE_BOTTOM, SHADE_TOP = 0.55, 0.25
@@ -114,13 +114,16 @@ local function PaintBody(body)
 end
 
 -- Our window body on a frame of ours one level under owner (owner's own texts and art stay
--- over it), a thin gold line under the header when titleH is given.
+-- over it), a thin gold line under the header when titleH is given. Not Kit.Body: that one sits
+-- at the window's own level (or beside it, outside) and keeps one body per window in Kit.parts;
+-- here the body goes a level under its owner, takes no mouse, and its fill, rim and shadow follow
+-- the Edit Mode's background opacity times ours (PaintBody), on the breakdown window too.
 local function Body(owner, titleH)
 	local body = CreateFrame("Frame", nil, owner)
 	local level = owner:GetFrameLevel()
 	body:SetFrameLevel(level > 0 and level - 1 or 0)
 	body:EnableMouse(false)
-	Skin.Window(body)
+	body.fuiShadow = select(3, Skin.Window(body)) -- (Skin.Window returns fill, rim, shadow)
 	bodies[body] = 1
 	PaintBody(body)
 	local line
@@ -208,7 +211,7 @@ local function DressEntry(entry)
 
 	local track = Sliced(bar, "fill", "BACKGROUND", 1)
 	track:SetAllPoints(bar)
-	track:SetVertexColor(TRACK[1], TRACK[2], TRACK[3], TRACK[4])
+	track:SetVertexColor(T.RGBA("track", TRACK_ALPHA))
 
 	-- the fill: as wide as the game's bar texture (the status bar sizes it to the value)
 	local fill = Sliced(bar, "fill", "ARTWORK", 2)
@@ -273,18 +276,12 @@ local function PaintMinimize(window)
 end
 
 -- The settings button: its art (the gear on the game's box, an atlas set on every state
--- change) faded, our box and a plain gear. Without that atlas the game's art stays.
+-- change: the alpha holds) faded, our box and our cog glyph (muted, bright on hover).
 local function DressSettings(button)
 	if not IsFrame(button) or parts[button] then return end
-	local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(GEAR_ATLAS)
-	if not info then return end
-	parts[button] = true
 	Fade(button.Icon)
 	local box = HeaderBox(button, SQUARE, HEADER_MID - SETTINGS_Y)
-	local gear = button:CreateTexture(nil, "OVERLAY", nil, 1)
-	gear:SetAtlas(GEAR_ATLAS)
-	gear:SetSize(GEAR_SIZE, GEAR_SIZE)
-	gear:SetPoint("CENTER", box)
+	BoxGlyph(button, box, "cog", GEAR_SIZE)
 	parts[button] = box
 end
 

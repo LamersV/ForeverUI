@@ -44,7 +44,7 @@ local ICON = T.size.icon
 local MOTD_H = 40 -- the banner: two lines of text and their margins
 local MARK_W = 2 -- the banner's gold mark
 local STRIPE_H = 2 -- the online members' class colours at the banner's foot
-local ROW, HEAD_H = 22, 20 -- a member's row, the columns' headers
+local ROW, HEAD_H = T.size.row, T.size.controlSmall -- a member's row, the columns' headers
 local CARD_W = 240 -- a member's card
 local CARD_ICON = 32
 local CARD_LABEL_W = CARD_W - 2 * PAD -- a line of the card
@@ -352,9 +352,12 @@ local function SortBy(key)
 	FillRoster()
 end
 
--- the columns that fit the list's width now (headers and rows laid out again when that changed)
+-- the columns that fit the list's width now (headers and rows laid out again when that changed;
+-- the headers' strip as wide as the rows)
 local function FitColumns()
-	if COLUMNS:Fit(R.list:RowWidth()) then
+	local width = R.list:RowWidth()
+	R.head:SetWidth(max(width, 1))
+	if COLUMNS:Fit(width) then
 		COLUMNS:Place(R.head)
 		R.list:Refresh()
 		PaintHeaders()
@@ -505,7 +508,7 @@ local function BuildCard(page)
 	card:SetWidth(CARD_W)
 	Skin.Box(card, "card")
 	card:Hide()
-	local close = UI.IconButton(card, {icon = "close", size = 20, iconSize = 12, tooltip = CLOSE,
+	local close = UI.IconButton(card, {icon = "close", size = T.size.controlSmall, tooltip = CLOSE,
 		onClick = function() SelectMember(nil) end})
 	close:SetPoint("TOPRIGHT", -SMALL, -SMALL)
 
@@ -549,12 +552,13 @@ local function BuildCard(page)
 	card.officerHead, card.officer, card.officerEdit = Note(card.note, L.GLD_OFFICER_NOTE, false)
 
 	-- the foot: the rank's actions (links), above them whisper and invite
-	card.actions = Skin.Line(card, "line")
-	card.actions:SetPoint("BOTTOMLEFT", PAD, PAD + 16 + GAP)
-	card.actions:SetPoint("BOTTOMRIGHT", -PAD, PAD + 16 + GAP)
 	card.promote = UI.Link(card, {text = L.GLD_PROMOTE, onClick = function() ns.Promote(card.who) end})
 	card.demote = UI.Link(card, {text = L.GLD_DEMOTE, onClick = function() ns.Demote(card.who) end})
 	card.remove = UI.Link(card, {text = L.GLD_REMOVE, onClick = function() ns.Remove(card.who) end})
+	local links = PAD + card.promote:GetHeight() + GAP
+	card.actions = Skin.Line(card, "line")
+	card.actions:SetPoint("BOTTOMLEFT", PAD, links)
+	card.actions:SetPoint("BOTTOMRIGHT", -PAD, links)
 	local half = floor((CARD_W - 2 * PAD - GAP) / 2)
 	card.whisper = UI.Button(card, {text = L.GLD_WHISPER, style = "primary", width = half,
 		onClick = function() ns.Whisper(card.who) end})
@@ -569,7 +573,7 @@ local function BuildRoster(page)
 	-- the bar: search, offline, invite and the count
 	R.search = UI.SearchBox(page, {width = 240, placeholder = L.GLD_SEARCH,
 		onChange = function(text)
-			R.query = ns.Fold(text)
+			R.query = F.Fold(text)
 			FillRoster()
 		end})
 	R.search:SetPoint("TOPLEFT")
@@ -596,11 +600,11 @@ local function BuildRoster(page)
 	R.list:SetPoint("BOTTOMRIGHT")
 	R.list:HookScript("OnSizeChanged", function() F.Call(FitColumns) end)
 
-	-- the headers, over the rows' columns (the rows start 4 in: UI.ScrollBox)
+	-- the headers, over the rows' columns (the rows start 4 in: UI.ScrollBox; as wide as the
+	-- rows, list:RowWidth: FitColumns)
 	local head = CreateFrame("Frame", nil, page)
-	head:SetPoint("BOTTOMLEFT", R.list, "TOPLEFT", 4, 2)
-	head:SetPoint("BOTTOMRIGHT", R.list, "TOPRIGHT", -(4 + T.size.scrollBar + 6), 2)
-	head:SetHeight(HEAD_H)
+	head:SetPoint("BOTTOMLEFT", R.list, "TOPLEFT", SMALL, 2)
+	head:SetSize(1, HEAD_H)
 	R.head, R.heads = head, {}
 	for key in pairs(SORTS) do
 		local button = CreateFrame("Button", nil, head)
@@ -634,12 +638,18 @@ local function AddLine(message)
 	return true
 end
 
--- the stream shown again from its history (or asked: CLUB_MESSAGE_HISTORY_RECEIVED follows)
+-- the stream shown again from its history (or asked: CLUB_MESSAGE_HISTORY_RECEIVED follows); in
+-- the chat's lockdown nothing is asked of the club (its answers are secret): a line says so
 local function ShowStream()
 	C.msgs:Clear()
 	C.lines, C.waiting = 0, false
 	if C.club and C.stream then pcall(C_Club.UnfocusStream, C.club, C.stream) end
-	C.club, C.ids = Chat.Streams()
+	local locked = ns.ChatLocked()
+	if locked then
+		C.club, C.ids = nil, nil
+	else
+		C.club, C.ids = Chat.Streams()
+	end
 	C.ids = C.ids or {}
 	local kind = (ns.db.stream == "officer" and C.ids.officer) and "officer" or "guild"
 	C.kind, C.stream = kind, C.ids[kind]
@@ -648,7 +658,7 @@ local function ShowStream()
 	C.tabs:Select(kind, true)
 	C.input:SetPlaceholder(kind == "officer" and L.GLD_CHAT_SAY_OFFICER or L.GLD_CHAT_SAY)
 	if not (C.club and C.stream) then
-		ChatEmpty(L.GLD_CHAT_EMPTY)
+		ChatEmpty(locked and L.GLD_CHAT_LOCKED or L.GLD_CHAT_EMPTY)
 		return
 	end
 	pcall(C_Club.FocusStream, C.club, C.stream)

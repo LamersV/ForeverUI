@@ -48,7 +48,7 @@
 	(each side tab's SetChecked, UpdateCharacterModeTabPortrait, UpdateInspectHeaderForUnit,
 	UpdateTabs, SetItemButtonQuality, InspectPaperDollItemSlotButton_Update); the overlay's alpha
 	held. Geometry, out of combat only: the side tabs made as high as our bookmarks and placed in
-	the column the other windows use (Kit.SIDE_TAB_TOP / GAP). The window is not protected: it is
+	the column the other windows use (Kit.PlaceSideTabs). The window is not protected: it is
 	dressed when its addon loads, in combat too.
 --]]
 
@@ -88,20 +88,16 @@ local SLOTS = {"Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "
 -- our painted icon per side tab (Media/Tabs); the character tab keeps the player's portrait
 local TAB_ICONS = {PvPTab = "char_pvp", GuildTab = "guild_info"}
 
-local CLASS_ICONS = {WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true,
-	SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true}
-
 
 --[[ Window and medallion ]]--
 
--- the medallion: the inspected player's class (as the character window's: the player's), else
--- the game's portrait (ours hidden)
+-- the medallion: the inspected player's class (Kit.ClassMedallionIcon, as the character
+-- window's: the player's), else the game's portrait (ours hidden)
 local function PaintMedallion()
 	local unit = window.unit
 	local _, class
 	if unit then _, class = UnitClass(unit) end
-	local known = type(class) == "string" and canaccessvalue(class) and CLASS_ICONS[class]
-	Kit.PaintMedallion(window, known and ("Media/Classes/class_" .. class:lower()) or nil)
+	Kit.PaintMedallion(window, Kit.ClassMedallionIcon(class))
 end
 
 local function DressWindow()
@@ -132,21 +128,15 @@ local function PaintTab(tab)
 	Kit.PaintTabBox(box, Kit.TabSelected(tab))
 end
 
--- the column the other windows' bookmarks use, the shown tabs in the game's order (out of combat)
+-- the column the other windows' bookmarks use (Kit.PlaceSideTabs: out of combat), the shown
+-- tabs in the game's order
 local function PlaceTabs()
 	if InCombatLockdown() or not IsFrame(window.ModeTabs) then return end
-	local above
+	local shown = {}
 	for _, tab in ipairs(window.ModeTabs.Tabs or {}) do
-		if IsFrame(tab) and tab:IsShown() and not tab:IsProtected() then
-			tab:ClearAllPoints()
-			if above then
-				tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
-			else
-				tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, Kit.SIDE_TAB_TOP)
-			end
-			above = tab
-		end
+		if IsFrame(tab) and tab:IsShown() then shown[#shown + 1] = tab end
 	end
+	Kit.PlaceSideTabs(window, shown)
 end
 
 local function DressTabs()
@@ -176,27 +166,12 @@ end
 
 --[[ Paper doll: slots, model ]]--
 
--- an empty slot's painted icon (Media/Slots) by inventory slot id
-local SLOT_ICONS = {
-	[1] = "slot_head", [2] = "slot_neck", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
-	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
-	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [11] = "slot_finger", [12] = "slot_finger",
-	[13] = "slot_trinket", [14] = "slot_trinket", [16] = "slot_mainhand", [17] = "slot_offhand",
-	[18] = "slot_ranged",
-}
-local EMPTY_INSET = 3 -- our icon inside an empty slot's box
-local EMPTY_ALPHA = 0.5 -- ... greyed and dimmed: a place, not an item
-local emptyIcons = setmetatable({}, {__mode = "k"}) -- slot button -> our painted icon
+local slotButtons = setmetatable({}, {__mode = "k"}) -- our slot buttons -> true
 
 -- after each InspectPaperDollItemSlotButton_Update: an empty slot (the game's hasItem) shows our
--- painted icon, the game's slot picture at alpha 0; an item, the game's icon back
+-- painted icon (Kit.EmptySlotIcon, the game's slot picture at alpha 0); an item, the game's icon back
 local function PaintSlot(button)
-	local ours = emptyIcons[button]
-	local icon = button.icon or button.Icon or _G[button:GetName() .. "IconTexture"]
-	if not (ours and IsFrame(icon)) then return end
-	local empty = not button.hasItem
-	ours:SetShown(empty)
-	icon:SetAlpha(empty and 0 or 1)
+	Kit.EmptySlotIcon(button, not button.hasItem)
 end
 
 local function DressSlots()
@@ -205,24 +180,13 @@ local function DressSlots()
 		if IsFrame(button) then
 			FadeRegions(button.BorderFrame) -- the gear-slot frame
 			F.Call(Kit.ItemButton, button)
-			local file = SLOT_ICONS[button:GetID()]
-			local icon = button.icon or button.Icon or _G[button:GetName() .. "IconTexture"]
-			if file and IsFrame(icon) and not emptyIcons[button] then
-				local ours = button:CreateTexture(nil, "BORDER", nil, 1)
-				ours:SetTexture(F.media .. "Media\\Slots\\" .. file)
-				ours:SetPoint("TOPLEFT", icon, "TOPLEFT", EMPTY_INSET, -EMPTY_INSET)
-				ours:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -EMPTY_INSET, EMPTY_INSET)
-				ours:SetDesaturated(true)
-				ours:SetVertexColor(1, 1, 1, EMPTY_ALPHA)
-				ours:Hide()
-				emptyIcons[button] = ours
-				PaintSlot(button)
-			end
+			slotButtons[button] = true
+			F.Call(PaintSlot, button)
 		end
 	end
 	if type(_G.InspectPaperDollItemSlotButton_Update) == "function" then
 		hooksecurefunc("InspectPaperDollItemSlotButton_Update", function(button)
-			if emptyIcons[button] then F.Call(PaintSlot, button) end
+			if slotButtons[button] then F.Call(PaintSlot, button) end
 		end)
 	end
 end

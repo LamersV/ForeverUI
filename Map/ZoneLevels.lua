@@ -86,7 +86,9 @@ local FISHING_AREAS = {
 }
 
 local bar, text, areasText
-local elapsed, lastKey = 0, nil
+local lastTick, lastKey = nil, nil -- (ns.MapTick: on the same frames as our map's hover and the coordinates)
+local EVERY = 0.1
+local CARD = ns.CARD -- the map's see-through card (Core.lua, MapCard)
 
 -- The game's range when it has one, else the table's.
 local levelCache = {} -- mapID -> {low, high} or false: a map's range never changes
@@ -259,6 +261,7 @@ local function Update()
 	lastKey = key
 	if not key then
 		bar:Hide()
+		ns:Fire("MapLinesChanged") -- (what sits above the line moves down: OwnMap.lua)
 		return
 	end
 	local line = name or ""
@@ -276,8 +279,10 @@ local function Update()
 	if areas then
 		width = math.max(width, areasText:GetStringWidth())
 	end
-	bar:SetSize(width + 24, areas and 34 or 20)
+	-- (a line of the card's height; the subzones' line under it)
+	bar:SetSize(width + 2 * CARD.padX, CARD.height + (areas and areasText:GetStringHeight() + CARD.lineGap or 0))
 	bar:Show()
+	ns:Fire("MapLinesChanged") -- (what sits above the line moves: OwnMap.lua)
 end
 
 local function Create()
@@ -286,35 +291,47 @@ local function Create()
 	local holder = CreateFrame("Frame", nil, scroll)
 	holder:SetAllPoints()
 	holder:SetFrameLevel(scroll:GetFrameLevel() + 500)
-	holder:SetScript("OnUpdate", function(_, delta)
-		elapsed = elapsed + delta
-		if elapsed < 0.1 then return end
-		elapsed = 0
+	holder:SetScript("OnUpdate", function()
+		local tick = ns.MapTick(EVERY)
+		if tick == lastTick then return end
+		lastTick = tick
 		Update()
 	end)
 	ZoneLevels.holder = holder
 
 	bar = CreateFrame("Frame", nil, holder)
-	bar:SetHeight(20)
+	bar:SetHeight(CARD.height)
 	ZoneLevels:Place()
-	-- (the coordinates bar's look, Coords.lua: the two sit one above the other)
+	-- (the coordinates bar's card, Coords.lua: the two sit one above the other)
 	local T = F.Theme
-	T.Skin.Box(bar, "card")
-	bar.fuiFill:SetVertexColor(T.RGBA("window", 0.85))
-	bar.fuiRim:SetVertexColor(T.RGBA("rimSoft"))
+	ns.MapCard(bar)
 	text = T.Text(bar, "SmallText", "OVERLAY")
-	text:SetPoint("TOP", 0, -T.space.xs)
+	text:SetPoint("TOP", 0, -CARD.padY)
 	areasText = T.Text(bar, "SmallText", "OVERLAY")
-	areasText:SetPoint("TOP", text, "BOTTOM", 0, -2)
+	areasText:SetPoint("TOP", text, "BOTTOM", 0, -CARD.lineGap)
 	areasText:Hide()
 	bar:Hide()
 end
 
--- Just above the coordinates when they are on, at the map's bottom edge when not.
+-- The line's bottom: just above the coordinates when they are on, at the map's bottom edge when not.
+local function Bottom()
+	return ns.db.coordsMap and (ns.Coords.BAR_SPACE + CARD.gap) or CARD.gap
+end
+
 function ZoneLevels:Place()
 	if not bar then return end
 	bar:ClearAllPoints()
-	bar:SetPoint("BOTTOM", self.holder, "BOTTOM", 0, ns.db.coordsMap and (ns.Coords.BAR_SPACE + 2) or 2)
+	bar:SetPoint("BOTTOM", self.holder, "BOTTOM", 0, Bottom())
+	ns:Fire("MapLinesChanged")
+end
+
+-- How far up from the map view's bottom the lines there reach (this one, over the coordinates): what
+-- goes above them starts there (other addons' markers line, OwnMap.lua). 0 with neither shown.
+function ZoneLevels:Top()
+	if bar and bar:IsShown() and self.holder:IsShown() then
+		return Bottom() + bar:GetHeight()
+	end
+	return ns.db.coordsMap and ns.Coords.BAR_SPACE or 0
 end
 
 function ZoneLevels:Refresh()
@@ -325,6 +342,7 @@ function ZoneLevels:Refresh()
 		self.holder:SetShown(ns.db.zoneLevels)
 		lastKey = false -- (not nil: a zone without levels has the key nil and must hide the bar)
 		lastMap = nil -- (the cursor's zone depends on what the line shows)
+		ns:Fire("MapLinesChanged")
 	end
 end
 

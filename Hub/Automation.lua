@@ -24,7 +24,7 @@ local L = ns.L
 local Automation = ns:NewModule("Automation")
 
 local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 local ITEM_SLOT = Enum.LootSlotType and Enum.LootSlotType.Item or 1
 local ZULGURUB = 309
 
@@ -43,7 +43,7 @@ local function UniqueLimit(slot)
 	if not data or not data.lines then return end
 	for _, line in ipairs(data.lines) do
 		local text = line.leftText
-		if text and not issecretvalue(text) then
+		if text and not IsSecret(text) then
 			if text == ITEM_UNIQUE then
 				return 1
 			end
@@ -118,9 +118,9 @@ end
 local function OnResurrectRequest(_, caster)
 	if not settings.autoRes then return end
 	if select(8, GetInstanceInfo()) == ZULGURUB then return end
-	if caster and not issecretvalue(caster) then
+	if caster and not IsSecret(caster) then
 		local ok, inCombat = pcall(UnitAffectingCombat, caster)
-		if ok and not issecretvalue(inCombat) and inCombat then return end
+		if ok and not IsSecret(inCombat) and inCombat then return end
 	end
 	-- the game closes its own popup when the character comes back (PLAYER_ALIVE/UNGHOST);
 	-- closing it from here would run the shared popup code from addon code
@@ -139,7 +139,7 @@ for _, key in ipairs({"ERR_INV_FULL", "ERR_BAG_FULL", "ERR_ITEM_MAX_COUNT", "ERR
 end
 
 local function OnErrorMessage(_, _, message)
-	if message and (issecretvalue(message) or keep[message]) then
+	if message and (IsSecret(message) or keep[message]) then
 		UIErrorsFrame:AddMessage(message, 1, 0.1, 0.1, 1)
 	end
 end

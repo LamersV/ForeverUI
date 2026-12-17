@@ -23,6 +23,12 @@ local Bags, Data = ns.Bags, ns.BagData
 
 local Hooks = ns:NewModule("BagHooks")
 
+F.AddStrings({
+	BAGS_BANK_TALK_AGAIN = "the game's bank window is closed: talk to the banker again to open it.",
+}, {
+	BAGS_BANK_TALK_AGAIN = "a janela do banco do jogo está fechada: fale com o banqueiro de novo para abri-la.",
+})
+
 local hiddenParent = CreateFrame("Frame")
 hiddenParent:Hide()
 
@@ -120,12 +126,15 @@ end
 
 function Bags:UseBlizzardBank()
 	if not BankFrame or not Data.atBank then return end
+	-- The game may have closed its (invisible) window while ours stayed open. Shown again from our
+	-- code, its OnShow would run as ours, and what it does after (buying a bank slot) could be
+	-- refused: the banker opens it again.
+	if not BankFrame:IsShown() then
+		ns:Print(F.L.BAGS_BANK_TALK_AGAIN)
+		return
+	end
 	useBlizzardBank = true
 	BankFrame:SetParent(UIParent)
-	-- the game may have closed its (invisible) window while ours stayed open
-	if not BankFrame:IsShown() then
-		BankFrame:Show()
-	end
 	self:Hide("bank")
 end
 

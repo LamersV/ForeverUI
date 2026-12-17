@@ -53,13 +53,30 @@ local function GamepadUI()
 		and C_InputInterfaceStyle.GetCurrentStyle() == Enum.InputDeviceInterfaceType.Gamepad
 end
 
+-- A game window our own window stands in for (Crafting/) is kept open but shrunk to
+-- nothing, as hiding it would end the NPC's session: left alone while it is.
+local function Parked(frame)
+	return frame:GetScale() < 0.01
+end
+
+-- Out of the player's reach: parked, or kept open invisible and deaf (Kit.Conceal: Trainer/,
+-- Vendor/). The wheel and the clicks leave it alone (Ctrl+wheel over the invisible window scaled
+-- it, and the scale was saved); it is still placed, so the game's window shows where it was put.
+local function OutOfReach(frame)
+	if Parked(frame) then return true end
+	local Kit = F.SkinKit
+	return Kit ~= nil and Kit.IsConcealed(frame)
+end
+
 -- Frames that take the mouse wheel only while Ctrl is held (those that had none of their own).
 local wheelOnCtrl = {}
 local function UpdateWheels()
 	local on = IsControlKeyDown() and not suspended
 	local combat = InCombatLockdown()
 	for frame in pairs(wheelOnCtrl) do
-		if not (combat and frame:IsProtected()) then frame:EnableMouseWheel(on) end
+		if not (combat and frame:IsProtected()) and not OutOfReach(frame) then
+			frame:EnableMouseWheel(on)
+		end
 	end
 end
 
@@ -104,12 +121,6 @@ local function RememberOriginal(frame, data)
 	for i = 1, frame:GetNumPoints() do
 		data.original[i] = {frame:GetPoint(i)}
 	end
-end
-
--- A game window our own window stands in for (Auction/, Crafting/) is kept open but shrunk to
--- nothing, as hiding it would end the NPC's session: left alone while it is.
-local function Parked(frame)
-	return frame:GetScale() < 0.01
 end
 
 local function Apply(frame)
@@ -204,7 +215,7 @@ end
 
 local function OnMouseDown(self, button)
 	local frame = handleOwner[self] or self
-	if suspended or IsLocked(frame) then return end
+	if suspended or IsLocked(frame) or OutOfReach(frame) then return end
 
 	if button == "LeftButton" and ModifierDown() then
 		RememberOriginal(frame, registry[frame])
@@ -229,7 +240,7 @@ end
 local function OnMouseWheel(self, delta)
 	if suspended or not (settings.scaling and IsControlKeyDown()) then return end
 	local frame = handleOwner[self] or self
-	if IsLocked(frame) then return end
+	if IsLocked(frame) or OutOfReach(frame) then return end
 
 	local old = frame:GetScale()
 	local new = math.max(MIN_SCALE, math.min(MAX_SCALE, old + delta * SCALE_STEP))

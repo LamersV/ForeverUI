@@ -64,6 +64,8 @@ F.AddStrings({
 	DLG_QUEST_NOT_DONE = "The objectives aren't done yet",
 	DLG_QUEST_CHOOSE_TIP = "Choose a reward first: click it or press its number (Tab goes to the next one).",
 	DLG_QUEST_LOCK_TIP = "This costs %s: the button waits a moment so a key press doesn't pay by accident.",
+	DLG_QUEST_PAY = "Pay %s and complete",
+	DLG_QUEST_PAY_TIP = "This costs %s: the first click (or Space) asks, the second one pays.",
 	DLG_QUEST_BEST_VALUE = "Highest sell price among the choices",
 	DLG_QUEST_BEST_UPGRADE = "Best upgrade among the choices",
 	DLG_SEC_TURNIN = "Turn-in",
@@ -105,6 +107,8 @@ F.AddStrings({
 	DLG_QUEST_NOT_DONE = "Os objetivos ainda não foram cumpridos",
 	DLG_QUEST_CHOOSE_TIP = "Escolha uma recompensa antes: clique nela ou aperte o número dela (Tab passa para a próxima).",
 	DLG_QUEST_LOCK_TIP = "Isto custa %s: o botão espera um instante para uma tecla não pagar sem querer.",
+	DLG_QUEST_PAY = "Pagar %s e concluir",
+	DLG_QUEST_PAY_TIP = "Isto custa %s: o primeiro clique (ou Espaço) pergunta, o segundo paga.",
 	DLG_QUEST_BEST_VALUE = "Maior preço de venda entre as escolhas",
 	DLG_QUEST_BEST_UPGRADE = "Melhor melhoria entre as escolhas",
 	DLG_SEC_TURNIN = "Entrega",
@@ -116,7 +120,6 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 local GetItemInfoInstant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
 local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
 
-local FOREVER_FIRST_QUEST = 9665 -- quest IDs above this one are Forever's own (DialogueUI's test)
 local CELL_H = 54   -- a reward card: 7 + icon + 7
 local CELL_ICON = 40
 local CELL_GAP = 8
@@ -145,20 +148,11 @@ end
 
 --[[ Header ]]--
 
--- the quest's level against the player's, the game's bands (QuestDifficultyColors)
-local function Difficulty(questID, level)
-	local diff = level - (UnitLevel("player") or level)
-	if diff >= 5 then return "veryhard" end
-	if diff >= 3 then return "hard" end
-	if diff >= -2 then return "normal" end
-	if C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(questID) then return "trivial" end
-	return "easy"
-end
-
+-- the quest's level against the player's (D.Difficulty: as the gossip list colours it)
 local function LevelTag(questID)
 	local level = C_QuestLog.GetQuestDifficultyLevel and Num(C_QuestLog.GetQuestDifficultyLevel(questID))
 	if not level or level <= 0 then return end
-	local band = Difficulty(questID, level)
+	local band = D.Difficulty(level, questID)
 	local word = L["DLG_QUEST_DIFF_" .. band:upper()]
 	return {text = L.DLG_QUEST_LEVEL:format(level, word), color = band, tip = L.DLG_QUEST_LEVEL_TIP}
 end
@@ -175,7 +169,7 @@ local function Tags(questID, kind, completable)
 	end
 	local valid = questID and questID > 0
 
-	if valid and questID > FOREVER_FIRST_QUEST and D.db().dialogueForeverIcon then
+	if valid and questID > D.FOREVER_FIRST_QUEST and D.db().dialogueForeverIcon then
 		kinds.new = true
 		add("new", L.DLG_QUEST_TAG_NEW, "new", L.DLG_QUEST_TAG_NEW_TIP, D.media .. "tag_new")
 	end
@@ -1016,13 +1010,14 @@ end
 
 --[[ Buttons ]]--
 
--- seconds the primary button waits before paying: only for a big sum (500 gold, or more than
--- 5% of what you have), so it is not paid by a click meant for something else; none otherwise
--- (a key already down when a page opens is kept off by Core's KEY_GUARD; the mouse never waits)
+-- seconds the primary button waits before paying: only for a big sum (D.MoneyCare: 500 gold, or
+-- more than 5% of what you have), so it is not paid by a click meant for something else; none
+-- otherwise (a key already down when a page opens is kept off by Core's KEY_GUARD; the mouse
+-- never waits)
 local function MoneyLock()
 	local cost = Num(GetQuestMoneyToGet())
 	if cost <= 0 then return 0, 0 end
-	if cost >= 5000000 or cost > Num(GetMoney()) * 0.05 then return 2, cost end
+	if D.MoneyCare(cost) then return 2, cost end
 	return 0, cost
 end
 
@@ -1035,8 +1030,9 @@ local function KeepLock(keep, lock)
 	return lock
 end
 
--- DeclineQuest sends a quest picked from the NPC's list back to that list; without it (not seen
--- in this client's source) closing ends the offer the same way the game's own window does
+-- DeclineQuest sends a quest picked from the NPC's list back to that list (this client has it:
+-- its popups call it, blizzard_staticpopup_game/gamedialogdefs.lua); the guard stays, and without
+-- it closing would end the offer the same way the game's own window does
 local function Decline()
 	if type(_G.DeclineQuest) == "function" then
 		_G.DeclineQuest()
@@ -1131,20 +1127,35 @@ local function Complete(keep)
 	if not keep then page.choice = numChoices == 1 and 1 or 0 end
 	if (page.choice or 0) > numChoices then page.choice = 0 end
 
-	local lock, moneyCost = MoneyLock()
-	local primary = {text = COMPLETE_QUEST, lock = KeepLock(keep, lock)}
+	-- A quest that takes money always asks first, whatever the sum (as the game's
+	-- CONFIRM_COMPLETE_EXPENSIVE_QUEST, and as a gossip option's cost asks): the first click or
+	-- Space only turns the button into "Pay X and complete" (page.pay), which then waits a moment
+	-- before it can pay (longer for a costly sum, D.MoneyCare: MoneyLock)
+	local care, moneyCost = MoneyLock()
+	local function PayText()
+		return L.DLG_QUEST_PAY:format(Kit.Coins(moneyCost))
+	end
+	local primary = {text = page.pay and PayText() or COMPLETE_QUEST, lock = KeepLock(keep, 0)}
 	primary.onClick = function()
 		local count = Num(GetNumQuestChoices())
 		local choice = count == 1 and 1 or (page.choice or 0)
 		if count > 1 and choice == 0 then return end
+		if moneyCost > 0 and not page.pay then
+			page.pay = true
+			page.lockUntil = GetTime() + math.max(care, 1)
+			primary.lockUntil = page.lockUntil
+			primary.text = PayText()
+			D.RefreshButtons()
+			return
+		end
 		GetQuestReward(choice)
 	end
 	local function Enable()
 		primary.enabled = numChoices <= 1 or (page.choice or 0) > 0
 		if not primary.enabled then
 			primary.tip = L.DLG_QUEST_CHOOSE_TIP
-		elseif lock > 0 then
-			primary.tip = L.DLG_QUEST_LOCK_TIP:format(Kit.Coins(moneyCost))
+		elseif moneyCost > 0 then
+			primary.tip = L.DLG_QUEST_PAY_TIP:format(Kit.Coins(moneyCost))
 		else
 			primary.tip = nil
 		end
@@ -1184,18 +1195,11 @@ end
 local RENDER = {detail = Detail, progress = Progress, complete = Complete}
 
 -- keep: a rebuild of the page shown (not a new one): the scroll stays and the fade is not replayed
--- (the progress page is rebuilt on each QUEST_LOG_UPDATE)
+-- (D.Open and D.Finish do it; the progress page is rebuilt on each QUEST_LOG_UPDATE)
 local function Render(keep)
 	local fn = page and RENDER[page.kind]
 	if not fn then return end
-	local area = keep and D.content and D.content:GetParent()
-	local scroll = area and area:GetVerticalScroll() or 0
 	fn(keep)
-	if keep then
-		D.content.fade:Stop()
-		D.content:SetAlpha(1)
-		if area and scroll > 0 then area:SetVerticalScroll(math.min(scroll, area:GetVerticalScrollRange() or scroll)) end
-	end
 end
 
 -- What the page shows that can change while it is open: the items asked for and given (their

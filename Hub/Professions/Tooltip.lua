@@ -18,7 +18,7 @@ local Prof = ns.Professions
 
 local ProfTooltip = ns:NewModule("ProfessionTooltip")
 
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 local MAX_RECIPES = 5
 local settings
 
@@ -28,7 +28,7 @@ local settings
 local function AddMaterial(tooltip, data)
 	if not settings.tooltip or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then return end
 	local itemID = data and data.id
-	if not itemID or issecretvalue(itemID) then return end
+	if not itemID or IsSecret(itemID) then return end
 
 	local uses = Prof:GetRecipesUsing(itemID)
 	local need = ns.Shopping and ns.Shopping:GetNeed(itemID)
@@ -102,7 +102,7 @@ local function AddSkinning(tooltip, data)
 	local skill = Prof:GetSkill(Prof.SKINNING)
 	if not skill then return end
 	local _, unit = tooltip:GetUnit()
-	if not unit or issecretvalue(unit) or UnitIsPlayer(unit) then return end
+	if not unit or IsSecret(unit) or UnitIsPlayer(unit) then return end
 
 	local skinnable
 	if UnitIsDead(unit) then
@@ -113,7 +113,7 @@ local function AddSkinning(tooltip, data)
 	if not skinnable then return end
 
 	local level = UnitLevel(unit)
-	if not level or issecretvalue(level) then return end
+	if not level or IsSecret(level) then return end
 	if level < 1 then
 		tooltip:AddLine(L.PROF_SKIN_UNKNOWN, 1, 0.3, 0.3)
 		return

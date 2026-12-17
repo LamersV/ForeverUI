@@ -3,7 +3,8 @@
 
 	The one implementation of every surface, for our frames and the game's alike. Nothing here
 	writes a field on the frame it draws on (the game's frames are dressed too): what is made
-	is returned. Skin.Box / Skin.SetState are the exception, for our own widgets only.
+	is returned. Skin.Box / Skin.SetState and Skin.Window (fuiFill / fuiRim) are the exception,
+	for frames of our own only.
 
 		Skin.Slice(texture, margin)                  the art's nine-slice margins on a texture
 		Skin.Sliced(owner, file, layer, sub, color)  a theme texture (Theme/Media), nine-sliced
@@ -14,6 +15,7 @@
 		Skin.RowHover(owner, fill)                   a row's hover: gold wash and gold rim
 		Skin.Box(frame, style)                       a widget's fill + rim, painted by state
 		Skin.Window(frame)                           the window body: shadow, dark gradient, gold rim
+		Skin.Shadow(frame, alpha)                    a soft shadow around frame: the texture
 		Skin.Line(parent, color)                     a 1-pixel line (crisp at any UI scale)
 
 	Theme/Medallion.lua (the window medallion) and Theme/Bars.lua (the rounded bar fill) build
@@ -43,19 +45,24 @@ Skin.styles = {
 		normal = {"primary", "rim"}, hover = {"primaryHover", "rimStrong"},
 		pressed = {"primaryPressed", "rimStrong"}, disabled = {"raised", "line"},
 	},
+	danger = { -- the main action when it destroys (UI.Confirm with danger = true)
+		normal = {"dangerFill", "dangerSoft"}, hover = {"dangerHover", "danger"},
+		pressed = {"dangerPressed", "danger"}, disabled = {"raised", "line"},
+	},
 	ghost = {
 		normal = {"none", "none"}, hover = {"hover", "none"},
 		pressed = {"pressed", "none"}, disabled = {"none", "none"},
 	},
 	control = { -- inputs, dropdowns, check boxes, the slider's value
 		normal = {"control", "edge"}, hover = {"control", "edgeHover"},
+		pressed = {"control", "edgeHover"}, -- (held down: the rim stays lit, as on a button)
 		focus = {"control", "accent"}, disabled = {"control", "line"},
 		checked = {"accent", "accent"}, checkedHover = {"accent", "text"},
 		checkedDisabled = {"raised", "line"}, -- (a dark box would hide behind its grey mark)
 	},
 	card = {normal = {"surface", "edge"}},
-	selected = {normal = {"accentSoft", "none"}, hover = {"accentSoft", "none"}},
-	row = {normal = {"none", "none"}, hover = {"goldSoft", "none"}},
+	selected = {normal = {"accentSoft", "none"}, hover = {"accentSoft", "none"}, pressed = {"accentSoft", "none"}},
+	row = {normal = {"none", "none"}, hover = {"goldSoft", "none"}, pressed = {"goldSoft", "none"}},
 }
 
 --[[ Textures ]]--
@@ -198,6 +205,7 @@ end
 
 -- A soft shadow around frame, reaching T.shadowSpread (20) past its edges: the art's shape
 -- starts 20 px inside the texture, so the texture sits 20 px out and the shape meets the frame.
+-- Returns the texture (nothing written on frame: it may be one of the game's).
 function Skin.Shadow(frame, alpha)
 	local shadow = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
 	shadow:SetTexture(T.Texture("shadow"))
@@ -206,13 +214,12 @@ function Skin.Shadow(frame, alpha)
 	shadow:SetPoint("TOPLEFT", -spread, spread)
 	shadow:SetPoint("BOTTOMRIGHT", spread, -spread)
 	shadow:SetVertexColor(T.RGBA("shadow", alpha or 0.9))
-	frame.fuiShadow = shadow
 	return shadow
 end
 
--- A window's body: shadow, a dark vertical gradient and the thin gold rim.
+-- A window's body: shadow, a dark vertical gradient and the thin gold rim. Returns fill, rim, shadow.
 function Skin.Window(frame)
-	Skin.Shadow(frame)
+	local shadow = Skin.Shadow(frame)
 	local fill = Sliced(frame, "fill", "BACKGROUND", -6)
 	fill:SetAllPoints()
 	local top, bottom = T.color.windowTop, T.color.window
@@ -222,7 +229,7 @@ function Skin.Window(frame)
 	rim:SetAllPoints()
 	rim:SetVertexColor(T.RGBA("rim"))
 	frame.fuiFill, frame.fuiRim = fill, rim
-	return fill, rim
+	return fill, rim, shadow
 end
 
 -- A 1-pixel line. vertical: a column instead of a row.

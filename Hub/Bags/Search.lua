@@ -20,29 +20,13 @@ ns.Search = Search
 
 local GetItemInfo = C_Item.GetItemInfo
 local GetDetailedItemLevelInfo = C_Item.GetDetailedItemLevelInfo
-local find, lower, gsub, tonumber = string.find, string.lower, string.gsub, tonumber
+local find, tonumber = string.find, tonumber
 
 
 --[[ Text normalisation ]]--
 
-local accents = {
-	["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["ä"] = "a",
-	["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["Ä"] = "a",
-	["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e",
-	["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["Ë"] = "e",
-	["í"] = "i", ["ì"] = "i", ["î"] = "i", ["ï"] = "i",
-	["Í"] = "i", ["Ì"] = "i", ["Î"] = "i", ["Ï"] = "i",
-	["ó"] = "o", ["ò"] = "o", ["ô"] = "o", ["õ"] = "o", ["ö"] = "o",
-	["Ó"] = "o", ["Ò"] = "o", ["Ô"] = "o", ["Õ"] = "o", ["Ö"] = "o",
-	["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u",
-	["Ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u",
-	["ç"] = "c", ["Ç"] = "c", ["ñ"] = "n", ["Ñ"] = "n",
-}
-
-local function Normalize(text)
-	if not text or text == "" then return "" end
-	return lower((gsub(text, "[\195][\128-\191]", accents)))
-end
+-- (without accents and in lower case: the same folding as every search of the addon)
+local Normalize = F.Fold
 Search.Normalize = Normalize
 
 

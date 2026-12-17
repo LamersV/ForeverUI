@@ -161,8 +161,9 @@ local function Attach()
 	else
 		openButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -150, 4)
 	end
-	openButton.Count = openButton:CreateFontString(nil, "OVERLAY")
-	openButton.Count:SetFontObject(ns.Item and ns.Item.overlayFont or T.font.Number)
+	-- (the theme's number over an icon, as the item marks: Bags/Item.lua)
+	openButton.Count = T.IconText(openButton:CreateFontString(nil, "OVERLAY"), ns.Item.overlaySize)
+	openButton.Count:SetTextColor(T.RGBA("text"))
 	openButton.Count:SetPoint("BOTTOMRIGHT", -1, 1)
 
 	counter = T.Text(frame.Footer or frame, "SmallText", "ARTWORK")

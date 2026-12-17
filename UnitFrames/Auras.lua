@@ -333,25 +333,30 @@ local function ApplyGroups(f, container)
 end
 
 -- Yours and the others' (header): your spells on the unit, read again, go to the groups'
--- candidate filters when they changed (or always, with force). Not protected.
+-- candidate filters when they changed (or always, with force). true when a filter changed. Not
+-- protected.
 local sortedBy = {} -- unit -> kind -> signature of the sets the groups hold
+local KINDS = {"HELPFUL", "HARMFUL"}
 
 function UF.SortAuras(f, force)
 	local container, unit = f.Auras, f.fuiUnit
-	if not container then return end
+	if not container then return false end
 	sortedBy[unit] = sortedBy[unit] or {}
-	local sets = {}
-	for _, kind in ipairs({"HELPFUL", "HARMFUL"}) do
+	local sets
+	for _, kind in ipairs(KINDS) do
 		local set, sig = MySpells(unit, kind)
 		if force or sortedBy[unit][kind] ~= sig then
 			sortedBy[unit][kind] = sig
+			sets = sets or {}
 			sets[kind] = set
 		end
 	end
+	if not sets then return false end
 	for _, group in ipairs(GROUPS) do
 		local set = sets[group[2]]
 		if set then pcall(container.SetAuraGroupCandidateFilters, container, group[1], Candidates(group, set)) end
 	end
+	return true
 end
 
 -- on or off and the groups (the options), out of combat
@@ -381,17 +386,27 @@ function UF.RefreshAuras(f)
 	if resizeDue[f.fuiUnit] then ResizeButtons(f) end
 end
 
--- Every aura change: your spells read again (UF.SortAuras), then the groups rebuilt from the
--- whole list (marked dirty, the container reads it at its next update, in the same frame as its
--- one-by-one pass), so an aura you just cast goes to your size, never to both.
+-- An aura change that only updates auras already there (a stack, a duration): who cast what is
+-- the same. A payload that can't be read (secret while auras are restricted) counts as a change.
+local function OnlyUpdates(info)
+	if Hidden(info) or type(info) ~= "table" or (_G.canaccesstable and not _G.canaccesstable(info)) then return false end
+	local full, added, removed, updated = info.isFullUpdate, info.addedAuras, info.removedAuraInstanceIDs,
+		info.updatedAuraInstanceIDs
+	if Hidden(full) or Hidden(added) or Hidden(removed) or Hidden(updated) then return false end
+	return not full and added == nil and removed == nil and updated ~= nil
+end
+
+-- Every aura change: your spells read again (UF.SortAuras); when that changed a filter, the
+-- groups are rebuilt from the whole list (marked dirty, the container reads it at its next
+-- update, in the same frame as its one-by-one pass), so an aura you just cast goes to your size,
+-- never to both. With the filters as they were, the container's own pass is enough (it used to
+-- rebuild at every event, also in dungeons, where the casters can't be read at all).
 local auraWatch = CreateFrame("Frame")
-auraWatch:SetScript("OnEvent", function(_, _, unit)
+auraWatch:SetScript("OnEvent", function(_, _, unit, info)
 	local f = UF.frames[unit]
 	local container = f and f.Auras
-	if container and container:IsShown() then
-		UF.SortAuras(f)
-		pcall(container.UpdateAllAuras, container)
-	end
+	if not (container and container:IsShown()) or OnlyUpdates(info) then return end
+	if UF.SortAuras(f) then pcall(container.UpdateAllAuras, container) end
 end)
 
 function UF.WatchAuras()

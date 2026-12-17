@@ -15,15 +15,18 @@
 		Kit.parts                       weak table: a game frame -> what we drew on it (never a field on it)
 		Kit.Safe(fn)                    fn for a hook on a hot path: its errors reported, never thrown into the game's call
 		Kit.Fade(region, vertex)        alpha 0 (vertex: also its vertex alpha, for one whose alpha the game sets)
-		Kit.FadeRegions(frame)          every texture region of frame (not of its children) to alpha 0
+		Kit.FadeRegions(frame, keep)    every texture region of frame (not of its children) to alpha 0, but keep
 		Kit.PointChevron(icon, direction)                 the chevron turned "up", "left", "right" or back down
 		Kit.Hold(region)                alpha 0, held there by a hook on its SetAlpha
 		Kit.FadePool(pool)              the regions of a pool's frames (dividers) at alpha 0
 		Kit.Shadowed(text), Kit.Font(text, font, color, keepSize)
 		Kit.Body(window, titleH, outside)   our window body on a frame of ours behind window, a line under the title
 		                                (titleH nil: no line, a window without a title: the game's dialogs; outside: beside it, not a child)
+		Kit.Under(frame, window)        a frame of ours (not window's child) put just under window: its strata, a level under
 		Kit.FadePortraitFrame(window)   the portrait frame's art (NineSlice, portrait, Bg, TopTileStreaks)
 		Kit.Title(window, opts)         the title in our font (opts.keepSize, opts.keepColor)
+		Kit.CentredTitle(window, opts)  the game's title copied in our title font, centred over the whole window;
+		                                returns our font string and its refresh
 		Kit.TitleButton(button, right, glyph)   Widgets/Window.lua's close button look on a title button
 		Kit.CollapseButton(button)      a list header's collapse button as our +/- glyph (Skin.HoverGlyph)
 		Kit.ListHeader(header, ruleY)   a list's section header: gold wash on hover, soft gold rule
@@ -39,6 +42,7 @@
 		                                icon in it, or the portrait
 		Kit.SideTabs(window, prefix, icons)   the window's bottom tabs (prefix .. 1..n, or a list) as a
 		                                column of side bookmarks with our icons; returns paint(selectedID)
+		Kit.PlaceSideTabs(window, list, size)   tabs placed in that column (out of combat, plain tabs only)
 		Kit.FadeInset(inset)            an InsetFrameTemplate's art out of sight
 		Kit.MoneyBox(inset, edge)       a money box (inset + ThinGoldEdgeTemplate) as our dark box
 		Kit.InputBox(box)               an edit box's Left / Middle / Right art as our input box
@@ -56,12 +60,14 @@
 		                                Kit.PaintTabBox(box, selected); Kit.CopyIcon(ours, gameIcon) cropped evenly
 		Kit.SetTabIcon(box, name)       our painted tab icon (Media/Tabs/<name>.tga) on a tab box's icon,
 		                                whole; box.custom then true: Kit.CopyIcon leaves that icon alone
-		Kit.ButtonBox(button, fill, rim, size)   our raised box on a button (whole, or a square)
+		Kit.ButtonBox(button, fill, rim, size)   our raised box on a button (whole, or a square): fill, rim
 		Kit.PanelButton(button, withBorder)      a UIPanelButtonTemplate button in our box
-		Kit.StyledButton(button, style) the same in one of Skin.styles ("primary": the main action),
-		                                greyed while the game disables it
+		Kit.ThreeSlice(button, fill)    a three-slice button (SharedButtonSmallTemplate kin: Left / Center /
+		                                Right) in our box
+		Kit.StyledButton(button, style) either of those in one of Skin.styles ("primary": the main
+		                                action), greyed while the game disables it
 		Kit.PageButton(button, direction, size)  a page arrow: our square box and chevron;
-		                                Kit.PaintPageButton(button) greys it while disabled
+		                                Kit.PaintPageButton(button) greys both while disabled
 		Kit.TopTab(tab, height)         a PanelTopTabButtonTemplate tab as our box (height: fixed and
 		                                centred, the text kept on it); Kit.PaintTopTab(tab, selected)
 		Kit.IconCell(button)            an icon cell (SelectorButtonTemplate) in our square box, cyan
@@ -72,9 +78,16 @@
 		Kit.FilterDropdown(button)      a WowStyle1FilterDropdown in our button box
 		Kit.Dropdown(dropdown, arrowOnly)   a WowStyle1Dropdown (or arrow-only one) in our control box
 		Kit.ItemButton(button)          an item button's icon in our box, its rim in the item's quality colour
+		Kit.SLOT_ICONS, Kit.EmptySlotIcon(button, empty)   an empty paper doll slot's painted icon
+		                                (Media/Slots) by slot id, over the game's empty-slot picture
+		Kit.ClassMedallionIcon(class)   our painted class icon (F.ClassIcon) as a medallion icon's name
+		Kit.PlayerSpellsMedallion(window)   the spellbook / talents window's medallion (one for both skins)
+		Kit.TalentNode(button, opts), Kit.TalentNodes(frame, opts)   a square talent node in our box,
+		                                the rim in its state's colour (opts.spendBoxAtlas: the rank's box faded)
 		Kit.ScrollBar(bar)              a MinimalScrollBar in our look (as UI.SkinScrollBar, without
 		                                writing fields or scripts on the game's bar)
-		Kit.Check(button)               a check box with our box, the game's check mark in the accent
+		Kit.Check(button, opts)         a check box with our box, its check mark in the accent (a file
+		                                mark: our check glyph; opts.keepMark: the game's kept)
 		Kit.SearchBox(box, height, opts)   a search box in our box, repainted on focus and text
 		                                (opts.keepFont, opts.flush)
 		Kit.EachElement(scrollBox, fn)  fn(frame) for every frame the box shows, now and after each Update
@@ -88,9 +101,10 @@
 
 	Taint: as every skin, only looks; our textures are made on the game's frames but kept in Kit.parts;
 	hooks are hooksecurefunc (the global SetItemButtonQuality, each scroll box's Update, a styled
-	button's Enable / Disable / SetEnabled, an icon picker's Update) and HookScript (a search
-	box's and a name box's focus and text scripts, a top tab's OnSizeChanged, an icon picker's
-	OnShow).
+	button's Enable / Disable / SetEnabled, an icon picker's Update, a centred title's window title
+	setters) and HookScript (a search box's and a name box's focus and text scripts, a top tab's
+	OnSizeChanged, an icon picker's OnShow). Nothing of ours is ever a region of a layout frame
+	(ResizeLayoutFrame: its secure Layout reads each region's fields).
 --]]
 
 local _, F = ...
@@ -123,7 +137,7 @@ local CHEVRON = 10 -- a dropdown's chevron
 -- the side tabs' column: the first SIDE_TAB_TOP under the window's top right corner, each
 -- SIDE_TAB_GAP under the one above
 local SIDE_TAB_TOP, SIDE_TAB_GAP = -36, 2
-Kit.SIDE_TAB_TOP, Kit.SIDE_TAB_GAP = SIDE_TAB_TOP, SIDE_TAB_GAP -- (a window placing its own: Social.lua)
+Kit.SIDE_TAB_TOP, Kit.SIDE_TAB_GAP = SIDE_TAB_TOP, SIDE_TAB_GAP -- (our own windows' tabs; a game window's: Kit.PlaceSideTabs)
 
 local parts = setmetatable({}, {__mode = "k"})
 Kit.parts = parts
@@ -154,10 +168,11 @@ function Kit.Fade(region, vertex)
 	if vertex and region:IsObjectType("Texture") then region:SetVertexColor(1, 1, 1, 0) end
 end
 
-function Kit.FadeRegions(frame)
+-- (keep: one region left as it is: a layer the game shows on purpose, a mark of ours on it)
+function Kit.FadeRegions(frame, keep)
 	if not (IsFrame(frame) and frame.GetRegions) then return end
 	for _, region in ipairs({frame:GetRegions()}) do
-		if region:IsObjectType("Texture") then region:SetAlpha(0) end
+		if region ~= keep and region:IsObjectType("Texture") then region:SetAlpha(0) end
 	end
 end
 
@@ -176,10 +191,11 @@ function Kit.PointChevron(icon, direction)
 end
 
 -- A game region at alpha 0 for good: held there by a hook on its SetAlpha (for art the game
--- sets an alpha on again). True when the region could be held.
+-- sets an alpha on again). True when the region could be held. (A secret alpha is never
+-- compared: held at 0 too.)
 local holding = setmetatable({}, {__mode = "k"})
 local function HoldAtZero(region, alpha)
-	if alpha ~= 0 then region:SetAlpha(0) end
+	if F.IsSecret(alpha) or alpha ~= 0 then region:SetAlpha(0) end
 end
 function Kit.Hold(region)
 	if not (IsFrame(region) and region.SetAlpha) then return false end
@@ -222,6 +238,23 @@ end
 
 --[[ Window: body, title, title buttons ]]--
 
+-- A frame of ours that is not window's child put just under it: window's strata, a level under
+-- it; a window at level 0 has none under it: then the top of the strata below (the window's own
+-- art and text always over ours). Again whenever the window may have moved in its strata (a
+-- popup re-parented or raised as it opens).
+local STRATA_BELOW = {DIALOG = "HIGH", FULLSCREEN = "DIALOG", FULLSCREEN_DIALOG = "FULLSCREEN",
+	TOOLTIP = "FULLSCREEN_DIALOG", HIGH = "MEDIUM", MEDIUM = "LOW", LOW = "BACKGROUND"}
+function Kit.Under(frame, window)
+	local level = window:GetFrameLevel()
+	if level > 0 then
+		frame:SetFrameStrata(window:GetFrameStrata())
+		frame:SetFrameLevel(level - 1)
+	else
+		frame:SetFrameStrata(STRATA_BELOW[window:GetFrameStrata()] or "BACKGROUND")
+		frame:SetFrameLevel(9000)
+	end
+end
+
 -- Our body (Theme/Skin.lua's window) on a frame of ours, a line titleH below the top (no
 -- titleH: no line). outside: the frame is not a child of the window but beside it (same
 -- parent, strata, a level under it, shown with it): a window that sizes itself from its
@@ -231,18 +264,7 @@ function Kit.Body(window, titleH, outside)
 	local body
 	if outside then
 		body = CreateFrame("Frame", nil, window:GetParent() or UIParent)
-		-- a level under the window; a window at level 0 has none under it: then the top of the
-		-- strata below (the window's own art and text always over ours)
-		local level = window:GetFrameLevel()
-		if level > 0 then
-			body:SetFrameStrata(window:GetFrameStrata())
-			body:SetFrameLevel(level - 1)
-		else
-			local below = {DIALOG = "HIGH", FULLSCREEN = "DIALOG", FULLSCREEN_DIALOG = "FULLSCREEN", TOOLTIP = "FULLSCREEN_DIALOG",
-				HIGH = "MEDIUM", MEDIUM = "LOW", LOW = "BACKGROUND"}
-			body:SetFrameStrata(below[window:GetFrameStrata()] or "BACKGROUND")
-			body:SetFrameLevel(9000)
-		end
+		Kit.Under(body, window)
 		body:SetShown(window:IsShown())
 		window:HookScript("OnShow", function() body:Show() end)
 		window:HookScript("OnHide", function() body:Hide() end)
@@ -275,6 +297,79 @@ function Kit.Title(window, opts)
 	local text = (type(container) == "table" and container.TitleText) or opts.text
 	if not Kit.Font(text, "Title", not opts.keepColor and "title" or nil, opts.keepSize) then return end
 	Kit.Shadowed(text)
+end
+
+-- The window's title centred over the whole window (the game's TitleContainer sits off centre on
+-- some: the character window's) in our title font: a font string of ours, a copy of the game's
+-- TitleContainer.TitleText (held out of sight: Kit.Hold, and its colour's alpha 0 when the colour
+-- is copied: it showed again under ours), read again after each of the window's title setters
+-- and whenever ours shows. Returns our font string and its refresh (call it when what it shows
+-- may have changed), or nothing when the window has no such title.
+--	opts.side       the text kept this far from both sides (the medallion, the close box)
+--	opts.height     the title bar's height: the text centred on it
+--	opts.parent     the frame our text is on (default: a frame of ours over the window and opts.above)
+--	opts.above      frames of the window's our text stays over (pages covering it at a high level)
+--	opts.keepColor  the game's colour copied (the character window: the player's name white, a
+--	                tab's gold); default our title colour
+--	opts.fallback   function(): the text while the game's is empty
+--	opts.override   function(): a text shown in place of the game's, in our title colour, or nil
+--	opts.hooks      the window's methods followed (default SetTitle, SetTitleColor, SetTitleFormatted)
+local TITLE_HOOKS = {"SetTitle", "SetTitleColor", "SetTitleFormatted"}
+function Kit.CentredTitle(window, opts)
+	opts = opts or {}
+	local container = window.TitleContainer
+	local game = type(container) == "table" and container.TitleText
+	if not (IsFrame(game) and game:IsObjectType("FontString")) then return end
+	local height = opts.height or T.size.titleBar
+	local parent = opts.parent
+	if not parent then
+		parent = CreateFrame("Frame", nil, window)
+		parent:SetPoint("TOPLEFT", window, "TOPLEFT")
+		parent:SetPoint("TOPRIGHT", window, "TOPRIGHT")
+		parent:SetHeight(height)
+		local top = window:GetFrameLevel()
+		for _, frame in ipairs(opts.above or {}) do
+			if IsFrame(frame) then top = math.max(top, frame:GetFrameLevel()) end
+		end
+		parent:SetFrameLevel(top + 10)
+	end
+	local title = parent:CreateFontString(nil, "OVERLAY")
+	title:SetFontObject(T.font.Title)
+	Kit.Shadowed(title)
+	title:SetJustifyH("CENTER")
+	title:SetWordWrap(false)
+	local side = opts.side or 0
+	title:SetPoint("LEFT", window, "TOPLEFT", side, -height / 2)
+	title:SetPoint("RIGHT", window, "TOPRIGHT", -side, -height / 2)
+	Kit.Hold(game)
+	local function Refresh()
+		local r, g, b
+		if opts.keepColor then
+			r, g, b = game:GetTextColor()
+			game:SetTextColor(r, g, b, 0)
+		end
+		local text = opts.override and opts.override()
+		if type(text) == "string" then
+			title:SetText(text)
+			title:SetTextColor(T.RGBA("title"))
+			return
+		end
+		text = game:GetText()
+		if (type(text) ~= "string" or text == "") and opts.fallback then text = opts.fallback() end
+		title:SetText(type(text) == "string" and text or "")
+		if r then
+			title:SetTextColor(r, g, b, 1)
+		else
+			title:SetTextColor(T.RGBA("title"))
+		end
+	end
+	local function RefreshCall() F.Call(Refresh) end
+	for _, method in ipairs(opts.hooks or TITLE_HOOKS) do
+		if type(window[method]) == "function" then hooksecurefunc(window, method, RefreshCall) end
+	end
+	parent:HookScript("OnShow", RefreshCall)
+	Refresh()
+	return title, RefreshCall
 end
 
 -- glyph: "close" or a list of 1-pixel segments {x, y, width, height} from the bottom left of
@@ -355,6 +450,36 @@ function Kit.PaintMedallion(frame, name)
 	local portrait = IsFrame(container) and container.portrait
 	if type(refs) ~= "table" or not refs.icon or not IsFrame(portrait) then return end
 	Kit.MedallionIcon(refs.icon, name, portrait)
+end
+
+-- The player spells window's medallion (PlayerSpellsFrame: the spellbook and the talents, one
+-- window dressed by two skins, Blizzard/SpellBook.lua and Blizzard/Talents.lua): our medallion
+-- on a frame of ours over its children (the book and the talents cover the window), taking no
+-- mouse; its icon the book's painted one while the book shows, else the talents'. Made once,
+-- whichever skin comes first, and followed by one hook on SetTab; called again, it only paints
+-- (the spellbook does after each UpdateSize). parts[PortraitContainer] holds our icon (as
+-- Kit.Medallion's).
+local SPELLS_BOOK_ICON, SPELLS_TALENTS_ICON = "Media/Micro/micro_spellbook", "Media/Micro/micro_talents"
+local spellsHooked = setmetatable({}, {__mode = "k"}) -- window -> true (its SetTab followed)
+
+local function PaintPlayerSpellsMedallion(window)
+	local book = window.SpellBookFrame
+	Kit.PaintMedallion(window, (IsFrame(book) and book:IsShown()) and SPELLS_BOOK_ICON or SPELLS_TALENTS_ICON)
+end
+
+function Kit.PlayerSpellsMedallion(window)
+	local container = IsFrame(window) and window.PortraitContainer
+	if not IsFrame(container) then return end
+	if not parts[container] then
+		local holder, icon = Kit.MedallionHolder(window, {above = "children"})
+		parts[holder] = icon
+		parts[container] = {icon = icon}
+	end
+	if not spellsHooked[window] and type(window.SetTab) == "function" then
+		spellsHooked[window] = true
+		hooksecurefunc(window, "SetTab", function(self) F.Call(PaintPlayerSpellsMedallion, self) end)
+	end
+	PaintPlayerSpellsMedallion(window)
 end
 
 
@@ -543,15 +668,15 @@ end
 
 -- A HUD button's box: the glass, the soft rim and the gold rim the game shows on mouse-over
 -- (HIGHLIGHT), over region (default owner) grown by dx, dy px (dy default dx; negative shrinks).
--- Kept out of a layout frame's size (SpellFlyout's ResizeLayoutFrame counts its regions).
--- Returns {fill, rim}.
+-- For a button (its regions are never a layout frame's; never on a ResizeLayoutFrame itself:
+-- its secure Layout reads each region's ignoreInLayout, and a field of ours there taints it:
+-- the spell flyout's panel is a frame of ours, Blizzard/ActionBars.lua). Returns {fill, rim}.
 function Kit.GlassBox(owner, dx, dy, region)
 	region, dy = region or owner, dy or dx
 	local function Texture(file, layer, sublevel)
 		local texture = Sliced(owner, file, layer, sublevel)
 		texture:SetPoint("TOPLEFT", region, "TOPLEFT", -dx, dy)
 		texture:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", dx, -dy)
-		texture.ignoreInLayout = true
 		return texture
 	end
 	local fill = Kit.Glass(Texture("fill", "BACKGROUND", -8))
@@ -662,6 +787,28 @@ function Kit.LargeSideTab(tab, iconName, paint)
 	return box
 end
 
+-- The side tabs' column every window's bookmarks use: list (the tabs in their order; one the
+-- window hides is the caller's to leave out) the first SIDE_TAB_TOP under window's top right
+-- corner, each SIDE_TAB_GAP under the one above; size: each also made SIDE_TAB_WIDTH x
+-- SIDE_TAB_HEIGHT. Plain tabs only (a protected one is skipped), never in combat (false then).
+function Kit.PlaceSideTabs(window, list, size)
+	if InCombatLockdown() then return false end
+	local above
+	for _, tab in ipairs(list) do
+		if IsFrame(tab) and not tab:IsProtected() then
+			tab:ClearAllPoints()
+			if above then
+				tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -SIDE_TAB_GAP)
+			else
+				tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, SIDE_TAB_TOP)
+			end
+			if size then tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT) end
+			above = tab
+		end
+	end
+	return true
+end
+
 -- tab -> its name (the tab's own text is emptied: shown in a tooltip)
 local sideTabNames = setmetatable({}, {__mode = "k"})
 
@@ -724,18 +871,9 @@ function Kit.SideTabs(window, prefix, icons)
 	end
 	local function Place()
 		if InCombatLockdown() then return end
-		local above
-		Each(function(tab)
-			if tab:IsProtected() then return end
-			tab:ClearAllPoints()
-			if above then
-				tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -SIDE_TAB_GAP)
-			else
-				tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, SIDE_TAB_TOP)
-			end
-			tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-			above = tab
-		end)
+		local tabs = {}
+		Each(function(tab) tabs[#tabs + 1] = tab end)
+		Kit.PlaceSideTabs(window, tabs, true)
 	end
 	Each(function(tab, id) F.Call(DressSideTab, tab, icons[id]) end)
 	Place()
@@ -1026,6 +1164,194 @@ function Kit.ItemButton(button, outset)
 	end
 end
 
+-- An empty slot's painted icon (Media/Slots) by inventory slot id (0: the ammo): the character
+-- window's and the inspect window's slots, the transmog and wardrobe slots (Collections.lua,
+-- Transmog.lua).
+Kit.SLOT_ICONS = {
+	[1] = "slot_head", [2] = "slot_neck", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
+	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
+	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [11] = "slot_finger", [12] = "slot_finger",
+	[13] = "slot_trinket", [14] = "slot_trinket", [16] = "slot_mainhand", [17] = "slot_offhand",
+	[18] = "slot_ranged", [0] = "slot_ammo",
+}
+local EMPTY_INSET = 3 -- our icon inside an empty slot's box
+local EMPTY_ALPHA = 0.5 -- ... greyed and dimmed: a place, not an item
+local emptyIcons = setmetatable({}, {__mode = "k"}) -- slot button -> our painted icon
+
+-- A paper doll slot (an item button whose id is its inventory slot) empty or not: empty, our
+-- painted icon for the slot (Kit.SLOT_ICONS; made on the first call) over the game's empty-slot
+-- picture (its icon, given the slot's background file), which goes to alpha 0; holding an item,
+-- the game's icon back. False when the slot has no painted icon (or no icon texture).
+function Kit.EmptySlotIcon(button, empty)
+	if not IsFrame(button) then return false end
+	local name = button.GetName and button:GetName()
+	local icon = button.icon or button.Icon or (name and _G[name .. "IconTexture"])
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return false end
+	local ours = emptyIcons[button]
+	if not ours then
+		local file = Kit.SLOT_ICONS[button:GetID()]
+		if not file then return false end
+		ours = button:CreateTexture(nil, "BORDER", nil, 1)
+		ours:SetTexture(F.media .. "Media\\Slots\\" .. file)
+		ours:SetPoint("TOPLEFT", icon, "TOPLEFT", EMPTY_INSET, -EMPTY_INSET)
+		ours:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -EMPTY_INSET, EMPTY_INSET)
+		ours:SetDesaturated(true)
+		ours:SetVertexColor(1, 1, 1, EMPTY_ALPHA)
+		emptyIcons[button] = ours
+	end
+	ours:SetShown(empty and true or false)
+	icon:SetAlpha(empty and 0 or 1)
+	return true
+end
+
+-- Our painted class icon (F.ClassIcon: the core's table) as a medallion icon's name (a path from
+-- the addon's folder: Kit.MedallionIcon / Kit.PaintMedallion), or nil (an unknown or secret class).
+function Kit.ClassMedallionIcon(class)
+	local file = F.ClassIcon(class)
+	return file and file:sub(#F.media + 1) or nil
+end
+
+
+--[[ Talent nodes (Blizzard_SharedTalentUI's square ones: the talents', the Legacy tree's) ]]--
+
+-- our box NODE_OUTSET past the icon; the rank in our number font, SPEND_SIZE, in a small box
+-- SPEND_PAD past its text
+local NODE_OUTSET, SPEND_SIZE, SPEND_PAD_X, SPEND_PAD_Y = 1, 13, 3, 2
+
+-- The rim's colour from the state the game computed (button.visualState, set before
+-- ApplyVisualState -> UpdateStateBorder) and the ranks bought (nodeInfo.ranksPurchased): locked,
+-- gated or out of reach neutral; available and untouched soft gold; ranks bought gold; maxed
+-- green; an invalid refund or a display error red.
+local function NodeColour(button)
+	local util = _G.TalentButtonUtil
+	local states = type(util) == "table" and util.BaseVisualState
+	local state = button.visualState
+	if type(states) ~= "table" or state == nil then return "rimSoft" end
+	if state == states.Maxed then return "success" end
+	if state == states.RefundInvalid or state == states.DisplayError then return "danger" end
+	if state == states.Gated or state == states.Locked or state == states.Disabled then return "edge" end
+	local info = button.nodeInfo
+	local bought = type(info) == "table" and tonumber(info.ranksPurchased) or 0
+	if state == states.Normal or bought > 0 then return "gold" end
+	return "rimSoft"
+end
+
+-- after UpdateStateBorder / UpdateSpendText: the rim, the hover border and sheen faded again
+-- (SetBorderAtlas sets the hover border's alpha, UpdateStateBorder the sheen's), the rank's box
+-- shown while the game gives the rank a text
+local function PaintNode(button)
+	local part = parts[button]
+	if type(part) ~= "table" or not part.node then return end
+	part.rim:SetVertexColor(T.RGBA(NodeColour(button)))
+	Kit.Fade(button.StateBorderHover, true)
+	Kit.Fade(button.BorderSheen, true)
+	if part.box then
+		local text = button.SpendText
+		local shown = IsFrame(text) and (text:GetText() or "") ~= ""
+		part.box:SetShown(shown)
+		part.boxRim:SetShown(shown)
+	end
+end
+
+-- after UpdateIconTexture: the icon cropped again (an atlas is left whole: its coordinates are
+-- the atlas' part of its file)
+local function CropNode(button)
+	local icon = button.Icon
+	if parts[button] and IsFrame(icon) and not (icon.GetAtlas and icon:GetAtlas()) then
+		icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
+	end
+end
+
+local function IsSquareNode(button)
+	local mixin = _G.TalentButtonArtMixin
+	local sets = type(mixin) == "table" and mixin.ArtSet
+	local art = button.artSet
+	return type(sets) == "table" and art ~= nil and (art == sets.Square or art == sets.LegacySquare)
+end
+
+-- a texture region of button showing atlas (compared lower case) to alpha 0
+local function FadeAtlasRegion(button, atlas)
+	atlas = atlas:lower()
+	for _, region in ipairs({button:GetRegions()}) do
+		if region:IsObjectType("Texture") then
+			local own = region.GetAtlas and region:GetAtlas()
+			if type(own) == "string" and own:lower() == atlas then region:SetAlpha(0) end
+		end
+	end
+end
+
+-- A square talent node (Camelot's ClassTalentButtonSquareTemplate, the Legacy tree's
+-- TalentButtonLegacySquareTemplate; plain Buttons, pooled): its frame, state border, hover copy,
+-- shadow, sheen and green pulse faded; the icon, cropped, in our box (the rim hugging it, in the
+-- state's colour; gold under the mouse); the rank in our number font in a small dark box (shown
+-- while the game gives it a text). The game's dimming (desaturated icon, DisabledOverlay), glow,
+-- ghost and search mark stay. Followed after its UpdateStateBorder, UpdateSpendText and
+-- UpdateIconTexture. Once; parts[button] = {node, rim, box, boxRim}. Other nodes (circles,
+-- choices) stay the game's.
+--	opts.spendBoxAtlas   the template's own box behind the rank (an unnamed region showing
+--	                     that atlas: the Legacy tree's "Talents-Square-Box-c60"), faded
+function Kit.TalentNode(button, opts)
+	if parts[button] or not IsFrame(button) or not IsSquareNode(button) then return end
+	if InCombatLockdown() and button:IsProtected() then return end
+	local icon = button.Icon
+	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
+	Kit.Fade(button.Shadow)
+	Kit.Fade(button.StateBorder)
+	Kit.Fade(button.StateBorderHover, true)
+	Kit.Fade(button.BorderSheen, true) -- (its alpha set by UpdateStateBorder, moved by its animation)
+	Kit.Fade(button.SelectableGlow, true) -- (its alpha animated)
+	if opts and type(opts.spendBoxAtlas) == "string" then FadeAtlasRegion(button, opts.spendBoxAtlas) end
+	Kit.Around(Sliced(button, "fill", "BACKGROUND", -8, "control"), icon, NODE_OUTSET)
+	-- (over the icon, BORDER, and the game's dimming, BORDER 1)
+	local rim = Kit.Around(Sliced(button, "rim", "ARTWORK", 3, "rimSoft"), icon, NODE_OUTSET)
+	Kit.Around(Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"), icon, NODE_OUTSET)
+	local part = {node = true, rim = rim}
+	local text = button.SpendText
+	if IsFrame(text) and text:IsObjectType("FontString") then
+		local path = T.font.Number:GetFont()
+		if path then text:SetFont(path, SPEND_SIZE, "") end
+		Kit.Shadowed(text)
+		-- (its four black copies make the game's outline)
+		if type(button.spendTextShadows) == "table" then
+			for _, shadow in ipairs(button.spendTextShadows) do Kit.Fade(shadow) end
+		end
+		-- (under the text, OVERLAY 2)
+		local box = Sliced(button, "fill", "OVERLAY", 0)
+		box:SetVertexColor(T.RGBA("window", 0.9))
+		box:SetPoint("TOPLEFT", text, "TOPLEFT", -SPEND_PAD_X, SPEND_PAD_Y)
+		box:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", SPEND_PAD_X, -SPEND_PAD_Y)
+		local boxRim = Sliced(button, "rim", "OVERLAY", 1, "rimSoft")
+		boxRim:SetAllPoints(box)
+		part.box, part.boxRim = box, boxRim
+	end
+	parts[button] = part
+	CropNode(button)
+	for _, method in ipairs({"UpdateStateBorder", "UpdateSpendText"}) do
+		if type(button[method]) == "function" then hooksecurefunc(button, method, Kit.Safe(PaintNode)) end
+	end
+	if type(button.UpdateIconTexture) == "function" then hooksecurefunc(button, "UpdateIconTexture", Kit.Safe(CropNode)) end
+	PaintNode(button)
+end
+
+-- Every square node a talent frame (TalentFrameBaseTemplate: the talents, the Legacy tree's
+-- panel) shows now, and each one it acquires later (pooled: SetNodeID ends in its
+-- OnButtonNodeIDSet, the node's state already applied, followed once per frame): Kit.TalentNode.
+local talentFrames = setmetatable({}, {__mode = "k"}) -- talent frame -> true (followed)
+function Kit.TalentNodes(frame, opts)
+	if not IsFrame(frame) then return end
+	if type(frame.EnumerateAllTalentButtons) == "function" then
+		for button in frame:EnumerateAllTalentButtons() do
+			if not parts[button] then F.Call(Kit.TalentNode, button, opts) end
+		end
+	end
+	if not talentFrames[frame] and type(frame.OnButtonNodeIDSet) == "function" then
+		talentFrames[frame] = true
+		hooksecurefunc(frame, "OnButtonNodeIDSet", function(_, button)
+			if IsFrame(button) and not parts[button] then F.Call(Kit.TalentNode, button, opts) end
+		end)
+	end
+end
+
 
 --[[ Scroll bar ]]--
 
@@ -1071,9 +1397,23 @@ end
 
 --[[ Check box ]]--
 
+-- a file check mark (UICheckButtonTemplate's yellow UI-CheckBox-Check, twice our box) as our
+-- check glyph, CHECK_MARK across, centred, in color
+local CHECK_MARK = 12
+local function OurCheckMark(mark, color)
+	if not (IsFrame(mark) and mark:IsObjectType("Texture")) then return end
+	mark:SetTexture(T.Texture("check"))
+	mark:SetTexCoord(0, 1, 0, 1)
+	mark:ClearAllPoints()
+	mark:SetPoint("CENTER")
+	mark:SetSize(CHECK_MARK, CHECK_MARK)
+	mark:SetVertexColor(T.RGBA(color))
+end
+
 -- Our box (the control style) under the game's check box; a check mark drawn from an atlas
--- (checkmark-minimal) goes to the accent, a file one (the "at war" sword) keeps its colours.
-function Kit.Check(button)
+-- (checkmark-minimal) goes to the accent, a file one becomes our check glyph in the accent
+-- (grey on a disabled box), unless opts.keepMark (the "at war" sword keeps its colours).
+function Kit.Check(button, opts)
 	if not IsFrame(button) or parts[button] then return end
 	Kit.Fade(button:GetNormalTexture())
 	Kit.Fade(button:GetPushedTexture())
@@ -1087,6 +1427,9 @@ function Kit.Check(button)
 	if checked and checked.GetAtlas and checked:GetAtlas() then
 		checked:SetDesaturated(true)
 		checked:SetVertexColor(T.RGBA("accent"))
+	elseif not (opts and opts.keepMark) then
+		OurCheckMark(checked, "accent")
+		OurCheckMark(button.GetDisabledCheckedTexture and button:GetDisabledCheckedTexture(), "textDisabled")
 	end
 	parts[button] = fill
 end
@@ -1094,7 +1437,7 @@ end
 
 --[[ Buttons ]]--
 
--- Our raised box on a button: fill (returned), a soft rim, a strong rim on hover; over the whole
+-- Our raised box on a button: fill and rim (returned), a strong rim on hover; over the whole
 -- button, or a size x size square in its middle.
 function Kit.ButtonBox(button, fillColor, rimColor, size)
 	local fill = Sliced(button, "fill", "BACKGROUND", -8, fillColor or "raised")
@@ -1104,9 +1447,10 @@ function Kit.ButtonBox(button, fillColor, rimColor, size)
 	else
 		fill:SetAllPoints(button)
 	end
-	Sliced(button, "rim", "BORDER", -8, rimColor or "rimSoft"):SetAllPoints(fill)
+	local rim = Sliced(button, "rim", "BORDER", -8, rimColor or "rimSoft")
+	rim:SetAllPoints(fill)
 	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	return fill
+	return fill, rim
 end
 
 -- A UIPanelButtonTemplate button (Left / Middle / Right art and a highlight; withBorder: also a
@@ -1123,47 +1467,76 @@ function Kit.PanelButton(button, withBorder)
 	return parts[button]
 end
 
+-- A three-slice button (SharedButtonSmallTemplate / SharedButtonTemplate: Left / Center / Right
+-- atlases set again on each state, the alpha holds; its highlight) in our box, fill its colour
+-- (default raised). parts[button] = the fill.
+function Kit.ThreeSlice(button, fill)
+	if not IsFrame(button) or parts[button] then return end
+	Kit.Fade(button.Left)
+	Kit.Fade(button.Center)
+	Kit.Fade(button.Right)
+	Kit.Fade(button.GetHighlightTexture and button:GetHighlightTexture())
+	parts[button] = Kit.ButtonBox(button, fill)
+	return parts[button]
+end
+
 -- A page arrow (its four state textures faded) as our square box of size with a chevron pointing
--- direction. parts[button] = the chevron; Kit.PaintPageButton greys it while disabled.
+-- direction. parts[button] = the chevron; Kit.PaintPageButton greys it (and its box, as every
+-- disabled button: Skin.styles.button) while disabled.
+local pageBoxes = setmetatable({}, {__mode = "k"}) -- page button -> {fill, rim}
 function Kit.PageButton(button, direction, size)
 	if not IsFrame(button) or parts[button] then return end
 	Kit.Fade(button:GetNormalTexture())
 	Kit.Fade(button:GetPushedTexture())
 	Kit.Fade(button:GetDisabledTexture())
 	Kit.Fade(button:GetHighlightTexture())
-	local fill = Kit.ButtonBox(button, nil, nil, size)
+	local fill, rim = Kit.ButtonBox(button, nil, nil, size)
 	local chevron = Glyph(button, "chevron", 10, "OVERLAY", 1, "text")
 	chevron:SetPoint("CENTER", fill)
 	Kit.PointChevron(chevron, direction)
 	parts[button] = chevron
+	pageBoxes[button] = {fill = fill, rim = rim}
 	return chevron
 end
 
 function Kit.PaintPageButton(button)
 	local chevron = IsFrame(button) and parts[button]
 	if not IsFrame(chevron) then return end
-	chevron:SetVertexColor(T.RGBA(button:IsEnabled() and "text" or "textDisabled"))
+	local enabled = button:IsEnabled() and true or false
+	chevron:SetVertexColor(T.RGBA(enabled and "text" or "textDisabled"))
+	local box = pageBoxes[button]
+	if box then
+		local colors = Skin.styles.button[enabled and "normal" or "disabled"]
+		box.fill:SetVertexColor(T.RGBA(colors[1]))
+		box.rim:SetVertexColor(T.RGBA(colors[2]))
+	end
 end
 
 -- a styled button's box in its style's colours, the disabled ones while the game disables it
+-- (painted on a change only: some windows set the state every frame, the Legacy tree's
+-- UpdateConfigButtonsState from its OnUpdate)
 local function PaintStyledButton(button)
 	local refs = parts[button]
 	if type(refs) ~= "table" or not refs.style then return end
-	local colors = Skin.styles[refs.style][button:IsEnabled() and "normal" or "disabled"]
+	local enabled = button:IsEnabled() and true or false
+	if refs.enabled == enabled then return end
+	refs.enabled = enabled
+	local colors = Skin.styles[refs.style][enabled and "normal" or "disabled"]
 	refs.fill:SetVertexColor(T.RGBA(colors[1]))
 	refs.rim:SetVertexColor(T.RGBA(colors[2]))
 end
 
 local function RepaintStyledButton(button) F.Call(PaintStyledButton, button) end
 
--- A UIPanelButtonTemplate kin (Left / Middle / Right, swapped by state: the alpha holds) in our
--- box in one of Skin.styles (style: "primary" for a window's main action, default "button"), a
--- gold rim on hover, greyed after each Enable / Disable / SetEnabled while disabled.
--- parts[button] = {fill, rim, style}.
+-- A UIPanelButtonTemplate kin (Left / Middle / Right, swapped by state: the alpha holds) or a
+-- three-slice one (Left / Center / Right) in our box in one of Skin.styles (style: "primary" for
+-- a window's main action, default "button"), a gold rim on hover, greyed after each Enable /
+-- Disable / SetEnabled while disabled. parts[button] = {fill, rim, style}.
 function Kit.StyledButton(button, style)
 	if not IsFrame(button) or parts[button] then return end
 	Kit.Fade(button.Left)
 	Kit.Fade(button.Middle)
+	Kit.Fade(button.Center)
 	Kit.Fade(button.Right)
 	Kit.Fade(button.GetHighlightTexture and button:GetHighlightTexture())
 	local fill = Sliced(button, "fill", "BACKGROUND", -8)

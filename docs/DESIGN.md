@@ -8,6 +8,7 @@ O visual de toda janela, página de opções e controle do ForeverUI vem daqui. 
 2. **Dourado = estrutura, ciano = estado.**
    - O dourado marca o que é janela e título: filete da janela, cabeçalhos de seção, botão principal e o realce das linhas clicáveis.
    - O ciano (#4FC3F7, a cor da marca Forever) marca o que é escolha do jogador: caixa marcada, opção selecionada, aba ativa, campo com foco e a parte cheia do controle deslizante.
+   - Exceção decidida pelo usuário (16/12/2026): a **estrela de favorito** é dourada (convenção universal), como na gaveta de destinos do voo (`Map/FlightList.lua`).
 3. **Uma fonte de verdade.** Nenhum código escreve cor, tamanho ou fonte à mão: tudo sai dos tokens (`F.Theme`). Mudar um token muda em todo lugar.
 4. **Todo controle tem os mesmos estados**, sempre com o mesmo visual: repouso, mouse em cima, pressionado, foco, marcado e desligado.
 5. **Arte própria.** As texturas são formas brancas geradas por `tools/make_ui_media.py` (`Theme/Media`) e pintadas em jogo com as cores dos tokens. Os ícones de itens e magias são os do jogo. Nada do FlareUI.
@@ -23,6 +24,7 @@ O visual de toda janela, página de opções e controle do ForeverUI vem daqui. 
 | `control` | dentro de campos, caixas e controles deslizantes | #090A0B, 90% |
 | `raised` / `hover` / `pressed` | botão em repouso / com o mouse em cima / pressionado | #242529 / #303237 / #141618 |
 | `primary` / `primaryHover` / `primaryPressed` | botão principal (dourado escuro) | #4D3812 / #664D1A / #38290D |
+| `dangerFill` / `dangerHover` / `dangerPressed` | botão principal que apaga algo (vermelho escuro, estilo `danger`) | #52171A / #6B1F21 / #3B0F12 |
 | `overlay` | fundo escurecido atrás de um diálogo | preto, 55% |
 | `rim` | filete dourado da janela | #C7A157, 85% |
 | `rimSoft` | separador dourado, filete do botão em repouso | #C7A157, 35% |
@@ -34,6 +36,7 @@ O visual de toda janela, página de opções e controle do ForeverUI vem daqui. 
 | `accent` / `accentSoft` | estado: marcado, selecionado, foco / fundo de linha selecionada | #4FC3F7 / 16% |
 | `gold` / `goldSoft` | destaque dourado / realce de linha com o mouse em cima | #FFD161 / 14% |
 | `success` / `warning` / `danger` | verde / laranja / vermelho | #4DC763 / #FFB03B / #F2545C |
+| `dangerSoft` | filete do botão `danger` em repouso (com o mouse em cima: `danger`) | #F2545C, 45% |
 
 ### Espaços (`T.space`), sempre em múltiplos de 4
 
@@ -56,6 +59,17 @@ O visual de toda janela, página de opções e controle do ForeverUI vem daqui. 
 | `tab` | 28 | abas |
 | `row` | 26 | linhas de lista e de página de opções |
 | `slider` / `sliderTrack` | 16 / 4 | altura do controle deslizante / do trilho |
+| `glyph` / `glyphSmall` / `glyphTiny` | 14 / 12 / 10 | ícone de traço num controle (seta do menu, lupa, polegar, x de fechar) / menor (+/− da seção, x de limpar a busca) / setas da barra de rolagem |
+| `textLine` | 20 | uma linha de texto: cabeçalho de seção, linha da caixa de marcar, título do diálogo |
+| `label` | 18 | rótulo sobre o controle (controle deslizante, campo de texto); título da seção recolhível |
+| `field` / `nav` | 180 / 180 | largura padrão de campo e menu / da navegação lateral |
+| `buttonMin` | 80 | largura mínima de um botão de texto |
+| `link` | 16 | altura de um link de texto |
+| `close` / `titleIcon` | 22 / 18 | botão de fechar da janela / ícone ao lado do título |
+| `dialog` | 360 | largura do diálogo (`UI.Confirm`) |
+| `stroke` | 2 | barra fina: sublinhado da aba, marca da navegação lateral, trilho da barra de rolagem |
+
+Alguns valores (14, 18, 22, 10) não são múltiplos de 4: os tokens guardam o visual como está; arredondar para a grade fica para depois.
 
 ### Fontes (`Theme/Fonts.lua`)
 
@@ -63,7 +77,7 @@ São objetos de fonte próprios, feitos com a fonte do jogo no idioma do cliente
 
 | Nome (`T.font.X`, `UI.Label(pai, texto, "X")`) | Tamanho | Cor | Uso |
 |---|---|---|---|
-| `Title` | 16 | `title` | título de janela |
+| `Title` | 14 | `title` | título de janela |
 | `Heading` | 13 | `title` | cabeçalho de seção |
 | `Body` | 12 | `text` | rótulos, botões, valores |
 | `BodyMuted` | 12 | `textMuted` | rótulo secundário |
@@ -87,6 +101,8 @@ São objetos de fonte próprios, feitos com a fonte do jogo no idioma do cliente
 | `fill`, `rim` | retângulo arredondado (raio 6) e o filete de 1,5 px; nine-slice de 8 px | toda caixa |
 | `shadow` | sombra suave, 20 px além da forma; nine-slice de 24 px | janelas e diálogos |
 | `check`, `close`, `chevron`, `plus`, `minus`, `search` | ícones de traço (2 a 3 px) com pontas redondas | controles |
+| `grip` | três diagonais no canto inferior direito, no mesmo traço | alça de redimensionar do `UI.Window` |
+| `cog` | engrenagem (contorno dentado e o furo), no mesmo traço | botões de opções (ainda sem uso) |
 | `dot`, `ring` | círculo cheio e contorno | botão de opção, polegar do controle deslizante |
 | `glow` | luz redonda suave | halos de foco e destaque |
 
@@ -102,7 +118,7 @@ Uma implementação só de cada superfície, para os nossos frames e para os do 
 - `Skin.IconBox(dono, ícone)`: a caixa em volta de um ícone, com filete dourado sob o mouse.
 - `Skin.RowHover(dono, fill)`: o realce de linha (lavagem e filete dourados).
 - `Skin.Box(frame, estilo)`: fundo e filete de um widget nosso, pintados pelo estado; `Skin.SetState(frame, estado)` e `Skin.SetStyle(frame, estilo)`.
-- `Skin.Window(frame)`: sombra, degradê escuro e filete dourado.
+- `Skin.Window(frame)`: sombra, degradê escuro e filete dourado; devolve fill, rim e a sombra (`Skin.Shadow` só devolve a textura, não grava campo).
 - `Skin.Line(pai, cor, vertical)`: linha de 1 pixel real (nítida em qualquer escala).
 - `Skin.Glow(frame, cor)`: halo suave.
 - `Skin.CROP` (0,08): o recorte da borda dos ícones do jogo; `Skin.OUTSET` (2): a folga da caixa de ícone.
@@ -111,6 +127,7 @@ Uma implementação só de cada superfície, para os nossos frames e para os do 
 
 Estilos (`Skin.styles`):
 - `button`, `primary`, `ghost`: botões.
+- `danger`: o botão principal quando apaga algo (fundo vermelho escuro, filete `danger` com o mouse em cima; o de aceitar do `UI.Confirm` com `danger = true`).
 - `control`: campos, menus, caixas de marcar (`checkedDisabled`: caixa marcada e desligada, cinza).
 - `card`: caixas de agrupar.
 - `row`: linha clicável, dourada com o mouse em cima.
@@ -136,11 +153,11 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.Input(pai, opts)` / `UI.SearchBox` | `value`, `placeholder`, `numeric`, `maxLetters`, `onChange`, `onCommit`, `search` | Enter confirma; Esc volta ao texto de antes |
 | `UI.Dropdown(pai, opts)` | `options` (lista ou função), `value`, `placeholder`, `onChange`, `menu(root)` | O menu é o do jogo (teclado e controle funcionam), com a nossa caixa |
 | `UI.ColorSwatch(pai, opts)` | `label`, `color = {r,g,b,a}`, `hasAlpha`, `onChange` | Abre o seletor de cor do jogo; Cancelar volta a cor |
-| `UI.Tabs(pai, opts)` | `tabs = {{chave, texto}}`, `selected`, `onSelect` | `:Select(chave)` |
-| `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}` ou `{heading = texto}`, `width`, `selected`, `onSelect` | Navegação lateral das janelas com seções; `heading` é um título cinza de grupo |
+| `UI.Tabs(pai, opts)` | `tabs = {{chave, texto}}`, `selected`, `onSelect` (ou `onChange`) | `:Select(chave)` (= `:SetValue`), `:GetSelected()` (= `:GetValue`) |
+| `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}` ou `{heading = texto}`, `width`, `selected`, `onSelect` (ou `onChange`) | Navegação lateral das janelas com seções; `heading` é um título cinza de grupo; `:Select` (= `:SetValue`) |
 | `UI.List(pai, opts)` | `rowHeight`, `build(row)`, `update(row, dado)`, `onClick`, `empty` | Linhas recicladas (ScrollBox do jogo); `:SetData(lista)`, `:Refresh()` |
 | `UI.ScrollBox(pai, vazio)` / `UI.SetScrollView(box, barra, view)` | | As peças do `UI.List` para uma visão própria (árvore, linhas de vários modelos): caixa, barra e aviso de lista vazia |
-| `UI.Link(pai, opts)` | `text`, `onClick`, `height`, `sound` | Link de texto pequeno ("Redefinir", "Marcar todos"): cinza, branco com o mouse |
+| `UI.Link(pai, opts)` | `text`, `onClick`, `height`, `sound`, `tooltip` | Link de texto pequeno ("Redefinir", "Marcar todos"): cinza, branco com o mouse |
 | `UI.Divider(pai, altura)` | | Linha vertical curta entre itens de uma fileira (links) |
 | `UI.Section(pai, opts)` | `title`, `height`, `onToggle`, `static`, `changedTip` | Seção recolhível: título dourado com +/−, filete, `section.Content`; ponto de aviso quando recolhida com `section.IsChanged()` |
 | `UI.ScrollArea(pai)` | | Conteúdo livre com rolagem; devolve a área e o conteúdo |
@@ -149,7 +166,7 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.Separator`, `UI.Note`, `UI.Label` | | Linha, texto cinza com quebra, texto numa fonte do tema |
 | `UI.Card(pai, opts)` | `width`, `height`, `title` | `card.content` |
 | `UI.ProgressBar(pai, opts)` | `width`, `height`, `color`, `min`, `max`, `value` | |
-| `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input` (`value`, `placeholder`, `maxLetters`, `select`), `danger`, `medallion` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas |
+| `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input` (`value`, `placeholder`, `maxLetters`, `select`), `danger` (botão no estilo `danger`), `medallion`, `owner` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas. `UI.CloseConfirm(owner)` fecha só o diálogo desse dono (a janela de opções usa `"settings"`) |
 | `UI.Stack(pai, x, y, espaço)` | | Empilha widgets: `:Add(w, espaço, recuo)`, `:Space(n)`, `:Height()` |
 | `UI.ShowTooltip`, `UI.AttachTooltip` | | Dica com título dourado e texto |
 

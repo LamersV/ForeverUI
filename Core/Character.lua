@@ -33,6 +33,9 @@
 		                       then keeps a table of the session, saved nowhere.
 		F:CharName(key)        name, class (or nil), isLegacy for a key: GUID -> the directory's
 		                       name; "Name-Realm" -> Name; "Name" -> itself.
+		F:ForgetChar(guid)     another character's data out of the account's (Profiles > Characters)
+		F:OnForgetChar(fn)     fn(guid) -> count, run first: a part's records that name the
+		                       character in a field (a dungeon run) go with it
 
 	Whose is an old entry (decided once, at PLAYER_LOGIN, before any part reads its data):
 	  * an entry that names its GUID (entry.guid) is its owner's, whatever else says;
@@ -316,9 +319,12 @@ function F:OtherChars()
 	return list
 end
 
--- Every key equal to the GUID, and every claim naming it, taken out of the account's saved data
--- (the bags, bank, gold, chat history and tabs, restock, professions, reminders and the
--- directory all key a character by its GUID). Never this character. Returns how many went.
+-- Every key equal to the GUID and every value equal to it, at any depth down to 6 levels, taken
+-- out of the account's saved data: the bags, bank, gold, chat history and tabs, restock,
+-- professions, reminders and the directory key a character by its GUID (the whole entry goes),
+-- and a claim of legacyClaims names it as a value. A record that only names the character in one
+-- of its fields would lose just that field: the part that keeps such records takes them out first
+-- (F:OnForgetChar; the dungeon history's runs, Map/DungeonRun.lua). Returns how many went.
 local function Purge(tbl, guid, depth, seen)
 	if depth > 6 or seen[tbl] then return 0 end
 	seen[tbl] = true
@@ -338,7 +344,20 @@ local function Purge(tbl, guid, depth, seen)
 	return count
 end
 
+-- fn(guid) -> how many records went: run by F:ForgetChar before the purge, for the records that
+-- name a character in a field (not under its key)
+local forgetters = {}
+function F:OnForgetChar(fn)
+	forgetters[#forgetters + 1] = fn
+end
+
+-- Never this character. Returns how many records went.
 function F:ForgetChar(guid)
 	if not (IsGuid(guid) and guid ~= me.guid and F.saved) then return 0 end
-	return Purge(F.saved, guid, 1, {})
+	local count = 0
+	for _, fn in ipairs(forgetters) do
+		local gone = F.Call(fn, guid)
+		if type(gone) == "number" then count = count + gone end
+	end
+	return count + Purge(F.saved, guid, 1, {})
 end

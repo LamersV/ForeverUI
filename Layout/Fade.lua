@@ -17,7 +17,8 @@
 	    resting): changed in the last QUIET seconds. Read as "can't tell, so hurt", the HUD
 	    never faded at all.
 	  * the game's Edit Mode or /foui hud open (Layout/EditMode.lua's HUD:Refresh says so)
-	  * the mouse over the area (mouseOver): checked a few times a second, only while faded
+	  * the mouse over the area (mouseOver): checked a few times a second (a C_Timer ticker), only
+	    while faded
 	The fades glide (FADE_TIME) on one driver that only runs while something moves. Each step
 	starts from the frame's alpha as it is (read, not remembered): something else may set it in
 	between (a unit frame goes back to full when it hides), and a remembered value "already at the
@@ -96,13 +97,16 @@ local areas = {} -- in order: {key, label, frames}
 local current = {} -- frame -> the alpha we last gave it
 local goal = {} -- frame -> the alpha it glides to
 local touched = setmetatable({}, {__mode = "k"}) -- frames we changed (given back 1 when off)
+local lists = {} -- area -> its frames, read once per evaluation (frames() makes a new table each call)
 local fighting, editing = false, false
 local wantFaded = false -- the rules say fade (the delay may still run)
 local faded = false -- faded now (the delay has run)
 local lastChange = 0 -- GetTime() of the last change of the player's health or power
 local fightEnded = -math.huge -- GetTime() of the last PLAYER_REGEN_ENABLED
-local driver -- glides the alphas; also the mouse checks while faded
+local driver -- glides the alphas: shown only while one of them moves
+local mouseTicker -- looks at the mouse (and the areas' keep) every MOUSE_EVERY s while faded, else nil
 local keeping = false -- an area has its own reason to stay full (keep): looked at while faded
+local watching = false -- the player's unit events are registered (from the first time the fade is on)
 
 function Fade:Register(key, label, frames, options)
 	options = options or {}
@@ -111,14 +115,24 @@ function Fade:Register(key, label, frames, options)
 	if options.keep then keeping = true end
 end
 
+-- An area's frames, read once per evaluation (SetGoals and Instant empty lists first); false when
+-- it gives none.
+local function ListOf(area)
+	local list = lists[area]
+	if list == nil then
+		local ok, made = pcall(area.frames)
+		list = ok and type(made) == "table" and made or false
+		lists[area] = list
+	end
+	return list
+end
+
 local function EachFrame(func)
 	for _, area in ipairs(areas) do
-		if db.areas[area.key] then
-			local ok, list = pcall(area.frames)
-			if ok and type(list) == "table" then
-				for _, frame in pairs(list) do
-					if F.IsFrame(frame) then func(frame, area) end
-				end
+		local list = db.areas[area.key] and ListOf(area)
+		if list then
+			for _, frame in pairs(list) do
+				if F.IsFrame(frame) then func(frame, area) end
 			end
 		end
 	end
@@ -172,35 +186,47 @@ local function Log(state)
 end
 
 local function MouseOver(area)
-	local ok, list = pcall(area.frames)
-	if not ok or type(list) ~= "table" then return false end
+	local list = ListOf(area)
+	if not list then return false end
 	for _, frame in pairs(list) do
 		if F.IsFrame(frame) and frame.IsMouseOver and frame:IsVisible() and frame:IsMouseOver() then return true end
 	end
 	return false
 end
 
--- Each frame's goal now: full, or the faded alpha (an area under the mouse stays full). A frame
--- we faded whose area is off now (or gone from its list) goes back to full.
-local function SetGoals(faded)
-	wipe(goal)
-	EachFrame(function(frame, area)
-		local alpha = 1
-		if faded and not (db.mouseOver and MouseOver(area)) and not (area.keep and area.keep()) then
-			alpha = db.alpha
-		end
-		goal[frame] = alpha
-	end)
-	for frame in pairs(touched) do
-		if goal[frame] == nil then goal[frame] = 1 end
-	end
-	driver:Show()
-end
-
 -- A frame's alpha as it is now: read from the frame, since something else may have set it since
 -- (a unit frame goes back to full when it hides); what we last gave it when it can't be read.
 local function AlphaOf(frame)
 	return F.ReadableNumber(frame:GetAlpha()) or current[frame] or 1
+end
+
+-- Each frame's goal now: full, or the faded alpha (an area under the mouse stays full). A frame
+-- we faded whose area is off now (or gone from its list) goes back to full. Each area's list and
+-- mouse are looked at once; the driver is shown only when a frame is away from its goal.
+local function SetGoals(faded)
+	wipe(goal)
+	wipe(lists)
+	for _, area in ipairs(areas) do
+		local list = db.areas[area.key] and ListOf(area)
+		if list then
+			local alpha = 1
+			if faded and not (db.mouseOver and MouseOver(area)) and not (area.keep and area.keep()) then
+				alpha = db.alpha
+			end
+			for _, frame in pairs(list) do
+				if F.IsFrame(frame) then goal[frame] = alpha end
+			end
+		end
+	end
+	for frame in pairs(touched) do
+		if goal[frame] == nil then goal[frame] = 1 end
+	end
+	for frame, target in pairs(goal) do
+		if math.abs(AlphaOf(frame) - target) > 0.001 then
+			driver:Show()
+			return
+		end
+	end
 end
 
 -- every frame at alpha at once: the ones we changed, and with all, every area's frame too
@@ -210,8 +236,28 @@ local function Instant(alpha, all)
 		current[frame] = alpha
 	end
 	for frame in pairs(touched) do Set(frame) end
-	if all then EachFrame(Set) end
+	if all then
+		wipe(lists)
+		EachFrame(Set)
+	end
 	wipe(goal)
+end
+
+-- The mouse (and an area's keep) looked at every MOUSE_EVERY s while faded, on a ticker of its
+-- own: the driver rests between fades. Started and stopped to match the state (WatchMouse after
+-- each change of faded, fighting or the options).
+local MouseTick = F:Track("fade:mouse", function()
+	if faded and not fighting then F.Call(SetGoals, true) end
+end)
+
+local function WatchMouse()
+	local want = faded and not fighting and db.enabled and (db.mouseOver or keeping)
+	if want and not mouseTicker then
+		mouseTicker = C_Timer.NewTicker(MOUSE_EVERY, MouseTick)
+	elseif not want and mouseTicker then
+		mouseTicker:Cancel()
+		mouseTicker = nil
+	end
 end
 
 local function Evaluate()
@@ -222,6 +268,7 @@ local function Evaluate()
 		Instant(1)
 		wipe(touched)
 		driver:Hide()
+		WatchMouse()
 		return
 	end
 	if fighting then return end -- (full since PLAYER_REGEN_DISABLED; nothing moves in a fight)
@@ -236,6 +283,7 @@ local function Evaluate()
 				faded = true
 				Log("faded")
 				SetGoals(true)
+				WatchMouse()
 			end
 		end, db.delay)
 	elseif not quiet then
@@ -243,8 +291,10 @@ local function Evaluate()
 		Log("full: " .. reason)
 		F:CancelAfter("Fade:delay")
 		SetGoals(false)
+		WatchMouse()
 	elseif faded then
 		SetGoals(true) -- (an area turned on or off, or the alpha changed)
+		WatchMouse() -- (or the mouse option)
 	end
 end
 
@@ -252,10 +302,11 @@ local function Later()
 	F:NextFrame("Fade:evaluate", Evaluate)
 end
 
+-- The driver: shown by SetGoals only while a frame is away from its goal, it hides itself once
+-- every alpha got there (the mouse is looked at by its own ticker, WatchMouse).
 local function BuildDriver()
 	driver = CreateFrame("Frame")
 	driver:Hide()
-	local mouseWait = 0
 	driver:SetScript("OnUpdate", function(self, elapsed)
 		local moving = false
 		local step = elapsed / FADE_TIME
@@ -269,16 +320,7 @@ local function BuildDriver()
 				moving = moving or alpha ~= target
 			end
 		end
-		-- while faded the mouse is looked at now and then; otherwise the driver rests
-		if faded and (db.mouseOver or keeping) then
-			mouseWait = mouseWait - elapsed
-			if mouseWait <= 0 then
-				mouseWait = MOUSE_EVERY
-				SetGoals(true)
-			end
-		elseif not moving then
-			self:Hide()
-		end
+		if not moving then self:Hide() end
 	end)
 end
 
@@ -310,6 +352,34 @@ F:OnLoad(function()
 	db = F.saved.fade
 end)
 
+-- a change of health or power: looked at again now and once it has been quiet for QUIET (off:
+-- nothing to look at; turning the option on looks again through its apply)
+local function Changed()
+	if not db.enabled then return end
+	lastChange = GetTime()
+	Later()
+	F:After("Fade:quiet", Later, QUIET + 0.1)
+end
+
+local function CastChanged()
+	if db.enabled then Later() end
+end
+
+-- The player's unit events, registered the first time the fade is on (at the start or by the
+-- option): off, the default, they would wake the addon about ten times a second for nothing.
+-- Turned off later, they stay registered and their handlers return at once.
+local function WatchUnits()
+	if watching or not (db and db.enabled) then return end
+	watching = true
+	for _, event in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER"}) do
+		F:RegisterUnitEvent(event, Changed, "player")
+	end
+	for _, event in ipairs({"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START",
+		"UNIT_SPELLCAST_CHANNEL_STOP"}) do
+		F:RegisterUnitEvent(event, CastChanged, "player")
+	end
+end
+
 local function Start()
 	BuildDriver()
 	F:RegisterEvent("PLAYER_REGEN_DISABLED", function()
@@ -321,6 +391,7 @@ local function Start()
 			Instant(1, true)
 		end
 		driver:Hide()
+		WatchMouse()
 	end)
 	F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 		fighting = false
@@ -332,19 +403,7 @@ local function Start()
 	for _, event in ipairs({"PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "UNIT_PET"}) do
 		F:RegisterEvent(event, Later)
 	end
-	-- a change of health or power: looked at again now and once it has been quiet for QUIET
-	local function Changed()
-		lastChange = GetTime()
-		Later()
-		F:After("Fade:quiet", Later, QUIET + 0.1)
-	end
-	for _, event in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER"}) do
-		F:RegisterUnitEvent(event, Changed, "player")
-	end
-	for _, event in ipairs({"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START",
-		"UNIT_SPELLCAST_CHANNEL_STOP"}) do
-		F:RegisterUnitEvent(event, Later, "player")
-	end
+	WatchUnits()
 	fighting = InCombatLockdown()
 	Later()
 end
@@ -370,8 +429,9 @@ local function Status()
 		return
 	end
 	local health = F.ReadableNumber(UnitHealth("player")) and "readable" or "secret"
-	F:Print(("fade: enabled=%s combat=%s edit=%s wantFaded=%s faded=%s driver=%s"):format(tostring(db.enabled),
-		tostring(fighting), tostring(editing), tostring(wantFaded), tostring(faded), tostring(driver:IsShown())))
+	F:Print(("fade: enabled=%s combat=%s edit=%s wantFaded=%s faded=%s driver=%s mouse=%s units=%s"):format(
+		tostring(db.enabled), tostring(fighting), tostring(editing), tostring(wantFaded), tostring(faded),
+		tostring(driver:IsShown()), tostring(mouseTicker ~= nil), tostring(watching)))
 	F:Print(("fade: busy=%s health=%s lastChange=%.1f s ago fightEnded=%.1f s ago alpha=%.2f delay=%s"):format(
 		tostring(Busy() or "no"), health, GetTime() - lastChange, math.min(GetTime() - fightEnded, 9999), db.alpha,
 		tostring(db.delay)))
@@ -413,7 +473,10 @@ S:AddPage({key = "fade", title = L.PAGE_FADE, icon = "Interface\\Icons\\Spell_Sh
 	order = 61, domain = "core", desc = L.FADE_DESC,
 	db = function() return F.saved.fade end, defaults = defaults},
 	function(P)
-		local function Apply() Later() end
+		local function Apply()
+			WatchUnits() -- (turned on: the player's health, power and casts from now on)
+			Later()
+		end
 		local on = P:Check{"enabled", L.FADE_ENABLED, apply = Apply}
 		P:Slider{"alpha", L.FADE_ALPHA, 0, 0.9, 0.05, percent = true, live = true, parent = on, apply = Apply}
 		P:Slider{"delay", L.FADE_DELAY, 0, 10, 1, parent = on, apply = Apply}

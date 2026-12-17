@@ -17,7 +17,7 @@ local L
 local Data = {}
 ns.Data = Data
 
-local Readable, canaccess = ns.Readable, ns.canaccess
+local Readable, canaccess, ReadableTable = ns.Readable, ns.canaccess, ns.ReadableTable
 
 ns:On("Loaded", function() L = ns.L end)
 
@@ -448,7 +448,7 @@ local function GroupMatches(resultID, rules)
 	local counts
 	for _, rule in ipairs(GROUP_RULES) do
 		if rules[rule.key] then
-			counts = counts or Readable(C_LFGList.GetSearchResultMemberCounts(resultID), false)
+			counts = counts or ReadableTable(C_LFGList.GetSearchResultMemberCounts(resultID)) or false
 			if not counts then return true end
 			local have = Readable(counts[rule.role], nil)
 			if have ~= nil and (have >= rule.enough) ~= rule.covered then
@@ -461,7 +461,7 @@ end
 
 local function GroupHasHiddenClass(resultID, members, hidden)
 	for index = 1, members do
-		local member = C_LFGList.GetSearchResultPlayerInfo(resultID, index)
+		local member = ReadableTable(C_LFGList.GetSearchResultPlayerInfo(resultID, index))
 		local class = member and Readable(member.classFilename, nil)
 		if class and hidden[class] then return true end
 	end
@@ -481,7 +481,7 @@ local function SoloMatches(member, filters)
 	if not member then return true end
 	local roles = filters.roles
 	if not (roles.tank and roles.healer and roles.dps) and (roles.tank or roles.healer or roles.dps) then
-		local offered = Readable(member.lfgRoles, nil)
+		local offered = ReadableTable(member.lfgRoles)
 		if offered and not ((roles.tank and Readable(offered.tank, false) == true)
 			or (roles.healer and Readable(offered.healer, false) == true)
 			or (roles.dps and Readable(offered.dps, false) == true)) then
@@ -538,7 +538,7 @@ local function TextMatches(query, info, member)
 	end
 	if Has(info.leaderName) or Has(info.comment) or Has(info.name) then return true end
 	if member and Has(member.areaName) then return true end
-	local ids = Readable(info.activityIDs, nil)
+	local ids = ReadableTable(info.activityIDs)
 	return ids and ActivityText(ids):find(query, 1, true) ~= nil or false
 end
 
@@ -594,8 +594,12 @@ function Data:Build(filters, query)
 
 	local _, results = C_LFGList.GetFilteredSearchResults()
 	for index, resultID in ipairs(results or {}) do
-		local info = C_LFGList.GetSearchResultInfo(resultID)
-		if info then
+		local raw = C_LFGList.GetSearchResultInfo(resultID)
+		local info = ReadableTable(raw)
+		if not info and (F.IsSecret(raw) or type(raw) == "table") then
+			-- a listing the game hides (chat lockdown): nothing to filter or sort by
+			unknown[#unknown + 1] = {resultID = resultID, index = index}
+		elseif info then
 			local node = {resultID = resultID, age = Readable(info.age, nil), index = index}
 			local members = Readable(info.numMembers, nil)
 			local mine = Readable(info.hasSelf, false) == true
@@ -603,7 +607,7 @@ function Data:Build(filters, query)
 			if members == nil then
 				unknown[#unknown + 1] = node
 			elseif members <= 1 then
-				local member = C_LFGList.GetSearchResultPlayerInfo(resultID, 1)
+				local member = ReadableTable(C_LFGList.GetSearchResultPlayerInfo(resultID, 1))
 				if mine or (SoloMatches(member, filters) and PlaystyleMatches(info, filters)
 					and TextMatches(query, info, member)) then
 					bucket = solos

@@ -231,12 +231,14 @@ end
 --[[ Icons ]]--
 
 local function OnEnter(self)
+	local T = F.Theme
 	GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-	GameTooltip:SetText(self.title or "", 1, 1, 1)
+	GameTooltip:SetText(self.title or "", T.RGBA("text"))
 	if self.spell then
 		GameTooltip:AddLine(L.REMIND_CLICK, nil, nil, nil, true)
 	end
-	GameTooltip:AddLine(L.REMIND_MOVE, 0.6, 0.6, 0.6, true)
+	local r, g, b = T.RGBA("textMuted")
+	GameTooltip:AddLine(L.REMIND_MOVE, r, g, b, true)
 	GameTooltip:Show()
 end
 

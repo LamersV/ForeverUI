@@ -515,7 +515,8 @@ local function KeyringOnEnter(self)
 	GameTooltip:SetText(L.COMPACTBAG_KEYRING, T.RGBA("title"))
 	local used, slots = KeyCount()
 	if used and used > 0 then
-		GameTooltip:AddDoubleLine(L.COMPACTBAG_KEYS, ("%d/%d"):format(used, slots), 0.8, 0.8, 0.8, T.RGBA("gold"))
+		local r, g, b = T.RGBA("textMuted")
+		GameTooltip:AddDoubleLine(L.COMPACTBAG_KEYS, ("%d/%d"):format(used, slots), r, g, b, T.RGBA("gold"))
 	elseif not HasKeys() then
 		GameTooltip:AddLine(L.COMPACTBAG_NO_KEYS, T.RGBA("textMuted"))
 	end
@@ -550,7 +551,8 @@ local function AddCountLine(label, entry)
 	if entry.total <= 0 then return end
 	local color = entry.free == 0 and "danger" or (entry.total - entry.free) / entry.total > WARN_RATIO and "gold" or "text"
 	local r, g, b = T.RGBA(color)
-	GameTooltip:AddDoubleLine(label, ("%d/%d"):format(entry.free, entry.total), 0.8, 0.8, 0.8, r, g, b)
+	local lr, lg, lb = T.RGBA("textMuted")
+	GameTooltip:AddDoubleLine(label, ("%d/%d"):format(entry.free, entry.total), lr, lg, lb, r, g, b)
 end
 
 -- after the game's tooltip (OnEnterInternal: on enter and on each tooltip update)
@@ -563,9 +565,12 @@ local function AfterTooltip(button)
 	AddCountLine(L.COMPACTBAG_AMMO, counts.ammo)
 	AddCountLine(L.COMPACTBAG_SOUL, counts.soul)
 	AddCountLine(L.COMPACTBAG_PROFESSION, counts.profession)
+	local lr, lg, lb = T.RGBA("textMuted")
+	-- (Kit.Coins: this client has no global GetCoinTextureString, the line never showed)
 	local money = F.Readable(GetMoney(), nil)
-	if type(money) == "number" and _G.GetCoinTextureString then
-		GameTooltip:AddDoubleLine(L.COMPACTBAG_MONEY, _G.GetCoinTextureString(money), 0.8, 0.8, 0.8, 1, 1, 1)
+	local coins = type(money) == "number" and Kit.Coins(money) or ""
+	if coins ~= "" then
+		GameTooltip:AddDoubleLine(L.COMPACTBAG_MONEY, coins, lr, lg, lb, T.RGBA("text"))
 	end
 	local now = GetTime()
 	if now - newAt >= NEW_EVERY then
@@ -573,7 +578,7 @@ local function AfterTooltip(button)
 	end
 	local new = newCount
 	if new > 0 then
-		GameTooltip:AddDoubleLine(L.COMPACTBAG_NEW, new, 0.8, 0.8, 0.8, T.RGBA("accent"))
+		GameTooltip:AddDoubleLine(L.COMPACTBAG_NEW, new, lr, lg, lb, T.RGBA("accent"))
 	end
 	if BagBar.sorts then GameTooltip:AddLine(L.COMPACTBAG_SORT, T.RGBA("textMuted")) end
 	GameTooltip:Show()

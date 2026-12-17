@@ -19,8 +19,7 @@ local ns = F.Map
 local L = ns.L
 
 local Pins = ns.Pins
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
-local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+local ZONE = ns.MAP_ZONE
 local SPIRIT_HEALER = 6491 -- the spirit healer NPC: its name in the game's language (Services.lua)
 local GRAVEYARD_ICON = ns.PIN_MEDIA .. "graveyard"
 local CORPSE_ICON = ns.PIN_MEDIA .. "corpse"
@@ -93,12 +92,12 @@ function Graveyards:Tooltip(_, list)
 		if entry.name or not unnamed then
 			if GameTooltip:NumLines() > 0 then GameTooltip:AddLine(" ") end
 			if entry.name then
-				GameTooltip:AddLine(entry.name, 1, 0.82, 0)
-				GameTooltip:AddLine(healer, 1, 1, 1)
+				ns.TipLine(entry.name, "title")
+				ns.TipLine(healer, "text")
 			else
 				unnamed = true
-				GameTooltip:AddLine(healer, 1, 0.82, 0)
-				GameTooltip:AddLine(L.GRAVEYARD, 1, 1, 1)
+				ns.TipLine(healer, "title")
+				ns.TipLine(L.GRAVEYARD, "text")
 			end
 		end
 	end
@@ -165,7 +164,7 @@ function Corpse:Collect(mapID, info, add)
 end
 
 function Corpse:Tooltip()
-	GameTooltip:AddLine(L.CORPSE, 1, 1, 1)
+	ns.TipLine(L.CORPSE, "text")
 end
 
 Pins:Register(Corpse)
@@ -178,21 +177,13 @@ function MiniCorpse:IsEnabled()
 	return ns.db.corpse and dead
 end
 
-local function Continent(mapID)
-	local info = C_Map.GetMapInfo(mapID)
-	while info and info.mapType and info.mapType > CONTINENT and info.parentMapID and info.parentMapID > 0 do
-		info = C_Map.GetMapInfo(info.parentMapID)
-	end
-	return info and info.mapID ~= mapID and info.mapID or nil
-end
-
 -- (not for a zone beside yours, Minimap/Pins.lua: the corpse is one place, already in from yours)
 function MiniCorpse:Collect(mapID, info, add, context)
 	if context and context.neighbor then return end
 	local x, y, wmap, wx, wy = CorpseSpot(mapID, info.mapType)
 	if not x then
-		local continent = Continent(mapID)
-		if not continent then return end
+		local continent = ns.ContinentOf(mapID)
+		if not continent or continent == mapID then return end
 		-- (the minimap places a pin by its waypoint's spot: the zone's, or the continent's)
 		x, y, wmap, wx, wy = CorpseSpot(continent)
 		if not x then return end

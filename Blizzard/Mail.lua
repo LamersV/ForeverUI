@@ -400,7 +400,7 @@ local function DressSend()
 		Page(money, money, 0, -8)
 	end
 	EachAttachment(send.SendMailAttachments, function(button) F.Call(DressSlot, button, nil, 1) end)
-	F.Call(DressPanelButton, _G.SendMailMailButton)
+	F.Call(Kit.StyledButton, _G.SendMailMailButton, "primary") -- (the window's main button: Send)
 	F.Call(DressPanelButton, _G.SendMailCancelButton)
 	if type(_G.SendMailFrame_Update) == "function" then
 		hooksecurefunc("SendMailFrame_Update", function() F.Call(PaintSend) end)

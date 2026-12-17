@@ -41,8 +41,8 @@ local TINT_R, TINT_G, TINT_B = 1, 0.96, 0.88 -- toward the map's parchment
 local UNDERGROUND = {[1455] = true, [1458] = true} -- Ironforge, Undercity: their minimap is the surface
 local CITIES = {[1453] = true, [1454] = true, [1456] = true, [1457] = true} -- Stormwind, Orgrimmar, Thunder Bluff, Darnassus
 local CITY_MOST = 0.5
-local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local CONTINENT = ns.MAP_CONTINENT
+local ZONE = ns.MAP_ZONE
 
 local floor, min, max = math.floor, math.min, math.max
 
@@ -183,7 +183,7 @@ function MapDetail:Clear()
 	DropAll()
 end
 
--- The option changed: drawn again at the next move of the view (OwnMap:Refresh places it).
+-- The option changed: drawn again at once (OwnMap:Replace places the view again, which draws it).
 function MapDetail:Apply()
 	DropAll()
 	if ns.OwnMap and ns.OwnMap:IsActive() then ns.OwnMap:Replace() end

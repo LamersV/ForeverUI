@@ -56,6 +56,7 @@ ns.defaults = {
 		junkKeep = {}, -- itemID -> true: gray items never sold
 		locked = {}, -- itemID -> true: locked (Alt+right-click): never junk, sold or marked to disenchant
 		showBagBar = {inventory = false, bank = false},
+		byType = {inventory = true, bank = true}, -- items in sections by type (Bags/Categories.lua); false: bag by bag
 		hiddenBags = {},
 		positions = {},
 	},
@@ -112,7 +113,8 @@ ns.defaults = {
 		questItem = true, -- questItem: the quests that ask for an item
 		anchor = "default"}, -- anchor: "default" (the game's fixed corner) or "cursor" (Tooltips.lua)
 	chat = {
-		copyButton = true, urls = true,
+		copyButton = false, -- a copy button on each chat window (the sidebar's copies the dock's tab)
+		urls = true,
 		tooltips = true, -- tooltip when the mouse is over a link
 		itemInfo = true, -- icon, item level and upgrade next to item links
 		shortChannels = true, -- [2. Trade - City] -> [T]
@@ -125,6 +127,7 @@ ns.defaults = {
 		channelBar = true, -- a button per channel: a click opens a tab with only that channel
 		filterButton = true, -- button on each chat window: open a tab with only one channel
 		skin = true, -- tabs, windows and edit box in the look of the channel bar (after /reload)
+		sidebar = true, -- buttons left of the chat: friends, copy, chat shortcuts, options (after /reload)
 		terms = true, -- WoW terms (LFM, LoS, RFC...) become links with their meaning
 		compactLoot = true, -- loot lines shortened: + [item] x3
 	},

@@ -74,8 +74,14 @@ local RIGHT_PAD = 20
 local FIND_BOX = 20 -- the find group button's box
 local CHECK = 12 -- a finished objective's check, in its dash's place (the game's: 16)
 -- an objective not done yet: light grey, between the theme's text and its muted text (the muted
--- one sank into bright ground); under the mouse the theme's text
-local OBJECTIVE = {0.82, 0.82, 0.84}
+-- one sank into bright ground): OBJECTIVE_MIX of the way from textMuted to text (the tokens, no
+-- colour of its own); under the mouse the theme's text
+local OBJECTIVE_MIX = 0.6
+local OBJECTIVE = {}
+do
+	local muted, text = T.color.textMuted, T.color.text
+	for i = 1, 3 do OBJECTIVE[i] = muted[i] + (text[i] - muted[i]) * OBJECTIVE_MIX end
+end
 
 -- The modules of ObjectiveTrackerManager:Init (those this client has).
 local MODULES = {

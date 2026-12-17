@@ -289,8 +289,8 @@ local function Build()
 	pane:EnableMouse(true)
 	pane:Hide()
 	-- a drawer's own body (the game's look), or a line parting it from the slots (inside ours)
-	local fill, rim = Skin.Window(pane)
-	pane.fuiBody = {fill, rim, pane.fuiShadow}
+	local fill, rim, shadow = Skin.Window(pane)
+	pane.fuiBody = {fill, rim, shadow}
 	local divider = Skin.Line(pane, "rimSoft", true)
 	divider:SetPoint("TOPLEFT", 0, -T.space.sm)
 	divider:SetPoint("BOTTOMLEFT", 0, T.space.sm)

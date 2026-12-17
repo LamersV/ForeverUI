@@ -9,7 +9,9 @@
 		             {heading = text} is a small grey title over the items that follow
 		opts.width (180), opts.selected, opts.onSelect(key)
 
-	Both: widget:Select(key, silent), widget:GetSelected().
+	Both: widget:Select(key, silent), widget:GetSelected(); as every widget also
+	widget:SetValue(key, silent) / widget:GetValue() (the same), and opts.onChange(key, widget)
+	in place of opts.onSelect.
 --]]
 
 local _, F = ...
@@ -40,7 +42,7 @@ function UI.Tabs(parent, opts)
 	opts = opts or {}
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetHeight(T.size.tab)
-	row.fuiTabs, row.fuiOnSelect = {}, opts.onSelect
+	row.fuiTabs, row.fuiOnSelect = {}, opts.onSelect or opts.onChange
 	local line = Skin.Line(row, "line")
 	line:SetPoint("BOTTOMLEFT")
 	line:SetPoint("BOTTOMRIGHT")
@@ -59,7 +61,7 @@ function UI.Tabs(parent, opts)
 		bar:SetColorTexture(T.RGBA("accent"))
 		bar:SetPoint("BOTTOMLEFT", T.space.sm, 0)
 		bar:SetPoint("BOTTOMRIGHT", -T.space.sm, 0)
-		bar:SetHeight(2)
+		bar:SetHeight(T.size.stroke)
 		tab.fuiBar = bar
 		tab:SetScript("OnEnter", function(self) self.fuiHover = true; PaintTab(self) end)
 		tab:SetScript("OnLeave", function(self) self.fuiHover = false; PaintTab(self) end)
@@ -73,6 +75,7 @@ function UI.Tabs(parent, opts)
 	row:SetWidth(math.max(x, 1))
 
 	row.Select, row.GetSelected = TabsSelect, function(self) return self.fuiSelected end
+	row.SetValue, row.GetValue = row.Select, row.GetSelected
 	row:Select(opts.selected or (opts.tabs and opts.tabs[1] and opts.tabs[1][1]), true)
 	return row
 end
@@ -101,8 +104,8 @@ end
 function UI.SideNav(parent, opts)
 	opts = opts or {}
 	local nav = CreateFrame("Frame", nil, parent)
-	local width = opts.width or 180
-	nav.fuiItems, nav.fuiOnSelect = {}, opts.onSelect
+	local width = opts.width or T.size.nav
+	nav.fuiItems, nav.fuiOnSelect = {}, opts.onSelect or opts.onChange
 	local height = T.size.row + 2
 	local y = 0
 
@@ -125,7 +128,7 @@ function UI.SideNav(parent, opts)
 			bar:SetColorTexture(T.RGBA("accent"))
 			bar:SetPoint("TOPLEFT", 0, -5)
 			bar:SetPoint("BOTTOMLEFT", 0, 5)
-			bar:SetWidth(2)
+			bar:SetWidth(T.size.stroke)
 			item.fuiBar = bar
 			local x = T.space.md
 			if info[3] then
@@ -157,6 +160,7 @@ function UI.SideNav(parent, opts)
 	nav:SetSize(width, math.max(1, y - 2))
 
 	nav.Select, nav.GetSelected = NavSelect, function(self) return self.fuiSelected end
+	nav.SetValue, nav.GetValue = nav.Select, nav.GetSelected
 	nav:Select(opts.selected or (opts.items and opts.items[1] and opts.items[1][1]), true)
 	return nav
 end

@@ -146,7 +146,7 @@ local function Reset()
 	S.silver:SetValue("", true)
 	S.copper:SetValue("", true)
 	S.mode:SetValue("money", true)
-	S.previous, S.replyID = nil, nil
+	S.previous, S.replyRef = nil, nil
 	FillSlots()
 end
 
@@ -169,7 +169,10 @@ local function Send()
 		end
 	end
 	S.sentTo = name
-	if not ns.Try(SendMail, name, subject, S.body:GetText() or "", S.replyID) then
+	-- (the letter replied to found again now: the indices move as letters go, Take all may run
+	-- meanwhile; gone, the mail is sent as a new one)
+	local reply = S.replyRef and ns.Locate(S.replyRef) or nil
+	if not ns.Try(SendMail, name, subject, S.body:GetText() or "", reply) then
 		S.sending = false
 		Validate()
 		return
@@ -320,7 +323,7 @@ local function Build(p)
 	local clear = UI.Link(page, {text = L.MBX_CLEAR, onClick = function() Reset() end})
 	clear:SetPoint("RIGHT", S.send, "LEFT", -PAD, 0)
 	S.foot = UI.Label(page, nil, "Small")
-	S.foot:SetPoint("BOTTOMLEFT", 0, 5)
+	S.foot:SetPoint("LEFT", page, "BOTTOMLEFT", 0, T.size.control / 2) -- (centred on Send's row)
 
 	-- gold or C.O.D.
 	S.mode = UI.RadioGroup(page, {options = {{"money", L.MBX_SEND_MONEY}, {"cod", L.MBX_SEND_COD}}, value = "money",
@@ -427,7 +430,8 @@ ns:On("SendDone", function(ok) F.Call(Done, ok) end)
 ns:On("Money", function() F.Call(Validate) end)
 
 -- Reply (Inbox.lua): the sender, "Re: subject", the text focused; sent as a reply to the letter
-ns:On("Reply", function(ref, index)
+-- (kept as its copy, found again when sent: Send)
+ns:On("Reply", function(ref)
 	if not page then return end
 	S.to:SetValue(ref.sender, true)
 	local prefix = L.MBX_REPLY_PREFIX .. " "
@@ -435,7 +439,7 @@ ns:On("Reply", function(ref, index)
 	if subject:sub(1, #prefix) ~= prefix then subject = prefix .. subject end
 	S.subject:SetValue(subject, true)
 	S.previous = nil
-	S.replyID = index
+	S.replyRef = ref
 	Validate()
 	S.body:SetFocus()
 end)

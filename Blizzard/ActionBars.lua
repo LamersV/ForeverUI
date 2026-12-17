@@ -60,7 +60,9 @@
 	    :Toggle (SpellFlyoutPopupButtonTemplate, SmallActionButtonTemplate's look): :Toggle is
 	    followed (hooksecurefunc on SpellFlyout) to dress the new ones. Its Background pieces
 	    (Start / End / Vertical / HorizontalMiddle) only get points, rotation (coordinates),
-	    SetShown and SetVertexColor (SetBorderColor): alpha 0 holds; our panel is in their place
+	    SetShown and SetVertexColor (SetBorderColor): alpha 0 holds; our panel is in their place,
+	    on a frame of ours beside the popup (it is a SecureFrameTemplate + ResizeLayoutFrame whose
+	    secure Layout reads its regions' fields: nothing of ours is one of them)
 	  * main bar (MainActionBar): BorderArt (only Hide / SetScale by code), the end caps'
 	    Texture (SetAtlas by faction) and the dividers (frames of its Horizontal / Vertical
 	    DividersPool, acquired again by UpdateDividers, which is followed) at alpha 0; the page
@@ -74,9 +76,10 @@
 	    (F.ActionButtons)
 
 	Taint: our textures are made on the buttons but kept in our own weak table (no field is
-	written on a button); hooks are hooksecurefunc only (the global range function and each
-	button's UpdateButtonArt and Update / UpdateButtonState); nothing of the game's is shown,
-	hidden, moved, sized, scripted or given attributes. The pass waits for the end of combat
+	written on a button); hooks are hooksecurefunc (the global range function and each
+	button's UpdateButtonArt and Update / UpdateButtonState) and HookScript on SpellFlyout's
+	OnShow / OnHide (our panel's frame shown, hidden and put under it); nothing of the game's is
+	shown, hidden, moved, sized, scripted or given attributes. The pass waits for the end of combat
 	when the game loads in combat. Hub/ActionBars.lua's mana-cost text (its own font string on
 	the button) is not touched.
 --]]
@@ -141,12 +144,9 @@ local IsFrame = Kit.IsFrame
 
 -- A theme texture on a frame, nine-sliced, outset (default OUTSET) past the edges of around
 -- (default: the frame itself) (as Theme/Skin.lua's boxes, without writing fields on the frame).
+-- Never on a layout frame (SpellFlyout: see FlyoutPanel).
 local function SlicedTexture(button, file, layer, sublevel, outset, around)
-	local texture = Kit.Around(Kit.Sliced(button, file, layer, sublevel), around or button, outset or OUTSET)
-	-- (our own texture: kept out of a layout frame's size, as SpellFlyout's ResizeLayoutFrame
-	-- counts its regions, SharedXML/LayoutFrame.lua)
-	texture.ignoreInLayout = true
-	return texture
+	return Kit.Around(Kit.Sliced(button, file, layer, sublevel), around or button, outset or OUTSET)
 end
 
 -- Our box on a small button that is not an action button (Kit.GlassBox), outset (default
@@ -156,12 +156,44 @@ local function Box(frame, outset)
 	return refs.fill, refs.rim
 end
 
--- Our panel behind a bar or a popup (in the place of the game's art), once per frame.
+-- Our panel's fill and rim on owner, outset past around's edges (default owner's).
+local function PanelTextures(owner, outset, around)
+	SlicedTexture(owner, "fill", "BACKGROUND", -8, outset or 0, around):SetVertexColor(T.RGBA("window", 0.9))
+	SlicedTexture(owner, "rim", "BORDER", -8, outset or 0, around):SetVertexColor(T.RGBA("rimSoft"))
+end
+
+-- Our panel behind a bar or a popup (in the place of the game's art), once per frame. Not for a
+-- layout frame (SpellFlyout: FlyoutPanel).
 local function Panel(frame, outset)
 	if panels[frame] then return end
 	panels[frame] = true
-	SlicedTexture(frame, "fill", "BACKGROUND", -8, outset or 0):SetVertexColor(T.RGBA("window", 0.9))
-	SlicedTexture(frame, "rim", "BORDER", -8, outset or 0):SetVertexColor(T.RGBA("rimSoft"))
+	PanelTextures(frame, outset)
+end
+
+-- SpellFlyout's panel on a frame of ours beside the popup, never a region of it: the popup is a
+-- SecureFrameTemplate + ResizeLayoutFrame, and its Layout (each Toggle, from an action button's
+-- secure click, in combat too) reads every region's ignoreInLayout and sizes itself by the shown
+-- ones: anything of ours there was read by that secure code and tainted the rest of the Toggle
+-- (its SetSize, the popup's attach). Ours: on UIParent, on the popup's rect, just under it in its
+-- strata (Kit.Under: again on each show and Toggle, the popup is re-parented to the button that
+-- opens it and raised), shown and hidden with it (HookScript OnShow / OnHide); no mouse.
+local flyoutPanel
+local function SyncFlyoutPanel(flyout)
+	if not flyoutPanel then return end
+	Kit.Under(flyoutPanel, flyout)
+	flyoutPanel:SetShown(flyout:IsVisible()) -- (its parent, the button that opened it, may be hidden)
+end
+
+local function FlyoutPanel(flyout)
+	if not flyoutPanel then
+		flyoutPanel = CreateFrame("Frame", nil, UIParent)
+		flyoutPanel:SetAllPoints(flyout)
+		flyoutPanel:EnableMouse(false)
+		PanelTextures(flyoutPanel)
+		flyout:HookScript("OnShow", function(self) F.Call(SyncFlyoutPanel, self) end)
+		flyout:HookScript("OnHide", function() flyoutPanel:Hide() end)
+	end
+	SyncFlyoutPanel(flyout)
 end
 
 local function Fade(texture)
@@ -439,7 +471,7 @@ local function DressOverrideBar()
 end
 
 -- after SpellFlyout:Toggle(...): the pool's new buttons dressed, the game's background faded
--- under our panel.
+-- over our panel (a frame of ours beside the popup: FlyoutPanel).
 local function AfterSpellFlyout(flyout)
 	local background = flyout.Background
 	if type(background) == "table" then
@@ -448,7 +480,7 @@ local function AfterSpellFlyout(flyout)
 		Fade(background.VerticalMiddle)
 		Fade(background.HorizontalMiddle)
 	end
-	Panel(flyout)
+	FlyoutPanel(flyout)
 	if type(flyout.buttons) == "table" then
 		for _, button in ipairs(flyout.buttons) do
 			if not dressed[button] then F.Call(Dress, button) end

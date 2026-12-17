@@ -112,13 +112,19 @@ local function CopyChat(chatFrame)
 	Chat:OpenCopy(L.CHAT_COPY_TITLE:format(name or ""), ChatText(chatFrame), nil, true)
 end
 
+-- The lines of a chat window in the copy window (the chat's sidebar: the dock's selected tab).
+function Chat:Copy(chatFrame)
+	CopyChat(chatFrame or ChatFrame1)
+end
+
 
 --[[ Copy buttons ]]--
 
 local REST_ALPHA = 0.35 -- dim until the mouse is over it
 
 local function CreateButton(chatFrame)
-	local button = UI.IconButton(chatFrame, {icon = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",
+	-- the addon's painted icon (the chat sidebar's too), in its own colours ("text": nearly untinted)
+	local button = UI.IconButton(chatFrame, {icon = F.media .. "Hub\\Media\\copy", color = "text",
 		size = 18, iconSize = 14, onClick = function() CopyChat(chatFrame) end})
 	button:SetPoint("TOPRIGHT", chatFrame, "TOPRIGHT", -2, -2)
 	button:SetFrameLevel(chatFrame:GetFrameLevel() + 5)
@@ -150,8 +156,10 @@ end
 
 --[[ Web links ]]--
 
+local LINK_COLOR = T.Hex("accent")
+
 local function Link(url)
-	return ("|cff4fc3f7|Haddon:ForeverHub:url:%s|h[%s]|h|r"):format(url, url)
+	return ("%s|Haddon:ForeverHub:url:%s|h[%s]|h|r"):format(LINK_COLOR, url, url)
 end
 
 local function LinkWord(word)
@@ -215,7 +223,7 @@ end
 
 --[[ Highlight: the character's name and chosen words ]]--
 
-local HIGHLIGHT_REPLACE = "|cffff9a1f%0|r" -- gsub replacement: the match, colored
+local HIGHLIGHT_REPLACE = T.Hex("warning") .. "%0|r" -- gsub replacement: the match, colored
 local HIGHLIGHT_EVENTS = {
 	CHAT_MSG_SAY = true, CHAT_MSG_YELL = true, CHAT_MSG_PARTY = true, CHAT_MSG_PARTY_LEADER = true,
 	CHAT_MSG_RAID = true, CHAT_MSG_RAID_LEADER = true, CHAT_MSG_RAID_WARNING = true, CHAT_MSG_GUILD = true,
@@ -310,7 +318,10 @@ local function Alert()
 	PlaySound(SOUNDKIT and SOUNDKIT.MAP_PING or 3175, "Master")
 end
 
-local function IsMe(author)
+-- A line of this character's own. By the line's GUID: on this server the chat writes "Name
+-- Surname" and UnitName gives only the first name (ChatNames.lua). By the name without a GUID.
+local function IsMe(author, guid)
+	if guid and F.me.guid then return guid == F.me.guid end
 	if not author or author == "" then return false end
 	return Ambiguate(author, "short") == playerName
 end
@@ -322,7 +333,7 @@ end
 -- kept (and the sound plays once, for a new message only).
 local lastIn, lastEvent, lastAuthor, lastOut
 
-local function Process(event, message, author)
+local function Process(event, message, author, guid)
 	local out, alert = message, false
 	if settings.urls then
 		out = Linkify(out)
@@ -333,7 +344,7 @@ local function Process(event, message, author)
 	if settings.terms and TERM_EVENTS[event] and ns.ChatTerms then
 		out = OutsideMarkup(out, ns.ChatTerms.Mark)
 	end
-	if settings.highlight and #patterns > 0 and HIGHLIGHT_EVENTS[event] and not IsMe(author) then
+	if settings.highlight and #patterns > 0 and HIGHLIGHT_EVENTS[event] and not IsMe(author, guid) then
 		out, alert = Highlight(out)
 	end
 	return out, alert
@@ -346,7 +357,8 @@ local function Filter(_, event, message, author, ...)
 	local who = not issecretvalue(author) and author or nil
 	if message ~= lastIn or event ~= lastEvent or who ~= lastAuthor then
 		local alert
-		lastOut, alert = Process(event, message, who)
+		-- (the sender's GUID: the event's 12th value, the 10th after the author)
+		lastOut, alert = Process(event, message, who, F.ReadableText((select(10, ...))))
 		lastIn, lastEvent, lastAuthor = message, event, who
 		if alert then
 			Alert()

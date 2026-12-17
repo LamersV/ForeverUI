@@ -106,7 +106,7 @@
 	.crumbs .crumb { height: 22px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: var(--radius);
 		background: var(--accentSoft); border: 1.5px solid var(--accent); color: var(--text); font-size: 12px; }
 	.g-max { width: 12px; height: 12px; border: 1px solid currentColor; border-top-width: 2px; border-radius: 1px; display: inline-block; }
-	.vw { position: absolute; left: 2px; top: 67px; width: 697px; height: 465px; background: #080808; overflow: hidden; }
+	.vw { position: absolute; left: 2px; top: 67px; width: 697px; height: 465px; background: rgb(14,15,17); overflow: hidden; } /* window, opaco */
 	/* a .tga é 1024 x 1024 e mostra só 0..0,667 da altura (bottom): 697 de largura, 697 de altura cortada em 465 */
 	.vw > .art { position: absolute; left: 0; top: 0; width: 697px; height: 697px; }
 	.vw > * { position: absolute; }
@@ -118,19 +118,36 @@
 	.dtop .floor { left: 50%; top: 15px; transform: translateX(-50%); font-size: 13px; color: var(--title); white-space: nowrap; text-align: center; }
 	.dtop .floor .kills { display: block; margin-top: 2px; font-size: 11px; color: var(--textMuted); }
 	.dtop .fb { position: absolute; }
-	/* quadro dos chefes: 10 da borda, abaixo do topo; LIST_W 210, ROW_H 17, card no fundo window a 85% */
+	/* quadro dos chefes: 10 da borda, abaixo do topo; LIST_W 210, LIST_PAD 8, ROW_H 17, card no fundo window a 85%.
+	   Dentro, um UI.Section: cabeçalho de 18 (T.size.label, +/- de 12 em title, texto Heading), filete rimSoft 4 abaixo,
+	   conteúdo 4 abaixo do filete; o resumo da run sob o filete (fica com a lista recolhida); as linhas depois dele */
 	.dlist { left: 10px; top: 56px; width: 210px; background: rgba(14,15,17,.85); border: 1.5px solid var(--edge); border-radius: var(--radius); box-sizing: border-box; }
-	.dlist .hd { position: absolute; left: 8px; top: 4px; height: 20px; display: flex; align-items: center; font-size: 13px; color: var(--title); }
-	.dlist .sum { position: absolute; left: 8px; top: 26px; width: 194px; font-size: 11px; color: var(--text); line-height: 13px; }
-	.dlist .row { position: absolute; left: 8px; right: 8px; height: 17px; display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--textMuted); white-space: nowrap; }
+	.dlist .sh { position: absolute; left: 8px; right: 8px; top: 8px; height: 18px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--title); }
+	.dlist .sh .glyph { width: 12px; height: 12px; }
+	.dlist .rule { position: absolute; left: 8px; right: 8px; top: 30px; height: 1px; background: var(--rimSoft); }
+	.dlist .sum { position: absolute; left: 8px; top: 35px; width: 194px; font-size: 11px; color: var(--text); line-height: 13px; }
+	.dlist .row { position: absolute; left: 8px; right: 8px; height: 17px; display: flex; align-items: center; gap: 4px; padding: 0 4px; border-radius: 4px; font-size: 11px; color: var(--textMuted); white-space: nowrap; box-sizing: border-box; }
 	.dlist .row.here { color: var(--text); }
 	.dlist .row.dead { color: var(--textDisabled); }
-	.dlist .row img { width: 12px; height: 12px; }
-	/* pino de chefe: 26, disco preto a 75%, caveira 18, número no canto de baixo à esquerda, visto 14 */
-	.bpin { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: rgba(0,0,0,.75); }
+	.dlist .row .ok { width: 12px; height: 12px; color: var(--success); }
+	.dlist .row.hv { background: var(--goldSoft); box-shadow: inset 0 0 0 1.5px var(--rimStrong); } /* Skin.RowHover */
+	/* pino de chefe: 26, o disco escuro do tema (glifo dot em control, o mesmo do painel), caveira 18 do jogo,
+	   número no canto de baixo à esquerda, o check do tema (14, success) no de baixo à direita */
+	.bpin { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+	.bpin > .disc { position: absolute; left: 0; top: 0; width: 26px; height: 26px; color: var(--control); }
 	.bpin > img.sk { position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; }
 	.bpin .n { position: absolute; left: -3px; top: 16px; width: 12px; text-align: center; font: 12px var(--font-num); color: var(--text); text-shadow: 1px -1px 0 #000; }
-	.bpin .ok { position: absolute; left: 16px; top: 16px; width: 14px; height: 14px; }
+	.bpin .ok { position: absolute; left: 16px; top: 16px; width: 14px; height: 14px; color: var(--success); }
+	/* setas dos andares: UI.IconButton de 24, estilo "button", chevron de 16 (textMuted; desligada: textDisabled e filete line) */
+	.stp { position: absolute; top: 11px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius); background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--textMuted); box-sizing: border-box; }
+	.stp .glyph { width: 16px; height: 16px; }
+	.stp.dis { color: var(--textDisabled); border-color: var(--line); }
+	/* cartão "sem mapa": 440 de largura, no centro da vista (23 abaixo), ícone pintado de 36 a 14 do topo, texto Body de 400
+	   10 abaixo, "Mapa desenhado" a 14 da base; altura = texto + 104 (com o botão) ou + 70 */
+	.miss { position: absolute; width: 440px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); box-sizing: border-box; }
+	.miss > img { position: absolute; left: 202px; top: 14px; width: 36px; height: 36px; }
+	.miss .tx { position: absolute; left: 20px; top: 60px; width: 400px; text-align: center; font-size: 12px; color: var(--text); }
+	.miss .fb { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
 	.bpin.dead > img.sk { filter: grayscale(1); opacity: .55; }
 	.door { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
 	/* passagem para outro andar: 20, o ícone de caminho, o número do andar no canto de baixo à direita */
@@ -418,31 +435,32 @@
 				<span class="lpin" style="left:496px;top:153px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">2</span></span>
 				<span class="lpin" style="left:344px;top:156px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">2</span></span>
 				<span class="lpin" style="left:549px;top:239px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">4</span></span>
-				<span class="bpin dead" style="left:296px;top:326px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">1</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
-				<span class="bpin dead" style="left:411px;top:392px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">2</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
-				<span class="bpin dead" style="left:496px;top:359px"><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">3</span><img class="ok" src="img/game/readycheck-ready.png" alt=""></span>
+				<span class="bpin dead" style="left:296px;top:326px"><i class="glyph g-dot disc"></i><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">1</span><i class="glyph g-check ok"></i></span>
+				<span class="bpin dead" style="left:411px;top:392px"><i class="glyph g-dot disc"></i><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">2</span><i class="glyph g-check ok"></i></span>
+				<span class="bpin dead" style="left:496px;top:359px"><i class="glyph g-dot disc"></i><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">3</span><i class="glyph g-check ok"></i></span>
 
 				<div class="dtop">
 					<span class="t-title ttl">Bastião Faucenegra</span>
 					<span class="where">Em: Bosque Faucenegra</span>
-					<span class="fb" style="left:240px;top:12px;width:28px;height:22px;min-width:0;padding:0;opacity:.45">&lt;</span>
+					<span class="stp dis" style="left:244px"><i class="glyph g-chevron g-left"></i></span>
 					<span class="floor">Blackmaw Grove&nbsp;&nbsp;<span style="color:var(--textMuted)">1/7</span><span class="kills">31 mortos aqui</span></span>
-					<span class="fb" style="left:428px;top:12px;width:28px;height:22px;min-width:0;padding:0">&gt;</span>
+					<span class="stp" style="left:428px"><i class="glyph g-chevron g-right"></i></span>
 					<span class="fb" style="left:497px;top:11px;width:62px;height:24px;min-width:0;padding:0">Mapa 3D</span>
 					<span class="fb" style="left:565px;top:11px;width:84px;height:24px;min-width:0;padding:0">Mapa do mundo</span>
 				</div>
 
-				<div class="dlist" style="height:198px">
-					<span class="hd">- Chefes (8)</span>
+				<div class="dlist" style="height:209px">
+					<span class="sh"><i class="glyph g-minus"></i>Chefes (8)</span>
+					<span class="rule"></span>
 					<span class="sum">23:41&nbsp;&nbsp;·&nbsp;&nbsp;chefes 3/8&nbsp;&nbsp;·&nbsp;&nbsp;inimigos 62/118&nbsp;&nbsp;·&nbsp;&nbsp;<span class="coin">4<img src="img/game/ui-goldicon.png" alt=""> 12<img src="img/game/ui-silvericon.png" alt=""> 50<img src="img/game/ui-coppericon.png" alt=""></span></span>
-					<span class="row dead" style="top:58px"><img src="img/game/readycheck-ready.png" alt="">1. Impaan the Imprisoner&nbsp;&nbsp;(1)</span>
-					<span class="row dead" style="top:75px"><img src="img/game/readycheck-ready.png" alt="">2. Moontouched Wanderer&nbsp;&nbsp;(1)</span>
-					<span class="row dead" style="top:92px"><img src="img/game/readycheck-ready.png" alt="">3. Bonesnout the Unbroken&nbsp;&nbsp;(1)</span>
-					<span class="row" style="top:109px">4. Withermaw&nbsp;&nbsp;(2)</span>
-					<span class="row" style="top:126px">5. Unbound Spirit&nbsp;&nbsp;(4)</span>
-					<span class="row" style="top:143px">6. Elder Shaman Bloodmane&nbsp;&nbsp;(5)</span>
-					<span class="row" style="top:160px">7. Blackmaw Behemoth&nbsp;&nbsp;(6)</span>
-					<span class="row" style="top:177px">8. Varrox Bleakhoof&nbsp;&nbsp;(7)</span>
+					<span class="row dead" style="top:65px"><i class="glyph g-check ok"></i>1. Impaan the Imprisoner&nbsp;&nbsp;(1)</span>
+					<span class="row dead" style="top:82px"><i class="glyph g-check ok"></i>2. Moontouched Wanderer&nbsp;&nbsp;(1)</span>
+					<span class="row dead" style="top:99px"><i class="glyph g-check ok"></i>3. Bonesnout the Unbroken&nbsp;&nbsp;(1)</span>
+					<span class="row hv" style="top:116px">4. Withermaw&nbsp;&nbsp;(2)</span>
+					<span class="row" style="top:133px">5. Unbound Spirit&nbsp;&nbsp;(4)</span>
+					<span class="row" style="top:150px">6. Elder Shaman Bloodmane&nbsp;&nbsp;(5)</span>
+					<span class="row" style="top:167px">7. Blackmaw Behemoth&nbsp;&nbsp;(6)</span>
+					<span class="row" style="top:184px">8. Varrox Bleakhoof&nbsp;&nbsp;(7)</span>
 				</div>
 
 				<span class="credit">Arte do mapa: DungeonJournal</span>
@@ -451,11 +469,11 @@
 
 				<span class="mk" style="left:6px;top:6px">1</span>
 				<span class="mk" style="left:270px;top:6px">2</span>
-				<span class="mk" style="left:420px;top:40px">3</span>
+				<span class="mk" style="left:470px;top:40px">3</span>
 				<span class="mk" style="left:600px;top:4px">4</span>
-				<span class="mk" style="left:206px;top:68px">5</span>
-				<span class="mk" style="left:206px;top:92px">6</span>
-				<span class="mk" style="left:206px;top:150px">7</span>
+				<span class="mk" style="left:206px;top:73px">5</span>
+				<span class="mk" style="left:206px;top:104px">6</span>
+				<span class="mk" style="left:206px;top:180px">7</span>
 				<span class="mk" style="left:296px;top:300px">8</span>
 				<span class="mk" style="left:128px;top:318px">9</span>
 				<span class="mk" style="left:190px;top:446px">10</span>
@@ -465,16 +483,55 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Masmorra e onde você está</b>: o nome do jogo e a subzona (“Em: …”, na língua do cliente).<span class="src">UpdateWhere · DungeonMap.lua</span></div></li>
-		<li><span class="n">2</span><div><b>Andar</b>: o nome (em inglês, do DungeonJournal) e 1/7, com <code>&lt;</code> <code>&gt;</code>; o mapa abre no andar da subzona em que você está, quando já sabe qual é.<span class="src">ShowFloor · FloorHere</span></div></li>
+		<li><span class="n">2</span><div><b>Andar</b>: o nome (em inglês, do DungeonJournal) e 1/7, entre as setas: botões de ícone de 24 com o chevron do tema (cinza no primeiro e no último andar); o mapa abre no andar da subzona em que você está, quando já sabe qual é.<span class="src">ShowFloor · FloorHere · UI.IconButton + Kit.PointChevron (DungeonMap.lua:779)</span></div></li>
 		<li><span class="n">3</span><div><b>Mortos neste andar</b>: numa linha menor sob o nome. Soma as subzonas que o mapa sabe que são deste andar; onde cada inimigo morreu, o jogo não diz.<span class="src">SetFloorText · Run:FloorKills</span></div></li>
-		<li><span class="n">4</span><div><b>Mapa 3D e Mapa do mundo</b>: o 3D (para Faucenegra, um quadro “sem mapa 3D”: os arquivos do jogo são criptografados) e a volta ao mapa normal.<span class="src">modeButton · worldButton</span></div></li>
-		<li><span class="n">5</span><div><b>Chefes</b>: clique recolhe ou abre a lista; entre parênteses, quantos são.<span class="src">UpdateList</span></div></li>
-		<li><span class="n">6</span><div><b>A run em uma ou duas linhas</b>: tempo (correndo), chefes, inimigos e saque, os mesmos do painel. A lista desce para caber.<span class="src">UpdateSummary</span></div></li>
-		<li><span class="n">7</span><div><b>Lista</b>: derrotados com o visto e apagados; os do andar aberto em branco, os outros cinza, com o andar entre parênteses. Clique abre o chefe no andar dele.<span class="src">RowClick</span></div></li>
-		<li><span class="n">8</span><div><b>Chefe no mapa</b>: caveira num disco escuro, o número e o visto quando derrotado; clique direito marca ou desmarca (e o painel acompanha).<span class="src">PinClick · Run:SetDead</span></div></li>
+		<li><span class="n">4</span><div><b>Mapa 3D e Mapa do mundo</b>: o 3D (para Faucenegra, o cartão “sem mapa 3D” da cena abaixo: os arquivos do jogo são criptografados) e a volta ao mapa normal. Botões da altura padrão (24).<span class="src">modeButton · worldButton · ShowView (DungeonMap.lua:633)</span></div></li>
+		<li><span class="n">5</span><div><b>Chefes</b>: o cabeçalho de seção recolhível do tema (<code>UI.Section</code>): +/− e o nome em dourado (claros sob o mouse), quantos são entre parênteses e o filete dourado embaixo. Clique recolhe ou abre a lista (lembrado em <code>dungeonList</code>).<span class="src">listSection = UI.Section · DungeonMap.lua:805 · UpdateList :474</span></div></li>
+		<li><span class="n">6</span><div><b>A run em uma ou duas linhas</b>, sob o filete: tempo (correndo), chefes, inimigos e saque, os mesmos do painel. A lista desce para caber; com a lista recolhida o resumo continua à vista (cena abaixo).<span class="src">UpdateSummary · DungeonMap.lua:658</span></div></li>
+		<li><span class="n">7</span><div><b>Lista</b>: derrotados com o check verde do tema (12, o mesmo do painel) e o nome apagado; os do andar aberto em branco, os outros cinza, com o andar entre parênteses. Sob o mouse, o realce das linhas do tema (dourado suave e filete dourado forte: aqui em Withermaw). Clique abre o chefe no andar dele.<span class="src">Row · DungeonMap.lua:455 · Skin.RowHover :466 · RowClick</span></div></li>
+		<li><span class="n">8</span><div><b>Chefe no mapa</b>: a caveira do jogo no disco escuro do tema (o do painel), o número e, derrotado, o check verde do tema; clique direito marca ou desmarca (e o painel acompanha).<span class="src">Pin · DungeonMap.lua:214-229 · PinClick :208 · Run:SetDead</span></div></li>
 		<li><span class="n">9</span><div><b>Entrada</b>: o ícone de masmorra do nosso mapa; uma masmorra pode ter várias (as clássicas vêm do MapUtils).<span class="src">UpdateMarks · entrances</span></div></li>
 		<li><span class="n">10</span><div><b>Crédito da arte</b>: para as masmorras do Forever (a arte é do DungeonJournal) e para os andares desenhados do Templo Submerso (“Arte do mapa: Santiago Reyes”). Nos andares com a arte do jogo, nada.<span class="src">credit · f.credit</span></div></li>
 		<li><span class="n">11</span><div><b>Passagem</b> (MapUtils): o ícone de caminho com o número do andar a que leva. Dica “Passagem para: Festering Grotto”; clique mostra esse andar. Fica sob os chefes.<span class="src">UpdateMarks · MarkClick · links</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Mapa da masmorra sem arte <small>a mesma run com “Mapa 3D” escolhido (Faucenegra não tem: arquivos do jogo criptografados), a lista de chefes recolhida</small></h2>
+	<div class="stage">
+		<div class="ui" style="position:relative;width:697px;height:465px">
+			<div class="vw" style="left:0;top:0">
+				<div class="dtop">
+					<span class="t-title ttl">Bastião Faucenegra</span>
+					<span class="where">Em: Bosque Faucenegra</span>
+					<span class="fb" style="left:447px;top:11px;width:112px;height:24px;min-width:0;padding:0">Mapa desenhado</span>
+					<span class="fb" style="left:565px;top:11px;width:84px;height:24px;min-width:0;padding:0">Mapa do mundo</span>
+				</div>
+				<div class="dlist" style="height:69px">
+					<span class="sh"><i class="glyph g-plus"></i>Chefes (8)</span>
+					<span class="rule"></span>
+					<span class="sum">23:41&nbsp;&nbsp;·&nbsp;&nbsp;chefes 3/8&nbsp;&nbsp;·&nbsp;&nbsp;inimigos 62/118&nbsp;&nbsp;·&nbsp;&nbsp;<span class="coin">4<img src="img/game/ui-goldicon.png" alt=""> 12<img src="img/game/ui-silvericon.png" alt=""> 50<img src="img/game/ui-coppericon.png" alt=""></span></span>
+				</div>
+				<div class="miss" style="left:128px;top:190px;height:132px">
+					<img src="img/Map/Media/icon.png" alt="">
+					<div class="tx">Esta masmorra não tem mapa 3D: o jogo guarda os arquivos dela trancados.</div>
+					<span class="fb">Mapa desenhado</span>
+				</div>
+				<span class="rb" style="left:663px;top:8px"><i class="glyph g-plus"></i></span>
+				<span class="rb" style="left:663px;top:38px"><i class="glyph g-minus"></i></span>
+
+				<span class="mk" style="left:160px;top:73px">12</span>
+				<span class="mk" style="left:220px;top:110px">13</span>
+				<span class="mk" style="left:350px;top:196px">14</span>
+				<span class="mk" style="left:503px;top:6px">15</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">12</span><div><b>Lista recolhida</b>: o sinal vira +, as linhas somem com o conteúdo da seção.<span class="src">listSection:SetCollapsed · UpdateList (DungeonMap.lua:474)</span></div></li>
+		<li><span class="n">13</span><div><b>O resumo fica</b>: é da lista, não da seção, e continua sob o filete; o cartão encolhe até ele.<span class="src">summary (âncora no listSection.Rule) · list:SetHeight</span></div></li>
+		<li><span class="n">14</span><div><b>Sem mapa para mostrar</b>: um cartão no meio da vista com o ícone pintado do nosso mapa (o mesmo do botão do mapa próprio, <code>Map/Media/icon</code>; era o ícone de mapa do jogo) e o motivo. Sem 3D: “Esta masmorra não tem mapa 3D: o jogo guarda os arquivos dela trancados.” e o botão “Mapa desenhado”. Sem nenhum dos dois: “Ainda não há mapa desta masmorra: os arquivos do jogo não permitem montá-lo. O minimapa mostra onde você está.”, sem botão. As setas e o andar somem.<span class="src">missing · DungeonMap.lua:822-840 · NO_MAP_ICON · ShowMissing :561</span></div></li>
+		<li><span class="n">15</span><div><b>Mapa desenhado</b>: no 3D, o botão do topo troca de volta para a arte desenhada (o do cartão faz o mesmo).<span class="src">modeButton · ShowView :633</span></div></li>
 	</ol>
 </section>
 
@@ -488,6 +545,8 @@
 		<li>Missões (MapUtils, não neste andar; em Faucenegra nos andares 5 e 6): “!” onde é dada, “?” onde é entregue, um pino por lugar com todas as missões dele na dica (nome do jogo, em português quando ele souber; “Feita” em verde). Todas feitas: o pino fica apagado.</li>
 		<li>Itens e objetivos de missão (MapUtils, não em Faucenegra; em Maraudon, Uldaman, Zul'Farrak, Ruínas de Lordaeron, Krol'dok...): o ícone do item (ou o do objetivo, como a Corrupção de Vyletongue) em 20 px, sem a moldura, só enquanto uma missão dele está no registro (o objetivo some quando ela fica pronta; o item que inicia missão aparece sempre). Dica: a do item no jogo, “Missão: ...”, “Com um inimigo que patrulha” e a nota do MapUtils. Missão já entregue: apagado. Os de fora (Desolação, Sertões) são pinos do mapa-múndi e do minimapa, com a opção das entradas de masmorra.</li>
 		<li>A arte do andar e os retratos foram reduzidos para a página (a arte para 512 px); no jogo a arte tem 1024 px.</li>
+		<li>O disco dos pinos e o check são glifos do tema (<code>dot</code>, <code>check</code>), aqui redesenhados em SVG com o tamanho aproximado; a caveira continua a do jogo (falta a arte pintada). O fundo da vista é o <code>window</code> opaco do tema.</li>
+		<li>A largura do texto “Chefes (8)” e as duas linhas do resumo dependem da fonte; a altura do cartão de chefes segue (aqui 209 aberta, 69 recolhida).</li>
 		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
 	</ul>
 </div>

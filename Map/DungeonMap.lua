@@ -29,7 +29,9 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 local T = F.Theme
+local Skin = T.Skin
 local UI = F.UI
+local Kit = F.SkinKit
 
 local DungeonMap = {}
 ns.DungeonMap = DungeonMap
@@ -52,15 +54,15 @@ local LEVEL = 2500
 
 local DRAWN_PATH = ns.MEDIA .. "Dungeons\\"
 local REAL_PATH = ns.MEDIA .. "DungeonsReal\\"
-local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
-local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
-local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull" -- (the game's: no painted boss pin yet)
+local NO_MAP_ICON = ns.MEDIA .. "icon" -- the map's own painted icon (our map's button: MapZoom.lua)
 local ENTRANCE_ICON = ns.PIN_MEDIA .. "dungeon"
 local LINK_ICON = ns.PIN_MEDIA .. "dungeon_path"
 local QUEST_ICON = ns.PIN_MEDIA .. "quest_available"
 local TURNIN_ICON = ns.PIN_MEDIA .. "quest_turnin"
 local MARK_SIZE = 20
-local CHECK_TAG = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
+local ROW_CHECK = 12 -- a defeated boss's check on its row of the list
+local LIST_PAD = T.space.sm -- inside the list's card
 
 local min, max, abs = math.min, math.max, math.abs
 local issecret = ns.issecret or function() return false end
@@ -71,7 +73,7 @@ local view, stage, canvas, pinLayer, artTexture
 local tiles, pins, marks, rows = {}, {}, {}, {} -- marks: the entrances, the ways and the quests
 local title, where, summary, floorLabel, floorKills, prevButton, nextButton, worldButton, modeButton, backButton, credit
 local missing -- the card shown where there is no map to show
-local list, listHeader
+local list, listSection -- the bosses' card and its folding section (UI.Section)
 local entry, real, entryKey, chosen -- the dungeon's drawn map and its 3D one
 local floorIndex, realIndex = 1, 1 -- the floor shown of each
 local zoom, wantX, wantY = 1, 0.5, 0.5
@@ -216,10 +218,7 @@ local function Pin(index)
 	pin:SetSize(PIN_SIZE, PIN_SIZE)
 	pin:SetFrameLevel(pinLayer:GetFrameLevel() + 3) -- (over the marks)
 	pin:RegisterForClicks("RightButtonUp")
-	local back = pin:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	back:SetTexture(ROUND)
-	back:SetVertexColor(0, 0, 0, 0.75)
+	Skin.Glyph(pin, "dot", PIN_SIZE, "BACKGROUND", 0, "control"):SetPoint("CENTER") -- (the tracker's dark disc)
 	pin.icon = pin:CreateTexture(nil, "ARTWORK")
 	pin.icon:SetPoint("CENTER")
 	pin.icon:SetSize(PIN_SIZE - 8, PIN_SIZE - 8)
@@ -227,10 +226,8 @@ local function Pin(index)
 	pin.label = T.Text(pin, "Number", "OVERLAY")
 	pin.label:SetPoint("CENTER", pin, "BOTTOMLEFT", 3, 3)
 	pin.label:SetShadowOffset(1, -1)
-	pin.check = pin:CreateTexture(nil, "OVERLAY", nil, 2)
-	pin.check:SetSize(CHECK_SIZE, CHECK_SIZE)
+	pin.check = Skin.Glyph(pin, "check", CHECK_SIZE, "OVERLAY", 2, "success") -- (defeated: the tracker's mark)
 	pin.check:SetPoint("CENTER", pin, "BOTTOMRIGHT", -3, 3)
-	pin.check:SetTexture(CHECK)
 	pin:SetScript("OnEnter", PinEnter)
 	pin:SetScript("OnLeave", GameTooltip_Hide)
 	pin:SetScript("OnClick", PinClick)
@@ -454,50 +451,58 @@ local function RowClick(self)
 	Focus(boss.x, boss.y, 2)
 end
 
+-- A boss's row (in the section's content: folded with it), the system's row hover.
 local function Row(index)
 	local row = rows[index]
 	if row then return row end
-	row = CreateFrame("Button", nil, list)
+	row = CreateFrame("Button", nil, listSection.Content)
 	row:SetHeight(ROW_H)
+	row.check = Skin.Glyph(row, "check", ROW_CHECK, "OVERLAY", 0, "success") -- (defeated: the tracker's mark)
+	row.check:SetPoint("LEFT", T.space.xs, 0)
 	row.text = T.Text(row, "SmallText")
-	row.text:SetPoint("LEFT")
-	row.text:SetPoint("RIGHT")
+	row.text:SetPoint("LEFT", T.space.xs, 0)
+	row.text:SetPoint("RIGHT", -T.space.xs, 0)
 	row.text:SetJustifyH("LEFT")
-	local hover = row:CreateTexture(nil, "HIGHLIGHT")
-	hover:SetAllPoints()
-	hover:SetColorTexture(1, 1, 1, 0.08)
+	Skin.RowHover(row, row)
 	row:SetScript("OnClick", RowClick)
 	rows[index] = row
 	return row
 end
 
--- (the list's header, then the run's summary when there is one, then the rows)
+-- The list: its section's header (the bosses, folded or not), the run's summary under its rule
+-- (shown folded too), then the rows.
 UpdateList = function()
 	local bosses = entry and entry.bosses or {}
 	local open = ns.db.dungeonList ~= false
 	local said = summary:GetText() ~= nil and summary:GetText() ~= ""
 	list:SetShown(#bosses > 0 or said)
-	listHeader:SetText((open and "- " or "+ ") .. L.DUNGEON_BOSSES .. " (" .. #bosses .. ")")
-	local top = 26 + (said and math.ceil(summary:GetStringHeight()) + 6 or 0)
+	listSection.Header.Text:SetText(L.DUNGEON_BOSSES .. " (" .. #bosses .. ")")
+	local top = said and math.ceil(summary:GetStringHeight()) + T.space.xs or 0 -- (the summary's room)
 	local floors = HasDrawn() and #entry.floors or 0
 	for index, boss in ipairs(bosses) do
 		local row = Row(index)
 		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -top - (index - 1) * ROW_H)
-		row:SetPoint("RIGHT", list, "RIGHT", -8, 0)
+		row:SetPoint("TOPLEFT", listSection.Content, "TOPLEFT", 0, -top - (index - 1) * ROW_H)
+		row:SetPoint("RIGHT", listSection.Content, "RIGHT")
 		row.boss = boss
 		local dead = IsDead(boss)
 		local text = index .. ". " .. BossName(boss)
 		if floors > 1 and boss.f then text = text .. "  (" .. boss.f .. ")" end
-		row.text:SetText((dead and CHECK_TAG or "") .. text)
+		row.check:SetShown(dead)
+		row.text:SetPoint("LEFT", T.space.xs + (dead and ROW_CHECK + T.space.xs or 0), 0)
+		row.text:SetText(text)
 		local here = not IsReal() and boss.f == floorIndex
 		row.text:SetTextColor(T.RGBA(dead and "textDisabled" or (here and "text" or "textMuted")))
-		row:SetShown(open)
+		row:Show()
 	end
 	for index = #bosses + 1, #rows do
 		rows[index]:Hide()
 	end
-	list:SetHeight(open and top + 4 + #bosses * ROW_H or top)
+	listSection.contentHeight = top + #bosses * ROW_H
+	listSection.Content:SetHeight(listSection.contentHeight)
+	listSection:SetCollapsed(not open)
+	-- (folded, the summary still shows under the rule)
+	list:SetHeight(LIST_PAD * 2 + listSection:GetHeight() + (open and 0 or top))
 end
 
 
@@ -726,7 +731,7 @@ local function Create()
 	view:SetClipsChildren(true)
 	local background = view:CreateTexture(nil, "BACKGROUND", nil, -8)
 	background:SetAllPoints()
-	background:SetColorTexture(0.03, 0.03, 0.03, 1)
+	background:SetColorTexture(T.RGBA("window", 1)) -- (opaque: our map under it)
 
 	-- the map: the stage cuts it, the canvas is the picture at its scale
 	stage = CreateFrame("Frame", nil, view)
@@ -761,7 +766,7 @@ local function Create()
 	top:SetFrameLevel(view:GetFrameLevel() + 30)
 	local shade = top:CreateTexture(nil, "BACKGROUND")
 	shade:SetAllPoints()
-	shade:SetColorTexture(0, 0, 0, 0.55)
+	shade:SetColorTexture(T.RGBA("overlay"))
 	title = T.Text(top, "Title")
 	title:SetPoint("TOPLEFT", MARGIN, -7)
 	where = T.Text(top, "Small")
@@ -770,17 +775,20 @@ local function Create()
 	floorLabel:SetPoint("CENTER", top, "CENTER", 0, 0)
 	floorKills = T.Text(top, "Small")
 	floorKills:SetPoint("TOP", floorLabel, "BOTTOM", 0, -2)
-	prevButton = UI.Button(top, {text = "<", width = 28, height = 22, onClick = function()
+	-- the floors' steppers: our chevron (Kit.PointChevron: the art points down)
+	prevButton = UI.IconButton(top, {icon = "chevron", style = "button", onClick = function()
 		ShowFloor((IsReal() and realIndex or floorIndex) - 1, true)
 	end})
+	Kit.PointChevron(prevButton.fuiIcon, "left")
 	prevButton:SetPoint("RIGHT", floorLabel, "LEFT", -10, 0)
-	nextButton = UI.Button(top, {text = ">", width = 28, height = 22, onClick = function()
+	nextButton = UI.IconButton(top, {icon = "chevron", style = "button", onClick = function()
 		ShowFloor((IsReal() and realIndex or floorIndex) + 1, true)
 	end})
+	Kit.PointChevron(nextButton.fuiIcon, "right")
 	nextButton:SetPoint("LEFT", floorLabel, "RIGHT", 10, 0)
-	worldButton = UI.Button(top, {text = L.DUNGEON_WORLD_MAP, height = 24, onClick = function() DungeonMap:Dismiss() end})
+	worldButton = UI.Button(top, {text = L.DUNGEON_WORLD_MAP, onClick = function() DungeonMap:Dismiss() end})
 	worldButton:SetPoint("RIGHT", top, "RIGHT", -RIGHT_GAP, 0)
-	modeButton = UI.Button(top, {text = L.DUNGEON_REAL, height = 24, onClick = function()
+	modeButton = UI.Button(top, {text = L.DUNGEON_REAL, onClick = function()
 		ns.db.dungeonMapReal = not IsReal()
 		ShowView()
 	end})
@@ -791,43 +799,40 @@ local function Create()
 	list:SetWidth(LIST_W)
 	list:SetPoint("TOPLEFT", view, "TOPLEFT", MARGIN, -HEADER_H - MARGIN)
 	list:SetFrameLevel(view:GetFrameLevel() + 20)
-	T.Skin.Box(list, "card")
+	Skin.Box(list, "card")
 	list.fuiFill:SetVertexColor(T.RGBA("window", 0.85))
-	local headerButton = CreateFrame("Button", nil, list)
-	headerButton:SetPoint("TOPLEFT", 8, -4)
-	headerButton:SetPoint("TOPRIGHT", -8, -4)
-	headerButton:SetHeight(20)
-	listHeader = T.Text(headerButton, "Heading")
-	listHeader:SetPoint("LEFT")
-	-- the run in a line or two: the time, the bosses, the enemies, the loot (DungeonRun.lua)
+	-- the bosses folded or not (the section's header), their rows in its content
+	listSection = UI.Section(list, {title = L.DUNGEON_BOSSES, onToggle = function(section)
+		ns.db.dungeonList = not section.collapsed
+		UpdateList()
+	end})
+	listSection:SetPoint("TOPLEFT", list, "TOPLEFT", LIST_PAD, -LIST_PAD)
+	listSection:SetPoint("TOPRIGHT", list, "TOPRIGHT", -LIST_PAD, -LIST_PAD)
+	-- the run in a line or two under the rule: the time, the bosses, the enemies, the loot
+	-- (DungeonRun.lua); the list's own, not the section's: shown folded too
 	summary = T.Text(list, "Small")
-	summary:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -26)
-	summary:SetWidth(LIST_W - 16)
+	summary:SetPoint("TOPLEFT", listSection.Rule, "BOTTOMLEFT", 0, -T.space.xs)
+	summary:SetWidth(LIST_W - LIST_PAD * 2)
 	summary:SetJustifyH("LEFT")
 	summary:SetWordWrap(true)
 	summary:SetTextColor(T.RGBA("text"))
 	summary:SetText("")
-	headerButton:SetScript("OnClick", function()
-		ns.db.dungeonList = ns.db.dungeonList == false
-		UpdateList()
-	end)
 
 	-- no map to show: a card in the middle
 	missing = CreateFrame("Frame", nil, view)
 	missing:SetSize(440, 150)
 	missing:SetPoint("CENTER", view, "CENTER", 0, -HEADER_H / 2)
 	missing:SetFrameLevel(view:GetFrameLevel() + 25)
-	T.Skin.Box(missing, "card")
+	Skin.Box(missing, "card")
 	local icon = missing:CreateTexture(nil, "ARTWORK")
 	icon:SetSize(36, 36)
 	icon:SetPoint("TOP", 0, -14)
-	icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
-	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	icon:SetTexture(NO_MAP_ICON) -- (painted: its own margin, not cut as the game's icons)
 	missing.text = T.Text(missing, "Body")
 	missing.text:SetPoint("TOP", icon, "BOTTOM", 0, -10)
 	missing.text:SetWidth(400)
 	missing.text:SetWordWrap(true)
-	missing.button = UI.Button(missing, {text = L.DUNGEON_DRAWN, height = 24, onClick = function()
+	missing.button = UI.Button(missing, {text = L.DUNGEON_DRAWN, onClick = function()
 		ns.db.dungeonMapReal = false
 		ShowView()
 	end})
@@ -847,7 +852,7 @@ local function Create()
 	view:Hide()
 
 	-- put away: the way back, at the map's top right
-	backButton = UI.Button(scroll, {text = L.DUNGEON_BACK, height = 24, onClick = function()
+	backButton = UI.Button(scroll, {text = L.DUNGEON_BACK, onClick = function()
 		dismissed = false
 		DungeonMap:Refresh()
 	end})

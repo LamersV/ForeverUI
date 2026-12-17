@@ -41,7 +41,7 @@
 	.heads .on { color: var(--title); }
 	.heads .glyph { width: 10px; height: 10px; color: var(--title); margin-left: 2px; vertical-align: -1px; }
 	.mlist { flex: 1; padding: 4px 22px 4px 4px; overflow: hidden; }
-	.mrow { height: 22px; padding: 0 8px; font-size: 12px; border-radius: 4px; }
+	.mrow { height: 26px; padding: 0 8px; /* ROW = T.size.row */ font-size: 12px; border-radius: 4px; }
 	.mrow > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
 	.mrow.hov { background: var(--goldSoft); }
 	.mrow.sel { background: var(--accentSoft); }
@@ -178,7 +178,7 @@
 							<span class="mk" style="left:100px;top:-26px">6</span>
 							<span class="mk" style="left:186px;top:70px">7</span>
 							<span class="mk" style="left:186px;top:100px">8</span>
-							<span class="mk" style="left:186px;top:178px">9</span>
+							<span class="mk" style="left:186px;top:199px">9</span>
 						</div>
 					</div>
 					<div class="box mcard">
@@ -216,8 +216,8 @@
 		<li><span class="n">3</span><div><b>Mensagem do dia</b>: fica em todas as páginas, numa faixa com a marca dourada à esquerda e até duas linhas. A dica mostra o texto inteiro. Um clique abre o texto para copiar, só o link quando houver um (o jogo não abre links). “Editar” aparece para quem pode.<span class="src">BuildHeader · UpdateMotd · ns.EditMotd · ns.FindLink</span></div></li>
 		<li><span class="n">4</span><div><b>Filete das classes</b>: 2 px no pé da faixa, um pedaço por classe online, do tamanho da parte dela. Mostra quem está jogando sem ocupar espaço.<span class="src">PaintStripe</span></div></li>
 		<li><span class="n">5</span><div><b>Barra da lista</b>: a busca procura em nome, zona, posto, nota e classe, sem acento nem maiúscula. “Desconectados” mostra também quem não está jogando, depois de quem está. Ao lado, a contagem e “Convidar” (só para quem pode convidar; pede o nome completo, com o sobrenome).<span class="src">BuildRoster · FillRoster · ns.Fold · ns.InviteToGuild</span></div></li>
-		<li><span class="n">6</span><div><b>Colunas</b>: Nome, Nv, Posto, Zona, Nota e Visto. Um clique ordena pela coluna e outro inverte; online sempre vem primeiro. Ficam as colunas que cabem na largura: a Nota sai primeiro, como aqui com a ficha aberta. A coluna escolhida fica dourada, com a seta.<span class="src">COLUMNS · SORTS · SortBy · FitColumns · PaintHeaders</span></div></li>
-		<li><span class="n">7</span><div><b>Membro selecionado</b>: fundo ciano. O nome vem na cor da classe e o Mestre da Guilda tem o posto em dourado.<span class="src">UpdateMemberRow · ClickMember</span></div></li>
+		<li><span class="n">6</span><div><b>Colunas</b>: Nome, Nv, Posto, Zona, Nota e Visto. Um clique ordena pela coluna e outro inverte; online sempre vem primeiro. Ficam as colunas que cabem na largura: a Nota sai primeiro, como aqui com a ficha aberta. A coluna escolhida fica dourada, com a seta. A faixa dos cabeçalhos (20 px) tem a largura das linhas.<span class="src">COLUMNS · SORTS · SortBy · FitColumns (list:RowWidth) · PaintHeaders</span></div></li>
+		<li><span class="n">7</span><div><b>Membro selecionado</b>: linhas de 26 px (<code>T.size.row</code>; eram 22); a escolhida com fundo ciano. O nome vem na cor da classe e o Mestre da Guilda tem o posto em dourado.<span class="src">UpdateMemberRow · ClickMember</span></div></li>
 		<li><span class="n">8</span><div><b>Estado e você</b>: “ausente” em laranja, “ocupado” em vermelho e “você” em cinza depois do nome (você é achado pelo GUID, porque o cliente não dá o sobrenome).<span class="src">UpdateMemberRow · StatusOf · Roster:Read (Guild/Core.lua)</span></div></li>
 		<li><span class="n">9</span><div><b>Desconectados</b>: a linha toda apagada (55%) e o ícone em cinza. “Visto” diz há quanto tempo (h, d, mês, a). A dica de cada linha mostra tudo, inclusive notas cortadas. O botão direito abre o menu: sussurrar, convidar, copiar nome, notas, promover, rebaixar e remover, só o que o seu posto permite.<span class="src">MemberTip · OpenMenu · ns.Rights</span></div></li>
 		<li><span class="n">10</span><div><b>Ficha</b>: 240 px à direita, do topo dos cabeçalhos ao pé. Mostra o ícone da classe, o nome, o nível e a classe, o posto e onde está (verde) ou quando foi visto (cinza). O X fecha, e clicar de novo no membro também.<span class="src">BuildCard · ShowCard</span></div></li>

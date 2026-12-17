@@ -17,7 +17,8 @@
 	  * the item's header (buy, sell, Auctions): our box, the item in our box with its quality
 	    colour (square: the game's round mask taken off), its name in our font
 	  * the inputs (quantity, gold / silver / copper, bid) in our input boxes, the duration in our
-	    dropdown, every button in our button box, the buyout check box ours
+	    dropdown, every button in our button box (Post and Buy as their tab's main button), the
+	    buyout check box ours
 	  * the Auctions tab's own two tabs (Auctions, Bids) in our boxes, the selected one cyan
 	  * the purchase dialog on our box; the money box at the bottom dark
 	What everything does stays the game's; the game's small icons on its buttons (refresh,
@@ -104,7 +105,6 @@ local ARROW = 10 -- our chevron as a header's sort arrow
 -- the large inputs (LargeInputBoxTemplate, 33 high, the text 5 px over the bottom inset): our box
 -- INPUT_H high, INPUT_LIFT up, so it lines up with the 22-high buttons beside it (Max: +2)
 local INPUT_H, INPUT_LIFT = 22, 2
-local CHECK_MARK = 12 -- our check mark in the buyout check box
 -- a category's box in from the button's left edge, by the game's kind of row
 local INDENT = {category = 0, subCategory = 10, subSubCategory = 20}
 -- the tabs' icons in their order (Buy, Sell, Auctions; temp/prompts/icons/54-auction-icons.md)
@@ -142,22 +142,6 @@ local function DressMoneyInput(frame)
 	for _, key in ipairs({"gold", "silver", "copper"}) do F.Call(Kit.InputBox, frame[key]) end
 	for _, key in ipairs({"GoldBox", "SilverBox", "CopperBox"}) do
 		F.Call(Kit.InputBox, frame[key], INPUT_H, INPUT_LIFT)
-	end
-end
-
--- A check box: our box (Kit.Check), its check mark (a file art, yellow, twice the box) our check in
--- the accent, centred.
-local function DressCheck(button)
-	if not IsFrame(button) or parts[button] then return end
-	Kit.Check(button)
-	for _, mark in ipairs({button:GetCheckedTexture(), button:GetDisabledCheckedTexture()}) do
-		if IsFrame(mark) then
-			mark:SetTexture(T.Texture("check"))
-			mark:ClearAllPoints()
-			mark:SetPoint("CENTER")
-			mark:SetSize(CHECK_MARK, CHECK_MARK)
-			mark:SetVertexColor(T.RGBA("accent"))
-		end
 	end
 end
 
@@ -211,8 +195,9 @@ local function DressBidFrame(frame)
 	F.Call(MakeRoomForCoins, frame)
 end
 
+-- (Buy: the Buy tab's main button, as Buy on the commodities' pane)
 local function DressBuyoutFrame(frame)
-	if IsFrame(frame) then Kit.PanelButton(frame.BuyoutButton) end
+	if IsFrame(frame) then Kit.StyledButton(frame.BuyoutButton, "primary") end
 end
 
 
@@ -412,8 +397,8 @@ local function DressSellFrame(frame)
 		if IsFrame(input) then DressMoneyInput(input.MoneyInputFrame) end
 	end
 	if IsFrame(frame.Duration) then F.Call(Kit.Dropdown, frame.Duration.Dropdown) end
-	F.Call(Kit.PanelButton, frame.PostButton)
-	F.Call(DressCheck, frame.BuyoutModeCheckButton)
+	F.Call(Kit.StyledButton, frame.PostButton, "primary") -- (the Sell tab's main button)
+	F.Call(Kit.Check, frame.BuyoutModeCheckButton) -- (its file mark: our check, Kit.Check)
 end
 
 local function DressBuyFrames()
@@ -433,7 +418,7 @@ local function DressBuyFrames()
 			Panel(display)
 			F.Call(DressItemDisplay, display.ItemDisplay)
 			DressQuantity(display.QuantityInput)
-			F.Call(Kit.PanelButton, display.BuyButton)
+			F.Call(Kit.StyledButton, display.BuyButton, "primary") -- (the Buy tab's main button)
 		end
 		F.Call(DressList, commodities.ItemList)
 	end

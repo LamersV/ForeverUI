@@ -41,6 +41,7 @@ local ROW = 36
 local ICON = 28
 local EDIT_ICON = 40
 local CELL, CELL_GAP, COLS = 34, 4, 9 -- the icon picker's grid
+local ICON_SEARCH_DELAY = 0.15 -- seconds: the icon search waits this long after the last key
 
 local frame
 local R = {view = {}} -- the list
@@ -104,7 +105,7 @@ local function BuildRow(row)
 	row.icon:SetTexCoord(Skin.CROP, 1 - Skin.CROP, Skin.CROP, 1 - Skin.CROP)
 	Skin.IconBox(row.iconBox, row.icon, 1)
 	row.right = UI.Label(row, nil, "Small")
-	row.right:SetPoint("TOPRIGHT", -GAP, -5)
+	row.right:SetPoint("TOPRIGHT", -GAP, -SMALL)
 	row.name = UI.Label(row, nil, "Body")
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
@@ -144,7 +145,7 @@ local function UpdateRow(row, item)
 	row.line:Show()
 	row.icon:SetTexture(item.icon or ns.QUESTION)
 	row.right:ClearAllPoints()
-	row.right:SetPoint("TOPRIGHT", -GAP, -5)
+	row.right:SetPoint("TOPRIGHT", -GAP, -SMALL)
 	row.right:SetText(item.onBars and "" or T.Paint("warning", L.MAC_OFF_BARS))
 	row.name:SetPoint("TOPLEFT", row.iconBox, "TOPRIGHT", GAP, 0)
 	row.name:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
@@ -159,6 +160,11 @@ end
 
 local function Select(index)
 	if E.sel == index then return end
+	-- (in combat what was typed cannot be saved: the selection stays, so it is not lost)
+	if E.dirty and InCombatLockdown() then
+		F:Print(L.MAC_COMBAT)
+		return
+	end
 	-- (saving may move the indices, the set being sorted by name: the target found again after)
 	local target = ns.Find(index)
 	if SaveIfChanged() then
@@ -373,7 +379,9 @@ local function PickIcon(icon)
 	ShowPicker(false)
 end
 
+-- (only while the picker shows: a search's late call after it went would make the icons again)
 local function FillIcons()
+	if not (P.frame and P.frame:IsShown()) then return end
 	local icons = ns.IconsFor(P.query)
 	local rows = P.rows
 	wipe(rows)
@@ -440,7 +448,8 @@ local function BuildPicker()
 	P.search = UI.SearchBox(picker, {width = 200, placeholder = L.MAC_ICON_SEARCH,
 		onChange = function(text)
 			P.query = F.Fold(text)
-			FillIcons()
+			-- (once typing pauses: a search goes through every icon)
+			ns:Defer("icons", FillIcons, ICON_SEARCH_DELAY)
 		end})
 	P.search:SetPoint("TOPLEFT")
 	local back = UI.Link(picker, {text = L.MAC_ICON_BACK, onClick = function() ShowPicker(false) end})

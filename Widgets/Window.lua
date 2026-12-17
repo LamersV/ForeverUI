@@ -39,7 +39,6 @@ local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
 
-local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
 local Medal = T.Medallion
 
 
@@ -92,12 +91,10 @@ local function AddGrip(window, opts)
 		window:SetResizeBounds(minW, minH, opts.maxWidth or 2000, opts.maxHeight or 1400)
 	end
 	local grip = CreateFrame("Button", nil, window)
-	grip:SetSize(16, 16)
+	grip:SetSize(T.size.icon, T.size.icon)
 	grip:SetPoint("BOTTOMRIGHT", -3, 3)
-	grip:SetNormalTexture(GRIP .. "Up")
-	grip:SetHighlightTexture(GRIP .. "Highlight")
-	grip:SetPushedTexture(GRIP .. "Down")
-	grip:GetNormalTexture():SetVertexColor(T.RGBA("rim"))
+	-- our painted grip (Theme/Media/grip): soft gold at rest, bright gold under the mouse
+	Skin.HoverGlyph(grip, "grip", T.size.icon, "rimSoft", "rimStrong")
 	grip:SetScript("OnMouseDown", function(_, button)
 		if button == "LeftButton" then window:StartSizing("BOTTOMRIGHT") end
 	end)
@@ -152,7 +149,7 @@ function UI.Window(opts)
 		x = medal + T.space.sm
 	elseif opts.icon then
 		local icon = bar:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(18, 18)
+		icon:SetSize(T.size.titleIcon, T.size.titleIcon)
 		icon:SetPoint("LEFT", x, 0)
 		if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(opts.icon) then
 			icon:SetAtlas(opts.icon)
@@ -160,7 +157,7 @@ function UI.Window(opts)
 			icon:SetTexture(opts.icon)
 		end
 		window.fuiIcon = icon
-		x = x + 18 + T.space.sm
+		x = x + T.size.titleIcon + T.space.sm
 	end
 	local title = UI.Label(bar, opts.title, "Title")
 	title:SetPoint("LEFT", x, 0)
@@ -168,7 +165,7 @@ function UI.Window(opts)
 	window.fuiTitle = title
 	window.fuiTitleX = x
 
-	local close = UI.IconButton(bar, {icon = "close", size = 22, iconSize = 14, tooltip = CLOSE,
+	local close = UI.IconButton(bar, {icon = "close", size = T.size.close, iconSize = T.size.glyph, tooltip = CLOSE,
 		onClick = function() window:Hide() end})
 	close:SetPoint("RIGHT", -5, 0)
 	window.fuiClose = close

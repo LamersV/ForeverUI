@@ -223,33 +223,16 @@ function Provider:IsEnabled()
 	return ns.db.gather and nodes ~= nil
 end
 
-local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
-
-local function AddFrom(mapID, list, add, rect)
-	local mine = ns.db.gatherOnlyMine
-	for _, node in ipairs(list) do
-		if not mine or Gathers(node.kind) then
-			local x, y = node.x, node.y
-			if rect then
-				x = rect[1] + x * (rect[2] - rect[1])
-				y = rect[3] + y * (rect[4] - rect[3])
-			end
-			add({node = node, x = x, y = y, wmap = mapID, wx = node.x, wy = node.y, icon = ICONS[node.kind],
-				scale = SCALE, cluster = true, level = 0}) -- (grouped among themselves: their provider)
-		end
-	end
+-- (nil: a kind this character does not gather, with the option on)
+local function NodeEntry(node, x, y, sourceMap)
+	if ns.db.gatherOnlyMine and not Gathers(node.kind) then return end
+	return {node = node, x = x, y = y, wmap = sourceMap, wx = node.x, wy = node.y, icon = ICONS[node.kind],
+		scale = SCALE, cluster = true, level = 0} -- (grouped among themselves: their provider)
 end
 
+-- The zone's own places; on a continent, every zone's kept with a place on it (learned: any map).
 function Provider:Collect(mapID, info, add)
-	local own = nodes[mapID]
-	if own then AddFrom(mapID, own, add) end
-	if info.mapType ~= CONTINENT then return end
-	for childID, list in pairs(nodes) do
-		if childID ~= mapID then
-			local rect = ns.ChildRect(childID, mapID)
-			if rect then AddFrom(childID, list, add, rect) end
-		end
-	end
+	ns.CollectMapData(nodes, mapID, info, add, NodeEntry, true)
 end
 
 local function Ago(stamp)
@@ -266,12 +249,12 @@ function Provider:Tooltip(_, list)
 		local names = {}
 		for name in pairs(node.names or {}) do names[#names + 1] = name end
 		table.sort(names, function(a, b) return (node.names[a] or 0) > (node.names[b] or 0) end)
-		GameTooltip:AddLine(#names > 0 and table.concat(names, ", ") or (node.kind == "herb" and L.GATHER_HERB or L.GATHER_ORE), 1, 0.82, 0)
+		ns.TipLine(#names > 0 and table.concat(names, ", ") or (node.kind == "herb" and L.GATHER_HERB or L.GATHER_ORE), "title")
 		local count = node.count or 1
 		local text = count == 1 and L.GATHER_TIMES_ONE:format(Ago(node.last)) or L.GATHER_TIMES:format(count, Ago(node.last))
-		GameTooltip:AddLine(text, 1, 1, 1)
+		ns.TipLine(text, "text")
 	end
-	GameTooltip:AddLine(L.GATHER_APPROX, 0.6, 0.6, 0.6, true)
+	ns.TipLine(L.GATHER_APPROX, "textMuted", true)
 end
 
 Pins:Register(Provider)
@@ -370,10 +353,11 @@ local function UpdateRow(row, data)
 	row.last:SetText(Ago(data.last))
 end
 
+-- (our map on the zone, by the map's own way: Core.lua, OpenMapAt; in a fight, after it)
 local function OpenZone(_, data)
 	if not data then return end
 	F.Theme.Play("click")
-	if OpenWorldMap then pcall(OpenWorldMap, data.mapID) end
+	ns.OpenMapAt(data.mapID)
 end
 
 local function Refresh(frame)

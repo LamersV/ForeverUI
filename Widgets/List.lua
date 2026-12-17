@@ -68,7 +68,7 @@ end
 local function SkinStepper(stepper, up)
 	if not stepper then return end
 	HideArt(stepper)
-	local icon = Skin.Glyph(stepper, "chevron", 10, "OVERLAY", nil, "textMuted")
+	local icon = Skin.Glyph(stepper, "chevron", T.size.glyphTiny, "OVERLAY", nil, "textMuted")
 	icon:SetPoint("CENTER")
 	if up then icon:SetTexCoord(0, 1, 1, 0) end -- (the chevron points down; flipped, it points up)
 	stepper.fuiIcon = icon
@@ -91,7 +91,7 @@ function UI.SkinScrollBar(bar)
 		line:SetColorTexture(T.RGBA("line"))
 		line:SetPoint("TOP")
 		line:SetPoint("BOTTOM")
-		line:SetWidth(2)
+		line:SetWidth(T.size.stroke)
 	end
 	if thumb then
 		HideArt(thumb)
@@ -116,8 +116,9 @@ end
 
 function UI.ScrollBox(parent, emptyText)
 	local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
-	box:SetPoint("TOPLEFT", 4, -4)
-	box:SetPoint("BOTTOMRIGHT", -(4 + T.size.scrollBar + BAR_GAP), 4)
+	local inset = T.space.xs
+	box:SetPoint("TOPLEFT", inset, -inset)
+	box:SetPoint("BOTTOMRIGHT", -(inset + T.size.scrollBar + BAR_GAP), inset)
 	local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
 	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", BAR_GAP, -2)
 	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", BAR_GAP, 2)
@@ -180,7 +181,7 @@ function UI.List(parent, opts)
 
 	-- (the rows: the box's width, UI.ScrollBox's 4 in on each side and the bar's room)
 	function list:RowWidth(width)
-		return (width or self:GetWidth() or 0) - 8 - T.size.scrollBar - BAR_GAP
+		return (width or self:GetWidth() or 0) - 2 * T.space.xs - T.size.scrollBar - BAR_GAP
 	end
 
 	list:SetData({})

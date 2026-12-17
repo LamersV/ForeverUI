@@ -135,17 +135,23 @@ local function SpellInfo(id)
 	return cached
 end
 
--- the game answered for a spell we asked about: the lists are built again (once per moment)
+-- Changed() once per burst (a moment after the first of a run of events: a level of spells
+-- learned, a loot's money): each listener builds its whole list again
 local pending = false
-local function OnSpellData(_, id)
-	if asked[id] == nil then return end
-	asked[id] = "done"
+local function ChangedSoon()
 	if pending then return end
 	pending = true
 	C_Timer.After(0.2, function()
 		pending = false
 		Changed()
 	end)
+end
+
+-- the game answered for a spell we asked about: the lists are built again (once per moment)
+local function OnSpellData(_, id)
+	if asked[id] == nil then return end
+	asked[id] = "done"
+	ChangedSoon()
 end
 
 
@@ -338,6 +344,6 @@ events:SetScript("OnEvent", function(_, event, ...)
 		-- (UnitLevel answers the new level only a moment later)
 		C_Timer.After(0.5, Changed)
 	else
-		Changed()
+		ChangedSoon()
 	end
 end)

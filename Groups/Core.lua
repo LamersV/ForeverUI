@@ -28,6 +28,15 @@ ns.canaccess = canaccessvalue
 
 ns.Readable = F.Readable
 
+-- A table that can be indexed, else nil. In the chat lockdown the finder's result tables
+-- (GetSearchResultInfo, ...PlayerInfo, ...LeaderInfo, ...MemberCounts) come back secret: indexing
+-- one is an error, so each is checked once (the value, then its contents) before any field is read.
+function ns.ReadableTable(value)
+	if F.IsSecret(value) or type(value) ~= "table" then return nil end
+	if _G.canaccesstable and not _G.canaccesstable(value) then return nil end
+	return value
+end
+
 
 --[[ Saved settings ]]--
 
@@ -71,8 +80,9 @@ end)
 
 --[[ Helpers ]]--
 
+-- (the theme's click, as every other window's buttons)
 function ns.PlayClick()
-	PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+	F.Theme.Play("click")
 end
 
 ns.classes = CLASS_SORT_ORDER or {"WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"}

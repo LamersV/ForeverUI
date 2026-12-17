@@ -192,8 +192,9 @@ local function Listen(on)
 	fn(ns, "MERCHANT_UPDATE", OnChange)
 	fn(ns, "MERCHANT_FILTER_ITEM_UPDATE", OnChange)
 	fn(ns, "BAG_UPDATE_DELAYED", OnChange)
-	fn(ns, "GET_ITEM_INFO_RECEIVED", OnChange)
-	fn(ns, "CURRENCY_DISPLAY_UPDATE", OnChange)
+	-- (an item not loaded yet: Core.lua listens for it alone; a currency's amount only repaints
+	-- the prices and the most that can be bought)
+	fn(ns, "CURRENCY_DISPLAY_UPDATE", OnMoney)
 	fn(ns, "PLAYER_MONEY", OnMoney)
 	fn(ns, "UPDATE_INVENTORY_DURABILITY", OnMoney)
 end

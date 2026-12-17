@@ -18,7 +18,7 @@ local tostring, time, GetTime, min = tostring, time, GetTime, math.min
 local tremove = table.remove
 local debugstack, debuglocals = debugstack, debuglocals
 local GetCallstackHeight, GetErrorCallstackHeight = GetCallstackHeight, GetErrorCallstackHeight
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 
 local log = {} -- ordered oldest -> newest; becomes the saved table after login
 local byMessage = {} -- message -> error, makes duplicate detection O(1)
@@ -64,7 +64,7 @@ local function GetStack()
 	local stack = debugstack(level)
 	if stack == nil then
 		return "debugstack() returned nil", level
-	elseif issecretvalue(stack) then
+	elseif IsSecret(stack) then
 		return "debugstack() returned a secret value", level
 	end
 	return stack, level
@@ -72,7 +72,7 @@ end
 
 local function GetLocals(level)
 	local locals = debuglocals(level)
-	if locals == nil or issecretvalue(locals) then
+	if locals == nil or IsSecret(locals) then
 		return nil
 	elseif #locals > LOCALS_LIMIT then
 		return locals:sub(1, LOCALS_LIMIT) .. "\n..."
@@ -83,9 +83,25 @@ end
 
 --[[ Capture ]]--
 
+-- The text an error is kept by (a secret message can't be read, nor be a table key).
+local function MessageText(message)
+	if IsSecret(message) then return "<error message is a secret value>" end
+	return tostring(message)
+end
+
+local failures = {} -- text of each listener failure kept (Fire)
+
+-- Each listener on its own (they run inside the game's error handler): one that fails does not
+-- stop the others, and its failure is kept on the next frame, outside the handler. A failure
+-- while telling of one of those is not kept again: a listener that always fails would feed itself.
 local function Fire(err, isNew)
 	for i = 1, #listeners do
-		listeners[i](err, isNew)
+		local ok, failure = pcall(listeners[i], err, isNew)
+		if not ok and not (err and failures[err.message]) then
+			failure = MessageText(failure)
+			failures[failure] = true
+			C_Timer.After(0, function() Errors:Report(failure) end)
+		end
 	end
 end
 
@@ -104,11 +120,7 @@ end
 
 -- captured: an error Core/Errors.lua caught before this file loaded ({stack, locals})
 local function Grab(message, simple, captured)
-	if issecretvalue(message) then
-		message = "<error message is a secret value>"
-	else
-		message = tostring(message)
-	end
+	message = MessageText(message)
 	-- ignored for good (before the saved variables load, nothing is ignored yet)
 	local ignored = ns.db and ns.db.errors.ignored
 	if ignored and next(ignored) and ignored[IgnoreKey(message)] then return end
@@ -208,7 +220,7 @@ end
 -- it (a protected function called through pcall is named only "UNKNOWN()").
 local function OnBlocked(event, addon, func)
 	local stack = debugstack(2)
-	if stack ~= nil and issecretvalue(stack) then stack = nil end
+	if stack ~= nil and IsSecret(stack) then stack = nil end
 	Grab(L.ERROR_BLOCKED:format(event, addon or "?", func or "?"), true, stack and {stack = stack} or nil)
 end
 
@@ -228,7 +240,12 @@ end
 function Errors:OnInitialize()
 	local db = ns.db
 	if not installed or not db.modules.errors then
-		Uninstall()
+		if installed then
+			Uninstall()
+			-- nobody shows them now: what was caught while loading goes to the handler before
+			-- ours, as when this file never loads (Core/Errors.lua)
+			if F.GiveErrorsBack then F.GiveErrorsBack(previousHandler, log) end
+		end
 		ns:UnregisterEvent("ADDON_ACTION_BLOCKED", OnBlocked)
 		ns:UnregisterEvent("ADDON_ACTION_FORBIDDEN", OnBlocked)
 		ns:UnregisterEvent("LUA_WARNING", OnWarning)

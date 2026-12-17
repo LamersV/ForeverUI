@@ -93,8 +93,10 @@ Hub/ Map/ Groups/ UnitFrames/ Settings/ Launcher/   funcionalidades: UI.* e Skin
 | uma skin nova e a sua opção | `F.Skins:Register(chave, módulo, spec)` | linha escrita na página de opções |
 | cor, espaço, tamanho, fonte | `T.color`/`T.RGBA`, `T.space`, `T.size`, `T.font` | número literal |
 | saber se um valor serve | `F.IsFrame`, `F.Readable`, `F.IsSecret` | cópia local |
-| buscar sem acento e sem maiúsculas | `F.Fold` (a busca e o texto buscado) | outra tabela de acentos (`ns.Fold` antigos em Guild, Friends, Mailbox, Crafting e Bestiary: migrar quando mexer neles) |
-| uma janela nossa no lugar de uma janela do jogo que guarda uma conversa com NPC (o `OnHide` dela encerra a conversa) | `Kit.Conceal(frame)` / `Kit.Reveal(frame)`: a do jogo fica aberta, invisível e sem mouse | esconder a do jogo, ou copiar o código de esconder (Mailbox, Auction e Crafting ainda têm o seu: migrar quando mexer neles) |
+| buscar sem acento e sem maiúsculas | `F.Fold` (a busca e o texto buscado) | outra tabela de acentos (os `ns.Fold`, `S.Fold` e o da busca das bolsas migraram em 16/12; sobra o do `Hub/Glow`, que forma chaves salvas: HUB-10) |
+| uma janela nossa no lugar de uma janela do jogo que guarda uma conversa com NPC (o `OnHide` dela encerra a conversa) | `Kit.Conceal(frame)` / `Kit.Reveal(frame)`: a do jogo fica aberta, invisível e sem mouse | esconder a do jogo, ou copiar o código de esconder (o correio migrou em 16/12; o Crafting ainda tem o seu: JANB-07) |
+| comprar um compartimento do banco (ação restrita) | um botão só com `BankPanelPurchaseButtonScriptTemplate` (atributo `overrideBankType`) sobre o nosso visual: o clique e o "Sim" são do jogo | chamar a compra, mostrar o diálogo do jogo ou abrir a janela do banco pelo nosso código |
+| usar um botão do jogo dentro de uma peça nossa (ex.: o balão de atalhos do chat) | adotar no login, de visível para visível (o `OnShow` dele não roda por nós), arte apagada por alpha, ganchos só por `HookScript` | `Show`/`Click`/`SetScript` nele, ou reparentar de escondido para visível |
 
 **Kit e Theme:** o Kit reexporta as primitivas do Theme (`Kit.Sliced = Skin.Sliced`...). São as mesmas funções, não cópias. Assim, uma skin lê tudo pelo Kit, e um módulo de funcionalidade lê tudo por `Skin`/`UI`.
 

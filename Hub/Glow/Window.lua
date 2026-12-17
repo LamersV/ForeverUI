@@ -76,7 +76,8 @@ local function Tooltip(owner, title, text, ...)
 	local lines = {...}
 	owner:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, type(title) == "function" and title() or title)
+		-- (the title in the theme's gold: this client paints an uncoloured title white)
+		GameTooltip_SetTitle(GameTooltip, type(title) == "function" and title() or title, CreateColor(T.RGBA("title")))
 		local body = type(text) == "function" and text() or text
 		if body then GameTooltip_AddNormalLine(GameTooltip, body) end
 		for _, line in ipairs(lines) do GameTooltip_AddInstructionLine(GameTooltip, line) end
@@ -454,7 +455,7 @@ local function AddIgnore(column)
 	row:SetScript("OnEnter", function(self)
 		local names = Glow():IgnoredNames()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, L.GLOW_IGNORED_COUNT:format(#names))
+		GameTooltip_SetTitle(GameTooltip, L.GLOW_IGNORED_COUNT:format(#names), CreateColor(T.RGBA("title")))
 		GameTooltip_AddNormalLine(GameTooltip, L.GLOW_IGNORED_TIP)
 		for i = 1, math.min(#names, 15) do GameTooltip_AddInstructionLine(GameTooltip, names[i]) end
 		GameTooltip:Show()

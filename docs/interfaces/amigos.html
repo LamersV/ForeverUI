@@ -37,8 +37,8 @@
 
 	/* lista com títulos de seção */
 	.flist2 { flex: 1; padding: 4px 22px 4px 4px; overflow: hidden; }
-	.hrow { height: 22px; display: flex; align-items: center; padding: 0 12px; font-size: 11px; color: var(--title); }
-	.arow { height: 22px; display: grid; grid-template-columns: 230px 36px 170px 1fr; align-items: center; padding: 0 8px; font-size: 12px; border-radius: 4px; }
+	.hrow { height: 26px; display: flex; align-items: center; padding: 0 12px; font-size: 11px; color: var(--title); }
+	.arow { height: 26px; /* ROW = T.size.row */ display: grid; grid-template-columns: 230px 36px 170px 1fr; align-items: center; padding: 0 8px; font-size: 12px; border-radius: 4px; }
 	.arow.rec { grid-template-columns: 200px 36px 150px 1fr; }
 	.arow > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
 	.arow.hov { background: var(--goldSoft); }
@@ -47,7 +47,7 @@
 	.arow .nm img { width: 16px; height: 16px; flex: none; }
 	.arow .lv { font-family: var(--font-num); }
 	.arow .wh { font-size: 11px; }
-	.arow .wh.game { color: var(--accent); }
+	.arow .wh.game { color: var(--textMuted); }
 	.arow .nt { color: var(--textMuted); font-size: 11px; }
 	.arow.off > * { opacity: .55; }
 	.arow.off .nm img { filter: grayscale(1); }
@@ -63,7 +63,7 @@
 	.mcard .who img { width: 32px; height: 32px; }
 	.mcard .who b { font-weight: normal; font-size: 13px; display: block; }
 	.mcard .who small { font-size: 11px; color: var(--textMuted); }
-	.mcard .kd { margin-top: 12px; font-size: 12px; color: var(--accent); }
+	.mcard .kd { margin-top: 12px; font-size: 12px; color: var(--text); }
 	.mcard .wh { margin-top: 4px; font-size: 11px; color: var(--success); }
 	.mcard .ln { height: 1px; background: var(--line); margin: 12px 0 0; }
 	.mcard .nh { margin-top: 12px; display: flex; justify-content: space-between; font-size: 11px; color: var(--title); }
@@ -75,11 +75,11 @@
 	.fmenu.ctx { position: absolute; width: 180px; z-index: 2; }
 
 	/* pedidos e ignorados */
-	.qrow { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 8px; font-size: 12px; border-radius: 4px; margin-bottom: 2px; }
+	.qrow { height: 36px; /* REQUEST_ROW = controlSmall + 2 * SMALL */ display: flex; align-items: center; gap: 8px; padding: 0 4px 0 8px; font-size: 12px; border-radius: 4px; margin-bottom: 2px; }
 	.qrow img { width: 16px; height: 16px; }
 	.qrow .g { flex: 1; }
 	.qrow .dt { color: var(--textMuted); font-size: 11px; }
-	.irow { height: 22px; display: flex; align-items: center; padding: 0 8px 0 12px; font-size: 12px; }
+	.irow { height: 26px; display: flex; align-items: center; padding: 0 8px 0 12px; font-size: 12px; }
 	.irow .g { flex: 1; }
 
 	.bms { position: absolute; left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
@@ -158,10 +158,10 @@
 							<div class="arow off"><span class="nm"><img src="img/Media/Classes/class_hunter.png" alt=""><span class="ch">Selina Matagal</span></span><span class="lv">60</span><span class="wh muted">Desconectado</span><span class="nt"></span></div>
 							<div class="fscroll" style="--top:0%;--h:70%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
 							<span class="mk" style="left:60px;top:4px">8</span>
-							<span class="mk" style="left:200px;top:26px">9</span>
-							<span class="mk" style="left:160px;top:92px">10</span>
-							<span class="mk" style="left:330px;top:92px">11</span>
-							<span class="mk" style="left:200px;top:160px">12</span>
+							<span class="mk" style="left:200px;top:43px">9</span>
+							<span class="mk" style="left:160px;top:121px">10</span>
+							<span class="mk" style="left:330px;top:121px">11</span>
+							<span class="mk" style="left:200px;top:199px">12</span>
 						</div>
 					</div>
 					<div class="box mcard">
@@ -202,12 +202,12 @@
 		<li><span class="n">5</span><div><b>Mensagem do Battle.net</b>: o que os seus amigos do Battle.net veem, até duas linhas. Clique na faixa ou em “Editar” para mudar (até 127 letras). Sem Battle.net, a faixa diz só que ele está indisponível.<span class="src">UpdateBar · ns.EditMessage</span></div></li>
 		<li><span class="n">6</span><div><b>Busca e desconectados</b>: procura em nome, BattleTag, zona, jogo, nota e classe, sem acento nem maiúscula. “Desconectados” mostra também quem não está jogando (ligado por padrão).<span class="src">BuildFriends · FillFriends · ns.Fold</span></div></li>
 		<li><span class="n">7</span><div><b>Adicionar amigo</b>: o nosso diálogo pede o nome completo do personagem (com o sobrenome) ou um BattleTag. Envia como o “Adicionar amigo” do jogo: BattleTag pelo Battle.net, nome como amigo do jogo.<span class="src">ns.AddFriend · SendFriendRequest</span></div></li>
-		<li><span class="n">8</span><div><b>Seções</b>: “Online (n)” e depois “Desconectados (n)”, em dourado. Em cada seção, os favoritos do Battle.net primeiro e depois por nome.<span class="src">FillFriends · ShowHeader</span></div></li>
+		<li><span class="n">8</span><div><b>Seções</b>: “Online (n)” e depois “Desconectados (n)”, em dourado. Em cada seção, os favoritos do Battle.net primeiro e depois por nome. Linhas de 26 px (<code>T.size.row</code>; eram 22).<span class="src">FillFriends · ShowHeader · ROW</span></div></li>
 		<li><span class="n">9</span><div><b>Amigo do Battle.net no jogo</b>: o personagem na cor da classe e o BattleTag em cinza depois dele. “ausente” em laranja e “ocupado” em vermelho.<span class="src">UpdateFriendRow · StatusTag</span></div></li>
 		<li><span class="n">10</span><div><b>Fora deste jogo</b>: o nome da conta, o ícone provisório do Battle.net (prompt 76) no lugar da classe.<span class="src">IconOf · BNET_ICON</span></div></li>
-		<li><span class="n">11</span><div><b>Onde</b>: a zona, ou em ciano o jogo ou app em que ele está. A nota vem em cinza na última coluna, que é a primeira a sair quando a janela fica estreita.<span class="src">WhereText · COLUMNS</span></div></li>
+		<li><span class="n">11</span><div><b>Onde</b>: a zona (branca quando ele está neste jogo), ou em cinza o jogo ou app em que ele está (o ciano fica só para estado). A nota vem em cinza na última coluna, que é a primeira a sair quando a janela fica estreita.<span class="src">WhereText · COLUMNS</span></div></li>
 		<li><span class="n">12</span><div><b>Desconectados</b>: linha apagada (55%) e ícone em cinza; para o Battle.net, há quanto tempo foi visto. A dica de cada linha mostra tudo, e o botão direito abre o menu: sussurrar, convidar, nota, copiar e remover.<span class="src">FriendTip · OpenMenu</span></div></li>
-		<li><span class="n">13</span><div><b>Ficha</b>: 240 px à direita. Ícone, nome, nível e classe, o BattleTag (ou “Amigo no jogo”) e onde está. O X fecha, e clicar de novo no amigo também.<span class="src">BuildCard · ShowCard</span></div></li>
+		<li><span class="n">13</span><div><b>Ficha</b>: 240 px à direita. Ícone, nome, nível e classe, o BattleTag (ou “Amigo no jogo”, os dois em branco) e onde está. O X fecha, e clicar de novo no amigo também.<span class="src">BuildCard · ShowCard</span></div></li>
 		<li><span class="n">14</span><div><b>Nota e mensagem</b>: a sua nota sobre ele (“Editar” abre o nosso diálogo) e a mensagem que ele deixou no Battle.net.<span class="src">ns.EditNote</span></div></li>
 		<li><span class="n">15</span><div><b>Ações</b>: “Sussurrar” (pelo Battle.net para um amigo de lá), “Convidar para o grupo” (só quem está neste jogo), copiar o nome ou o BattleTag e “Remover”, que pede confirmação. Toda ação usa uma cópia do amigo tirada no clique.<span class="src">Snapshot · ns.Whisper · ns.PartyInvite · ns.Remove</span></div></li>
 		<li><span class="n">16</span><div><b>Marcadores laterais</b>: Amigos, Aliados recentes, Pedidos de amizade (com quantos esperam, em ciano) e Ignorados (ícone provisório, prompt 75). A janela lembra a última página.<span class="src">BuildTabs · ShowTab · PaintRequestCount</span></div></li>
@@ -293,8 +293,8 @@
 					<div class="colm" style="flex:1">
 						<div class="bar"><span class="t-small" style="color:var(--title)">Pedidos de amizade</span><span class="sp"></span><span class="t-small">2</span><span class="fb">Adicionar amigo</span></div>
 						<div class="box flist2" style="padding-right:22px">
-							<div class="qrow"><img src="img/Media/Tabs/social_friends.png" alt=""><span class="g">Arwen#4412</span><span class="dt">há 2 h</span><span class="fb small primary">Aceitar</span><span class="fb small">Recusar</span></div>
-							<div class="qrow"><img src="img/Media/Tabs/social_friends.png" alt=""><span class="g">Tauren Feliz#9001</span><span class="dt">há 1 d</span><span class="fb small primary">Aceitar</span><span class="fb small">Recusar</span></div>
+							<div class="qrow"><img src="img/Media/Tabs/social_friends.png" alt=""><span class="g">Arwen#4412</span><span class="dt">há 2 h</span><span class="fb small">Aceitar</span><span class="fb small">Recusar</span></div>
+							<div class="qrow"><img src="img/Media/Tabs/social_friends.png" alt=""><span class="g">Tauren Feliz#9001</span><span class="dt">há 1 d</span><span class="fb small">Aceitar</span><span class="fb small">Recusar</span></div>
 							<span class="mk" style="left:300px;top:4px">1</span>
 						</div>
 					</div>
@@ -338,7 +338,7 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Pedidos</b>: quem pediu amizade pelo Battle.net e há quanto tempo, com Aceitar e Recusar na própria linha (um clique cada). O número de pedidos aparece no marcador. Sem Battle.net, a lista avisa.<span class="src">FillRequests · ns.Accept · ns.Decline</span></div></li>
+		<li><span class="n">1</span><div><b>Pedidos</b>: quem pediu amizade pelo Battle.net e há quanto tempo, com Aceitar e Recusar na própria linha (um clique cada; botões pequenos comuns, nenhum principal; linha de 36 px). O número de pedidos aparece no marcador. Sem Battle.net, a lista avisa.<span class="src">FillRequests · ns.Accept · ns.Decline</span></div></li>
 		<li><span class="n">2</span><div><b>Ignorados</b>: os jogadores ignorados e os bloqueados no Battle.net, cada um com o seu botão para desfazer. “Ignorar um jogador” pede o nome completo (com o sobrenome). A barra de título e a do Battle.net continuam em cima, como nas outras páginas (cortadas aqui).<span class="src">FillIgnored · ns.AddIgnore · ns.Unignore · ns.Unblock</span></div></li>
 	</ol>
 </section>

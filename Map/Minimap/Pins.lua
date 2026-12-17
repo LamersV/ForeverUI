@@ -10,6 +10,7 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+local T = F.Theme
 local MiniMap = ns.Minimap
 local S = ns.MinimapState
 
@@ -176,7 +177,8 @@ local function PinEnter(pin)
 	GameTooltip:SetOwner(pin, "ANCHOR_LEFT")
 	entry.provider:Tooltip(pin, pin.list)
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(entry.provider.miniHint or L.MINI_PIN_HINT, 0.6, 0.6, 0.6)
+	local r, g, b = T.RGBA("textMuted")
+	GameTooltip:AddLine(entry.provider.miniHint or L.MINI_PIN_HINT, r, g, b)
 	GameTooltip:Show()
 end
 
@@ -211,7 +213,7 @@ local function GetPin(index)
 	pin.Icon:SetAllPoints()
 	-- how many places the pin holds (several of one kind close together: one pin)
 	pin.Count = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-	pin.Count:SetPoint("BOTTOMRIGHT", 4, -2)
+	pin.Count:SetPoint("BOTTOMRIGHT", T.space.xs, -2)
 	pin:SetScript("OnEnter", PinEnter)
 	pin:SetScript("OnLeave", PinLeave)
 	pin:SetScript("OnClick", PinClick)
@@ -274,11 +276,14 @@ function MiniMap:UpdatePins(force)
 	local indoor = MiniMap:IsIndoorView() and true or false
 	local facing = rotate and GetPlayerFacing and GetPlayerFacing() or 0
 	if issecret(facing) then facing = 0 end
-	local diameter = MiniMap.Diameter(zoom, indoor)
-	if not force and px == last.x and py == last.y and diameter == last.diameter and facing == last.facing then
+	-- (standing still, this is where it stops: the width in yards, which asks the game, only after;
+	-- our own zoom past the game's, SetExtraOut, and the zone's pins, RebuildPins, force a pass)
+	if not force and px == last.x and py == last.y and zoom == last.zoom and indoor == last.indoor
+		and facing == last.facing then
 		return
 	end
-	last.x, last.y, last.diameter, last.facing = px, py, diameter, facing
+	last.x, last.y, last.zoom, last.indoor, last.facing = px, py, zoom, indoor, facing
+	local diameter = MiniMap.Diameter(zoom, indoor)
 
 	local half = Minimap:GetWidth() / 2
 	local perYard = half * 2 / diameter

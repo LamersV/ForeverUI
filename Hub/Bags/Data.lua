@@ -744,11 +744,15 @@ function Data:OnLogin()
 			end
 		end
 	end)
+	-- (only the lock of the item kept: an item that came or went is read by its BAG_UPDATE, with
+	-- Data.ids and the snapshot)
 	ns:RegisterEvent("ITEM_LOCK_CHANGED", function(_, bag, slot)
 		if not slot then return end
 		local live = Data.live[bag]
-		if live and slot <= (live.size or 0) then
-			live[slot] = GetContainerItemInfo(bag, slot)
+		local info = live and slot <= (live.size or 0) and live[slot]
+		if info then
+			local now = GetContainerItemInfo(bag, slot)
+			info.isLocked = now and now.isLocked or false
 			Fire("SLOT_CHANGED", bag, slot)
 		end
 	end)

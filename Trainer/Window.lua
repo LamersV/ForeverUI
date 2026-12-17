@@ -365,16 +365,18 @@ end
 
 local function AllTip(self)
 	local list, total, skipped = ns.Learnable()
+	local tr, tg, tb = T.RGBA("text")
+	local mr, mg, mb = T.RGBA("textMuted")
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	GameTooltip:SetText(L.TRAIN_ALL)
-	GameTooltip:AddLine(L.TRAIN_ALL_TIP, 1, 1, 1, true)
+	GameTooltip:AddLine(L.TRAIN_ALL_TIP, tr, tg, tb, true)
 	if #list > 0 then
 		GameTooltip:AddDoubleLine(L.TRAIN_ALL_COUNT:format(#list), L.TRAIN_ALL_TOTAL .. ": " .. ns.Coins(total),
-			0.8, 0.8, 0.8, 1, 1, 1)
+			mr, mg, mb, tr, tg, tb)
 		if total > ns.Money() then GameTooltip:AddLine(L.TRAIN_ALL_POOR, T.RGBA("danger")) end
 	end
-	if skipped then GameTooltip:AddLine(L.TRAIN_ALL_SKIPPED, 0.7, 0.7, 0.7, true) end
-	GameTooltip:AddLine(L.TRAIN_ALL_MORE, 0.7, 0.7, 0.7, true)
+	if skipped then GameTooltip:AddLine(L.TRAIN_ALL_SKIPPED, mr, mg, mb, true) end
+	GameTooltip:AddLine(L.TRAIN_ALL_MORE, mr, mg, mb, true)
 	GameTooltip:Show()
 end
 

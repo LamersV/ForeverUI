@@ -48,7 +48,8 @@ local ICON = T.size.icon
 local BAR_H = 40 -- the Battle.net bar: two lines of text and their margins
 local MARK_W = 2 -- the bar's gold mark
 local STATUS_W = 150 -- the status dropdown
-local ROW, REQUEST_ROW = 22, 28
+local ROW = T.size.row
+local REQUEST_ROW = T.size.controlSmall + 2 * SMALL -- a request's small buttons and their margin
 local CARD_W = 240
 local CARD_ICON = 32
 local CARD_LABEL_W = CARD_W - 2 * PAD
@@ -304,11 +305,11 @@ end
 
 local FillFriends, ShowCard
 
--- online first, then favourites, then the name
+-- online first, then favourites, then the name (folded once per read: Core.lua's sortName)
 local function ByOnlineThenName(a, b)
 	if a.online ~= b.online then return a.online end
 	if a.favorite ~= b.favorite then return a.favorite end
-	return ns.Fold(a.shown) < ns.Fold(b.shown)
+	return a.sortName < b.sortName
 end
 
 FillFriends = function()
@@ -391,7 +392,7 @@ local function UpdateFriendRow(row, e)
 	row.level:SetText(e.level > 0 and e.level or "")
 	Tone(row.level, "text", dim)
 	row.where:SetText(WhereText(e))
-	Tone(row.where, e.online and (e.here and "text" or "accent") or "textMuted", dim)
+	Tone(row.where, (e.online and e.here) and "text" or "textMuted", dim)
 	row.note:SetText(e.note)
 	Tone(row.note, "textMuted", dim)
 	row.sel:SetShown(P.selected ~= nil and P.selected == e.key)
@@ -441,7 +442,7 @@ ShowCard = function()
 	if e.class then card.name:SetTextColor(ns.ClassColor(e.class)) else card.name:SetTextColor(T.RGBA("text")) end
 	card.sub:SetText(SubText(e))
 	card.kind:SetText(e.bnet and ((e.tag and e.tag ~= e.shown) and e.tag or L.FRN_BNET_FRIEND) or L.FRN_GAME_FRIEND)
-	card.kind:SetTextColor(T.RGBA(e.bnet and "accent" or "text"))
+	card.kind:SetTextColor(T.RGBA("text"))
 	card.where:SetText(WhereText(e) .. StatusTag(e.status))
 	card.where:SetTextColor(T.RGBA(e.online and "success" or "textMuted"))
 	PaintBlock(card.noteHead, card.note, e.note, L.FRN_NOTE_EMPTY)
@@ -469,7 +470,7 @@ local function BuildCard(page)
 	card:SetWidth(CARD_W)
 	Skin.Box(card, "card")
 	card:Hide()
-	local close = UI.IconButton(card, {icon = "close", size = 20, iconSize = 12, tooltip = CLOSE,
+	local close = UI.IconButton(card, {icon = "close", size = T.size.controlSmall, tooltip = CLOSE,
 		onClick = function() SelectFriend(nil) end})
 	close:SetPoint("TOPRIGHT", -SMALL, -SMALL)
 
@@ -512,13 +513,14 @@ local function BuildCard(page)
 	card.msgHead, card.msg = Block(card.note, L.FRN_BROADCAST)
 
 	-- the foot: copy / remove (links), above them whisper and invite
-	local rule = Skin.Line(card, "line")
-	rule:SetPoint("BOTTOMLEFT", PAD, PAD + 16 + GAP)
-	rule:SetPoint("BOTTOMRIGHT", -PAD, PAD + 16 + GAP)
 	card.copyName = UI.Link(card, {text = L.FRN_COPY_NAME,
 		onClick = function() ns.CopyText(card.who.bnet and card.who.shown or card.who.name) end})
 	card.copyTag = UI.Link(card, {text = L.FRN_COPY_TAG, onClick = function() ns.CopyText(card.who.tag) end})
 	card.remove = UI.Link(card, {text = L.FRN_REMOVE, onClick = function() ns.Remove(card.who) end})
+	local links = PAD + card.remove:GetHeight() + GAP
+	local rule = Skin.Line(card, "line")
+	rule:SetPoint("BOTTOMLEFT", PAD, links)
+	rule:SetPoint("BOTTOMRIGHT", -PAD, links)
 	local half = floor((CARD_W - 2 * PAD - GAP) / 2)
 	card.whisper = UI.Button(card, {text = L.FRN_WHISPER, style = "primary", width = half,
 		onClick = function() ns.Whisper(card.who) end})
@@ -532,7 +534,7 @@ end
 local function BuildFriends(page)
 	P.search = UI.SearchBox(page, {width = 240, placeholder = L.FRN_SEARCH,
 		onChange = function(text)
-			P.query = ns.Fold(text)
+			P.query = F.Fold(text)
 			FillFriends()
 		end})
 	P.search:SetPoint("TOPLEFT")
@@ -669,12 +671,12 @@ end
 local function BuildRecent(page)
 	A.search = UI.SearchBox(page, {width = 240, placeholder = L.FRN_RECENT_SEARCH,
 		onChange = function(text)
-			A.query = ns.Fold(text)
+			A.query = F.Fold(text)
 			FillRecent()
 		end})
 	A.search:SetPoint("TOPLEFT")
 	A.count = UI.Label(page, nil, "Small")
-	A.count:SetPoint("TOPRIGHT", 0, -5)
+	A.count:SetPoint("RIGHT", page, "TOPRIGHT", 0, -T.size.control / 2) -- (centred on the search's row)
 	A.list = UI.List(page, {rowHeight = ROW, spacing = 0, empty = L.FRN_RECENT_LOADING,
 		build = BuildRecentRow, update = UpdateRecentRow,
 		onClick = function(row, e) if e then RecentMenu(row, e) end end})
@@ -710,7 +712,7 @@ local function BuildRequestRow(row)
 	row.decline = UI.Button(row, {text = L.FRN_DECLINE, height = T.size.controlSmall,
 		onClick = function(self) local e = self:GetParent().fuiData; if e then ns.Decline(e.id) end end})
 	row.decline:SetPoint("RIGHT", -SMALL, 0)
-	row.accept = UI.Button(row, {text = L.FRN_ACCEPT, style = "primary", height = T.size.controlSmall,
+	row.accept = UI.Button(row, {text = L.FRN_ACCEPT, height = T.size.controlSmall,
 		onClick = function(self) local e = self:GetParent().fuiData; if e then ns.Accept(e.id) end end})
 	row.accept:SetPoint("RIGHT", row.decline, "LEFT", -GAP, 0)
 	row.when = UI.Label(row, nil, "Small")
@@ -736,7 +738,7 @@ local function BuildRequests(page)
 	Q.count = UI.Label(page, nil, "Small")
 	Q.count:SetPoint("RIGHT", Q.add, "LEFT", -PAD, 0)
 	local title = SmallTitle(page, L.FRN_TAB_REQUESTS)
-	title:SetPoint("TOPLEFT", SMALL, -5)
+	title:SetPoint("LEFT", page, "TOPLEFT", SMALL, -T.size.control / 2) -- (centred on the buttons' row)
 	Q.list = UI.List(page, {rowHeight = REQUEST_ROW, spacing = 2, empty = L.FRN_REQUESTS_EMPTY,
 		build = BuildRequestRow, update = UpdateRequestRow})
 	Q.list:SetPoint("TOPLEFT", 0, -(T.size.control + GAP))
@@ -790,7 +792,7 @@ local function BuildIgnored(page)
 	I.count = UI.Label(page, nil, "Small")
 	I.count:SetPoint("RIGHT", I.add, "LEFT", -PAD, 0)
 	local title = SmallTitle(page, L.FRN_TAB_IGNORE)
-	title:SetPoint("TOPLEFT", SMALL, -5)
+	title:SetPoint("LEFT", page, "TOPLEFT", SMALL, -T.size.control / 2) -- (centred on the buttons' row)
 	I.list = UI.List(page, {rowHeight = ROW, spacing = 0, empty = L.FRN_IGNORE_EMPTY,
 		build = BuildIgnoredRow, update = UpdateIgnoredRow})
 	I.list:SetPoint("TOPLEFT", 0, -(T.size.control + GAP))

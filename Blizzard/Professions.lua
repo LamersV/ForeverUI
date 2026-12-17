@@ -16,18 +16,19 @@
 	  * the crafting page: the recipe list as our card (our scroll bar, search box and filter
 	    button; category headers in our heading look with our +/- glyph, recipe rows with our
 	    gold hover band and a cyan selected band with a marker), the schematic panel as our card
-	    (the recipe's icon and the reagents in our item boxes, quality-coloured rims), the
-	    create buttons as our button boxes, the quantity input and its arrows in our boxes, the
-	    check boxes like ours
-	  * every skill bar (the cards' and the crafting page's) as our experience bars are drawn
-	    (Blizzard/StatusBars.lua): a surface track with a neutral rim, a rounded cyan pill with a
-	    vertical gradient and a gloss line; the game's fill, flare and frame faded
+	    (the recipe's icon and the reagents in our item boxes, quality-coloured rims), Create as
+	    the window's main button and Create all in our button box, the quantity input and its
+	    arrows in our boxes (Kit.PageButton), the check boxes like ours
+	  * every skill bar (the cards' and the crafting page's) in our bars' look (T.Bars: the dark
+	    track with the soft gold rim, the rounded cyan fill; the same as ForeverUI's own
+	    professions window); the game's fill, flare and frame faded
 	What everything does stays the game's; the gear slots, the link button, the favourite star,
 	the concentration display and ForeverUI's own buttons on this window stay as they are.
 	With ForeverUI's own professions window on (Crafting/, Game > Crafting), the recipes of the
 	character's own professions open there and this window is parked under it (alpha 0, a
-	speck's scale: Crafting/Core.lua); this dress then shows on the overview page, on linked and
-	guild professions and through "Game window".
+	speck's scale: Crafting/Core.lua), and since 13/12/2026 the overview page is ours too
+	(Crafting/Overview.lua); this dress then shows on linked and guild professions, through
+	"Game window", and everywhere when that option is off.
 
 	What this client's code is (Camelot files, build 1.60.1):
 	  * the window is ProfessionsFrame (Blizzard_Professions, load on demand; Camelot/
@@ -126,11 +127,10 @@ local TITLE_SIDE = Kit.MEDALLION + 4
 local CARD_INSET = 4
 local MARK_SIZE, MARK_ALPHA, MARK_INSET = 96, 0.07, 10 -- the watermark (in from our card's corner)
 local UNLEARN_BOX, UNLEARN_GLYPH = 18, 12
--- the bars (as Blizzard/StatusBars.lua): our track OUTSET past the Rank frame (the bar's
--- visible 18 px), the fill clipped BAR_INSET in, a pill lighter at the top with a gloss line
+-- the bars (T.Bars, as Crafting/Window.lua's): our track on the Rank frame (the bar's visible
+-- 18 px), our rounded fill clipped BAR_INSET in, in the accent
 local BAR_INSET = 2
 local BAR_COLOUR = T.color.accent
-local TOP_LIFT, BOTTOM_DIM, GLOSS_ALPHA = 0.25, 0.25, 0.18
 local BODY_FONT = T.font.Body:GetFont()
 local SEARCH_H = 22 -- the search box and the quantity input (as Blizzard/SpellBook.lua's)
 local STEP_BOX = 18 -- the quantity input's arrows
@@ -142,47 +142,16 @@ local CARDS = {"PrimaryProfession1", "PrimaryProfession2", "SecondaryProfession1
 
 --[[ Window ]]--
 
--- The title: our own font string on a frame of ours over the pages (they cover the window at
--- frame level 100), centred over the whole window, gold; a copy of the game's text, read after
--- each setter and whenever the window shows (the game sets nothing on some opens), the book
--- page's name when the game's text is empty there.
+-- The title (Kit.CentredTitle): our own font string on a frame of ours over the pages (they
+-- cover the window at frame level 100), centred over the whole window, gold; a copy of the
+-- game's text, read after each setter and whenever the window shows (the game sets nothing on
+-- some opens), the book page's name when the game's text is empty there.
 local function DressTitle()
-	local container = window.TitleContainer
-	local game = type(container) == "table" and container.TitleText
-	if not (IsFrame(game) and game:IsObjectType("FontString")) then return end
-	local holder = CreateFrame("Frame", nil, window)
-	holder:SetPoint("TOPLEFT", window, "TOPLEFT")
-	holder:SetPoint("TOPRIGHT", window, "TOPRIGHT")
-	holder:SetHeight(TITLE_H)
-	local top = window:GetFrameLevel()
-	for _, page in ipairs({window.BookPage, window.CraftingPage}) do
-		if IsFrame(page) then top = math.max(top, page:GetFrameLevel()) end
-	end
-	holder:SetFrameLevel(top + 10)
-	local title = holder:CreateFontString(nil, "OVERLAY")
-	title:SetFontObject(T.font.Title)
-	title:SetTextColor(T.RGBA("title"))
-	Kit.Shadowed(title)
-	title:SetJustifyH("CENTER")
-	title:SetWordWrap(false)
-	title:SetPoint("LEFT", holder, "LEFT", TITLE_SIDE, 0)
-	title:SetPoint("RIGHT", holder, "RIGHT", -TITLE_SIDE, 0)
-	Fade(game)
-	local function Mirror()
-		local text = game:GetText()
-		if (type(text) ~= "string" or text == "") and IsFrame(window.BookPage) and window.BookPage:IsShown() then
-			text = _G.TRADE_SKILLS
-		end
-		title:SetText(type(text) == "string" and text or "")
-	end
-	for _, method in ipairs({"SetTitle", "SetTitleFormatted", "SelectBookPage"}) do
-		if type(window[method]) == "function" then
-			hooksecurefunc(window, method, function() F.Call(Mirror) end)
-		end
-	end
-	holder:SetScript("OnShow", function() F.Call(Mirror) end) -- (our own frame: with the window)
-	Mirror()
-	parts[holder] = title
+	Kit.CentredTitle(window, {side = TITLE_SIDE, height = TITLE_H, above = {window.BookPage, window.CraftingPage},
+		hooks = {"SetTitle", "SetTitleFormatted", "SelectBookPage"},
+		fallback = function()
+			if IsFrame(window.BookPage) and window.BookPage:IsShown() then return _G.TRADE_SKILLS end
+		end})
 end
 
 -- The window's medallion (Kit.MedallionArt: our rounded square in the corner) on a frame of
@@ -301,17 +270,19 @@ local function FadeBarArt(bar)
 	Fade(bar.Flare, true)
 end
 
+-- our fill (T.Bars.RoundFill: made hidden, the caller shows it) as wide as the skill's share
 local function SizeBarFill(bar)
 	local refs = parts[bar]
 	if type(refs) ~= "table" then return end
+	local fill, gloss = refs.round.fill, refs.round.gloss
 	local width = refs.clip:GetWidth()
 	if refs.ratio <= 0 or type(width) ~= "number" or width <= 0 then
-		refs.fill:Hide()
+		fill:Hide()
 	else
-		refs.fill:SetWidth(math.max(width * math.min(refs.ratio, 1), 1))
-		refs.fill:Show()
+		fill:SetWidth(math.max(width * math.min(refs.ratio, 1), 1))
+		fill:Show()
 	end
-	refs.gloss:SetShown(refs.fill:IsShown() and refs.fill:GetWidth() > 8)
+	gloss:SetShown(fill:IsShown() and fill:GetWidth() > 8)
 end
 
 -- after bar:Update(professionInfo): the art faded again, the ratio as the game computes it
@@ -338,41 +309,28 @@ local function ThemeFont(text)
 	text:SetTextColor(T.RGBA("text"))
 end
 
--- the fill as our rounded pill, lighter at the top (as Blizzard/StatusBars.lua's Pill)
-local function Pill(owner)
-	local fill = Sliced(owner, "fill", "ARTWORK", 2)
-	Kit.GradientFill(fill, BAR_COLOUR[1], BAR_COLOUR[2], BAR_COLOUR[3], TOP_LIFT, BOTTOM_DIM)
-	return fill
-end
-
 local function DressBar(bar)
 	local rank = IsFrame(bar) and bar.Rank
 	if not (IsFrame(rank) and type(bar.Update) == "function") or parts[bar] then return end
 	FadeBarArt(bar)
-	-- ours on frames of ours over the Rank frame's rect, under its text (whatever the levels);
-	-- the track's rim and the fill do not overlap (the fill sits BAR_INSET + OUTSET inside it)
+	-- ours on frames of ours over the Rank frame's rect, under its text (whatever the levels):
+	-- the track and its soft gold rim (T.Bars.Track) on the Rank frame, our rounded fill
+	-- (T.Bars.RoundFill, in the accent) clipped BAR_INSET inside it, its width the skill's share
 	local level = math.max(0, math.min(bar:GetFrameLevel(), rank:GetFrameLevel() - 1))
 	local holder = CreateFrame("Frame", nil, bar)
 	holder:SetAllPoints(rank)
 	holder:SetFrameLevel(level)
-	Kit.Around(Sliced(holder, "fill", "BACKGROUND", -8), holder):SetVertexColor(T.RGBA("surface", 0.85))
-	Kit.Around(Sliced(holder, "rim", "OVERLAY", 7, "edgeHover"), holder)
+	T.Bars.Track(holder, rank, 0, 0, "OVERLAY", 7)
 	local clip = CreateFrame("Frame", nil, bar)
 	clip:SetPoint("TOPLEFT", rank, "TOPLEFT", BAR_INSET, -BAR_INSET)
 	clip:SetPoint("BOTTOMRIGHT", rank, "BOTTOMRIGHT", -BAR_INSET, BAR_INSET)
 	clip:SetFrameLevel(level)
 	clip:SetClipsChildren(true)
-	local fill = Pill(clip)
-	fill:SetPoint("TOPLEFT", clip, "TOPLEFT")
-	fill:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
-	fill:Hide()
-	local gloss = clip:CreateTexture(nil, "ARTWORK", nil, 3)
-	gloss:SetColorTexture(1, 1, 1, GLOSS_ALPHA)
-	gloss:SetHeight(1)
-	gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 3, -1)
-	gloss:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -3, -1)
-	gloss:Hide()
-	parts[bar] = {holder = holder, clip = clip, fill = fill, gloss = gloss,
+	local round = T.Bars.RoundFill(clip, "ARTWORK", 2)
+	round.fill:SetPoint("TOPLEFT", clip, "TOPLEFT")
+	round.fill:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
+	T.Bars.PaintRoundFill(round, BAR_COLOUR[1], BAR_COLOUR[2], BAR_COLOUR[3])
+	parts[bar] = {holder = holder, clip = clip, round = round,
 		ratio = type(bar.ratio) == "number" and bar.ratio or 0}
 	clip:SetScript("OnSizeChanged", function() SizeBarFill(bar) end) -- (our own frame)
 	hooksecurefunc(bar, "Update", AfterBarUpdate)
@@ -538,40 +496,20 @@ end
 
 --[[ Crafting page: boxes ]]--
 
--- our button box (raised fill, soft gold rim, gold rim on hover) over a button's own rect
-local ButtonBox = Kit.ButtonBox
-
--- SharedButtonSmallTemplate (three-slice: atlases set again on each state, alpha holds)
-local function DressThreeSlice(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Center)
-	Fade(button.Right)
-	Fade(button:GetHighlightTexture())
-	parts[button] = ButtonBox(button)
-end
-
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
 local DressFilter = Kit.FilterDropdown
 
--- the quantity input's arrows: our small box with our chevron
+-- the quantity input's arrows: page arrows (Kit.PageButton: our small box and chevron, both
+-- greyed while the game disables the arrow, as every window's)
+local function RepaintStepper(button) F.Call(Kit.PaintPageButton, button) end
+
 local function DressStepper(button, direction)
 	if not IsFrame(button) or parts[button] then return end
-	Fade(button:GetNormalTexture())
-	Fade(button:GetPushedTexture())
-	Fade(button:GetDisabledTexture())
-	Fade(button:GetHighlightTexture())
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetSize(STEP_BOX, STEP_BOX)
-	fill:SetPoint("CENTER")
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	for _, layer in ipairs({"OVERLAY", "HIGHLIGHT"}) do
-		local glyph = Glyph(button, "chevron", 10, layer, 1, layer == "OVERLAY" and "textMuted" or "text")
-		glyph:SetPoint("CENTER", fill)
-		Kit.PointChevron(glyph, direction)
+	Kit.PageButton(button, direction, STEP_BOX)
+	for _, method in ipairs({"Enable", "Disable", "SetEnabled"}) do
+		if type(button[method]) == "function" then hooksecurefunc(button, method, RepaintStepper) end
 	end
-	parts[button] = fill
+	Kit.PaintPageButton(button)
 end
 
 -- the quantity input (NumericInputSpinnerTemplate): our control box where its art was
@@ -589,9 +527,6 @@ local function DressSpinner(box)
 	DressStepper(box.IncrementButton, "right")
 	DressStepper(box.DecrementButton, "left")
 end
-
-
---[[ Crafting page: search box (as Blizzard/SpellBook.lua's) ]]--
 
 
 --[[ Crafting page: the recipe list's rows ]]--
@@ -746,10 +681,7 @@ local function DressLinkButton(button, bar)
 		button:SetPoint("LEFT", rank, "RIGHT", LINK_GAP, 0)
 		button:SetSize(LINK_SIZE, LINK_SIZE)
 	end
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetAllPoints(button)
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
+	local fill = Kit.ButtonBox(button)
 	local icon = button:CreateTexture(nil, "ARTWORK", nil, 7)
 	icon:SetTexture(F.media .. "Media\\Tabs\\guild_chat")
 	icon:SetPoint("TOPLEFT", fill, "TOPLEFT", 2, -2)
@@ -772,8 +704,8 @@ local function DressCrafting(page)
 	F.Call(DressLinkButton, page.LinkButton, page.RankBar)
 	F.Call(DressRecipeList, page.RecipeList)
 	F.Call(DressSchematic, page.SchematicForm)
-	F.Call(DressThreeSlice, page.CreateButton)
-	F.Call(DressThreeSlice, page.CreateAllButton)
+	F.Call(Kit.StyledButton, page.CreateButton, "primary") -- (the window's main button)
+	F.Call(Kit.ThreeSlice, page.CreateAllButton)
 	F.Call(DressSpinner, page.CreateMultipleInputBox)
 end
 

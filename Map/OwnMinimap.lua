@@ -23,6 +23,7 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+local T = F.Theme
 
 local OwnMinimap = {}
 ns.OwnMinimap = OwnMinimap
@@ -197,7 +198,7 @@ local function MemberEnter(self)
 	if color then
 		GameTooltip:SetText(name, color.r, color.g, color.b)
 	else
-		GameTooltip:SetText(name, 1, 1, 1)
+		GameTooltip:SetText(name, T.RGBA("text"))
 	end
 	GameTooltip:Show()
 end
@@ -620,7 +621,10 @@ local function Create()
 	marks:Hide()
 	waypoint = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY"))
 	waypoint:SetSize(WAYPOINT_SIZE, WAYPOINT_SIZE)
-	ns.SetIcon(waypoint, ns.PickIcon(ns.MEDIA .. "Tracking\\focus", "Waypoint-MapPin-Tracked"))
+	-- the destination as on the world map: our cyan selection ring, no icon of its own (Pins.lua)
+	waypoint:SetTexture(ns.RING)
+	waypoint:SetDesaturated(true) -- (the art is gold: grey first, then the accent)
+	waypoint:SetVertexColor(F.Theme.RGBA("accent"))
 	waypoint:Hide()
 	targetArrow = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY", nil, 2))
 	targetArrow:SetTexture(QUEST_ARROW)

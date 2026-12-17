@@ -15,7 +15,7 @@ local L = ns.L
 local Quests = ns:NewModule("Quests")
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 local settings
 
 
@@ -180,8 +180,8 @@ local function BuildItemQuests()
 						itemQuests[key] = itemQuests[key] or {}
 						-- the counts the game gives, else those of the text
 						local fulfilled, required = objective.numFulfilled, objective.numRequired
-						if type(fulfilled) ~= "number" or issecretvalue(fulfilled) then fulfilled = tonumber(have) end
-						if type(required) ~= "number" or issecretvalue(required) then required = tonumber(need) end
+						if type(fulfilled) ~= "number" or IsSecret(fulfilled) then fulfilled = tonumber(have) end
+						if type(required) ~= "number" or IsSecret(required) then required = tonumber(need) end
 						table.insert(itemQuests[key], {title = info.title, have = fulfilled, need = required,
 							done = objective.finished and true or false})
 					end
@@ -195,7 +195,7 @@ end
 local function AddItemQuests(tooltip, data)
 	if not ns.db.tooltip.questItem or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then return end
 	local id = data and data.id
-	if not id or issecretvalue(id) then return end
+	if not id or IsSecret(id) then return end
 	local name = GetItemInfo(id)
 	if not F.ReadableText(name) then return end
 	if itemsDirty then BuildItemQuests() end

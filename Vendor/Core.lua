@@ -29,10 +29,16 @@
 	other items or a currency (always: the cost in the question), and one of MERCHANT_HIGH_PRICE_COST
 	or more. Buying back an item still refundable: the game asks itself (its MerchantFrame hears
 	MERCHANT_CONFIRM_TRADE_TIMER_REMOVAL; it is shown, only invisible).
+	The most that can be bought: the money, the items and currencies it costs, the merchant's
+	stock and the room in the bags. One call of the merchant's largest lot goes at once, as the
+	game's click; more go one at a time (Queue): the next once the bags have the last, a stop on
+	the game's error, "Buying 40 / 100" in the foot and a line in the chat at the end.
 
 	Performance: closed, nothing runs but two hooks on MerchantFrame and MERCHANT_CLOSED. Open,
 	the stock is read once per burst of MERCHANT_UPDATE / BAG_UPDATE (READ_DELAY later), each
-	item's "known" and upgrade cached by link. Values from the game pass F.Readable* first.
+	item's "known" and upgrade cached by link; an item the game has not loaded yet is read
+	again only when it comes (GET_ITEM_INFO_RECEIVED, listened to only while one is awaited).
+	Values from the game pass F.Readable* first.
 --]]
 
 local _, F = ...
@@ -73,10 +79,19 @@ F.AddStrings({
 	VND_BUY = "Buy",
 	VND_BUY_TIP = "Buy the quantity chosen.",
 	VND_MAX = "Max",
-	VND_MAX_TIP = "As many as your money (and the merchant's stock) allows.",
+	VND_MAX_TIP = "As many as your money, the merchant's stock and the room in your bags allow.",
 	VND_TOTAL = "Total: %s",
 	VND_POOR = "Not enough to buy it.",
+	VND_FULL = "Your bags have no room for it.",
+	VND_BUSY = "Still buying: wait for it to end.",
 	VND_BUY_Q = "Buy %s for %s?",
+	VND_PROGRESS = "Buying %d / %d",
+	VND_SUM = "Bought %s for %s.",
+	VND_SUM_STOP = "Bought %s for %s; stopped at %d of %d. %s",
+	VND_SUM_NONE = "Bought nothing. %s",
+	VND_STOP_CLOSED = "The vendor window closed.",
+	VND_STOP_SILENT = "No answer from the server.",
+	VND_STOP_GONE = "The merchant no longer sells it.",
 	VND_ITEM_TIP = "Click: select. Right-click: buy one. Shift-click: link. Ctrl-click: try on.",
 	VND_BUYBACK_EMPTY = "Nothing sold here yet.",
 	VND_BUYBACK_TIP = "Click: buy it back.",
@@ -126,10 +141,19 @@ F.AddStrings({
 	VND_BUY = "Comprar",
 	VND_BUY_TIP = "Compra a quantidade escolhida.",
 	VND_MAX = "Máx",
-	VND_MAX_TIP = "Quantos o seu dinheiro (e o estoque do vendedor) permitir.",
+	VND_MAX_TIP = "Quantos o seu dinheiro, o estoque do vendedor e o espaço nas bolsas permitirem.",
 	VND_TOTAL = "Total: %s",
 	VND_POOR = "Não dá para comprar.",
+	VND_FULL = "Não cabe nas bolsas.",
+	VND_BUSY = "Ainda comprando: espere terminar.",
 	VND_BUY_Q = "Comprar %s por %s?",
+	VND_PROGRESS = "Comprando %d / %d",
+	VND_SUM = "Comprou %s por %s.",
+	VND_SUM_STOP = "Comprou %s por %s; parou em %d de %d. %s",
+	VND_SUM_NONE = "Nada comprado. %s",
+	VND_STOP_CLOSED = "A janela do vendedor fechou.",
+	VND_STOP_SILENT = "O servidor não respondeu.",
+	VND_STOP_GONE = "O vendedor não vende mais o item.",
 	VND_ITEM_TIP = "Clique: seleciona. Botão direito: compra um. Shift+clique: link. Ctrl+clique: provar.",
 	VND_BUYBACK_EMPTY = "Nada vendido aqui ainda.",
 	VND_BUYBACK_TIP = "Clique: compra de volta.",
@@ -160,6 +184,11 @@ local READ_DELAY = 0.15 -- a burst of updates read once, this long after the las
 local MAX_COSTS = MAX_ITEM_COST or 3 -- items and currencies one purchase may cost
 local HIGH_PRICE = MERCHANT_HIGH_PRICE_COST or 1500000 -- the game asks first from this price (150 gold)
 local CHUNKS = 10 -- at most this many of the merchant's largest lots in one Buy
+local NEXT_DELAY = 0.1 -- a queued purchase this long after the bags got the one before
+local STEP_TIMEOUT = 3 -- a queued purchase the bags have not got by then: the queue stops
+local AWAIT_TRIES = 2 -- an item not loaded yet: the stock read again at most this many times for it
+local NUM_BAGS = NUM_BAG_SLOTS or 4 -- the backpack and the bags (0..NUM_BAGS); the reagent bag apart
+local REAGENT_BAG = Enum.BagIndex and Enum.BagIndex.ReagentBag
 
 
 --[[ Saved data ]]--
@@ -248,13 +277,38 @@ end
 --[[ The stock and the buyback ]]--
 
 -- Stock.list: every item the merchant sells (tables made again on each read), in its order:
---   index, name, icon, link, itemID, quality, price (one lot), stack (items in a lot), available
---   (lots left; -1: no limit), usable, purchasable, extended (paid with items / currencies),
---   costs (CostsOf), known, upgrade (Hub/Upgrade.lua's percentage, "new" or nil), kind (item
---   type and subtype), quest (it starts a quest), fold (the search, built when needed)
+--   index, name, icon, link, itemID, currency (a currency sold: its ID), quality, price (one
+--   lot), stack (items in a lot), available (lots left; -1: no limit), usable, purchasable,
+--   extended (paid with items / currencies), costs (CostsOf), known, upgrade (Hub/Upgrade.lua's
+--   percentage, "new" or nil), kind (item type and subtype), quest (it starts a quest), fold
+--   (the search, built when needed)
 -- Stock.buyback: what was sold, the latest first: index, name, icon, link, quality, price, count, usable
 local Stock = {list = {}, buyback = {}, version = 0}
 ns.Stock = Stock
+
+-- The stock's items the game had not loaded at the last read (no name, link or quality): asked
+-- for, and the stock read again when one of them comes (GET_ITEM_INFO_RECEIVED with success,
+-- listened to only while one is awaited; another item's data, a chat link or a tooltip, reads
+-- nothing). An item that comes and is still not readable reads again AWAIT_TRIES times at most.
+local awaited, tries = {}, {}
+local itemData = CreateFrame("Frame")
+
+itemData:SetScript("OnEvent", function(_, _, itemID, success)
+	itemID = ReadableNumber(itemID)
+	if not (itemID and awaited[itemID]) then return end
+	awaited[itemID] = nil
+	if next(awaited) == nil then itemData:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
+	if not Readable(success) then return end
+	tries[itemID] = (tries[itemID] or 0) + 1
+	if tries[itemID] <= AWAIT_TRIES then ns.ReadSoon() end
+end)
+
+-- the window closed: nothing awaited any more
+local function ForgetAwaited()
+	wipe(awaited)
+	wipe(tries)
+	itemData:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+end
 
 local function Quality(link)
 	if not (link and C_Item and C_Item.GetItemInfo) then return nil end
@@ -280,6 +334,8 @@ end
 function Stock:Read()
 	local list = {}
 	local hub = HubMerchant()
+	local before = awaited
+	awaited = {}
 	for index = 1, ReadableNumber(GetMerchantNumItems()) or 0 do
 		local info = C_MerchantFrame and C_MerchantFrame.GetItemInfo and C_MerchantFrame.GetItemInfo(index)
 		if info then
@@ -295,6 +351,7 @@ function Stock:Read()
 			local entry = {
 				index = index, name = name or "?", icon = icon, link = link,
 				itemID = ReadableNumber(GetMerchantItemID and GetMerchantItemID(index)) or ItemIDOf(link),
+				currency = ReadableNumber(info.currencyID),
 				quality = Quality(link), price = ReadableNumber(info.price) or 0,
 				stack = max(ReadableNumber(info.stackCount) or 1, 1), available = available or -1,
 				usable = Readable(info.isUsable) and true or false, purchasable = Readable(info.isPurchasable) ~= false,
@@ -305,9 +362,21 @@ function Stock:Read()
 			entry.known = link ~= nil and hub ~= nil and hub.IsKnown ~= nil and hub:IsKnown(index, link) or false
 			entry.upgrade = Upgrade(link)
 			list[#list + 1] = entry
+			local itemID = entry.itemID
+			if itemID and not entry.currency and not (name and link and entry.quality) then
+				awaited[itemID] = true
+				if not before[itemID] and C_Item and C_Item.RequestLoadItemDataByID then
+					pcall(C_Item.RequestLoadItemDataByID, itemID)
+				end
+			end
 		end
 	end
 	self.list = list
+	if next(awaited) then
+		itemData:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+	else
+		itemData:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+	end
 
 	local buyback = {}
 	for index = ReadableNumber(GetNumBuybackItems()) or 0, 1, -1 do
@@ -347,67 +416,205 @@ end
 
 --[[ Buying ]]--
 
--- How many items (not lots) of entry can be bought now: the money, the costs in items, the
--- merchant's stock and CHUNKS of its largest lot (one lot only for what other items pay).
+-- Queue: a Buy of more than one call of the merchant's largest lot, one call at a time: the next
+-- NEXT_DELAY after the bags have the last (BAG_UPDATE_DELAYED, the item's count checked); a stop
+-- on the game's error (UI_ERROR_MESSAGE), on no answer (STEP_TIMEOUT) or when the window closes;
+-- a line in the chat at the end. Fields: active, entry, total and done (items), chunk (items in
+-- a call), asked (items of the call waiting; 0: none), before (the count before it), step.
+local Queue = {active = false, total = 0, done = 0, asked = 0, step = 0}
+ns.Queue = Queue
+local watcher = CreateFrame("Frame")
+
+-- can this be paid now (the game's own answer when it has one)
+function ns.Affordable(entry)
+	if CanAffordMerchantItem and Readable(CanAffordMerchantItem(entry.index)) == false then return false end
+	return entry.price <= ns.Money()
+end
+
+-- how many of a cost the player has (an item, or a currency by its link), or nil when unknown
+local function Owned(cost)
+	if not cost.link then return nil end
+	if cost.currency then
+		local api = C_CurrencyInfo
+		if not (api and api.GetCurrencyInfoFromLink) then return nil end
+		local ok, info = pcall(api.GetCurrencyInfoFromLink, cost.link)
+		return ok and type(info) == "table" and ReadableNumber(info.quantity) or nil
+	end
+	if C_Item and C_Item.GetItemCount then
+		return ReadableNumber(C_Item.GetItemCount(cost.link, false, false, true)) or 0
+	end
+end
+
+-- The items of entry the bags can still take: a stack in each free slot of a bag that may hold it
+-- (a quiver only arrows; the reagent bag only reagents) and what its stacks there still hold.
+-- nil: no limit known (a currency, an item the game has not loaded yet).
+local function Room(entry)
+	local itemID, container = entry.itemID, C_Container
+	if entry.currency or not (itemID and container and container.GetContainerNumFreeSlots
+		and C_Item and C_Item.GetItemMaxStackSizeByID) then return nil end
+	local stack = ReadableNumber(C_Item.GetItemMaxStackSizeByID(itemID))
+	if not stack or stack < 1 then return nil end
+	local family = C_Item.GetItemFamily and ReadableNumber(C_Item.GetItemFamily(itemID)) or 0
+	local room = 0
+	local function Count(bag, any)
+		local free, bagFamily = container.GetContainerNumFreeSlots(bag)
+		bagFamily = ReadableNumber(bagFamily) or 0
+		if not any and bagFamily ~= 0 and bit.band(bagFamily, family) == 0 then return end
+		room = room + (ReadableNumber(free) or 0) * stack
+		if stack == 1 then return end
+		for slot = 1, ReadableNumber(container.GetContainerNumSlots(bag)) or 0 do
+			local info = container.GetContainerItemInfo(bag, slot)
+			if type(info) == "table" and ReadableNumber(info.itemID) == itemID then
+				room = room + max(stack - (ReadableNumber(info.stackCount) or stack), 0)
+			end
+		end
+	end
+	for bag = 0, NUM_BAGS do Count(bag) end
+	if REAGENT_BAG and REAGENT_BAG > NUM_BAGS and C_Item.GetItemInfo
+		and Readable(select(17, C_Item.GetItemInfo(itemID))) then
+		Count(REAGENT_BAG, true)
+	end
+	return room
+end
+
+-- How many items (not lots) of entry can be bought now, in whole lots: the money, the costs in
+-- items and currencies, the merchant's stock, the room in the bags and CHUNKS of its largest lot
+-- (one lot only for what other items pay). Second: the bags' room (nil: no limit known).
 function ns.MaxQuantity(entry)
 	if not (entry and entry.purchasable) then return 0 end
 	local lots = math.huge
 	if entry.price > 0 then lots = floor(ns.Money() / entry.price) end
 	for _, cost in ipairs(entry.costs) do
-		if cost.link and not cost.currency and C_Item and C_Item.GetItemCount then
-			local have = ReadableNumber(C_Item.GetItemCount(cost.link, false, false, true)) or 0
-			lots = min(lots, floor(have / max(cost.value, 1)))
-		end
+		local have = Owned(cost)
+		if have then lots = min(lots, floor(have / max(cost.value, 1))) end
 	end
 	if entry.available >= 0 then lots = min(lots, entry.available) end
+	local room = Room(entry)
+	if room then lots = min(lots, floor(room / entry.stack)) end
 	local index = Locate(entry)
 	local largest = index and ReadableNumber(GetMerchantItemMaxStack(index)) or entry.stack
 	largest = max(largest, entry.stack)
-	local cap = entry.extended and largest or largest * CHUNKS
-	if lots == math.huge then return cap end
-	return min(lots * entry.stack, cap)
+	local most = entry.extended and largest or largest * CHUNKS
+	if lots ~= math.huge then most = min(lots * entry.stack, most) end
+	return floor(most / entry.stack) * entry.stack, room
 end
 
 -- can it be bought now: true, or false and why
 function ns.CanBuy(entry)
 	if not entry then return false, L.VND_PICK end
-	if ns.MaxQuantity(entry) < entry.stack then return false, L.VND_POOR end
+	if Queue.active then return false, L.VND_BUSY end
+	if not ns.Affordable(entry) then return false, L.VND_POOR end
+	local most, room = ns.MaxQuantity(entry)
+	if most < entry.stack then return false, room and room < entry.stack and L.VND_FULL or L.VND_POOR end
 	return true
 end
 
--- quantity items in calls of the merchant's largest lot
-local function BuyNow(entry, quantity)
+-- "20x [Arrow]"
+local function What(entry, quantity)
+	return (quantity > 1 and (quantity .. "x ") or "") .. (entry.link or entry.name)
+end
+
+-- how many of the item the bags hold (nil: it cannot be counted, a currency)
+local function Held(entry)
+	if entry.currency or not (entry.itemID and C_Item and C_Item.GetItemCount) then return nil end
+	return ReadableNumber(C_Item.GetItemCount(entry.itemID))
+end
+
+-- the queue ended: the line in the chat (what came, for how much, why it stopped), the foot again
+local function Finish(reason)
+	if not Queue.active then return end
+	Queue.active, Queue.asked = false, 0
+	watcher:UnregisterAllEvents()
+	local entry, done = Queue.entry, Queue.done
+	if done <= 0 then
+		F:Print(L.VND_SUM_NONE:format(reason or ""))
+	elseif reason then
+		F:Print(L.VND_SUM_STOP:format(What(entry, done), ns.CostText(entry, done / entry.stack), done, Queue.total, reason))
+	else
+		F:Print(L.VND_SUM:format(What(entry, done), ns.CostText(entry, done / entry.stack)))
+	end
+	ns:Fire("Buying")
+end
+
+local Step
+
+-- the call waiting came: the next one a moment later
+local function Settle()
+	Queue.done = Queue.done + Queue.asked
+	Queue.asked = 0
+	if Queue.done >= Queue.total then return Finish() end
+	ns:Fire("Buying")
+	ns:Defer("buyNext", function() F.Call(Step) end, NEXT_DELAY)
+end
+
+Step = function()
+	if not Queue.active or Queue.asked > 0 then return end
+	local entry = Queue.entry
+	local index = Locate(entry)
+	if not index then return Finish(L.VND_STOP_GONE) end
+	local amount = min(Queue.total - Queue.done, Queue.chunk)
+	Queue.asked, Queue.before, Queue.step = amount, Held(entry), Queue.step + 1
+	if not pcall(BuyMerchantItem, index, amount) then return Finish(L.VND_FAILED) end
+	ns:Fire("Buying")
+	local step = Queue.step
+	ns:Defer("buyWait", function()
+		if Queue.active and Queue.asked > 0 and Queue.step == step then Finish(L.VND_STOP_SILENT) end
+	end, STEP_TIMEOUT)
+end
+
+watcher:SetScript("OnEvent", function(_, event, _, message)
+	if not Queue.active then return end
+	if event == "UI_ERROR_MESSAGE" then
+		Finish(ReadableText(message) or L.VND_FAILED)
+	elseif Queue.asked > 0 then
+		-- (BAG_UPDATE_DELAYED, CURRENCY_DISPLAY_UPDATE: the call waiting came when the count grew)
+		local before, now = Queue.before, Held(Queue.entry)
+		if not (before and now) or now > before then Settle() end
+	end
+end)
+
+-- quantity items of entry (whole lots): one call of the merchant's largest lot at once, as the
+-- game's click; more in the queue
+local function Start(entry, quantity)
+	if Queue.active then return end
 	local index = Locate(entry)
 	if not index then return end
 	local largest = max(ReadableNumber(GetMerchantItemMaxStack(index)) or entry.stack, entry.stack)
 	local chunk = max(floor(largest / entry.stack) * entry.stack, entry.stack)
-	local left = quantity
-	while left > 0 do
-		local amount = min(left, chunk)
-		if not Try(BuyMerchantItem, index, amount) then return end
-		left = left - amount
+	if quantity <= chunk then
+		Try(BuyMerchantItem, index, quantity)
+		return
 	end
+	Queue.entry, Queue.total, Queue.done, Queue.chunk = entry, quantity, 0, chunk
+	Queue.asked, Queue.before, Queue.active = 0, nil, true
+	for _, event in ipairs({"BAG_UPDATE_DELAYED", "CURRENCY_DISPLAY_UPDATE", "UI_ERROR_MESSAGE"}) do
+		pcall(watcher.RegisterEvent, watcher, event)
+	end
+	Step()
 end
 
 -- From a click: quantity items (a whole number of lots; nil: one lot). Asks first as the game
 -- does: paid with items or a currency, or from HIGH_PRICE.
 function ns.Buy(entry, quantity)
 	if not entry then return end
+	local can, why = ns.CanBuy(entry)
+	if not can then
+		if not Queue.active then F:Print(why) end -- (a queue going on: the foot shows it)
+		return
+	end
 	quantity = max(quantity or entry.stack, entry.stack)
-	quantity = floor(quantity / entry.stack) * entry.stack
-	quantity = min(quantity, ns.MaxQuantity(entry))
+	quantity = floor(min(quantity, (ns.MaxQuantity(entry))) / entry.stack) * entry.stack
 	if quantity < entry.stack then
 		F:Print(L.VND_POOR)
 		return
 	end
 	local lots = quantity / entry.stack
-	local what = (quantity > 1 and (quantity .. "x ") or "") .. (entry.link or entry.name)
 	if #entry.costs > 0 or entry.price * lots >= HIGH_PRICE then
-		F.UI.Confirm({text = L.VND_BUY_Q:format(what, ns.CostText(entry, lots)), accept = L.VND_BUY,
-			onAccept = function() BuyNow(entry, quantity) end})
+		F.UI.Confirm({text = L.VND_BUY_Q:format(What(entry, quantity), ns.CostText(entry, lots)), accept = L.VND_BUY,
+			onAccept = function() Start(entry, quantity) end})
 		return
 	end
-	BuyNow(entry, quantity)
+	Start(entry, quantity)
 end
 
 function ns.Buyback(entry)
@@ -503,7 +710,10 @@ local function Hook()
 end
 
 -- Ours closed (Window.lua's onClose): the session ends with it, unless the game's window takes over.
+-- A queue of purchases stops either way, and no item is awaited any more.
 function ns.Closed()
+	Finish(L.VND_STOP_CLOSED)
+	ForgetAwaited()
 	if switching then return end
 	local frame = GameFrame()
 	if frame and frame:IsShown() and HideUIPanel then

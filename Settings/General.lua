@@ -55,7 +55,8 @@ end
 
 S:AddPage({key = "general", title = L.PAGE_GENERAL, icon = F.media .. "Hub\\Media\\icon", group = "general",
 	order = 0, domain = "core", desc = L.GENERAL_DESC,
-	db = function() return F.saved end, defaults = {launcher = {hide = false}}},
+	-- (the options button is hidden by default: the chat's sidebar has one, Launcher.lua)
+	db = function() return F.saved end, defaults = {launcher = {hide = true}}},
 	function(P)
 		P:Section(L.SEC_LAUNCHER)
 		P:Check{"launcher.hide", L.OPT_LAUNCHER, invert = true, tip = L.OPT_LAUNCHER_TIP,

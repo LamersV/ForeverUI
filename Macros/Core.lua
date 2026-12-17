@@ -329,10 +329,13 @@ end
 
 --[[ Icons for the picker ]]--
 
-local provider -- the game's IconDataProviderMixin (the same icons as its picker), while the picker shows
+-- while the picker shows (ns.ReleaseIcons when it goes): the game's IconDataProviderMixin (the
+-- same icons as its picker), the list made of it and the folded file names of those that have one
+local provider, allIcons, namedIcons
 
--- every icon the game's picker offers (the question mark first)
+-- every icon the game's picker offers (the question mark first), made once while the picker shows
 function ns.AllIcons()
+	if allIcons then return allIcons end
 	if not provider and CreateAndInitFromMixin and IconDataProviderMixin and IconDataProviderExtraType then
 		local ok, made = pcall(CreateAndInitFromMixin, IconDataProviderMixin, IconDataProviderExtraType.Spellbook)
 		if ok then provider = made end
@@ -347,10 +350,24 @@ function ns.AllIcons()
 			icons[#icons + 1] = icon
 		end
 	end
+	allIcons = icons
 	return icons
 end
 
+-- {icon, folded file name} of the game's icons given by name (the others are file IDs), in the
+-- list's order: folded once while the picker shows
+local function NamedIcons()
+	if namedIcons then return namedIcons end
+	local named = {}
+	for _, icon in ipairs(ns.AllIcons()) do
+		if type(icon) == "string" then named[#named + 1] = {icon, F.Fold((icon:gsub("^.*\\", "")))} end
+	end
+	if allIcons then namedIcons = named end
+	return named
+end
+
 function ns.ReleaseIcons()
+	allIcons, namedIcons = nil, nil
 	if provider then
 		pcall(provider.Release, provider)
 		provider = nil
@@ -406,8 +423,9 @@ function ns.IconsFor(query)
 	local out, seen = {}, {}
 	SpellIcons(query, out, seen)
 	ItemIcons(query, out, seen)
-	for _, icon in ipairs(ns.AllIcons()) do
-		if type(icon) == "string" and not seen[icon] and F.Fold(icon:gsub("^.*\\", "")):find(query, 1, true) then
+	for _, each in ipairs(NamedIcons()) do
+		local icon = each[1]
+		if not seen[icon] and each[2]:find(query, 1, true) then
 			seen[icon] = true
 			out[#out + 1] = icon
 		end

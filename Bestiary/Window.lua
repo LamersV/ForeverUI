@@ -2,16 +2,18 @@
 	ForeverUI - Bestiary: the Inspect window (docs/interfaces/inspecionar.html)
 
 	680 x 500 (UI.Window with our medallion: the creature type's painted icon). The pages
-	(Overview, Weaknesses, Bestiary) are bookmarks on the right edge, as the other windows' side
+	(Overview, Bestiary) are bookmarks on the right edge, as the other windows' side
 	tabs (Kit.SideTabBox); the source chip ("Live" / "From the bestiary") and "Follow the target"
 	sit in the title bar. Below, the model on the left (236 wide, our model
 	backdrop, zoom / rotate / reset buttons, the rank and reaction tags and where it was seen)
 	and a card with the tab's page on the right.
 
 	The NPC shown is "live" while a unit token shows it (target, focus, mouseover, a nameplate):
-	the model is SetUnit's and health, auras and casts follow the unit's events, which are only
-	registered while the window is open. Otherwise it comes from the bestiary: the model by its
-	saved display id or SetCreature(npcID), the rest from the saved entry.
+	the model is SetUnit's and health, auras and casts follow the unit's events, registered for
+	that token only and only while the window is open; each event redraws its own part (in a
+	fight the health events alone come several times a second). Otherwise it comes from the
+	bestiary: the model by its saved display id or SetCreature(npcID), the rest from the saved
+	entry.
 
 	Built the first time it opens. Nothing here writes on a game frame.
 --]]
@@ -61,7 +63,7 @@ local query, typeFilter, raresOnly = "", nil, false
 local zoom, facing, dragX, modelLoaded, modelTries = 1, 0, 0, false, 0
 
 -- forward declarations (the pieces call each other)
-local Refresh, RefreshOverview, FillList, ShowTab, Resolve
+local Refresh, RefreshOverview, FillList, ShowTab, Resolve, FollowUnit
 
 
 --[[ Small helpers ]]--
@@ -603,6 +605,22 @@ local function RefreshHealth(unit)
 	return true
 end
 
+-- your threat on the live NPC, in its cell (the threat events redraw only this)
+local function RefreshThreat(unit)
+	local threat
+	if unit and UnitDetailedThreatSituation then
+		local ok, _, status, percent = pcall(UnitDetailedThreatSituation, "player", unit)
+		percent, status = ok and ReadableNumber(percent), ok and ReadableNumber(status)
+		if percent then
+			local r, g, b
+			if status and GetThreatStatusColor then r, g, b = GetThreatStatusColor(status) end
+			SetCell(o.cells.threat, L.BES_THREAT_YOU:format(floor(percent + 0.5)), r, g, b)
+			threat = true
+		end
+	end
+	if not threat then SetCell(o.cells.threat, nil) end
+end
+
 local function RefreshSheet(unit, entry)
 	local c = o.cells
 	-- level, in the difficulty colour
@@ -637,18 +655,7 @@ local function RefreshSheet(unit, entry)
 	end
 	SetCell(c.speed, speed and speed > 0 and ("%d%%"):format(floor(speed / BASE_SPEED * 100 + 0.5)) or nil)
 
-	local threat
-	if unit and UnitDetailedThreatSituation then
-		local ok, _, status, percent = pcall(UnitDetailedThreatSituation, "player", unit)
-		percent, status = ok and ReadableNumber(percent), ok and ReadableNumber(status)
-		if percent then
-			local r, g, b
-			if status and GetThreatStatusColor then r, g, b = GetThreatStatusColor(status) end
-			SetCell(c.threat, L.BES_THREAT_YOU:format(floor(percent + 0.5)), r, g, b)
-			threat = true
-		end
-	end
-	if not threat then SetCell(c.threat, nil) end
+	RefreshThreat(unit)
 end
 
 local function RefreshAuras(unit)
@@ -682,7 +689,7 @@ local function RefreshAuras(unit)
 		end
 	end
 	HideAll(o.auraButtons, count + 1)
-	o.auras:SetShown(count > 0)
+	o.hasAuras = count > 0 -- (the stack shows the icons' row: RefreshOverview)
 
 	local lines = {}
 	if count == 0 then
@@ -719,12 +726,11 @@ local function RefreshCast(unit)
 	local cast = ReadCast(unit)
 	o.castInfo = nil
 	o.castDriver:Hide()
+	o.hasCast = cast ~= nil -- (the stack shows the bar: RefreshOverview)
 	if not cast then
-		o.cast:Hide()
 		o.castNote:SetLabel(L.BES_CAST_NONE)
 		return
 	end
-	o.cast:Show()
 	SetIcon(o.castIcon, cast.texture)
 	local locked = cast.locked
 	if IsSecret(locked) then locked = nil end
@@ -771,7 +777,10 @@ local function CombatText(entry)
 	return L.BES_COMBAT_SEEN:format(entry.seen, When(entry.last))
 end
 
-RefreshOverview = function()
+-- The overview: everything read again; or, with parts (the live NPC's events: FlushLive), only
+-- the live parts named (parts.auras, parts.cast: their size may change), the rest kept as it is,
+-- and the pieces stacked again.
+RefreshOverview = function(parts)
 	if not frame or not frame:IsShown() or ns.db.tab ~= "overview" then return end
 	local entry, unit = current.entry, current.unit
 	local stack = UI.Stack(o.content, 0, 0, GAP)
@@ -779,12 +788,13 @@ RefreshOverview = function()
 		o.hCast, o.cast, o.castNote, o.hCombat, o.combat, o.hSpots, o.spotsNote}
 	for _, piece in ipairs(all) do piece:Hide() end
 	for _, link in ipairs(o.spots) do link:Hide() end
-	o.castDriver:Hide()
+	if not parts or parts.cast then o.castDriver:Hide() end
 	-- the fixed health block, live only
 	local live = current.id and entry and unit
 	o.vitals:SetShown(live and true or false)
 	if live then
-		PlaceArea(RefreshHealth(unit) and VITALS_H or (VITALS_H - BAR_H - T.space.xs))
+		if not parts then o.hasPower = RefreshHealth(unit) end
+		PlaceArea(o.hasPower and VITALS_H or (VITALS_H - BAR_H - T.space.xs))
 	else
 		PlaceArea(0)
 	end
@@ -801,15 +811,15 @@ RefreshOverview = function()
 	end
 	Add(o.hSheet)
 	Add(o.sheet)
-	RefreshSheet(unit, entry)
+	if not parts then RefreshSheet(unit, entry) end
 	if unit then
 		Add(o.hAuras, T.space.lg)
-		RefreshAuras(unit)
-		if o.auras:IsShown() then stack:Add(o.auras) end
+		if not parts or parts.auras then RefreshAuras(unit) end
+		if o.hasAuras then Add(o.auras) end
 		Add(o.auraNote, T.space.xs)
 		Add(o.hCast, T.space.lg)
-		RefreshCast(unit)
-		if o.cast:IsShown() then stack:Add(o.cast) end
+		if not parts or parts.cast then RefreshCast(unit) end
+		if o.hasCast then Add(o.cast) end
 		if o.castNote.fuiLabel:GetText() ~= "" then Add(o.castNote, T.space.xs) end
 	end
 	Add(o.hCombat, T.space.lg)
@@ -996,6 +1006,57 @@ local function BuildBestiary(page)
 end
 
 
+--[[ The live NPC's events ]]--
+
+-- Its unit events, for its token only (the game filters them by unit), on a frame of ours that
+-- follows the token shown (FollowUnit, from Refresh) and drops them when the window closes
+-- (Listen). Each marks its part of the overview, redrawn on the next frame: health and power
+-- the bars (a fight sends many a second), threat its cell, auras and casts their part and the
+-- stack (they change size); level, faction and rank all of it.
+local LIVE_EVENTS = {
+	UNIT_HEALTH = "health", UNIT_MAXHEALTH = "health", UNIT_POWER_UPDATE = "health", UNIT_MAXPOWER = "health",
+	UNIT_DISPLAYPOWER = "health", UNIT_AURA = "auras", UNIT_THREAT_LIST_UPDATE = "threat",
+	UNIT_SPELLCAST_START = "cast", UNIT_SPELLCAST_STOP = "cast", UNIT_SPELLCAST_FAILED = "cast",
+	UNIT_SPELLCAST_INTERRUPTED = "cast", UNIT_SPELLCAST_DELAYED = "cast", UNIT_SPELLCAST_CHANNEL_START = "cast",
+	UNIT_SPELLCAST_CHANNEL_UPDATE = "cast", UNIT_SPELLCAST_CHANNEL_STOP = "cast",
+	UNIT_SPELLCAST_INTERRUPTIBLE = "cast", UNIT_SPELLCAST_NOT_INTERRUPTIBLE = "cast",
+	UNIT_LEVEL = "all", UNIT_FACTION = "all", UNIT_CLASSIFICATION_CHANGED = "all",
+}
+local liveFrame = CreateFrame("Frame")
+local liveUnit -- the token its events are registered for
+local livePending = {} -- part -> true, until the next frame
+
+-- the events registered for this token (nil: none)
+FollowUnit = function(unit)
+	if unit == liveUnit then return end
+	liveFrame:UnregisterAllEvents()
+	wipe(livePending)
+	liveUnit = unit
+	if not unit then return end
+	for event in pairs(LIVE_EVENTS) do pcall(liveFrame.RegisterUnitEvent, liveFrame, event, unit) end
+end
+
+local function FlushLive()
+	local unit = current.unit
+	if unit and unit == liveUnit and frame and frame:IsShown() and ns.db.tab == "overview" then
+		-- (power came or went: the health block changes size, all of it again)
+		if livePending.all or (livePending.health and RefreshHealth(unit) ~= o.hasPower) then
+			RefreshOverview()
+		else
+			if livePending.threat then RefreshThreat(unit) end
+			if livePending.auras or livePending.cast then RefreshOverview(livePending) end
+		end
+	end
+	wipe(livePending)
+end
+
+liveFrame:SetScript("OnEvent", F:Track("bestiary:live", function(_, event)
+	if ns.db.tab ~= "overview" then return end
+	livePending[LIVE_EVENTS[event] or "all"] = true
+	F:NextFrame("Bestiary:live", FlushLive)
+end))
+
+
 --[[ The window ]]--
 
 ShowTab = function(key)
@@ -1006,6 +1067,7 @@ end
 
 Refresh = function()
 	if not frame or not frame:IsShown() then return end
+	FollowUnit(current.unit) -- (the live NPC's events follow the token shown)
 	RefreshHeader()
 	local tab = ns.db.tab
 	if tab == "overview" then
@@ -1038,33 +1100,18 @@ Resolve = function()
 	Refresh()
 end
 
--- unit events of the NPC shown: its overview redrawn on the next frame
-local function OnUnitEvent(_, unit)
-	if unit == current.unit and current.unit and ns.db.tab == "overview" then
-		F:NextFrame("Bestiary:live", RefreshOverview)
-	end
-end
-
 local function OnTokens()
 	F:NextFrame("Bestiary:tokens", Resolve)
 end
 
-local UNIT_EVENTS = {
-	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_AURA",
-	"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
-	"UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE",
-	"UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
-	"UNIT_THREAT_LIST_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED",
-}
 local TOKEN_EVENTS = {"NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_FOCUS_CHANGED"}
 
+-- (the live NPC's own events follow the token shown: FollowUnit, from Refresh)
 local function Listen(on)
-	for _, event in ipairs(UNIT_EVENTS) do
-		if on then ns:RegisterEvent(event, OnUnitEvent) else ns:UnregisterEvent(event, OnUnitEvent) end
-	end
 	for _, event in ipairs(TOKEN_EVENTS) do
 		if on then ns:RegisterEvent(event, OnTokens) else ns:UnregisterEvent(event, OnTokens) end
 	end
+	if not on then FollowUnit(nil) end
 end
 
 local function BuildChip(parent)

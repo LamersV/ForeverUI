@@ -41,8 +41,8 @@ local ARROW_SIZE = 30 -- on screen, times the pin scale option
 local MEMBER_SIZE = 14
 local POI_ICONS = "Interface\\Minimap\\POIIcons"
 
-local ZONE_TYPE = Enum.UIMapType and Enum.UIMapType.Zone or 3
-local LABEL_PAD_X, LABEL_PAD_Y = F.Theme.space.md, F.Theme.space.xs -- the card behind the name under the cursor
+local ZONE_TYPE = ns.MAP_ZONE
+local CARD = ns.CARD -- the see-through cards: the name under the cursor, other addons' markers line (Core.lua)
 
 local ceil, floor, min, max, abs = math.ceil, math.floor, math.min, math.max, math.abs
 local issecret = ns.issecret
@@ -69,8 +69,10 @@ local wantX, wantY = 0.5, 0.5 -- the wanted middle of the view (kept on the map 
 local follow = {paused = false, wait = 0}
 local anchor -- {x, y, dx, dy} while a wheel zoom glides: the map point kept under the cursor
 local drag -- {x, y, cx, cy, moved} while the left button is held on the map
-local hoverWait = 0
+local hoverTick -- the hover's tick (ns.MapTick: on the same frames as the coordinates' and the levels' lines)
+local hover = {} -- what the hover last looked at (UpdateHover); map = nil: look again
 local hoverGroup
+local opening = true -- the map closed: its next LoadMap while shown is its opening (OpenZoom; OnHide arms it)
 
 function OwnMap:IsActive()
 	return active
@@ -108,7 +110,9 @@ local function Clamp(x, y, scale)
 	return max(halfX, min(1 - halfX, x)), max(halfY, min(1 - halfY, y))
 end
 
-local function Place()
+-- fresh: a new map, whose pins are collected and laid out right after (LoadMap: ShownMapChanged ->
+-- Pins:Refresh), not laid out here first with the map before's entries.
+local function Place(fresh)
 	local fit = Fit()
 	if not fit then return end
 	local scale = fit * zoom
@@ -134,7 +138,7 @@ local function Place()
 			-- the frames in between)
 			rescaled = false
 			laidScale = scale
-			ns.Pins:Layout()
+			if not fresh then ns.Pins:Layout() end
 		end
 		OwnMap:UpdateUnits()
 	else
@@ -208,6 +212,7 @@ function OwnMap.DrawAreas()
 	areasScale = canvas:GetScale()
 	areas:GetRect() -- (its place for the new scale worked out now, not at the frame's end)
 	ns.QuestAreas:Draw(areas, drawFor)
+	hover.map = nil -- (the quest under the cursor looked at again, the cursor still or not)
 end
 
 -- The cursor on our map (0-1), or nil when it is not over it.
@@ -407,6 +412,7 @@ local function LoadExplored()
 	end
 	wipe(hoverOverlays)
 	hoverGroup = nil
+	hover.map = nil -- (the area under the cursor shown again from the new pieces)
 	local layers = mapID and C_Map.GetMapArtLayers(mapID)
 	local layer = layers and layers[1]
 	local list = layer and C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures(mapID)
@@ -569,23 +575,30 @@ local function ShowLabel(name, level, hint)
 	levelLine:SetShown(level ~= nil)
 	if level then
 		levelLine:SetText(L.HOVER_LEVEL:format(level))
-		width, height = max(width, levelLine:GetStringWidth()), height + 2 + levelLine:GetStringHeight()
+		width, height = max(width, levelLine:GetStringWidth()), height + CARD.lineGap + levelLine:GetStringHeight()
 	end
 	storyHint:ClearAllPoints()
-	storyHint:SetPoint("TOP", level and levelLine or label, "BOTTOM", 0, -2)
+	storyHint:SetPoint("TOP", level and levelLine or label, "BOTTOM", 0, -CARD.lineGap)
 	storyHint:SetShown(hint)
 	if hint then
-		width, height = max(width, storyHint:GetStringWidth()), height + 2 + storyHint:GetStringHeight()
+		width, height = max(width, storyHint:GetStringWidth()), height + CARD.lineGap + storyHint:GetStringHeight()
 	end
-	labelBox:SetSize(width + 2 * LABEL_PAD_X, height + 2 * LABEL_PAD_Y)
+	labelBox:SetSize(width + 2 * CARD.padX, height + 2 * CARD.padY)
 	labelBox:Show()
 end
 
 local function UpdateHover()
-	local x, y = OwnMap:Cursor()
+	local x, y = ns.MapCursor() -- (ours: read once a frame for the lines at the bottom too)
 	if (drag and drag.moved) or not x or x < 0 or x > 1 or y < 0 or y > 1 then
 		x, y = nil, nil
 	end
+	-- the cursor on the same spot of the same map, at the same scale, the tooltip's owner the same:
+	-- nothing to look at again (twenty times a second with the map open and still)
+	local scale, owner = canvas:GetScale(), GameTooltip:GetOwner()
+	if hover.map == mapID and hover.x == x and hover.y == y and hover.scale == scale and hover.owner == owner then
+		return
+	end
+	hover.map, hover.x, hover.y, hover.scale, hover.owner = mapID, x, y, scale, owner
 	local name, level, story, storyX, storyY = nil, nil, nil, nil, nil
 	if x then
 		local info = C_Map.GetMapInfoAtPosition(mapID, x, y)
@@ -608,8 +621,7 @@ local function UpdateHover()
 	ShowLabel(name, level, story ~= nil)
 	LightStory(story and ns.SpokenPlaces:PieceAt(mapID, storyPieces, storyTile.mapW, storyTile.mapH, storyX, storyY, story))
 	-- the quest whose area is under the cursor, unless a pin has the tooltip (the areas' frame may lie
-	-- on another map's place: DrawAreas)
-	local owner = GameTooltip:GetOwner()
+	-- on another map's place: DrawAreas; owner: read above)
 	local shown = x and (not owner or owner == view) and ns.QuestAreas:Tooltip(areas, view,
 		(x - areasOn.left) / (areasOn.right - areasOn.left), (y - areasOn.top) / (areasOn.bottom - areasOn.top))
 	if not shown and owner == view then
@@ -622,7 +634,12 @@ end
 
 --[[ The character and the group ]]--
 
+-- (our marks: what each was placed at is kept on it, and it is placed again only when that changed:
+-- twenty times a second, up to 40 of them in a raid, most of them still)
 local function PlaceMark(frame, x, y, k, w, h)
+	if frame.markX == x and frame.markY == y and frame.markK == k and frame.markW == w and frame.markH == h
+		and frame:IsShown() then return end
+	frame.markX, frame.markY, frame.markK, frame.markW, frame.markH = x, y, k, w, h
 	frame:SetScale(k)
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", canvas, "TOPLEFT", x * w / k, -y * h / k)
@@ -669,11 +686,15 @@ function OwnMap:UpdateUnits()
 				local frame = Member(count)
 				frame.unit = unit
 				local _, class = UnitClass(unit)
-				local color = class and not issecret(class) and RAID_CLASS_COLORS[class]
-				if color then
-					frame.Icon:SetVertexColor(color.r, color.g, color.b)
-				else
-					frame.Icon:SetVertexColor(1, 1, 1)
+				if issecret(class) or not class then class = false end
+				if frame.markClass ~= class then -- (painted again only for another class)
+					frame.markClass = class
+					local color = class and RAID_CLASS_COLORS[class]
+					if color then
+						frame.Icon:SetVertexColor(color.r, color.g, color.b)
+					else
+						frame.Icon:SetVertexColor(1, 1, 1)
+					end
 				end
 				PlaceMark(frame, x, y, k, w, h)
 			end
@@ -687,8 +708,15 @@ function OwnMap:UpdateUnits()
 	local x, y = ns.PlayerPosition(mapID)
 	local facing = GetPlayerFacing and GetPlayerFacing()
 	if x and type(facing) == "number" and not issecret(facing) then
-		arrow.Icon:SetTexture(ns.db.playerArrow and ns.Arrow.TEXTURE or ns.Arrow.GAME_MAP)
-		arrow.Icon:SetRotation(facing)
+		local texture = ns.db.playerArrow and ns.Arrow.TEXTURE or ns.Arrow.GAME_MAP
+		if arrow.markTexture ~= texture then
+			arrow.markTexture = texture
+			arrow.Icon:SetTexture(texture)
+		end
+		if arrow.markFacing ~= facing then
+			arrow.markFacing = facing
+			arrow.Icon:SetRotation(facing)
+		end
 		PlaceMark(arrow, x, y, k, w, h)
 	else
 		arrow:Hide()
@@ -833,9 +861,7 @@ local function OnOurMap(x, y)
 	-- in the sea). Never from a larger map into ours: with the game on the world map and ours on a
 	-- zone, the world's pins (other addons' quests and places) landed all over the zone.
 	if type(gameID) ~= "number" or type(mapID) ~= "number" then return end
-	local rect = ns.ChildRect(gameID, mapID)
-	if not rect then return end
-	return rect[1] + x * (rect[2] - rect[1]), rect[3] + y * (rect[4] - rect[3])
+	return ns.OnAncestor(gameID, mapID, x, y)
 end
 
 -- A Dungeon Journal map marker (Systems/MapMarkers.lua: dungeonIcon and dungeonGlow, both the
@@ -958,7 +984,7 @@ end
 -- holds is not on ours. Then a line at the bottom says where they are. A marker: a shown frame left
 -- on the game's canvas, anchored by its center as Adopt takes them (not MapUtils', drawn by us).
 local FOREIGN_EVERY = 0.5
-local foreignHint, foreignWait = nil, 0
+local foreignBox, foreignHint, foreignWait = nil, nil, 0 -- the line's card and its text
 
 local function Unseen(frame)
 	if frame:GetParent() ~= gameCanvas or not frame:IsShown() or IsMapPin(frame) or frame.canvasMapID ~= nil
@@ -967,8 +993,21 @@ local function Unseen(frame)
 	return point == "CENTER" and relative == gameCanvas and relativePoint == "TOPLEFT"
 end
 
+-- The line's card above the lines at the map's bottom (the zone's levels over the coordinates:
+-- ZoneLevels:Top), never under them; placed again when they move (MapLinesChanged).
+local function PlaceForeignHint()
+	if not foreignBox then return end
+	local lines = ns.ZoneLevels and ns.ZoneLevels.Top and ns.ZoneLevels:Top() or 0
+	foreignBox:ClearAllPoints()
+	foreignBox:SetPoint("BOTTOM", view, "BOTTOM", 0, lines + CARD.gap)
+end
+
+ns:On("MapLinesChanged", function()
+	if foreignBox and foreignBox:IsShown() then PlaceForeignHint() end
+end)
+
 local function UpdateForeignHint()
-	if not foreignHint then return end
+	if not foreignBox then return end
 	local gameID = map:GetMapID()
 	local away = false
 	if type(gameID) == "number" and gameID ~= mapID then
@@ -982,8 +1021,10 @@ local function UpdateForeignHint()
 	if away then
 		local info = C_Map.GetMapInfo(gameID)
 		foreignHint:SetFormattedText(L.OWN_MAP_FOREIGN_AWAY, info and info.name or "?")
+		foreignBox:SetWidth(foreignHint:GetStringWidth() + 2 * CARD.padX)
+		PlaceForeignHint()
 	end
-	foreignHint:SetShown(away)
+	foreignBox:SetShown(away)
 end
 
 local function ReleaseForeign()
@@ -1053,9 +1094,9 @@ local function OnUpdate(_, elapsed)
 		areasSettle = false
 		OwnMap.DrawAreas()
 	end
-	hoverWait = hoverWait - elapsed
-	if hoverWait <= 0 then
-		hoverWait = HOVER_EVERY
+	local tick = ns.MapTick(HOVER_EVERY)
+	if tick ~= hoverTick then
+		hoverTick = tick
 		UpdateHover()
 		OwnMap:UpdateUnits() -- (the character and the group move by themselves)
 		FindForeign()
@@ -1176,8 +1217,16 @@ function Quests:IsTracked(entry, context)
 end
 
 -- Each quest of the pin: "[31] Title" in the color of its difficulty (as in the quest log),
--- the selected one marked (a click on a shared pin steps to the next).
-local SELECTED_MARK = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
+-- the selected one marked with the theme's check in the accent (a click on a shared pin steps to the next).
+local SELECTED_MARK
+local function SelectedMark()
+	if not SELECTED_MARK then
+		local r, g, b = F.Theme.RGBA("accent")
+		SELECTED_MARK = ("|T%s:14:14:0:0:32:32:0:32:0:32:%d:%d:%d|t"):format(F.Theme.Texture("check"),
+			floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
+	end
+	return SELECTED_MARK
+end
 
 function Quests:Tooltip(_, list)
 	local selected = #list > 1 and ns.SuperTrackedQuest()
@@ -1186,27 +1235,23 @@ function Quests:Tooltip(_, list)
 		local title = C_QuestLog.GetTitleForQuestID(entry.questID)
 		title = type(title) == "string" and not issecret(title) and title or ("#" .. entry.questID)
 		title = ns.QuestTitleText(title, ns.LogQuestLevel(entry.questID))
-		if entry.questID == selected then title = SELECTED_MARK .. title end
+		if entry.questID == selected then title = SelectedMark() .. title end
 		GameTooltip:AddLine(title, TITLE_R, TITLE_G, TITLE_B)
 		if entry.complete then
-			GameTooltip:AddLine(L.QUEST_READY, 0.2, 1, 0.2)
+			ns.TipLine(L.QUEST_READY, "success")
 		end
 		-- the next step (a pin of the way to another map), as the game's quest pin says it
 		local step = entry.waypoint and C_QuestLog.GetNextWaypointText and C_QuestLog.GetNextWaypointText(entry.questID)
 		if type(step) == "string" and step ~= "" and not issecret(step) then
-			GameTooltip:AddLine("- " .. step, 1, 1, 1, true)
+			ns.TipLine("- " .. step, "text", true)
 		elseif entry.waypoint then
-			GameTooltip:AddLine(L.QUEST_STEP, 1, 1, 1, true)
+			ns.TipLine(L.QUEST_STEP, "text", true)
 		end
 		local objectives = C_QuestLog.GetQuestObjectives(entry.questID)
 		for _, objective in ipairs(objectives or {}) do
 			local text = objective.text
 			if type(text) == "string" and text ~= "" and not issecret(text) then
-				if objective.finished then
-					GameTooltip:AddLine("- " .. text, 0.5, 0.5, 0.5)
-				else
-					GameTooltip:AddLine("- " .. text, 1, 1, 1)
-				end
+				ns.TipLine("- " .. text, objective.finished and "textMuted" or "text")
 			end
 		end
 		-- items that drop for it, still to get (GetQuestLogItemDrop: the game's quest pin lists them too)
@@ -1214,7 +1259,7 @@ function Quests:Tooltip(_, list)
 		for drop = 1, index and GetNumQuestItemDrops(index) or 0 do
 			local text, _, finished = GetQuestLogItemDrop(drop, index)
 			if type(text) == "string" and text ~= "" and not issecret(text) and not finished then
-				GameTooltip:AddLine("- " .. text, 1, 1, 1, true)
+				ns.TipLine("- " .. text, "text", true)
 			end
 		end
 	end
@@ -1225,13 +1270,13 @@ local function ToggleWatch(questID)
 	if not (C_QuestLog.GetQuestWatchType and C_QuestLog.AddQuestWatch) then return end
 	if C_QuestLog.GetQuestWatchType(questID) ~= nil then
 		C_QuestLog.RemoveQuestWatch(questID)
-		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		F.Theme.Play("checkOff")
 	elseif C_QuestLog.AddQuestWatch(questID) == false then
 		if OBJECTIVES_WATCH_TOO_MANY then
 			UIErrorsFrame:AddMessage(OBJECTIVES_WATCH_TOO_MANY, 1, 0.1, 0.1, 1)
 		end
 	else
-		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		F.Theme.Play("checkOn")
 	end
 end
 
@@ -1255,7 +1300,7 @@ function Quests:OnClick(pin, button, entry)
 	end
 	if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID) then return true end
 	local nextQuest = list[(at or 0) + 1]
-	PlaySound(nextQuest and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+	F.Theme.Play(nextQuest and "checkOn" or "checkOff")
 	C_SuperTrack.SetSuperTrackedQuestID(nextQuest and nextQuest.questID or 0)
 	return true
 end
@@ -1389,7 +1434,7 @@ function POIs:Tooltip(_, list)
 	for i, entry in ipairs(list) do
 		if i > 1 then GameTooltip:AddLine(" ") end
 		if type(entry.name) == "string" and not issecret(entry.name) then
-			GameTooltip:AddLine(entry.name, 1, 1, 1)
+			ns.TipLine(entry.name, "text")
 		end
 		if type(entry.description) == "string" and entry.description ~= "" and not issecret(entry.description) then
 			GameTooltip:AddLine(entry.description, TITLE_R, TITLE_G, TITLE_B, true)
@@ -1399,8 +1444,10 @@ end
 
 ns.Pins:Register(POIs)
 
--- The game's waypoint (its own pin is on the hidden canvas): on its map and the maps above.
-local Waypoint = {worldOnly = true, hint = L.WAYPOINT_HINT}
+-- The game's waypoint (its own pin is on the hidden canvas): on its map and the maps above. Only our
+-- cyan selection ring, no icon of its own. Where another entry is at the same place (the waypoint was
+-- set from it) it is not shown at all: that entry's ring marks the destination (Pins.lua, yieldToEntries).
+local Waypoint = {worldOnly = true, hint = L.WAYPOINT_HINT, yieldToEntries = true}
 
 function Waypoint:IsEnabled()
 	return active
@@ -1413,17 +1460,15 @@ function Waypoint:Collect(id, _, add)
 	if wmap == id then
 		x, y = wx, wy
 	else
-		local rect = ns.ChildRect(wmap, id)
-		if not rect then return end
-		x, y = rect[1] + wx * (rect[2] - rect[1]), rect[3] + wy * (rect[4] - rect[3])
+		x, y = ns.OnAncestor(wmap, id, wx, wy)
+		if not x then return end
 	end
-	add({x = x, y = y, wmap = wmap, wx = wx, wy = wy, level = 6,
-		icon = ns.PickIcon(ns.MEDIA .. "Tracking\\focus", "Waypoint-MapPin-Tracked")})
+	add({x = x, y = y, wmap = wmap, wx = wx, wy = wy, level = 6, ring = true})
 end
 
 function Waypoint:Tooltip(_, list)
 	local entry = list[1]
-	GameTooltip:AddLine(L.WAYPOINT, 1, 1, 1)
+	ns.TipLine(L.WAYPOINT, "text")
 	GameTooltip:AddLine(("%s %.1f, %.1f"):format(ns.MapName(entry.wmap) or "", entry.wx * 100, entry.wy * 100), TITLE_R, TITLE_G, TITLE_B)
 end
 
@@ -1476,35 +1521,32 @@ local function Create()
 	arrow:Hide()
 
 	-- the zone or area under the cursor, at the top (the game's area label is on its hidden canvas):
-	-- its name, its level and the story hint on a see-through card (ShowLabel)
+	-- its name, its level and the story hint on a see-through card (ShowLabel; the map's card, Core.lua)
+	local T = F.Theme
 	local top = CreateFrame("Frame", nil, view)
 	top:SetAllPoints()
 	top:SetFrameLevel(view:GetFrameLevel() + 60)
 	labelBox = CreateFrame("Frame", nil, top)
-	labelBox:SetPoint("TOP", 0, -F.Theme.space.sm)
-	F.Theme.Skin.Box(labelBox, "card")
-	labelBox.fuiFill:SetVertexColor(F.Theme.RGBA("window", 0.7))
-	labelBox.fuiRim:SetVertexColor(F.Theme.RGBA("rimSoft"))
+	labelBox:SetPoint("TOP", 0, -T.space.sm)
+	ns.MapCard(labelBox)
 	labelBox:Hide()
-	label = labelBox:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	label:SetPoint("TOP", 0, -LABEL_PAD_Y)
-	label:SetShadowOffset(1, -1)
-	levelLine = F.Theme.Text(labelBox, "Body", "OVERLAY")
-	levelLine:SetPoint("TOP", label, "BOTTOM", 0, -2)
-	levelLine:SetShadowOffset(1, -1)
+	label = T.Text(labelBox, "Title", "OVERLAY")
+	label:SetPoint("TOP", 0, -CARD.padY)
+	levelLine = T.Text(labelBox, "Body", "OVERLAY")
+	levelLine:SetPoint("TOP", label, "BOTTOM", 0, -CARD.lineGap)
 	levelLine:Hide()
-	-- other addons' markers left on the game's map (UpdateForeignHint)
-	-- (over the coordinates' box at the bottom middle, Coords.lua: 22 px from 6 up)
-	foreignHint = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	foreignHint:SetPoint("BOTTOM", 0, 36)
-	foreignHint:SetTextColor(0.85, 0.82, 0.7)
-	foreignHint:SetShadowOffset(1, -1)
-	foreignHint:Hide()
+	-- other addons' markers left on the game's map (UpdateForeignHint): a line on its own card, above
+	-- the lines at the bottom (the zone's levels over the coordinates: PlaceForeignHint)
+	foreignBox = CreateFrame("Frame", nil, top)
+	foreignBox:SetHeight(CARD.height)
+	ns.MapCard(foreignBox)
+	foreignBox:Hide()
+	foreignHint = T.Text(foreignBox, "SmallText", "OVERLAY")
+	foreignHint:SetPoint("CENTER")
 	-- under the area's name: a click opens its story (SpokenPlaces.lua)
-	storyHint = labelBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	storyHint:SetPoint("TOP", label, "BOTTOM", 0, -2)
+	storyHint = T.Text(labelBox, "Small", "OVERLAY")
+	storyHint:SetPoint("TOP", label, "BOTTOM", 0, -CARD.lineGap)
 	storyHint:SetText(F.L.SPOKEN_CLICK_HINT)
-	storyHint:SetShadowOffset(1, -1)
 	storyHint:Hide()
 
 	-- The game's quest log toggle (an overlay frame of the map, at the view's bottom right, a level
@@ -1523,13 +1565,32 @@ local function Create()
 	view:Hide()
 end
 
+-- Opened on a map shown whole (the game opens it on the map you are in, a new one starts whole:
+-- LoadMap): back at the zoom it was closed at on the map you were in, around you (the option
+-- "mapOpenZoom"; the zoom kept by OnHide). True when it zoomed (the caller places the map).
+local function OpenZoom()
+	local saved = ns.db.mapLastZoom
+	if not (ns.db.mapOpenZoom and target < 1.01 and type(saved) == "number" and saved > 1.01) then return false end
+	local x, y = ns.PlayerPosition(mapID)
+	if not x then return false end
+	target = min(MaxZoom(), saved)
+	zoom = target
+	anchor = nil
+	wantX, wantY = x, y
+	return true
+end
+
 -- Builds the shown map (a new map starts whole): the one asked for, or the game's (it changed
 -- its map: opening, its navigation bar). Our map moves by itself: see Core.lua, ShownMapID.
+-- One layout of the pins per opening or new map: a new map's pins are laid out once collected
+-- (ShownMapChanged -> Pins:Refresh, Place(fresh) lays out none before), and the opening's zoom is
+-- set before the map is placed (OpenZoom here, not after in OnShow: one more layout).
 local function LoadMap(force, wanted)
 	if not active then return end
 	local id = wanted or map:GetMapID()
 	local changed = id ~= mapID
-	if changed or force then
+	local fresh = changed or force
+	if fresh then
 		if id ~= mapID then
 			zoom, target, wantX, wantY = 1, 1, 0.5, 0.5
 			drag, anchor = nil, nil
@@ -1547,8 +1608,13 @@ local function LoadMap(force, wanted)
 		ShowLabel(nil)
 		LightStory(nil)
 	end
-	Place()
-	if changed or force then
+	-- the map's opening (the game sets its map as it opens: WorldMapMixin:OnShow)
+	if opening and map:IsShown() then
+		opening = false
+		OpenZoom()
+	end
+	Place(fresh)
+	if fresh then
 		ns:Fire("ShownMapChanged", mapID)
 	end
 end
@@ -1563,11 +1629,21 @@ end
 -- and ours moves by itself (Core.lua, ShownMapID): opened into a zone from ours, the game's
 -- still said "World" and gave no way back. While ours is on, a breadcrumb of ours lies over the
 -- game's (faded, its clicks caught by ours): the shown map and the maps above it, each a theme
--- button that opens it on our map; the shown one disabled, as the game's last crumb.
+-- button that opens it on our map; the shown one disabled, as the game's last crumb. In the look the
+-- skin gives the game's crumbs (Blizzard/WorldMap.lua, PaintCrumb): gold names (brighter under the
+-- mouse), the shown one in the selected look with a light name, the theme's chevron between them.
 local COSMIC = Enum.UIMapType and Enum.UIMapType.Cosmic or 0
-local CRUMB_H, CRUMB_GAP, CRUMB_MAX = 22, 16, 6
+local CRUMB_H = F.Theme.size.controlSmall + 2 -- (the dressed game crumbs' boxes: 22)
+local CRUMB_GAP, CRUMB_MAX = F.Theme.space.lg, 6
+local CHEVRON = 10 -- (as on the dressed game crumbs)
 local crumbBar
 local crumbs, chevrons = {}, {}
+
+local function CrumbOnState(self, state)
+	local token = self.crumbCurrent and "text" or ((state == "hover" or state == "pressed") and "gold" or "title")
+	self.fuiLabel:SetTextColor(F.Theme.RGBA(token))
+	self.fuiLabel:SetPoint("CENTER", 0, state == "pressed" and -1 or 0) -- (pressed: sinks a pixel, as UI.Button)
+end
 
 local function Crumb(index)
 	local button = crumbs[index]
@@ -1575,11 +1651,12 @@ local function Crumb(index)
 	button = F.UI.Button(crumbBar, {height = CRUMB_H, onClick = function(self)
 		if self.crumbMap then OwnMap:ShowMap(self.crumbMap) end
 	end})
+	button.fuiLabelColor = "title"
+	button.fuiOnState = CrumbOnState
 	crumbs[index] = button
 	if index > 1 then
-		local chevron = crumbBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-		chevron:SetText(">")
-		chevron:SetTextColor(F.Theme.RGBA("textMuted"))
+		local chevron = F.Theme.Skin.Glyph(crumbBar, "chevron", CHEVRON, "OVERLAY", nil, "textMuted")
+		F.SkinKit.PointChevron(chevron, "right")
 		chevrons[index] = chevron
 	end
 	return button
@@ -1624,7 +1701,12 @@ local function UpdateCrumbs()
 		end
 		button:SetPoint("LEFT", crumbBar, "LEFT", x, 0)
 		x = x + button:GetWidth()
-		button:SetEnabled(index < #chain)
+		-- (the shown map: selected look, nothing to open; a crumb may be the shown one in one chain and
+		-- a map above it in the next)
+		local current = index == #chain
+		button.crumbCurrent = current
+		F.Theme.Skin.SetStyle(button, current and "selected" or "button")
+		button:SetEnabled(not current)
 		F.UI.Refresh(button)
 		button:Show()
 	end
@@ -1714,19 +1796,10 @@ local function Setup()
 	map:HookScript("OnShow", function()
 		if not active then return end
 		follow.paused = false
-		-- opened on a map shown whole (the game opens it on the map you are in, a new one starts
-		-- whole: LoadMap): back at the zoom it was closed at on the map you were in, around you
-		-- (the option "mapOpenZoom"; the zoom kept by OnHide below)
-		local saved = ns.db.mapLastZoom
-		if ns.db.mapOpenZoom and target < 1.01 and type(saved) == "number" and saved > 1.01 then
-			local x, y = ns.PlayerPosition(mapID)
-			if x then
-				target = min(MaxZoom(), saved)
-				zoom = target
-				anchor = nil
-				wantX, wantY = x, y
-				Place()
-			end
+		-- (the opening's zoom: set by LoadMap as the game set its map; else, opened without it, now)
+		if opening then
+			opening = false
+			if OpenZoom() then Place() end
 		end
 		if exploredDirty then -- explored while the map was closed
 			exploredDirty = false
@@ -1737,6 +1810,7 @@ local function Setup()
 	-- closed: a switch asked for with the map open now (see Switch); the game's canvas kept
 	-- hidden under ours (only now: no script runs on a closed map)
 	map:HookScript("OnHide", function()
+		opening = true -- (the next LoadMap while shown is the opening's: OpenZoom)
 		-- the zoom of the map you are in, for the next opening (shown whole: whole next time too);
 		-- a zone's or a town's, not a continent's (the map opens on yours)
 		local info = active and mapID and C_Map.GetMapInfo(mapID)

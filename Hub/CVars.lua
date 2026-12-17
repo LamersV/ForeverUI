@@ -239,7 +239,7 @@ local function PrintValues()
 		else
 			text = L.CV_GAME:format(CVars:Format(info, current), CVars:Format(info, CVars:GetDefault(name) or current))
 			if CVars:IsManaged(name) then
-				text = text .. " |cff4fc3f7" .. L.CV_MANAGED .. "|r"
+				text = text .. " " .. F.Theme.Paint("accent", L.CV_MANAGED)
 			end
 		end
 		print(("  |cffffd200%s|r (%s): %s"):format(L[info.label], name, text))

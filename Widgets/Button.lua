@@ -13,7 +13,10 @@
 
 	UI.Link(parent, opts)         a small text link ("Reset", "Select all"): a ghost button in the
 		small font, grey, white under the mouse; its width follows the text
-		opts.text, opts.onClick(link, mouseButton), opts.height (16), opts.sound (false: silent)
+		opts.text, opts.onClick(link, mouseButton), opts.height (16), opts.sound (false: silent),
+		opts.tooltip
+
+	A click runs onClick through F.Call (an error is reported, as every widget's callback).
 --]]
 
 local _, F = ...
@@ -22,7 +25,7 @@ local Skin = T.Skin
 local UI = F.UI
 
 local PAD_X = T.space.md
-local MIN_WIDTH = 80
+local MIN_WIDTH = T.size.buttonMin
 
 
 --[[ Text button ]]--
@@ -68,7 +71,7 @@ function UI.Button(parent, opts)
 
 	if opts.width then
 		button:SetWidth(opts.width)
-		label:SetWidth(opts.width - 12) -- (a long text is cut with "...", centred)
+		label:SetWidth(opts.width - T.space.md) -- (a long text is cut with "...", centred)
 	else
 		button.fuiAutoWidth = true
 	end
@@ -77,7 +80,7 @@ function UI.Button(parent, opts)
 	UI.Interactive(button)
 	button:SetScript("OnClick", function(self, mouse)
 		if opts.sound ~= false then T.Play("click") end
-		if opts.onClick then opts.onClick(self, mouse) end
+		if opts.onClick then F.Call(opts.onClick, self, mouse) end
 	end)
 	UI.AttachTooltip(button, opts.tooltip)
 	UI.Refresh(button)
@@ -129,7 +132,7 @@ function UI.IconButton(parent, opts)
 	UI.Interactive(button)
 	button:SetScript("OnClick", function(self, mouse)
 		if opts.sound ~= false then T.Play("click") end
-		if opts.onClick then opts.onClick(self, mouse) end
+		if opts.onClick then F.Call(opts.onClick, self, mouse) end
 	end)
 	UI.AttachTooltip(button, opts.tooltip, opts.tooltipAnchor)
 	UI.Refresh(button)
@@ -139,7 +142,7 @@ end
 
 --[[ Text link ]]--
 
-local LINK_HEIGHT = 16
+local LINK_HEIGHT = T.size.link
 
 local function LinkOnState(self, state)
 	local token = state == "disabled" and "textDisabled"
@@ -156,7 +159,7 @@ end
 function UI.Link(parent, opts)
 	opts = opts or {}
 	local link = UI.Button(parent, {style = "ghost", height = opts.height or LINK_HEIGHT, onClick = opts.onClick,
-		sound = opts.sound})
+		sound = opts.sound, tooltip = opts.tooltip})
 	link.fuiAutoWidth = false
 	link.fuiLabel:SetFontObject(T.font.Small)
 	link.fuiLabelColor = "textMuted"

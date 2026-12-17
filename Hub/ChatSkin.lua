@@ -618,6 +618,10 @@ local function SkinAll()
 	Update()
 end
 
+local function RefreshBar()
+	if ns.ChatBar then ns.ChatBar:Refresh() end
+end
+
 function ChatSkin:OnInitialize()
 	settings = ns.db.chat
 end
@@ -665,7 +669,7 @@ function ChatSkin:OnLogin()
 		Update()
 		for editBox in pairs(boxes) do AlignEditBox(editBox) end
 		-- once per frame while the chat is being resized
-		if ns.ChatBar then ns:Defer("chat-bar-resize", function() ns.ChatBar:Refresh() end) end
+		if ns.ChatBar then ns:Defer("chat-bar-resize", RefreshBar) end
 	end)
 	-- every skinned window, also the ones opened later (whisper windows, tabs of one place)
 	local sized = {}

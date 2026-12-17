@@ -9,9 +9,19 @@
 local _, F = ...
 local ns = F:NewDomain("Map", {defer = "timer"})
 
+F.AddStrings({
+	MAP_OPEN_COMBAT = "The map opens after the fight.",
+}, {
+	MAP_OPEN_COMBAT = "O mapa abre depois da luta.",
+})
 
-local issecretvalue = issecretvalue or function() return false end
-ns.issecret = issecretvalue
+-- (the core's, Core/Core.lua: under the name the map's files use)
+local issecretvalue = F.IsSecret
+ns.issecret = F.IsSecret
+
+-- The game's kinds of map (Enum.UIMapType), for every file of the map.
+ns.MAP_CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+ns.MAP_ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
 
 -- "raid1"... and "party1"...: the group's unit tokens, made once (the maps walk the group many
 -- times a second: no new string each time)
@@ -224,9 +234,7 @@ end
 -- world y to the west: a map's x runs along the world's y).
 ns.MapRect = MapRect
 
--- The cursor on the shown world map (0-1): our own map's while it is on, else the game's;
--- nil when the cursor is not over the map.
-function ns.MapCursor()
+local function ReadCursor()
 	local own = ns.OwnMap
 	if own and own:IsActive() then
 		return own:Cursor()
@@ -237,7 +245,27 @@ function ns.MapCursor()
 	end
 end
 
-local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+-- The cursor on the shown world map (0-1): our own map's while it is on, else the game's;
+-- nil when the cursor is not over the map. Read once a frame (GetTime is the frame's): our map's
+-- hover, the coordinates and the zone's levels look at it on the same frames (ns.MapTick). fresh:
+-- read now (a click: our map may have moved since, in the same frame).
+local cursorAt, cursorX, cursorY
+function ns.MapCursor(fresh)
+	local now = GetTime()
+	if fresh or now ~= cursorAt then
+		cursorAt = now
+		cursorX, cursorY = ReadCursor()
+	end
+	return cursorX, cursorY
+end
+
+-- The tick a map line is on, every few seconds (every): the same on the same frames for all of them
+-- (our map's hover, the coordinates, the zone's levels), so the cursor is read once for them.
+function ns.MapTick(every)
+	return math.floor(GetTime() / every)
+end
+
+local CONTINENT = ns.MAP_CONTINENT
 local mapTypes, continentsOf = {}, {}
 
 local function MapType(mapID)
@@ -285,11 +313,7 @@ function ns.PlayerPosition(mapID, unit)
 	if mapType and mapType < CONTINENT then
 		for _, continentID in ipairs(Continents(mapID)) do
 			local x, y = PositionOn(continentID, unit)
-			if x then
-				local rect = ns.ChildRect(continentID, mapID) -- left, right, top, bottom
-				if not rect then return end
-				return rect[1] + x * (rect[2] - rect[1]), rect[3] + y * (rect[4] - rect[3])
-			end
+			if x then return ns.OnAncestor(continentID, mapID, x, y) end
 		end
 		return
 	end
@@ -340,6 +364,26 @@ function ns.ChildRect(childID, mapID)
 	return rect or nil
 end
 
+-- x, y (0-1) of a child map carried onto an ancestor map through the child's rectangle there (ChildRect).
+function ns.OnRect(rect, x, y)
+	return rect[1] + x * (rect[2] - rect[1]), rect[3] + y * (rect[4] - rect[3])
+end
+
+-- x, y (0-1) on a child map, on an ancestor map; nil when the child has no place there.
+function ns.OnAncestor(childID, mapID, x, y)
+	local rect = ns.ChildRect(childID, mapID)
+	if rect then return ns.OnRect(rect, x, y) end
+end
+
+-- The continent a map lies on: the map itself for a continent (and for the world, above them), or nil.
+function ns.ContinentOf(mapID)
+	local info = mapID and C_Map.GetMapInfo(mapID)
+	while info and info.mapType and info.mapType > CONTINENT and info.parentMapID and info.parentMapID > 0 do
+		info = C_Map.GetMapInfo(info.parentMapID)
+	end
+	return info and info.mapID
+end
+
 -- Our code never changes the game's map. A map set by an addon is marked as the addon's for
 -- the rest of the session (every reading of it by the game is), and each pin the game takes
 -- reads it: in combat their protected setup is then blocked (ADDON_ACTION_BLOCKED,
@@ -374,6 +418,41 @@ function ns.ShowParentMap()
 		return ns.ShowMap(parent)
 	end
 	return false
+end
+
+-- Opens the world map on a map, from a click in one of our windows (the Gathering tab; the bestiary
+-- as F.Map.OpenMapAt): the game's map opened as the game opens it (OpenWorldMap with no map: on the
+-- map you are in, the game sets it itself) and ours moved to the one asked for at the next frame
+-- (ShowMap; the game's own map, never moved by us, stays on yours). Never in a fight: asked in one,
+-- it says so and opens after it (as the dungeon panel's boss click, DungeonTracker.lua).
+function ns.OpenMapAt(mapID)
+	local function open()
+		if not (WorldMapFrame and WorldMapFrame:IsShown()) and OpenWorldMap then OpenWorldMap() end
+		C_Timer.After(0, function() ns.ShowMap(mapID) end)
+	end
+	if F:InCombat() then ns:Print(F.L.MAP_OPEN_COMBAT) end
+	F:RunOutOfCombat("Map.OpenMapAt", open)
+end
+
+-- The see-through cards on the world map (the name under the cursor at the top; the coordinates, the
+-- zone's levels and other addons' markers line at the bottom): one look, the window's dark at one
+-- strength and the soft gold rim. CARD: their strength and measures (a line's height, the padding,
+-- the gap between two cards and between two lines of one).
+local T = F.Theme
+ns.CARD = {alpha = 0.85, height = T.size.controlSmall, padX = T.space.md, padY = T.space.xs, gap = T.space.xs,
+	lineGap = T.space.xs / 2}
+
+-- The card on one of our frames; returns its fill and rim.
+function ns.MapCard(frame)
+	local fill, rim = T.Skin.Panel(frame, {fill = "window", rim = "rimSoft"})
+	fill:SetVertexColor(T.RGBA("window", ns.CARD.alpha))
+	return fill, rim
+end
+
+-- A line of a pin's tooltip in a theme colour (r, g, b alone: the token's alpha would be taken for wrap).
+function ns.TipLine(text, color, wrap)
+	local r, g, b = T.RGBA(color)
+	GameTooltip:AddLine(text, r, g, b, wrap)
 end
 
 -- The quest the game tracks (its super tracking), or nil.

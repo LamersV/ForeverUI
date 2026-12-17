@@ -13,6 +13,7 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+local T = F.Theme
 
 local Pins = ns.Pins
 local ICON = ns.MEDIA .. "Tracking\\poi"
@@ -43,9 +44,11 @@ end
 
 local function Tooltip(_, _, list)
 	local name = list[1].name
-	GameTooltip:AddLine(name or L.GUARD_POI, 1, 1, 1)
+	local r, g, b = T.RGBA("text")
+	GameTooltip:AddLine(name or L.GUARD_POI, r, g, b)
 	if name then
-		GameTooltip:AddLine(L.GUARD_POI, 1, 0.82, 0)
+		r, g, b = T.RGBA("title")
+		GameTooltip:AddLine(L.GUARD_POI, r, g, b)
 	end
 end
 

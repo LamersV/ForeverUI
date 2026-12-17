@@ -19,6 +19,10 @@
 	them, the buyback item on the right of the bottom band, the page arrows at the window's edges.
 	What everything does stays the game's.
 
+	Since 14/12/2026 a vendor opens in our own window (Vendor/, option Game > Vendor): the game's
+	stays open, invisible and deaf (Kit.Conceal: its OnHide ends the session). This skin dresses
+	the game's window when it shows: through "Game window" in ours, and when that option is off.
+
 	What this client's code is (Blizzard_UIPanels_Game, Mainline/MerchantFrame.xml / .lua, loaded
 	at startup):
 	  * MerchantFrame (ButtonFrameTemplate, 336 x 444: NineSlice, PortraitContainer.portrait

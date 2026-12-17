@@ -42,9 +42,11 @@
 	    CompactUnitFrame_UpdateName: followed the same way
 	  * threat: the game reads UnitThreatSituation("player", unit) for enemy plates; we read the
 	    same on UNIT_THREAT_LIST_UPDATE / UNIT_TARGET of a plate unit and on the player's
-	    UNIT_THREAT_SITUATION_UPDATE / leaving combat (our own event frame). The reaction colour
-	    is kept per frame and read again only on a new unit, UNIT_FACTION / UNIT_FLAGS (tapped,
-	    reaction) and those threat events: the colour hooks run on every health change
+	    UNIT_THREAT_SITUATION_UPDATE / leaving combat (our own event frame; the plates an event
+	    marks are painted once, on the next frame). The reaction colour is kept per frame and
+	    read again only on a new unit, UNIT_FACTION / UNIT_FLAGS (tapped, reaction), leaving
+	    combat and a threat event that took the unit on or off the threat list: the colour hooks
+	    run on every health change
 	  * the target / focus border (healthBar.selectedBorder, PlayerLevelDiffFrame.selectedBorder)
 	    is only shown / hidden / tinted: alpha 0 holds. UpdateIsTarget / UpdateIsFocus are
 	    followed to tint our rims (isTarget / isFocus read, never written)
@@ -344,13 +346,16 @@ local function DressAura(item, aurasFrame)
 	if type(item.SetAura) == "function" then hooksecurefunc(item, "SetAura", Safe(PaintAura)) end
 end
 
--- after aurasFrame:RefreshList(listFrame, auraList): the pool's new items
-local function DressAuras(aurasFrame)
+-- after aurasFrame:RefreshList(listFrame, auraList): the pool's new items dressed, and the items
+-- of that list painted (now in it: SetAura ran before RefreshList put them there); the other
+-- lists' items were painted by their own RefreshList. Without a list (the first pass): all.
+local function DressAuras(aurasFrame, listFrame)
 	local pool = aurasFrame.auraItemFramePool
 	if not (F.AuraLook and type(pool) == "table" and type(pool.EnumerateActive) == "function") then return end
+	local only = IsFrame(listFrame) and listFrame or nil
 	for item in pool:EnumerateActive() do
 		if not auras[item] then DressAura(item, aurasFrame) end
-		PaintAuraRim(item) -- (now in its list: SetAura ran before RefreshList put it there)
+		if not only or item:GetParent() == only then PaintAuraRim(item) end
 	end
 end
 
@@ -388,7 +393,9 @@ local function CachedColor(refs, unit)
 	local c = refs.color
 	if not c or refs.colorUnit ~= unit then
 		c = ReactionColor(unit) or KEEP
-		refs.color, refs.colorUnit = c, unit
+		-- (onList: the threat list state this colour was read with; a threat event reads the
+		-- colour again only when it changes: Flush)
+		refs.color, refs.colorUnit, refs.onList = c, unit, OnThreatList(unit)
 	end
 	if c == KEEP or Bool(UnitIsDead(unit)) then return end
 	return c
@@ -618,25 +625,55 @@ end
 
 --[[ Threat events ]]--
 
--- the rims; with recolor, the reaction colour read again too
-local function PaintPlate(plate, recolor)
-	if not (IsFrame(plate) and IsFrame(plate.UnitFrame)) then return end
-	PaintState(plate.UnitFrame)
-	if recolor then Recolor(plate.UnitFrame) end
+-- An event marks its plate (all of them for the player's own) and the marks are painted once, on
+-- the next frame (F:NextFrame): in a group pull the threat events come many times a second per
+-- plate. What a mark asks for: RIMS (the rims only: UNIT_TARGET), THREAT (the rims, and the
+-- reaction colour read again only when the unit came on or went off the threat list: a neutral
+-- one fighting you turns hostile) or FULL (the colour read again: UNIT_FACTION / UNIT_FLAGS, tapped
+-- or reaction, and leaving combat).
+local RIMS, THREAT, FULL = 1, 2, 3
+local EVENT_MARK = {
+	UNIT_TARGET = RIMS, UNIT_THREAT_LIST_UPDATE = THREAT, UNIT_THREAT_SITUATION_UPDATE = THREAT,
+	UNIT_FACTION = FULL, UNIT_FLAGS = FULL, PLAYER_REGEN_ENABLED = FULL,
+}
+local marked = setmetatable({}, {__mode = "k"}) -- unit frame -> what it waits for
+
+local function PaintMarked(frame, mark)
+	local refs = parts[frame]
+	if not refs then return end
+	PaintState(frame)
+	local recolor = mark == FULL
+	if mark == THREAT then
+		local unit = FrameUnit(frame)
+		local onList = unit ~= nil and OnThreatList(unit) or false
+		recolor = refs.onList ~= onList
+		refs.onList = onList
+	end
+	if recolor then Recolor(frame) end
 end
 
-local function PaintAll(recolor)
-	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do PaintPlate(plate, recolor) end
+local function Flush()
+	for frame, mark in pairs(marked) do
+		marked[frame] = nil -- (clearing a field while it is traversed: allowed)
+		F.Call(PaintMarked, frame, mark)
+	end
 end
 
--- (UNIT_TARGET changes only the rims; the others may also change the reaction colour)
+local function Mark(plate, mark)
+	local frame = IsFrame(plate) and plate.UnitFrame
+	if not (IsFrame(frame) and parts[frame]) then return end
+	if (marked[frame] or 0) < mark then marked[frame] = mark end
+	F:NextFrame("nameplates:paint", Flush)
+end
+
 local function OnUnitEvent(_, event, unit)
+	local mark = EVENT_MARK[event]
+	if not mark then return end
 	unit = Readable(unit)
-	local recolor = event ~= "UNIT_TARGET"
 	if event == "PLAYER_REGEN_ENABLED" or unit == "player" then
-		PaintAll(recolor)
+		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do Mark(plate, mark) end
 	elseif type(unit) == "string" and unit:sub(1, 9) == "nameplate" then
-		PaintPlate(C_NamePlate.GetNamePlateForUnit(unit), recolor)
+		Mark(C_NamePlate.GetNamePlateForUnit(unit), mark)
 	end
 end
 

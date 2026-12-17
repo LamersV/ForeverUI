@@ -45,6 +45,13 @@ local function Relayout()
 	if UF.started then UF.Relayout() end
 end
 
+-- the range fade: redrawn (a frame turned off goes back to full), then its checks started or
+-- stopped (Extras.lua's UF.WatchRange)
+local function RangeFade()
+	Redraw()
+	if UF.started and UF.WatchRange then UF.WatchRange() end
+end
+
 local function Auras()
 	if not UF.started then return end
 	for _, f in pairs(UF.frames) do UF.ShowAuras(f) end
@@ -131,7 +138,7 @@ local function FrameRows(P, unit, module)
 		P:Check{prefix .. "combo", L.UF_OPT_COMBO, parent = module, panel = panel, apply = Redraw}
 	end
 	if keys.rangeFade then
-		P:Check{prefix .. "rangeFade", L.UF_OPT_RANGE, parent = module, panel = panel, apply = Redraw}
+		P:Check{prefix .. "rangeFade", L.UF_OPT_RANGE, parent = module, panel = panel, apply = RangeFade}
 	end
 	if keys.threatPercent then
 		P:Check{prefix .. "threatPercent", L.UF_OPT_THREAT, tip = L.UF_OPT_THREAT_TIP, parent = module, panel = panel,

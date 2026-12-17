@@ -6,7 +6,8 @@
 		opts.width (240), opts.format(value) -> text shown in the box (default: the number)
 		opts.parse(text) -> value typed in the box (default: the number; a "%" is ignored)
 		opts.onChange(value)   while dragging and on every accepted value
-		opts.onCommit(value)   when the player lets go of the thumb or types a value
+		opts.onCommit(value)   when the player lets go of the thumb having changed the value (a
+		                       click that moves nothing commits nothing) or types a value
 		opts.wheel             the mouse wheel moves it a step (off by default: the wheel
 		                       scrolls the page the slider is on)
 
@@ -18,7 +19,7 @@ local _, F = ...
 local T = F.Theme
 local UI = F.UI
 
-local THUMB = 14
+local THUMB = T.size.glyph
 local BOX_WIDTH = 56
 
 local function Snap(self, value)
@@ -47,6 +48,7 @@ end
 local function SetValue(self, value, silent)
 	value = Snap(self, tonumber(value) or self.fuiMin)
 	self.fuiValue = value
+	self.fuiCommitted = value -- (set from outside or typed: letting go of the thumb on it commits nothing)
 	self.fuiSilent = true
 	self.fuiSlider:SetValue(value)
 	self.fuiSilent = false
@@ -71,13 +73,14 @@ local function SetEnabled(self, enabled)
 end
 
 local function Commit(self)
+	self.fuiCommitted = self.fuiValue
 	if self.fuiOnCommit then F.Call(self.fuiOnCommit, self.fuiValue, self) end
 end
 
 function UI.Slider(parent, opts)
 	opts = opts or {}
 	local frame = CreateFrame("Frame", nil, parent)
-	frame:SetSize(opts.width or 240, 18 + T.space.xs + T.size.slider)
+	frame:SetSize(opts.width or 240, T.size.label + T.space.xs + T.size.slider)
 	frame.fuiMin, frame.fuiMax, frame.fuiStep = opts.min or 0, opts.max or 100, opts.step or 1
 	frame.fuiFormat, frame.fuiOnChange, frame.fuiOnCommit = opts.format, opts.onChange, opts.onCommit
 
@@ -86,7 +89,7 @@ function UI.Slider(parent, opts)
 	label:SetPoint("RIGHT", -(BOX_WIDTH + T.space.sm), 0)
 	frame.fuiLabel = label
 
-	local input = UI.Input(frame, {width = BOX_WIDTH, height = 20, font = "Number",
+	local input = UI.Input(frame, {width = BOX_WIDTH, height = T.size.controlSmall, font = "Number",
 		onCommit = function(text)
 			-- (a decimal comma is fine; the extra parentheses keep gsub's count out of tonumber)
 			local number
@@ -104,7 +107,7 @@ function UI.Slider(parent, opts)
 		end})
 	input:SetPoint("TOPRIGHT")
 	input:SetJustifyH("CENTER")
-	input:SetTextInsets(4, 4, 0, 0)
+	input:SetTextInsets(T.space.xs, T.space.xs, 0, 0)
 	frame.fuiBoxInput = input
 
 	local slider = CreateFrame("Slider", nil, frame)
@@ -155,7 +158,9 @@ function UI.Slider(parent, opts)
 	slider:SetScript("OnMouseUp", function()
 		frame.fuiDragging = false
 		Paint(frame)
-		if not frame.fuiDisabled then Commit(frame) end
+		-- only a value that changed since the last commit (a click on the thumb that moved nothing:
+		-- no apply, no "Changed" again)
+		if not frame.fuiDisabled and frame.fuiValue ~= frame.fuiCommitted then Commit(frame) end
 	end)
 	if opts.wheel then
 		slider:EnableMouseWheel(true)

@@ -63,12 +63,12 @@ end
 
 -- The game gives each damaged item's repair cost in its tooltip data ("repairCost"), also far
 -- from a merchant. The sum is an estimate: a merchant's reputation discount is not counted.
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 local costCache -- the total, or false when it cannot be told; nil: to read again
 
 local function DataCost(data)
 	local cost = type(data) == "table" and data.repairCost
-	if type(cost) == "number" and not issecretvalue(cost) then return cost end
+	if type(cost) == "number" and not IsSecret(cost) then return cost end
 end
 
 local function Damaged(current, maximum)

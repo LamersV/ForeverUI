@@ -144,6 +144,7 @@ Hub\Mover\Mover.lua
 Hub\Bags\Data.lua
 Hub\Bags\Search.lua
 Hub\Bags\Item.lua
+Hub\Bags\Categories.lua
 Hub\Bags\Container.lua
 Hub\Bags\Blizzard.lua
 Hub\Bags\Tooltip.lua
@@ -177,6 +178,7 @@ Hub\ChatNames.lua
 Hub\ChatBar.lua
 Hub\ChatTabs.lua
 Hub\ChatSkin.lua
+Hub\ChatSidebar.lua
 Hub\ChatTerms.lua
 Hub\CVars.lua
 Hub\Sparkles.lua
@@ -305,12 +307,8 @@ Macros\Core.lua
 Macros\Window.lua
 Macros\Settings.lua
 
-# Auction: our own auction house window (buy, sell, my auctions, learned prices) in place of the game's
+# Auction: the prices learned in the game's auction house window, on item tooltips and when selling
 Auction\Core.lua
-Auction\Window.lua
-Auction\Buy.lua
-Auction\Sell.lua
-Auction\Mine.lua
 Auction\Tooltip.lua
 Auction\Settings.lua
 

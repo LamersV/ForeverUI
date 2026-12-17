@@ -13,21 +13,27 @@
 	one.
 
 	The book's own tabs: clicking one closes our page (TabSystemMixin:SetTab is what a click runs;
-	the book's own updates select through SetTabVisuallySelected, which is not followed); so does
-	typing in the search box. While our page shows, the book's tabs are painted unselected
-	(SpellBook.lua asks Training.IsOpen). The search box is narrowed when it would run under our
-	tab (the book sizes it from its tabs' right edge, ours not counted).
+	the book's own updates select through SetTabVisuallySelected, followed only to move our cover
+	below). The tab the game keeps selected is disabled (TabSystemButtonArtMixin:SetTabSelected),
+	so while our page shows a button of ours covers it (only read: its place, its tooltip): it
+	lights up as our tabs do and a click on it closes our page too. Typing in the search box
+	closes our page as well, unless the page takes the search (spec.search: All.lua's list is
+	filtered by the box's text instead, typed or set, and by what it holds when the page opens).
+	While our page shows, the book's tabs are painted unselected (SpellBook.lua asks
+	Training.IsOpen). The search box is narrowed when it would run under our tab (the book sizes
+	it from its tabs' right edge, ours not counted); a resize in combat is redone after it.
 
-	More pages of ours (14/12): Training.AddBookPage({key, icon, tip(owner), build(page), refresh()})
-	before the book is dressed puts another tab after this one, with its page over the book's pages
-	on the same card (Blizzard/Training/All.lua: every spell in one list). One of ours is open at a
-	time; Training.IsOpen() says whether any is (the book's tabs are painted unselected then), and
-	the search box is kept clear of the last of our tabs.
+	More pages of ours (14/12): Training.AddBookPage({key, icon, tip(owner), build(page), refresh(),
+	search(text) optional}) before the book is dressed puts another tab after this one, with its
+	page over the book's pages on the same card (Blizzard/Training/All.lua: every spell in one
+	list). One of ours is open at a time; Training.IsOpen() says whether any is (the book's tabs
+	are painted unselected then), and the search box is kept clear of the last of our tabs.
 
 	Taint: all of it is frames of ours (children of the book, so they go with it); on the game's
-	frames only hooksecurefunc (the tab system's SetTab, the book's ResizeSearchBox and
-	SetMinimized) and HookScript (the search box's text,
-	the tab system's size) and the search box's width (geometry, out of combat).
+	frames only hooksecurefunc (the tab system's SetTab and SetTabVisuallySelected, the book's
+	ResizeSearchBox and SetMinimized) and HookScript (the search box's text, the tab system's
+	size), reads (the selected tab, its tooltip, the search box's text) and the search box's
+	width (geometry, out of combat).
 --]]
 
 local _, F = ...
@@ -210,7 +216,7 @@ local function InitHeader(frame, data)
 	local h = Header(frame)
 	ShowParts(frame.forever, true)
 	h.sign:SetTexture(T.Texture(collapsed[data.status] and "plus" or "minus"))
-	h.text:SetText(("%s  |cff999999(%d)|r"):format(L[LABELS[data.status]], data.count))
+	h.text:SetText(L[LABELS[data.status]] .. "  " .. T.Paint("textMuted", ("(%d)"):format(data.count)))
 	h.text:SetTextColor(T.RGBA("title"))
 	h.total:SetText(PRICED[data.status] and data.total > 0 and Kit.Coins(data.total) or "")
 end
@@ -224,7 +230,7 @@ local function InitRow(frame, data)
 	r.icon:SetDesaturated(known)
 	r.icon:SetAlpha(known and 0.6 or 1)
 	local name = entry.name
-	if entry.rank then name = name .. "  |cff999999" .. entry.rank .. "|r" end
+	if entry.rank then name = name .. "  " .. T.Paint("textMuted", entry.rank) end
 	r.name:SetText(name)
 	r.name:SetTextColor(T.RGBA(known and "textMuted" or "text"))
 	local detail = LevelText(entry.level)
@@ -250,6 +256,12 @@ local function OnClick(frame)
 	end
 end
 
+-- a tooltip line in a token's colour
+local function TipLine(text, token, wrap)
+	local r, g, b = T.RGBA(token)
+	GameTooltip:AddLine(text, r, g, b, wrap)
+end
+
 local function OnEnter(frame)
 	local data = frame.forever.data
 	if not data or data.header then return end
@@ -259,16 +271,16 @@ local function OnEnter(frame)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(LevelText(entry.level))
 	if entry.quest then
-		GameTooltip:AddLine(L.TRAINING_QUEST_TIP, 1, 0.82, 0.38, true)
+		TipLine(L.TRAINING_QUEST_TIP, "gold", true)
 	elseif entry.price > 0 and entry.status ~= "known" then
-		GameTooltip:AddLine(Kit.Coins(entry.price), 1, 1, 1)
+		TipLine(Kit.Coins(entry.price), "text")
 		if entry.price ~= entry.cost then
-			GameTooltip:AddLine(Kit.Coins(entry.cost), 0.6, 0.6, 0.6)
+			TipLine(Kit.Coins(entry.cost), "textMuted")
 		end
 	end
 	local needs = Needs(entry)
-	if needs then GameTooltip:AddLine(needs, 1, 0.3, 0.3, true) end
-	GameTooltip:AddLine(L.TRAINING_LINK, 0.6, 0.6, 0.6)
+	if needs then TipLine(needs, "danger", true) end
+	TipLine(L.TRAINING_LINK, "textMuted")
 	GameTooltip:Show()
 end
 
@@ -294,7 +306,7 @@ local function Totals(groups, pct, where)
 	local parts = {}
 	if now > 0 then parts[#parts + 1] = L.TRAINING_NOW:format(Kit.Coins(now)) end
 	if soon > 0 then parts[#parts + 1] = L.TRAINING_SOON:format(Training.NEXT_LEVELS or 2, Kit.Coins(soon)) end
-	totals:SetText(table.concat(parts, "  |cff999999·|r  "))
+	totals:SetText(table.concat(parts, "  " .. T.Paint("textMuted", "·") .. "  "))
 	note:SetText(pct > 0 and where and L.TRAINING_DISCOUNT:format(pct, where) or "")
 end
 
@@ -382,7 +394,7 @@ local trainingPage = {key = "training", icon = TAB_ICON,
 	tip = function(owner)
 		GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 		GameTooltip:SetText(L.TRAINING_TAB)
-		GameTooltip:AddLine(L.TRAINING_DATA, 0.6, 0.6, 0.6)
+		TipLine(L.TRAINING_DATA, "textMuted")
 		GameTooltip:Show()
 	end,
 	build = BuildTraining, refresh = function() Refresh() end}
@@ -428,14 +440,55 @@ end
 
 -- The game sizes the box again on many calls (ResizeSearchBox: the tab system's right edge to the
 -- box's, less 70 on Camelot; from UpdateAttic, SetMinimized, the tabs' OnSizeChanged...), which our
--- tabs outgrow from the second on: each of those is followed here.
+-- tabs outgrow from the second on: each of those is followed here. (The box is the game's: in
+-- combat, sized once combat ends.)
 local function FitSearch()
+	if InCombatLockdown() then
+		F:RunOutOfCombat("ForeverUI.Training.FitSearch", FitSearch)
+		return
+	end
 	local box = book.SearchBox
 	local last = pages[#pages] and pages[#pages].button
-	if InCombatLockdown() or not (Kit.IsFrame(box) and last and last:IsShown()) then return end
+	if not (Kit.IsFrame(box) and last and last:IsShown()) then return end
 	local mine, right, width = last:GetRight(), box:GetRight(), box:GetWidth()
 	if not (mine and right and width) or right - width >= mine + SEARCH_ROOM then return end
 	box:SetWidth(math.max(SEARCH_MIN, right - mine - SEARCH_ROOM))
+end
+
+-- the page of ours shown (nil: the book's own pages)
+local function OpenSpec()
+	for _, spec in ipairs(pages) do
+		if spec.key == openKey then return spec end
+	end
+end
+
+
+--[[ The book's selected tab while a page of ours shows ]]--
+
+-- A selected tab is disabled (TabSystemButtonArtMixin:SetTabSelected), so the one the game keeps
+-- selected under our page would neither light up nor answer. A button of ours over it (a child of
+-- the book, a level above the tab, which is only read) lights up as our tab boxes do, shows the
+-- tab's tooltip and closes our page (MakeCover, after SetOpen).
+local cover, covered -- our button; the game's tab under it
+
+local function SelectedTab()
+	if type(tabs.tabs) ~= "table" then return end
+	for _, tab in ipairs(tabs.tabs) do
+		if Kit.IsFrame(tab) and tab:IsShown() and Kit.TabSelected(tab) then return tab end
+	end
+end
+
+local function PlaceCover()
+	if not cover then return end
+	covered = openKey and SelectedTab() or nil
+	cover:ClearAllPoints()
+	if not covered then
+		cover:Hide()
+		return
+	end
+	cover:SetAllPoints(covered)
+	cover:SetFrameLevel(covered:GetFrameLevel() + 1)
+	cover:Show()
 end
 
 -- our page key shown over the book (nil: none, the book's own pages)
@@ -446,7 +499,34 @@ local function SetOpen(key)
 		if spec.frame then spec.frame:SetShown(shown) end
 		if spec.box then Kit.PaintTabBox(spec.box, shown) end
 	end
+	-- a page that takes the book's search: filtered by what the box holds now
+	local open, box = OpenSpec(), book.SearchBox
+	if open and open.search and Kit.IsFrame(box) then F.Call(open.search, box:GetText()) end
 	if repaint then F.Call(repaint) end
+	PlaceCover()
+end
+
+local function CoverEnter(self)
+	local tip = covered and type(covered.GetTooltipText) == "function" and F.ReadableText(covered:GetTooltipText())
+	if not tip then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(tip)
+	GameTooltip:Show()
+end
+
+local function MakeCover()
+	cover = CreateFrame("Button", nil, book)
+	cover:Hide()
+	-- (the gold rim of our tab boxes under the mouse: Kit.TabBox's, as large)
+	local hover = Kit.Sliced(cover, "rim", "HIGHLIGHT", 0, "rimStrong")
+	hover:SetSize(Kit.TAB_SIZE, Kit.TAB_SIZE)
+	hover:SetPoint("CENTER")
+	cover:SetScript("OnClick", function()
+		T.Play("tab")
+		SetOpen(nil)
+	end)
+	cover:SetScript("OnEnter", function(self) F.Call(CoverEnter, self) end)
+	cover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 function Training.IsOpen() return openKey ~= nil end
@@ -472,7 +552,7 @@ local function MakeTab(spec, after)
 	Kit.SetTabIcon(box, spec.icon)
 	Kit.PaintTabBox(box, false)
 	button:SetScript("OnClick", function()
-		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+		T.Play("tab")
 		SetOpen(openKey ~= spec.key and spec.key or nil)
 	end)
 	button:SetScript("OnEnter", function(self) F.Call(spec.tip, self) end)
@@ -494,14 +574,26 @@ function Training.Attach(theBook, theCard, repaintTabs)
 		F.Call(MakeFrame, spec)
 		after = MakeTab(spec, after)
 	end
+	F.Call(MakeCover)
 	-- a click on one of the book's tabs (TabSystemMixin:SetTab), or a search: back to the book
 	if type(tabs.SetTab) == "function" then
 		hooksecurefunc(tabs, "SetTab", function() if openKey then SetOpen(nil) end end)
 	end
+	-- the tab the game selects (a click, its own updates): our cover over it follows
+	if type(tabs.SetTabVisuallySelected) == "function" then
+		hooksecurefunc(tabs, "SetTabVisuallySelected", function() F.Call(PlaceCover) end)
+	end
+	-- the search box: a page that takes the search is filtered by any change of its text (typed,
+	-- or set: the clear button, the game's suggestions); typing over another page closes it
 	local search = book.SearchBox
 	if Kit.IsFrame(search) then
-		search:HookScript("OnTextChanged", function(_, userInput)
-			if userInput and openKey then SetOpen(nil) end
+		search:HookScript("OnTextChanged", function(box, userInput)
+			local open = OpenSpec()
+			if open and open.search then
+				F.Call(open.search, box:GetText())
+			elseif userInput and openKey then
+				SetOpen(nil)
+			end
 		end)
 	end
 	-- (the tabs' OnSizeChanged calls a closure of the game's ResizeSearchBox made at OnLoad: the

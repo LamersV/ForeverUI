@@ -23,6 +23,7 @@ local L = F.L
 local PREFIX = "FOUI1:"
 local MAX_CODE = 60000 -- characters accepted in an import
 local LIST_ROWS = 5
+local OWNER = "settings" -- the options window's questions (UI.Confirm's owner, as Settings/Panel.lua's)
 
 local list -- the saved profiles' list on the page
 local chars -- the other characters' list on the page
@@ -130,14 +131,14 @@ local function Trim(text)
 end
 
 local function SaveCurrent()
-	UI.Confirm({title = L.PROFILE_SAVE, text = L.PROFILE_NAME, input = true, maxLetters = 40,
+	UI.Confirm({owner = OWNER, title = L.PROFILE_SAVE, text = L.PROFILE_NAME, input = true, maxLetters = 40,
 		placeholder = L.PROFILE_NAME_PLACEHOLDER, accept = SAVE or L.PROFILE_SAVE,
 		onAccept = function(name)
 			name = Trim(name)
 			if name == "" then return end
 			local values = S:Collect()
 			if Saved()[name] then
-				UI.Confirm({title = name, text = L.PROFILE_EXISTS, accept = L.PROFILE_REPLACE,
+				UI.Confirm({owner = OWNER, title = name, text = L.PROFILE_EXISTS, accept = L.PROFILE_REPLACE,
 					onAccept = function() Store(name, values) end})
 			else
 				Store(name, values)
@@ -152,7 +153,7 @@ local function ShowCode(name, values)
 		F:Print(L.CODEC_MISSING)
 		return
 	end
-	UI.Confirm({title = name, text = L.EXPORT_TEXT, input = true, value = code, select = true,
+	UI.Confirm({owner = OWNER, title = name, text = L.EXPORT_TEXT, input = true, value = code, select = true,
 		maxLetters = 0, accept = CLOSE, cancel = false})
 end
 
@@ -161,12 +162,12 @@ local function Import()
 		F:Print(L.CODEC_MISSING)
 		return
 	end
-	UI.Confirm({title = L.IMPORT, text = L.IMPORT_TEXT, input = true, maxLetters = 0,
+	UI.Confirm({owner = OWNER, title = L.IMPORT, text = L.IMPORT_TEXT, input = true, maxLetters = 0,
 		placeholder = L.IMPORT_PLACEHOLDER, accept = L.IMPORT_ACCEPT,
 		onAccept = function(code)
 			local decoded = Decode(code)
 			if not decoded then
-				UI.Confirm({title = L.IMPORT, text = L.IMPORT_BAD, cancel = false})
+				UI.Confirm({owner = OWNER, title = L.IMPORT, text = L.IMPORT_BAD, cancel = false})
 				return
 			end
 			-- (only known options with valid values are kept: a code is anyone's text)
@@ -185,7 +186,7 @@ local function Import()
 end
 
 local function Apply(profile)
-	UI.Confirm({title = profile.name, text = L.PROFILE_APPLY_CONFIRM, accept = L.PROFILE_APPLY,
+	UI.Confirm({owner = OWNER, title = profile.name, text = L.PROFILE_APPLY_CONFIRM, accept = L.PROFILE_APPLY,
 		onAccept = function()
 			local applied, skipped = S:ApplyValues(profile.values)
 			local message = L.PROFILE_APPLIED:format(profile.name, applied)
@@ -195,7 +196,7 @@ local function Apply(profile)
 end
 
 local function Delete(profile)
-	UI.Confirm({title = profile.name, text = L.PROFILE_DELETE_CONFIRM, accept = L.PROFILE_DELETE, danger = true,
+	UI.Confirm({owner = OWNER, title = profile.name, text = L.PROFILE_DELETE_CONFIRM, accept = L.PROFILE_DELETE, danger = true,
 		onAccept = function()
 			Saved()[profile.name] = nil
 			Refresh()
@@ -203,7 +204,7 @@ local function Delete(profile)
 end
 
 local function ResetAll()
-	UI.Confirm({title = L.RESET_ALL, text = L.RESET_ALL_CONFIRM, accept = L.RESET_ALL_ACCEPT, danger = true,
+	UI.Confirm({owner = OWNER, title = L.RESET_ALL, text = L.RESET_ALL_CONFIRM, accept = L.RESET_ALL_ACCEPT, danger = true,
 		onAccept = function()
 			S:Reset((S:AllValueRows()))
 			F:Print(L.RESET_ALL_DONE)
@@ -223,7 +224,7 @@ local function RefreshChars()
 end
 
 local function ForgetChar(char)
-	UI.Confirm({title = char.name, text = L.CHARS_FORGET_Q:format(char.name), accept = L.CHARS_FORGET, danger = true,
+	UI.Confirm({owner = OWNER, title = char.name, text = L.CHARS_FORGET_Q:format(char.name), accept = L.CHARS_FORGET, danger = true,
 		onAccept = function()
 			local count = F:ForgetChar(char.guid)
 			F:Print(L.CHARS_FORGOTTEN:format(char.name, count))
@@ -296,7 +297,8 @@ S:AddPage({key = "profiles", title = L.PAGE_PROFILES, icon = "Interface\\Icons\\
 	function(P)
 		P:Section(L.SEC_PROFILES)
 		P:Custom{label = L.SEC_PROFILES, keywords = L.PROFILE_KEYWORDS, build = BuildList}
-		P:Button{L.PROFILE_SAVE, style = "primary", onClick = SaveCurrent, tip = L.PROFILE_SAVE_TIP}
+		-- (the default style: the window's one main button is the reload bar's)
+		P:Button{L.PROFILE_SAVE, onClick = SaveCurrent, tip = L.PROFILE_SAVE_TIP}
 
 		P:Section(L.SEC_SHARE)
 		P:Note(L.SHARE_NOTE)

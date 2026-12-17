@@ -22,7 +22,8 @@ local UI = F.UI
 
 local BOX = T.size.check
 local GAP = T.space.sm
-local ICON = 18 -- opts.icon
+local ICON = T.size.check -- opts.icon (as big as the box)
+local LINE = T.size.textLine -- a row's least height
 
 
 --[[ Check box ]]--
@@ -53,7 +54,7 @@ function UI.Check(parent, opts)
 	opts = opts or {}
 	local check = CreateFrame("Button", nil, parent)
 	UI.Mixin(check)
-	check:SetHeight(math.max(BOX, 20))
+	check:SetHeight(math.max(BOX, LINE))
 
 	local box = CreateFrame("Frame", nil, check)
 	box:SetSize(BOX, BOX)
@@ -122,7 +123,7 @@ end
 local function Radio(parent, text)
 	local radio = CreateFrame("Button", nil, parent)
 	UI.Mixin(radio)
-	radio:SetHeight(math.max(BOX, 20))
+	radio:SetHeight(math.max(BOX, LINE))
 	local back = Skin.Glyph(radio, "dot", BOX, "BACKGROUND", nil, "control")
 	back:SetPoint("LEFT")
 	local ring = Skin.Glyph(radio, "ring", BOX, "BORDER", nil, "edge")
@@ -159,6 +160,7 @@ end
 function UI.RadioGroup(parent, opts)
 	opts = opts or {}
 	local group = CreateFrame("Frame", nil, parent)
+	UI.Mixin(group) -- (IsEnabled; its own SetEnabled below)
 	group.fuiRadios = {}
 	group.fuiOnChange = opts.onChange
 	local gap = opts.gap or (opts.vertical and T.space.xs or T.space.lg)
@@ -183,7 +185,7 @@ function UI.RadioGroup(parent, opts)
 	if opts.vertical then
 		group:SetSize(width, math.max(0, y - gap))
 	else
-		group:SetSize(math.max(0, x - gap), math.max(BOX, 20))
+		group:SetSize(math.max(0, x - gap), math.max(BOX, LINE))
 	end
 	group.SetValue, group.GetValue = GroupSetValue, function(self) return self.fuiValue end
 	group.SetEnabled = GroupSetEnabled

@@ -2,6 +2,8 @@
 	ForeverUI - page elements
 
 	UI.Header(parent, text, width)     section title in gold with a thin gold line after it
+	                                   (header.fuiLabel, header.fuiLine: re-anchor its right end
+	                                   to leave room for a link)
 	UI.Separator(parent, width)        a neutral 1-pixel line
 	UI.Divider(parent, height)         a short vertical line between items of a row (links)
 	UI.Section(parent, opts)           a collapsible section: a gold title with +/- and a gold rule,
@@ -26,13 +28,13 @@ local UI = F.UI
 
 function UI.Header(parent, text, width)
 	local header = CreateFrame("Frame", nil, parent)
-	header:SetSize(width or 300, 20)
+	header:SetSize(width or 300, T.size.textLine)
 	local label = UI.Label(header, text, "Heading")
 	label:SetPoint("LEFT")
 	local line = Skin.Line(header, "rimSoft")
 	line:SetPoint("LEFT", label, "RIGHT", T.space.sm, 0)
 	line:SetPoint("RIGHT")
-	header.fuiLabel = label
+	header.fuiLabel, header.fuiLine = label, line
 	header.SetLabel = function(self, value) self.fuiLabel:SetText(value or "") end
 	return header
 end
@@ -80,7 +82,7 @@ function UI.Card(parent, opts)
 		header:SetPoint("TOPLEFT", T.space.md, -T.space.sm)
 		header:SetPoint("TOPRIGHT", -T.space.md, -T.space.sm)
 		card.fuiHeader = header
-		top = T.space.sm + 20 + T.space.sm
+		top = T.space.sm + T.size.textLine + T.space.sm
 	end
 	local content = CreateFrame("Frame", nil, card)
 	content:SetPoint("TOPLEFT", T.space.md, -top)
@@ -122,7 +124,7 @@ end
 
 --[[ Collapsible section ]]--
 
-local SECTION_HEADER, SECTION_RULE_GAP, SECTION_CONTENT_GAP = 18, 4, 4
+local SECTION_HEADER, SECTION_RULE_GAP, SECTION_CONTENT_GAP = T.size.label, T.space.xs, T.space.xs
 
 local function PaintSectionHeader(header)
 	local token = header.fuiHover and "text" or "title"
@@ -153,7 +155,7 @@ function UI.Section(parent, opts)
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
 	header:SetHeight(SECTION_HEADER)
-	local icon = Skin.Glyph(header, "minus", 12, "ARTWORK", nil, "title")
+	local icon = Skin.Glyph(header, "minus", T.size.glyphSmall, "ARTWORK", nil, "title")
 	icon:SetPoint("LEFT")
 	header.Icon = icon
 	local text = UI.Label(header, opts.title, "Heading")
@@ -167,7 +169,7 @@ function UI.Section(parent, opts)
 	section.Header = header
 
 	local warning = CreateFrame("Frame", nil, header)
-	warning:SetSize(14, 14)
+	warning:SetSize(T.size.glyph, T.size.glyph)
 	warning:SetPoint("LEFT", text, "RIGHT", T.space.xs, 0)
 	Skin.Glyph(warning, "dot", 8, "ARTWORK", nil, "warning"):SetPoint("CENTER")
 	if opts.changedTip then

@@ -11,8 +11,8 @@ local ns = F.Map
 local L = ns.L
 
 local Pins = ns.Pins
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
-local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+local ZONE = ns.MAP_ZONE
+local CONTINENT = ns.MAP_CONTINENT
 
 local ICONS = {}
 
@@ -33,31 +33,40 @@ local function Icons()
 	ICONS.unknown = ns.PIN_MEDIA .. "flight_unknown"
 end
 
--- Entries of a data table for the shown map: its own, plus (on a continent)
--- those of its zones, placed with the zone's rectangle on the continent.
-local function CollectData(data, mapID, info, add, makeEntry)
-	local own = data[mapID]
-	if own then
-		for _, item in ipairs(own) do
-			add(makeEntry(item, item.x, item.y, mapID))
-		end
+-- The entries of one map's list: makeEntry(item, x, y, sourceMap) for each (nil: left out), placed
+-- through the map's rectangle on the shown one when given.
+local function AddList(list, sourceMap, add, makeEntry, rect)
+	for _, item in ipairs(list) do
+		local x, y = item.x, item.y
+		if rect then x, y = ns.OnRect(rect, x, y) end
+		local entry = makeEntry(item, x, y, sourceMap)
+		if entry then add(entry) end
 	end
+end
+
+-- Entries of a data table (map ID -> list of {x, y...}) for the shown map: its own, plus (on a
+-- continent) those of its zones, placed with the zone's rectangle on the continent. learned: a table
+-- of what was learned in play (any map: Gathering.lua), each of its maps with a place on the continent.
+local function CollectData(data, mapID, info, add, makeEntry, learned)
+	local own = data[mapID]
+	if own then AddList(own, mapID, add, makeEntry) end
 	if info.mapType ~= CONTINENT then return end
+	if learned then
+		for childID, list in pairs(data) do
+			local rect = childID ~= mapID and ns.ChildRect(childID, mapID)
+			if rect then AddList(list, childID, add, makeEntry, rect) end
+		end
+		return
+	end
 	local children = C_Map.GetMapChildrenInfo(mapID, ZONE)
 	for _, child in ipairs(children or {}) do
 		local list = data[child.mapID]
 		local rect = list and ns.ChildRect(child.mapID, mapID)
-		if rect then
-			for _, item in ipairs(list) do
-				local x = rect[1] + item.x * (rect[2] - rect[1])
-				local y = rect[3] + item.y * (rect[4] - rect[3])
-				add(makeEntry(item, x, y, child.mapID))
-			end
-		end
+		if rect then AddList(list, child.mapID, add, makeEntry, rect) end
 	end
 end
 
-ns.CollectMapData = CollectData -- (graveyards, Death.lua)
+ns.CollectMapData = CollectData -- (graveyards, Death.lua; the gathering places, Gathering.lua)
 
 -- Entries are rebuilt per map change; their small tables are cheap and short-lived.
 local function NewEntry(item, x, y, sourceMap, icon, level)
@@ -100,12 +109,12 @@ function Dungeons:Tooltip(_, list)
 	for i, entry in ipairs(list) do
 		local item = entry.item
 		if i > 1 then GameTooltip:AddLine(" ") end
-		GameTooltip:AddLine(DungeonName(item) .. " " .. ns.LevelText(item.min, item.max), 1, 0.82, 0)
+		ns.TipLine(DungeonName(item) .. " " .. ns.LevelText(item.min, item.max), "title")
 		local kind = item.e == "raid" and L.RAID_ENTRANCE or item.e == "both" and L.DUNGEON_RAID_ENTRANCE
 			or item.e == "path" and L.DUNGEON_PATH or L.DUNGEON_ENTRANCE
-		GameTooltip:AddLine(kind, 1, 1, 1)
+		ns.TipLine(kind, "text")
 		for _, name in ipairs(item.c or {}) do
-			GameTooltip:AddLine("  " .. ns.Name(name), 0.8, 0.8, 0.8)
+			ns.TipLine("  " .. ns.Name(name), "textMuted")
 		end
 		ns.DungeonTracker:AddRunLines(GameTooltip, {DungeonName(item), ns.Name(item.b or item.n), item.b or item.n}, item.c)
 	end
@@ -140,15 +149,15 @@ function Piers:Tooltip(_, list)
 		local item = entry.item
 		if i > 1 then GameTooltip:AddLine(" ") end
 		local kind = item.t == "zeppelin" and L.ZEPPELIN or item.t == "tram" and L.TRAM or L.BOAT
-		GameTooltip:AddLine(PierName(item), 1, 0.82, 0)
-		GameTooltip:AddLine(kind, 1, 1, 1)
+		ns.TipLine(PierName(item), "title")
+		ns.TipLine(kind, "text")
 		for _, route in ipairs(item.r) do
 			local dest = route.d and ns.Name(route.d) or ns.MapName(route.m) or "?"
 			local zone = route.d and ns.MapName(route.m)
 			if zone and zone ~= dest then
-				dest = ("%s |cff999999(%s)|r"):format(dest, zone)
+				dest = dest .. " " .. F.Theme.Paint("textMuted", "(" .. zone .. ")")
 			end
-			GameTooltip:AddLine(L.TO:format(dest), 0.8, 0.8, 0.8)
+			ns.TipLine(L.TO:format(dest), "text")
 		end
 		if item.f and item.f ~= "Neutral" then
 			GameTooltip:AddLine(item.f == "Horde" and FACTION_HORDE or FACTION_ALLIANCE,
@@ -180,13 +189,7 @@ function Flights:IsEnabled()
 	return ns.db.flights and C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap ~= nil
 end
 
-local function Continent(mapID)
-	local info = C_Map.GetMapInfo(mapID)
-	while info and info.mapType and info.mapType > CONTINENT and info.parentMapID and info.parentMapID > 0 do
-		info = C_Map.GetMapInfo(info.parentMapID)
-	end
-	return info and info.mapID
-end
+local Continent = ns.ContinentOf
 
 -- Boats can be listed as taxi nodes too: those next to a pier are left to the pier.
 local function NearPier(mapID, x, y)
@@ -242,8 +245,8 @@ end
 function Flights:Tooltip(_, list)
 	for i, entry in ipairs(list) do
 		if i > 1 then GameTooltip:AddLine(" ") end
-		GameTooltip:AddLine(entry.node.name, 1, 0.82, 0)
-		GameTooltip:AddLine(entry.unknown and L.FLIGHT_UNKNOWN or L.FLIGHT, 1, 1, 1)
+		ns.TipLine(entry.node.name, "title")
+		ns.TipLine(entry.unknown and L.FLIGHT_UNKNOWN or L.FLIGHT, "text")
 	end
 end
 

@@ -46,6 +46,8 @@ S:AddPage(Page("bags", L.PAGE_BAGS, "INV_Misc_Bag_08", 10), function(P)
 	local module = P:Check{"modules.bags", L.ENABLE_BAGS, tip = L.MODULE_BAGS_DESC, reload = true}
 
 	P:Section(L.SEC_LOOK)
+	P:Check{"bags.byType.inventory", F.L.BYTYPE_OPT_INVENTORY, tip = F.L.BYTYPE_OPT_TIP, half = true, parent = module, apply = BagsApply}
+	P:Check{"bags.byType.bank", F.L.BYTYPE_OPT_BANK, tip = F.L.BYTYPE_OPT_TIP, half = true, parent = module, apply = BagsApply}
 	P:Slider{"bags.columns", L.OPT_BAG_COLUMNS, 6, 24, 1, half = true, parent = module, apply = BagsApply}
 	P:Slider{"bags.bankColumns", L.OPT_BANK_COLUMNS, 6, 30, 1, half = true, parent = module, apply = BagsApply}
 	P:Slider{"bags.itemScale", L.OPT_ITEM_SCALE, 0.5, 1.5, 0.05, format = "%.2f", half = true, parent = module, apply = BagsApply}
@@ -208,6 +210,8 @@ S:AddPage(Page("chat", L.PAGE_CHAT, "INV_Letter_15", 40), function(P)
 	P:Section(L.SEC_CHAT_LOOK)
 	P:Check{"chat.hideButtons", L.OPT_CHAT_BUTTONS, reload = true}
 	P:Check{"chat.skin", L.OPT_CHAT_SKIN, tip = L.OPT_CHAT_SKIN_TIP, reload = true}
+	-- (ChatSidebar.lua: its strings are in F.L)
+	P:Check{"chat.sidebar", F.L.OPT_CHAT_SIDEBAR, tip = F.L.OPT_CHAT_SIDEBAR_TIP, reload = true}
 end)
 
 

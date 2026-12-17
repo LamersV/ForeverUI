@@ -464,11 +464,12 @@ local function Hook()
 	if type(_G.CompactUnitFrame_UpdateName) == "function" then
 		hooksecurefunc("CompactUnitFrame_UpdateName", AfterName)
 	end
+	-- (every compact frame's colour, the nameplates' too: hot paths, through Kit.Safe)
 	if type(_G.CompactUnitFrame_UpdateHealthColor) == "function" then
-		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", AfterHealthColor)
+		hooksecurefunc("CompactUnitFrame_UpdateHealthColor", Kit.Safe(AfterHealthColor))
 	end
 	if type(_G.CompactUnitFrame_UpdatePowerColor) == "function" then
-		hooksecurefunc("CompactUnitFrame_UpdatePowerColor", AfterPowerColor)
+		hooksecurefunc("CompactUnitFrame_UpdatePowerColor", Kit.Safe(AfterPowerColor))
 	end
 	DressExisting()
 end

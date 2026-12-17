@@ -29,6 +29,7 @@ local HALF_GAP = 24
 local INDENT = 26
 local FOOTER = 40
 local CHOICE_WIDTH = 200
+local OWNER = "settings" -- our questions (UI.Confirm's owner): the combat closes only these
 
 local window, navHolder, nav, search, pageArea, title, desc, body, footer, reloadButton, combat
 local HiddenSignature
@@ -114,13 +115,14 @@ function build.choice(parent, row, width)
 		dropdown:SetEnabled(enabled)
 		label:SetTextColor(T.RGBA(enabled and "text" or "textDisabled"))
 	end
+	holder.IsEnabled = function() return dropdown:IsEnabled() end
 	return holder
 end
 
 function build.input(parent, row, width)
 	local holder = CreateFrame("Frame", nil, parent)
 	local inputWidth = math.min(width, row.width or 460)
-	holder:SetSize(inputWidth, 18 + T.space.xs + T.size.control)
+	holder:SetSize(inputWidth, T.size.label + T.space.xs + T.size.control)
 	local label = UI.Label(holder, row.label, "Body")
 	label:SetPoint("TOPLEFT")
 	local input = UI.Input(holder, {width = inputWidth, maxLetters = row.maxLetters or 255,
@@ -130,10 +132,12 @@ function build.input(parent, row, width)
 	holder.SetValue = function(_, value)
 		if not input:HasFocus() then input:SetValue(value or "", true) end
 	end
+	holder.GetValue = function() return input:GetValue() end
 	holder.SetEnabled = function(_, enabled)
 		input:SetEnabled(enabled)
 		label:SetTextColor(T.RGBA(enabled and "text" or "textDisabled"))
 	end
+	holder.IsEnabled = function() return input:IsEnabled() end
 	return holder
 end
 
@@ -154,30 +158,24 @@ function build.custom(parent, row, width)
 	return row.build(parent, width, row)
 end
 
--- A section's title with its "Reset" button (on while something in it differs from the default).
+-- A section's title (UI.Header) with its "Reset" link (on while something in it differs from the
+-- default).
 local function SectionHeader(parent, row, width)
-	local header = CreateFrame("Frame", nil, parent)
-	header:SetSize(width, T.size.control)
-	local label = UI.Label(header, row.label, "Heading")
-	label:SetPoint("LEFT")
-	local line = Skin.Line(header, "rimSoft")
-	line:SetPoint("LEFT", label, "RIGHT", T.space.sm, 0)
+	local header = UI.Header(parent, row.label, width)
+	header:SetHeight(T.size.control) -- (the page's rhythm: a section header is a control high)
 
 	local resettable = false
 	for _, child in ipairs(row.rows) do
 		if S:IsValue(child) then resettable = true break end
 	end
 	if resettable and row.reset ~= false then
-		local reset = UI.Button(header, {text = L.RESET_SECTION, style = "ghost",
-			tooltip = {L.RESET_SECTION, L.RESET_SECTION_TIP},
+		local reset = UI.Link(header, {text = L.RESET_SECTION, tooltip = {L.RESET_SECTION, L.RESET_SECTION_TIP},
 			onClick = function()
 				UI.Confirm({title = row.label, text = L.RESET_SECTION_CONFIRM:format(row.label), accept = L.RESET_SECTION,
-					onAccept = function() S:Reset(row.rows) end})
+					owner = OWNER, onAccept = function() S:Reset(row.rows) end})
 			end})
-		reset.fuiLabel:SetFontObject(T.font.Small)
-		reset:SetWidth(math.ceil(reset.fuiLabel:GetUnboundedStringWidth()) + T.space.lg)
 		reset:SetPoint("RIGHT")
-		line:SetPoint("RIGHT", reset, "LEFT", -T.space.sm, 0)
+		header.fuiLine:SetPoint("RIGHT", reset, "LEFT", -T.space.sm, 0)
 		header.Refresh = function()
 			local changed = false
 			for _, child in ipairs(row.rows) do
@@ -188,8 +186,6 @@ local function SectionHeader(parent, row, width)
 			end
 			reset:SetEnabled(changed)
 		end
-	else
-		line:SetPoint("RIGHT")
 	end
 	return header
 end
@@ -514,7 +510,9 @@ local function UpdateCombat(event)
 		fighting = InCombatLockdown() and true or false
 	end
 	combat:SetShown(fighting)
-	if fighting then UI.CloseConfirm() end -- (a question asked before the fight is not answered in it)
+	-- (a question of ours asked before the fight is not answered in it: only ours, only while the
+	-- window is up; another part's question stays)
+	if fighting and window:IsShown() then UI.CloseConfirm(OWNER) end
 end
 
 

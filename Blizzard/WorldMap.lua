@@ -43,7 +43,7 @@
 	  * body: shadow, dark gradient behind the map, the gold rim over its edges, a soft line
 	    under the title bar (at 25) and one between the map and the quest log
 	  * title: the game's FontString in our title font and colour
-	  * medallion: our rounded square in the top left corner (Kit.MedallionArt) with our painted
+	  * medallion: our rounded square in the top left corner (Kit.MedallionHolder) with our painted
 	    map, on a frame of ours over the border (the game's portrait faded with the border's art)
 	  * close, maximize, minimize: Widgets/Window.lua's close button (ghost box 22, icon 14,
 	    5 from the right edge; maximize/restore glyphs drawn with 1-pixel lines), on the
@@ -55,7 +55,8 @@
 	  * the game's filter: a rail-wide box (Map/MapZoom.lua's size) on the rail's column and
 	    on the row's baseline, our chevron; its reset badge a small cyan dot with an x
 	  * quest log: search box in our control box (focus in the accent), our magnifier and
-	    fonts; the count as plain text in our small font; the cog as a ghost icon button; the
+	    fonts; the count as plain text in our small font; the cog as a ghost icon button with our
+	    cog glyph; the
 	    list's painted background and frame go; headers as calm cards (gold title in our
 	    heading font, our + and -), brighter under the mouse; each quest's button as our
 	    map's quest pin (Kit.QuestBadge, as the tracker's), its track box ours with our check,
@@ -64,7 +65,7 @@
 	  * quest log toggle: a rail button (same size and margin as the rail), chevron
 	    pointing where the log goes, a tooltip
 	  * the log's side tabs: bookmarks on our body's right edge (Blizzard/Window.lua's
-	    Kit.SideTabBox, as the character window's), our painted icon; the art goes
+	    Kit.LargeSideTab, as the other windows'), our painted icon; the art goes
 
 	Moved (all non-protected children of WorldMapFrame / QuestMapFrame, nothing in them is
 	protected or anchored by protected frames; checked again before each move in combat):
@@ -162,23 +163,10 @@ local parts = setmetatable({}, {__mode = "k"}) -- a game frame -> what we drew o
 
 local IsFrame = Kit.IsFrame
 
--- Every texture region of frame (not of its children) to alpha 0, but keep.
-local function FadeArt(frame, keep)
-	if not (IsFrame(frame) and frame.GetRegions) then return end
-	for _, region in ipairs({frame:GetRegions()}) do
-		if region ~= keep and region:IsObjectType("Texture") then
-			region:SetAlpha(0)
-		end
-	end
-end
-
--- vertex: also its vertex alpha (for a texture whose alpha the game sets on hover)
-local function Fade(texture, vertex)
-	if IsFrame(texture) and texture:IsObjectType("Texture") then
-		texture:SetAlpha(0)
-		if vertex then texture:SetVertexColor(1, 1, 1, 0) end
-	end
-end
+-- Every texture region of frame (not of its children) to alpha 0, but keep (Kit.FadeRegions);
+-- a region to alpha 0, vertex: also its vertex alpha (Kit.Fade: for a texture whose alpha the
+-- game sets on hover).
+local FadeArt, Fade = Kit.FadeRegions, Kit.Fade
 
 -- A game frame we may move now: not protected while in combat.
 local function CanMove(frame)
@@ -215,12 +203,8 @@ local function Paint(box, style, state)
 	box.rim:SetVertexColor(T.RGBA(colors[2]))
 end
 
-local function Glyph(frame, file, size, layer)
-	local icon = frame:CreateTexture(nil, layer or "OVERLAY")
-	icon:SetTexture(T.Texture(file))
-	icon:SetSize(size, size)
-	return icon
-end
+-- a theme glyph (frame, file, size, layer): Kit.Glyph
+local Glyph = Kit.Glyph
 
 -- the chevron art points down: turned to point left or right (texture corners UL, LL, UR, LR)
 local PointChevron = Kit.PointChevron
@@ -233,7 +217,7 @@ local function OnEnter(self)
 	F.Call(part.paint, self, part)
 	if part.tip then
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(part.tip, 1, 1, 1)
+		GameTooltip:SetText(part.tip, T.RGBA("text"))
 		GameTooltip:Show()
 	end
 end
@@ -297,14 +281,10 @@ local function FindTitle()
 	if IsFrame(text) and text:IsObjectType("FontString") then return text end
 end
 
+-- the title in our font and colour (Kit.Title; its text found here when the border has no
+-- TitleContainer)
 local function StyleTitle()
-	local text = FindTitle()
-	if not text then return end
-	local path, size, flags = T.font.Title:GetFont()
-	if path then text:SetFont(path, size, flags or "") end
-	text:SetTextColor(T.RGBA("title"))
-	text:SetShadowColor(0, 0, 0, 0.9)
-	text:SetShadowOffset(1, -1)
+	Kit.Title(border, {text = FindTitle()})
 end
 
 local function CreateSkin()
@@ -327,13 +307,10 @@ local function CreateSkin()
 	local line = Skin.Line(over, "rimSoft", false, "BORDER")
 	line:SetPoint("TOPLEFT", over, "TOPLEFT", T.space.sm, -TITLE_H)
 	line:SetPoint("TOPRIGHT", over, "TOPRIGHT", -T.space.sm, -TITLE_H)
-	-- the window's medallion (Kit.MedallionArt: our rounded square in the corner) with our
-	-- painted map, on a frame of ours over the border's (its portrait faded: FadeBorder), no mouse
-	local holder = CreateFrame("Frame", nil, over)
-	holder:SetSize(Kit.MEDALLION, Kit.MEDALLION)
-	holder:SetPoint("TOPLEFT", map, "TOPLEFT", Kit.MEDAL_X, Kit.MEDAL_Y)
-	holder:SetFrameLevel(level + 2)
-	local _, _, icon = Kit.MedallionArt(holder, holder, holder, 0, 0)
+	-- the window's medallion (Kit.MedallionHolder: our rounded square in the corner, on a frame
+	-- of ours two levels over the border's art, no mouse) with our painted map (the border's
+	-- portrait faded: FadeBorder)
+	local _, icon = Kit.MedallionHolder(over, {lift = 2})
 	Kit.MedallionIcon(icon, MEDAL_ICON)
 	back, front = behind, over
 end
@@ -652,14 +629,18 @@ local function PaintCog(_, part)
 	if part.icon then part.icon:SetVertexColor(T.RGBA(part.hover and "text" or "textMuted")) end
 end
 
+-- the cog: the game's icon (held out of sight) and its highlight copy faded, our ghost box with
+-- our cog glyph (PaintCog: muted, bright under the mouse)
 local function DressCog(button)
 	if not IsFrame(button) or parts[button] then return end
-	local part = {paint = PaintCog, icon = button.Icon}
-	FadeArt(button, part.icon) -- (its highlight copy)
-	if part.icon and part.icon.SetDesaturated then part.icon:SetDesaturated(true) end
+	FadeArt(button) -- (the icon and its highlight copy)
+	Kit.Hold(button.Icon)
+	local part = {paint = PaintCog}
 	part.box = Box(button)
 	part.box.fill:SetSize(ROW_H, ROW_H)
 	part.box.fill:SetPoint("CENTER", button)
+	part.icon = Glyph(button, "cog", T.size.glyph)
+	part.icon:SetPoint("CENTER", part.box.fill)
 	parts[button] = part
 	Track(button)
 	PaintCog(button, part)
@@ -837,35 +818,20 @@ local function OnQuestsUpdate()
 end
 
 -- The log's side tabs (QuestsTab, EventsTab, MapLegendTab: LargeSideTabButtonTemplate, as the
--- character window's) as bookmarks on our body's right edge (Blizzard/Window.lua's
--- Kit.SideTabBox): the first tab's left is the map's right edge (QuestMapFrame at TOPRIGHT -3,
--- the tab at its TOPRIGHT +3, -28), so the bookmark starts there. SetChecked (by SetDisplayMode)
--- swaps the icon's atlas and shows SelectedTexture: our colour follows it. Our painted icon per
--- tab (keys of QuestMapFrame, Kit.SetTabIcon); a tab not listed keeps a copy of the game's.
-local QUEST_TAB_EDGE = 0
+-- character window's) as bookmarks on our body's right edge (Kit.LargeSideTab): the first tab's
+-- left is the map's right edge (QuestMapFrame at TOPRIGHT -3, the tab at its TOPRIGHT +3, -28),
+-- so the bookmark starts there. SetChecked (by SetDisplayMode) swaps the icon's atlas and shows
+-- SelectedTexture: our colour follows it (Kit.PaintSideTab). Our painted icon per tab (keys of
+-- QuestMapFrame, Kit.SetTabIcon); a tab not listed keeps a copy of the game's.
 local QUEST_TAB_ICONS = {QuestsTab = "map_quests", EventsTab = "map_events", MapLegendTab = "map_legend"}
 
-local function PaintQuestTab(tab)
-	local box = parts[tab]
-	if not (Kit and box) then return end
-	Kit.CopyIcon(box.icon, tab.Icon)
-	Kit.PaintTabBox(box, IsFrame(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
-end
-
-local function OnQuestTabChecked(tab)
-	F.Call(PaintQuestTab, tab)
-end
-
 local function DressQuestTab(tab)
-	if not (Kit and IsFrame(tab) and IsFrame(tab.Icon)) or parts[tab] then return end
-	FadeArt(tab) -- (Background, Icon, SelectedTexture, HighlightTexture; before ours exist)
-	Fade(tab.TabGlow, true) -- (its alpha is animated)
-	parts[tab] = Kit.SideTabBox(tab, QUEST_TAB_EDGE, true)
+	if not (IsFrame(tab) and IsFrame(tab.Icon)) or parts[tab] then return end
+	local icon
 	for key, name in pairs(QUEST_TAB_ICONS) do
-		if QuestMapFrame[key] == tab then Kit.SetTabIcon(parts[tab], name) end
+		if QuestMapFrame[key] == tab then icon = name end
 	end
-	if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", OnQuestTabChecked) end
-	PaintQuestTab(tab)
+	parts[tab] = Kit.LargeSideTab(tab, icon, Kit.Safe(Kit.PaintSideTab))
 end
 
 local function DressQuestTabs(log)

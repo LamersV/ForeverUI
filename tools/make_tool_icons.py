@@ -7,6 +7,10 @@ writes Hub/Media/<name>.tga for the names given; with none, only the icons not t
 painted icon imported over a drawn one is never replaced by accident). The icons:
   sort  a broom: the bag window's "sort" button (now replaced by the painted one)
   lock  a padlock: a locked item in the bags (now replaced by the painted one, temp/prompts/icons/71-lock.md)
+  bytype  three rows, each a coloured tag and a gold bar: the bag window's "view by type" button
+          (interim; the painted one: temp/prompts/icons/82-bags-bytype.md)
+  copy  two sheets of parchment, the front one written: the chat sidebar's "copy" button
+        (interim; the painted one: temp/prompts/icons/83-chat-copy.md)
 
 Each shape is drawn in order, its outline first, then its fill, so a later shape's outline
 crosses the earlier ones like the painted icons do. Coordinates are in final pixels.
@@ -178,9 +182,49 @@ def padlock():
     ]
 
 
+def sections():
+    # three rows, as the view by type's sections: a coloured tag (red, green, blue) and a gold bar
+    TAGS = [((0xC8, 0x3A, 0x2C), (0xF2, 0x7A, 0x5E)),
+            ((0x3F, 0x9A, 0x34), (0x8F, 0xD6, 0x6E)),
+            ((0x2F, 0x6F, 0xC8), (0x79, 0xB4, 0xF2))]
+    GOLD, GOLD_LIGHT = (0xC8, 0x8A, 0x26), (0xF7, 0xD9, 0x7A)
+
+    def shaded(dark, light, top):
+        # lighter towards the top of each shape (light from the top-left)
+        return lambda x, y: mix(light, dark, max(0.0, min(1.0, (y - top) / 12.0)))
+
+    layers = []
+    for row, (dark, light) in enumerate(TAGS):
+        cy = 14.0 + row * 18.0
+        layers.append((rounded_rect(15.0, cy, 7.0, 7.0, 2.5), shaded(dark, light, cy - 7.0), True))
+        layers.append((rounded_rect(41.0, cy, 15.0, 4.5, 2.0), shaded(GOLD, GOLD_LIGHT, cy - 4.5), True))
+    return layers
+
+
+def sheets():
+    # two sheets of parchment: the back one up to the left, the front one down to the right with
+    # three lines of writing (the last one short)
+    BACK, BACK_LIGHT = (0xA8, 0x8A, 0x55), (0xD9, 0xC2, 0x8F)
+    PAPER, PAPER_LIGHT, WRITING = (0xD9, 0xC2, 0x8F), (0xF7, 0xEC, 0xCC), (0x8A, 0x63, 0x33)
+
+    def back(x, y):
+        return mix(BACK_LIGHT, BACK, max(0.0, min(1.0, (x + y - 20.0) / 50.0)))
+
+    def front(x, y):
+        for line_y, end_x in ((31.0, 46.0), (38.5, 46.0), (46.0, 39.0)):
+            if abs(y - line_y) < 1.4 and 27.0 <= x <= end_x:
+                return WRITING
+        return mix(PAPER_LIGHT, PAPER, max(0.0, min(1.0, (x + y - 44.0) / 50.0)))
+
+    return [
+        (rounded_rect(25.0, 25.0, 15.0, 18.0, 3.0), back, True),
+        (rounded_rect(37.0, 39.0, 15.0, 18.0, 3.0), front, True),
+    ]
+
+
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-    icons = {"sort": broom, "lock": padlock}
+    icons = {"sort": broom, "lock": padlock, "bytype": sections, "copy": sheets}
     names = sys.argv[1:]
     for name in names or icons:
         path = os.path.join(root, "Hub", "Media", name + ".tga")

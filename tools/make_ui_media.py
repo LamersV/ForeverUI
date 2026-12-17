@@ -4,11 +4,14 @@ White shapes on alpha: the addon tints them with SetVertexColor, so one file ser
 colour of the theme. Shapes are drawn from signed distances with 4x4 supersampling (smooth
 edges at any UI scale). Run from the addon folder:
 
-    python tools/make_ui_media.py Theme/Media
+    python tools/make_ui_media.py Theme/Media            every file
+    python tools/make_ui_media.py Theme/Media grip cog   only those (the others left as they are)
 
 fill / rim      rounded rectangle and its 1.5 px outline (nine-slice, 8 px margins)
 shadow          soft shadow around a rounded rectangle (nine-slice, 24 px margins)
 check, close, chevron, search, plus, minus     line icons (2-3 px strokes, round ends)
+grip            a resize grip: three diagonal strokes in the bottom right corner (UI.Window)
+cog             a cog: the toothed outline and its hole (settings buttons)
 dot, ring       filled circle and circle outline (radio buttons, slider thumb)
 star            filled five-pointed star (favourites: Map/FlightList.lua)
 glow            round soft light (focus and hover halos)
@@ -82,11 +85,36 @@ def lines(segments, width):
     return lambda x, y: inside(min(sd_polyline(x, y, s) for s in segments) - width / 2)
 
 
+def sd_box(x, y, hx, hy, r):
+    """A rounded box of half sizes hx, hy and corner radius r, centred on the origin."""
+    dx, dy = abs(x) - (hx - r), abs(y) - (hy - r)
+    return math.hypot(max(dx, 0), max(dy, 0)) + min(max(dx, dy), 0) - r
+
+
+def cog(teeth=6, body=9, tip=14, half=2.6, hole=4, width=2.6):
+    """A cog's outline (a disc with teeth) and the outline of its hole, as strokes."""
+    def coverage(x, y):
+        px, py = x - 16, y - 16
+        d = math.hypot(px, py) - body
+        for k in range(teeth):
+            a = -math.pi / 2 + k * 2 * math.pi / teeth  # a tooth straight up
+            u = px * math.cos(a) + py * math.sin(a)  # along the tooth
+            v = -px * math.sin(a) + py * math.cos(a)  # across it
+            # (from inside the disc to the tip: only its outer part shows, no line at its root)
+            d = min(d, sd_box(u - (tip + 5) / 2, v, (tip - 5) / 2, half, 0.8))
+        ring = abs(math.hypot(px, py) - hole)
+        return inside(min(abs(d), ring) - width / 2)
+    return coverage
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join("Theme", "Media")
+    only = set(sys.argv[2:])  # names given: only those files are written
     os.makedirs(out, exist_ok=True)
 
     def save(name, size, coverage=None, rows=None):
+        if only and name not in only:
+            return
         write_tga(os.path.join(out, name + ".tga"), size, rows or render(size, coverage))
 
     # nine-slice boxes: 32 px, corner radius 6, slice margins 8
@@ -108,6 +136,10 @@ def main():
     save("chevron", 32, stroke([(9.5, 12.5), (16, 19), (22.5, 12.5)], 2.6))  # pointing down
     save("plus", 32, lines([[(16, 8), (16, 24)], [(8, 16), (24, 16)]], 2.4))
     save("minus", 32, lines([[(8, 16), (24, 16)]], 2.4))
+    # three diagonals in the bottom right corner, shorter toward it (the game's size grabber); on
+    # x + y = 34, 42, 50: through the pixel centres at half size (shown at 16 px)
+    save("grip", 32, lines([[(6, 28), (28, 6)], [(14, 28), (28, 14)], [(22, 28), (28, 22)]], 2.6))
+    save("cog", 32, cog())
 
     def search(x, y):
         ring = abs(math.hypot(x - 14, y - 14) - 7) - 1.2

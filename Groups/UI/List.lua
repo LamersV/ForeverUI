@@ -16,7 +16,7 @@ local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
 local L, Data
-local Readable, canaccess = ns.Readable, ns.canaccess
+local Readable, canaccess, ReadableTable = ns.Readable, ns.canaccess, ns.ReadableTable
 -- the parts of the game's data display (LFGBrowseGroupDataDisplayTemplate) one of them shows
 local DISPLAY_PARTS = {"Solo", "RoleCount", "Enumerate", "PlayerCount", "Comment", "DelistButton"}
 
@@ -159,7 +159,7 @@ local function UpdateExtras(row, info, isSolo, member)
 end
 
 local function Colorize(row, info, isDelisted)
-	local leader = C_LFGList.GetSearchResultLeaderInfo and C_LFGList.GetSearchResultLeaderInfo(row.resultID)
+	local leader = C_LFGList.GetSearchResultLeaderInfo and ReadableTable(C_LFGList.GetSearchResultLeaderInfo(row.resultID))
 	local color = leader and ns.ClassColor(leader.classFilename)
 	if isDelisted then
 		row.Name:SetTextColor(T.RGBA("textDisabled"))
@@ -176,19 +176,48 @@ local function Colorize(row, info, isDelisted)
 	row.NewPlayerFriendlyIcon:SetDesaturated(isDelisted)
 end
 
+-- A listing the game hides from addons (its whole table secret, in the chat lockdown): not even
+-- the leader's name can be read, so the row only says so, with nothing to act on.
+local function UpdateHiddenRow(row)
+	row.isDelisted, row.hasSelf = false, false
+	LayOutName(row, false, nil, nil)
+	row.Name:SetWidth(0)
+	row.Name:SetText(UNKNOWN or "?")
+	row.Name:SetTextColor(T.RGBA("textDisabled"))
+	row.ActivityName:SetText("")
+	row.NewPlayerFriendlyIcon:Hide()
+	row.FGZone:Hide()
+	row.FGStyle:Hide()
+	row.FGInvite:Hide()
+	row.FGAsk:Hide()
+	local display = row.DataDisplay
+	display:SetPoint("RIGHT", row, "RIGHT", -4, -1)
+	for _, key in ipairs(DISPLAY_PARTS) do
+		if display[key] then display[key]:Hide() end
+	end
+end
+
 local function UpdateRow(row, node)
-	local info = C_LFGList.GetSearchResultInfo(node.resultID)
+	local raw = C_LFGList.GetSearchResultInfo(node.resultID)
+	local info = ReadableTable(raw)
+	row.resultID = node.resultID
+	row.unreadable = nil
 	if not info then
-		row:Hide()
+		if F.IsSecret(raw) or type(raw) == "table" then
+			row:Show()
+			row.unreadable = true
+			UpdateHiddenRow(row)
+		else
+			row:Hide()
+		end
 		return
 	end
 	row:Show()
-	row.resultID = node.resultID
 	row.isDelisted = Readable(info.isDelisted, false) == true
 	row.hasSelf = Readable(info.hasSelf, false) == true
 	local members = Readable(info.numMembers, nil)
 	local isSolo = members ~= nil and members <= 1
-	local member = isSolo and C_LFGList.GetSearchResultPlayerInfo(node.resultID, 1) or nil
+	local member = isSolo and ReadableTable(C_LFGList.GetSearchResultPlayerInfo(node.resultID, 1)) or nil
 
 	local relationWidth = LayOutName(row, isSolo, member, node.relation)
 	row.Name:SetWidth(0)
@@ -199,7 +228,7 @@ local function UpdateRow(row, node)
 		row.Name:SetWidth(maxWidth)
 	end
 
-	local activityIDs = Readable(info.activityIDs, nil) or {}
+	local activityIDs = ReadableTable(info.activityIDs) or {}
 	if #activityIDs == 1 then
 		row.ActivityName:SetText(Data:ActivityName(C_LFGList.GetActivityInfoTable(activityIDs[1])))
 	elseif #activityIDs > 1 then
@@ -222,9 +251,8 @@ local function UpdateRow(row, node)
 		end
 		return
 	end
-	local counts = C_LFGList.GetSearchResultMemberCounts(node.resultID)
-	if type(counts) == "table" and _G.canaccesstable and not _G.canaccesstable(counts) then counts = nil end
-	local roles = member and Readable(member.lfgRoles, nil)
+	local counts = ReadableTable(C_LFGList.GetSearchResultMemberCounts(node.resultID))
+	local roles = member and ReadableTable(member.lfgRoles)
 	if type(roles) == "table" then
 		roles = {tank = Readable(roles.tank, false) == true, healer = Readable(roles.healer, false) == true,
 			dps = Readable(roles.dps, false) == true}
@@ -252,7 +280,7 @@ local function TooltipReadable(info)
 end
 
 local function ShowRowTooltip(row)
-	local info = row.resultID and C_LFGList.GetSearchResultInfo(row.resultID)
+	local info = row.resultID and ReadableTable(C_LFGList.GetSearchResultInfo(row.resultID))
 	if not info then return end
 	if LFGBrowseSearchEntryTooltip and TooltipReadable(info) then
 		LFGBrowseSearchEntryTooltip_UpdateAndShow(LFGBrowseSearchEntryTooltip, row.resultID)
@@ -272,14 +300,14 @@ local function SetUpRow(row)
 	row:SetScript("OnEvent", nil)
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnClick", function(self, button)
-		if self.isDelisted or self.hasSelf then return end
+		if self.isDelisted or self.hasSelf or self.unreadable then return end
 		T.Play("click")
 		if button == "RightButton" then
 			if LFGBrowseFrame and LFGBrowseFrame.CreateSearchEntryMenu then
 				LFGBrowseFrame:CreateSearchEntryMenu(self) -- Blizzard's menu: whisper, report...
 			end
 		elseif IsShiftKeyDown() then
-			local info = C_LFGList.GetSearchResultInfo(self.resultID)
+			local info = ReadableTable(C_LFGList.GetSearchResultInfo(self.resultID))
 			if info and canaccess(info.leaderName) then
 				ChatFrameUtil.SendTell(info.leaderName)
 			end

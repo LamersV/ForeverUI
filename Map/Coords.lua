@@ -17,7 +17,7 @@ local format = string.format
 --[[ World map ]]--
 
 local bar, text
-local elapsed = 0
+local lastTick -- (ns.MapTick: on the same frames as our map's hover and the levels' line)
 local lastText
 
 -- Positions in tenths of a percent, as shown: the line is rebuilt only when one changes.
@@ -51,33 +51,33 @@ local function MapLine()
 	return player
 end
 
-local function OnUpdate(_, delta)
-	elapsed = elapsed + delta
-	if elapsed < 0.05 then return end
-	elapsed = 0
+local EVERY = 0.05
+
+local function OnUpdate()
+	local tick = ns.MapTick(EVERY)
+	if tick == lastTick then return end
+	lastTick = tick
 	local line = MapLine()
 	if line ~= lastText then
 		lastText = line
 		text:SetText(line)
-		bar:SetWidth(text:GetStringWidth() + 2 * T.space.md)
+		bar:SetWidth(text:GetStringWidth() + 2 * ns.CARD.padX)
 	end
 end
 
--- A small dark box of the theme (rounded, soft gold rim) at the bottom middle of the map:
--- the player's position, and the cursor's in the accent colour while it is over the map.
-local BAR_HEIGHT, BAR_BOTTOM = 22, 6
+-- The map's see-through card (Core.lua, MapCard) at the bottom middle of the map: the player's
+-- position, and the cursor's in the accent colour while it is over the map.
+local BAR_HEIGHT, BAR_BOTTOM = ns.CARD.height, ns.CARD.gap
 
 local function CreateMapBar()
 	local scroll = WorldMapFrame.ScrollContainer
 	if not scroll then return end
-	-- as wide as its text, in the middle: the corners keep the map's own buttons
+	-- as wide as its text (OnUpdate), in the middle: the corners keep the map's own buttons
 	bar = CreateFrame("Frame", nil, scroll)
 	bar:SetPoint("BOTTOM", 0, BAR_BOTTOM)
-	bar:SetSize(200, BAR_HEIGHT)
+	bar:SetSize(2 * ns.CARD.padX, BAR_HEIGHT)
 	bar:SetFrameLevel(scroll:GetFrameLevel() + 500)
-	T.Skin.Box(bar, "card")
-	bar.fuiFill:SetVertexColor(T.RGBA("window", 0.85))
-	bar.fuiRim:SetVertexColor(T.RGBA("rimSoft"))
+	ns.MapCard(bar)
 	text = T.Text(bar, "SmallText", "OVERLAY")
 	text:SetPoint("CENTER")
 	bar:SetScript("OnUpdate", OnUpdate)

@@ -6,6 +6,9 @@
 	  * on show, the grid is rebuilt only if the bag "signature" (bags, sizes, owner,
 	    columns) changed; otherwise only item contents are refreshed
 	  * while shown, only the bags/slots reported as changed are touched
+	  * two views (settings.byType[kind]): by bag (each bag's slots in order) and by type (the
+	    items in sections, Bags/Categories.lua); the view by type is laid out again, a moment
+	    later, when an item came, went or changed slot (RelayoutLater)
 --]]
 
 local _, F = ...
@@ -14,7 +17,15 @@ local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
-local Data, Item, Search = ns.BagData, ns.Item, ns.Search
+local Data, Item, Search, Categories = ns.BagData, ns.Item, ns.Search, ns.BagCategories
+
+F.AddStrings({
+	BAGS_FORGET_CONFIRM = "Forget the bags, bank and money kept for %s? They are read again the next time that character logs in.",
+	BAGS_FORGET_ACCEPT = "Forget",
+}, {
+	BAGS_FORGET_CONFIRM = "Esquecer as bolsas, o banco e o dinheiro guardados de %s? Eles são lidos de novo no próximo login desse personagem.",
+	BAGS_FORGET_ACCEPT = "Esquecer",
+})
 
 local Bags = ns:NewModule("Bags")
 Bags.frames = {}
@@ -44,7 +55,9 @@ local FOOTER_TOOL = 22 -- the footer's icon buttons (sell junk, buy a bank slot,
 
 local BANK_CONTAINER = BANK_CONTAINER
 local KEYRING_CONTAINER = KEYRING_CONTAINER or -2
+local KEYRING_BAGS = {KEYRING_CONTAINER}
 local GetItemIcon = C_Item.GetItemIconByID or GetItemIcon
+local GetContainerItemQuestInfo = C_Container.GetContainerItemQuestInfo
 local floor, ceil, max = math.floor, math.ceil, math.max
 local settings
 
@@ -101,7 +114,7 @@ end
 function Container:GetSignature()
 	local parts = {tostring(self.owner), tostring(self:IsLive()), self:GetColumns(), tostring(settings.reverseBags), settings.spacing,
 		tostring(self:IsBagBarShown()), tostring(settings.splitBags), tostring(settings.colorBags), tostring(self.showKeyring),
-		tostring(self.keyringOpen)}
+		tostring(self.keyringOpen), tostring(self:IsByType())}
 	for _, bag in ipairs(self:GetBags()) do
 		local bagType = self:GetBagType(bag)
 		parts[#parts + 1] = bag .. ":" .. self:GetBagSize(bag) .. (settings.hiddenBags[bag] and "h" or "") .. (bagType and bagType.key or "")
@@ -111,6 +124,11 @@ end
 
 function Container:GetColumns()
 	return self.kind == "bank" and settings.bankColumns or settings.columns
+end
+
+-- The items in sections by type (Bags/Categories.lua) instead of bag by bag.
+function Container:IsByType()
+	return settings.byType[self.kind] and true or false
 end
 
 -- At the bank, also while a bought bag slot is empty: the bag is dropped on the bar.
@@ -147,6 +165,13 @@ function Container:ReleaseAll()
 	end
 end
 
+-- Shown in the window: not hidden in the bag bar (the key ring shown by the HUD's key ring
+-- button even when hidden there), and with slots.
+function Container:IsBagShown(bag)
+	return (not settings.hiddenBags[bag] or (bag == KEYRING_CONTAINER and self.showKeyring) or false)
+		and self:GetBagSize(bag) > 0
+end
+
 -- Visible bags in display order; split into groups by bag type when enabled
 -- (normal bags first, then each profession type in the order it first appears).
 function Container:GetGroups(bags)
@@ -160,9 +185,7 @@ function Container:GetGroups(bags)
 	local byKey = {}
 	for i = first, last, dir do
 		local bag = bags[i]
-		-- (the key ring shown by the HUD's key ring button even when hidden in the bag bar)
-		local shown = not settings.hiddenBags[bag] or (bag == KEYRING_CONTAINER and self.showKeyring)
-		if shown and self:GetBagSize(bag) > 0 then
+		if self:IsBagShown(bag) then
 			-- (the key ring always apart, under its own title: it folds)
 			local bagType = (settings.splitBags or bag == KEYRING_CONTAINER) and self:GetBagType(bag)
 			local group = normal
@@ -180,56 +203,286 @@ function Container:GetGroups(bags)
 	return groups
 end
 
-function Container:GetLabel(index)
-	local label = self.labels[index]
-	if not label then
-		label = T.Text(self.Content, "Small", "ARTWORK")
-		label:SetJustifyH("LEFT")
-		self.labels[index] = label
+--[[
+	Group titles: one recipe for a category (view by type), a bag type (view by bag) and the key
+	ring (both): the name, how many items in the muted colour and a thin gold line up to the
+	grid's right edge. A title placed with its bags keeps counting their items (UpdateTitles); a
+	category's count is the layout's, laid out again when it changes.
+--]]
+
+-- x: where the name starts.
+local function DecorateTitle(frame, x)
+	frame:SetHeight(GROUP_LABEL)
+	frame.Text = T.Text(frame, "Heading", "ARTWORK")
+	frame.Text:SetPoint("LEFT", x, 0)
+	frame.Text:SetJustifyH("LEFT")
+	frame.Count = T.Text(frame, "Heading", "ARTWORK")
+	frame.Count:SetPoint("LEFT", frame.Text, "RIGHT", T.space.xs, 0)
+	frame.Count:SetTextColor(T.RGBA("textMuted"))
+	frame.Line = Skin.Line(frame, "rimSoft")
+	frame.Line:SetPoint("LEFT", frame.Count, "RIGHT", T.space.sm, 0)
+	frame.Line:SetPoint("RIGHT")
+	return frame
+end
+
+-- At the grid's height, which goes down by the title's.
+local function PlaceTitle(title, content, grid, text, r, g, b, count, bags)
+	title:ClearAllPoints()
+	title:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -grid.y)
+	title:SetWidth(grid.width)
+	title.Text:SetText(text)
+	title.Text:SetTextColor(r, g, b)
+	title.Count:SetText(count and ("(" .. count .. ")") or "")
+	title.bags = bags
+	title:Show()
+	grid.y = grid.y + GROUP_LABEL
+end
+
+-- count: a number; or bags: the bags whose items it counts.
+function Container:AddTitle(grid, text, r, g, b, count, bags)
+	grid.titles = grid.titles + 1
+	local title = self.titles[grid.titles]
+	if not title then
+		title = DecorateTitle(CreateFrame("Frame", nil, self.Content), 1)
+		self.titles[grid.titles] = title
 	end
-	return label
+	PlaceTitle(title, self.Content, grid, text, r, g, b, count, bags)
 end
 
 -- The key ring's title: a button that folds and unfolds its slots, with the number of keys.
 -- Folded every time the window opens; the HUD's key ring button unfolds it (Bags:ShowKeyring).
-function Container:GetKeyringHeader()
+function Container:AddKeyringTitle(grid)
 	local header = self.KeyringHeader
 	if not header then
-		header = CreateFrame("Button", nil, self.Content)
-		header:SetHeight(GROUP_LABEL)
+		header = DecorateTitle(CreateFrame("Button", nil, self.Content), 15) -- (after the chevron)
 		header.Chevron = Skin.Glyph(header, "chevron", 10, "ARTWORK", nil, "textMuted")
 		header.Chevron:SetPoint("LEFT", 1, 0)
-		header.Text = T.Text(header, "Small", "ARTWORK")
-		header.Text:SetPoint("LEFT", header.Chevron, "RIGHT", 4, 0)
-		header.Text:SetJustifyH("LEFT")
-		header.Count = T.Text(header, "Small", "ARTWORK")
-		header.Count:SetPoint("LEFT", header.Text, "RIGHT", 4, 0)
-		header.Count:SetTextColor(T.RGBA("textMuted"))
 		header:SetScript("OnEnter", function(button) button.Text:SetAlpha(0.75) end)
 		header:SetScript("OnLeave", function(button) button.Text:SetAlpha(1) end)
 		header:SetScript("OnClick", function()
 			self.keyringOpen = not self.keyringOpen or nil
 			if self.focusBag == KEYRING_CONTAINER then self.focusBag = nil end
-			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			T.Play(self.keyringOpen and "checkOn" or "checkOff")
 			self:Layout()
 		end)
 		self.KeyringHeader = header
 	end
-	return header
+	-- (the chevron points down when open, right when folded)
+	if self.keyringOpen then
+		header.Chevron:SetTexCoord(0, 1, 0, 1)
+	else
+		header.Chevron:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+	end
+	local info = self:GetBagType(KEYRING_CONTAINER)
+	PlaceTitle(header, self.Content, grid, L["BAGTYPE_" .. info.key] or info.key, info.r, info.g, info.b, nil, KEYRING_BAGS)
+	grid.keyring = true
 end
 
--- The keys on the ring (its folded title shows how many).
-function Container:UpdateKeyringHeader()
-	local header = self.KeyringHeader
-	if not (header and header:IsShown()) then return end
-	local keys = 0
-	local live = self.layoutLive and Data.live[KEYRING_CONTAINER]
+-- The items in these bags.
+function Container:CountItems(bags)
+	local count = 0
 	local char = not self.layoutLive and self:GetCharacter()
-	local data = char and char.bags[KEYRING_CONTAINER]
-	for slot = 1, self:GetBagSize(KEYRING_CONTAINER) do
-		if live and live[slot] or data and data[slot] then keys = keys + 1 end
+	for _, bag in ipairs(bags) do
+		local live = self.layoutLive and Data.live[bag]
+		local data = char and char.bags[bag]
+		for slot = 1, self:GetBagSize(bag) do
+			if live and live[slot] or data and data[slot] then count = count + 1 end
+		end
 	end
-	header.Count:SetText("(" .. keys .. ")")
+	return count
+end
+
+-- The counts of the titles placed with their bags (the bag types, the key ring).
+function Container:UpdateTitles()
+	for _, title in ipairs(self.titles) do
+		if title.bags and title:IsShown() then
+			title.Count:SetText("(" .. self:CountItems(title.bags) .. ")")
+		end
+	end
+	local header = self.KeyringHeader
+	if header and header:IsShown() then
+		header.Count:SetText("(" .. self:CountItems(KEYRING_BAGS) .. ")")
+	end
+end
+
+
+--[[ Grid ]]--
+
+-- One slot's button, in its bag's holder (whose ID the game's code reads as the slot's bag).
+function Container:AddSlot(bag, slot, grid)
+	local holder = self:GetHolder(bag)
+	local button = grid.live and Item:AcquireLive(holder, slot) or Item:AcquireCached(holder)
+	local slots = self.byBag[bag] or {}
+	self.byBag[bag] = slots
+	slots[slot] = button
+	self.buttons[#self.buttons + 1] = button
+	return button
+end
+
+-- The cell index (from 0) of a grid that starts at the grid's height.
+function Container:PlaceButton(button, index, grid)
+	local columns, step = grid.columns, grid.step
+	if not pcall(button.SetPoint, button, "TOPLEFT", self.Content, "TOPLEFT", (index % columns) * step, -(grid.y + floor(index / columns) * step)) then
+		grid.failed = true
+	end
+end
+
+-- Every slot of these bags in order, as one grid (tinted by bag type when colorBags).
+function Container:AddBagGrid(bags, grid)
+	local count = 0
+	for _, bag in ipairs(bags) do
+		local bagType = settings.colorBags and self:GetBagType(bag)
+		for slot = 1, self:GetBagSize(bag) do
+			local button = self:AddSlot(bag, slot, grid)
+			self:PlaceButton(button, count, grid)
+			Item:SetSlotColor(button, bagType)
+			count = count + 1
+		end
+	end
+	grid.y = grid.y + ceil(count / grid.columns) * grid.step
+end
+
+local function GroupGap(grid)
+	if grid.y > 0 then
+		grid.y = grid.y + GROUP_GAP
+	end
+end
+
+-- The view by bag: each bag's slots in order; the profession bags in groups under their titles
+-- (settings.splitBags), the key ring folding under its own.
+function Container:LayoutByBag(bags, grid)
+	for _, group in ipairs(self:GetGroups(bags)) do
+		if #group > 0 then
+			GroupGap(grid)
+			local keyring = group[1] == KEYRING_CONTAINER
+			if keyring then
+				self:AddKeyringTitle(grid)
+			elseif group.type then
+				local info = group.type
+				self:AddTitle(grid, L["BAGTYPE_" .. info.key] or info.key, info.r, info.g, info.b, nil, group)
+			end
+			if not keyring or self.keyringOpen then
+				self:AddBagGrid(group, grid)
+			end
+		end
+	end
+end
+
+-- The view by type: the items in sections (Bags/Categories.lua), each by quality, class,
+-- subclass, item, bag and slot; the free space in one slot per kind of bag (the normal bags
+-- first, then each profession type in its colour, in the order its bags come), the first empty
+-- slot of that kind (where the game puts an item first) with how many are free over it, the
+-- other empty slots hidden; the key ring's foldable group at the end. The buttons stay in their
+-- bags' holders: only their places change. content[bag][slot]: the item laid out in each slot
+-- (0: empty), for ContentChanged.
+local sections, freeKinds, freeOrder, entries = {}, {}, {}, {} -- (reused by every layout)
+local layoutGrid = {} -- where a layout is: live, columns, step, width, y, titles, failed, keyring
+local RELAYOUT_KEY = "Hub:bags-bytype-" -- (F:After, per window: RelayoutLater)
+
+local function EntryOrder(a, b)
+	if a.quality ~= b.quality then return a.quality > b.quality end
+	if a.classID ~= b.classID then return a.classID < b.classID end
+	if a.subClassID ~= b.subClassID then return a.subClassID < b.subClassID end
+	if a.itemID ~= b.itemID then return a.itemID < b.itemID end
+	if a.bag ~= b.bag then return a.bag < b.bag end
+	return a.slot < b.slot
+end
+
+function Container:LayoutByType(bags, grid)
+	for _, list in pairs(sections) do wipe(list) end
+	for _, codes in pairs(self.content) do wipe(codes) end
+	wipe(freeKinds)
+	wipe(freeOrder)
+	local used = 0
+	local char = not grid.live and self:GetCharacter()
+	local keyring = false
+
+	for _, bag in ipairs(bags) do
+		if bag == KEYRING_CONTAINER then
+			keyring = self:IsBagShown(bag)
+		elseif self:IsBagShown(bag) then
+			local bagType = self:GetBagType(bag)
+			local tint = settings.colorBags and bagType
+			local live = grid.live and Data.live[bag]
+			local data = char and char.bags[bag]
+			local codes = self.content[bag] or {}
+			self.content[bag] = codes
+			for slot = 1, self:GetBagSize(bag) do
+				local button = self:AddSlot(bag, slot, grid)
+				Item:SetSlotColor(button, tint)
+				local item, quality, itemID, questInfo
+				local info = live and live[slot]
+				if info then
+					item, quality, itemID = info.itemID, info.quality, info.itemID
+					questInfo = GetContainerItemQuestInfo(bag, slot)
+				elseif data and data[slot] then
+					local _
+					quality, _, item = Data:DecodeSlot(data[slot])
+					itemID = item and tonumber(item:match("item:(%d+)"))
+				end
+				codes[slot] = itemID or 0
+				if item then
+					local key, classID, subClassID = Categories.Classify(item, quality, questInfo)
+					used = used + 1
+					local entry = entries[used] or {}
+					entries[used] = entry
+					entry.button, entry.bag, entry.slot = button, bag, slot
+					entry.quality, entry.itemID = quality or -1, itemID or 0
+					entry.classID, entry.subClassID = classID or 99, subClassID or 99
+					local list = sections[key]
+					if not list then
+						list = {}
+						sections[key] = list
+					end
+					list[#list + 1] = entry
+				else
+					local kind = bagType and bagType.key or "normal"
+					local free = freeKinds[kind]
+					if free then
+						free.count = free.count + 1
+						button:Hide()
+					else
+						free = {button = button, count = 1, type = bagType}
+						freeKinds[kind] = free
+						table.insert(freeOrder, bagType and #freeOrder + 1 or 1, free)
+					end
+				end
+			end
+		end
+	end
+
+	local r, g, b = T.RGBA("title")
+	for _, key in ipairs(Categories.order) do
+		local list = sections[key]
+		if key == "free" and #freeOrder > 0 then
+			local total = 0
+			for _, free in ipairs(freeOrder) do total = total + free.count end
+			GroupGap(grid)
+			self:AddTitle(grid, Categories.Name(key), r, g, b, total)
+			for i, free in ipairs(freeOrder) do
+				self:PlaceButton(free.button, i - 1, grid)
+				Item:SetSlotColor(free.button, free.type) -- (in the type's colour, even without colorBags)
+				Item:SetFreeCount(free.button, free.count)
+			end
+			grid.y = grid.y + ceil(#freeOrder / grid.columns) * grid.step
+		elseif list and #list > 0 then
+			table.sort(list, EntryOrder)
+			GroupGap(grid)
+			self:AddTitle(grid, Categories.Name(key), r, g, b, #list)
+			for i, entry in ipairs(list) do
+				self:PlaceButton(entry.button, i - 1, grid)
+			end
+			grid.y = grid.y + ceil(#list / grid.columns) * grid.step
+		end
+	end
+
+	if keyring then
+		GroupGap(grid)
+		self:AddKeyringTitle(grid)
+		if self.keyringOpen then
+			self:AddBagGrid(KEYRING_BAGS, grid)
+		end
+	end
 end
 
 function Container:Layout()
@@ -240,70 +493,21 @@ function Container:Layout()
 	local bags = self:GetBags()
 	local columns = self:GetColumns()
 	local step = Item.size + settings.spacing
-	local y, labels = 0, 0
-	local failed = false
-	local keyringShown = false
-
-	for _, group in ipairs(self:GetGroups(bags)) do
-		if #group > 0 then
-			if y > 0 then
-				y = y + GROUP_GAP
-			end
-			local keyring = group[1] == KEYRING_CONTAINER
-			if keyring then
-				keyringShown = true
-				local header = self:GetKeyringHeader()
-				local info = group.type
-				header:ClearAllPoints()
-				header:SetPoint("TOPLEFT", self.Content, "TOPLEFT", 0, -y)
-				header:SetPoint("RIGHT", self.Content, "LEFT", columns * step - settings.spacing, 0)
-				header.Text:SetText(L["BAGTYPE_" .. info.key] or info.key)
-				header.Text:SetTextColor(info.r, info.g, info.b)
-				-- (the chevron points down when open, right when folded)
-				if self.keyringOpen then
-					header.Chevron:SetTexCoord(0, 1, 0, 1)
-				else
-					header.Chevron:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
-				end
-				header:Show()
-				y = y + GROUP_LABEL
-			elseif group.type then
-				labels = labels + 1
-				local label = self:GetLabel(labels)
-				local info = group.type
-				label:ClearAllPoints()
-				label:SetPoint("TOPLEFT", self.Content, "TOPLEFT", 1, -y)
-				label:SetText(L["BAGTYPE_" .. info.key] or info.key)
-				label:SetTextColor(info.r, info.g, info.b)
-				label:Show()
-				y = y + GROUP_LABEL
-			end
-
-			local count = 0
-			for _, bag in ipairs((keyring and not self.keyringOpen) and {} or group) do
-				local holder = self:GetHolder(bag)
-				local slots = self.byBag[bag] or {}
-				self.byBag[bag] = slots
-				local bagType = settings.colorBags and self:GetBagType(bag)
-
-				for slot = 1, self:GetBagSize(bag) do
-					local button = live and Item:AcquireLive(holder, slot) or Item:AcquireCached(holder)
-					if not pcall(button.SetPoint, button, "TOPLEFT", self.Content, "TOPLEFT", (count % columns) * step, -(y + floor(count / columns) * step)) then
-						failed = true
-					end
-					Item:SetSlotColor(button, bagType)
-					slots[slot] = button
-					self.buttons[#self.buttons + 1] = button
-					count = count + 1
-				end
-			end
-			y = y + ceil(count / columns) * step
-		end
+	local grid = layoutGrid
+	grid.live, grid.columns, grid.step, grid.width = live, columns, step, columns * step - settings.spacing
+	grid.y, grid.titles, grid.failed, grid.keyring = 0, 0, false, false
+	F:CancelAfter(RELAYOUT_KEY .. self.kind) -- (a relayout of the view by type still to come)
+	if self:IsByType() then
+		self:LayoutByType(bags, grid)
+	else
+		self:LayoutByBag(bags, grid)
 	end
-	for i = labels + 1, #self.labels do
-		self.labels[i]:Hide()
+	for i = grid.titles + 1, #self.titles do
+		self.titles[i]:Hide()
 	end
-	if self.KeyringHeader and not keyringShown then self.KeyringHeader:Hide() end
+	if self.KeyringHeader and not grid.keyring then self.KeyringHeader:Hide() end
+	local y, failed = grid.y, grid.failed
+	if self.ViewButton then self:UpdateViewTip() end
 
 	self.layoutLive = live
 	self.signature = self:GetSignature()
@@ -322,6 +526,7 @@ function Container:Layout()
 	local barHeight = self:IsBagBarShown() and BAGBAR or 0
 	self:UpdateBagBar(bags)
 	self.Content:SetPoint("TOPLEFT", PADDING, -HEADER - barHeight)
+	self.gridTop = HEADER + barHeight
 
 	local width = max(MIN_WIDTH, PADDING * 2 + columns * step - settings.spacing)
 	self:SetSize(width, HEADER + barHeight + max(step, y) - settings.spacing + FOOTER)
@@ -369,7 +574,7 @@ function Container:UpdateAll()
 	for bag in pairs(self.byBag) do
 		self:UpdateBag(bag)
 	end
-	self:UpdateKeyringHeader()
+	self:UpdateTitles()
 	self:UpdateFooter()
 	self.stale = nil -- (everything is drawn: nothing left for the preparation, see below)
 end
@@ -412,7 +617,7 @@ local function Prepare(frame)
 		if debugprofilestop() - start > PREP_BUDGET then return false end
 	end
 	if stale.cooldowns and frame.UpdateCooldowns then frame:UpdateCooldowns() end
-	frame:UpdateKeyringHeader()
+	frame:UpdateTitles()
 	frame:UpdateFooter()
 	frame.stale = nil
 	return true
@@ -445,6 +650,104 @@ local function MarkStale(frame, what, bags)
 		for bag in pairs(bags) do stale.bags[bag] = true end
 	end
 	PrepLater(frame)
+end
+
+
+--[[ The view by type, kept up to date ]]--
+
+-- Whether an item came, went or changed in a slot of the view by type (changed: bag ->
+-- {[slot] = true}, or true for the whole bag, as BAGS_CHANGED gives it). Only the item counts: its
+-- category follows from it (a stack that grows or shrinks moves nothing).
+local function LiveItem(live, slot)
+	local info = live and live[slot]
+	return info and info.itemID or 0
+end
+
+function Container:ContentChanged(changed)
+	for bag, slots in pairs(changed) do
+		local codes, live = self.content[bag], Data.live[bag]
+		if codes then
+			if slots == true then
+				for slot, code in pairs(codes) do
+					if LiveItem(live, slot) ~= code then return true end
+				end
+			else
+				for slot in pairs(slots) do
+					local code = codes[slot]
+					if code ~= nil and LiveItem(live, slot) ~= code then return true end
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Laid out again a moment after (one layout for a burst of changes: a sort, a stack split), never
+-- while an item is on the cursor (the slot under it would move away): then once it is put down;
+-- nor while the mouse is over the grid (a right-click that sells, uses or moves item after item
+-- would find another one in the place of the next): then once it leaves (checked every HOLD_POLL
+-- seconds, only while held). Closed meanwhile: laid out when shown (the inventory while closed,
+-- see MarkStale).
+local RELAYOUT_DELAY, HOLD_POLL = 0.1, 0.2
+local waitingCursor, holding = {}, {} -- windows waiting for the cursor to be free / the mouse to leave
+local holdDriver
+
+local function OnCursorChanged()
+	if GetCursorInfo() then return end
+	F:UnregisterEvent("CURSOR_CHANGED", OnCursorChanged)
+	for frame in pairs(waitingCursor) do
+		waitingCursor[frame] = nil
+		frame:RelayoutLater()
+	end
+end
+
+local released = {}
+local function HoldTick(driver, elapsed)
+	driver.wait = driver.wait - elapsed
+	if driver.wait > 0 then return end
+	driver.wait = HOLD_POLL
+	for frame in pairs(holding) do
+		if not (frame:IsShown() and frame:IsMouseOverGrid()) then released[#released + 1] = frame end
+	end
+	for i = #released, 1, -1 do
+		local frame = released[i]
+		released[i] = nil
+		holding[frame] = nil
+		frame:RelayoutByType()
+	end
+	if not next(holding) then driver:Hide() end
+end
+
+-- The grid's part of the window (under the toolbar and the bag bar, over the footer).
+function Container:IsMouseOverGrid()
+	return self:IsMouseOver(-(self.gridTop or HEADER), FOOTER, 0, 0)
+end
+
+function Container:RelayoutByType()
+	if not self:IsShown() then
+		self.signature = nil
+		MarkStale(self, "layout")
+	elseif GetCursorInfo() then
+		if not next(waitingCursor) then F:RegisterEvent("CURSOR_CHANGED", OnCursorChanged) end
+		waitingCursor[self] = true
+	elseif self:IsMouseOverGrid() then
+		if not holdDriver then
+			holdDriver = CreateFrame("Frame")
+			holdDriver:SetScript("OnUpdate", HoldTick)
+		end
+		holding[self] = true
+		holdDriver.wait = HOLD_POLL
+		holdDriver:Show()
+	elseif self:IsByType() and self.layoutLive then
+		self:Layout()
+	end
+end
+
+function Container:RelayoutLater()
+	if not self.relayoutByType then
+		self.relayoutByType = function() self:RelayoutByType() end
+	end
+	F:After(RELAYOUT_KEY .. self.kind, self.relayoutByType, RELAYOUT_DELAY)
 end
 
 -- Only the match state of every slot (the search text or the bag in focus changed): the items
@@ -517,22 +820,25 @@ end
 
 -- Free slots of normal bags, plus those of profession bags (which only take their
 -- own kind of items) shown apart in green. Turns red when normal bags are almost full.
+-- Every bag of the window counts, a bag hidden in the bag bar too (loot still goes there).
 function Container:UpdateFooter()
 	local free, total, freeSpecial, totalSpecial = 0, 0, 0, 0
-	for bag, slots in pairs(self.byBag) do
-		local live = self.layoutLive and Data.live[bag]
-		local data = not self.layoutLive and self:GetCharacter().bags[bag]
-		local special = bag ~= KEYRING_CONTAINER and self:GetBagType(bag) ~= nil
-		for slot in pairs(slots) do
-			local empty = not (live and live[slot] or data and data[slot])
-			-- (the keyring holds keys only: counted in neither)
-			if bag == KEYRING_CONTAINER then -- luacheck: ignore 542
-			elseif special then
-				totalSpecial = totalSpecial + 1
-				freeSpecial = freeSpecial + (empty and 1 or 0)
-			else
-				total = total + 1
-				free = free + (empty and 1 or 0)
+	local saved = not self.layoutLive and self:GetCharacter()
+	for _, bag in ipairs(self:GetBags()) do
+		-- (the keyring holds keys only: counted in neither)
+		if bag ~= KEYRING_CONTAINER then
+			local live = self.layoutLive and Data.live[bag]
+			local data = saved and saved.bags[bag]
+			local special = self:GetBagType(bag) ~= nil
+			for slot = 1, self:GetBagSize(bag) do
+				local empty = not (live and live[slot] or data and data[slot])
+				if special then
+					totalSpecial = totalSpecial + 1
+					freeSpecial = freeSpecial + (empty and 1 or 0)
+				else
+					total = total + 1
+					free = free + (empty and 1 or 0)
+				end
 			end
 		end
 	end
@@ -562,12 +868,12 @@ function Container:UpdateFooter()
 	end
 
 	if self.Junk then
-		local slots, value
+		local count, value = 0, 0
 		if settings.sellJunkButton and ns.Merchant.atMerchant and self:IsLive() then
-			slots, value = ns.Merchant:GetJunk(true) -- (a count: from the kept bag data)
+			count, value = ns.Merchant:GetJunkSummary()
 		end
-		if slots and #slots > 0 then
-			self.Junk.count, self.Junk.value = #slots, value
+		if count > 0 then
+			self.Junk.count, self.Junk.value = count, value
 			self.Junk.Value:SetText(GetMoneyString(value, true))
 			self.Junk:Show()
 		else
@@ -607,6 +913,7 @@ local TOOL_ICONS = {
 	junk = F.media .. "Map\\Media\\Tracking\\auctioneer", -- coins
 	bank = F.media .. "Hub\\Media\\bank", -- the game's bank window
 	buyslot = F.media .. "Hub\\Media\\buyslot", -- buy a bank bag slot
+	bytype = F.media .. "Hub\\Media\\bytype", -- the view by type or by bag (drawn: tools\make_tool_icons.py)
 }
 
 -- Painted art keeps its own colours (the theme's icon buttons tint a white glyph instead);
@@ -628,10 +935,18 @@ local function ToolButton(parent, icon, tooltip, onClick, size)
 	return button
 end
 
--- Buying is protected and Blizzard's purchase script misbehaves outside its own
--- frame, so the button only opens Blizzard's bank, where the purchase is made.
+-- Buying a bank slot (the next bank tab) is protected: our code may not call it. The game has a
+-- button template made for addons, BankPanelPurchaseButtonScriptTemplate (attribute
+-- overrideBankType): its click opens the game's own confirmation with the price
+-- (CONFIRM_BUY_BANK_TAB), whose "Yes" buys in the game's code, untainted. So our button is only
+-- the look, and the game's, invisible, lies over it while the money is enough and takes the click:
+-- nothing of ours runs on that click (no OnClick script or hook, no :Click()); only its OnEnter and
+-- OnLeave are hooked, for our button's hover and tip. (One button with both templates, tried on
+-- 05/11, did not buy.) Without the template, the click opens the game's bank to buy there.
 local function CreateBuySlotButton(frame)
-	local button = ToolButton(frame, "buyslot", nil, function()
+	local button, purchase
+	button = ToolButton(frame, "buyslot", nil, function()
+		if purchase then return end -- (the game's button takes the clicks)
 		ns:Print(L.BUY_SLOT_HOWTO)
 		Bags:UseBlizzardBank()
 	end, FOOTER_TOOL)
@@ -640,18 +955,44 @@ local function CreateBuySlotButton(frame)
 	button:HookScript("OnEnter", BuySlotOnEnter)
 	button:HookScript("OnLeave", GameTooltip_Hide)
 	button:SetMotionScriptsWhileDisabled(true)
-	return button
+
+	local ok, made = pcall(CreateFrame, "Button", nil, button, "BankPanelPurchaseButtonScriptTemplate")
+	if ok and made and Enum.BankType then
+		purchase = made
+		purchase:SetAttribute("overrideBankType", Enum.BankType.Character)
+		purchase:SetAllPoints(button)
+		purchase:SetFrameLevel(button:GetFrameLevel() + 2)
+		-- our button's hover (the widgets' state) and its tip, anchored to it
+		purchase:HookScript("OnEnter", function()
+			button.fuiHover = true
+			UI.Refresh(button)
+			BuySlotOnEnter(button)
+		end)
+		purchase:HookScript("OnLeave", function()
+			button.fuiHover = false
+			UI.Refresh(button)
+			GameTooltip_Hide()
+		end)
+		purchase:Hide()
+	end
+	return button, purchase
 end
 
+-- Our button while there is a slot to buy; the game's over it only while the money is enough
+-- (without: ours greyed out, its tip shows the price in red).
 function Container:UpdateBuySlot()
 	if self.kind ~= "bank" then return end
 	local data = self:IsLive() and Data:GetBankSlotPurchase()
 	if data and not self.BuySlot then
-		self.BuySlot = CreateBuySlotButton(self)
+		self.BuySlot, self.BuySlotPurchase = CreateBuySlotButton(self)
 	end
 	if self.BuySlot then
+		local afford = data and (data.tabCost or 0) <= GetMoney() or false
 		self.BuySlot:SetShown(data and true or false)
-		self.BuySlot:SetEnabled(data and (data.tabCost or 0) <= GetMoney() or false)
+		self.BuySlot:SetEnabled(afford)
+		if self.BuySlotPurchase then
+			self.BuySlotPurchase:SetShown(afford)
+		end
 	end
 end
 
@@ -967,14 +1308,18 @@ local function OpenCharacterMenu(button)
 		if #others > 0 then
 			root:CreateDivider()
 			for _, key in ipairs(others) do
-				root:CreateButton(T.Paint("danger", L.DELETE_CHARACTER:format((CharacterLabel(key)))), function()
-					Data:DeleteCharacter(key)
-					-- the other window (bank) may be showing that character too
-					for _, other in pairs(Bags.frames) do
-						if other.owner == key then
-							other:SetOwner(nil)
-						end
-					end
+				local name = CharacterLabel(key)
+				root:CreateButton(T.Paint("danger", L.DELETE_CHARACTER:format(name)), function()
+					UI.Confirm({title = L.DELETE_CHARACTER:format(name), text = F.L.BAGS_FORGET_CONFIRM:format(name),
+						accept = F.L.BAGS_FORGET_ACCEPT, danger = true, onAccept = function()
+							Data:DeleteCharacter(key)
+							-- the other window (bank) may be showing that character too
+							for _, other in pairs(Bags.frames) do
+								if other.owner == key then
+									other:SetOwner(nil)
+								end
+							end
+						end})
 				end)
 			end
 		end
@@ -1016,12 +1361,17 @@ end
 --[[ Bag bar ]]--
 
 local BAG_EMPTY = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+-- the addon's painted icons (Media/Bags) for the backpack, the bank and the key ring: shown
+-- whole (no crop: their art keeps its own margin)
+local PAINTED_BAG = {
+	[0] = F.media .. "Media\\Bags\\bag_backpack",
+	[KEYRING_CONTAINER] = F.media .. "Media\\Bags\\bag_keyring",
+}
+if BANK_CONTAINER then PAINTED_BAG[BANK_CONTAINER] = F.media .. "Media\\Bags\\bag_bank" end
 
 local function BagIcon(frame, bag)
-	if bag == 0 or bag == BANK_CONTAINER then
-		return "Interface\\Buttons\\Button-Backpack-Up"
-	elseif bag == KEYRING_CONTAINER then
-		return "Interface\\ContainerFrame\\KeyRing-Bag-Icon"
+	if PAINTED_BAG[bag] then
+		return PAINTED_BAG[bag]
 	end
 	if frame:IsLive() then
 		local invSlot = Data:GetBagInventorySlot(bag)
@@ -1129,6 +1479,11 @@ function Container:UpdateBagBar(bags)
 		button.bag = bag
 		button.invSlot = Data:GetBagInventorySlot(bag)
 		button.Icon:SetTexture(BagIcon(self, bag))
+		if PAINTED_BAG[bag] then
+			button.Icon:SetTexCoord(0, 1, 0, 1)
+		else
+			button.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		end
 		button.Icon:SetDesaturated(settings.hiddenBags[bag] and true or false)
 		button.Icon:SetAlpha(settings.hiddenBags[bag] and 0.4 or 1)
 		button:Show()
@@ -1141,6 +1496,18 @@ end
 
 --[[ Construction ]]--
 
+
+-- The view button's tip: the view shown and what a click shows (redrawn under the mouse).
+function Container:UpdateViewTip()
+	local button = self.ViewButton
+	local byType = self:IsByType()
+	local title = byType and F.L.BYTYPE_VIEW_TYPE or F.L.BYTYPE_VIEW_BAG
+	local text = byType and F.L.BYTYPE_TO_BAG or F.L.BYTYPE_TO_TYPE
+	UI.AttachTooltip(button, {title, text}, "ANCHOR_TOP")
+	if GameTooltip:IsOwned(button) then
+		UI.ShowTooltip(button, title, text, "ANCHOR_TOP")
+	end
+end
 
 -- The portrait between the medallion and the title opens the character menu: it sits on a
 -- button that lights up under the mouse; the title starts after it.
@@ -1169,7 +1536,7 @@ local function CreateContainer(kind)
 	Mixin(frame, Container)
 
 	frame.kind = kind
-	frame.holders, frame.byBag, frame.buttons, frame.labels = {}, {}, {}, {}
+	frame.holders, frame.byBag, frame.buttons, frame.titles, frame.content = {}, {}, {}, {}, {}
 	frame:SetScale(settings.itemScale)
 
 	frame.Content = CreateFrame("Frame", nil, frame)
@@ -1188,8 +1555,16 @@ local function CreateContainer(kind)
 	end)
 	bagToggle:SetPoint("TOPRIGHT", -PADDING, top)
 
+	-- this window's view: by type or by bag (settings.byType, also on the options page)
+	frame.ViewButton = ToolButton(frame, "bytype", nil, function()
+		settings.byType[kind] = not settings.byType[kind]
+		frame:Layout()
+	end)
+	frame.ViewButton:SetPoint("RIGHT", bagToggle, "LEFT", -T.space.xs, 0)
+	frame:UpdateViewTip()
+
 	frame.Sort = ToolButton(frame, "sort", L.SORT, function() Bags:Sort(kind) end)
-	frame.Sort:SetPoint("RIGHT", bagToggle, "LEFT", -T.space.xs, 0)
+	frame.Sort:SetPoint("RIGHT", frame.ViewButton, "LEFT", -T.space.xs, 0)
 
 	if kind == "bank" then
 		frame.Deposit = ToolButton(frame, "deposit", {L.DEPOSIT_REAGENTS, L.DEPOSIT_TIP},
@@ -1416,6 +1791,11 @@ function Bags:DepositReagents()
 			depositing = false
 			return
 		end
+		-- (no item use in a fight: the rest goes on after it, if the bank is still open)
+		if F:InCombat() then
+			F:RunOutOfCombat("bags-deposit", Step)
+			return
+		end
 		for _ = 1, DEPOSIT_BATCH do
 			local entry = slots[index]
 			if not entry then
@@ -1485,12 +1865,41 @@ local function FlushItemInfo()
 	wipe(infoArrived)
 end
 
+-- A quest taken, advanced or handed in changes only the quest marks (an item that starts a quest
+-- stops showing the "!" once taken): the slots drawn with one are redrawn (a closed window: their
+-- bags, by its preparation); without the marks (settings.questIcon) nothing is.
+local questBags = {}
+local function QuestsChanged()
+	if not settings.questIcon then return end
+	for _, frame in pairs(Bags.frames) do
+		if frame.layoutLive then
+			local shown = frame:IsShown()
+			wipe(questBags)
+			for bag, slots in pairs(frame.byBag) do
+				for slot, button in pairs(slots) do
+					if Item:HasQuestMark(button) then
+						if shown then
+							frame:UpdateSlot(bag, slot)
+						else
+							questBags[bag] = true
+						end
+					end
+				end
+			end
+			if next(questBags) then MarkStale(frame, nil, questBags) end
+		end
+	end
+end
+
 local function OnData(event, a, b)
 	if event == "BAGS_CHANGED" then
 		-- (a hidden window is brought up to date when shown; the inventory before, see MarkStale)
 		for _, frame in pairs(Bags.frames) do
 			if not frame:IsShown() then
 				if frame:GetSignature() ~= frame.signature then
+					MarkStale(frame, "layout")
+				elseif frame.layoutLive and frame:IsByType() and frame:ContentChanged(a) then
+					frame.signature = nil -- (laid out again when shown)
 					MarkStale(frame, "layout")
 				else
 					MarkStale(frame, nil, a)
@@ -1509,8 +1918,11 @@ local function OnData(event, a, b)
 							end
 						end
 					end
-					if a[KEYRING_CONTAINER] then frame:UpdateKeyringHeader() end
+					frame:UpdateTitles()
 					frame:UpdateFooter()
+					if frame:IsByType() and frame:ContentChanged(a) then
+						frame:RelayoutLater()
+					end
 				end
 			end
 		end
@@ -1527,8 +1939,7 @@ local function OnData(event, a, b)
 		infoArrived[a] = true
 		ns:Defer("bags-iteminfo", FlushItemInfo)
 	elseif event == "QUESTS" then
-		ns:Defer("bags-refresh", function() ForShown("UpdateAll") end)
-		for _, frame in pairs(Bags.frames) do MarkStale(frame, "all") end
+		ns:Defer("bags-quests", QuestsChanged)
 	elseif event == "MONEY" or event == "CURRENCY" then
 		ForShown("UpdateFooter")
 	elseif event == "BANK_OPENED" or event == "BANK_CLOSED" then

@@ -143,12 +143,12 @@ local ADD_ATLAS = "communities-icon-addgroupplus"
 local ADD_X, ADD_Y, ADD_DISC, ADD_PLUS = 32, -33, 30, 14
 -- The "no guild" panel: our card PANEL_GAP right of the community list, from its top to its
 -- bottom (29 up), PANEL_RIGHT in from the window's right; in it one block (our icon NOTE_ICON
--- px, the title at NOTE_TITLE_SIZE, a short gold line NOTE_LINE wide, the text at
--- NOTE_TEXT_SIZE, at most NOTE_TEXT_W wide and NOTE_MARGIN in from the card's sides), centred
--- and NOTE_LIFT above the centre (a block at the exact centre reads low)
+-- px, the title in our title font, a short gold line NOTE_LINE wide, the text in our body font,
+-- at most NOTE_TEXT_W wide and NOTE_MARGIN in from the card's sides), centred and NOTE_LIFT
+-- above the centre (a block at the exact centre reads low)
 local PANEL_GAP, PANEL_RIGHT, PANEL_BOTTOM = 8, 6, 29
 local NOTE_ICON, NOTE_ICON_NAME = 64, "guild_roster"
-local NOTE_TITLE_SIZE, NOTE_TEXT_SIZE, NOTE_TEXT_W, NOTE_MARGIN = 22, 13, 440, 40
+local NOTE_TEXT_W, NOTE_MARGIN = 440, 40
 local NOTE_LINE, NOTE_SPACING, NOTE_LIFT = 96, 3, 12
 local NOTE_GAP_ICON, NOTE_GAP_TITLE, NOTE_GAP_LINE = 14, 10, 14
 
@@ -178,11 +178,7 @@ local function CardBehind(parent, region, level)
 end
 
 -- An inset frame (InsetFrameTemplate): its marble and its nine-slice out of sight.
-local function FadeInset(inset)
-	if not IsFrame(inset) then return end
-	FadeRegions(inset)
-	Fade(inset.NineSlice)
-end
+local FadeInset = Kit.FadeInset
 
 -- A line of ours on owner under region (a header strip of the game's, faded).
 local function LineUnder(owner, region)
@@ -635,16 +631,8 @@ local function DressNote(finder)
 	parts[panel] = {fill = fill, icon = icon, line = line}
 
 	local title, text = panel.Title, panel.Description
-	if IsFrame(title) and title:IsObjectType("FontString") then
-		local path, _, flags = T.font.Title:GetFont()
-		if path then title:SetFont(path, NOTE_TITLE_SIZE, flags or "") end
-		title:SetTextColor(T.RGBA("title"))
-		Kit.Shadowed(title)
-	end
-	if IsFrame(text) and text:IsObjectType("FontString") then
-		local path, _, flags = T.font.Body:GetFont()
-		if path then text:SetFont(path, NOTE_TEXT_SIZE, flags or "") end
-		text:SetTextColor(T.RGBA("text"))
+	if Kit.Font(title, "Title", "title") then Kit.Shadowed(title) end
+	if Kit.Font(text, "Body", "text") then
 		Kit.Shadowed(text)
 		text:SetJustifyH("CENTER")
 		text:SetJustifyV("TOP")

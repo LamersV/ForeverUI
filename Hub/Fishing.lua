@@ -271,7 +271,9 @@ local function Same(a, b)
 end
 
 -- ns.db.fishingVolumes: cvar -> {the player's value, ours}, while ours is on. Kept in the
--- saved data: a /reload or a crash while fishing still gives them back.
+-- saved data: a crash while fishing still gives them back (a /reload or a logout gives them
+-- back at PLAYER_LOGOUT). A variable chosen in our options (CVars.lua: sound in the background)
+-- is left alone: its hook would take our value for the player's choice.
 local function SoundUp()
 	if restoreTimer then
 		restoreTimer:Cancel()
@@ -279,10 +281,11 @@ local function SoundUp()
 	end
 	if not settings.fishingSound or ReadCVar("Sound_EnableAllSound") == 0 then return end
 	local volumes = ns.db.fishingVolumes or {}
+	local cvars = ns.CVars
 	for name, value in pairs(Targets()) do
 		local current = ReadCVar(name)
 		local entry = volumes[name]
-		if current and not Same(current, value) then
+		if current and not Same(current, value) and not (cvars and cvars:IsManaged(name)) then
 			-- (a value the player changed meanwhile is the new one to give back)
 			if not entry or not Same(current, entry[2]) then
 				entry = {current, value}
@@ -307,8 +310,9 @@ local function RestartMusic()
 	end)
 end
 
--- The player's values back, except where they changed one meanwhile.
-local function SoundBack()
+-- The player's values back, except where they changed one meanwhile. (leaving: the logout,
+-- with no next frame for the music to start again: it would stay off)
+local function SoundBack(leaving)
 	if restoreTimer then
 		restoreTimer:Cancel()
 		restoreTimer = nil
@@ -324,7 +328,7 @@ local function SoundBack()
 			if name == "Sound_MusicVolume" and entry[2] < 0.01 and entry[1] > 0 then music = true end
 		end
 	end
-	if music then RestartMusic() end
+	if music and not leaving then RestartMusic() end
 end
 
 local function SoundBackLater()
@@ -424,8 +428,11 @@ function Fishing:OnLogin()
 		ReelKeys(false)
 		LineEnded()
 	end, "player")
-	-- volumes left up by a /reload or a crash while fishing
-	if not LineOut() then SoundBack() end
+	-- volumes left up by a crash while fishing; after a /reload with the line still out, the
+	-- volumes given back at the logout go up again for the rest of it
+	if LineOut() then SoundUp() else SoundBack() end
+	-- (given back at the logout too: with the addon turned off afterwards they would stay ours)
+	ns:RegisterEvent("PLAYER_LOGOUT", function() SoundBack(true) end)
 	-- (made now: it moves in Edit Mode before the first line)
 	if settings.fishingLine then BuildNotice() end
 	-- (a line that came back during combat: the keys cast again after it)

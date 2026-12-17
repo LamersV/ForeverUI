@@ -33,25 +33,14 @@ local ours = {} -- every item button created here
 
 Item.size = 37
 
--- The small texts drawn over the icons (item level, BoE, upgrade, counts): the theme's
--- number font with an outline, readable on any icon.
-local overlayFont = CreateFont("ForeverUIFontItemOverlay")
-do
-	local path = T.font.Number:GetFont()
-	overlayFont:SetFont(path, 12, "OUTLINE")
-	overlayFont:SetTextColor(T.RGBA("text"))
-	overlayFont:SetShadowColor(0, 0, 0, 0)
-	overlayFont:SetShadowOffset(0, 0)
-end
-Item.overlayFont = overlayFont
+-- The small texts drawn over the icons (item level, BoE, upgrade; BagExtras.lua's counter): the
+-- theme's number over an icon (T.IconText: outlined, on the pixel grid), readable on any icon.
+Item.overlaySize = 12
 local COUNT_SIZE = 13 -- the stack count (bottom right)
 
--- an overlay text on the pixel grid (between two pixels it is drawn blurred)
-local function Snap(text)
-	if text.SetSnapToPixelGrid then
-		text:SetSnapToPixelGrid(true)
-		if text.SetTexelSnappingBias then text:SetTexelSnappingBias(0) end
-	end
+local function OverlayText(button)
+	local text = T.IconText(button:CreateFontString(nil, "OVERLAY"), Item.overlaySize)
+	text:SetTextColor(T.RGBA("text"))
 	return text
 end
 
@@ -114,10 +103,37 @@ function Item:SetSlotColor(button, bagType)
 	PaintSlot(button)
 end
 
+-- The view by type shows one empty slot per kind of bag with how many are free over it: the
+-- theme's number over an icon, bigger than a stack count, only while that slot stays empty.
+local FREE_SIZE = 16 -- (a stack count: COUNT_SIZE)
+local freeOf, freeTextOf = {}, {} -- button -> free slots it stands for / its text
+
+local function PaintFree(button)
+	local count = emptyOf[button] and freeOf[button]
+	local text = freeTextOf[button]
+	if count and not text then
+		text = T.IconText(button:CreateFontString(nil, "OVERLAY"), FREE_SIZE)
+		text:SetTextColor(T.RGBA("text"))
+		text:SetPoint("CENTER")
+		freeTextOf[button] = text
+	end
+	if text then
+		text:SetText(count or "")
+		text:SetShown(count and true or false)
+	end
+end
+
+-- count: the free slots this empty slot stands for; nil: a slot like the others.
+function Item:SetFreeCount(button, count)
+	freeOf[button] = count
+	PaintFree(button)
+end
+
 local function UpdateTint(button, empty)
 	if emptyOf[button] ~= empty then
 		emptyOf[button] = empty
 		PaintSlot(button)
+		PaintFree(button)
 	end
 end
 
@@ -193,18 +209,15 @@ local function AddMarkers(button)
 	markers.pulse = pulse
 
 	-- item level (top right) and "BoE" (bottom left)
-	markers.level = Snap(button:CreateFontString(nil, "OVERLAY"))
-	markers.level:SetFontObject(overlayFont)
+	markers.level = OverlayText(button)
 	markers.level:SetPoint("TOPRIGHT", -2, -2)
-	markers.boe = Snap(button:CreateFontString(nil, "OVERLAY"))
-	markers.boe:SetFontObject(overlayFont)
+	markers.boe = OverlayText(button)
 	markers.boe:SetPoint("BOTTOMLEFT", 2, 2)
 	markers.boe:SetText(ns.L.BOE)
 	markers.boe:SetTextColor(T.RGBA("text"))
 
 	-- upgrade over the equipped item (bottom right: gear never stacks, so no count there)
-	markers.upgrade = Snap(button:CreateFontString(nil, "OVERLAY"))
-	markers.upgrade:SetFontObject(overlayFont)
+	markers.upgrade = OverlayText(button)
 	markers.upgrade:SetPoint("BOTTOMRIGHT", -1, 2)
 
 	-- worth disenchanting (top left, where junk and quest marks never meet gear worth keeping)
@@ -393,6 +406,14 @@ end
 
 --[[ Live buttons ]]--
 
+-- The live slots drawn with a quest mark: what a change in the quest log can redraw (an item that
+-- starts a quest stops showing the "!" once the quest is taken).
+local questMarkOf = {}
+
+function Item:HasQuestMark(button)
+	return questMarkOf[button] == true
+end
+
 -- Alt+left-click marks an item as junk (or keeps a gray item); Alt+right-click locks it
 -- (Bags/Merchant.lua). With Alt held the template takes the click as a modified one
 -- (OnModifiedClick: links, dress up, split), so neither uses, equips nor sells the item.
@@ -490,7 +511,9 @@ function Item:ReleaseLive(button)
 	button:Hide()
 	button:ClearAllPoints()
 	button:SetParent(poolParent)
+	questMarkOf[button] = nil
 	Item:SetSlotColor(button, nil)
+	Item:SetFreeCount(button, nil)
 	livePool[#livePool + 1] = button
 end
 
@@ -520,6 +543,7 @@ function Item:UpdateLive(button, bag, slot, info, settings)
 	if quest then
 		SetItemButtonQuality(button, nil) -- the gold quest frame replaces the quality border
 	end
+	questMarkOf[button] = quest and true or nil
 	UpdateMarkers(button, settings.junkIcon and ns.Merchant:IsJunk(info) or false, quest,
 		info and ns.ItemLock:IsLocked(info.itemID))
 	UpdateDetails(button, info and info.hyperlink, info and info.quality, info and info.isBound or false, settings, true)
@@ -603,6 +627,7 @@ function Item:ReleaseCached(button)
 	button:ClearAllPoints()
 	button:SetParent(poolParent)
 	Item:SetSlotColor(button, nil)
+	Item:SetFreeCount(button, nil)
 	linkOf[button] = nil
 	cachedPool[#cachedPool + 1] = button
 end

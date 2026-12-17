@@ -13,6 +13,12 @@ local Errors = ns.Errors
 
 local Window = ns:NewModule("ErrorWindow")
 
+F.AddStrings({
+	ERR_CLEAR_Q = "Delete every error kept, of all sessions? They can't be brought back.",
+}, {
+	ERR_CLEAR_Q = "Apagar todos os erros guardados, de todas as sessões? Não dá para trazê-los de volta.",
+})
+
 local filter = "current"
 local addonFilter -- nil: every addon; false: the game's own code; else that addon's name
 local list, index = {}, 0
@@ -158,16 +164,16 @@ local function Build()
 	frame.Addon:SetPoint("RIGHT", locals, "LEFT", -T.space.md, 0)
 
 	-- bottom: navigation at the left, actions at the right
-	frame.Prev = UI.IconButton(frame, {icon = "chevron", style = "button", size = 22, iconSize = 12,
-		onClick = function()
+	frame.Prev = UI.IconButton(frame, {icon = "chevron", style = "button", size = T.size.controlSmall,
+		iconSize = T.size.icon, onClick = function()
 			index = index - 1
 			Refresh()
 		end})
 	PointChevron(frame.Prev, true)
 	frame.Prev:SetPoint("BOTTOMLEFT", pad, pad)
 
-	frame.Next = UI.IconButton(frame, {icon = "chevron", style = "button", size = 22, iconSize = 12,
-		onClick = function()
+	frame.Next = UI.IconButton(frame, {icon = "chevron", style = "button", size = T.size.controlSmall,
+		iconSize = T.size.icon, onClick = function()
 			index = index + 1
 			Refresh()
 		end})
@@ -213,8 +219,10 @@ local function Build()
 	frame.Ignore:HookScript("OnLeave", UI.HideTooltip)
 
 	local clear = UI.Button(frame, {text = L.CLEAR, width = 90, onClick = function()
-		Errors:Clear()
-		ns:Print(L.ERRORS_CLEARED)
+		UI.Confirm({text = F.L.ERR_CLEAR_Q, accept = L.CLEAR, danger = true, onAccept = function()
+			Errors:Clear()
+			ns:Print(L.ERRORS_CLEARED)
+		end})
 	end})
 	clear:SetPoint("RIGHT", frame.Ignore, "LEFT", -gap, 0)
 

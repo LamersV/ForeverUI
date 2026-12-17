@@ -26,16 +26,14 @@ F.UI = UI
 
 --[[ Tooltips ]]--
 
--- title (gold) and an optional wrapped body.
+-- title (gold, the "title" token) and an optional wrapped body ("text"). (Written with SetText:
+-- the game's GameTooltip_SetTitle paints the title white, HIGHLIGHT_FONT_COLOR, unless told.)
 function UI.ShowTooltip(owner, title, text, anchor)
 	GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
-	if GameTooltip_SetTitle then
-		GameTooltip_SetTitle(GameTooltip, title)
-	else
-		GameTooltip:SetText(title, 1, 0.82, 0)
-	end
+	GameTooltip:SetText(title or "", T.RGBA("title"))
 	if text and text ~= "" then
-		GameTooltip:AddLine(text, 1, 1, 1, true)
+		local r, g, b = T.RGBA("text")
+		GameTooltip:AddLine(text, r, g, b, true)
 	end
 	GameTooltip:Show()
 end

@@ -45,6 +45,7 @@ local _, F = ...
 local T = F.Theme
 local AB = F.ActionButtons
 if not AB then return end -- (Blizzard/ActionBars.lua not loaded)
+local Safe = F.SkinKit.Safe -- (hooks on hot paths: the totem buttons' updates)
 
 local NUM_SLOTS, NUM_ACTIONS = 4, 12
 
@@ -155,7 +156,7 @@ local function DressFlyout()
 	local summon = _G.MultiCastSummonSpellButton
 	if type(summon) == "table" then AB.ArrowButton(summon.flyoutButton, "up") end
 	if type(_G.MultiCastFlyoutFrame_ToggleFlyout) == "function" then
-		hooksecurefunc("MultiCastFlyoutFrame_ToggleFlyout", AfterToggle)
+		hooksecurefunc("MultiCastFlyoutFrame_ToggleFlyout", Safe(AfterToggle))
 	end
 end
 
@@ -177,9 +178,9 @@ AB.AddPass(function()
 	end
 	F.Call(DressFlyout)
 	if type(_G.MultiCastActionButton_Update) == "function" then
-		hooksecurefunc("MultiCastActionButton_Update", AfterActionUpdate)
+		hooksecurefunc("MultiCastActionButton_Update", Safe(AfterActionUpdate))
 	end
 	if type(_G.MultiCastSlotButton_Update) == "function" then
-		hooksecurefunc("MultiCastSlotButton_Update", AfterSlotUpdate)
+		hooksecurefunc("MultiCastSlotButton_Update", Safe(AfterSlotUpdate))
 	end
 end)

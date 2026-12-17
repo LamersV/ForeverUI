@@ -92,7 +92,7 @@ local _, F = ...
 local T = F.Theme
 local Skin = T.Skin
 local Kit = F.SkinKit
-local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced
 
 F.AddStrings({
 	OPT_SKIN_COLLECTIONS = "Collections window in ForeverUI's look",
@@ -111,7 +111,7 @@ local TITLE_H = 22 -- the title bar (the pages start 60 down)
 local ICON_OUTSET = 1 -- the icons' box: the rim hugs the icon
 local ROW_GAP = 1 -- a list row's box: 1 in from its top and bottom (the rows touch)
 local SEARCH_H = 22 -- the search boxes (20 high)
-local PAGE_BUTTON = 24 -- the page buttons' box (as Blizzard/SpellBook.lua's)
+local PAGE_BUTTON = T.size.control -- the page buttons' box (as Blizzard/SpellBook.lua's)
 -- the top tabs ("Items" / "Sets", 32 high, their text 4-8 under the centre): our box TAB_H
 -- high, TAB_INSET in from each side, centred TAB_Y from the tab's centre
 local TAB_INSET, TAB_H, TAB_Y = 2, 20, -6
@@ -166,44 +166,18 @@ local function DressCount(count)
 end
 
 
---[[ Search boxes (as Blizzard/Professions.lua's) ]]--
-
-
---[[ Paging (CollectionsPagingFrameTemplate; as Blizzard/SpellBook.lua's) ]]--
+--[[ Paging (CollectionsPagingFrameTemplate): page arrows (Kit.PageButton, greyed while off) ]]--
 
 local function PaintPaging(paging)
-	for _, button in ipairs({paging.PrevPageButton, paging.NextPageButton}) do
-		local part = parts[button]
-		if type(part) == "table" and part.glyph then
-			local enabled = button:IsEnabled()
-			local style = Skin.styles.button[enabled and "normal" or "disabled"]
-			part.fill:SetVertexColor(T.RGBA(style[1]))
-			part.rim:SetVertexColor(T.RGBA(style[2]))
-			part.glyph:SetVertexColor(T.RGBA(enabled and "text" or "textDisabled"))
-		end
-	end
-end
-
-local function DressPageButton(button, direction)
-	if not IsFrame(button) or parts[button] then return end
-	FadeRegions(button) -- normal, pushed, disabled and highlight art
-	local fill = Sliced(button, "fill", "BACKGROUND", -8)
-	fill:SetSize(PAGE_BUTTON, PAGE_BUTTON)
-	fill:SetPoint("CENTER", button, "CENTER", 0, 0)
-	local rim = Sliced(button, "rim", "BORDER", -8)
-	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	local glyph = Glyph(button, "chevron", 10)
-	glyph:SetPoint("CENTER", fill)
-	Kit.PointChevron(glyph, direction)
-	parts[button] = {fill = fill, rim = rim, glyph = glyph}
+	Kit.PaintPageButton(paging.PrevPageButton)
+	Kit.PaintPageButton(paging.NextPageButton)
 end
 
 local function DressPaging(paging)
 	if not IsFrame(paging) or parts[paging] then return end
 	parts[paging] = true
-	DressPageButton(paging.PrevPageButton, "left")
-	DressPageButton(paging.NextPageButton, "right")
+	Kit.PageButton(paging.PrevPageButton, "left", PAGE_BUTTON)
+	Kit.PageButton(paging.NextPageButton, "right", PAGE_BUTTON)
 	local text = paging.PageText
 	if IsFrame(text) and text:IsObjectType("FontString") then
 		text:SetFontObject(T.font.Body)
@@ -476,19 +450,13 @@ end
 
 -- Our painted icon per slot (Media/Slots), by the button's slot name (button.slot, set by
 -- CreateSlotButtons: string.upper(slotString) .. "SLOT"; else its transmogLocation's
--- GetSlotName), or by the inventory slot id (its transmogLocation's GetSlotID)
+-- GetSlotName), or by the inventory slot id (its transmogLocation's GetSlotID: Kit.SLOT_ICONS)
 local SLOT_ICONS = {
 	HEADSLOT = "slot_head", SHOULDERSLOT = "slot_shoulder", BACKSLOT = "slot_back",
 	CHESTSLOT = "slot_chest", SHIRTSLOT = "slot_shirt", TABARDSLOT = "slot_tabard",
 	WRISTSLOT = "slot_wrist", HANDSSLOT = "slot_hands", WAISTSLOT = "slot_waist",
 	LEGSSLOT = "slot_legs", FEETSLOT = "slot_feet", MAINHANDSLOT = "slot_mainhand",
 	SECONDARYHANDSLOT = "slot_offhand", RANGEDSLOT = "slot_ranged",
-}
-local SLOT_ID_ICONS = {
-	[1] = "slot_head", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
-	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
-	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [16] = "slot_mainhand",
-	[17] = "slot_offhand", [18] = "slot_ranged",
 }
 
 -- the slot's icon name, or nil: a small button only for an appearance (the second shoulder),
@@ -504,7 +472,7 @@ local function SlotIcon(button)
 	if type(name) == "string" and SLOT_ICONS[name] then return SLOT_ICONS[name] end
 	if loc and type(loc.GetSlotID) == "function" then
 		local id = loc:GetSlotID()
-		if type(id) == "number" then return SLOT_ID_ICONS[id] end
+		if type(id) == "number" then return Kit.SLOT_ICONS[id] end
 	end
 end
 

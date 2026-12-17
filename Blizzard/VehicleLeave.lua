@@ -78,8 +78,8 @@ local function Dress()
 	Arrow(button:GetNormalTexture(), 1)
 	Arrow(button:GetPushedTexture(), PUSHED_SHADE)
 	AfterHighlight(button)
-	if type(button.Update) == "function" then hooksecurefunc(button, "Update", AfterHighlight) end
-	if type(button.OnClicked) == "function" then hooksecurefunc(button, "OnClicked", AfterHighlight) end
+	if type(button.Update) == "function" then hooksecurefunc(button, "Update", Kit.Safe(AfterHighlight)) end
+	if type(button.OnClicked) == "function" then hooksecurefunc(button, "OnClicked", Kit.Safe(AfterHighlight)) end
 end
 
 

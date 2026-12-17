@@ -20,8 +20,18 @@
 	.lb .ic { position: absolute; left: 6px; top: 5px; width: 20px; height: 20px; }
 	.lb .ring { position: absolute; left: 0; top: 0; width: 53px; height: 53px; }
 	.lb .hl { position: absolute; inset: 0; width: 31px; height: 31px; mix-blend-mode: screen; }
-	.lb .cnt { position: absolute; right: 3px; bottom: 4px; font: bold 11px var(--font-num); text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; line-height: 1; }
-	.lb.held .ic { filter: brightness(.7); }
+	/* contador: fonte Number do tema (ARIALN 12 com contorno fino), como o do canto do minimapa quadrado */
+	.lb .cnt { position: absolute; right: 3px; bottom: 4px; font: 12px var(--font-num); text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; line-height: 1; }
+	.lb.held .ic { filter: brightness(.68) saturate(.6); } /* segurando: o ícone no cinza textMuted */
+	.lb.gone { opacity: .22; filter: grayscale(1); } /* o botão de opções: escondido por padrão (aqui só para mostrar onde fica) */
+	/* a barra lateral do chat (Hub/ChatSidebar.lua; detalhes em chat.html) */
+	.side { position: relative; width: 24px; height: 104px; padding: .5px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none;
+		border-radius: 6px; background: rgba(14, 15, 17, .8); border: 1.5px solid var(--rim); }
+	.side .sb { width: 20px; height: 20px; flex: none; border-radius: 6px; display: grid; place-items: center; }
+	.side .sb img { width: 16px; height: 16px; }
+	.side .sb.hover { background: var(--hover); }
+	.side .sbn { width: 24px; height: 12px; flex: none; font: 12px/12px var(--font-num); color: var(--text); text-align: center; }
+	.sidewrap { display: flex; gap: 6px; align-items: flex-start; position: relative; }
 	.tipcol { display: flex; flex-direction: column; gap: 10px; position: relative; }
 	.ftip .h { color: #b3b3b3; white-space: pre-line; }
 	.fv { color: var(--accent); }
@@ -71,21 +81,21 @@
 		<h1>Botões do minimapa e Modo de Edição do HUD</h1>
 	</div>
 	<div class="meta">
-		<span>Botões sempre no minimapa (escondem em Opções &gt; Geral); caixas do HUD com Esc &gt; Modo de Edição ou <code>/foui hud</code></span>
-		<span>Código <code>Launcher/Launcher.lua</code> · <code>Layout/EditMode.lua</code></span>
+		<span>Erros e procurar grupo no minimapa; o de opções na barra lateral do chat (o do minimapa volta em Opções &gt; Geral ou <code>/foui minimap</code>); caixas do HUD com Esc &gt; Modo de Edição ou <code>/foui hud</code></span>
+		<span>Código <code>Launcher/Launcher.lua</code> · <code>Hub/ChatSidebar.lua</code> · <code>Layout/EditMode.lua</code></span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">Três botões no minimapa, um por trabalho: opções (com o menu de todas as janelas no clique direito), procurar grupo (sussurros não lidos em dourado) e erros (os erros da sessão em vermelho). São botões no molde clássico do minimapa (aro do jogo, ícone pintado do addon) e se arrastam em volta do minimapa redondo. No Modo de Edição do jogo, as peças do HUD do ForeverUI ganham caixas para arrastar.</p>
+<p class="intro">Três botões, um por trabalho: erros (o besouro, os erros da sessão em vermelho) e procurar grupo (o portal, sussurros não lidos em dourado) no minimapa, e opções (a mochila, com o menu de todas as janelas no clique direito), que desde 16/12 fica na barra lateral do chat e vem escondido no minimapa. Os do minimapa são botões no molde clássico (aro do jogo, ícone pintado do addon) e se arrastam em volta do minimapa redondo. No Modo de Edição do jogo, as peças do HUD do ForeverUI ganham caixas para arrastar.</p>
 
 <section class="scene">
-	<h2>Os três botões e o menu <small>minimapa redondo do jogo; mouse sobre o botão de opções, clique direito aberto</small></h2>
+	<h2>Os três botões e o menu <small>minimapa redondo do jogo com erros e procurar grupo; mouse sobre o botão de opções da barra lateral do chat, clique direito aberto</small></h2>
 	<div class="stage">
 		<div class="ui mm-wrap">
 			<div class="mm"><img src="img/game/taximap0.png" alt=""><span class="me"></span></div>
 			<!-- centro (180,110); distância 75 -->
-			<span class="lb" style="left:105px;top:110px"><img class="bg" src="img/game/ui-minimap-background.png" alt=""><img class="ic" src="img/Hub/Media/icon.png" alt=""><img class="ring" src="img/game/minimap-trackingborder.png" alt=""><img class="hl" src="img/game/ui-minimap-zoombutton-highlight.png" alt=""></span>
+			<span class="lb gone" style="left:105px;top:110px"><img class="bg" src="img/game/ui-minimap-background.png" alt=""><img class="ic" src="img/Hub/Media/icon.png" alt=""><img class="ring" src="img/game/minimap-trackingborder.png" alt=""></span>
 			<span class="lb" style="left:112px;top:142px"><img class="bg" src="img/game/ui-minimap-background.png" alt=""><img class="ic" src="img/Hub/Media/bug.png" alt=""><img class="ring" src="img/game/minimap-trackingborder.png" alt=""><span class="cnt" style="color:var(--danger)">3</span></span>
 			<span class="lb" style="left:127px;top:163px"><img class="bg" src="img/game/ui-minimap-background.png" alt=""><img class="ic" src="img/Groups/Media/icon.png" alt=""><img class="ring" src="img/game/minimap-trackingborder.png" alt=""><span class="cnt" style="color:var(--gold)">2</span></span>
 			<span class="mk" style="left:84px;top:96px">1</span>
@@ -95,16 +105,24 @@
 		</div>
 
 		<div class="tipcol">
-			<div class="ftip" style="width:270px">
-				<div class="tt"><span class="fv">Forever</span>UI</div>
-				<div class="t-muted">0.1.0</div>
-				<div>&nbsp;</div>
-				<div class="h">Clique: opções
-Clique direito: menu com todas as janelas
-Arrastar: mover</div>
+			<div class="sidewrap">
+				<div class="side">
+					<span class="sb"><img src="img/Media/Tabs/social_friends.png" alt=""></span>
+					<span class="sbn">3</span>
+					<span class="sb"><img src="img/Hub/Media/copy.png" alt=""></span>
+					<span class="sb"><img src="img/Media/Tabs/guild_chat.png" alt=""></span>
+					<span class="sb hover"><img src="img/Hub/Media/icon.png" alt=""></span>
+				</div>
+				<div class="ftip" style="width:270px;margin-top:66px">
+					<div class="tt"><span class="fv">Forever</span>UI</div>
+					<div class="t-muted">0.1.0</div>
+					<div>&nbsp;</div>
+					<div class="h">Clique: opções  ·  Clique direito: menu com todas as janelas</div>
+				</div>
+				<span class="mk" style="left:-12px;top:92px">1</span>
+				<span class="mk" style="left:296px;top:70px">5</span>
 			</div>
-			<span class="cap">Dica do botão de opções (à esquerda do botão)</span>
-			<span class="mk" style="left:250px;top:14px">5</span>
+			<span class="cap">Barra lateral do chat: mouse no botão de opções (a dica à direita, sobre o chat)</span>
 		</div>
 
 		<div class="tipcol has-mk">
@@ -116,13 +134,17 @@ Arrastar: mover</div>
 				<div class="sep"></div>
 				<div class="mi">Brilho dos objetos</div>
 				<div class="mi">Lista de reabastecer</div>
-				<div class="sep"></div>
-				<div class="mi">Esconder este botão</div>
+				<div class="mi">Personagens</div>
+				<div class="mi">Runs de masmorra</div>
+				<div class="mi">Coleta</div>
+				<div class="mi">Encontros JxJ</div>
+				<div class="sep" style="opacity:.4"></div>
+				<div class="mi" style="opacity:.4">Esconder este botão</div>
 			</div>
-			<span class="cap">Clique direito no botão de opções (o menu do jogo, com a nossa caixa)</span>
+			<span class="cap">Clique direito no botão de opções (o menu do jogo, com a nossa caixa); a última linha, apagada aqui, só aparece quando ele é aberto pelo botão do minimapa</span>
 			<span class="mk" style="left:200px;top:12px">6</span>
 			<span class="mk" style="left:180px;top:52px">7</span>
-			<span class="mk" style="left:200px;top:170px">8</span>
+			<span class="mk" style="left:200px;top:244px">8</span>
 		</div>
 
 		<div class="tipcol">
@@ -146,14 +168,14 @@ Arrastar: mover</div>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Opções</b> (<code>ForeverUIMinimapButton</code>, 180°) — clique abre as opções; clique direito, o menu; o realce do jogo com o mouse em cima; o ícone escurece enquanto pressionado.<span class="src">specs.options · Create · Launcher.lua:183-232, 348</span></div></li>
-		<li><span class="n">2</span><div><b>Erros</b> (<code>ForeverHubMinimapButton</code>, 205°) — abre a janela de erros (ou a página Janelas, se o registro estiver desligado); o número de erros da sessão em vermelho.<span class="src">specs.errors · Launcher.lua:360</span></div></li>
-		<li><span class="n">3</span><div><b>Procurar grupo</b> (<code>ForeverGroupsMinimapButton</code>, 225°) — abre o procurar grupo; sussurros não lidos em dourado (até “99+”).<span class="src">specs.groups · ShowCount · Launcher.lua:170-179, 354</span></div></li>
-		<li><span class="n">4</span><div><b>Arrastar</b> — gira em volta do minimapa (raio + 5 px) e guarda o ângulo; num minimapa quadrado vai para o canto, e o minimapa quadrado da parte Mapa adota os botões nos cantos dele.<span class="src">Position / OnDragUpdate · Launcher.lua:148-168</span></div></li>
-		<li><span class="n">5</span><div><b>Dica</b> — o nome em dourado (“ForeverUI” com “Forever” em ciano), a situação (versão, sussurros, erros), linha em branco e as instruções em cinza.<span class="src">Tooltip · Launcher.lua:107-143</span></div></li>
-		<li><span class="n">6</span><div><b>Menu</b> — título “ForeverUI”, Opções, Procurar grupo e Erros com a contagem em ciano.<span class="src">Menu · WithCount · Launcher.lua:73-104</span></div></li>
-		<li><span class="n">7</span><div><b>Entradas que dependem da parte</b> — Erros só com o registro ligado; Brilho dos objetos com o brilho ligado; Lista de reabastecer quando existe.<span class="src">Launcher.lua:87-97</span></div></li>
-		<li><span class="n">8</span><div><b>Esconder este botão</b> — só no menu aberto pelo botão de opções; avisa no chat como trazer de volta (<code>/foui minimap</code>).<span class="src">LAUNCHER_HIDDEN · Launcher.lua:97-102</span></div></li>
+		<li><span class="n">1</span><div><b>Opções</b> (a mochila) — na barra lateral do chat: clique abre e fecha as opções; clique direito, o menu. No minimapa (<code>ForeverUIMinimapButton</code>, 180°, apagado no desenho) vem escondido enquanto a barra lateral está ligada, uma vez, também numa instalação nova; Opções &gt; Geral ou <code>/foui minimap</code> o trazem de volta, e então o besouro desce para o lado dele.<span class="src">specs.options · Launcher.lua:391 · launcher.hide :383-389 · Options · Hub/ChatSidebar.lua:213</span></div></li>
+		<li><span class="n">2</span><div><b>Erros</b> (o besouro, <code>ForeverHubMinimapButton</code>, 205°) — abre a janela de erros (ou a página Janelas, se o registro estiver desligado); o número de erros da sessão em vermelho, na fonte de números do tema (Number, 12, com contorno). Segurando o clique, o ícone fica no cinza do tema; ao soltar, volta.<span class="src">specs.errors · Launcher.lua:403 · Create :195 · contador :223 · OnMouseDown :245</span></div></li>
+		<li><span class="n">3</span><div><b>Procurar grupo</b> (o portal, <code>ForeverGroupsMinimapButton</code>, 225°) — abre o procurar grupo; sussurros não lidos em dourado (até “99+”), na mesma fonte de números.<span class="src">specs.groups · ShowCount · Launcher.lua:185, 397</span></div></li>
+		<li><span class="n">4</span><div><b>Arrastar</b> — gira em volta do minimapa (raio + 5 px) e guarda o ângulo; num minimapa quadrado vai para o canto, e o minimapa quadrado da parte Mapa adota os botões nos cantos dele.<span class="src">Position / OnDragUpdate · Launcher.lua:162-184</span></div></li>
+		<li><span class="n">5</span><div><b>Dica</b> — o nome em dourado (“ForeverUI” com “Forever” em ciano), a situação (versão, sussurros, erros), linha em branco e as instruções em cinza. A do botão da barra lateral abre à direita e tem uma linha só (“Clique: opções  ·  Clique direito: menu com todas as janelas”, sem arrastar); a dos botões do minimapa abre à esquerda, com “Arrastar: mover”.<span class="src">Tooltip · Launcher.lua:150 · OptionsTooltip :325</span></div></li>
+		<li><span class="n">6</span><div><b>Menu</b> — título “ForeverUI”, Opções, Procurar grupo e Erros com a contagem em ciano.<span class="src">Menu · WithCount · Launcher.lua:73-118</span></div></li>
+		<li><span class="n">7</span><div><b>Entradas que dependem da parte</b> — Erros só com o registro ligado; Brilho dos objetos com o brilho ligado; Lista de reabastecer, Personagens, Runs de masmorra, Coleta e Encontros JxJ quando a peça existe.<span class="src">Launcher.lua:85-110</span></div></li>
+		<li><span class="n">8</span><div><b>Esconder este botão</b> — só no menu aberto pelo botão de opções do minimapa (com ele à mostra); não aparece no da barra lateral. Avisa no chat como trazer de volta (<code>/foui minimap</code>).<span class="src">MENU_HIDE · LAUNCHER_HIDDEN · Launcher.lua:111-117</span></div></li>
 	</ol>
 </section>
 
@@ -237,7 +259,8 @@ Arrastar: mover</div>
 	<h3>O que o HTML não mostra</h3>
 	<ul>
 		<li>O minimapa é desenhado pelo jogo; aqui, um recorte da arte do mapa de voo num círculo. O aro e o realce dos botões são texturas do jogo (<code>MiniMap-TrackingBorder</code>, <code>UI-Minimap-ZoomButton-Highlight</code>) mostradas sem a mistura aditiva do jogo.</li>
-		<li>No minimapa quadrado da parte Mapa os botões ficam nos cantos (opções em cima à direita com erros abaixo, procurar grupo embaixo à esquerda) e não se arrastam.</li>
+		<li>No minimapa quadrado da parte Mapa os botões ficam nos cantos (opções em cima à direita com erros abaixo, procurar grupo embaixo à esquerda) e não se arrastam; com o de opções escondido, o besouro fica no canto dele.</li>
+		<li>A barra lateral do chat está desenhada inteira em <a href="chat.html">chat.html</a> (Amigos, Copiar, Atalhos e Opções).</li>
 		<li>A entrada no menu de addons do jogo (compartimento): clique abre as opções, clique direito o menu.</li>
 		<li>As caixas do HUD somem ao entrar em combate (um arraste em curso volta ao começo) e voltam depois, se o Modo de Edição ainda estiver aberto; <code>/foui hud</code> mostra as mesmas caixas sem o Modo de Edição. As caixas e o brilho do jogo são nine-slices dele, aqui imitados em CSS. Posições e tamanhos do HUD aqui são ilustrativos.</li>
 		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>

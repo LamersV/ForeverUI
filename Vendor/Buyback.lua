@@ -19,16 +19,10 @@ local GAP, SMALL = T.space.sm, T.space.xs
 local ROW = 40
 local ICON = 32
 
+local QualityRGB = ns.QualityRGB -- (Buy.lua's, loaded before)
+
 local page, list, hint
 
-
-local function QualityRGB(quality)
-	if quality and C_Item and C_Item.GetItemQualityColor then
-		local r, g, b = C_Item.GetItemQualityColor(quality)
-		if r then return r, g, b end
-	end
-	return T.RGBA("text")
-end
 
 local function Fill()
 	if not (page and page:IsShown()) then return end
@@ -67,7 +61,7 @@ end
 
 local function UpdateRow(row, entry)
 	row.icon:SetTexture(entry.icon or 134400)
-	if entry.usable then row.icon:SetVertexColor(1, 1, 1) else row.icon:SetVertexColor(0.9, 0.25, 0.25) end
+	if entry.usable then row.icon:SetVertexColor(1, 1, 1) else row.icon:SetVertexColor(T.RGBA("danger")) end
 	F.SkinKit.PaintQualityRim(row.rim, QualityRGB(entry.quality))
 	row.count:SetText(entry.count > 1 and entry.count or "")
 	row.name:SetText(entry.name)

@@ -1,8 +1,8 @@
 --[[
 	ForeverUI - Taxi: the flight master's map in our look (see Blizzard/Core.lua for the rules)
 
-	The window like ours: our shadow, the dark body with its gradient and thin gold rim, the title
-	in our font, our close button, a soft rim around the map. The flight points as our painted
+	The window like ours (Kit.Body): our shadow, the dark body with its gradient and thin gold rim,
+	a line under the title bar, the title in our font, our close button, a soft rim around the map. The flight points as our painted
 	wings (Map/Media/Pins/flight_*, the world map's): the player's faction's wing where a flight
 	can go, inside a cyan ring where the player stands, a grey one where no flight goes (red
 	while the mouse is on it, as the game's), a small dimmed one for a distant point the game
@@ -27,8 +27,8 @@
 	OnShow through HookScript, as its XML binds TaxiFrame_OnShow by value; the globals
 	TaxiNodeOnButtonEnter / Leave and DrawOneHopLines, called by name); the routes get our
 	vertex colour. Geometry: the flight buttons' size (16 -> BUTTON: an easier click; the game
-	only places them), the map's draw sublevel when it sat under our body. None of these frames
-	is protected (TakeTaxiNode is not). The first pass waits for the end of combat.
+	only places them). Our body is a frame of ours, the window's child, a level under it. None of
+	these frames is protected (TakeTaxiNode is not); a protected window would wait out combat.
 --]]
 
 local _, F = ...
@@ -47,7 +47,6 @@ F.AddStrings({
 })
 
 local Taxi = {}
-local parts = Kit.parts
 local window -- TaxiFrame
 local dressed = false
 local icons = setmetatable({}, {__mode = "k"}) -- flight button -> {icon, ring, hover}
@@ -58,6 +57,8 @@ local WING, WING_DISTANT, WING_CURRENT = 22, 15, 20 -- our wing's size by kind
 local RING = 30 -- the cyan ring around the current point, the gold one under the mouse
 local DISTANT_ALPHA = 0.75
 local MAP_RIM = 1 -- the soft rim around the map, past its edges
+-- the title bar (BasicFrameTemplate's art ends 21 down, the map starts at 24): our line under it
+local TITLE_H = 21
 
 -- the faction's wing (the player's: the only flights a flight master offers)
 local function FactionWing()
@@ -70,39 +71,20 @@ end
 
 --[[ Window ]]--
 
--- every texture of the window's own (frame and title bar art) faded but the map; the map kept
--- over our body (a sublevel above our fill when it sat at or under it)
+-- every texture of the window's own (frame and title bar art) faded but the map; our body
+-- (Kit.Body: shadow, gradient, rim, the line under the title) a level under the window, as the
+-- map is a texture of the window itself (InsetBg): a body at the window's own level could cover
+-- it (Kit.BodyUnder: our frame, the window's child, under it)
 local function DressFrame()
 	local map = window.InsetBg
 	for _, region in ipairs({window:GetRegions()}) do
 		if region ~= map and region:IsObjectType("Texture") then region:SetAlpha(0) end
 	end
-	local shadow = window:CreateTexture(nil, "BACKGROUND", nil, -8)
-	shadow:SetTexture(T.Texture("shadow"))
-	Kit.Slice(shadow, T.slice.shadow)
-	shadow:SetPoint("TOPLEFT", -T.shadowSpread, T.shadowSpread)
-	shadow:SetPoint("BOTTOMRIGHT", T.shadowSpread, -T.shadowSpread)
-	shadow:SetVertexColor(T.RGBA("shadow", 0.9))
-	local fill = Sliced(window, "fill", "BACKGROUND", -7)
-	fill:SetAllPoints(window)
-	local top, bottom = T.color.windowTop, T.color.window
-	if fill.SetGradient and CreateColor then
-		fill:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], bottom[4]),
-			CreateColor(top[1], top[2], top[3], top[4]))
-	else
-		fill:SetVertexColor(bottom[1], bottom[2], bottom[3], bottom[4])
-	end
-	Sliced(window, "rim", "BORDER", 1, "rim"):SetAllPoints(window)
-	if IsFrame(map) then
-		local layer, sublevel = map:GetDrawLayer()
-		if layer == "BACKGROUND" and type(sublevel) == "number" and sublevel <= -7 then
-			map:SetDrawLayer("BACKGROUND", -6)
-		end
-		Kit.Around(Sliced(window, "rim", "BORDER", 0, "edge"), map, MAP_RIM)
-	end
+	local body = Kit.Body(window, TITLE_H)
+	Kit.BodyUnder(body, {window})
+	if IsFrame(map) then Kit.Around(Sliced(window, "rim", "BORDER", 0, "edge"), map, MAP_RIM) end
 	Kit.Title(window, {text = window.TitleText})
 	Kit.TitleButton(window.CloseButton, Kit.TITLE_RIGHT, "close")
-	parts[window] = fill
 end
 
 

@@ -28,6 +28,9 @@ T.color = {
 	primary = {0.30, 0.22, 0.07, 0.95}, -- the main button of a window (gold)
 	primaryHover = {0.40, 0.30, 0.10, 0.98},
 	primaryPressed = {0.22, 0.16, 0.05, 0.98},
+	dangerFill = {0.32, 0.09, 0.10, 0.95}, -- a main action that destroys (dark red): the "danger" style
+	dangerHover = {0.42, 0.12, 0.13, 0.98},
+	dangerPressed = {0.23, 0.06, 0.07, 0.98},
 	none = {0, 0, 0, 0},
 	overlay = {0, 0, 0, 0.55}, -- behind a dialog
 
@@ -56,6 +59,7 @@ T.color = {
 	success = {0.30, 0.78, 0.39, 1},
 	warning = {1, 0.69, 0.23, 1},
 	danger = {0.95, 0.33, 0.36, 1},
+	dangerSoft = {0.95, 0.33, 0.36, 0.45}, -- the red rim of a "danger" button at rest
 }
 
 -- A cast bar's state (the game's CastingBarType) -> its colour above: the same on every cast bar
@@ -101,6 +105,20 @@ T.size = {
 	sliderTrack = 4,
 	rim = 1.5, -- the rim texture's stroke (texels)
 	scrollBar = 10,
+	-- the widgets' own sizes, as they were (a few off the 4 px grid, kept so the look stays)
+	glyph = 14, -- a theme icon in a control: a dropdown's chevron, the search magnifier, the slider's thumb, a close cross
+	glyphSmall = 12, -- a smaller one: a section's +/-, a search box's clear cross
+	glyphTiny = 10, -- the scroll bar's chevrons
+	textLine = 20, -- one line of text: a section header, a check box's row, a dialog's title
+	label = 18, -- a label over its control (slider, text field); a collapsible section's title row
+	field = 180, -- an input's and a dropdown's default width
+	nav = 180, -- the side navigation's default width
+	buttonMin = 80, -- a text button's least width
+	link = 16, -- a text link's height
+	close = 22, -- a window's close button
+	titleIcon = 18, -- the icon left of a window's title
+	dialog = 360, -- a dialog's width (UI.Confirm)
+	stroke = 2, -- a thin bar: the chosen tab's underline, the side navigation's mark, the scroll bar's track
 }
 
 -- the slice margins of the art (Theme/Media, tools/make_ui_media.py)

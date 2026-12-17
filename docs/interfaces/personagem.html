@@ -107,13 +107,13 @@
 	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
 		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; }
 	.fw > .medal img { width: 40px; height: 40px; }
-	/* uma página nossa (Blizzard/CharacterPages.lua): do título até o pé do nosso corpo, opaca; título e dica à
-	   direita do medalhão (50 + 8), conteúdo 12 para dentro, abaixo da dica */
+	/* uma página nossa (Blizzard/CharacterPages.lua): do título até o pé do nosso corpo, opaca, com o degradê do
+	   nosso corpo; o título da página é o da janela (Kit.CharacterCover.title); a dica fica à direita do medalhão
+	   (50 + 8), 12 abaixo da linha do título, e o conteúdo 12 para dentro, 16 abaixo da dica */
 	.fw > .medal { z-index: 3; }
-	.pg { position: absolute; left: 4px; top: 25px; right: 4px; bottom: 4px; background: var(--window); z-index: 2; }
-	.pg .ptitle { position: absolute; left: 58px; top: 12px; right: 12px; }
-	.pg .phint { position: absolute; left: 58px; top: 33px; right: 12px; color: var(--textMuted); }
-	.pg .pbody { position: absolute; left: 12px; right: 12px; top: 78px; bottom: 12px; }
+	.pg { position: absolute; left: 4px; top: 25px; right: 4px; bottom: 4px; background: linear-gradient(to top, rgb(14, 15, 17), rgb(26, 26, 29)); z-index: 2; }
+	.pg .phint { position: absolute; left: 58px; top: 12px; right: 12px; color: var(--textMuted); }
+	.pg .pbody { position: absolute; left: 12px; right: 12px; top: 57px; bottom: 12px; }
 	/* Map/Gathering.lua: as duas caixas, o resumo e o link, os nomes das colunas (18) e linhas de 36;
 	   colunas (UI.Columns): zona o resto (mín. 110), ervas 72, minérios 72, última 76 */
 	.gopt { display: flex; flex-direction: column; gap: 4px; }
@@ -394,7 +394,7 @@
 		<div class="wrapR">
 		<div class="ui fw cw">
 			<span class="medal"><img src="img/Media/Tabs/char_gathering.png" alt=""></span>
-			<div class="tb"><span class="t-title" style="color:#fff">Aldren</span><span class="fib"><i class="glyph g-close"></i></span></div>
+			<div class="tb"><span class="t-title">Coleta</span><span class="fib"><i class="glyph g-close"></i></span></div>
 			<div class="bm" style="top:30px"><img src="img/game/inv_misc_head_human_01.png" alt=""></div>
 			<div class="bm" style="top:76px"><img src="img/Media/Tabs/char_reputation.png" alt=""></div>
 			<div class="bm" style="top:122px"><img src="img/Media/Tabs/char_skills.png" alt=""></div>
@@ -406,7 +406,6 @@
 			<div class="bm" style="top:398px"><img src="img/Media/Tabs/char_dungeons.png" alt=""></div>
 			<div class="bm on" style="top:444px"><img src="img/Media/Tabs/char_gathering.png" alt=""></div>
 			<div class="pg">
-				<div class="ptitle t-heading">Coleta</div>
 				<div class="phint t-small">Cada lugar onde você colheu uma erva ou minerou um veio, por zona. Clique numa zona para abrir o mapa nela. Cardumes não entram.</div>
 				<div class="pbody">
 					<div class="gopt">
@@ -439,11 +438,12 @@
 					</div>
 				</div>
 			</div>
-			<span class="mk" style="left:270px;top:100px">1</span>
-			<span class="mk" style="left:470px;top:146px">2</span>
-			<span class="mk" style="left:600px;top:146px">3</span>
-			<span class="mk" style="left:200px;top:204px">4</span>
-			<span class="mk" style="left:428px;top:262px">5</span>
+			<span class="mk" style="left:252px;top:96px">1</span>
+			<span class="mk" style="left:392px;top:154px">2</span>
+			<span class="mk" style="left:524px;top:154px">3</span>
+			<span class="mk" style="left:262px;top:222px">4</span>
+			<span class="mk" style="left:394px;top:180px">5</span>
+			<span class="mk" style="left:360px;top:13px">7</span>
 		</div>
 		</div>
 		<div class="ui ftip tipg has-mk">
@@ -465,6 +465,7 @@
 		<li><span class="n">4</span><div><b>Uma zona por linha</b>, a colhida por último primeiro: o nome e, embaixo, os três nomes mais colhidos ali; quantos lugares de erva e de minério; quando foi a última coleta. Na janela recolhida a coluna da zona fica mais estreita (as quatro cabem). Um clique abre o mapa-múndi nessa zona.<span class="src">UpdateRow · OpenZone · UI.Columns</span></div></li>
 		<li><span class="n">5</span><div><b>Ícones das colunas</b>: os marcadores de erva e de minério, os mesmos dos pinos no mapa e no minimapa.<span class="src">ICONS · Map/Media/Markers</span></div></li>
 		<li><span class="n">6</span><div><b>Dica da linha</b>: a zona, os totais e cada nome colhido ali com quantas vezes.<span class="src">ZoneTip</span></div></li>
+		<li><span class="n">7</span><div><b>Título da página na janela</b>: com uma página nossa aberta (Livro-caixa, Personagens, Histórico, Coleta), o título da janela vira o da página, em dourado, como as abas do jogo fazem; dentro não há título repetido e a dica da visão fica como nota à direita do medalhão. O fundo segue o degradê do nosso corpo (sem faixa clara nas bordas nem degrau sob a linha do título). Com a skin da janela do personagem desligada, o título volta para dentro da página.<span class="src">Repaint (cover.title) · BuildFrame (cover.titled) · PaintBack (Blizzard/CharacterPages.lua)</span></div></li>
 	</ol>
 </section>
 

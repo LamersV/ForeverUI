@@ -1242,6 +1242,37 @@ driver:SetScript("OnUpdate", function(self, elapsed)
 	self.wait = (current.anchor or state.awaiting) and POLL_ACTIVE or POLL_IDLE
 end)
 
+-- The events only the lit target needs (nameplates, the interaction target, the quest log,
+-- tooltips, loot): listened to while the glow is on (Glow:OnLogin fills the list). Off, nothing
+-- of them is kept, so turning it on reads the nameplates on screen again and classifies anew.
+local onlyActive -- event -> handler
+local listening = false
+
+local function ReadPlates()
+	wipe(plates)
+	for _, plate in ipairs(C_NamePlate and Ask(C_NamePlate.GetNamePlates) or {}) do
+		local unit = plate.unitToken or plate.namePlateUnitToken
+		if type(unit) == "string" and not IsSecret(unit) then plates[unit] = true end
+	end
+end
+
+local function Listen(on)
+	on = on and true or false
+	if not onlyActive or on == listening then return end
+	listening = on
+	for event, func in pairs(onlyActive) do
+		if on then ns:RegisterEvent(event, func) else ns:UnregisterEvent(event, func) end
+	end
+	if on then
+		ReadPlates() -- (also the ones already on the screen after a /reload)
+		quests.dirty = true
+		wipe(cache)
+		wipe(unnamed)
+	else
+		wipe(plates)
+	end
+end
+
 local function SetActive(value)
 	value = value and true or false
 	if value == state.active then return end
@@ -1454,6 +1485,7 @@ end
 
 function Glow:Refresh()
 	local active = ns:IsModuleActive("sparkles") and db.enabled
+	Listen(active) -- (first: SetActive's first check reads the nameplates and the quest log)
 	SetActive(active)
 	-- off from the start (module off, or a /reload in combat before they were given back):
 	-- the values the glow wrote may still be in the client
@@ -1621,6 +1653,12 @@ function Glow:OnLogin()
 			if pending == "apply" and state.active then ApplyCVars() elseif pending == "restore" then RestoreCVars() end
 			Evaluate()
 		end,
+	}
+	for event, func in pairs(events) do
+		ns:RegisterEvent(event, func)
+	end
+	-- the rest only while the glow is on (Listen, from Glow:Refresh)
+	onlyActive = {
 		-- only a nameplate we wait for matters (the lit object's, or an unlit target's in combat)
 		NAME_PLATE_UNIT_ADDED = function(_, unit)
 			plates[unit] = true
@@ -1660,9 +1698,6 @@ function Glow:OnLogin()
 			if state.active then LearnContainers(current.category) end
 		end,
 	}
-	for event, func in pairs(events) do
-		ns:RegisterEvent(event, func)
-	end
 	-- the bobber often lands past 15 yards: while the line is out the game searches farther
 	local function Line(_, unit)
 		if unit ~= "player" then return end
@@ -1679,11 +1714,6 @@ function Glow:OnLogin()
 		pcall(channels.RegisterUnitEvent, channels, event, "player")
 	end
 	channels:SetScript("OnEvent", function(_, event, unit) Line(event, unit) end)
-	-- nameplates already on the screen (after /reload)
-	for _, plate in ipairs(C_NamePlate and Ask(C_NamePlate.GetNamePlates) or {}) do
-		local unit = plate.unitToken or plate.namePlateUnitToken
-		if type(unit) == "string" and not IsSecret(unit) then plates[unit] = true end
-	end
 	ns:RegisterCommand("glow", Command, L.CMD_GLOW)
-	self:Refresh()
+	self:Refresh() -- (on: the nameplates already on the screen are read, Listen)
 end

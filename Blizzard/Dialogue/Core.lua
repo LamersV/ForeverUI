@@ -24,7 +24,8 @@
 		D.Open(kind, unit, keep)       a new page ("gossip", "greeting", "detail", "progress",
 		                               "complete"): content, keys, stripe and note cleared, the window
 		                               shown with unit's face and name in the title bar; keep: the same
-		                               page built again (its data changed: Space is not held back)
+		                               page built again (its data changed: Space is not held back, the
+		                               scroll is kept and D.Finish puts it back without the fade)
 		D.Pressing()                   the left button is held over the window: rebuild later
 		D.color, D.RGB(name, alpha)    the dialogue's colours (new, legendary, raid, dungeon, pvp,
 		                               elite, ready, available, progress, trivial, easy, normal, hard,
@@ -36,7 +37,8 @@
 		                                 (chips) under it; the title bar shows the NPC's face and name
 		                               npc: {npc = true, title, subtitle, rep = {name, standing, value,
 		                                 min, max, color}} - the NPC's round portrait, name, <title> and
-		                                 a reputation bar; the title bar shows only L.DLG_TALK
+		                                 a reputation bar (UI.ProgressBar; color: a T.color token); the
+		                                 title bar shows only L.DLG_TALK
 		D.NewChip(parent), D.PaintChip(chip, tag) -> width
 		                               a tag chip: tag = {text, color, icon, atlas, tip}
 		D.Paragraph(text, font, color, x)   a wrapped paragraph (font: "Dialogue" default, any T.font key)
@@ -58,6 +60,13 @@
 		D.Close()                      the player closes it (the game's interaction ends)
 		D.kind, D.fromGossip           the page shown; true when this quest page came from a gossip
 		D.window, D.content, D.db()
+		D.FOREVER_FIRST_QUEST          quest IDs above it are Forever's own (the "new" tag)
+		D.MoneyCare(cost)              true for a costly sum (500 gold, or over 5% of the player's money)
+		D.Difficulty(level, questID, trivial)   the quest's difficulty key (trivial ... veryhard),
+		                               one rule for the gossip list and the quest header
+		D.Keyboard(window, onKey)      the keys on one of our windows (onKey(key) -> true when taken),
+		                               out of combat only (below)
+		D.Valid(event)                 an event this client knows
 
 	Taint: our own frames only; the game frames get UnregisterEvent / RegisterEvent and nothing
 	else. Keyboard: Space / 1-9 / Tab / Escape are taken only out of combat (propagation is a
@@ -123,6 +132,7 @@ local PAD = T.space.lg -- (the window's own padding: given to UI.Window)
 local BAR = 16 -- room for the scroll bar on the right of the text
 local ICON_BOX = 52 -- the quest header's icon box
 local PORTRAIT = 64 -- the NPC header's portrait (its ring reaches 4 px further)
+local REP_W, REP_H = 120, 8 -- the NPC header's reputation bar (as high as the turn-in cards' bars)
 local FOOTER_H = 30 -- the footer's buttons
 local MIN_BODY, MAX_BODY = 140, 520
 local GAP = 10
@@ -201,6 +211,48 @@ D.color = {
 function D.RGB(name, alpha)
 	local c = (type(name) == "table" and name) or D.color[name] or T.color[name] or T.color.text
 	return c[1], c[2], c[3], alpha or c[4] or 1
+end
+
+
+--[[ Rules the pages share ]]--
+
+-- quest IDs above this one are Forever's own (the "new to Forever" tag; DialogueUI's test)
+D.FOREVER_FIRST_QUEST = 9665
+
+-- A costly sum: 500 gold or more, or more than 5% of what the player has. The button that pays it
+-- waits longer before it can be pressed (each page its own wait: a gossip option's cost, a quest's).
+local CARE_COPPER, CARE_SHARE = 500 * 10000, 0.05
+function D.MoneyCare(cost)
+	cost = tonumber(cost) or 0
+	return cost >= CARE_COPPER or cost > (tonumber(GetMoney()) or 0) * CARE_SHARE
+end
+
+-- the game's difficulty colours (QuestDifficultyColors) -> ours (D.color)
+local DIFFICULTY = {
+	impossible = "veryhard", verydifficult = "hard", difficult = "normal", standard = "easy",
+	trivial = "trivial", header = "normal",
+}
+
+-- A quest's difficulty for the player, the same in the gossip list and in the quest's header:
+-- trivial when the page or the game says so, else the game's band for its level
+-- (GetQuestDifficultyColor), else those bands by hand. A key of D.color.
+function D.Difficulty(level, questID, trivial)
+	local log = C_QuestLog
+	if trivial or (questID and questID > 0 and log and log.IsQuestTrivial and log.IsQuestTrivial(questID)) then
+		return "trivial"
+	end
+	local color = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+	if color and QuestDifficultyColors then
+		for key, c in pairs(QuestDifficultyColors) do
+			if c == color and DIFFICULTY[key] then return DIFFICULTY[key] end
+		end
+	end
+	local diff = level - (UnitLevel("player") or level)
+	if diff >= 5 then return "veryhard" end
+	if diff >= 3 then return "hard" end
+	if diff >= -2 then return "normal" end
+	local green = GetQuestGreenRange and GetQuestGreenRange() or 8
+	return -diff <= green and "easy" or "trivial"
 end
 
 -- "Missões" -> "MISSÕES": string.upper leaves the accented letters (UTF-8, two bytes) alone
@@ -372,24 +424,13 @@ local function BuildHeader(parent)
 	frame.title = title
 	frame.subtitle = T.Text(frame, "Small")
 
-	-- npc: the reputation with the NPC's faction
+	-- npc: the reputation with the NPC's faction (the widgets' progress bar: every bar's look)
 	local rep = CreateFrame("Frame", nil, frame)
 	rep:SetHeight(14)
 	rep.name = T.Text(rep, "Small")
 	rep.name:SetPoint("LEFT")
-	local bar = CreateFrame("Frame", nil, rep)
-	bar:SetSize(120, 7)
+	local bar = UI.ProgressBar(rep, {width = REP_W, height = REP_H, color = "success"})
 	bar:SetPoint("LEFT", rep.name, "RIGHT", 8, 0)
-	local edge = bar:CreateTexture(nil, "BACKGROUND")
-	edge:SetAllPoints()
-	edge:SetColorTexture(T.RGBA("edge"))
-	local track = bar:CreateTexture(nil, "BORDER")
-	track:SetPoint("TOPLEFT", 1, -1)
-	track:SetPoint("BOTTOMRIGHT", -1, 1)
-	track:SetColorTexture(T.RGBA("track"))
-	bar.fill = bar:CreateTexture(nil, "ARTWORK")
-	bar.fill:SetPoint("TOPLEFT", 1, -1)
-	bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
 	rep.bar = bar
 	rep.standing = T.Text(rep, "Number")
 	rep.standing:SetPoint("LEFT", bar, "RIGHT", 8, 0)
@@ -422,6 +463,35 @@ local function TitleMode(npc)
 		title:SetText(D.npcName or "")
 	end
 	title:SetPoint("RIGHT", -40, 0)
+end
+
+-- The keys on one of our windows (this one, the book's): onKey(key) -> true when it takes the
+-- key. Out of combat only: propagation is a protected call in combat, so the keys then pass
+-- through (Escape closes through UISpecialFrames); a window built in combat gets its keys at
+-- PLAYER_REGEN_ENABLED.
+local keyboards = {}
+
+local function KeysOn(on)
+	for _, frame in ipairs(keyboards) do
+		frame:SetPropagateKeyboardInput(true) -- (before the lockdown starts)
+		frame:EnableKeyboard(on)
+	end
+end
+
+function D.Keyboard(frame, onKey)
+	if #keyboards == 0 then
+		F:RegisterEvent("PLAYER_REGEN_DISABLED", function() KeysOn(false) end)
+		F:RegisterEvent("PLAYER_REGEN_ENABLED", function() KeysOn(true) end)
+	end
+	keyboards[#keyboards + 1] = frame
+	if not InCombatLockdown() then
+		frame:EnableKeyboard(true)
+		frame:SetPropagateKeyboardInput(true)
+	end
+	frame:SetScript("OnKeyDown", function(self, key)
+		if InCombatLockdown() then return end
+		self:SetPropagateKeyboardInput(not onKey(key))
+	end)
 end
 
 local function Build()
@@ -488,15 +558,7 @@ local function Build()
 	alpha:SetSmoothing("OUT")
 	content.fade = fade
 
-	-- (built in combat: no keys until PLAYER_REGEN_ENABLED, propagation being protected then)
-	if not InCombatLockdown() then
-		window:EnableKeyboard(true)
-		window:SetPropagateKeyboardInput(true)
-	end
-	window:SetScript("OnKeyDown", function(self, key)
-		if InCombatLockdown() then return end
-		self:SetPropagateKeyboardInput(not D.HandleKey(key))
-	end)
+	D.Keyboard(window, function(key) return D.HandleKey(key) end)
 end
 
 -- the page's text width
@@ -793,12 +855,10 @@ local function NpcHeader(opts)
 		rep.name:SetText(info.name or "")
 		local min, max, value = info.min or 0, info.max or 0, info.value or 0
 		local span = max - min
+		-- (min to max, the bar's 0 to 1: a level with no span, the last one, shows full)
 		local share = span > 0 and math.min(1, math.max(0, (value - min) / span)) or 1
-		local bar = rep.bar
-		local inner = bar:GetWidth() - 2
-		bar.fill:SetWidth(math.max(1, inner * share))
-		bar.fill:SetShown(share > 0)
-		bar.fill:SetColorTexture(D.RGB(info.color or "success"))
+		rep.bar:SetColor(T.color[info.color] and info.color or "success")
+		rep.bar:SetValue(share)
 		rep.standing:SetText(info.standing or "")
 		rep.standing:SetTextColor(D.RGB(info.color or "success"))
 		if span > 0 then
@@ -1004,11 +1064,14 @@ function D.On(event, fn)
 	D.handlers[event] = fn
 end
 
+local keptScroll -- the scroll of a page built again (D.Open's keep), put back by D.Finish
+
 -- keep: the page shown built again (its data changed), not a new one
 function D.Open(kind, unit, keep)
 	if not window then Build() end
 	serial = serial + 1
 	if not keep then openedAt = GetTime() end
+	keptScroll = keep and (area:GetVerticalScroll() or 0) or nil
 	if D.kind == "gossip" or D.kind == "greeting" then
 		if kind == "detail" or kind == "progress" or kind == "complete" then D.fromGossip = true end
 	end
@@ -1035,7 +1098,15 @@ function D.Finish()
 	local headerH = header:IsShown() and (header:GetHeight() + GAP * 1.5) or 0
 	window:SetHeight(window.fuiBarHeight + PAD * 2 + headerH + bodyH + GAP * 2 + FOOTER_H)
 	content:SetWidth(D.Width())
-	if D.db().dialogueMotion then
+	if keptScroll then
+		-- the same page built again: no fade, the scroll where it was
+		content.fade:Stop()
+		content:SetAlpha(1)
+		if keptScroll > 0 then
+			area:SetVerticalScroll(math.min(keptScroll, area:GetVerticalScrollRange() or keptScroll))
+		end
+		keptScroll = nil
+	elseif D.db().dialogueMotion then
 		content.fade:Stop()
 		content.fade:Play()
 	end
@@ -1103,25 +1174,14 @@ local core = {
 		window:Hide()
 		quietHide = nil
 	end,
-	PLAYER_REGEN_DISABLED = function()
-		if window then
-			window:SetPropagateKeyboardInput(true) -- (before the lockdown starts)
-			window:EnableKeyboard(false)
-		end
-	end,
-	PLAYER_REGEN_ENABLED = function()
-		if window then
-			window:SetPropagateKeyboardInput(true)
-			window:EnableKeyboard(true)
-		end
-	end,
+	-- (the keys in and out of combat: D.Keyboard)
 }
 
 local EVENTS = {
 	"GOSSIP_SHOW", "GOSSIP_CLOSED", "GOSSIP_CONFIRM", "GOSSIP_CONFIRM_CANCEL", "GOSSIP_ENTER_CODE",
 	"QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_FINISHED",
 	"QUEST_ITEM_UPDATE", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "PLAYER_MONEY",
-	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
+	"PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
 }
 
 local listener = CreateFrame("Frame")
@@ -1142,9 +1202,11 @@ local QUEST_FRAME_EVENTS = {
 	"LEARNED_SPELL_IN_SKILL_LINE",
 }
 
+-- an event this client knows (the book's listener uses it too)
 local function Valid(event)
 	return not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event)
 end
+D.Valid = Valid
 
 local active = false
 function D.SetActive(on)

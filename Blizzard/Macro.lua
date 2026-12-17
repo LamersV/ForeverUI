@@ -19,6 +19,10 @@
 	Laid out on one grid (Layout): EDGE in from the window's sides, GAP between the blocks. What
 	everything does and the macro names on the icons stay the game's.
 
+	Since 14/12/2026 the macros open in our own window (Macros/, option Game > Macros): the game's
+	window goes the frame after it shows (it holds no session). This skin dresses it when it
+	stays: through "Game window" in ours, and when that option is off.
+
 	What this client's code is (Blizzard_MacroUI, load on demand: Blizzard_MacroUI.xml / .lua,
 	Blizzard_MacroIconSelector.xml / .lua):
 	  * MacroFrame (MacroFrameMixin < ButtonFrameTemplate, 338 x 424: NineSlice, PortraitContainer

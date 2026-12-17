@@ -20,8 +20,11 @@
 	/* glifo de maximizar: linhas de 1 px (WorldMap.lua:142) */
 	.g-max { width: 12px; height: 12px; border: 1px solid currentColor; border-top-width: 2px; border-radius: 1px; display: inline-block; }
 
-	/* migalhas (navBar): caixas de 22, texto dourado; a atual no estilo "selected" */
-	.crumbs { position: absolute; left: 10px; top: 29px; height: 22px; display: flex; gap: 2px; align-items: center; }
+	/* migalhas: caixas de 22 (controlSmall + 2), nomes dourados (gold sob o mouse); a atual no estilo
+	   "selected" com o nome claro e sem clique; chevron do tema (10) no meio dos 16 px entre elas.
+	   Com o mapa próprio ligado são as nossas (OwnMap.lua, CRUMB_*), no mesmo visual das do jogo vestidas
+	   (WorldMap.lua, PaintCrumb), que têm ainda a seta do menu de zonas na atual. */
+	.crumbs { position: absolute; left: 10px; top: 29px; height: 22px; display: flex; gap: 3px; align-items: center; }
 	.crumb { height: 22px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: var(--radius);
 		background: var(--raised); border: 1.5px solid var(--rimSoft); color: var(--title); font-size: 12px; white-space: nowrap; }
 	.crumb.cur { background: var(--accentSoft); border-color: var(--accent); color: var(--text); }
@@ -47,14 +50,20 @@
 	.pin.s { width: 22px; height: 22px; }
 	.pin.arrow { width: 30px; height: 30px; }
 	.pin.member { width: 14px; height: 14px; border-radius: 50%; }
-	.pin.ring { box-shadow: 0 0 0 3px rgba(255, 209, 97, .55), 0 0 12px 4px rgba(255, 209, 97, .45); border-radius: 50%; }
+	/* anel de seleção (Pins.lua ShowRing: selection_ring dessaturado e pintado de ciano, 1,5 × o pino; aqui
+	   o ciano é aproximado por filtro) */
+	.pin.sring { width: 39px; height: 39px; filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
 	.member-dot { position: absolute; width: 14px; height: 14px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--c-paladin); box-shadow: 0 0 0 1.5px #000; }
 	.member-dot img { width: 14px; height: 14px; }
 
-	/* linha de coordenadas (Coords.lua: 22 de altura, 6 do fundo, largura do texto + 24) */
-	.coords { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); height: 22px; padding: 0 12px;
-		display: flex; align-items: center; white-space: pre; font-size: 11px; color: var(--text);
+	/* cartões do mapa, uma receita (Map/Core.lua ns.CARD + ns.MapCard): o escuro da janela a 85% e o filete
+	   dourado suave; uma linha de 20 (controlSmall), 12 de cada lado, 4 entre dois cartões. Coordenadas
+	   (Coords.lua) 4 acima do fundo; a linha de níveis (ZoneLevels.lua) 4 acima delas. */
+	.mapcard { position: absolute; left: 50%; transform: translateX(-50%); height: 20px; padding: 0 12px;
+		line-height: 17px; white-space: pre; font-size: 11px; color: var(--text);
 		background: rgba(14, 15, 17, .85); border: 1.5px solid var(--rimSoft); border-radius: var(--radius); }
+	.coords { bottom: 4px; }
+	.zlv { bottom: 28px; }
 
 	/* registro de missões (QuestMapFrame, 330 de largura) */
 	.qlog { position: absolute; left: 702px; top: 25px; width: 330px; bottom: 3px; }
@@ -160,7 +169,7 @@
 				<i class="glyph g-chevron g-right sep-chev"></i>
 				<span class="crumb">Reinos do Leste</span>
 				<i class="glyph g-chevron g-right sep-chev"></i>
-				<span class="crumb cur">Floresta de Elwynn <span class="arrow"><i class="glyph g-chevron"></i></span></span>
+				<span class="crumb cur">Floresta de Elwynn</span>
 			</div>
 			<span class="mk" style="left:12px;top:40px">2</span>
 			<span class="rb wide" style="left:665px;top:29px"><i class="glyph g-chevron"></i></span>
@@ -178,7 +187,8 @@
 				<img class="pin" style="left:272px;top:377px" src="img/Map/Media/Pins/quest_poi_progress_selected.png" alt="">
 				<img class="pin" style="left:481px;top:363px" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
 				<img class="pin" style="left:425px;top:246px" src="img/Map/Media/Pins/quest_poi_complete.png" alt="">
-				<img class="pin ring" style="left:453px;top:321px" src="img/Map/Media/Tracking/focus.png" alt="">
+				<img class="pin sring" style="left:453px;top:321px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+				<img class="pin" style="left:453px;top:321px" src="img/Map/Media/Tracking/focus.png" alt="">
 				<img class="pin" style="left:174px;top:256px" src="img/Map/Media/Markers/star.png" alt="">
 				<img class="pin" style="left:397px;top:395px" src="img/Map/Media/Markers/herb.png" alt="">
 				<img class="pin" style="left:544px;top:391px" src="img/Map/Media/Pins/rare_elite.png" alt="">
@@ -193,7 +203,8 @@
 				<span class="rb" style="left:663px;top:128px"><img src="img/Map/Media/Minimap/tracking.png" alt=""></span>
 				<span class="rb" style="left:663px;top:158px"><img src="img/Map/Media/Markers/star.png" alt=""></span>
 
-				<div class="coords num"><span style="color:var(--textMuted)">Jogador</span> 47.0, 72.0     <span style="color:var(--textMuted)">Cursor</span> <span style="color:var(--accent)">39.2, 80.6</span></div>
+				<div class="mapcard zlv">Floresta de Elwynn  <span style="color:#FFD100">(1-10)</span>  <span style="color:var(--textMuted)">Pesca 1-25</span></div>
+				<div class="mapcard coords num"><span style="color:var(--textMuted)">Jogador</span> 47.0, 72.0     <span style="color:var(--textMuted)">Cursor</span> <span style="color:var(--accent)">39.2, 80.6</span></div>
 				<span class="rb" style="left:668px;top:435px"><i class="glyph g-chevron g-left" style="width:12px;height:12px;color:var(--textMuted)"></i></span>
 			</div>
 			<span class="mk" style="left:16px;top:82px">4</span>
@@ -208,6 +219,7 @@
 			<span class="mk" style="left:20px;top:356px">13</span>
 			<span class="mk" style="left:612px;top:466px">14</span>
 			<span class="mk" style="left:186px;top:516px">15</span>
+			<span class="mk" style="left:236px;top:493px">26</span>
 			<span class="mk" style="left:655px;top:513px">16</span>
 
 			<!-- dica do pino da missão selecionada -->
@@ -285,7 +297,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Barra de título</b> — o título do jogo na nossa fonte Title; fechar e maximizar viram o botão fantasma de 22 px das nossas janelas (o de maximizar é desenhado com linhas de 1 px). Uma faixa invisível sobre o título arrasta o mapa em modo janela.<span class="src">WorldMap.lua:139, 336-380 · MapFrame.lua:120-160</span></div></li>
-		<li><span class="n">2</span><div><b>Migalhas</b> — cada uma numa caixa de 22 px com texto dourado; a atual no estilo “selecionado” (ciano), com a seta do menu de zonas atrás de um divisor. Começam 10 px da borda.<span class="src">WorldMap.lua:383-443 · NAV_X 135</span></div></li>
+		<li><span class="n">2</span><div><b>Migalhas</b> — caixas de 22 px com o nome dourado (mais claro sob o mouse); a atual no estilo “selecionado” (ciano) com o nome claro e sem clique; o chevron do tema no meio dos 16 px entre elas. Com o mapa próprio ligado (como aqui) são as nossas, por cima das do jogo e no mesmo visual delas; desligado, as do jogo vestidas, que têm ainda a seta do menu de zonas na atual, atrás de um divisor. Começam 10 px da borda.<span class="src">OwnMap.lua (CRUMB_*, CrumbOnState) · WorldMap.lua PaintCrumb · NAV_X 135</span></div></li>
 		<li><span class="n">3</span><div><b>Filtro do jogo</b> — o menu de rastreamento da Blizzard, reduzido a uma caixa da largura do trilho, na coluna do trilho e na linha das migalhas; o “limpar” vira um ponto ciano com um x.<span class="src">WorldMap.lua:494-530</span></div></li>
 		<li><span class="n">4</span><div><b>Mapa próprio</b> — a arte do próprio jogo (camadas, áreas exploradas, realce da zona sob o cursor) num quadro nosso: rodinha aproxima na direção do cursor, arrastar move, clique abre uma zona, clique direito volta, Ctrl+clique marca o destino.<span class="src">OwnMap.lua:1-20, 786-842</span></div></li>
 		<li><span class="n">5</span><div><b>Aproximar / afastar</b> — botões do trilho (26 px, glifo 14, 4 px entre eles, 8 px do canto da vista); só com o mapa próprio ligado.<span class="src">MapZoom.lua:29-35, 178-186</span></div></li>
@@ -295,11 +307,11 @@
 		<li><span class="n">9</span><div><b>Marcadores</b> — abre a paleta de ícones; aceso (ciano) enquanto a paleta está aberta ou um marcador espera o clique.<span class="src">Markers.lua:216-222, 338-354</span></div></li>
 		<li><span class="n">10</span><div><b>Missão selecionada</b> — o selo claro da missão super-acompanhada; o pino escuro “...” é missão em andamento, o “?” escuro está pronta. Missões mais perto que um pino dividem o mesmo.<span class="src">OwnMap.lua:562-586</span></div></li>
 		<li><span class="n">11</span><div><b>Você e o grupo</b> — a seta pintada (30 px × escala dos pinos), girada com o personagem, e um disco de 14 px na cor da classe por membro, por cima dos pinos.<span class="src">OwnMap.lua:32-33, 342-385</span></div></li>
-		<li><span class="n">12</span><div><b>Destino</b> — o waypoint do jogo como pino nosso (ícone de foco) com o anel de seleção; clique remove. Ao lado, um raro elite visto há pouco.<span class="src">OwnMap.lua:754-779 · Pins.lua:459-486</span></div></li>
+		<li><span class="n">12</span><div><b>Destino</b> — o waypoint do jogo como pino nosso (ícone de foco) com o anel ciano de seleção (o nosso anel pintado, 1,5 × o pino, sem o brilho do jogo); clique remove. Ao lado, um raro elite visto há pouco.<span class="src">OwnMap.lua:754-779 · Pins.lua ShowRing · PinArt (ringAny)</span></div></li>
 		<li><span class="n">13</span><div><b>Dica do pino</b> — “[nível] Título” dourado, objetivos em branco (cinza quando prontos) e a linha de ajuda do tipo de pino.<span class="src">OwnMap.lua:598-622 · L.GAME_QUEST_HINT</span></div></li>
 		<li><span class="n">14</span><div><b>Mostrar/esconder o registro</b> — botão do trilho no canto inferior direito da vista; com o registro aberto a seta aponta para a esquerda.<span class="src">WorldMap.lua:564-593</span></div></li>
-		<li><span class="n">15</span><div><b>Coordenadas</b> — caixa escura de 22 px no meio, 6 px acima do fundo: a sua posição e, com o mouse sobre o mapa, a do cursor em ciano. A largura acompanha o texto.<span class="src">Coords.lua:29-84</span></div></li>
-		<li><span class="n">16</span><div><b>Pinos do mapa</b> — mestre de voo, a casa das vilas (Vila d’Ouro), NPC com missão “!”, entrega “?”, cemitérios e os seus marcadores (estrela, erva), todos com 26 px na tela em qualquer zoom.<span class="src">Pins.lua:34, 175-195</span></div></li>
+		<li><span class="n">15</span><div><b>Coordenadas</b> — o cartão do mapa (20 px, o escuro a 85% e o filete suave) no meio, 4 px acima do fundo: a sua posição e, com o mouse sobre o mapa, a do cursor em ciano. A largura acompanha o texto.<span class="src">Coords.lua CreateMapBar · ns.CARD · ns.MapCard (Map/Core.lua)</span></div></li>
+		<li><span class="n">16</span><div><b>Pinos do mapa</b> — mestre de voo, a casa das vilas (Vila d’Ouro), NPC com missão “!”, entrega “?”, cemitérios e os seus marcadores (estrela, erva), todos com 26 px na tela em qualquer zoom. Sob o mouse ou rastreado, o pino troca para o ícone claro, se tiver um, ou ganha o anel ciano (12); o número dos agrupados vem na fonte de números do tema.<span class="src">Pins.lua:34 · PinArt · ShowRing</span></div></li>
 		<li><span class="n">17</span><div><b>Busca e contagem do registro</b> — a caixa de busca do jogo na nossa caixa (foco ciano), a contagem em texto pequeno.<span class="src">WorldMap.lua:595-630</span></div></li>
 		<li><span class="n">18</span><div><b>Engrenagem do registro</b> — botão fantasma, centrado sob o ícone de fechar.<span class="src">WorldMap.lua:126, 632-650</span></div></li>
 		<li><span class="n">19</span><div><b>Cabeçalho de zona</b> — cartão calmo (superfície e borda), título dourado na fonte Heading, nosso + e −; mais claro sob o mouse.<span class="src">WorldMap.lua:148-149, 664-706</span></div></li>
@@ -309,6 +321,7 @@
 		<li><span class="n">23</span><div><b>Barra de rolagem fina</b> do tema.<span class="src">Kit.ScrollBar · WorldMap.lua:890</span></div></li>
 		<li><span class="n">24</span><div><b>Abas do registro</b> — Missões, Eventos e Legenda como marcadores na borda direita, com os nossos ícones pintados; a ativa em ciano.<span class="src">WorldMap.lua:822-858</span></div></li>
 		<li><span class="n">25</span><div><b>Redimensionar</b> — alça de 16 px no canto, quase toda fora da janela; a largura segue o mouse e a altura mantém a proporção do mapa (mínimo 480 × 340).<span class="src">MapZoom.lua:29-30, 341-397</span></div></li>
+		<li><span class="n">26</span><div><b>Níveis da zona</b> — o mesmo cartão, 4 px acima das coordenadas: a zona sob o cursor (ou a mostrada), a faixa de nível na cor de dificuldade e a pesca (cinza sem a perícia). Em zona com áreas de pesca diferentes ganha uma segunda linha. O aviso “Marcadores de outros addons só aparecem em…” vai num terceiro cartão igual, 4 px acima deste.<span class="src">ZoneLevels.lua Update · Place · OwnMap.lua PlaceForeignHint</span></div></li>
 	</ol>
 </section>
 
@@ -326,7 +339,7 @@
 				<i class="glyph g-chevron g-right sep-chev"></i>
 				<span class="crumb">Reinos do Leste</span>
 				<i class="glyph g-chevron g-right sep-chev"></i>
-				<span class="crumb cur">Floresta de Elwynn <span class="arrow"><i class="glyph g-chevron"></i></span></span>
+				<span class="crumb cur">Floresta de Elwynn</span>
 			</div>
 			<span class="rb wide" style="left:665px;top:29px"><i class="glyph g-chevron"></i></span>
 
@@ -361,7 +374,7 @@
 					</div>
 				</div>
 
-				<div class="coords num"><span style="color:var(--textMuted)">Jogador</span> 47.0, 72.0     <span style="color:var(--textMuted)">Cursor</span> <span style="color:var(--accent)">43.6, 66.9</span></div>
+				<div class="mapcard coords num"><span style="color:var(--textMuted)">Jogador</span> 47.0, 72.0     <span style="color:var(--textMuted)">Cursor</span> <span style="color:var(--accent)">43.6, 66.9</span></div>
 				<span class="rb" style="left:668px;top:435px"><i class="glyph g-chevron g-right" style="width:12px;height:12px;color:var(--textMuted)"></i></span>
 			</div>
 			<span class="mk" style="left:410px;top:340px">1</span>
@@ -478,8 +491,9 @@
 		<li>O fundo é a arte base da zona sem as áreas exploradas (no jogo, as partes já exploradas cobrem a base com o relevo detalhado) nem o realce da zona sob o cursor; as áreas das missões em andamento (<code>QuestAreas.lua</code>) também não estão desenhadas.</li>
 		<li>“Áreas na cor do nível” (ligado por padrão, também em Opções &gt; Mapa &gt; Zoom e tamanho) pinta cada área da zona na cor de dificuldade do nível dela frente ao seu (verde, amarelo, laranja, vermelho; as cinzas ficam sem cor), na intensidade da opção; o fundo do HTML não mostra a pintura. <code>OwnMap.lua</code> (TintPiece), níveis em <code>Data/MapOverlays.lua</code>.</li>
 		<li>Animações: o zoom desliza (12 × o tempo), o mapa esmaece enquanto você anda (opaco sob o mouse), o personagem e o grupo se movem a cada 0,05 s.</li>
-		<li>O nome sob o cursor aparece no topo da vista (fonte enorme do jogo) num cartão escuro translúcido com filete suave: no continente, a zona com a faixa de nível dela (“Nível 40-50”); no mapa de uma zona, a área explorada em dourado (ou, com história do Spoken Places, em ciano e com “Clique para ler a história”) com o nível dela na cor de dificuldade (“Nível 52”). <code>OwnMap.lua</code> (ShowLabel).</li>
+		<li>O nome sob o cursor aparece no topo da vista, 8 px abaixo da borda (fonte Title do tema), no mesmo cartão das coordenadas e dos níveis (<code>ns.MapCard</code>: 12 px de cada lado, 4 em cima e embaixo, 2 entre as linhas): no continente, a zona com a faixa de nível dela (“Nível 40-50”); no mapa de uma zona, a área explorada em dourado (ou, com história do Spoken Places, em ciano e com “Clique para ler a história”) com o nível dela na cor de dificuldade (“Nível 52”). <code>OwnMap.lua</code> (ShowLabel).</li>
 		<li>A janela em tela cheia, o botão de ajuda “?” e o modo controle (gamepad) não estão desenhados. Os detalhes de uma missão (pergaminho do jogo com a linha de nível, XP e “Pronta para entregar”) também não.</li>
+		<li>O anel de seleção é a arte dourada do addon dessaturada e pintada de ciano pelo jogo; aqui o ciano sai de um filtro CSS e fica aproximado. O cartão do nome no topo e o do aviso de outros addons não estão desenhados (mesma receita dos de baixo).</li>
 		<li>Posições dos pinos, nomes das missões e a contagem do registro são exemplos. As abas laterais têm 44 px de altura aqui (no jogo, 55); a largura dos itens do menu é aproximada.</li>
 		<li>Com o mapa próprio desligado, a vista é o mapa do jogo (com os pinos dele) e os botões de zoom e centralizar somem do trilho.</li>
 	</ul>

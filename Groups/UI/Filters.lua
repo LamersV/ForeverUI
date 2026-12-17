@@ -33,6 +33,7 @@ local ROLE_ICON = {
 }
 
 local panel
+local categoriesStale = false -- the finder's availability changed while the window was closed
 
 
 --[[ Activities ]]--
@@ -479,8 +480,9 @@ local function BuildSearchRow()
 	end)
 	roleCheck:HookScript("OnLeave", GameTooltip_Hide)
 	panel.RoleCheck = roleCheck
+	-- (only while the window shows: its OnShow reads them again)
 	for _, event in ipairs({"GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "PLAYER_ROLES_ASSIGNED"}) do
-		ns:RegisterEvent(event, function() if panel then UpdateRoleCheck() end end)
+		ns:RegisterEvent(event, function() if panel and panel:IsVisible() then UpdateRoleCheck() end end)
 	end
 
 	-- narrows the current list as the player types (no new search)
@@ -672,12 +674,12 @@ local function BuildTabs(log)
 	log:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PADDING + 4, PADDING)
 	panel.WhispersHeader, panel.Log = whispers, log
 
-	-- unread whispers: a small counter on the Whispers tab
+	-- unread whispers: a small counter on the Whispers tab (a state: cyan)
 	for _, button in ipairs(tabs.fuiTabs) do
 		if button.fuiKey == panel.whispersTab then
 			local badge = T.Text(button, "Small", "OVERLAY")
 			badge:SetPoint("TOPRIGHT", -4, -3)
-			badge:SetTextColor(T.RGBA("gold"))
+			badge:SetTextColor(T.RGBA("accent"))
 			panel.Badge = badge
 		end
 	end
@@ -723,7 +725,10 @@ function Filters:Create(parent)
 
 	ns:On("SearchStarted", function() Filters:UpdateSearchButton() end)
 	ns:On("SearchFinished", function() Filters:UpdateSearchButton() end)
-	ns:On("Availability", function() SelectDefaultCategory() end)
+	-- (with the window closed the categories are only marked: its OnShow picks them again)
+	ns:On("Availability", function()
+		if panel:IsVisible() then SelectDefaultCategory() else categoriesStale = true end
+	end)
 	ns:On("LevelsChanged", function()
 		panel.activities = {}
 		SelectDefaultCategory()
@@ -737,8 +742,12 @@ function Filters:Create(parent)
 	ns:On("WhispersRead", function() Filters:UpdateBadge() end)
 	ns:On("WhispersChanged", function() Filters:UpdateBadge() end)
 	panel:HookScript("OnShow", function()
-		-- the finder may have loaded since the panel was built
-		if (panel.category or 0) <= 0 then SelectDefaultCategory() end
+		-- the finder may have loaded since the panel was built, or its availability changed
+		if categoriesStale or (panel.category or 0) <= 0 then
+			categoriesStale = false
+			SelectDefaultCategory()
+		end
+		UpdateRoleCheck()
 		if panel.currentTab == panel.whispersTab then ns.Whispers:MarkRead() end
 		Filters:UpdateBadge()
 	end)

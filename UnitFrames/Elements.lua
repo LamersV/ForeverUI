@@ -54,7 +54,7 @@ local QUEST_BADGE = F.media .. "Map\\Media\\Pins\\quest_poi_complete" -- (our "?
 
 -- unit colours (the game's meanings): reaction, tapped / offline, mana a little brighter than
 -- the game's deep blue so it reads on the dark plate
-local HOSTILE, NEUTRAL = T.reaction.hostile, T.reaction.neutral
+local HOSTILE = T.reaction.hostile
 local FRIENDLY, GREY = T.reaction.friendly, T.reaction.grey
 local MANA = {0.18, 0.48, 1.0}
 local GOLD = {1, 0.82, 0}
@@ -178,27 +178,34 @@ end
 
 -- UnitSelectionType (the game's selection colour, as on its target frame and nameplates): 0
 -- hostile, 1 unfriendly, 2 neutral, 3 friendly; the others (players, dead, ...) are not read
-local SELECTION = {[0] = HOSTILE, [1] = NEUTRAL, [2] = NEUTRAL, [3] = FRIENDLY}
+local SELECTION = {[0] = "hostile", [1] = "neutral", [2] = "neutral", [3] = "friendly"}
 
--- A creature's colour in the reaction palette (see the header), or nil when nothing can be read.
--- UnitReaction: 1-2 hostile, 3 unfriendly and 4 neutral (yellow: it can be attacked but does not
--- attack on sight), 5+ friendly. Secret or missing values fall back to the game's yes / no
--- answers (UnitIsFriend, UnitIsEnemy, UnitCanAttack).
-function UF.ReactionColor(unit)
+-- A creature's reaction in the palette's terms (see the header): "hostile", "neutral" or
+-- "friendly", or nil when nothing can be read. UnitReaction: 1-2 hostile, 3 unfriendly and 4
+-- neutral (yellow: it can be attacked but does not attack on sight), 5+ friendly. Secret or
+-- missing values fall back to the game's yes / no answers (UnitIsFriend, UnitIsEnemy,
+-- UnitCanAttack). The bestiary's reaction label reads it too (Bestiary/Core.lua).
+function UF.ReactionKind(unit)
 	local selection = UnitSelectionType and Readable(UnitSelectionType(unit))
 	selection = type(selection) == "number" and SELECTION[selection] or nil
 	local reaction = Readable(UnitReaction(unit, "player"))
 	if type(reaction) == "number" then
-		reaction = reaction <= 2 and HOSTILE or reaction <= 4 and NEUTRAL or FRIENDLY
+		reaction = reaction <= 2 and "hostile" or reaction <= 4 and "neutral" or "friendly"
 	else
 		reaction = nil
 	end
-	if selection == FRIENDLY or reaction == FRIENDLY then return FRIENDLY end
-	if selection == NEUTRAL or reaction == NEUTRAL then return NEUTRAL end
-	if selection or reaction then return HOSTILE end
-	if Yes(UnitIsFriend("player", unit)) then return FRIENDLY end
-	if Yes(UnitIsEnemy("player", unit)) then return HOSTILE end
-	if Yes(UnitCanAttack("player", unit)) then return NEUTRAL end
+	if selection == "friendly" or reaction == "friendly" then return "friendly" end
+	if selection == "neutral" or reaction == "neutral" then return "neutral" end
+	if selection or reaction then return "hostile" end
+	if Yes(UnitIsFriend("player", unit)) then return "friendly" end
+	if Yes(UnitIsEnemy("player", unit)) then return "hostile" end
+	if Yes(UnitCanAttack("player", unit)) then return "neutral" end
+end
+
+-- Its colour in the reaction palette (T.reaction), or nil when nothing can be read.
+function UF.ReactionColor(unit)
+	local kind = UF.ReactionKind(unit)
+	return kind and T.reaction[kind] or nil
 end
 
 -- classColor: the frame's own class colour option

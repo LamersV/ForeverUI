@@ -39,7 +39,6 @@ local SLOT, SLOT_GAP = 36, 4 -- an attachment
 local SLOT_COLS = 6
 local SEARCH_W = 180
 local DIM = 0.55 -- a letter already read
-local FOOT_H = T.size.control + GAP + 16 -- the panel's buttons and links
 
 -- the quick filters: key, string, test
 local FILTERS = {
@@ -135,14 +134,14 @@ local function BuildRow(row)
 	row.count:SetPoint("BOTTOMRIGHT", -1, 2)
 
 	row.days = UI.Label(row, nil, "Small")
-	row.days:SetPoint("TOPRIGHT", -GAP, -5)
+	row.days:SetPoint("TOPRIGHT", -GAP, -SMALL)
 	row.sender = UI.Label(row, nil, "Body")
 	row.sender:SetPoint("TOPLEFT", row.iconBox, "TOPRIGHT", GAP, -1)
 	row.sender:SetPoint("RIGHT", row.days, "LEFT", -GAP, 0)
 	row.sender:SetWordWrap(false)
 
 	row.extra = UI.Label(row, nil, "SmallText")
-	row.extra:SetPoint("BOTTOMRIGHT", -GAP, 5)
+	row.extra:SetPoint("BOTTOMRIGHT", -GAP, SMALL)
 	row.subject = UI.Label(row, nil, "SmallText")
 	row.subject:SetPoint("BOTTOMLEFT", row.iconBox, "BOTTOMRIGHT", GAP, 1)
 	row.subject:SetPoint("RIGHT", row.extra, "LEFT", -GAP, 0)
@@ -381,24 +380,27 @@ local function BuildPanel(parent)
 	line:SetPoint("TOPLEFT", P.subject, "BOTTOMLEFT", 0, -GAP)
 	line:SetWidth(inner)
 
-	-- the foot: Take and Reply, under them Return or Delete
-	local half = floor((inner - GAP) / 2)
-	P.take = Part(UI.Button(panel, {text = L.MBX_TAKE, style = "primary", width = half, tooltip = L.MBX_TAKE_TIP,
-		onClick = function() if R.sel then ns.TakeLetter(R.sel) end end}))
-	P.take:SetPoint("BOTTOMLEFT", PAD, PAD + 16 + GAP)
-	P.reply = Part(UI.Button(panel, {text = L.MBX_REPLY, width = half,
-		onClick = function() if R.sel then ns.Reply(R.sel) end end}))
-	P.reply:SetPoint("LEFT", P.take, "RIGHT", GAP, 0)
+	-- the foot: Return or Delete (links), above them Take and Reply ("Take all" is the window's
+	-- main button: these two are plain)
 	P.ret = Part(UI.Link(panel, {text = L.MBX_RETURN, onClick = function() if R.sel then ns.Return(R.sel) end end}))
 	P.ret:SetPoint("BOTTOMLEFT", PAD, PAD)
 	UI.AttachTooltip(P.ret, L.MBX_RETURN_TIP)
 	P.delete = Part(UI.Link(panel, {text = L.MBX_DELETE, onClick = function() if R.sel then ns.Delete(R.sel) end end}))
 	P.delete:SetPoint("BOTTOMLEFT", PAD, PAD)
+	local linkH = P.ret:GetHeight()
+	local half = floor((inner - GAP) / 2)
+	P.take = Part(UI.Button(panel, {text = L.MBX_TAKE, width = half, tooltip = L.MBX_TAKE_TIP,
+		onClick = function() if R.sel then ns.TakeLetter(R.sel) end end}))
+	P.take:SetPoint("BOTTOMLEFT", PAD, PAD + linkH + GAP)
+	P.reply = Part(UI.Button(panel, {text = L.MBX_REPLY, width = half,
+		onClick = function() if R.sel then ns.Reply(R.sel) end end}))
+	P.reply:SetPoint("LEFT", P.take, "RIGHT", GAP, 0)
 
 	-- above the foot: the attachments, the gold, the C.O.D. (P.lower's height set per letter)
+	local foot = T.size.control + GAP + linkH -- the foot's buttons and links
 	local lower = Part(CreateFrame("Frame", nil, panel))
-	lower:SetPoint("BOTTOMLEFT", PAD, FOOT_H + PAD + GAP)
-	lower:SetPoint("BOTTOMRIGHT", -PAD, FOOT_H + PAD + GAP)
+	lower:SetPoint("BOTTOMLEFT", PAD, foot + PAD + GAP)
+	lower:SetPoint("BOTTOMRIGHT", -PAD, foot + PAD + GAP)
 	lower:SetHeight(1)
 	P.lower = lower
 	P.attachHead = UI.Label(lower, L.MBX_ATTACHED, "Small")
@@ -469,7 +471,7 @@ local function Build(p)
 	-- the bar
 	R.search = UI.SearchBox(page, {width = SEARCH_W, placeholder = L.MBX_SEARCH,
 		onChange = function(text)
-			R.query = ns.Fold(text)
+			R.query = F.Fold(text)
 			FillList()
 		end})
 	R.search:SetPoint("TOPLEFT")

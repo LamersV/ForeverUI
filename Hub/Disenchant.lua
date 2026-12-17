@@ -19,7 +19,7 @@ local Disenchant = ns:NewModule("Disenchant")
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 local GetItemInfoInstant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 
 local WEAPON, ARMOR = Enum.ItemClass.Weapon, Enum.ItemClass.Armor
 local UNCOMMON, RARE, EPIC, LEGENDARY = 2, 3, 4, 5
@@ -255,7 +255,7 @@ end
 
 function Disenchant:AddTooltip(tooltip, link)
 	if not ns.db.modules.disenchant or not ns.db.tooltip.disenchant then return end
-	if not link or issecretvalue(link) or not ModifierDown(ns.db.tooltip.disenchantModifier) then return end
+	if not link or IsSecret(link) or not ModifierDown(ns.db.tooltip.disenchantModifier) then return end
 
 	local id = tonumber(link:match("item:(%d+)"))
 	if not id then return end
@@ -281,7 +281,7 @@ end
 function Disenchant:IsWorth(link, unusable)
 	local settings = ns.db.bags
 	if not ns.db.modules.disenchant then return false end
-	if not settings.disenchantMark or not link or issecretvalue(link) then return false end
+	if not settings.disenchantMark or not link or IsSecret(link) then return false end
 	local id = tonumber(link:match("item:(%d+)"))
 	local row, _, itemLevel = Lookup(link, id)
 	if not row then return false end

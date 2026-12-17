@@ -262,19 +262,6 @@ end)
 
 --[[ Small helpers ]]--
 
-local ACCENTS = {
-	["á"] = "a", ["â"] = "a", ["ã"] = "a", ["à"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i",
-	["ó"] = "o", ["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ç"] = "c",
-	["Á"] = "a", ["Â"] = "a", ["Ã"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i", ["Ó"] = "o",
-	["Ô"] = "o", ["Õ"] = "o", ["Ú"] = "u", ["Ç"] = "c",
-}
-
--- a text lower case and without accents (the searches; the same fold as Guild/Core.lua's)
-function ns.Fold(text)
-	if type(text) ~= "string" then return "" end
-	return (text:gsub("[\192-\223][\128-\191]", ACCENTS):lower())
-end
-
 -- r, g, b of a class file name ("MAGE"), grey when unknown
 function ns.ClassColor(class)
 	local color = type(class) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -364,7 +351,8 @@ end
 --   BattleTag), character, class (file name), level, zone, game (what a Battle.net friend
 --   plays when it is not here), note, message (a Battle.net friend's own), online, status
 --   ("afk" / "dnd" / nil), away (hours since seen; nil unknown), favorite, here (playing our game:
---   whisper by character and group invites), bnetID, gameID, guid, fold (the search text)
+--   whisper by character and group invites), bnetID, gameID, guid, sortName (shown, folded once
+--   per read: the list's order), fold (the search text)
 -- Friends.total, Friends.online; Friends.version grows with each read.
 local Friends = {list = {}, total = 0, online = 0, version = 0, read = false}
 ns.Friends = Friends
@@ -382,6 +370,7 @@ local function ReadGameFriend(e, info)
 	local name = ReadableText(info.name)
 	if not name then return false end
 	e.key, e.bnet, e.name, e.shown, e.tag = "w:" .. name, false, name, name, nil
+	e.sortName = F.Fold(name)
 	e.character = name
 	e.online = Readable(info.connected) == true
 	e.class = ClassFile(ReadableText(info.className))
@@ -427,6 +416,7 @@ local function ReadBNetFriend(e, account)
 		e.game = e.online and GameText(game) or nil
 	end
 	e.shown = e.here and e.character or e.name
+	e.sortName = F.Fold(e.shown)
 	e.note = ReadableText(account.note) or ""
 	e.message = ReadableText(account.customMessage)
 	if e.online then
@@ -483,7 +473,7 @@ end
 -- the folded text a search looks in
 function ns.SearchText(e)
 	if not e.fold then
-		e.fold = ns.Fold(e.shown .. " " .. (e.bnet and e.name or "") .. " " .. (e.tag or "") .. " " .. e.zone .. " "
+		e.fold = F.Fold(e.shown .. " " .. (e.bnet and e.name or "") .. " " .. (e.tag or "") .. " " .. e.zone .. " "
 			.. (e.game or "") .. " " .. e.note .. " " .. ns.ClassName(e.class))
 	end
 	return e.fold
@@ -553,7 +543,7 @@ function Recent:Read()
 end
 
 function ns.RecentSearchText(e)
-	if not e.fold then e.fold = ns.Fold(e.short .. " " .. e.zone .. " " .. e.note .. " " .. e.last .. " " .. ns.ClassName(e.class)) end
+	if not e.fold then e.fold = F.Fold(e.short .. " " .. e.zone .. " " .. e.note .. " " .. e.last .. " " .. ns.ClassName(e.class)) end
 	return e.fold
 end
 

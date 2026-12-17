@@ -102,7 +102,8 @@ local function MakeButton(parent, size, onClick)
 	button.SetActive = SetActive
 	UI.Interactive(button)
 	if onClick then
-		button:SetScript("OnClick", onClick) -- (silent, as before: zooming clicks a lot)
+		-- (no click sound: zooming clicks a lot; the on/off ones play the theme's checkOn/Off: OnOff)
+		button:SetScript("OnClick", onClick)
 	end
 	UI.Refresh(button)
 	return button
@@ -113,6 +114,14 @@ local function Glyph(button, name)
 	local icon = Skin.Glyph(button, name, GLYPH, "ARTWORK", nil, "text")
 	icon:SetPoint("CENTER")
 	return icon
+end
+
+-- A toggle's click: switches it (toggle), then the theme's sound for on or off (isOn: whether it is on now).
+local function OnOff(toggle, isOn)
+	return function()
+		toggle()
+		T.Play(isOn() and "checkOn" or "checkOff")
+	end
 end
 
 -- art (ours or the game's) in its own colours
@@ -192,7 +201,8 @@ local function CreateButtons()
 	center.zoom = true
 
 	-- the minimap's pictures (MapDetail.lua) always, at any zoom, or only up close: lit while always
-	local detail = MakeButton(holder, BUTTON, function() ns.MapDetail:ToggleAlways() end)
+	local detail = MakeButton(holder, BUTTON, OnOff(function() ns.MapDetail:ToggleAlways() end,
+		function() return ns.db.mapDetailAlways end))
 	-- (its own icon: temp/prompts/icons/66-map3d.md, imported 22/11)
 	detail.Icon = Art(detail, ns.MEDIA .. "map3d")
 	detail:HookScript("OnEnter", function(self)
@@ -211,7 +221,8 @@ local function CreateButtons()
 	rail = {zoomIn, zoomOut, center, detail}
 
 	-- our own map on and off (OwnMap.lua): lit (accent rim, icon in colour) while it is on
-	local own = MakeButton(holder, BUTTON, function() ns.OwnMap:Toggle() end)
+	local own = MakeButton(holder, BUTTON, OnOff(function() ns.OwnMap:Toggle() end,
+		function() return ns.db.ownMap end))
 	own.Icon = Art(own, ns.MEDIA .. "icon")
 	own:HookScript("OnEnter", function(self)
 		local on = Own()
@@ -369,11 +380,9 @@ local function CreateGrip()
 	grip:SetPoint("BOTTOMRIGHT", map, "BOTTOMRIGHT", 6, -6)
 	grip:SetFrameLevel(math.min(sc:GetFrameLevel() + 9500, 9990))
 	grip:SetHitRectInsets(-4, -4, -4, -4)
-	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	-- in the windows' gold, as the theme's own grip (Widgets/Window.lua)
-	grip:GetNormalTexture():SetVertexColor(T.RGBA("rim"))
+	-- the theme's painted grip (Theme/Media/grip), as every window's (Widgets/Window.lua): soft
+	-- gold at rest, bright gold under the mouse
+	Skin.HoverGlyph(grip, "grip", GRIP, "rimSoft", "rimStrong")
 
 	local start
 	local function Finish()

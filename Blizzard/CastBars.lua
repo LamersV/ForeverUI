@@ -46,7 +46,7 @@
 	is written on a game frame); hooks are hooksecurefunc only (the cast bar's
 	UpdateBarFillTexture, ShowSpark, HideSpark and SetLook; each swing bar's
 	ApplyRangePresentation); nothing of the game's is shown, hidden, moved, sized or
-	scripted. The first pass waits for the end of combat.
+	scripted. The first pass runs at once, in combat too (none of these bars is protected).
 --]]
 
 local _, F = ...
@@ -240,17 +240,32 @@ local function DressSwing(frame, colour)
 end
 
 local function DressSwings()
-	for _, swing in ipairs(SWING) do F.Call(DressSwing, _G[swing.name], swing.colour) end
+	local waiting = false
+	for _, swing in ipairs(SWING) do
+		local frame = _G[swing.name]
+		if frame ~= nil and Kit.MustWait(frame) then
+			waiting = true -- (a protected bar: after combat)
+		else
+			F.Call(DressSwing, frame, swing.colour)
+		end
+	end
+	if waiting then Kit.OutOfCombat(DressSwings) end
 end
 
 
 --[[ Module ]]--
 
+-- Dressed at once, in combat too (a /reload in combat no longer leaves the bars in the game's look
+-- until it ends): only looks, on bars that are not protected (Kit.MustWait's rule: a protected one
+-- alone would wait out combat).
 function CastBars.Apply()
-	Kit.OutOfCombat(function()
-		DressCast(_G.PlayerCastingBarFrame)
-		Kit.WhenLoaded("Blizzard_SwingTimer", DressSwings)
-	end)
+	local bar = _G.PlayerCastingBarFrame
+	if Kit.MustWait(bar) then
+		Kit.OutOfCombat(function() DressCast(_G.PlayerCastingBarFrame) end)
+	else
+		F.Call(DressCast, bar)
+	end
+	Kit.WhenLoaded("Blizzard_SwingTimer", DressSwings)
 end
 
 F.Skins:Register("castbars", CastBars, {section = "hud"})

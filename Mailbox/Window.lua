@@ -126,10 +126,17 @@ local function OnMoney()
 	ns:Fire("Money")
 end
 
+-- the session ended (MailFrame's OnHide closes ours too: this when the event comes first); ours
+-- closing stops Take all (Core.lua's ns.Closed)
+local function OnClosed()
+	ns:Close()
+end
+
 local function Listen(on)
 	if frame.listening == on then return end
 	frame.listening = on
 	local fn = on and ns.RegisterEvent or ns.UnregisterEvent
+	fn(ns, "MAIL_CLOSED", OnClosed)
 	fn(ns, "MAIL_INBOX_UPDATE", OnInbox)
 	fn(ns, "MAIL_SEND_INFO_UPDATE", OnSendInfo)
 	fn(ns, "MAIL_SEND_SUCCESS", OnSendSuccess)

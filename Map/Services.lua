@@ -201,10 +201,10 @@ function Services:Tooltip(_, list)
 		if name then
 			Want(entry.npc) -- (asked in the background: the name in the game's language at the next hover)
 			local localName, title = LocalName(entry.npc)
-			GameTooltip:AddLine(localName or ns.Name(name), 1, 1, 1)
+			ns.TipLine(localName or ns.Name(name), "text")
 			GameTooltip:AddLine(title or LABELS[entry.kind] or entry.kind, TITLE_R, TITLE_G, TITLE_B)
 		else
-			GameTooltip:AddLine(LABELS[entry.kind] or entry.kind, 1, 1, 1)
+			ns.TipLine(LABELS[entry.kind] or entry.kind, "text")
 		end
 	end
 end
@@ -221,7 +221,7 @@ Services.KINDS = {"innkeeper", "banker", "auctioneer", "mailbox", "classtrainer"
 	"stablemaster", "battlemaster", "repair", "food", "reagents"}
 Services.LABELS = LABELS
 
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local ZONE = ns.MAP_ZONE
 local WORLD_EXTRA = {cluster = true, level = 0, scale = 0.85}
 
 local function ShownOnMap(kind)

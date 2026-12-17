@@ -335,11 +335,16 @@ end
 -- The buttons beside the chat that the option hides. Not the social button (QuickJoinToastButton:
 -- the friends list, the friends online and the quick join toasts): it stays where the game puts
 -- it (ChatAlertFrame, anchored over the main chat's button column, which keeps its place while
--- hidden).
+-- hidden), unless the chat's sidebar takes its place (ChatSidebar.lua). Not the chat menu button
+-- either when that sidebar took it or waits for it.
 local SIDE_BUTTONS = {"ChatFrameMenuButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton",
 	"ChatFrameToggleVoiceMuteButton"}
 
+-- The main chat's column stays while the chat's sidebar waits for the chat menu button in it (not
+-- shown at login): the sidebar takes it at its first OnShow, then hides the column here
+-- (ChatFrames:HideSideButtons). The other side buttons go one by one meanwhile (OnLogin).
 local function HideSideButtons(frame)
+	if frame == ChatFrame1 and ns.ChatSidebar and ns.ChatSidebar:Waiting() then return end
 	local buttonFrame = frame.buttonFrame or _G[frame:GetName() .. "ButtonFrame"]
 	if buttonFrame then
 		buttonFrame:SetParent(hiddenParent)
@@ -459,6 +464,12 @@ function ChatFrames:AddOld(frame, text, r, g, b)
 	restoring = false
 end
 
+-- A window's column of side buttons hidden, with the option on (the chat's sidebar, once it has
+-- taken the chat menu button out of the main chat's column).
+function ChatFrames:HideSideButtons(frame)
+	if settings.hideButtons and frame then HideSideButtons(frame) end
+end
+
 function ChatFrames:Refresh()
 	for frame in pairs(done) do
 		if frame.SetAltArrowKeyMode then
@@ -475,6 +486,12 @@ function ChatFrames:OnInitialize()
 end
 
 function ChatFrames:OnLogin()
+	-- the chat's sidebar first (ChatSidebar.lua, a module made after this one): it takes the game's
+	-- chat menu button while the game's column still shows it, before SetupAll hides that column
+	-- (HideSideButtons), or waits for its first OnShow (the column stays until then). Our code must
+	-- never make that button go from hidden to shown: its OnShow checks the chat language and may
+	-- write it.
+	if ns.ChatSidebar then F.Call(ns.ChatSidebar.Build, ns.ChatSidebar) end -- (an error there stops nothing here)
 	BuildShortNames()
 	SetupAll()
 	RestoreHistory()
@@ -492,9 +509,11 @@ function ChatFrames:OnLogin()
 	end
 
 	if settings.hideButtons then
+		local sidebar = ns.ChatSidebar
 		for _, name in ipairs(SIDE_BUTTONS) do
 			local button = _G[name]
-			if button then
+			-- (not the chat menu button the sidebar took)
+			if button and not (name == "ChatFrameMenuButton" and sidebar and sidebar:HasMenu()) then
 				button:SetParent(hiddenParent)
 			end
 		end

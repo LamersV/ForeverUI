@@ -11,7 +11,7 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local ZONE = ns.MAP_ZONE
 local floor = math.floor
 
 local VARIANT = {Horde = "e", Alliance = "l"}
@@ -96,7 +96,7 @@ end
 
 function Convergences:Tooltip(_, list)
 	local entry = list[1]
-	GameTooltip:AddLine(entry.variant == "e" and L.CONVERGENCE_ELEMENTAL or L.CONVERGENCE_LEYLINE, 1, 1, 1)
+	ns.TipLine(entry.variant == "e" and L.CONVERGENCE_ELEMENTAL or L.CONVERGENCE_LEYLINE, "text")
 end
 
 ns.Pins:Register(Convergences)

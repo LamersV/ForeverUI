@@ -163,7 +163,7 @@ local HEADER_H = 28
 local STAT_H = 34
 local TICK = 1 -- seconds between redraws of the time
 local PORTRAITS = ns.MEDIA .. "Portraits\\"
-local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local LABEL_ROOM = T.space.lg -- the Rares label's line, over their portraits
 
 local panel, title, resetLink, historyLink, closeButton, rule, raresLabel
 local stats = {}
@@ -296,10 +296,7 @@ local function Portrait(list, index)
 	button = CreateFrame("Button", nil, panel)
 	button:SetSize(PORTRAIT, PORTRAIT)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	local back = button:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	back:SetTexture(ROUND)
-	back:SetVertexColor(T.RGBA("control"))
+	Skin.Glyph(button, "dot", PORTRAIT, "BACKGROUND", 0, "control"):SetPoint("CENTER") -- (the dark disc)
 	button.picture = button:CreateTexture(nil, "ARTWORK")
 	button.picture:SetPoint("TOPLEFT", 1, -1)
 	button.picture:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -307,7 +304,7 @@ local function Portrait(list, index)
 	button.number:SetPoint("CENTER")
 	button.ring = Skin.Glyph(button, "ring", PORTRAIT, "OVERLAY", 0, "rimSoft")
 	button.ring:SetPoint("CENTER")
-	button.check = Skin.Glyph(button, "check", 16, "OVERLAY", 2, "success")
+	button.check = Skin.Glyph(button, "check", T.size.icon, "OVERLAY", 2, "success")
 	button.check:SetPoint("CENTER", button, "BOTTOMRIGHT", -5, 5)
 	button:SetScript("OnEnter", PortraitEnter)
 	button:SetScript("OnLeave", PortraitLeave)
@@ -373,7 +370,7 @@ local function Layout(slots, rares)
 	if #rares > 0 then
 		y = y - T.space.sm
 		raresLabel:SetPoint("TOPLEFT", PAD, y)
-		y = Grid(rareButtons, rares, y - 16, true)
+		y = Grid(rareButtons, rares, y - LABEL_ROOM, true)
 	else
 		Grid(rareButtons, {}, y, true)
 	end
@@ -439,7 +436,7 @@ local function Build()
 	historyLink = UI.Link(panel, {text = L.TRACKER_HISTORY, onClick = function() Tracker:OpenHistory(true) end})
 	UI.AttachTooltip(historyLink, {L.TRACKER_HISTORY, L.TRACKER_HISTORY_TIP})
 	historyLink:SetPoint("RIGHT", resetLink, "LEFT", 0, 0)
-	title = UI.Label(panel, nil, "Title")
+	title = UI.Label(panel, nil, "Heading") -- (the HUD panels' header, as the flight banner's: FlightTimer.lua)
 	title:SetPoint("TOPLEFT", PAD, -T.space.sm)
 	title:SetPoint("RIGHT", historyLink, "LEFT", -T.space.xs, 0)
 	title:SetJustifyH("LEFT")
@@ -541,10 +538,11 @@ local function HistoryTip(row)
 	local entry = row.fuiData
 	if not entry then return end
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-	GameTooltip:AddLine(entry.name or "?")
-	GameTooltip:AddLine(Ago(entry.id or entry.at), 1, 1, 1)
+	GameTooltip:SetText(entry.name or "?", T.RGBA("title"))
 	local r, g, b = T.RGBA("textMuted")
-	local function Line(label, value) GameTooltip:AddDoubleLine(label, value, r, g, b, 1, 1, 1) end
+	local tr, tg, tb = T.RGBA("text")
+	GameTooltip:AddLine(Ago(entry.id or entry.at), tr, tg, tb)
+	local function Line(label, value) GameTooltip:AddDoubleLine(label, value, r, g, b, tr, tg, tb) end
 	Line(L.HISTORY_WHO, Who(entry) .. " " .. (entry.level or "?"))
 	Line(L.HISTORY_TIME, Run:Clock(entry.time) .. (entry.done and "" or T.Paint("textMuted", "  " .. L.HISTORY_UNDONE)))
 	Line(L.HISTORY_BOSSES, ("%d/%d"):format(entry.bosses or 0, entry.of or 0))
@@ -694,5 +692,7 @@ function Tracker:Show()
 	self:Refresh()
 end
 
-ns:On("DungeonRunChanged", function() Tracker:Refresh() end)
-ns:On("DungeonRunPlace", function() Tracker:Refresh() end)
+-- (redrawn once a frame: a kill, its experience and its loot come together)
+local function Refresh() Tracker:Refresh() end
+ns:On("DungeonRunChanged", function() ns:Defer("trackerRedraw", Refresh, 0) end)
+ns:On("DungeonRunPlace", Refresh)

@@ -8,19 +8,22 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
 
 local Tooltips = ns:NewModule("Tooltips")
 
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 local settings
 
 local function IsMainTooltip(tooltip)
 	return tooltip == GameTooltip or tooltip == ItemRefTooltip
 end
 
+-- (the left colour of a double line is unpacked: only the last argument gives all of T.RGBA)
 local function AddID(tooltip, label, id)
-	if not settings.ids or not IsMainTooltip(tooltip) or id == nil or issecretvalue(id) then return end
-	tooltip:AddDoubleLine(label, tostring(id), 0.55, 0.55, 0.55, 0.8, 0.8, 0.8)
+	if not settings.ids or not IsMainTooltip(tooltip) or id == nil or IsSecret(id) then return end
+	local r, g, b = T.RGBA("textMuted")
+	tooltip:AddDoubleLine(label, tostring(id), r, g, b, T.RGBA("text"))
 end
 
 -- Item level of gear (classic tooltips do not show it). Every item has one, but on bags,
@@ -36,7 +39,7 @@ local LEVEL_PREFIX = type(ITEM_LEVEL) == "string" and ITEM_LEVEL:match("^(.-)%%d
 local function AddItemLevel(tooltip, data)
 	if not settings.itemLevel or not IsMainTooltip(tooltip) then return end
 	local _, link = tooltip:GetItem()
-	if not link or issecretvalue(link) then return end
+	if not link or IsSecret(link) then return end
 	local equipLoc = select(4, GetItemInfoInstant(link))
 	if not equipLoc or equipLoc == "" or NO_LEVEL[equipLoc] then return end
 	local level = GetDetailedItemLevelInfo and GetDetailedItemLevelInfo(link)
@@ -45,10 +48,11 @@ local function AddItemLevel(tooltip, data)
 	if LEVEL_PREFIX and LEVEL_PREFIX ~= "" and data and type(data.lines) == "table" then
 		for _, line in ipairs(data.lines) do
 			local text = line.leftText
-			if type(text) == "string" and not issecretvalue(text) and text:find(LEVEL_PREFIX, 1, true) == 1 then return end
+			if type(text) == "string" and not IsSecret(text) and text:find(LEVEL_PREFIX, 1, true) == 1 then return end
 		end
 	end
-	tooltip:AddDoubleLine(L.TIP_ITEM_LEVEL, tostring(level), 1, 0.82, 0, 1, 1, 1)
+	local r, g, b = T.RGBA("title")
+	tooltip:AddDoubleLine(L.TIP_ITEM_LEVEL, tostring(level), r, g, b, T.RGBA("text"))
 end
 
 -- How the item compares with what is equipped in the same slot, and the talent tree the
@@ -56,14 +60,15 @@ end
 local function AddUpgrade(tooltip)
 	if not ns.db.bags.upgrade or not IsMainTooltip(tooltip) or not ns.Upgrade then return end
 	local _, link = tooltip:GetItem()
-	if not link or issecretvalue(link) then return end
+	if not link or IsSecret(link) then return end
 	local text, r, g, b = ns.Upgrade:Format(ns.Upgrade:Compare(link))
 	if text then
 		if text == "+" then
 			text = L.UPGRADE_EMPTY_SLOT
 		end
 		local spec = ns.Upgrade:SpecName()
-		tooltip:AddDoubleLine(spec and L.UPGRADE_TIP_SPEC:format(spec) or L.UPGRADE_TIP, text, 1, 0.82, 0, r, g, b)
+		local tr, tg, tb = T.RGBA("title")
+		tooltip:AddDoubleLine(spec and L.UPGRADE_TIP_SPEC:format(spec) or L.UPGRADE_TIP, text, tr, tg, tb, r, g, b)
 	end
 end
 
@@ -87,21 +92,22 @@ end
 
 local function AddTargetLine(tooltip)
 	local _, unit = tooltip:GetUnit()
-	if not unit or issecretvalue(unit) then return end
+	if not unit or IsSecret(unit) then return end
 	local target = unit .. "target"
 	if not UnitExists(target) then return end
 
 	local text
 	if UnitIsUnit(target, "player") then
-		text = "|cffff4040" .. L.TIP_YOU .. "|r"
+		text = T.Paint("danger", L.TIP_YOU)
 	else
 		local name = UnitName(target)
-		if not name or issecretvalue(name) then return end
+		if not name or IsSecret(name) then return end
 		local _, class = UnitClass(target)
-		local color = UnitIsPlayer(target) and class and not issecretvalue(class) and RAID_CLASS_COLORS[class]
+		local color = UnitIsPlayer(target) and class and not IsSecret(class) and RAID_CLASS_COLORS[class]
 		text = color and color:WrapTextInColorCode(name) or name
 	end
-	tooltip:AddLine(L.TIP_TARGET:format(text), 1, 0.82, 0)
+	local r, g, b = T.RGBA("title")
+	tooltip:AddLine(L.TIP_TARGET:format(text), r, g, b)
 end
 
 local function OnUnit(tooltip)

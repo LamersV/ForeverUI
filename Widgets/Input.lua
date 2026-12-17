@@ -48,7 +48,7 @@ end
 function UI.Input(parent, opts)
 	opts = opts or {}
 	local input = CreateFrame("EditBox", nil, parent)
-	input:SetSize(opts.width or 180, opts.height or T.size.control)
+	input:SetSize(opts.width or T.size.field, opts.height or T.size.control)
 	input:SetAutoFocus(false)
 	input:SetFontObject(T.font[opts.font or "Body"])
 	input:SetTextColor(T.RGBA("text"))
@@ -58,10 +58,10 @@ function UI.Input(parent, opts)
 
 	local left, right = INSET, INSET
 	if opts.search then
-		local icon = Skin.Glyph(input, "search", 14, "ARTWORK", nil, "textMuted")
+		local icon = Skin.Glyph(input, "search", T.size.glyph, "ARTWORK", nil, "textMuted")
 		icon:SetPoint("LEFT", 6, 0)
-		left = 6 + 14 + 4
-		local clear = UI.IconButton(input, {icon = "close", size = 18, iconSize = 12, sound = false,
+		left = 6 + T.size.glyph + T.space.xs
+		local clear = UI.IconButton(input, {icon = "close", size = 18, iconSize = T.size.glyphSmall, sound = false,
 			onClick = function() input:SetValue(""); input:ClearFocus() end})
 		clear:SetPoint("RIGHT", -3, 0)
 		clear:Hide()

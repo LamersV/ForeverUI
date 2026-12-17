@@ -23,13 +23,17 @@
 	game's: "Game window" in our title bar opens it as it is (dressed by Blizzard/Guild.lua) and
 	leaves it alone until it closes.
 
-	Performance: while the window is closed nothing runs but a flag (the roster's events mark it
-	stale). Open, the roster is asked of the server every ROSTER_EVERY seconds (the server answers
-	at most every 10) and read once per burst of GUILD_ROSTER_UPDATE (ROSTER_DELAY later) into
-	member tables reused from one read to the next; the chat listens only while its page shows.
+	Performance: while the window is closed nothing runs (no event is registered). Open, the
+	guild's events are listened to, the roster is read at once and asked of the server every
+	ROSTER_EVERY seconds (the server answers at most every 10), and read once per burst of
+	GUILD_ROSTER_UPDATE (ROSTER_DELAY later) into member tables reused from one read to the next;
+	the chat listens only while its page shows.
 
 	Values from the game pass F.Readable* first: a secret one is left out (in an instance the
-	chat can be secret: those lines are not shown, as the rest of the addon never keeps them).
+	chat can be secret: those lines are not shown, as the rest of the addon never keeps them). In
+	the chat's lockdown (ns.ChatLocked: an instance, an encounter) the club is not asked at all,
+	and "Game window" is refused then and in combat, with the game's own error line: the game's
+	window opened from our click would hand the club's secret data on under our taint.
 --]]
 
 local _, F = ...
@@ -244,19 +248,6 @@ end)
 
 --[[ Small helpers ]]--
 
-local ACCENTS = {
-	["á"] = "a", ["â"] = "a", ["ã"] = "a", ["à"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i",
-	["ó"] = "o", ["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ç"] = "c",
-	["Á"] = "a", ["Â"] = "a", ["Ã"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i", ["Ó"] = "o",
-	["Ô"] = "o", ["Õ"] = "o", ["Ú"] = "u", ["Ç"] = "c",
-}
-
--- a text lower case and without accents (the roster's search)
-function ns.Fold(text)
-	if type(text) ~= "string" then return "" end
-	return (text:gsub("[\192-\223][\128-\191]", ACCENTS):lower())
-end
-
 -- r, g, b of a class file name ("MAGE"): the game's class colours (data, as T.reaction), grey
 -- when unknown
 function ns.ClassColor(class)
@@ -315,7 +306,6 @@ end
 -- at the level cap); Roster.version grows with each read.
 local Roster = {list = {}, classes = {}, total = 0, online = 0, maxLevel = 0, version = 0, read = false}
 ns.Roster = Roster
-local stale = true
 
 local function StatusOf(status)
 	status = Readable(status)
@@ -324,7 +314,6 @@ local function StatusOf(status)
 end
 
 function Roster:Read()
-	stale = false
 	local count, online, cap = 0, 0, 0
 	local list, classes = self.list, self.classes
 	for _, entry in pairs(classes) do entry[1], entry[2] = 0, 0 end
@@ -374,7 +363,7 @@ end
 
 -- the folded text a search looks in
 function ns.SearchText(m)
-	if not m.fold then m.fold = ns.Fold(m.short .. " " .. m.zone .. " " .. m.rank .. " " .. m.note .. " " .. ns.ClassName(m.class)) end
+	if not m.fold then m.fold = F.Fold(m.short .. " " .. m.zone .. " " .. m.rank .. " " .. m.note .. " " .. ns.ClassName(m.class)) end
 	return m.fold
 end
 
@@ -396,30 +385,33 @@ local function Ask()
 	if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end
 end
 
-ns:RegisterEvent("GUILD_ROSTER_UPDATE", function()
-	if open then ReadSoon() else stale = true end
-end)
+local function OnGuild()
+	if IsInGuild() then ReadSoon() else ns:Fire("LeftGuild") end
+end
 
-ns:RegisterEvent("PLAYER_GUILD_UPDATE", function()
-	stale = true
-	if open then
-		if IsInGuild() then ReadSoon() else ns:Fire("LeftGuild") end
-	end
-end)
+-- the guild's events, listened to only while the window is open
+local EVENTS = {
+	GUILD_ROSTER_UPDATE = ReadSoon,
+	PLAYER_GUILD_UPDATE = OnGuild,
+	GUILD_MOTD = function() ns:Fire("Motd") end,
+	GUILD_NEWS_UPDATE = function() ns:Fire("News") end,
+}
 
-ns:RegisterEvent("GUILD_MOTD", function() if open then ns:Fire("Motd") end end)
-ns:RegisterEvent("GUILD_NEWS_UPDATE", function() if open then ns:Fire("News") end end)
-
--- the window opened or closed: the roster asked now and every ROSTER_EVERY s while open
+-- The window opened or closed: the events listened to only while open; on opening the roster is
+-- read at once (closed, nothing kept it up to date) and asked now and every ROSTER_EVERY s.
 function ns.SetOpen(value)
-	open = value
 	if ticker then
 		ticker:Cancel()
 		ticker = nil
 	end
+	if open ~= value then
+		open = value
+		local fn = value and ns.RegisterEvent or ns.UnregisterEvent
+		for event, func in pairs(EVENTS) do fn(ns, event, func) end
+	end
 	if not value then return end
 	Ask()
-	if stale or not Roster.read then F.Call(Roster.Read, Roster) end
+	F.Call(Roster.Read, Roster)
 	ticker = C_Timer.NewTicker(ROSTER_EVERY, Ask)
 end
 
@@ -584,20 +576,30 @@ end
 local Chat = {}
 ns.Chat = Chat
 
--- the guild club's id and the stream ids {guild =, officer =}
+-- In the chat's lockdown (an instance, an encounter: the game's API security for chat) the club
+-- answers in secret values: true then (the chat page asks nothing of the club, Game window is
+-- refused).
+function ns.ChatLocked()
+	local info = C_ChatInfo
+	if not (info and info.InChatMessagingLockdown) then return false end
+	local ok, locked = pcall(info.InChatMessagingLockdown)
+	return ok and Readable(locked) == true
+end
+
+-- the guild club's id and the stream ids {guild =, officer =} (a secret one: left out)
 function Chat.Streams()
 	local club = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
-	if not club then return nil end
+	if F.IsSecret(club) or not club then return nil end
 	local ok, streams = pcall(C_Club.GetStreams, club)
 	local ids = {}
-	if ok and type(streams) == "table" then
+	if ok and not F.IsSecret(streams) and type(streams) == "table" then
 		local kinds = Enum.ClubStreamType or {}
 		for _, stream in ipairs(streams) do
-			local kind = Readable(stream.streamType)
-			if kind == kinds.Guild then
-				ids.guild = stream.streamId
-			elseif kind == kinds.Officer then
-				ids.officer = stream.streamId
+			local kind = not F.IsSecret(stream) and type(stream) == "table" and Readable(stream.streamType)
+			if kind and kind == kinds.Guild then
+				ids.guild = Readable(stream.streamId)
+			elseif kind and kind == kinds.Officer then
+				ids.officer = Readable(stream.streamId)
 			end
 		end
 	end
@@ -665,11 +667,12 @@ end
 local passthrough = false -- the game's window was asked for (Game window): left alone
 local pending = false
 
+-- (ids may be secret in the chat's lockdown: compared only when readable)
 local function GuildShown(frame)
 	local club = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
-	if not club or type(frame.GetSelectedClubId) ~= "function" then return false end
+	if F.IsSecret(club) or not club or type(frame.GetSelectedClubId) ~= "function" then return false end
 	local ok, selected = pcall(frame.GetSelectedClubId, frame)
-	return ok and selected ~= nil and selected == club
+	return ok and not F.IsSecret(selected) and selected ~= nil and selected == club
 end
 
 local function Take(frame)
@@ -696,8 +699,31 @@ local function HookGameWindow()
 	end
 end
 
+-- A click of ours that would open the game's club window, refused in combat and in the chat's
+-- lockdown with the game's own error line: opened from our code then, its OnShow would hand the
+-- club's secret data on (C_Club.SetAvatarTexture) under our taint. True when refused.
+local function Refused()
+	local text
+	if InCombatLockdown() then
+		text = ERR_NOT_IN_COMBAT
+	elseif ns.ChatLocked() then
+		text = ERR_CLIENT_LOCKED_OUT
+	else
+		return false
+	end
+	text = text or L.GLD_FAILED
+	if UIErrorsFrame then
+		local r, g, b = T.RGBA("danger")
+		UIErrorsFrame:AddMessage(text, r, g, b)
+	else
+		F:Print(text)
+	end
+	return true
+end
+
 -- The game's window as it is (communities, log, control...), until it closes.
 function ns.OpenGameWindow()
+	if Refused() then return end
 	passthrough = true
 	if ns.IsShown and ns.IsShown() then ns:Close() end
 	if ToggleGuildFrame then

@@ -89,21 +89,13 @@ local function SellPrice(info)
 	return (price or 0) * (info.stackCount or 1)
 end
 
--- Every junk slot in the bags, with the total vendor value. fromLive: read from the bag data
--- the Hub keeps (ns.BagData.live: the bag window's footer, a count only); the sale itself
--- always asks the game, so what is sold is what is in the slot now.
-function Merchant:GetJunk(fromLive)
+-- Every junk slot in the bags, with the total vendor value. The sale asks the game, so what is
+-- sold is what is in the slot now.
+function Merchant:GetJunk()
 	local slots, value = {}, 0
-	local live = fromLive and ns.BagData and ns.BagData.live
 	for bag = 0, NUM_BAGS do
-		local liveBag = live and live[bag]
 		for slot = 1, GetContainerNumSlots(bag) or 0 do
-			local info
-			if live then
-				info = liveBag and liveBag[slot]
-			else
-				info = GetContainerItemInfo(bag, slot)
-			end
+			local info = GetContainerItemInfo(bag, slot)
 			if self:IsJunk(info) then
 				slots[#slots + 1] = {bag, slot}
 				value = value + SellPrice(info)
@@ -111,6 +103,25 @@ function Merchant:GetJunk(fromLive)
 		end
 	end
 	return slots, value
+end
+
+-- How many junk slots and their vendor value, from the bag data the Hub keeps (ns.BagData.live):
+-- the bag window's footer, at every update at a merchant, so no list is made.
+function Merchant:GetJunkSummary()
+	local count, value = 0, 0
+	local live = ns.BagData and ns.BagData.live
+	if not live then return count, value end
+	for bag = 0, NUM_BAGS do
+		local liveBag = live[bag]
+		for slot = 1, liveBag and liveBag.size or 0 do
+			local info = liveBag[slot]
+			if self:IsJunk(info) then
+				count = count + 1
+				value = value + SellPrice(info)
+			end
+		end
+	end
+	return count, value
 end
 
 local selling
@@ -133,6 +144,11 @@ function Merchant:SellJunk(silent, onDone)
 		-- outside a merchant, "using" an item would equip or consume it
 		if not Merchant.atMerchant then
 			selling = false
+			return
+		end
+		-- (no item use in a fight: the rest goes on after it, if the merchant is still open)
+		if F:InCombat() then
+			F:RunOutOfCombat("bags-selljunk", Step)
 			return
 		end
 		for _ = 1, SELL_BATCH do

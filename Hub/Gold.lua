@@ -7,6 +7,7 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
 
 local Gold = ns:NewModule("Gold")
 
@@ -45,9 +46,9 @@ end
 -- Net amount with a sign and color: green for profit, red for loss.
 local function Net(value)
 	if value > 0 then
-		return "|cff40ff40+|r" .. Money(value)
+		return T.Paint("success", "+") .. Money(value)
 	elseif value < 0 then
-		return "|cffff4040-|r" .. Money(value)
+		return T.Paint("danger", "-") .. Money(value)
 	end
 	return Money(0)
 end
@@ -63,20 +64,21 @@ function Gold:AddTooltipLines(tooltip)
 	if not settings.show then return end
 	local gained, spent, net, perHour = self:GetSession()
 	local today = Today()
+	local r, g, b = T.RGBA("text")
 
 	tooltip:AddLine(" ")
 	tooltip:AddLine(L.GOLD_SESSION)
-	tooltip:AddDoubleLine(L.GOLD_GAINED, Money(gained), 1, 1, 1, 1, 1, 1)
-	tooltip:AddDoubleLine(L.GOLD_SPENT, Money(spent), 1, 1, 1, 1, 1, 1)
-	tooltip:AddDoubleLine(L.GOLD_NET, Net(net), 1, 1, 1, 1, 1, 1)
+	tooltip:AddDoubleLine(L.GOLD_GAINED, Money(gained), r, g, b, r, g, b)
+	tooltip:AddDoubleLine(L.GOLD_SPENT, Money(spent), r, g, b, r, g, b)
+	tooltip:AddDoubleLine(L.GOLD_NET, Net(net), r, g, b, r, g, b)
 	if perHour then
-		tooltip:AddDoubleLine(L.GOLD_PER_HOUR, Net(math.floor(perHour)), 1, 1, 1, 1, 1, 1)
+		tooltip:AddDoubleLine(L.GOLD_PER_HOUR, Net(math.floor(perHour)), r, g, b, r, g, b)
 	end
 	tooltip:AddLine(" ")
 	tooltip:AddLine(L.GOLD_TODAY)
-	tooltip:AddDoubleLine(L.GOLD_GAINED, Money(today.gained), 1, 1, 1, 1, 1, 1)
-	tooltip:AddDoubleLine(L.GOLD_SPENT, Money(today.spent), 1, 1, 1, 1, 1, 1)
-	tooltip:AddDoubleLine(L.GOLD_NET, Net(today.gained - today.spent), 1, 1, 1, 1, 1, 1)
+	tooltip:AddDoubleLine(L.GOLD_GAINED, Money(today.gained), r, g, b, r, g, b)
+	tooltip:AddDoubleLine(L.GOLD_SPENT, Money(today.spent), r, g, b, r, g, b)
+	tooltip:AddDoubleLine(L.GOLD_NET, Net(today.gained - today.spent), r, g, b, r, g, b)
 end
 
 local function PrintSummary()

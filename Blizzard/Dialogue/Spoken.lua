@@ -19,6 +19,7 @@
 
 local _, F = ...
 local D = F.Dialogue
+local T = F.Theme
 
 F.AddStrings({
 	DLG_SPOKEN_PLAY = "Listen",
@@ -64,6 +65,12 @@ end
 
 local function Tip(on)
 	return on and L.DLG_SPOKEN_ON or L.DLG_SPOKEN_OFF
+end
+
+-- the "right-click to switch it" line under the autoplay one, in the titles' yellow
+local function RightClickLine(tip)
+	local r, g, b = T.RGBA("title")
+	tip:AddLine(L.DLG_SPOKEN_RIGHT_CLICK, r, g, b, true)
 end
 
 -- the window's hook: fn every TICK while it is shown, and at once when it shows
@@ -139,7 +146,7 @@ local function SetupQuests()
 		tip:SetText(speaking and L.DLG_SPOKEN_STOP or L.DLG_SPOKEN_PLAY)
 		if Addon.IsAutoplayOn then
 			tip:AddDoubleLine(L.DLG_SPOKEN_AUTOPLAY, Tip(Addon:IsAutoplayOn()), 1, 1, 1)
-			tip:AddLine(L.DLG_SPOKEN_RIGHT_CLICK, 1, 0.82, 0, true)
+			RightClickLine(tip)
 		end
 	end)
 	row.play:SetScript("OnClick", function(_, mouse)
@@ -220,7 +227,7 @@ local function SetupBook(window)
 		local settings = _G.SpokenReadablesSettings
 		if settings then
 			tip:AddDoubleLine(L.DLG_SPOKEN_AUTOPLAY, Tip(settings.autoplay), 1, 1, 1)
-			tip:AddLine(L.DLG_SPOKEN_RIGHT_CLICK, 1, 0.82, 0, true)
+			RightClickLine(tip)
 		end
 	end)
 	row.play:SetScript("OnClick", function(_, mouse)

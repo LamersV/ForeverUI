@@ -39,6 +39,7 @@ local GAP = T.space.sm
 local HEADER_H = 32 -- the item's name (two lines at most); its book / letter / plaque in the medallion
 local FOOTER_H = T.size.control
 local TEXT_W = WIDTH - PAD * 2 - BAR - 4
+local STATUS_W, STATUS_H = 220, 12 -- the translation's progress bar
 
 -- ItemTextFrameMixin:OnLoad's events: given back to the game when we step aside
 local GAME_EVENTS = {"ITEM_TEXT_BEGIN", "ITEM_TEXT_TRANSLATION", "ITEM_TEXT_READY", "ITEM_TEXT_CLOSED"}
@@ -47,6 +48,7 @@ local GAME_EVENTS = {"ITEM_TEXT_BEGIN", "ITEM_TEXT_TRANSLATION", "ITEM_TEXT_READ
 local PLAQUE = {Stone = true, Marble = true, Bronze = true, Silver = true}
 
 local window, header, area, content, html, footer, pageText, prev, nextButton, status
+local translation = 1 -- the translation's delay (seconds: the bar's maximum)
 local quiet -- hidden by the game (ITEM_TEXT_CLOSED) or by us stepping aside: no CloseItemText
 local active = false
 local hooks = {} -- fn(window) once the window is built (Spoken.lua)
@@ -78,6 +80,22 @@ local function PageButton(parent, direction, tip)
 	-- (the art points down: a quarter turn either way)
 	button.fuiIcon:SetRotation(direction * math.pi / 2)
 	return button
+end
+
+-- the window's keys (D.Keyboard): Escape closes it, Right or Space and Left turn the page
+local function BookKey(key)
+	if IsModifierKeyDown() then return false end
+	if key == "ESCAPE" then
+		window:Hide()
+		return true
+	elseif (key == "RIGHT" or key == "SPACE") and ItemTextHasNextPage() then
+		ItemTextNextPage()
+		return true
+	elseif key == "LEFT" and ItemTextGetPage() > 1 then
+		ItemTextPrevPage()
+		return true
+	end
+	return false
 end
 
 local function Build()
@@ -128,44 +146,20 @@ local function Build()
 	html:SetHeight(1)
 	Fonts()
 
-	-- the translation's progress (ITEM_TEXT_TRANSLATION): the game's status bar, ours
-	status = CreateFrame("StatusBar", nil, body)
-	status:SetSize(220, 12)
+	-- the translation's progress (ITEM_TEXT_TRANSLATION): the game's status bar, as the widgets'
+	-- progress bar (every bar's look), filled over the delay while it shows
+	status = UI.ProgressBar(body, {width = STATUS_W, height = STATUS_H, color = "accent"})
 	status:SetPoint("CENTER")
-	status:SetStatusBarTexture(T.Texture("fill"))
-	status:SetStatusBarColor(T.RGBA("accent"))
-	Skin.Box(status, "card")
 	status.label = T.Text(status, "Small")
 	status.label:SetPoint("BOTTOM", status, "TOP", 0, 4)
 	status.label:SetText(L.DLG_BOOK_TRANSLATING)
 	status:Hide()
 	status:SetScript("OnUpdate", function(self, elapsed)
-		self:SetValue(self:GetValue() + elapsed)
+		self:SetValue(math.min(translation, (self:GetValue() or 0) + elapsed))
 	end)
 
-	-- keys, out of combat only (propagation is a protected call in combat: the keys then pass through
-	-- and Escape closes through UISpecialFrames)
-	if not InCombatLockdown() then -- (built in combat: keys from PLAYER_REGEN_ENABLED)
-		window:EnableKeyboard(true)
-		window:SetPropagateKeyboardInput(true)
-	end
-	window:SetScript("OnKeyDown", function(self, key)
-		if InCombatLockdown() then return end
-		local handled = false
-		if not IsModifierKeyDown() then
-			if key == "ESCAPE" then
-				handled = true
-				self:Hide()
-			elseif (key == "RIGHT" or key == "SPACE") and ItemTextHasNextPage() then
-				handled = true
-				ItemTextNextPage()
-			elseif key == "LEFT" and ItemTextGetPage() > 1 then
-				handled = true
-				ItemTextPrevPage()
-			end
-		end
-		self:SetPropagateKeyboardInput(not handled)
-	end)
+	-- keys, out of combat only (D.Keyboard)
+	D.Keyboard(window, BookKey)
 
 	for _, fn in ipairs(hooks) do F.Call(fn, window) end
 	wipe(hooks)
@@ -225,7 +219,8 @@ local function Translation(delay)
 	prev:Hide()
 	nextButton:Hide()
 	pageText:Hide()
-	status:SetMinMaxValues(0, delay or 1)
+	translation = delay or 1
+	status:SetMinMax(0, translation)
 	status:SetValue(0)
 	status:Show()
 	window:Show()
@@ -244,28 +239,13 @@ local HANDLERS = {
 	ITEM_TEXT_READY = Ready,
 	ITEM_TEXT_CLOSED = Closed,
 	ITEM_TEXT_TRANSLATION = Translation,
-	PLAYER_REGEN_DISABLED = function()
-		if window then
-			window:SetPropagateKeyboardInput(true) -- (before the lockdown starts)
-			window:EnableKeyboard(false)
-		end
-	end,
-	PLAYER_REGEN_ENABLED = function()
-		if window then
-			window:SetPropagateKeyboardInput(true)
-			window:EnableKeyboard(true)
-		end
-	end,
+	-- (the keys in and out of combat: D.Keyboard)
 }
 
 local listener = CreateFrame("Frame")
 listener:SetScript("OnEvent", function(_, event, ...)
 	F.Call(HANDLERS[event], ...)
 end)
-
-local function Valid(event)
-	return not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event)
-end
 
 local function SetActive(on)
 	on = on and true or false
@@ -274,13 +254,13 @@ local function SetActive(on)
 	if on then
 		if ItemTextFrame then ItemTextFrame:UnregisterAllEvents() end
 		for event in pairs(HANDLERS) do
-			if Valid(event) then listener:RegisterEvent(event) end
+			if D.Valid(event) then listener:RegisterEvent(event) end
 		end
 	else
 		listener:UnregisterAllEvents()
 		if ItemTextFrame then
 			for _, event in ipairs(GAME_EVENTS) do
-				if Valid(event) then ItemTextFrame:RegisterEvent(event) end
+				if D.Valid(event) then ItemTextFrame:RegisterEvent(event) end
 			end
 		end
 		Closed()

@@ -29,16 +29,22 @@
 	    and alpha come back once it is hidden
 	  * the game's closed (Escape reaches its own handler too, the profession unlearned, the
 	    micro button toggling it): ours closes with it
-	  * "Game window" in our title bar, a linked or guild profession opened while ours is open,
-	    or the game's "Professions" overview page shown: ours closes and the game's window comes
-	    back as it is (scale, alpha, laid out again), the trade skill kept open; it is left
-	    alone ("Game window") until it closes.
+	  * "Game window" in our title bar, or a linked or guild profession opened while ours is
+	    open: ours closes and the game's window comes back as it is (scale, alpha, laid out
+	    again), the trade skill kept open; it is left alone ("Game window") until it closes.
+	  * the game's "Professions" page (its book page) shown: our overview in its place
+	    (TakeBook). The game's window goes away when no profession of ours is open behind it,
+	    or stays parked under ours when one is; a second ask while ours shows the overview
+	    closes ours, as the game's toggles. In combat (no panel may be hidden from here then)
+	    the game's page stays, and ours, if parked over it, hands over.
 
-	Performance: closed, nothing runs but TRADE_SKILL_SHOW (rare) and the hooks above (a flag
-	test). Open, a burst of TRADE_SKILL_LIST_UPDATE is read once (READ_DELAY after the last)
-	into entry tables reused from one read to the next; how many of each recipe the bags allow
-	is counted again only on BAG_UPDATE_DELAYED; the crafting events are listened to only while
-	a craft runs.
+	Performance: closed, nothing runs but TRADE_SKILL_SHOW and TRADE_SKILL_DATA_SOURCE_CHANGED
+	(rare; a flag test), PLAYER_REGEN_DISABLED / ENABLED (Overview.lua: its few secure buttons
+	handed to their holder; placed again only while its page shows) and the four panel hooks
+	above, global for the whole session (a flag test each). Open, a burst of
+	TRADE_SKILL_LIST_UPDATE is read once (READ_DELAY after the last) into entry tables reused
+	from one read to the next; how many of each recipe the bags allow is counted again only on
+	BAG_UPDATE_DELAYED; the crafting events are listened to only while a craft runs.
 
 	Every craft starts from a click (docs/hub/REGRAS-BLIZZARD.md): Craft, Craft all. Moving
 	stops a run of crafts (the game interrupts the cast and drops the rest); the progress says
@@ -130,7 +136,7 @@ F.AddStrings({
 	CRF_PAGE = "Crafting",
 	CRF_SET_DESC = "ForeverUI's own professions window, in place of the recipes page of the game's when one of your professions opens.",
 	CRF_SET_ENABLED = "Our professions window",
-	CRF_SET_ENABLED_TIP = "Your professions open in ForeverUI's window. Off: the game's window (dressed by the skin, if on). The Professions overview page, linked and guild professions always open in the game's.",
+	CRF_SET_ENABLED_TIP = "Your professions and the Professions page (the overview) open in ForeverUI's window. Off: the game's window (dressed by the skin, if on). Other players' and the guild's professions always open in the game's.",
 	CRF_SET_SCALE = "Window size",
 	CRF_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
 	CRF_SET_RESET = "Reset the window's place and size",
@@ -255,19 +261,6 @@ end)
 
 
 --[[ Small helpers ]]--
-
-local ACCENTS = {
-	["á"] = "a", ["â"] = "a", ["ã"] = "a", ["à"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i",
-	["ó"] = "o", ["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ç"] = "c",
-	["Á"] = "a", ["Â"] = "a", ["Ã"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i", ["Ó"] = "o",
-	["Ô"] = "o", ["Õ"] = "o", ["Ú"] = "u", ["Ç"] = "c",
-}
-
--- a text lower case and without accents (the search)
-function ns.Fold(text)
-	if type(text) ~= "string" then return "" end
-	return (text:gsub("[\192-\223][\128-\191]", ACCENTS):lower())
-end
 
 -- the Hub's professions (Hub/Professions: Data, Guide, Shopping), when loaded
 local function Prof()
@@ -449,7 +442,7 @@ function ns.SearchText(e)
 	if e.product then Add(e.product) end
 	local reagents = e.reagents or {}
 	for i = 1, #reagents, 2 do Add(reagents[i]) end
-	local text = ns.Fold(concat(parts, " "))
+	local text = F.Fold(concat(parts, " "))
 	if complete then e.fold = text end
 	return text
 end

@@ -52,7 +52,6 @@ local TAG = 14
 local CHECK = 14
 local TEXT_X = 8 + BADGE + 10 + ICON + 10 -- badge, icon, then the text
 local ROW_GAP = 6
-local FOREVER_FIRST_QUEST = 9665 -- quests above this id are ours (the "new to Forever" tag)
 local MAX_KEYS = 9
 
 -- the game's gossip option icons (fileIDs of Interface\GossipFrame\*GossipIcon) -> ours.
@@ -181,7 +180,7 @@ end
 -- the small type icons left of the state: new to Forever, daily/weekly, dungeon/raid
 local function QuestTags(questID, frequency, repeatable)
 	local tags = {}
-	if questID and questID > FOREVER_FIRST_QUEST and D.db().dialogueForeverIcon then
+	if questID and questID > D.FOREVER_FIRST_QUEST and D.db().dialogueForeverIcon then
 		tags[#tags + 1] = {icon = D.media .. "tag_new", tip = L.DLG_GOSSIP_NEW}
 	end
 	local freq = Frequency(frequency, repeatable)
@@ -203,34 +202,12 @@ local function QuestTags(questID, frequency, repeatable)
 	return tags
 end
 
--- the game's difficulty colours (QuestDifficultyColors) -> ours (D.color)
-local DIFFICULTY = {
-	impossible = "veryhard", verydifficult = "hard", difficult = "normal", standard = "easy",
-	trivial = "trivial", header = "normal",
-}
-
-local function Difficulty(level, trivial)
-	if trivial then return "trivial" end
-	local color = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
-	if color and QuestDifficultyColors then
-		for key, c in pairs(QuestDifficultyColors) do
-			if c == color and DIFFICULTY[key] then return DIFFICULTY[key] end
-		end
-	end
-	local diff = level - (UnitLevel("player") or level)
-	if diff >= 5 then return "veryhard" end
-	if diff >= 3 then return "hard" end
-	if diff >= -2 then return "normal" end
-	local green = GetQuestGreenRange and GetQuestGreenRange() or 8
-	return -diff <= green and "easy" or "trivial"
-end
-
--- the quest's level and its difficulty key, or nil
+-- the quest's level and its difficulty key (D.Difficulty: as the quest's header), or nil
 local function QuestLevel(questID, fallbackLevel, trivial)
 	local level = questID and questID > 0 and C_QuestLog.GetQuestDifficultyLevel and C_QuestLog.GetQuestDifficultyLevel(questID)
 	if not level or level <= 0 then level = fallbackLevel end
 	if not level or level <= 0 then return end
-	return level, Difficulty(level, trivial)
+	return level, D.Difficulty(level, questID, trivial)
 end
 
 local function QuestIcon(complete, frequency, repeatable)
@@ -519,10 +496,8 @@ local function Signature(rows)
 	return table.concat(parts, "|")
 end
 
--- the page for a list of rows; keepScroll: a refresh, not a new page
+-- the page for a list of rows; keepScroll: a refresh, not a new page (D.Open keeps the scroll)
 local function Render(kind, greeting, rows, keepScroll)
-	local area = D.content and D.content:GetParent()
-	local scroll = keepScroll and area and area:GetVerticalScroll() or 0
 	local unit = kind == "gossip" and "npc" or "questnpc"
 
 	D.Open(kind, unit, keepScroll)
@@ -548,12 +523,6 @@ local function Render(kind, greeting, rows, keepScroll)
 	D.SetButtons(nil, {text = GOODBYE, onClick = D.Close})
 	D.SetBack(nil)
 	D.Finish()
-
-	if keepScroll then
-		D.content.fade:Stop()
-		D.content:SetAlpha(1)
-		if area and scroll > 0 then area:SetVerticalScroll(math.min(scroll, area:GetVerticalScrollRange() or scroll)) end
-	end
 end
 
 local function ShowGossip(keepScroll)
@@ -596,12 +565,11 @@ local function Confirm(gossipID, text, cost)
 		D.Paragraph(L.DLG_GOSSIP_COST .. " " .. F.SkinKit.Coins(cost), "Body", short and "danger" or "text")
 	end
 
-	-- a costly choice waits longer before it can be accepted: 500 gold or 5% of what you have
-	local careful = cost >= 500 * 10000 or cost > GetMoney() * 0.05
+	-- a costly choice waits longer before it can be accepted (D.MoneyCare)
 	D.SetChoices(nil)
 	D.SetButtons({
 		text = ACCEPT,
-		lock = careful and 4 or 1,
+		lock = D.MoneyCare(cost) and 4 or 1,
 		enabled = cost <= GetMoney(),
 		reason = cost > GetMoney() and ERR_NOT_ENOUGH_MONEY or nil,
 		onClick = function() C_GossipInfo.SelectOption(gossipID, "", true) end,

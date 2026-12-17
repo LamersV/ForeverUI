@@ -6,6 +6,10 @@
 	handler (Hub/Errors/Grabber.lua) loads much later: it takes the handler over then and
 	stores what was caught here (F.earlyErrors). A BugGrabber already in charge is left alone,
 	as the Grabber does.
+
+	When the Grabber does not take over, nothing is swallowed: the handler before ours comes
+	back and gets each error kept until then (F.GiveErrorsBack). Its file never loaded (part of
+	the addon missing after an update): here, at login. Its module is off: the Grabber does it.
 --]]
 
 local _, F = ...
@@ -37,5 +41,27 @@ local function Capture(message)
 	list[#list + 1] = {message = message, stack = stack, locals = locals}
 end
 
-F.earlyErrors = {list = list, previous = geterrorhandler()}
+-- Gives handler the errors kept (kept: a list of {message = ...}), one by one: in pcall, so
+-- one that fails does not stop the rest.
+function F.GiveErrorsBack(handler, kept)
+	for i = 1, #kept do
+		pcall(handler, kept[i].message)
+	end
+end
+
+local early = {list = list, previous = geterrorhandler()}
+F.earlyErrors = early
 seterrorhandler(Capture)
+
+-- Still here at login: the Grabber never loaded (it clears F.earlyErrors as it takes over). The
+-- handler before ours comes back (unless another addon took it since) with what was caught.
+F:RegisterEventOnce("PLAYER_LOGIN", function()
+	if F.earlyErrors ~= early then return end
+	F.earlyErrors = nil
+	local handler = geterrorhandler()
+	if handler == Capture then
+		handler = early.previous
+		seterrorhandler(handler)
+	end
+	F.GiveErrorsBack(handler, list)
+end)

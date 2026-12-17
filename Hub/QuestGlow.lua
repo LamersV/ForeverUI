@@ -708,6 +708,8 @@ function QuestGlow:OnLogin()
 		Update(unit)
 		-- placed again a frame later: the game (and our nameplate skin) may set the plate's unit
 		-- frame up after this handler, and the badge then hung from the bare plate, over the name
+		-- (only a lit one: no timer for every plate of a crowded city)
+		if not lit[unit] then return end
 		C_Timer.After(0, function()
 			if shown[unit] and lit[unit] then Update(unit) end
 		end)

@@ -29,7 +29,8 @@
 	History (ns.db.dungeonHistory, per account, newest first, HISTORY_MAX kept): a line per run
 	that ended, written when the run is left (out of the dungeon), done (the last boss), replaced
 	by another or reset; a run carried on (back inside in time) takes its own line's place. Read
-	by the tracker (the best time, the history window) and the dungeon entrances' pins.
+	by the tracker (the best time, the history window) and the dungeon entrances' pins. A
+	character forgotten in Profiles > Characters takes its runs with it (F:OnForgetChar).
 --]]
 
 local _, F = ...
@@ -250,9 +251,12 @@ local function DataOf(key)
 	return ns.DungeonMaps[tonumber(key) or key] or ns.DungeonMaps[key]
 end
 
--- A run into the history: {key, name, id (the run's), char, who, class, level, at (written),
+-- A run into the history: {key, name, id (the run's), char, who, class, level, at (first written),
 -- time (seconds), done, bosses (defeated of the needed ones), of, kills, deaths, xp (mobs'), loot}.
-local function Archive(run)
+-- Its time ends with its last boss, else when it was left (run.left), else when it was last seen
+-- in (run.at: a logout inside); current: the run you are in (its Reset), to now. A run written
+-- again (left, then replaced by another or reset) keeps its line's place and first date.
+local function Archive(run, current)
 	if type(run) ~= "table" or not run.start then return end
 	local data = DataOf(run.key)
 	local needed = data and data.bosses and Needed(data.bosses) or {}
@@ -266,18 +270,24 @@ local function Archive(run)
 	end
 	if (run.kills or 0) == 0 and dead == 0 then return end
 	local money, items = Run:Loot(run)
+	local stop = run.finish or (current and time()) or run.left or run.at or time()
 	local entry = {key = run.key, name = run.name, id = run.id or run.start, char = F:CharKey(), who = F.me.name,
-		class = F.me.class, level = F.me.level, at = time(), time = Run:Elapsed(run), done = run.finish and true or nil,
-		bosses = dead, of = #needed, kills = run.kills or 0, deaths = run.deaths or 0, xp = Run:MobXP(run),
-		loot = money + items}
+		class = F.me.class, level = F.me.level, at = time(), time = math.max(0, stop - run.start),
+		done = run.finish and true or nil, bosses = dead, of = #needed, kills = run.kills or 0, deaths = run.deaths or 0,
+		xp = Run:MobXP(run), loot = money + items}
 	local list = ns.db.dungeonHistory
 	for i = #list, 1, -1 do
+		if type(list[i]) ~= "table" then table.remove(list, i) end
+	end
+	local place = 1
+	for i = #list, 1, -1 do
 		local old = list[i]
-		if type(old) ~= "table" or (old.id == entry.id and old.key == entry.key and old.char == entry.char) then
+		if old.id == entry.id and old.key == entry.key and old.char == entry.char then
+			entry.at, place = old.at or entry.at, i
 			table.remove(list, i)
 		end
 	end
-	table.insert(list, 1, entry)
+	table.insert(list, place, entry)
 	for i = #list, HISTORY_MAX + 1, -1 do list[i] = nil end
 	ns:Fire("DungeonHistoryChanged")
 end
@@ -298,6 +308,22 @@ function Run:History(key, name)
 	end
 	return list
 end
+
+-- A character forgotten (Profiles > Characters) takes its runs out of the history (each names
+-- it in entry.char; the purge alone would leave them without an owner).
+F:OnForgetChar(function(guid)
+	local list = ns.db and ns.db.dungeonHistory
+	if type(list) ~= "table" then return 0 end
+	local gone = 0
+	for i = #list, 1, -1 do
+		if type(list[i]) == "table" and list[i].char == guid then
+			table.remove(list, i)
+			gone = gone + 1
+		end
+	end
+	if gone > 0 then ns:Fire("DungeonHistoryChanged") end
+	return gone
+end)
 
 -- The best done run of a dungeon (the shortest with every boss down), the last run and how many.
 function Run:Summary(key, name)
@@ -334,6 +360,7 @@ local function Ensure()
 		run = {key = tostring(here.key), id = now}
 		ns.char.dungeonRun = run
 	end
+	run.left = nil -- (back inside in time: the same run goes on)
 	run.name = here.name or run.name
 	run.dead = run.dead or {}
 	run.rares = run.rares or {}
@@ -682,32 +709,32 @@ end
 
 --[[ The group's deaths ]]--
 
-local function GroupUnits()
-	local units = {"player"}
-	local raid = IsInRaid and IsInRaid()
-	local count = GetNumGroupMembers and GetNumGroupMembers() or 0
-	for i = 1, raid and count or math.max(0, count - 1) do
-		units[#units + 1] = (raid and "raid" or "party") .. i
+local seen = {} -- the members looked at this time (one table, wiped at each look)
+
+local function LookAt(run, unit)
+	if not UnitExists(unit) then return end
+	local dead = F.Readable(UnitIsDeadOrGhost(unit), false) == true
+	local guid = Plain(UnitGUID(unit)) or unit
+	seen[guid] = true
+	if dead and groupDead[guid] == false then
+		run.deaths = run.deaths + 1
+		Changed()
 	end
-	return units
+	groupDead[guid] = dead
 end
 
 local function LookAtGroup()
 	local run = Run:Get()
 	if not run then return end
-	local seen = {}
-	for _, unit in ipairs(GroupUnits()) do
-		-- (in a raid you are a raid unit too: one GUID, looked at once)
-		if UnitExists(unit) then
-			local dead = F.Readable(UnitIsDeadOrGhost(unit), false) == true
-			local guid = Plain(UnitGUID(unit)) or unit
-			seen[guid] = true
-			if dead and groupDead[guid] == false then
-				run.deaths = run.deaths + 1
-				Changed()
-			end
-			groupDead[guid] = dead
-		end
+	wipe(seen)
+	local count = GetNumGroupMembers and GetNumGroupMembers() or 0
+	if IsInRaid and IsInRaid() then
+		-- (you are one of the raid units: "player" too would count your death twice when the
+		-- GUIDs are secret, the unit then the key)
+		for i = 1, math.min(count, #ns.RAID_UNITS) do LookAt(run, ns.RAID_UNITS[i]) end
+	else
+		LookAt(run, "player")
+		for i = 1, math.min(count - 1, #ns.PARTY_UNITS) do LookAt(run, ns.PARTY_UNITS[i]) end
 	end
 	for guid in pairs(groupDead) do
 		if not seen[guid] then groupDead[guid] = nil end
@@ -717,19 +744,44 @@ end
 
 --[[ Entering and leaving ]]--
 
+-- Listened to only inside (outside, the cities' mouse-overs and nameplates would wake this for
+-- nothing): the kills, the units in sight, the loot and the money, whose base is taken again on
+-- the way in. (The experience keeps its base everywhere: PLAYER_XP_UPDATE stays.)
+local function OnTarget() Observe("target") end
+local function OnMouseover() Observe("mouseover") end
+local function OnPlate(_, unit) if here and unit then Observe(unit) end end
+local INSIDE = {
+	PARTY_KILL = OnPartyKill, PLAYER_TARGET_CHANGED = OnTarget, UPDATE_MOUSEOVER_UNIT = OnMouseover,
+	NAME_PLATE_UNIT_ADDED = OnPlate, CHAT_MSG_LOOT = OnLootChat, PLAYER_MONEY = OnMoney,
+}
+local listening = false
+
+local function Listen(on)
+	if on == listening then return end
+	listening = on
+	if on then lastMoney = Number(GetMoney()) end
+	for event, func in pairs(INSIDE) do
+		if on then ns:RegisterEvent(event, func) else ns:UnregisterEvent(event, func) end
+	end
+end
+
 local function Place()
 	local key, data, name = Run:Current()
 	local was = here
 	here = key and {key = key, data = data, name = name} or nil
+	Listen(here ~= nil)
 	if here then
 		Ensure()
-		lastMoney = lastMoney or Number(GetMoney())
 		if not ticker then ticker = C_Timer.NewTicker(1, LookAtGroup) end
 	else
 		if ticker then ticker:Cancel() end
 		ticker = nil
 		wipe(groupDead)
-		if was then Archive(ns.char.dungeonRun) end -- (out of the dungeon: the run so far)
+		if was then -- (out of the dungeon: the run so far, until now)
+			local run = ns.char.dungeonRun
+			if type(run) == "table" then run.left = time() end
+			Archive(run)
+		end
 	end
 	if (was and was.key) ~= (here and here.key) then
 		ns:Fire("DungeonRunPlace")
@@ -740,7 +792,7 @@ end
 -- The tracker's Reset: a new run of the dungeon you are in.
 function Run:Reset()
 	if not here then return end
-	Archive(ns.char.dungeonRun)
+	Archive(ns.char.dungeonRun, true)
 	ns.char.dungeonRun = nil
 	recentKill, recentBoss = nil, nil
 	Ensure()
@@ -760,18 +812,12 @@ ns:On("Login", function()
 	lastMoney = Number(GetMoney())
 	ns:RegisterEvent("PLAYER_ENTERING_WORLD", Place)
 	ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", Place)
-	ns:RegisterEvent("PARTY_KILL", OnPartyKill)
 	ns:RegisterEvent("ENCOUNTER_END", function(_, id, name, _, _, success) OnEncounter(id, name, success) end)
 	ns:RegisterEvent("BOSS_KILL", function(_, id, name) OnEncounter(id, name, 1) end)
-	ns:RegisterEvent("PLAYER_TARGET_CHANGED", function() Observe("target") end)
-	ns:RegisterEvent("UPDATE_MOUSEOVER_UNIT", function() Observe("mouseover") end)
-	ns:RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit) if here and unit then Observe(unit) end end)
 	ns:RegisterEvent("PLAYER_XP_UPDATE", OnXP)
 	ns:RegisterEvent("PLAYER_LEVEL_UP", function() C_Timer.After(0, function() OnXP() end) end)
 	ns:RegisterEvent("QUEST_TURNED_IN", OnQuestTurnedIn)
-	ns:RegisterEvent("PLAYER_MONEY", OnMoney)
-	ns:RegisterEvent("CHAT_MSG_LOOT", OnLootChat)
-	ns:RegisterEvent("CHAT_MSG_SYSTEM", OnSystem)
+	ns:RegisterEvent("CHAT_MSG_SYSTEM", OnSystem) -- (outside too: "<dungeon> has been reset.")
 	for open, close in pairs({MERCHANT_SHOW = "MERCHANT_CLOSED", MAIL_SHOW = "MAIL_CLOSED", TRADE_SHOW = "TRADE_CLOSED"}) do
 		ns:RegisterEvent(open, function() busy[open] = true end)
 		ns:RegisterEvent(close, function() busy[open] = nil end)

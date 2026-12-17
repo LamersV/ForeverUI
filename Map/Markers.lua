@@ -23,7 +23,7 @@ local UI = F.UI
 local Markers = {}
 ns.Markers = Markers
 
-local CONTINENT = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
+local CONTINENT = ns.MAP_CONTINENT
 -- our own painted icons (tools\import_icon_sheets.py)
 local MEDIA = ns.MEDIA .. "Markers\\"
 
@@ -90,11 +90,7 @@ function Provider:Collect(mapID, info, add)
 		if marker.m == mapID then
 			x, y = marker.x, marker.y
 		elseif continent then
-			local rect = ns.ChildRect(marker.m, mapID)
-			if rect then
-				x = rect[1] + marker.x * (rect[2] - rect[1])
-				y = rect[3] + marker.y * (rect[4] - rect[3])
-			end
+			x, y = ns.OnAncestor(marker.m, mapID, marker.x, marker.y)
 		end
 		if x then
 			add({marker = marker, x = x, y = y, wmap = marker.m, wx = marker.x, wy = marker.y,
@@ -199,7 +195,7 @@ end
 
 local function Place(keep)
 	local mapID = ns.ShownMapID()
-	local x, y = ns.MapCursor()
+	local x, y = ns.MapCursor(true)
 	if not (mapID and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
 	-- (only where a waypoint can be set, as its click sets one: not on a continent or the world)
 	if not ns:CanWaypoint(mapID) then

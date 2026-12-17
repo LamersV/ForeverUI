@@ -4,8 +4,10 @@
 	A rect is {l, r, b, t} (left, right, bottom, top) in UIParent units, with .id for a frame
 	that can be linked to (our HUD key, or "blizz:<global name>" for one of the game's).
 
-	Snap.Find(box, targets, opts) -> dx, dy, lineX, lineY, link
-		Where a box dropped here snaps, like the game's EditModeMagnetismManager and finer:
+	Snap.Find(box, targets, opts, noLink) -> dx, dy, lineX, lineY, link
+		Where a box dropped here snaps, like the game's EditModeMagnetismManager and finer
+		(opts.screen, opts.range, opts.gap; noLink: no link worked out, the lines only; no table
+		made per call but the link):
 		  - the screen's sides and centre, and the grid lines (targets.vertical/horizontal);
 		  - the facing sides of a frame beside it or over/under it, opts.gap apart ("touching");
 		  - the same sides and centres of any other frame ("aligned": left with left, top with
@@ -67,23 +69,26 @@ end
 --[[ Finding the snap ]]--
 
 -- The closer of best and a candidate within range. kind: "screen", "grid", "touch", "align";
--- mine/theirs: the sides ("LEFT", "", "TOP"...).
+-- mine/theirs: the sides ("LEFT", "", "TOP"...). best: the axis' table, filled again at each
+-- look (best.distance false until a candidate is in range).
 local function Consider(best, range, source, target, kind, frame, mine, theirs)
 	local distance = abs(target - source)
-	if distance > range or (best and distance >= best.distance) then return best end
-	best = best or {}
+	if distance > range or (best.distance and distance >= best.distance) then return best end
 	best.distance, best.delta, best.line = distance, target - source, target
 	best.kind, best.frame, best.mine, best.theirs = kind, frame, mine, theirs
 	return best
 end
 
+local bestX, bestY, moved = {}, {}, {} -- (Snap.Find's own: read before it returns)
+
 local function AxisX(box, targets, screen, range, gap)
 	local l, r = box[1], box[2]
 	local cx = (l + r) / 2
-	local best
+	local best = bestX
+	best.distance = false
 	local sl, sr = screen[1], screen[2]
 	local scx = (sl + sr) / 2
-	best = Consider(nil, range, l, sl, "screen")
+	best = Consider(best, range, l, sl, "screen")
 	best = Consider(best, range, r, sr, "screen")
 	best = Consider(best, range, cx, scx, "screen")
 	best = Consider(best, range, l, scx, "screen")
@@ -108,16 +113,17 @@ local function AxisX(box, targets, screen, range, gap)
 		best = Consider(best, range, r, fr, "align", f, "RIGHT", "RIGHT")
 		best = Consider(best, range, cx, (fl + fr) / 2, "align", f, "", "")
 	end
-	return best
+	return best.distance and best or nil
 end
 
 local function AxisY(box, targets, screen, range, gap)
 	local b, t = box[3], box[4]
 	local cy = (b + t) / 2
-	local best
+	local best = bestY
+	best.distance = false
 	local sb, st = screen[3], screen[4]
 	local scy = (sb + st) / 2
-	best = Consider(nil, range, t, st, "screen")
+	best = Consider(best, range, t, st, "screen")
 	best = Consider(best, range, b, sb, "screen")
 	best = Consider(best, range, cy, scy, "screen")
 	best = Consider(best, range, t, scy, "screen")
@@ -141,7 +147,7 @@ local function AxisY(box, targets, screen, range, gap)
 		best = Consider(best, range, b, fb, "align", f, "BOTTOM", "BOTTOM")
 		best = Consider(best, range, cy, (fb + ft) / 2, "align", f, "", "")
 	end
-	return best
+	return best.distance and best or nil
 end
 
 -- The link of a box (already moved) touching frame: its sides on the touching axis, the same
@@ -164,7 +170,7 @@ local function Link(box, touch, other, axisX)
 	}
 end
 
-function Snap.Find(box, targets, opts)
+function Snap.Find(box, targets, opts, noLink)
 	local screen, range, gap = opts.screen, opts.range, opts.gap or 0
 	local x = AxisX(box, targets, screen, range, gap)
 	local y = AxisY(box, targets, screen, range, gap)
@@ -172,8 +178,8 @@ function Snap.Find(box, targets, opts)
 	local link
 	local touchX = x and x.kind == "touch" and x.frame.id and x
 	local touchY = y and y.kind == "touch" and y.frame.id and y
-	if touchX or touchY then
-		local moved = {box[1] + dx, box[2] + dx, box[3] + dy, box[4] + dy}
+	if (touchX or touchY) and not noLink then
+		moved[1], moved[2], moved[3], moved[4] = box[1] + dx, box[2] + dx, box[3] + dy, box[4] + dy
 		if touchX and (not touchY or touchX.distance <= touchY.distance) then
 			link = Link(moved, touchX, y, true)
 		else

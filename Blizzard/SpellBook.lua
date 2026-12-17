@@ -2,14 +2,14 @@
 	ForeverUI - SpellBook: the game's spellbook window ("Grimório") in our look (see Blizzard/Core.lua for the rules)
 
 	One window like ours: dark body, thin gold rim, a soft line under the title bar, our close
-	and maximize/minimize buttons; our medallion in the top left corner (Kit.MedallionArt) with
+	and maximize/minimize buttons; our medallion in the top left corner (Kit.PlayerSpellsMedallion) with
 	our painted spellbook icon (the talents' while they show), the game's portrait faded; the
 	parchment and the book's art go, the page title in our
 	heading font and gold, spell names in the theme's text colour and subtexts muted, the
 	spell icons in our boxes (as the action buttons) with one soft gold band across the spell on
 	hover, the skill-line tabs as one row of separate boxes (Kit.TabBox, a small gap between two)
-	with the selected one in cyan, the search box like our inputs, the page arrows as our
-	buttons. The window hugs the content (no wide empty margin on the left) and a page holds 7
+	with the selected one in cyan, the search box like our inputs, the page arrows as our page
+	buttons (Kit.PageButton: greyed while off, as the calendar's). The window hugs the content (no wide empty margin on the left) and a page holds 7
 	rows of spells under its title (the game's: 6).
 
 	What this client's code is (Blizzard_PlayerSpells, load on demand, with its Camelot files,
@@ -128,7 +128,7 @@ F.AddStrings({
 
 local SpellBook = {}
 local Kit = F.SkinKit
-local IsFrame, Fade, FadeRegions, Sliced, Glyph = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced, Kit.Glyph
+local IsFrame, Fade, FadeRegions, Sliced = Kit.IsFrame, Kit.Fade, Kit.FadeRegions, Kit.Sliced
 local Shadowed = Kit.Shadowed
 
 -- The window's geometry on this client (see the header), from its top.
@@ -151,10 +151,8 @@ local VIEW1_X, VIEW2_X, VIEW_Y, VIEW_H = 85, -50, 12, 580
 -- in the window's corner), the first tab TABS_GAP clear of it; TABS_Y the game's
 local TABS_GAP, TABS_Y = 6, 26
 local TABS_X = SHIFT + Kit.MEDALLION + TABS_GAP
--- the medallion's painted icon: the book's, or the talents' while they show
-local BOOK_ICON, TALENTS_ICON = "Media/Micro/micro_spellbook", "Media/Micro/micro_talents"
 local CROP = Kit.CROP
-local PAGE_BUTTON = 24
+local PAGE_BUTTON = T.size.control -- the page arrows' box (Kit.PageButton)
 local ROW_H = 22 -- the search box and the settings box
 local SETTINGS_W = 20
 -- The pages (the rows stay the game's: 60 high, 10 apart). The icon as large as its button
@@ -183,21 +181,12 @@ local dressed = false
 
 --[[ Window: body, title, title buttons (Blizzard/Window.lua) ]]--
 
--- The window's medallion (Kit.MedallionArt: our rounded square in the corner) on a frame of
--- ours over the book and the talents (they cover the window), taking no mouse; its icon the
--- book's or the talents' (PaintMedallion). The game's portrait goes with the portrait frame
--- (Kit.FadePortraitFrame). Blizzard/Talents.lua dresses the same one when this skin is off:
--- parts[PortraitContainer] holds our icon (as Kit.Medallion's), whichever made it.
-local function DressMedallion()
-	local container = window.PortraitContainer
-	if not IsFrame(container) or parts[container] then return end
-	local holder, icon = Kit.MedallionHolder(window, {above = "children"})
-	parts[holder] = icon
-	parts[container] = {icon = icon}
-end
-
+-- The window's medallion (Kit.PlayerSpellsMedallion: our rounded square in the corner, over the
+-- book and the talents, the book's or the talents' painted icon; one for this skin and
+-- Blizzard/Talents.lua, followed by one hook on SetTab). The game's portrait goes with the
+-- portrait frame (Kit.FadePortraitFrame). Called again: it only paints.
 local function PaintMedallion()
-	Kit.PaintMedallion(window, book:IsShown() and BOOK_ICON or TALENTS_ICON)
+	Kit.PlayerSpellsMedallion(window)
 end
 
 local function DressTitleButtons()
@@ -271,10 +260,10 @@ local function AfterUpdateSize(frame)
 	F.Call(PaintMedallion)
 end
 
--- after the game's SetTab (the book or the talents): the width, the medallion's icon
+-- after the game's SetTab (the book or the talents): the width (the medallion's icon follows
+-- SetTab itself: Kit.PlayerSpellsMedallion)
 local function AfterSetTab()
 	QueueNarrow()
-	F.Call(PaintMedallion)
 end
 
 local function PlaceBook()
@@ -573,31 +562,10 @@ local function DressDisplayed()
 	end
 end
 
+-- the page arrows (Kit.PageButton: our box and chevron, both greyed while off, as every window's)
 local function PaintPaging(controls)
-	for _, button in ipairs({controls.PrevPageButton, controls.NextPageButton}) do
-		local part = parts[button]
-		if part then
-			local style = Skin.styles.button[button:IsEnabled() and "normal" or "disabled"]
-			part.fill:SetVertexColor(T.RGBA(style[1]))
-			part.rim:SetVertexColor(T.RGBA(style[2]))
-			part.glyph:SetVertexColor(T.RGBA(button:IsEnabled() and "text" or "textDisabled"))
-		end
-	end
-end
-
-local function DressPageButton(button, direction)
-	if not IsFrame(button) or parts[button] then return end
-	FadeRegions(button) -- normal, pushed, disabled and highlight art
-	local fill = Sliced(button, "fill", "BACKGROUND", -8)
-	fill:SetSize(PAGE_BUTTON, PAGE_BUTTON)
-	fill:SetPoint("CENTER", button, "CENTER", 0, 0)
-	local rim = Sliced(button, "rim", "BORDER", -8)
-	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	local glyph = Glyph(button, "chevron", 10)
-	glyph:SetPoint("CENTER", fill)
-	Kit.PointChevron(glyph, direction)
-	parts[button] = {fill = fill, rim = rim, glyph = glyph}
+	Kit.PaintPageButton(controls.PrevPageButton)
+	Kit.PaintPageButton(controls.NextPageButton)
 end
 
 -- Our frame from the pages' left to the right of the last view shown (View2, or View1 while
@@ -630,8 +598,8 @@ end
 local function DressPaging(controls)
 	if not IsFrame(controls) or parts[controls] then return end
 	F.Call(AlignPaging, controls)
-	DressPageButton(controls.PrevPageButton, "left")
-	DressPageButton(controls.NextPageButton, "right")
+	Kit.PageButton(controls.PrevPageButton, "left", PAGE_BUTTON)
+	Kit.PageButton(controls.NextPageButton, "right", PAGE_BUTTON)
 	local text = controls.PageText
 	if IsFrame(text) and text:IsObjectType("FontString") then
 		text:SetFontObject(T.font.Body)
@@ -660,8 +628,7 @@ local function Setup()
 	-- (each part on its own: one that fails leaves the others dressed)
 	F.Call(Kit.Body, window, TITLE_H)
 	F.Call(Kit.FadePortraitFrame, window)
-	F.Call(DressMedallion)
-	F.Call(PaintMedallion)
+	F.Call(PaintMedallion) -- (made on the first call)
 	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
 	F.Call(DressTitleButtons)
 	F.Call(DressBook)

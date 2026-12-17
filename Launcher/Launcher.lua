@@ -147,8 +147,8 @@ local function ErrorsStatus()
 	Line(F.Hub:Plural("ERRORS_COUNT", count), count > 0 and "danger" or "textMuted")
 end
 
-local function Tooltip(owner, spec, hint)
-	GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+local function Tooltip(owner, spec, hint, anchor)
+	GameTooltip:SetOwner(owner, anchor or "ANCHOR_LEFT")
 	Line(spec.title(), "gold")
 	spec.status()
 	GameTooltip:AddLine(" ")
@@ -221,7 +221,7 @@ local function Create(key)
 	border:SetPoint("TOPLEFT")
 
 	if spec.count then
-		local count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+		local count = T.Text(button, "Number") -- (as the square minimap's corner button: Map/Minimap/Buttons.lua)
 		count:SetPoint("BOTTOMRIGHT", -3, 4)
 		count:SetTextColor(T.RGBA(spec.count))
 		button.Count = count
@@ -241,8 +241,8 @@ local function Create(key)
 		self:UnlockHighlight()
 		self:SetScript("OnUpdate", nil)
 	end)
-	-- a little darker while held
-	button:SetScript("OnMouseDown", function() icon:SetVertexColor(0.7, 0.7, 0.7) end)
+	-- a little darker while held (the muted grey over the icon), untinted again on release
+	button:SetScript("OnMouseDown", function() icon:SetVertexColor(T.RGBA("textMuted")) end)
 	button:SetScript("OnMouseUp", function() icon:SetVertexColor(1, 1, 1) end)
 
 	buttons[key] = button
@@ -309,6 +309,30 @@ function ForeverUI_OnCompartmentLeave()
 end
 
 
+--[[ The chat's sidebar (Hub/ChatSidebar.lua): the options button lives there ]]--
+
+function Launcher:ToggleOptions()
+	ToggleOptions()
+end
+
+-- the menu with every window, under owner (right-click)
+function Launcher:OpenMenu(owner)
+	Menu(owner)
+end
+
+-- the options button's tooltip (no "drag": that button stays in its column)
+local sidebarSpec = {title = function() return F.title end, status = OptionsStatus}
+function Launcher:OptionsTooltip(owner, anchor)
+	Tooltip(owner, sidebarSpec, L.COMPARTMENT_HINT, anchor)
+end
+
+-- the chat's sidebar is on (it has the options button)
+local function OnSidebar()
+	local hub = F.Hub
+	return hub and hub.db and hub.db.chat and hub.db.chat.sidebar and true or false
+end
+
+
 --[[ Start ]]--
 
 -- Once every part has logged in (Core/Finish.lua, the last PLAYER_LOGIN handler): the buttons
@@ -356,6 +380,12 @@ F:RegisterEventOnce("PLAYER_LOGIN", function()
 			local apart = math.abs((launcher.angle or 205) - errors.angle) % 360
 			if math.min(apart, 360 - apart) < 25 then launcher.angle = (errors.angle + 335) % 360 end
 		end
+	end
+	-- the chat's sidebar has an options button (Hub/ChatSidebar.lua): once, the minimap's comes
+	-- hidden then (a new install too); Options > General and /foui minimap show it again
+	if not launcher.sidebar and OnSidebar() then
+		launcher.sidebar = true
+		launcher.hide = true
 	end
 
 	specs.options = {

@@ -27,14 +27,23 @@
 	/* barra de bolsas: poços de 28 px, ícone recuado 3 px, 4 px entre eles */
 	.bagbar { left: 12px; top: 70px; display: flex; gap: 4px; }
 	.bagbar .b { width: 28px; height: 28px; background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); display: grid; place-items: center; }
-	.bagbar .b img { width: 22px; height: 22px; border-radius: 2px; }
+	.bagbar .b img { width: 22px; height: 22px; border-radius: 2px; object-fit: cover; }
+	.bagbar .b img:not(.painted) { clip-path: inset(7% round 2px); transform: scale(1.16); } /* ícone do item recortado (0.07-0.93) */
+	.bagbar .b img.painted { border-radius: 0; } /* mochila, banco e chaveiro pintados do addon (Media/Bags), inteiros */
 	.bagbar .b.hidden img { filter: grayscale(1); opacity: .4; }
 	.bagbar .b.hover { border-color: var(--edgeHover); }
 	/* grade */
 	.grid { display: grid; gap: 2px; }
 	.grid.c10 { grid-template-columns: repeat(10, 37px); }
 	.grid.c12 { grid-template-columns: repeat(12, 37px); }
-	.glabel { height: 16px; font-size: 11px; line-height: 16px; padding-left: 1px; }
+	/* título de grupo (DecorateTitle/PlaceTitle): GROUP_LABEL 16, nome em Heading a 1 px, "(N)" cinza 4 px depois,
+	   filete rimSoft 8 px depois até a borda da grade; GROUP_GAP 8 entre os grupos */
+	.gtitle { height: 16px; display: flex; align-items: center; font-size: 13px; line-height: 16px; color: var(--title); padding-left: 1px; white-space: nowrap; }
+	.gtitle .c { color: var(--textMuted); margin-left: 4px; }
+	.gtitle::after { content: ""; flex: 1; height: 1px; background: var(--rimSoft); margin-left: 8px; }
+	.gtitle.gap { margin-top: 8px; }
+	/* espaço "Livres": quantos livres por cima (T.IconText 16, cor text, centrado: Item.lua FREE_SIZE) */
+	.slot .freen { position: absolute; inset: 0; display: grid; place-items: center; font: 16px/1 var(--font-num); color: var(--text); text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; }
 	.slot .ov { position: absolute; font: 12px/1 var(--font-num); color: var(--text); text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; }
 	.slot .lv { top: 2px; right: 2px; }
 	.slot .boe { left: 2px; bottom: 2px; }
@@ -90,10 +99,114 @@
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">Inventário e banco unificados: uma grade só com todas as bolsas, a busca no topo e o rodapé com espaços livres, munição e dinheiro. A largura sai das colunas (10 no inventário, 12 no banco) e a altura das bolsas; nada é desenhado enquanto a janela está fechada. As marcas nos itens (qualidade, nível, BoE, melhoria, lixo, missão, desencantar) são as mesmas nas duas janelas.</p>
+<p class="intro">Inventário e banco unificados: uma grade só com todas as bolsas, a busca no topo e o rodapé com espaços livres, munição e dinheiro. Duas visões por janela: <b>por tipo</b> (o padrão, os itens em seções) e <b>por bolsa</b> (cada bolsa na ordem, como antes), trocadas pelo botão Visão da barra. A largura sai das colunas (10 no inventário, 12 no banco) e a altura das bolsas; nada é desenhado enquanto a janela está fechada. As marcas nos itens (qualidade, nível, BoE, melhoria, lixo, missão, desencantar) são as mesmas nas duas janelas.</p>
 
 <section class="scene">
-	<h2>Inventário <small>caçador com encantamento, “Separar bolsas por tipo” ligado, barra de bolsas oculta</small></h2>
+	<h2>Inventário por tipo <small>o padrão desde 16/12: os mesmos itens da cena seguinte, em seções; barra de bolsas oculta</small></h2>
+	<div class="stage">
+		<div class="ui fw bagwin" style="width:412px;height:602px">
+			<div class="fw-titlebar">
+				<span class="sel"><img src="img/Media/Classes/class_hunter.png" alt=""></span>
+				<span class="t-title">Inventário</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+			</div>
+			<span class="abs fi search" style="width:272px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<div class="abs tools">
+				<span class="tb"><img src="img/Map/Media/Minimap/addons.png" alt=""></span>
+				<span class="tb"><img src="img/Hub/Media/sort.png" alt=""></span>
+				<span class="tb"><img src="img/Hub/Media/bytype.png" alt=""></span>
+				<span class="tb"><img src="img/Hub/Media/icon.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:360px;top:30px">29</span>
+
+			<div class="abs" style="left:12px;top:70px">
+				<div class="gtitle">Equipamento<span class="c">(8)</span></div>
+				<div class="grid c10">
+					<span class="slot q4 unusable"><img src="img/game/inv_staff_13.png" alt=""><img class="de" src="img/game/inv_enchant_disenchant.png" alt=""><b class="ov lv" style="color:var(--q4)">30</b></span>
+					<span class="slot q3"><img src="img/game/inv_shield_06.png" alt=""><img class="lock" src="img/Hub/Media/lock.png" alt=""><b class="ov lv" style="color:var(--q3)">24</b><b class="ov up" style="color:#33FF33">+</b></span>
+					<span class="slot q2"><img src="img/game/inv_sword_04.png" alt=""><img class="de" src="img/game/inv_enchant_disenchant.png" alt=""><b class="ov lv" style="color:var(--q2)">20</b><b class="ov up" style="color:#FF594D">-15%</b></span>
+					<span class="slot q2 new"><img src="img/game/inv_jewelry_ring_04.png" alt=""><b class="ov lv" style="color:var(--q2)">21</b><b class="ov boe">BoE</b><b class="ov up" style="color:#33FF33">+6%</b></span>
+					<span class="slot q2"><img src="img/game/inv_chest_leather_09.png" alt=""><b class="ov lv" style="color:var(--q2)">18</b><b class="ov boe">BoE</b><b class="ov up" style="color:#33FF33">+12%</b></span>
+					<span class="slot q2"><img src="img/game/inv_chest_chain_05.png" alt=""><b class="ov lv" style="color:var(--q2)">22</b><b class="ov boe">BoE</b><b class="ov up" style="color:#FF594D">-3%</b></span>
+					<span class="slot q2"><img src="img/game/inv_gauntlets_04.png" alt=""><b class="ov lv" style="color:var(--q2)">17</b><b class="ov up" style="color:#CCCCCC">=</b></span>
+					<span class="slot q2"><img src="img/game/inv_boots_05.png" alt=""><b class="ov lv" style="color:var(--q2)">16</b><b class="ov up" style="color:#FF594D">-8%</b></span>
+				</div>
+				<div class="gtitle gap">Consumíveis<span class="c">(3)</span></div>
+				<div class="grid c10">
+					<span class="slot"><img src="img/game/inv_potion_51.png" alt=""><span class="cnt">5</span></span>
+					<span class="slot"><img src="img/game/inv_misc_food_11.png" alt=""><span class="cnt">12</span></span>
+					<span class="slot"><img src="img/game/inv_drink_07.png" alt=""><span class="cnt">15</span></span>
+				</div>
+				<div class="gtitle gap">Materiais<span class="c">(5)</span></div>
+				<div class="grid c10">
+					<span class="slot"><img src="img/game/inv_fabric_linen_01.png" alt=""><span class="cnt">20</span></span>
+					<span class="slot"><img src="img/game/inv_ore_copper_01.png" alt=""><span class="cnt">8</span></span>
+					<span class="slot"><img src="img/game/inv_stone_01.png" alt=""><span class="cnt">10</span></span>
+					<span class="slot"><img src="img/game/inv_ingot_02.png" alt=""><span class="cnt">9</span></span>
+					<span class="slot"><img src="img/game/inv_misc_flower_02.png" alt=""><span class="cnt">6</span></span>
+				</div>
+				<div class="gtitle gap">Missão<span class="c">(2)</span></div>
+				<div class="grid c10">
+					<span class="slot quest"><img src="img/game/inv_misc_note_01.png" alt=""><img class="bang" src="img/Map/Media/Pins/quest_available.png" alt=""></span>
+					<span class="slot quest"><img src="img/game/inv_misc_bag_11.png" alt=""></span>
+				</div>
+				<div class="gtitle gap">Bolsas e munição<span class="c">(8)</span></div>
+				<div class="grid c10">
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
+				</div>
+				<div class="gtitle gap">Diversos<span class="c">(2)</span></div>
+				<div class="grid c10">
+					<span class="slot"><img src="img/game/inv_misc_rune_01.png" alt=""></span>
+					<span class="slot"><img src="img/game/inv_misc_shell_03.png" alt=""><span class="cnt">2</span></span>
+				</div>
+				<div class="gtitle gap">Lixo<span class="c">(2)</span></div>
+				<div class="grid c10">
+					<span class="slot junk"><img src="img/game/inv_misc_pelt_wolf_ruin_01.png" alt=""><img class="coin" src="img/game/ui-goldicon.png" alt=""></span>
+					<span class="slot junk"><img src="img/game/inv_misc_bone_02.png" alt=""><img class="coin" src="img/game/ui-goldicon.png" alt=""><span class="cnt">3</span></span>
+				</div>
+				<div class="gtitle gap">Livres<span class="c">(36)</span></div>
+				<div class="grid c10">
+					<span class="slot"><b class="freen">28</b></span>
+					<span class="slot tint" style="--t:217,173,97"><b class="freen">8</b></span>
+				</div>
+			</div>
+			<span class="mk" style="left:150px;top:78px">27</span>
+			<span class="mk" style="left:104px;top:545px">28</span>
+			<span class="mk" style="left:200px;top:400px">30</span>
+
+			<div class="abs foot-line" style="top:572px"></div>
+			<div class="abs foot">
+				<span class="free">28/50  <span class="t-ok">+8</span></span>
+				<span class="ammo"><img src="img/game/inv_ammo_arrow_02.png" alt="">1600</span>
+				<span class="tb s22"><img src="img/game/inv_misc_shell_03.png" alt=""><span class="cnt">2</span></span>
+				<span class="coins" style="margin-left:16px">47<img src="img/game/ui-goldicon.png" alt="">12<img src="img/game/ui-silvericon.png" alt="">85<img src="img/game/ui-coppericon.png" alt=""></span>
+			</div>
+		</div>
+		<div class="col">
+			<div class="ftip" style="max-width:260px">
+				<div class="tt">Visão: por tipo</div>
+				<div>Clique para ver os itens bolsa por bolsa, como estão nas bolsas.</div>
+			</div>
+			<span class="cap">dica do botão Visão (29) com a visão por tipo; na visão por bolsa: “Visão: por bolsa” / “Clique para ver os itens em seções por tipo: equipamento, consumíveis, materiais...”</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">27</span><div><b>Título de seção</b> — Equipamento, Consumíveis, Materiais, Receitas, Missão, Bolsas e munição, Diversos, Lixo e Livres, nessa ordem; as vazias somem. O nome em amarelo (Heading), “(N)” em cinza com os itens da seção e um filete dourado suave até a borda da grade; 8 px entre as seções. A mesma receita dos títulos dos tipos de bolsa e do chaveiro na visão por bolsa. Na seção, a qualidade maior primeiro, depois classe, subclasse e item.<span class="src">DecorateTitle · PlaceTitle · Container.lua:214-251 · LayoutByType :391 · Categories.lua order</span></div></li>
+		<li><span class="n">28</span><div><b>Livres</b> — um espaço por tipo de bolsa: o primeiro vazio das bolsas normais (onde o jogo põe o próximo item) com quantos livres por cima, na fonte de números do tema (16); cada tipo de bolsa de profissão num espaço à parte, na cor do tipo (aqui a aljava). Os outros vazios ficam escondidos; soltar um item ali guarda no primeiro livre. “Livres (N)” é a soma.<span class="src">LayoutByType · Container.lua:436-449, 455-465 · Item:SetFreeCount · Item.lua:108-130</span></div></li>
+		<li><span class="n">29</span><div><b>Visão</b> (etiquetas coloridas, <code>Hub/Media/bytype</code>) — alterna só esta janela entre por tipo e por bolsa; vem ligada nas duas (também em Opções &gt; Bolsas e banco). A dica diz a visão atual e o que o clique mostra, e troca sob o mouse.<span class="src">ViewButton · Container.lua:1559-1564 · UpdateViewTip :1501</span></div></li>
+		<li><span class="n">30</span><div><b>A grade espera</b> — um item que chega, sai ou muda de lugar refaz a visão 0,1 s depois; nunca com um item no cursor (espera soltar) nem com o mouse sobre a grade (vender em sequência com o clique direito não troca o item de lugar), e se arruma quando o mouse sai. Uma pilha que cresce não mexe nada.<span class="src">ContentChanged · RelayoutByType · RelayoutLater · Container.lua:666-751</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Inventário por bolsa <small>a visão de antes (botão Visão desligado): caçador com encantamento, “Separar bolsas por tipo” ligado, barra de bolsas oculta</small></h2>
 	<div class="stage">
 		<div class="ui fw bagwin" style="width:412px;height:403px">
 			<div class="fw-titlebar">
@@ -103,11 +216,12 @@
 			</div>
 			<span class="mk" style="left:22px;top:15px">1</span>
 
-			<span class="abs fi search" style="width:300px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="abs fi search" style="width:272px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
 			<span class="mk" style="left:150px;top:50px">2</span>
 			<div class="abs tools">
 				<span class="tb"><img src="img/Map/Media/Minimap/addons.png" alt=""></span>
 				<span class="tb"><img src="img/Hub/Media/sort.png" alt=""></span>
+				<span class="tb"><img src="img/Hub/Media/bytype.png" alt=""></span>
 				<span class="tb"><img src="img/Hub/Media/icon.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:330px;top:30px">3</span>
@@ -143,7 +257,7 @@
 					<span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
 					<span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
 				</div>
-				<div class="glabel" style="color:#D9AD61;margin-top:8px">Aljava</div>
+				<div class="gtitle" style="color:#D9AD61;margin-top:8px">Aljava<span class="c">(8)</span></div>
 				<div class="grid c10">
 					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
 					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
@@ -166,7 +280,7 @@
 			<span class="mk" style="left:172px;top:146px">9</span>
 			<span class="mk" style="left:94px;top:108px">10</span>
 			<span class="mk" style="left:330px;top:108px">11</span>
-			<span class="mk" style="left:60px;top:281px">12</span>
+			<span class="mk" style="left:112px;top:281px">12</span>
 			<span class="mk" style="left:133px;top:146px">26</span>
 
 			<div class="abs foot-line" style="top:373px"></div>
@@ -182,10 +296,10 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Retrato e título</b> — o retrato fica num botão que abre o menu de personagens do reino (ver as bolsas de outro, ou apagar os dados dele). Com outro personagem, o título vira “Nome - Inventário” na cor da classe e o retrato vira o ícone da classe.<span class="src">CreateSelector · Container.lua:1066 · OpenCharacterMenu :857</span></div></li>
-		<li><span class="n">2</span><div><b>Busca</b> — filtra as duas janelas ao mesmo tempo; Esc limpa. Nome, tipo, subtipo ou espaço de equipamento (“pés”, “dedo”); prefixos <code>q:</code> qualidade, <code>t:</code> tipo, <code>lvl:</code> nível, <code>!</code> nega; estados <code>vinculado</code>, <code>inutilizável</code>, <code>travado</code> (também <code>is:vinculado</code>, só pelo estado). “Vinculado” só nas próprias bolsas.<span class="src">Container.lua:1128 · Search.lua STATES · Matches</span></div></li>
-		<li><span class="n">3</span><div><b>Ferramentas</b> (da direita): mostrar/ocultar a barra de bolsas (mochila), organizar (vassoura), opções do ForeverUI (engrenagens). Botões de 24 px com a arte pintada do addon.<span class="src">ToolButton · Container.lua:547, 1109-1125</span></div></li>
-		<li><span class="n">4</span><div><b>Borda de qualidade e nível do item</b> — borda só de incomum para cima; o nível no canto de cima, na cor da qualidade (fonte de números com contorno, 12).<span class="src">Item.lua:196 · UpdateBorder :612</span></div></li>
+		<li><span class="n">1</span><div><b>Retrato e título</b> — o retrato fica num botão que abre o menu de personagens do reino (ver as bolsas de outro, ou esquecer os dados dele, com uma pergunta e o botão vermelho “Esquecer”). Com outro personagem, o título vira “Nome - Inventário” na cor da classe e o retrato vira o ícone da classe.<span class="src">CreateSelector · Container.lua:1514 · OpenCharacterMenu :1279</span></div></li>
+		<li><span class="n">2</span><div><b>Busca</b> — filtra as duas janelas ao mesmo tempo; Esc limpa. Nome, tipo, subtipo ou espaço de equipamento (“pés”, “dedo”); prefixos <code>q:</code> qualidade, <code>t:</code> tipo, <code>lvl:</code> nível, <code>!</code> nega; estados <code>vinculado</code>, <code>inutilizável</code>, <code>travado</code> (também <code>is:vinculado</code>, só pelo estado). “Vinculado” só nas próprias bolsas.<span class="src">Container.lua:1579 · Search.lua STATES · Matches</span></div></li>
+		<li><span class="n">3</span><div><b>Ferramentas</b> (da direita): mostrar/ocultar a barra de bolsas (mochila), Visão por tipo ou por bolsa (etiquetas coloridas, ver 29), organizar (vassoura), opções do ForeverUI (engrenagens). Botões de 24 px com a arte pintada do addon, 4 px entre eles; a busca vai até 8 px antes deles.<span class="src">ToolButton · Container.lua:929, 1552-1577</span></div></li>
+		<li><span class="n">4</span><div><b>Borda de qualidade e nível do item</b> — borda só de incomum para cima; o nível no canto de cima, na cor da qualidade (fonte de números com contorno, 12).<span class="src">Item.lua · UpdateBorder :652</span></div></li>
 		<li><span class="n">5</span><div><b>BoE</b> — vincula ao equipar e ainda não vinculado (canto de baixo à esquerda). Não aparece nas bolsas de outro personagem.<span class="src">Item.lua:199, 341</span></div></li>
 		<li><span class="n">6</span><div><b>Melhoria sobre o equipado</b> — “+12%” verde, “-8%” vermelho, “=” cinza, “+” quando o espaço está vazio.<span class="src">Upgrade:Format · Upgrade.lua:318 · Item.lua:206</span></div></li>
 		<li><span class="n">7</span><div><b>Lixo</b> — ícone escurecido e uma moeda de ouro no canto. Alt+clique marca ou desmarca.<span class="src">Item.lua:160-169, 397</span></div></li>
@@ -193,16 +307,16 @@
 		<li><span class="n">9</span><div><b>Inutilizável</b> — véu vermelho (38%) quando a dica do item tem uma linha vermelha (classe, nível, perícia). Sem a % de melhoria.<span class="src">Item.lua:172 · IsUnusable :293</span></div></li>
 		<li><span class="n">10</span><div><b>Vale desencantar</b> — ícone de desencantar (14 px) no canto: incomum para cima, o personagem tem Encantamento e o item não é melhoria.<span class="src">Item.lua:211, 347 · Disenchant:IsWorth · Disenchant.lua:281</span></div></li>
 		<li><span class="n">11</span><div><b>Item novo</b> — brilho branco pulsando até o mouse passar por cima.<span class="src">Item.lua:178-193, 389</span></div></li>
-		<li><span class="n">12</span><div><b>Grupo de bolsa especial</b> — com “Separar bolsas por tipo”, cada tipo vem depois das bolsas normais, com o título na cor do tipo; os espaços vazios ganham um véu da cor (22%).<span class="src">GetGroups · Container.lua:151 · Item.lua:84</span></div></li>
-		<li><span class="n">13</span><div><b>Espaços livres</b> — livres/total das bolsas normais e, em verde, os livres das especiais. Vermelho a partir do alerta das opções; “Bolsas cheias!” quando acaba.<span class="src">UpdateFooter · Container.lua:445</span></div></li>
+		<li><span class="n">12</span><div><b>Grupo de bolsa especial</b> (visão por bolsa) — com “Separar bolsas por tipo”, cada tipo vem depois das bolsas normais. O título é o mesmo das seções da visão por tipo: o nome na cor do tipo (Heading), “(N)” cinza com os itens dessas bolsas e o filete até a borda. Os espaços vazios ganham um véu da cor (22%).<span class="src">GetGroups · Container.lua:177 · LayoutByBag :353 · AddTitle :242 · Item.lua:101</span></div></li>
+		<li><span class="n">13</span><div><b>Espaços livres</b> — livres/total das bolsas normais e, em verde, os livres das especiais. Vermelho a partir do alerta das opções; “Bolsas cheias!” quando acaba. Conta toda bolsa da janela, também a escondida na barra (o saque ainda vai para ela).<span class="src">UpdateFooter · Container.lua:824</span></div></li>
 		<li><span class="n">14</span><div><b>Munição e “Abrir”</b> — a munição equipada (e fragmentos de alma do bruxo); o botão abre a próxima caixa/marisco/saco, um por clique, com quantos faltam. Some no mercador, banco, correio e troca.<span class="src">BagExtras.lua:115, 147-173</span></div></li>
-		<li><span class="n">15</span><div><b>Dinheiro</b> — dica com o dinheiro de cada personagem e o total; clique direito escolhe as moedas mostradas à esquerda dele (não há nenhuma marcada aqui).<span class="src">MoneyOnEnter · Container.lua:903 · OpenCurrencyMenu :612</span></div></li>
+		<li><span class="n">15</span><div><b>Dinheiro</b> — dica com o dinheiro de cada personagem e o total; clique direito escolhe as moedas mostradas à esquerda dele (não há nenhuma marcada aqui).<span class="src">MoneyOnEnter · Container.lua:1329 · OpenCurrencyMenu :1028</span></div></li>
 		<li><span class="n">26</span><div><b>Item travado</b> — Alt+clique direito trava (e destrava) o item para a conta toda: o nosso cadeado de 16 px no canto, nunca vendido como lixo nem marcado para desencantar; a dica do item diz “Travado (Alt+clique direito destrava)”. Ícone pintado (prompt <code>temp/prompts/icons/71-lock.md</code>).<span class="src">Merchant.lua ItemLock · Item.lua markers.lock · LiveOnClick</span></div></li>
 	</ol>
 </section>
 
 <section class="scene">
-	<h2>Inventário com busca <small>barra de bolsas à mostra, busca “q:incomum”</small></h2>
+	<h2>Inventário com busca <small>visão por bolsa, barra de bolsas à mostra, busca “q:incomum”</small></h2>
 	<div class="stage">
 		<div class="ui fw bagwin" style="width:412px;height:439px">
 			<div class="fw-titlebar">
@@ -210,20 +324,21 @@
 				<span class="t-title">Inventário</span>
 				<span class="fib"><i class="glyph g-close"></i></span>
 			</div>
-			<span class="abs fi search focus" style="width:300px"><i class="glyph g-search"></i><span>q:incomum</span></span>
+			<span class="abs fi search focus" style="width:272px"><i class="glyph g-search"></i><span>q:incomum</span></span>
 			<div class="abs tools">
 				<span class="tb"><img src="img/Map/Media/Minimap/addons.png" alt=""></span>
 				<span class="tb"><img src="img/Hub/Media/sort.png" alt=""></span>
+				<span class="tb"><img src="img/Hub/Media/bytype.png" alt=""></span>
 				<span class="tb"><img src="img/Hub/Media/icon.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:130px;top:50px">17</span>
 			<div class="abs bagbar">
-				<span class="b"><img src="img/game/button-backpack-up.png" alt=""></span>
+				<span class="b"><img class="painted" src="img/Media/Bags/bag_backpack.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_09.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_07.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_10_blue.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_quiver_03.png" alt=""></span>
-				<span class="b hidden"><img src="img/game/keyring-bag-icon.png" alt=""></span>
+				<span class="b hidden"><img class="painted" src="img/Media/Bags/bag_keyring.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:200px;top:84px">16</span>
 			<div class="abs" style="left:12px;top:106px">
@@ -254,7 +369,7 @@
 					<span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span>
 					<span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span><span class="slot dim"></span>
 				</div>
-				<div class="glabel" style="color:#D9AD61;margin-top:8px">Aljava</div>
+				<div class="gtitle" style="color:#D9AD61;margin-top:8px">Aljava<span class="c">(8)</span></div>
 				<div class="grid c10">
 					<span class="slot dim"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
 					<span class="slot dim"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
@@ -284,81 +399,106 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">16</span><div><b>Barra de bolsas</b> — um poço de 28 px por bolsa (a mochila, as bolsas, a aljava, o chaveiro). Clique mostra ou esconde as vagas da bolsa (escondida fica cinza); mouse em cima destaca só as vagas dela; arrastar troca a bolsa.<span class="src">UpdateBagBar · Container.lua:1010 · BagOnClick :957</span></div></li>
-		<li><span class="n">17</span><div><b>Busca ativa</b> — campo com foco em ciano; o que não combina (vagas vazias também) fica a 30% e em cinza. Os itens não são redesenhados, só a transparência.<span class="src">Item:SetMatch · Item.lua:621 · UpdateMatches · Container.lua:377</span></div></li>
-		<li><span class="n">18</span><div><b>Dica da busca</b> (mouse em cima do campo) — a sintaxe; os prefixos em dourado.<span class="src">W.AttachTooltip(search, L.SEARCH_HELP) · Container.lua:1136</span></div></li>
+		<li><span class="n">16</span><div><b>Barra de bolsas</b> — um poço de 28 px por bolsa (a mochila, as bolsas, a aljava, o chaveiro). A mochila e o chaveiro (e o banco) com os ícones pintados do addon (<code>Media/Bags</code>), inteiros; as outras bolsas com o ícone do item, recortado. Clique mostra ou esconde as vagas da bolsa (escondida fica cinza); mouse em cima destaca só as vagas dela; arrastar troca a bolsa.<span class="src">PAINTED_BAG · Container.lua:1366 · UpdateBagBar :1441 · BagOnClick :1388</span></div></li>
+		<li><span class="n">17</span><div><b>Busca ativa</b> — campo com foco em ciano; o que não combina (vagas vazias também) fica a 30% e em cinza. Os itens não são redesenhados, só a transparência.<span class="src">Item:SetMatch · Item.lua:661 · UpdateMatches · Container.lua:755</span></div></li>
+		<li><span class="n">18</span><div><b>Dica da busca</b> (mouse em cima do campo) — a sintaxe; os prefixos em dourado.<span class="src">UI.AttachTooltip(search, {L.SEARCH, L.SEARCH_HELP}) · Container.lua:1587</span></div></li>
 	</ol>
 </section>
 
 <section class="scene">
-	<h2>Banco <small>no banqueiro, com uma vaga de bolsa comprada e vazia</small></h2>
+	<h2>Banco <small>visão por tipo, no banqueiro, com uma vaga de bolsa comprada e vazia; mouse em “Comprar espaço”</small></h2>
 	<div class="stage">
-		<div class="ui fw bagwin" style="width:490px;height:298px">
+		<div class="ui fw bagwin" style="width:490px;height:575px">
 			<div class="fw-titlebar">
 				<span class="sel"><img src="img/Media/Classes/class_hunter.png" alt=""></span>
 				<span class="t-title">Banco</span>
 				<span class="fib"><i class="glyph g-close"></i></span>
 			</div>
 			<span class="mk" style="left:60px;top:15px">22</span>
-			<span class="abs fi search" style="width:350px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="abs fi search" style="width:322px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
 			<div class="abs tools">
 				<span class="tb"><img src="img/Map/Media/Minimap/addons.png" alt=""></span>
 				<span class="tb"><img src="img/Map/Media/Tracking/reagents.png" alt=""></span>
 				<span class="tb"><img src="img/Hub/Media/sort.png" alt=""></span>
+				<span class="tb"><img src="img/Hub/Media/bytype.png" alt=""></span>
 				<span class="tb"><img src="img/Hub/Media/icon.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:410px;top:30px">19</span>
 			<div class="abs bagbar">
-				<span class="b"><img src="img/game/button-backpack-up.png" alt=""></span>
+				<span class="b"><img class="painted" src="img/Media/Bags/bag_bank.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_09.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_07.png" alt=""></span>
 				<span class="b"><img src="img/game/ui-paperdoll-slot-bag.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:140px;top:84px">20</span>
 			<div class="abs" style="left:12px;top:106px">
+				<div class="gtitle">Equipamento<span class="c">(4)</span></div>
 				<div class="grid c12">
+					<span class="slot q3"><img src="img/game/inv_mace_01.png" alt=""><b class="ov lv" style="color:var(--q3)">26</b><b class="ov boe">BoE</b></span>
+					<span class="slot q2"><img src="img/game/inv_pants_03.png" alt=""><b class="ov lv" style="color:var(--q2)">15</b><b class="ov up" style="color:#FF594D">-4%</b></span>
+					<span class="slot"><img src="img/game/inv_bracer_03.png" alt=""></span>
+					<span class="slot"><img src="img/game/inv_boots_05.png" alt=""></span>
+				</div>
+				<div class="gtitle gap">Consumíveis<span class="c">(5)</span></div>
+				<div class="grid c12">
+					<span class="slot"><img src="img/game/inv_potion_51.png" alt=""><span class="cnt">4</span></span>
+					<span class="slot"><img src="img/game/inv_misc_food_11.png" alt=""><span class="cnt">20</span></span>
+					<span class="slot"><img src="img/game/inv_drink_07.png" alt=""><span class="cnt">20</span></span>
+					<span class="slot"><img src="img/game/inv_stone_sharpeningstone_01.png" alt=""><span class="cnt">5</span></span>
+					<span class="slot"><img src="img/game/inv_stone_weightstone_01.png" alt=""><span class="cnt">3</span></span>
+				</div>
+				<div class="gtitle gap">Materiais<span class="c">(10)</span></div>
+				<div class="grid c12">
+					<span class="slot"><img src="img/game/inv_misc_gem_amethyst_02.png" alt=""></span>
 					<span class="slot"><img src="img/game/inv_fabric_linen_01.png" alt=""><span class="cnt">20</span></span>
 					<span class="slot"><img src="img/game/inv_fabric_linen_01.png" alt=""><span class="cnt">14</span></span>
 					<span class="slot"><img src="img/game/inv_fabric_linen_02.png" alt=""><span class="cnt">6</span></span>
 					<span class="slot"><img src="img/game/inv_ore_copper_01.png" alt=""><span class="cnt">20</span></span>
-					<span class="slot"><img src="img/game/inv_ingot_02.png" alt=""><span class="cnt">12</span></span>
 					<span class="slot"><img src="img/game/inv_stone_01.png" alt=""><span class="cnt">20</span></span>
+					<span class="slot"><img src="img/game/inv_ingot_02.png" alt=""><span class="cnt">12</span></span>
 					<span class="slot"><img src="img/game/inv_misc_flower_02.png" alt=""><span class="cnt">17</span></span>
-					<span class="slot"><img src="img/game/inv_misc_powder_tin.png" alt=""><span class="cnt">4</span></span>
-					<span class="slot"><img src="img/game/inv_stone_sharpeningstone_01.png" alt=""><span class="cnt">5</span></span>
-					<span class="slot"><img src="img/game/inv_stone_weightstone_01.png" alt=""><span class="cnt">3</span></span>
-					<span class="slot q2"><img src="img/game/inv_pants_03.png" alt=""><b class="ov lv" style="color:var(--q2)">15</b><b class="ov up" style="color:#FF594D">-4%</b></span>
-					<span class="slot q3"><img src="img/game/inv_mace_01.png" alt=""><b class="ov lv" style="color:var(--q3)">26</b><b class="ov boe">BoE</b></span>
-					<span class="slot"><img src="img/game/inv_misc_ribbon_01.png" alt=""></span>
-					<span class="slot"><img src="img/game/inv_bracer_03.png" alt=""></span>
 					<span class="slot"><img src="img/game/inv_misc_dust_02.png" alt=""><span class="cnt">8</span></span>
-					<span class="slot"><img src="img/game/inv_misc_gem_amethyst_02.png" alt=""></span>
-					<span class="slot"><img src="img/game/inv_misc_food_11.png" alt=""><span class="cnt">20</span></span>
-					<span class="slot"><img src="img/game/inv_drink_07.png" alt=""><span class="cnt">20</span></span>
-					<span class="slot"><img src="img/game/inv_potion_51.png" alt=""><span class="cnt">4</span></span>
-					<span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+					<span class="slot"><img src="img/game/inv_misc_powder_tin.png" alt=""><span class="cnt">4</span></span>
+				</div>
+				<div class="gtitle gap">Bolsas e munição<span class="c">(2)</span></div>
+				<div class="grid c12">
 					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
 					<span class="slot"><img src="img/game/inv_ammo_arrow_02.png" alt=""><span class="cnt">200</span></span>
-					<span class="slot"><img src="img/game/inv_boots_05.png" alt=""></span>
-					<span class="slot"><img src="img/game/inv_misc_bone_02.png" alt=""><span class="cnt">5</span></span>
+				</div>
+				<div class="gtitle gap">Diversos<span class="c">(2)</span></div>
+				<div class="grid c12">
+					<span class="slot"><img src="img/game/inv_misc_ribbon_01.png" alt=""></span>
 					<span class="slot"><img src="img/game/inv_misc_shell_03.png" alt=""></span>
-					<span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
-					<span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+				</div>
+				<div class="gtitle gap">Lixo<span class="c">(1)</span></div>
+				<div class="grid c12">
+					<span class="slot junk"><img src="img/game/inv_misc_bone_02.png" alt=""><img class="coin" src="img/game/ui-goldicon.png" alt=""><span class="cnt">5</span></span>
+				</div>
+				<div class="gtitle gap">Livres<span class="c">(24)</span></div>
+				<div class="grid c12">
+					<span class="slot"><b class="freen">24</b></span>
 				</div>
 			</div>
-			<div class="abs foot-line" style="top:268px"></div>
+			<div class="abs foot-line" style="top:545px"></div>
 			<div class="abs foot">
 				<span class="free">24/48</span>
-				<span style="display:flex;gap:4px"><span class="tb s22"><img src="img/Hub/Media/buyslot.png" alt=""></span><span class="tb s22"><img src="img/Hub/Media/bank.png" alt=""></span></span>
+				<span style="display:flex;gap:4px"><span class="tb s22 is-hover"><img src="img/Hub/Media/buyslot.png" alt=""></span><span class="tb s22"><img src="img/Hub/Media/bank.png" alt=""></span></span>
 			</div>
-			<span class="mk" style="left:444px;top:276px">21</span>
+			<span class="mk" style="left:444px;top:553px">21</span>
+		</div>
+		<div class="ftip has-mk" style="max-width:300px">
+			<div class="tt" style="color:var(--text)">Comprar espaço</div>
+			<div class="line"><span>Custo</span><span class="coins">25<img src="img/game/ui-goldicon.png" alt=""></span></div>
+			<div class="t-muted" style="margin-top:2px">Adiciona um compartimento de bolsa ao banco. O jogo pede para confirmar o preço; depois, basta arrastar uma bolsa para o espaço vazio na barra de bolsas, no topo do banco.</div>
+			<span class="mk" style="left:0;top:0">31</span>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">19</span><div><b>Ferramentas do banco</b> — as mesmas do inventário mais “Depositar reagentes” (frasco): leva materiais de profissão e reagentes das bolsas para o banco, 8 por vez. Organizar e depositar só aparecem no banqueiro.<span class="src">Container.lua:1118 · DepositReagents :1318</span></div></li>
-		<li><span class="n">20</span><div><b>Barra do banco</b> — aparece sozinha enquanto há uma vaga de bolsa comprada e vazia (o poço do jogo), para soltar uma bolsa nela.<span class="src">IsBagBarShown · Container.lua:116</span></div></li>
-		<li><span class="n">21</span><div><b>Comprar vaga e banco da Blizzard</b> (22 px) — comprar abre o banco do jogo, onde a compra é feita (dica com o preço, vermelho sem dinheiro); o outro troca para a janela da Blizzard.<span class="src">CreateBuySlotButton · Container.lua:558 · :1187</span></div></li>
-		<li><span class="n">22</span><div><b>Título</b> — “Banco”; longe do banqueiro mostra o que foi guardado da última visita com “Banco (offline)” e sem os botões que mexem nos itens.<span class="src">UpdateTitle · Container.lua:794</span></div></li>
+		<li><span class="n">19</span><div><b>Ferramentas do banco</b> — as mesmas do inventário mais “Depositar reagentes” (frasco): leva materiais de profissão e reagentes das bolsas para o banco, 8 por vez (em combate para e termina depois). Organizar e depositar só aparecem no banqueiro. A visão por tipo vale por janela: o banco tem a sua.<span class="src">Container.lua:1570 · DepositReagents :1769</span></div></li>
+		<li><span class="n">20</span><div><b>Barra do banco</b> — aparece sozinha enquanto há uma vaga de bolsa comprada e vazia (o poço do jogo), para soltar uma bolsa nela. O banco com o ícone pintado (<code>Media/Bags/bag_bank</code>).<span class="src">IsBagBarShown · Container.lua:135 · PAINTED_BAG :1366</span></div></li>
+		<li><span class="n">21</span><div><b>Comprar espaço e banco da Blizzard</b> (22 px) — sobre o nosso botão fica, invisível, o botão do próprio jogo para addons (<code>BankPanelPurchaseButtonScriptTemplate</code>), só com dinheiro suficiente: o clique abre a confirmação do jogo com o preço, e o “Sim” compra no código do jogo. Sem dinheiro, o nosso fica cinza. Some quando não há mais o que comprar. O outro botão troca para a janela da Blizzard.<span class="src">CreateBuySlotButton · Container.lua:946 · UpdateBuySlot :983</span></div></li>
+		<li><span class="n">22</span><div><b>Título</b> — “Banco”; longe do banqueiro mostra o que foi guardado da última visita com “Banco (offline)” e sem os botões que mexem nos itens.<span class="src">UpdateTitle · Container.lua:1216</span></div></li>
+		<li><span class="n">31</span><div><b>Dica de Comprar espaço</b> — o título, “Custo” com o preço (vermelho e “Dinheiro insuficiente.” sem dinheiro) e o texto novo em cinza: o jogo pede para confirmar o preço; depois, basta arrastar uma bolsa para o espaço vazio da barra de bolsas.<span class="src">BuySlotOnEnter · Container.lua:890 · Hub/Locale.lua BUY_SLOT_TIP</span></div></li>
 	</ol>
 </section>
 
@@ -402,7 +542,9 @@
 		<li>O retrato é o rosto 3D do personagem (<code>SetPortraitTexture</code>); aqui vai o ícone da classe, que é o que aparece ao ver outro personagem.</li>
 		<li>O brilho de item novo pulsa (0,8 s, ida e volta); a moldura de missão e o brilho são texturas do jogo pintadas de dourado, aqui aproximadas com borda e sombra. A borda de qualidade é a do jogo (<code>SetItemButtonQuality</code>), aqui uma borda colorida.</li>
 		<li>Recarga dos itens (o relógio escuro sobre o ícone), item travado enquanto é movido e o botão “Vender lixo” no rodapé (só no mercador, com a quantidade e o valor) não aparecem.</li>
-		<li>O chaveiro, quando aberto pelo botão do HUD, aparece num grupo próprio com título dobrável “▸ Chaveiro (3)”. Moedas marcadas para a mochila ficam à esquerda do dinheiro, com um filete entre elas.</li>
+		<li>O chaveiro, quando aberto pelo botão do HUD, aparece num grupo próprio no fim (nas duas visões), com o título dobrável no mesmo estilo das seções: chevron, “Chaveiro (3)” e o filete; abrir e recolher tocam o som de marcar e desmarcar. Moedas marcadas para a mochila ficam à esquerda do dinheiro, com um filete entre elas.</li>
+		<li>Visão por tipo: a classificação vem só da classe do item (<code>GetItemInfoInstant</code>); item de missão nunca é lixo, e o cinza vai para Lixo antes da classe. A seção Receitas não aparece aqui (nenhuma receita nas bolsas). Com várias bolsas de profissão de tipos diferentes, “Livres” ganha um espaço por tipo, cada um na cor dele, na ordem em que as bolsas vêm. Bolsas de outro personagem e o banco longe do banqueiro usam os dados salvos, nas mesmas seções.</li>
+		<li>A ordem dos itens dentro de cada seção nas cenas é aproximada (qualidade, classe, subclasse, ID do item, bolsa e espaço): os IDs não aparecem no HTML.</li>
 		<li>A janela muda de escala com a opção “Escala da janela”; o mockup está em 1,00. A janela do banco, o retrato e o menu de personagens trocam para o modo offline quando outro personagem é escolhido.</li>
 	</ul>
 </div>

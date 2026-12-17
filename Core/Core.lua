@@ -58,13 +58,18 @@ function F.ReadableText(value)
 	if type(value) == "string" and not issecretvalue(value) and value ~= "" then return value end
 end
 
--- A text lower case and without the Portuguese accents, for a search that ignores both ("" for
--- anything not a string). The windows' searches fold the query and what they look in alike.
+-- A text lower case and without accents (the Portuguese ones and the other Latin ones: è, ä, î,
+-- ñ...), for a search that ignores both ("" for anything not a string). The windows' searches
+-- and the options' (Settings/Registry.lua) fold the query and what they look in alike.
 local ACCENTS = {
 	["á"] = "a", ["â"] = "a", ["ã"] = "a", ["à"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i",
 	["ó"] = "o", ["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ü"] = "u", ["ç"] = "c",
 	["Á"] = "a", ["Â"] = "a", ["Ã"] = "a", ["À"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i",
 	["Ó"] = "o", ["Ô"] = "o", ["Õ"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ç"] = "c",
+	["ä"] = "a", ["è"] = "e", ["ë"] = "e", ["ì"] = "i", ["î"] = "i", ["ï"] = "i",
+	["ò"] = "o", ["ö"] = "o", ["ù"] = "u", ["û"] = "u", ["ñ"] = "n",
+	["Ä"] = "a", ["È"] = "e", ["Ë"] = "e", ["Ì"] = "i", ["Î"] = "i", ["Ï"] = "i",
+	["Ò"] = "o", ["Ö"] = "o", ["Ù"] = "u", ["Û"] = "u", ["Ñ"] = "n",
 }
 function F.Fold(text)
 	if type(text) ~= "string" or issecretvalue(text) then return "" end
@@ -617,7 +622,7 @@ local REQUIRED = {
 	function() return F.Friends and F.Friends.Open and F.Friends.ApplyScale end,
 	function() return F.Mailbox and F.Mailbox.Open and F.Mailbox.Run and F.Mailbox.ApplyScale end,
 	function() return F.Crafting and F.Crafting.Open and F.Crafting.ApplyScale and F.Crafting.BuildLevel end,
-	function() return F.Auction and F.Auction.Open and F.Auction.ApplyScale end,
+	function() return F.Auction and F.Auction.Prices and F.Auction.PaintSellHints end,
 	function() return F.Trainer and F.Trainer.Open and F.Trainer.ApplyScale end,
 	function() return F.Vendor and F.Vendor.Open and F.Vendor.ApplyScale end,
 	function() return F.Macros and F.Macros.Open and F.Macros.ApplyScale end,

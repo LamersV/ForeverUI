@@ -9,8 +9,8 @@
 	cyan; our painted icons), the same as Blizzard/GroupFinder.lua and Blizzard/Professions.lua.
 	  * the progress track ("Trilha de progresso"): the crown / shield emblem and its points
 	    stay the game's art (on our body: the page's background goes), the label in our font;
-	    the progress bar as our bars (Blizzard/StatusBars.lua: a dark track with a neutral rim,
-	    a rounded cyan pill with a vertical gradient and a gloss line); each reward card in our
+	    the progress bar as every bar (Theme/Bars.lua: the dark track with its soft gold rim,
+	    the rounded cyan fill with its gradient and highlight line); each reward card in our
 	    card (the rim in its state: the last one earned cyan with a soft cyan wash, the others
 	    earned gold, the ones still ahead neutral), the reward's icon in our box (its rim the
 	    card's colour), the threshold diamond as a small box of ours with the number in our
@@ -46,7 +46,8 @@
 	  * RewardTrackPage: Background (atlas), Icon (the emblem), Points, PointsLabel,
 	    ProgressBarBackground (850 x 12), LegacyRewardProgressBar (LegacyProgressBarTemplate: a
 	    StatusBar, its fill an atlas, ProgressBarFrame, Text; SetMinMaxValues / SetValue by
-	    SetupProgressDetails: followed), LegacyRewardProgressFrame (RewardProgressFrameTemplate,
+	    SetupProgressDetails: our fill follows the game's by anchors, nothing read),
+	    LegacyRewardProgressFrame (RewardProgressFrameTemplate,
 	    elements LegacyRewardCardTemplate < RenownLevelMixin, made by its Init from the page's
 	    SetupRewardTrack: followed). A card: RewardCardBG / Highlight / Icon / LevelSquare /
 	    EarnedCheckmark / IconBorder (its Textures array; atlases set by Refresh from the card's
@@ -82,8 +83,9 @@
 	Taint: as every skin, only looks: our textures are made on the game's frames but kept in
 	Blizzard/Window.lua's weak table (and this file's), never a field on a game frame; art is
 	faded with alpha 0 (vertex alpha too where the game sets the alpha); hooks are hooksecurefunc
-	only (listed above, plus each scroll box's Update); the frames of ours (the medallion, a
-	sizer per bar) are our own. Nothing of the game's is shown, hidden, moved or scripted; the
+	only (listed above, plus each scroll box's Update and, by Theme/Bars.lua, each bar fill's
+	SetAlpha / Show / Hide); the frame of ours (the medallion) is our own. Nothing of the game's
+	is shown, hidden, moved or scripted; the
 	side tabs are made as high as our bookmarks (Kit.SideTabBox: not protected, out of combat).
 	The first pass waits for the end of combat.
 --]]
@@ -104,7 +106,8 @@ F.AddStrings({
 
 local Legacy = {}
 local parts = Kit.parts
-local bars = setmetatable({}, {__mode = "k"}) -- a game's progress bar -> our track, fill, gloss
+local Bars = T.Bars
+local bars = setmetatable({}, {__mode = "k"}) -- a game's progress bar -> our round fill (T.Bars)
 local window -- LegacySystemFrame
 local trackPage -- its RewardTrackPage
 local medallion -- our medallion's textures (disc, shield, icon; also in parts)
@@ -115,11 +118,8 @@ local TITLE_H = 22 -- the title bar
 -- square in the top left corner), the shield SHIELD_H high in it
 local SHIELD_H = 30
 local PORTRAIT_ATLAS = "Legacy-up-c60"
--- the bars (as Blizzard/StatusBars.lua): our track BAR_OUTSET past the game's bar, our pill
--- filling the bar's own rect, lighter at the top, a gloss line
+-- the bars (T.Bars, every bar's look): our track BAR_OUTSET past the game's bar
 local BAR_OUTSET = 2
-local BAR_COLOUR = T.color.accent
-local TOP_LIFT, BOTTOM_DIM, GLOSS_ALPHA = 0.25, 0.25, 0.18
 local NUMBER_FONT = T.font.Number:GetFont()
 -- a reward card (216 x 241, the track lays them 5 px over each other): our card CARD_X in from
 -- its sides, CARD_TOP below its top (the diamond's middle) and CARD_BOTTOM above its bottom;
@@ -131,10 +131,9 @@ local SEARCH_H = 22 -- the search boxes (as Blizzard/Professions.lua's)
 local TREE_CARD_X, TREE_CARD_Y = 12, 8 -- a tree button's box in from the game's card art
 local SUMMARY_PAD = 4 -- the tree's points box past the game's frame art
 local CRITERIA_INSET = 1 -- an objective row's box
-local NODE_OUTSET = 1 -- a talent node's box past its icon (as Blizzard/Talents.lua)
-local SPEND_SIZE = 13
-local SPEND_PAD_X, SPEND_PAD_Y = 3, 2
-local SPEND_BOX_ATLAS = "talents-square-box-c60" -- (lower case: compared lowered)
+-- the Legacy node template's unnamed box behind the rank (ARTWORK 1, an atlas): faded by
+-- Kit.TalentNode (compared lower case)
+local SPEND_BOX_ATLAS = "talents-square-box-c60"
 local CROP = Kit.CROP
 
 
@@ -251,73 +250,21 @@ end
 
 --[[ Progress bars (LegacyProgressBarTemplate: a StatusBar) ]]--
 
--- our pill's width: the bar's value as a share of its width
-local function SizeBar(bar)
-	local refs = bars[bar]
-	if not refs then return end
-	Fade(bar:GetStatusBarTexture(), true)
-	local low, high = bar:GetMinMaxValues()
-	local value = bar:GetValue()
-	local ratio = 0
-	if type(low) == "number" and type(high) == "number" and type(value) == "number" and high > low then
-		ratio = math.min(math.max((value - low) / (high - low), 0), 1)
-	end
-	local width = bar:GetWidth()
-	local fill = width and width * ratio or 0
-	if type(fill) ~= "number" or fill < 1 then
-		refs.fill:Hide()
-		refs.gloss:Hide()
-		return
-	end
-	refs.fill:SetWidth(fill)
-	refs.fill:Show()
-	refs.gloss:SetShown(fill > 8)
-end
-
--- the fill as our rounded pill, lighter at the top (as Blizzard/StatusBars.lua's)
-local function Pill(owner)
-	local fill = Sliced(owner, "fill", "ARTWORK", 2)
-	local r, g, b = BAR_COLOUR[1], BAR_COLOUR[2], BAR_COLOUR[3]
-	local function Lift(c) return math.min(c + (1 - c) * TOP_LIFT, 1) end
-	local dim = 1 - BOTTOM_DIM
-	if fill.SetGradient and CreateColor then
-		fill:SetGradient("VERTICAL", CreateColor(r * dim, g * dim, b * dim, 1), CreateColor(Lift(r), Lift(g), Lift(b), 1))
-	else
-		fill:SetVertexColor(r, g, b, 1)
-	end
-	return fill
-end
-
--- Our track (a dark fill and a neutral rim BAR_OUTSET past the bar), our pill over the bar's
--- rect and its gloss, all textures on the bar itself (its Text, OVERLAY, stays on top); the
--- game's fill, frame and background faded. A frame of ours (no textures) sizes the pill again
--- when the bar's width changes.
+-- Every bar's look (Theme/Bars.lua): our dark track and its soft gold rim BAR_OUTSET past the
+-- bar, our rounded cyan fill over the game's fill (held at alpha 0 under it; ours takes its rect
+-- by anchors, so the bar's value is never read), all textures on the bar itself (its Text,
+-- OVERLAY, stays on top); the game's frame and background faded.
 local function DressBar(bar, background)
-	if not (IsFrame(bar) and bar.GetStatusBarTexture and bar.GetMinMaxValues) or bars[bar] then return end
-	Fade(bar:GetStatusBarTexture(), true)
+	if not (IsFrame(bar) and bar.GetStatusBarTexture) or bars[bar] then return end
 	Fade(bar.ProgressBarFrame)
 	Fade(background)
-	local track = Kit.Around(Sliced(bar, "fill", "BACKGROUND", -8), bar, BAR_OUTSET)
-	track:SetVertexColor(T.RGBA("surface", 0.85))
-	Kit.Around(Sliced(bar, "rim", "BORDER", -8, "edgeHover"), bar, BAR_OUTSET)
-	local fill = Pill(bar)
-	fill:SetPoint("TOPLEFT", bar, "TOPLEFT")
-	fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
-	fill:Hide()
-	local gloss = bar:CreateTexture(nil, "ARTWORK", nil, 3)
-	gloss:SetColorTexture(1, 1, 1, GLOSS_ALPHA)
-	gloss:SetHeight(1)
-	gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 3, -1)
-	gloss:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -3, -1)
-	gloss:Hide()
-	local sizer = CreateFrame("Frame", nil, bar)
-	sizer:SetAllPoints(bar)
-	sizer:SetScript("OnSizeChanged", function() F.Call(SizeBar, bar) end) -- (our own frame)
-	bars[bar] = {fill = fill, gloss = gloss, sizer = sizer}
-	hooksecurefunc(bar, "SetValue", SizeBar)
-	hooksecurefunc(bar, "SetMinMaxValues", SizeBar)
+	-- (the rim under the bar's Text: ARTWORK, over our fill and its highlight line)
+	Bars.Track(bar, bar, BAR_OUTSET, BAR_OUTSET, "ARTWORK", 3)
+	local refs = Bars.RoundFill(bar)
+	Bars.RoundFillOn(refs, bar:GetStatusBarTexture())
+	Bars.PaintRoundFill(refs, T.RGBA("accent"))
+	bars[bar] = refs
 	NumberFont(bar.Text, "OUTLINE")
-	SizeBar(bar)
 end
 
 
@@ -440,36 +387,7 @@ local function DressTrack(page)
 end
 
 
---[[ Buttons, search box, filter (as Blizzard/Talents.lua and Blizzard/Professions.lua) ]]--
-
-local function PaintButton(button)
-	local part = parts[button]
-	if type(part) ~= "table" or not part.button then return end
-	local enabled = button:IsEnabled() and true or false
-	if part.enabled == enabled then return end -- (UpdateConfigButtonsState runs every frame)
-	part.enabled = enabled
-	local style = Skin.styles.button[enabled and "normal" or "disabled"]
-	part.fill:SetVertexColor(T.RGBA(style[1]))
-	part.rim:SetVertexColor(T.RGBA(style[2]))
-end
-
--- UIPanelButtonTemplate: its three pieces faded (the game gives them files only), our button box
-local function DressButton(button)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Middle)
-	Fade(button.Right)
-	Fade(button:GetHighlightTexture())
-	local fill = Sliced(button, "fill", "BACKGROUND", -8)
-	fill:SetAllPoints(button)
-	local rim = Sliced(button, "rim", "BORDER", -8)
-	rim:SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[button] = {button = true, fill = fill, rim = rim}
-	PaintButton(button)
-	hooksecurefunc(button, "SetEnabled", PaintButton)
-end
-
+--[[ Search box, filter (as Blizzard/Talents.lua and Blizzard/Professions.lua) ]]--
 
 -- WowStyle1FilterDropdown: its background atlas faded (set again on each state), our box
 local DressFilter = Kit.FilterDropdown
@@ -482,108 +400,6 @@ local function DressDivider(divider)
 	line:SetPoint("TOP", divider, "TOP")
 	line:SetPoint("BOTTOM", divider, "BOTTOM")
 	parts[divider] = line
-end
-
-
---[[ Tree: the talent nodes (as Blizzard/Talents.lua) ]]--
-
--- the rim's colour from the state the game computed and the ranks bought
-local function NodeColour(button)
-	local util = _G.TalentButtonUtil
-	local states = type(util) == "table" and util.BaseVisualState
-	local state = button.visualState
-	if type(states) ~= "table" or state == nil then return "rimSoft" end
-	if state == states.Maxed then return "success" end
-	if state == states.RefundInvalid or state == states.DisplayError then return "danger" end
-	if state == states.Gated or state == states.Locked or state == states.Disabled then return "edge" end
-	local info = button.nodeInfo
-	local bought = type(info) == "table" and tonumber(info.ranksPurchased) or 0
-	if state == states.Normal or bought > 0 then return "gold" end
-	return "rimSoft"
-end
-
-local function PaintNode(button)
-	local part = parts[button]
-	if type(part) ~= "table" or not part.node then return end
-	part.rim:SetVertexColor(T.RGBA(NodeColour(button)))
-	Fade(button.StateBorderHover, true)
-	Fade(button.BorderSheen, true)
-	if part.box then
-		local text = button.SpendText
-		local shown = IsFrame(text) and (text:GetText() or "") ~= ""
-		part.box:SetShown(shown)
-		part.boxRim:SetShown(shown)
-	end
-end
-
-local function CropNode(button)
-	local icon = button.Icon
-	if parts[button] and IsFrame(icon) and not (icon.GetAtlas and icon:GetAtlas()) then
-		icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
-	end
-end
-
-local function IsSquareNode(button)
-	local mixin = _G.TalentButtonArtMixin
-	local sets = type(mixin) == "table" and mixin.ArtSet
-	local art = button.artSet
-	return type(sets) == "table" and art ~= nil and (art == sets.LegacySquare or art == sets.Square)
-end
-
--- the Legacy template's unnamed box behind the rank (ARTWORK 1, an atlas)
-local function FadeSpendBox(button)
-	for _, region in ipairs({button:GetRegions()}) do
-		if region:IsObjectType("Texture") then
-			local atlas = region.GetAtlas and region:GetAtlas()
-			if type(atlas) == "string" and atlas:lower() == SPEND_BOX_ATLAS then region:SetAlpha(0) end
-		end
-	end
-end
-
-local function DressNode(button)
-	if parts[button] or not IsFrame(button) or not IsSquareNode(button) then return end
-	if InCombatLockdown() and button:IsProtected() then return end
-	local icon = button.Icon
-	if not (IsFrame(icon) and icon:IsObjectType("Texture")) then return end
-	Fade(button.Shadow)
-	Fade(button.StateBorder)
-	Fade(button.StateBorderHover, true)
-	Fade(button.BorderSheen, true)
-	Fade(button.SelectableGlow, true)
-	FadeSpendBox(button)
-	Kit.Around(Sliced(button, "fill", "BACKGROUND", -8, "control"), icon, NODE_OUTSET)
-	local rim = Kit.Around(Sliced(button, "rim", "ARTWORK", 3, "rimSoft"), icon, NODE_OUTSET)
-	Kit.Around(Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"), icon, NODE_OUTSET)
-	local part = {node = true, rim = rim}
-	local text = button.SpendText
-	if IsFrame(text) and text:IsObjectType("FontString") then
-		if NUMBER_FONT then text:SetFont(NUMBER_FONT, SPEND_SIZE, "") end
-		Kit.Shadowed(text)
-		if type(button.spendTextShadows) == "table" then
-			for _, shadow in ipairs(button.spendTextShadows) do Fade(shadow) end
-		end
-		local box = Sliced(button, "fill", "OVERLAY", 0)
-		box:SetVertexColor(T.RGBA("window", 0.9))
-		box:SetPoint("TOPLEFT", text, "TOPLEFT", -SPEND_PAD_X, SPEND_PAD_Y)
-		box:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", SPEND_PAD_X, -SPEND_PAD_Y)
-		local boxRim = Sliced(button, "rim", "OVERLAY", 1, "rimSoft")
-		boxRim:SetAllPoints(box)
-		part.box, part.boxRim = box, boxRim
-	end
-	parts[button] = part
-	CropNode(button)
-	for _, method in ipairs({"UpdateStateBorder", "UpdateSpendText"}) do
-		if type(button[method]) == "function" then hooksecurefunc(button, method, PaintNode) end
-	end
-	if type(button.UpdateIconTexture) == "function" then hooksecurefunc(button, "UpdateIconTexture", CropNode) end
-	PaintNode(button)
-end
-
-local function DressNodes(panel)
-	if type(panel.EnumerateAllTalentButtons) ~= "function" then return end
-	for button in panel:EnumerateAllTalentButtons() do
-		if not parts[button] then F.Call(DressNode, button) end
-	end
 end
 
 
@@ -639,14 +455,12 @@ local function DressTraitPanel(panel)
 	if IsFrame(icon) and Kit.Font(icon.SelectedTreeLabel, "Title", "title", true) then
 		Kit.Shadowed(icon.SelectedTreeLabel)
 	end
-	F.Call(DressButton, panel.ApplyButton)
+	-- Apply: the window's main button (Kit.StyledButton paints it on a change only: the game sets
+	-- its state every frame, UpdateConfigButtonsState from its OnUpdate)
+	F.Call(Kit.StyledButton, panel.ApplyButton, "primary")
 	F.Call(Kit.SearchBox, panel.SearchBox, SEARCH_H)
-	F.Call(DressNodes, panel)
-	if type(panel.OnButtonNodeIDSet) == "function" then
-		hooksecurefunc(panel, "OnButtonNodeIDSet", function(_, button)
-			if IsFrame(button) and not parts[button] then F.Call(DressNode, button) end
-		end)
-	end
+	-- the nodes (as the talents': Kit.TalentNodes), the template's own box behind the rank faded
+	F.Call(Kit.TalentNodes, panel, {spendBoxAtlas = SPEND_BOX_ATLAS})
 end
 
 local function DressTree(page)

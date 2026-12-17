@@ -32,8 +32,12 @@
 	The page is over everything in the panes, whose levels the game's XML sets outright: the 3D
 	model (50), the item slots (100), the collapse button (510), and the level line
 	(PaperDollLevelInfo) and the detail panes (CharacterFrameSidePaneTemplate) in the HIGH strata
-	(520). The medallion is lifted over the page while one shows. Its title and hint sit right of
-	the medallion, its content under them, down to our body's foot under the window.
+	(520). The medallion is lifted over the page while one shows. The page's title is the
+	window's while it shows (Kit.CharacterCover.title, gold, as the game's tabs put theirs); its
+	view's hint sits right of the medallion as a note, its content under it, down to our body's
+	foot under the window. Its back is our body's gradient as it runs there (no lighter band at
+	our rim). The pages go with the character window's dress: with that skin off (or left to
+	another addon) there is no tab and no page, and view:Open() only says so in the chat.
 
 	Taint: the tabs and the pages are frames of ours (children of the window, so they go with
 	it); on the window, hooksecurefunc only (OnModeTabClicked, ShowSubFrame, UpdateTabLayout) and
@@ -45,9 +49,18 @@ local _, F = ...
 local T = F.Theme
 local UI = F.UI
 local Kit = F.SkinKit
+local L = F.L
 
-local EDGE = T.space.xs -- the tab's box from its left (as Blizzard/Character.lua's: our body past the window's edge)
-local TITLE_H = 25 -- the window's title bar (Blizzard/Character.lua)
+F.AddStrings({
+	CHARPAGE_NEEDS_SKIN = "%s is a page of the character window in our look: turn on \"%s\" (Options > %s) and /reload.",
+}, {
+	CHARPAGE_NEEDS_SKIN = "%s é uma página da janela do personagem no nosso visual: ligue \"%s\" (Opções > %s) e dê /reload.",
+})
+
+-- the window's dress (Blizzard/Character.lua, loaded before this file): its title bar's height,
+-- our body past the window's edges (the tab's box from its left), our body, the medallion, the title
+local cover = Kit.CharacterCover
+local EDGE, TITLE_H = cover.edge, cover.titleH
 local PAD = T.space.md
 local PAGE_LEVEL = 600 -- (HIGH strata: see above)
 
@@ -69,19 +82,16 @@ local function Repaint()
 	for _, page in ipairs(pages) do
 		if page.tab then Kit.PaintTabBox(page.tab.box, page == current) end
 	end
-	local cover = Kit.CharacterCover
-	if cover then
-		local spec = current and (current.view and current.view.spec.icon and current.view.spec or current.spec)
-		cover.icon = spec and ("Media/Tabs/" .. spec.icon) or nil
-		if cover.Repaint then F.Call(cover.Repaint) end
-	end
+	local spec = current and (current.view and current.view.spec.icon and current.view.spec or current.spec)
+	cover.icon = spec and ("Media/Tabs/" .. spec.icon) or nil
+	cover.title = current and current.spec.title or nil -- (the window's title while the page shows)
+	if cover.Repaint then F.Call(cover.Repaint) end
 end
 
 -- The medallion (Blizzard/Character.lua's frame, ours) over the page's top left corner while
 -- one shows, back where it was after.
 local function LiftMedallion(up)
-	local cover = Kit.CharacterCover
-	local holder = cover and cover.medallion
+	local holder = cover.medallion
 	if not F.IsFrame(holder) then return end
 	if up and not medalWas then
 		medalWas = {holder:GetFrameStrata(), holder:GetFrameLevel()}
@@ -155,9 +165,16 @@ local function BuildTab(page)
 	DressTab(page)
 end
 
--- Once the character window is there (Camelot's, with its side tabs): else no tab.
+-- Our pages go with the character window's dress (Blizzard/Character.lua, dressed at login):
+-- without it (that skin off, or left to another addon) no tab and no page.
+local function Dressed()
+	return F.Skins and F.Skins.applied.character and true or false
+end
+
+-- Once the character window is there (Camelot's, with its side tabs) and dressed: else no tab.
 local function Attach()
 	if character then return true end
+	if not Dressed() then return false end
 	local window = _G.CharacterFrame
 	if not (F.IsFrame(window) and F.IsFrame(window.ModeTabs) and type(window.ModeTabs.Tabs) == "table") then
 		return false
@@ -165,8 +182,7 @@ local function Attach()
 	character = window
 	for _, page in ipairs(pages) do BuildTab(page) end
 	PlaceTabs()
-	local cover = Kit.CharacterCover
-	if cover then cover.open = function() return current ~= nil end end
+	cover.open = function() return current ~= nil end
 	for _, method in ipairs({"OnModeTabClicked", "ShowSubFrame"}) do
 		if type(character[method]) == "function" then hooksecurefunc(character, method, Close) end
 	end
@@ -209,6 +225,34 @@ local function BuildViewTabs(page)
 	frame.body:SetPoint("BOTTOMRIGHT", frame.content, "BOTTOMRIGHT")
 end
 
+-- a share t (0 at the bottom, 1 at the top) of our body's gradient (Skin.Window: window at its
+-- bottom, windowTop at its top)
+local function GradientAt(t)
+	local low, high = T.color.window, T.color.windowTop
+	t = math.max(0, math.min(1, t))
+	return CreateColor(low[1] + (high[1] - low[1]) * t, low[2] + (high[2] - low[2]) * t,
+		low[3] + (high[3] - low[3]) * t, 1)
+end
+
+-- The page's back: our body's gradient as it runs behind the page, opaque (the window's token is
+-- a touch see-through: the panes under the page showed), so no lighter band shows between the
+-- page and our rim and no step under the title's line. Flat (the window's colour) when our body
+-- is not there (the character window's skin off) or not laid out yet.
+local function PaintBack(frame)
+	local back, body = frame.back, cover.body
+	local top, bottom = frame:GetTop(), frame:GetBottom()
+	local bodyTop = F.IsFrame(body) and body:GetTop()
+	local bodyBottom = F.IsFrame(body) and body:GetBottom()
+	if not (top and bottom and bodyTop and bodyBottom and bodyTop > bodyBottom and back.SetGradient and CreateColor) then
+		local r, g, b = T.RGBA("window")
+		back:SetColorTexture(r, g, b, 1)
+		return
+	end
+	local height = bodyTop - bodyBottom
+	back:SetColorTexture(1, 1, 1, 1)
+	back:SetGradient("VERTICAL", GradientAt((bottom - bodyBottom) / height), GradientAt((top - bodyBottom) / height))
+end
+
 local function BuildFrame(page)
 	local frame = CreateFrame("Frame", nil, character)
 	frame:SetPoint("TOPLEFT", character, "TOPLEFT", 0, -TITLE_H)
@@ -216,20 +260,28 @@ local function BuildFrame(page)
 	frame:SetFrameLevel(PAGE_LEVEL)
 	frame:EnableMouse(true)
 	frame:Hide()
-	local back = frame:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	local r, g, b = T.RGBA("window")
-	back:SetColorTexture(r, g, b, 1) -- (opaque: the window's token is a touch see-through)
+	frame.back = frame:CreateTexture(nil, "BACKGROUND")
+	frame.back:SetAllPoints()
+	PaintBack(frame)
 
-	-- (right of the medallion, which hangs over the page's top left corner)
+	-- (right of the medallion, which hangs over the page's top left corner); the page's title is
+	-- the window's (cover.title), here only when the window's title is not ours
 	local left = Kit.MEDALLION + T.space.sm
-	local title = UI.Label(frame, page.spec.title, "Heading")
-	title:SetPoint("TOPLEFT", left, -PAD)
-	title:SetPoint("TOPRIGHT", -PAD, -PAD)
-	title:SetJustifyH("LEFT")
+	local title
+	if not cover.titled then
+		title = UI.Label(frame, page.spec.title, "Heading")
+		title:SetPoint("TOPLEFT", left, -PAD)
+		title:SetPoint("TOPRIGHT", -PAD, -PAD)
+		title:SetJustifyH("LEFT")
+	end
 	local hint = UI.Label(frame, "", "Small")
-	hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -T.space.xs)
-	hint:SetPoint("TOPRIGHT", title, "BOTTOMRIGHT", 0, -T.space.xs)
+	if title then
+		hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -T.space.xs)
+		hint:SetPoint("TOPRIGHT", title, "BOTTOMRIGHT", 0, -T.space.xs)
+	else
+		hint:SetPoint("TOPLEFT", left, -PAD)
+		hint:SetPoint("TOPRIGHT", -PAD, -PAD)
+	end
 	hint:SetJustifyH("LEFT")
 	hint:SetTextColor(T.RGBA("textMuted"))
 	local content = CreateFrame("Frame", nil, frame)
@@ -240,6 +292,7 @@ local function BuildFrame(page)
 	page.frame = frame
 	BuildViewTabs(page)
 	frame:SetScript("OnSizeChanged", function(self)
+		F.Call(PaintBack, self)
 		local view = page.view
 		if view and view.frame and view.spec.resize then F.Call(view.spec.resize, view.frame, self:GetWidth() - 2 * PAD) end
 	end)
@@ -291,11 +344,11 @@ function Page:Show(view)
 	end
 	if not self.frame then BuildFrame(self) end
 	-- (down to our body's foot under the window, when the window is dressed: Blizzard/Character.lua)
-	local cover = Kit.CharacterCover
-	self.frame:SetPoint("BOTTOMRIGHT", character, "BOTTOMRIGHT", 0, -(cover and cover.foot or 0))
+	self.frame:SetPoint("BOTTOMRIGHT", character, "BOTTOMRIGHT", 0, -(cover.foot or 0))
 	current = self
 	LiftMedallion(true)
 	self.frame:Show()
+	F.Call(PaintBack, self.frame)
 	self:ShowView(view)
 	Repaint()
 end
@@ -309,6 +362,11 @@ function View:Refresh()
 end
 
 function View:Open()
+	if not Dressed() then
+		-- (a command, a link or a button asked for it: said in the chat, the window stays shut)
+		F:Print(L.CHARPAGE_NEEDS_SKIN:format(self.page.spec.title or "?", L.OPT_SKIN_CHARACTER, L.PAGE_SKINS))
+		return
+	end
 	if not Attach() then return end
 	if not character:IsShown() and ToggleCharacter then pcall(ToggleCharacter, "PaperDollFrame") end
 	if character:IsShown() then self.page:Show(self) end
@@ -340,8 +398,9 @@ function Kit.CharacterPage(spec)
 		PlaceTabs()
 	end
 	if page.frame then
-		page.frame.title:SetText(page.spec.title)
+		if page.frame.title then page.frame.title:SetText(page.spec.title) end
 		BuildViewTabs(page)
+		if current == page then Repaint() end -- (the window's title: the page's)
 	end
 	return view
 end

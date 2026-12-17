@@ -65,12 +65,11 @@ local SELECT_BAR = 2 -- the selected category's cyan bar
 
 --[[ Window ]]--
 
--- A dark card of ours on the body, out past region.
+-- A dark card of ours on the body, out past region (Skin.Panel: on the body's ARTWORK layer, the
+-- rim a sublevel over the fill).
 local function Card(body, region)
-	local fill = Skin.Sliced(body, "fill", "ARTWORK", 0, "surface")
-	fill:SetPoint("TOPLEFT", region, "TOPLEFT", -CARD_OUT, CARD_OUT)
-	fill:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", CARD_OUT, -CARD_OUT)
-	Skin.Sliced(body, "rim", "ARTWORK", 1, "edge"):SetAllPoints(fill)
+	Skin.Panel(body, {region = region, outset = CARD_OUT, layer = "ARTWORK", sublevel = 0,
+		rimLayer = "ARTWORK", rimSublevel = 1})
 end
 
 local function PaintTab(tab, selected)

@@ -1,10 +1,10 @@
 --[[
-	ForeverUI - Auction: the learned prices outside our window
+	ForeverUI - Auction: the learned prices in the game's window and on tooltips
 
-	  * learned from the game's window too: while an auctioneer is open and ours is not shown,
-	    the results of the game's own searches (the browse list's lowest price per item, an
-	    item's or a commodity's auctions) are kept as ours keeps them (Core.lua's Prices). Only
-	    read: the game's events, C_AuctionHouse getters
+	  * learned from the game's window: while an auctioneer is open, the results of the game's
+	    own searches (the browse list's lowest price per item, an item's or a commodity's
+	    auctions) are kept (Core.lua's Prices). Only read: the game's events, C_AuctionHouse
+	    getters
 	  * on item tooltips: "Auction: 12g 34s (2 d ago)", the lowest price seen of the item on this
 	    realm, on GameTooltip and ItemRefTooltip (TooltipDataProcessor's post call for items).
 	    Nothing for an item never seen, nor while the option is off
@@ -99,12 +99,7 @@ end
 
 local AH = C_AuctionHouse
 
-local function Learning()
-	return not (ns.IsShown and ns.IsShown())
-end
-
 local function LearnBrowse()
-	if not Learning() then return end
 	local ok, results = pcall(AH.GetBrowseResults)
 	if not (ok and type(results) == "table") then return end
 	for _, result in ipairs(results) do
@@ -116,7 +111,7 @@ end
 
 local function LearnCommodity(_, itemID)
 	itemID = ReadableNumber(itemID)
-	if not (itemID and Learning()) then return end
+	if not itemID then return end
 	local count = ReadableNumber(AH.GetNumCommoditySearchResults(itemID)) or 0
 	local lowest
 	for i = 1, count do
@@ -131,7 +126,7 @@ local function LearnCommodity(_, itemID)
 end
 
 local function LearnItem(_, itemKey)
-	if not (type(itemKey) == "table" and Learning()) then return end
+	if type(itemKey) ~= "table" then return end
 	local count = ReadableNumber(AH.GetNumItemSearchResults and AH.GetNumItemSearchResults(itemKey)) or 0
 	local lowest
 	for i = 1, count do

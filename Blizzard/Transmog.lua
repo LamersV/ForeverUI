@@ -148,13 +148,6 @@ local SLOT_BOX, SMALL_BOX, SLOT_ICON = 47, 30, 36
 -- is 25 of its 32 px) around their 30 px round icon; our slot icon DISPLAY_ICON across in it
 local RING, DISPLAY_ICON = 32 * 32 / 25, 22
 
--- our painted slot icon (Media/Slots) by inventory slot id
-local SLOT_ICONS = {
-	[1] = "slot_head", [3] = "slot_shoulder", [15] = "slot_back", [5] = "slot_chest",
-	[4] = "slot_shirt", [19] = "slot_tabard", [9] = "slot_wrist", [10] = "slot_hands",
-	[6] = "slot_waist", [7] = "slot_legs", [8] = "slot_feet", [16] = "slot_mainhand",
-	[17] = "slot_offhand", [18] = "slot_ranged",
-}
 
 
 --[[ Pieces ]]--
@@ -163,9 +156,9 @@ local function Crop(icon)
 	if IsFrame(icon) and icon.SetTexCoord then icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP) end
 end
 
--- our file for an inventory slot's "unassigned" art, or nil
+-- our file for an inventory slot's "unassigned" art (Kit.SLOT_ICONS: Media/Slots), or nil
 local function SlotFile(slotID)
-	local name = type(slotID) == "number" and SLOT_ICONS[slotID]
+	local name = type(slotID) == "number" and Kit.SLOT_ICONS[slotID]
 	return name and (F.media .. "Media\\Slots\\" .. name) or nil
 end
 
@@ -177,14 +170,7 @@ local function LocationSlot(loc)
 end
 
 -- SharedButtonTemplate (three-slice: atlases set again on each state, alpha holds) in our box
-local function DressThreeSlice(button, fillColor)
-	if not IsFrame(button) or parts[button] then return end
-	Fade(button.Left)
-	Fade(button.Center)
-	Fade(button.Right)
-	Fade(button:GetHighlightTexture())
-	parts[button] = Kit.ButtonBox(button, fillColor)
-end
+local DressThreeSlice = Kit.ThreeSlice -- (button, fill)
 
 -- a toggle (MinimalCheckboxArtTemplate + a label): our check box, the label in our font (its
 -- colour, set by the game on some, stays)

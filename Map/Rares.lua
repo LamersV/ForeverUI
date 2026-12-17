@@ -26,7 +26,7 @@ local issecret = ns.issecret
 local Rares = {}
 ns.Rares = Rares
 
-local CONTINENT = Enum.UIMapType and Enum.UIMapType.Continent or 2
+local CONTINENT = ns.MAP_CONTINENT
 
 local ALIVE_SHOW = 30 * 60 -- an alive rare stays on the map this long after it was last seen
 local ALIVE_FRESH = 5 * 60 -- after this the tooltip says it may be gone
@@ -42,6 +42,20 @@ local seen -- npcID -> {n name, c classification, lv level, m zone map, x, y, v 
 local watched = {} -- unit token -> npcID of a rare in sight, for its health
 local activeCount = 0
 local frame = CreateFrame("Frame")
+
+-- UNIT_HEALTH comes for every unit (in a fight with nameplates, all the time): listened to only
+-- while a rare is in sight (watched), with the option on.
+local healthOn = false
+local function WatchHealth()
+	local want = ns.db.rares and next(watched) ~= nil or false
+	if want == healthOn then return end
+	healthOn = want
+	if want then
+		pcall(frame.RegisterEvent, frame, "UNIT_HEALTH")
+	else
+		pcall(frame.UnregisterEvent, frame, "UNIT_HEALTH")
+	end
+end
 
 local function Value(value)
 	if issecret(value) then return nil end
@@ -175,6 +189,7 @@ local function CheckUnit(unit)
 	local x, y = ns.PlayerPosition(mapID)
 	if not x then return end -- instances
 	watched[unit] = id
+	WatchHealth()
 	local level = Value(UnitLevel(unit))
 	Sight(id, mapID, x, y, false, dead, Value(UnitName(unit)), class, type(level) == "number" and level or nil)
 end
@@ -222,6 +237,7 @@ handlers.NAME_PLATE_UNIT_ADDED = function(unit) CheckUnit(unit) end
 handlers.NAME_PLATE_UNIT_REMOVED = function(unit)
 	local id = watched[unit]
 	watched[unit] = nil
+	WatchHealth()
 	local rare = id and seen[id]
 	if rare and not rare.d then rare.t = time() end
 end
@@ -229,9 +245,15 @@ end
 handlers.PLAYER_TARGET_CHANGED = function()
 	watched.target = nil
 	CheckUnit("target")
+	WatchHealth()
 end
 
-handlers.UPDATE_MOUSEOVER_UNIT = function() CheckUnit("mouseover") end
+-- (another unit under the mouse: the one before is not the mouseover any more, as the target above)
+handlers.UPDATE_MOUSEOVER_UNIT = function()
+	watched.mouseover = nil
+	CheckUnit("mouseover")
+	WatchHealth()
+end
 
 handlers.UNIT_HEALTH = function(unit)
 	local id = watched[unit]
@@ -266,13 +288,17 @@ end
 function Rares:Apply()
 	local on = ns.db.rares
 	for event in pairs(handlers) do
-		if on then
-			pcall(frame.RegisterEvent, frame, event)
-		else
-			pcall(frame.UnregisterEvent, frame, event)
+		-- (UNIT_HEALTH only while a rare is in sight: WatchHealth)
+		if event ~= "UNIT_HEALTH" then
+			if on then
+				pcall(frame.RegisterEvent, frame, event)
+			else
+				pcall(frame.UnregisterEvent, frame, event)
+			end
 		end
 	end
 	wipe(watched)
+	WatchHealth()
 	if on then Tick() end
 	Changed()
 end
@@ -280,6 +306,7 @@ end
 function Rares:Clear()
 	wipe(seen)
 	wipe(watched)
+	WatchHealth()
 	Changed()
 end
 
@@ -305,11 +332,7 @@ function Provider:Collect(mapID, info, add)
 			if rare.m == mapID then
 				x, y = rare.x, rare.y
 			elseif continent then
-				local rect = ns.ChildRect(rare.m, mapID)
-				if rect then
-					x = rect[1] + rare.x * (rect[2] - rect[1])
-					y = rect[3] + rare.y * (rect[4] - rect[3])
-				end
+				x, y = ns.OnAncestor(rare.m, mapID, rare.x, rare.y)
 			end
 			if x then
 				add({rare = rare, id = id, x = x, y = y, wmap = rare.m, wx = rare.x, wy = rare.y,
@@ -325,18 +348,18 @@ function Provider:Tooltip(_, list)
 		local rare = entry.rare
 		if i > 1 then GameTooltip:AddLine(" ") end
 		local level = rare.lv and (rare.lv > 0 and ns.LevelText(rare.lv) or "(??)") or ""
-		GameTooltip:AddLine((rare.n or L.RARE_UNKNOWN) .. " " .. level, 1, 0.82, 0)
-		GameTooltip:AddLine(rare.c == "rareelite" and L.RARE_ELITE or L.RARE, 1, 1, 1)
+		ns.TipLine((rare.n or L.RARE_UNKNOWN) .. " " .. level, "title")
+		ns.TipLine(rare.c == "rareelite" and L.RARE_ELITE or L.RARE, "text")
 		if rare.d then
-			GameTooltip:AddLine((rare.corpse and L.RARE_CORPSE or L.RARE_DEAD):format(Ago(now - rare.d)), 1, 0.35, 0.35)
+			ns.TipLine((rare.corpse and L.RARE_CORPSE or L.RARE_DEAD):format(Ago(now - rare.d)), "danger")
 		else
-			GameTooltip:AddLine(L.RARE_ALIVE:format(Ago(now - rare.t)), 0.3, 1, 0.3)
+			ns.TipLine(L.RARE_ALIVE:format(Ago(now - rare.t)), "success")
 			if now - rare.t > ALIVE_FRESH then
-				GameTooltip:AddLine(L.RARE_MAYBE_GONE, 0.8, 0.8, 0.8, true)
+				ns.TipLine(L.RARE_MAYBE_GONE, "textMuted", true)
 			end
 		end
 		if not rare.v then
-			GameTooltip:AddLine(L.RARE_APPROX, 0.6, 0.6, 0.6, true)
+			ns.TipLine(L.RARE_APPROX, "textMuted", true)
 		end
 	end
 end

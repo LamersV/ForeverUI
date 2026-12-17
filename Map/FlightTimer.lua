@@ -15,7 +15,9 @@
 	the slot's name: this client's nodes have no slot index).
 	The flight starts when the character is on the taxi (UnitOnTaxi after PLAYER_CONTROL_LOST)
 	and ends when it is not (PLAYER_CONTROL_GAINED). The flight in progress is kept for the
-	character (ns.char.flight), so a /reload in the air picks the banner up again.
+	character (ns.char.flight), so a /reload in the air picks the banner up again. A flight's
+	time is not learned when it does not fly the whole route in one go: landed early (the leave
+	button: TaxiRequestEarlyLanding), or picked up after a login in the air (the time away in it).
 	The banner moves in the game's Edit Mode (Layout/EditMode.lua).
 --]]
 
@@ -157,16 +159,15 @@ local function Build()
 	end
 	Skin.Box(banner, "card")
 	Skin.Shadow(banner)
-	title = UI.Label(banner, nil, "Body")
+	title = UI.Label(banner, nil, "Heading") -- (the HUD panels' header, as the dungeon tracker's)
 	title:SetPoint("TOPLEFT", T.space.md, -T.space.sm)
 	title:SetJustifyH("LEFT")
 	title:SetWordWrap(false)
-	title:SetTextColor(T.RGBA("title"))
 	timeText = UI.Label(banner, nil, "Number")
 	timeText:SetPoint("TOPRIGHT", -T.space.md, -T.space.sm)
 	timeText:SetJustifyH("RIGHT")
 	title:SetPoint("RIGHT", timeText, "LEFT", -T.space.sm, 0)
-	bar = UI.ProgressBar(banner, {width = WIDTH - T.space.md * 2, height = 8, color = "accent"})
+	bar = UI.ProgressBar(banner, {width = WIDTH - T.space.md * 2, color = "accent"}) -- (the widget's height)
 	bar:SetPoint("BOTTOM", 0, T.space.sm + 2)
 	-- (redrawn a few times a second, only while shown)
 	local wait = 0
@@ -192,7 +193,8 @@ end
 
 local function Start(info)
 	flight = info
-	ns.char.flight = {to = info.to, total = info.total, from = info.from, toID = info.toID, at = info.at}
+	ns.char.flight = {to = info.to, total = info.total, from = info.from, toID = info.toID, at = info.at,
+		noLearn = info.noLearn}
 	if not ns.db.flightTimer then return end
 	Build()
 	title:SetText(L.FLIGHT_TO:format(info.to or "?"))
@@ -203,7 +205,7 @@ end
 local function Land()
 	if not flight then return end
 	local flown = time() - flight.at
-	if flown >= MIN_LEARN and flight.from and flight.toID then
+	if flown >= MIN_LEARN and not flight.noLearn and flight.from and flight.toID then
 		ns.db.flightLearned[Key(flight.from, flight.toID)] = flown
 	end
 	flight = nil
@@ -246,6 +248,13 @@ local function OnTakeTaxi(slot)
 	pending = {to = TaxiNodeName(slot), total = total, from = from, toID = toID}
 end
 
+-- Landing early (the leave button): the route was not flown to its end, its time not learned.
+local function OnEarlyLanding()
+	if not flight then return end
+	flight.noLearn = true
+	if type(ns.char.flight) == "table" then ns.char.flight.noLearn = true end
+end
+
 function FlightTimer:Apply()
 	if not ns.db.flightTimer then
 		if banner then banner:Hide() end
@@ -261,14 +270,20 @@ end
 
 ns:On("Loaded", function()
 	if TakeTaxiNode then hooksecurefunc("TakeTaxiNode", OnTakeTaxi) end
+	if TaxiRequestEarlyLanding then hooksecurefunc("TaxiRequestEarlyLanding", OnEarlyLanding) end
 	if type(TaxiNodeOnButtonEnter) == "function" then hooksecurefunc("TaxiNodeOnButtonEnter", OnTaxiEnter) end
 	ns:RegisterEvent("PLAYER_CONTROL_LOST", OnControlLost)
 	ns:RegisterEvent("PLAYER_CONTROL_GAINED", OnControlGained)
-	-- a /reload in the air: the flight picked up again
-	F:RegisterEventOnce("PLAYER_ENTERING_WORLD", function()
+	-- a /reload in the air: the flight picked up again. After a login in the air its clock holds
+	-- the time away: shown but not learned, and counted up from now once its time is up.
+	F:RegisterEventOnce("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
 		C_Timer.After(1, function()
 			local saved = ns.char.flight
 			if type(saved) == "table" and type(saved.at) == "number" and UnitOnTaxi("player") then
+				if F.Readable(isInitialLogin, false) == true then
+					saved.noLearn = true
+					if not saved.total or time() - saved.at >= saved.total then saved.total, saved.at = nil, time() end
+				end
 				Start(saved)
 			else
 				ns.char.flight = nil

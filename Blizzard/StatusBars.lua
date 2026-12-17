@@ -425,7 +425,7 @@ local function Cover(container)
 	-- the theme's font with a full shadow and no outline (T.SharpText: an outline at this size
 	-- smeared into blurry glyphs), on whole screen pixels
 	T.SharpText(text, BODY_FONT, TEXT_SIZE)
-	text:SetTextColor(0.9, 0.9, 0.9, 1)
+	text:SetTextColor(T.RGBA("text"))
 	text:SetPoint("CENTER", cover, "CENTER", 0, 0.5)
 	text:SetWordWrap(false)
 	text:Hide()

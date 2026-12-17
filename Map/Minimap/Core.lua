@@ -295,9 +295,9 @@ local COMPASS = {
 }
 local COMPASS_INSET = T.space.sm -- from the map's edge to a letter's centre
 local compass, compassFacing
+local rotating = false -- the game's "rotate minimap", kept by Rotation() (CVAR_UPDATE)
 
 local function PlaceCompass(force)
-	local rotating = GetCVar("rotateMinimap") == "1"
 	local facing = rotating and GetPlayerFacing and GetPlayerFacing() or 0
 	if F.IsSecret(facing) then facing = 0 end
 	if not force and facing == compassFacing then return end
@@ -331,7 +331,7 @@ function MiniMap:ApplyCompass()
 			local text = compass:CreateFontString(nil, "OVERLAY")
 			text:SetFontObject(T.font.Heading)
 			text:SetTextColor(T.RGBA(spec[4]))
-			text:SetShadowColor(0, 0, 0, 1) -- read over any ground
+			text:SetShadowColor(T.RGBA("shadow")) -- read over any ground
 			text:SetText(ns.L[spec[1]])
 			compass.letters[i] = text
 		end
@@ -339,7 +339,8 @@ function MiniMap:ApplyCompass()
 		local turner = CreateFrame("Frame", nil, compass)
 		turner:SetScript("OnUpdate", function() PlaceCompass() end)
 		local function Rotation()
-			turner:SetShown(GetCVar("rotateMinimap") == "1")
+			rotating = GetCVar("rotateMinimap") == "1"
+			turner:SetShown(rotating)
 			PlaceCompass(true)
 		end
 		ns:RegisterEvent("CVAR_UPDATE", function(_, name)

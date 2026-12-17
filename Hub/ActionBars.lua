@@ -35,7 +35,7 @@ local L = ns.L
 
 local ActionBars = ns:NewModule("ActionBars")
 
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 local GetActionInfo, GetMacroSpell = GetActionInfo, GetMacroSpell
 local GetPowerCost = C_Spell and C_Spell.GetSpellPowerCost or GetSpellPowerCost
 local MANA = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
@@ -64,7 +64,7 @@ local settings
 
 local function ActionSlot(button)
 	local slot = button.action
-	if not slot or issecretvalue(slot) then
+	if not slot or IsSecret(slot) then
 		slot = button:GetAttribute("action")
 	end
 	return type(slot) == "number" and slot or nil
@@ -90,7 +90,7 @@ local costCache = {} -- spellID -> cost, or false for none
 
 local function ReadManaCost(spellID)
 	local costs = GetPowerCost(spellID)
-	if not costs or issecretvalue(costs) then return nil, false end
+	if not costs or IsSecret(costs) then return nil, false end
 	local cacheable = true
 	local found
 	for _, info in ipairs(costs) do
@@ -99,7 +99,7 @@ local function ReadManaCost(spellID)
 		if needsAura then
 			cacheable = false
 		end
-		if not found and info.type == MANA and cost and not issecretvalue(cost) and cost > 0
+		if not found and info.type == MANA and cost and not IsSecret(cost) and cost > 0
 			and (not needsAura or info.hasRequiredAura) then
 			found = cost
 		end
@@ -108,7 +108,7 @@ local function ReadManaCost(spellID)
 end
 
 local function ManaCost(spellID)
-	if not spellID or issecretvalue(spellID) or not GetPowerCost then return end
+	if not spellID or IsSecret(spellID) or not GetPowerCost then return end
 	local cached = costCache[spellID]
 	if cached ~= nil then
 		return cached or nil
@@ -130,7 +130,7 @@ end
 local function Says(test, ...)
 	if not test then return false end
 	local yes = test(...)
-	return not issecretvalue(yes) and yes == true
+	return not IsSecret(yes) and yes == true
 end
 
 -- The game's flash rect and atlas (the small bars resize it), blinking like the game's: on for
@@ -181,16 +181,16 @@ local function IsAttackName(name)
 	name = strtrim(name):lower()
 	if name == "" then return false end
 	local own = GetSpellName and GetSpellName(AUTO_ATTACK)
-	if type(own) == "string" and not issecretvalue(own) and name == own:lower() then return true end
+	if type(own) == "string" and not IsSecret(own) and name == own:lower() then return true end
 	return name == "attack" or name == "ataque"
 end
 local function MacroTextShowsAttack(index)
-	if type(index) ~= "number" or issecretvalue(index) or index <= 0 then return false end
+	if type(index) ~= "number" or IsSecret(index) or index <= 0 then return false end
 	local known = showsAttack[index]
 	if known ~= nil then return known end
 	local _, _, body = GetMacroInfo(index)
 	local yes = false
-	if type(body) == "string" and not issecretvalue(body) then
+	if type(body) == "string" and not IsSecret(body) then
 		for line in body:gmatch("[^\r\n]+") do
 			local rest = line:match("^%s*#show%a*%s+(.+)$")
 			if rest then
@@ -218,7 +218,7 @@ end
 -- that the game does not flash itself.
 local function ShouldFlash(slot, spellID, isMacro, macroIndex)
 	if not isMacro then return false end
-	if issecretvalue(spellID) then spellID = nil end
+	if IsSecret(spellID) then spellID = nil end
 	if attacking and ((spellID and (spellID == AUTO_ATTACK or Says(IsAutoAttackSpell, spellID)))
 		or (not spellID and MacroTextShowsAttack(macroIndex))) then
 		return not GameFlashesAttack(slot)
@@ -394,7 +394,7 @@ function ActionBars:OnLogin()
 	-- one slot changed (0 or none: all of them)
 	ns:RegisterEvent("ACTIONBAR_SLOT_CHANGED", function(_, slot)
 		if not Busy() then return end
-		if issecretvalue(slot) or type(slot) ~= "number" or slot == 0 then
+		if IsSecret(slot) or type(slot) ~= "number" or slot == 0 then
 			All()
 			return
 		end
@@ -417,7 +417,7 @@ end
 
 -- /foui flash: what each macro button gives, to see why one flashes or not
 local function Show(value)
-	if issecretvalue(value) then return "secret" end
+	if IsSecret(value) then return "secret" end
 	return tostring(value)
 end
 function ActionBars:Debug()

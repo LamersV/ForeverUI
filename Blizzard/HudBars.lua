@@ -176,7 +176,7 @@ local function DressBagButton(button)
 	NumberFont(button.Count)
 	NumberFont(button.FreeSlots)
 	if type(button.UpdateTextures) == "function" then
-		hooksecurefunc(button, "UpdateTextures", AfterBagTextures)
+		hooksecurefunc(button, "UpdateTextures", Kit.Safe(AfterBagTextures))
 	end
 end
 
@@ -192,7 +192,7 @@ local function DressBags()
 		if bar.BorderArt then bar.BorderArt:SetAlpha(0) end
 		AfterBagDividers(bar)
 		if type(bar.UpdateDividers) == "function" then
-			hooksecurefunc(bar, "UpdateDividers", AfterBagDividers)
+			hooksecurefunc(bar, "UpdateDividers", Kit.Safe(AfterBagDividers))
 		end
 	end
 	for _, name in ipairs(BAG_BUTTONS) do
@@ -266,8 +266,8 @@ local function DressMicroButton(button)
 	if button.PushedBackground then button.PushedBackground:SetAlpha(0) end
 
 	PaintMicroRim(button, button.GetButtonState and button:GetButtonState() == "PUSHED")
-	if type(button.SetPushed) == "function" then hooksecurefunc(button, "SetPushed", AfterPushed) end
-	if type(button.SetNormal) == "function" then hooksecurefunc(button, "SetNormal", AfterNormal) end
+	if type(button.SetPushed) == "function" then hooksecurefunc(button, "SetPushed", Kit.Safe(AfterPushed)) end
+	if type(button.SetNormal) == "function" then hooksecurefunc(button, "SetNormal", Kit.Safe(AfterNormal)) end
 end
 
 local function DressMicroMenu()

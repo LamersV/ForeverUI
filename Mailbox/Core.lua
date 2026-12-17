@@ -13,11 +13,11 @@
 
 	Standing in for the game's window. The mail session lives as long as MailFrame is shown: its
 	OnHide calls CloseMail (and the interaction manager hides it when the player walks away). So
-	the game's window is never hidden while ours is open: it is made invisible (alpha 0) and
-	deaf (mouse, clicks and wheel off on it and every child that had them; the list of those kept
-	here, in a weak table, and given back as it was). Nothing is written on its frames.
-	  * MailFrame shows (MAIL_SHOW) and the option is on: made invisible at once, ours opens the
-	    next frame (after the game's MailFrame_Show set its first tab).
+	the game's window is never hidden while ours is open: Kit.Conceal makes it invisible (alpha 0)
+	and deaf (mouse, clicks and wheel off on it and every child that had them, kept by the Kit in
+	a weak table), Kit.Reveal gives it back as it was. Nothing is written on its frames.
+	  * MailFrame shows (its OnShow, hooked) and the option is on: concealed at once, ours opens
+	    the next frame (after the game's MailFrame_Show set its first tab).
 	  * Escape, walking away, MAIL_CLOSED: the game's window hides (CloseMail) and ours closes.
 	  * Ours closed (its X, Escape): the game's window is hidden (HideUIPanel): the session ends.
 	  * "Game window" (title bar, /foui mail game): ours closes without ending the session, the
@@ -34,9 +34,10 @@
 	letters skipped; stops when the bags are full (gold is still taken); a chat summary at the
 	end (gold by GetMoney before / after, the items taken).
 
-	Performance: closed, nothing runs but two hooks on MailFrame and MAIL_SHOW / MAIL_CLOSED.
-	Open, the inbox is read once per burst of MAIL_INBOX_UPDATE (READ_DELAY later) into letter
-	tables reused from one read to the next. Values from the game pass F.Readable* first.
+	Performance: closed, nothing runs but two hooks on MailFrame (OnShow, OnHide): no event is
+	registered. Open, MAIL_CLOSED and the mail's events are listened to (Window.lua) and the inbox
+	is read once per burst of MAIL_INBOX_UPDATE (READ_DELAY later) into letter tables reused from
+	one read to the next. Values from the game pass F.Readable* first.
 --]]
 
 local _, F = ...
@@ -44,7 +45,7 @@ local ns = F:NewDomain("Mailbox", {defer = "timer"})
 ns.L = F.L
 local L = ns.L
 
-local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
+local type, ipairs, pcall, tostring = type, ipairs, pcall, tostring
 local max = math.max
 local ReadableText, ReadableNumber, Readable = F.ReadableText, F.ReadableNumber, F.Readable
 
@@ -304,19 +305,6 @@ end)
 
 --[[ Small helpers ]]--
 
-local ACCENTS = {
-	["á"] = "a", ["â"] = "a", ["ã"] = "a", ["à"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i",
-	["ó"] = "o", ["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ç"] = "c",
-	["Á"] = "a", ["Â"] = "a", ["Ã"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i", ["Ó"] = "o",
-	["Ô"] = "o", ["Õ"] = "o", ["Ú"] = "u", ["Ç"] = "c",
-}
-
--- a text lower case and without accents (the search)
-function ns.Fold(text)
-	if type(text) ~= "string" then return "" end
-	return (text:gsub("[\192-\223][\128-\191]", ACCENTS):lower())
-end
-
 -- an amount of copper as coins ("" for none)
 function ns.Coins(amount)
 	return F.SkinKit.Coins(amount)
@@ -371,7 +359,7 @@ local function IsAuction(sender, subject)
 	for _, pattern in ipairs(AuctionPatterns()) do
 		if subject:find(pattern) then return true end
 	end
-	local who = ns.Fold(sender)
+	local who = F.Fold(sender)
 	return who:find("leil", 1, true) ~= nil or who:find("auction", 1, true) ~= nil
 end
 
@@ -415,7 +403,7 @@ end
 
 -- the folded text a search looks in
 function ns.SearchText(m)
-	if not m.fold then m.fold = ns.Fold(m.sender .. " " .. m.subject) end
+	if not m.fold then m.fold = F.Fold(m.sender .. " " .. m.subject) end
 	return m.fold
 end
 
@@ -783,9 +771,9 @@ end
 
 --[[ Standing in for the game's window ]]--
 
+local Kit = F.SkinKit
 local passthrough = false -- the game's window was asked for (Game window): left alone until it closes
 local switching = false -- ours closes for the game's: the session goes on
-local concealed -- while the game's window is invisible: {alpha, frames = {frame -> {click, motion, wheel}}}
 
 local function GameFrame()
 	local frame = _G.MailFrame
@@ -798,60 +786,6 @@ function ns.AtMailbox()
 	return frame ~= nil and frame:IsShown()
 end
 
--- what of the mouse a frame takes: click, motion, wheel
-local function MouseOf(frame)
-	local click, motion
-	if frame.IsMouseClickEnabled then
-		click, motion = frame:IsMouseClickEnabled(), frame:IsMouseMotionEnabled()
-	else
-		click = frame:IsMouseEnabled()
-		motion = click
-	end
-	return click, motion, frame:IsMouseWheelEnabled()
-end
-
-local function SetMouse(frame, click, motion, wheel)
-	if frame.SetMouseClickEnabled then
-		frame:SetMouseClickEnabled(click)
-		frame:SetMouseMotionEnabled(motion)
-	else
-		frame:EnableMouse(click or motion)
-	end
-	frame:EnableMouseWheel(wheel)
-end
-
--- every frame under frame that takes the mouse: off, kept in frames to be given back
-local function Deafen(frame, frames)
-	if not F.IsFrame(frame) or frame.IsMouseEnabled == nil then return end
-	if not frames[frame] then
-		local click, motion, wheel = MouseOf(frame)
-		if click or motion or wheel then
-			frames[frame] = {click, motion, wheel}
-			SetMouse(frame, false, false, false)
-		end
-	end
-	for _, child in ipairs({frame:GetChildren()}) do Deafen(child, frames) end
-end
-
--- the game's window invisible and deaf (again: frames made since are caught too)
-local function Conceal(frame)
-	if not concealed then
-		concealed = {alpha = frame:GetAlpha(), frames = setmetatable({}, {__mode = "k"})}
-	end
-	frame:SetAlpha(0)
-	Deafen(frame, concealed.frames)
-end
-
--- the game's window as it was
-local function Reveal(frame)
-	if not concealed then return end
-	for each, mouse in pairs(concealed.frames) do
-		if F.IsFrame(each) then pcall(SetMouse, each, mouse[1], mouse[2], mouse[3]) end
-	end
-	frame:SetAlpha(concealed.alpha)
-	concealed = nil
-end
-
 -- the client's "a right click in the bags attaches" state, as the game's tabs set it
 function ns.SendShowing(on)
 	if SetSendMailShowing then pcall(SetSendMailShowing, on and true or false) end
@@ -859,11 +793,12 @@ end
 
 local function Take(frame)
 	if passthrough or not (ns.db and ns.db.enabled) then return end
-	Conceal(frame)
-	-- (the next frame: MailFrame_Show goes on after ShowUIPanel, its first tab set last)
+	Kit.Conceal(frame)
+	-- (the next frame: MailFrame_Show goes on after ShowUIPanel, its first tab set last; frames
+	-- made since are deafened too)
 	C_Timer.After(0, function()
 		if passthrough or not frame:IsShown() then return end
-		Conceal(frame)
+		Kit.Conceal(frame)
 		ns:Open()
 	end)
 end
@@ -874,7 +809,7 @@ local function Hook()
 	frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
 	frame:HookScript("OnHide", function(self)
 		passthrough = false
-		Reveal(self)
+		Kit.Reveal(self)
 		Run:Stop("closed")
 		if ns.IsShown and ns.IsShown() then ns:Close() end
 	end)
@@ -904,7 +839,7 @@ function ns.OpenGameWindow()
 	switching = true
 	ns:Close()
 	switching = false
-	Reveal(frame)
+	Kit.Reveal(frame)
 	local send = _G.SendMailFrame
 	ns.SendShowing(F.IsFrame(send) and send:IsShown())
 end
@@ -919,14 +854,9 @@ function ns.TakeBack()
 	passthrough = false
 	local letter = _G.OpenMailFrame
 	if F.IsFrame(letter) and letter:IsShown() and HideUIPanel then pcall(HideUIPanel, letter) end
-	Conceal(frame)
+	Kit.Conceal(frame)
 	ns:Open()
 end
-
-ns:RegisterEvent("MAIL_CLOSED", function()
-	Run:Stop("closed")
-	if ns.IsShown and ns.IsShown() then ns:Close() end
-end)
 
 ns:On("Loaded", function()
 	F.SkinKit.WhenLoaded("Blizzard_MailFrame", Hook)

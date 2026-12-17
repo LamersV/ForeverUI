@@ -8,7 +8,8 @@
 	passive one or one not learned yet), the name and rank, the level it was learned at, "Passive",
 	its cost (C_Spell.GetSpellPowerCost) and, for an active spell no action bar holds, "Not on the
 	bars" in amber (C_ActionBar.FindSpellActionButtons on its base spell; a macro of the spell does
-	not count). Search (name or rank; no accents, any case, on the title's line), and three
+	not count). The book's own search box filters it while this page shows (name or rank; no
+	accents, any case: Tab.lua hands its text to spec.search), and three
 	filters: Not on the bars, Hide passives, Highest rank only (of the spells of one name in a skill
 	line, the highest rank learned, by the number in the rank, then the level, then the book's
 	order; none learned yet: the next one to learn). Highest rank only is kept for the account
@@ -19,7 +20,8 @@
 	pet autocast and the talents stay on the book's own pages.
 
 	Read when the page shows, and again after SPELLS_CHANGED, LEARNED_SPELL_IN_TAB or
-	ACTIONBAR_SLOT_CHANGED (once per burst) while it shows; marked to read the next time otherwise.
+	ACTIONBAR_SLOT_CHANGED (once per burst) while it shows: those events are listened to only
+	then, and a page that hides is marked to read the next time it shows.
 	Frames of ours only (children of the book's card: Tab.lua's page frame).
 --]]
 
@@ -38,7 +40,6 @@ F.AddStrings({
 	SPA_TAB_TIP = "Every spell in one list: search, the ones not on the bars, drag to a bar.",
 	SPA_TITLE = "All spells",
 	SPA_COUNT = "%d spells",
-	SPA_SEARCH = "Spell or rank",
 	SPA_F_OFFBARS = "Not on the bars",
 	SPA_F_OFFBARS_TIP = "Only the active spells no action bar slot holds (a macro of the spell does not count).",
 	SPA_F_PASSIVE = "Hide passives",
@@ -57,7 +58,6 @@ F.AddStrings({
 	SPA_TAB_TIP = "Todas as magias numa lista: busca, as que estão fora das barras, arrastar para uma barra.",
 	SPA_TITLE = "Todas as magias",
 	SPA_COUNT = "%d magias",
-	SPA_SEARCH = "Magia ou grau",
 	SPA_F_OFFBARS = "Fora das barras",
 	SPA_F_OFFBARS_TIP = "Só as magias ativas que nenhum espaço das barras de ação tem (uma macro da magia não conta).",
 	SPA_F_PASSIVE = "Sem passivas",
@@ -79,10 +79,11 @@ local KEY = "all"
 local PAD, GAP, SMALL = T.space.md, T.space.sm, T.space.xs
 local ROW = 36
 local ICON = 28
-local SEARCH_W = 160
 local DIM = 0.55
+-- the game's own suggestions in the book's search box: no name to look for in the list
+local SUGGESTIONS = {"SPELLBOOK_SEARCH_NOT_ON_ACTIONBAR", "SPELLBOOK_SEARCH_ASSISTED_COMBAT"}
 
-local page, list, count, search
+local page, list, count, spec
 
 -- the one filter kept between sessions (account): F.Skins:DB(), the skins' table
 if F.Skins and F.Skins.defaults then F.Skins.defaults.spellsBestOnly = false end
@@ -242,6 +243,17 @@ local function Refresh()
 	Fill()
 end
 
+-- the book's search box while this page shows (Tab.lua calls it on every change of its text,
+-- typed or set, and when the page opens): the list filtered by that text
+local function Search(text)
+	text = F.ReadableText(text) or ""
+	for _, key in ipairs(SUGGESTIONS) do
+		if text == _G[key] then text = "" end
+	end
+	R.query = F.Fold(text)
+	Fill()
+end
+
 
 --[[ The rows ]]--
 
@@ -337,22 +349,44 @@ local function ClickRow(_, item)
 end
 
 
+--[[ What changes the list: read again (once per burst) while the page shows ]]--
+
+local EVENTS = {"SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "ACTIONBAR_SLOT_CHANGED"}
+local events = CreateFrame("Frame")
+local waiting = false
+events:SetScript("OnEvent", function()
+	if waiting then return end
+	waiting = true
+	C_Timer.After(0.2, function()
+		waiting = false
+		-- (hidden meanwhile: already marked to read the next time it shows)
+		if page and page:IsVisible() and Training.PageChanged then Training.PageChanged(KEY) end
+	end)
+end)
+
+-- the events only while the page shows; a page that hides is read again when it shows next
+-- (Tab.lua's OnShow reads a page marked dirty)
+local function Listen(on)
+	if on then
+		for _, event in ipairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
+		return
+	end
+	events:UnregisterAllEvents()
+	if spec then spec.dirty = true end
+end
+
+
 --[[ The page ]]--
 
 local function Build(frame)
 	page = frame
+	page:HookScript("OnShow", function() Listen(true) end)
+	page:HookScript("OnHide", function() Listen(false) end)
 	local title = UI.Label(page, L.SPA_TITLE, "Title")
 	title:SetPoint("TOPLEFT", PAD, -PAD)
 	count = UI.Label(page, nil, "Small")
 	count:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", GAP, 1)
-
-	search = UI.SearchBox(page, {width = SEARCH_W, placeholder = L.SPA_SEARCH,
-		onChange = function(text)
-			R.query = F.Fold(text)
-			Fill()
-		end})
-	search:SetPoint("RIGHT", page, "RIGHT", -PAD, 0)
-	search:SetPoint("TOP", title, "TOP", 0, 2)
+	-- (the search is the book's own box: Search)
 	local offBars = UI.Check(page, {label = L.SPA_F_OFFBARS, tooltip = {L.SPA_F_OFFBARS, L.SPA_F_OFFBARS_TIP},
 		onChange = function(value)
 			R.offBars = value and true or false
@@ -384,22 +418,8 @@ local function Build(frame)
 end
 
 if Training and Training.AddBookPage then
-	Training.AddBookPage({key = KEY, icon = TAB_ICON,
+	spec = {key = KEY, icon = TAB_ICON,
 		tip = function(owner) UI.ShowTooltip(owner, L.SPA_TAB, L.SPA_TAB_TIP, "ANCHOR_RIGHT") end,
-		build = Build, refresh = Refresh})
-
-	-- what changes the list: read again (once per burst) while it shows, else the next time
-	local waiting = false
-	local events = CreateFrame("Frame")
-	for _, event in ipairs({"SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "ACTIONBAR_SLOT_CHANGED"}) do
-		pcall(events.RegisterEvent, events, event)
-	end
-	events:SetScript("OnEvent", function()
-		if waiting then return end
-		waiting = true
-		C_Timer.After(0.2, function()
-			waiting = false
-			if Training.PageChanged then Training.PageChanged(KEY) end
-		end)
-	end)
+		build = Build, refresh = Refresh, search = Search}
+	Training.AddBookPage(spec)
 end

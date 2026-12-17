@@ -220,7 +220,7 @@ function Tooltips.Apply(_, saved)
 	DressAll()
 
 	for _, name in ipairs({"SharedTooltip_SetBackdropStyle", "GameTooltip_SetBackdropStyle"}) do
-		if type(_G[name]) == "function" then hooksecurefunc(name, FollowStyle) end
+		if type(_G[name]) == "function" then hooksecurefunc(name, Kit.Safe(FollowStyle)) end -- (every tooltip: a hot path)
 	end
 
 	if useProcessor then

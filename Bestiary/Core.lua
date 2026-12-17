@@ -10,7 +10,8 @@
 	  Settings.lua  the options page
 
 	Saved: ForeverUIDB.bestiary (settings, a page of the options) and ForeverUIDB.bestiaryNpcs
-	(npcID -> what is known of it; a reset of the options never touches it). An entry's p: the
+	(npcID -> what is known of it; a reset of the options never touches it; at most 1000 common NPCs,
+elites and rares always kept: see "The NPCs seen" below). An entry's p: the
 	places it was seen (see "Where an NPC was seen" below). Every value read
 	from the game passes F.Readable first: in dungeons many come back secret and are skipped.
 --]]
@@ -253,17 +254,9 @@ local TYPE_WORDS = {
 	{"giant", "giant", "gigante"}, {"mechanical", "mechanical", "mecanico"},
 	{"critter", "critter", "bicho"}, {"totem", "totem"},
 }
-local ACCENTS = {
-	["á"] = "a", ["â"] = "a", ["ã"] = "a", ["à"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i",
-	["ó"] = "o", ["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ç"] = "c",
-	["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ç"] = "c",
-}
 
--- a text lower case and without accents (types, the bestiary's search)
-function ns.Fold(text)
-	if type(text) ~= "string" then return "" end
-	return (text:gsub("[\192-\223][\128-\191]", ACCENTS):lower())
-end
+-- a text lower case and without accents (types, the bestiary's search): the core's
+ns.Fold = F.Fold
 
 local typeCache = {}
 
@@ -313,13 +306,12 @@ function ns.UnitNpc(unit)
 	if id then return id, guid end
 end
 
--- "hostile", "neutral" or "friendly" (nil when the game hides it).
+-- "hostile", "neutral" or "friendly" (nil when the game hides it), read as the unit frames read
+-- it (UnitFrames/Elements.lua UF.ReactionKind), so the label and the frame's colour agree: an
+-- unfriendly creature, which does not attack on sight, is neutral.
 function ns.Reaction(unit)
-	local reaction = ReadableNumber(UnitReaction(unit, "player"))
-	if not reaction then return nil end
-	if reaction <= 3 then return "hostile" end
-	if reaction == 4 then return "neutral" end
-	return "friendly"
+	local UF = F.UnitFrames
+	return UF and UF.ReactionKind and UF.ReactionKind(unit) or nil
 end
 
 -- The unit token showing an NPC with this GUID now (target, focus, mouseover, a nameplate...).
@@ -376,12 +368,18 @@ local function TakeSpot(id, entry)
 	ns:Fire("SpotsChanged", id)
 end
 
--- Our map opened on a place an NPC was seen, with the waypoint on it.
+-- Our map opened on a place an NPC was seen, with the waypoint on it: by the map's own way
+-- (F.Map.OpenMapAt: out of combat, the game's map never set by our code), else, on a version
+-- without it, the game's map opened on it as before.
 function ns.ShowSpot(spot)
 	local map = F.Map
 	if type(spot) ~= "table" or type(spot[1]) ~= "number" or not map then return end
 	if map.SetWaypoint then map:SetWaypoint(spot[1], spot[2], spot[3]) end
-	if OpenWorldMap then pcall(OpenWorldMap, spot[1]) end
+	if type(map.OpenMapAt) == "function" then
+		map.OpenMapAt(spot[1])
+	elseif OpenWorldMap then
+		pcall(OpenWorldMap, spot[1])
+	end
 end
 
 -- A place's text: the map's name and the coordinates as the game shows them ("Elwynn (42.1, 65.3)").
@@ -393,6 +391,37 @@ end
 --[[ The NPCs seen ]]--
 
 local seenGUIDs = {} -- GUIDs already counted this session (one spawn counts once)
+
+-- At most NPC_CAP common NPCs are kept: past it, those seen longest ago (entry.last) leave.
+-- Elites, rares and bosses (ns.IsSpecial) never leave nor count. The pruning runs on login and
+-- then only when the commons pass the cap by NPC_SLACK, so nothing is sorted per new NPC.
+local NPC_CAP, NPC_SLACK = 1000, 50
+local commons = 0 -- common NPCs kept: counted by the last pruning, plus every entry made since
+
+-- The oldest common NPCs out, down to NPC_CAP (keep: an id that stays, the one being recorded).
+local function Prune(keep)
+	if not ns.npcs then return end
+	local list, last, kept = {}, {}, 0
+	for id, entry in pairs(ns.npcs) do
+		if not (type(entry) == "table" and ns.IsSpecial(entry.c)) then
+			if id == keep then
+				kept = 1
+			else
+				list[#list + 1] = id
+				last[id] = type(entry) == "table" and tonumber(entry.last) or 0
+			end
+		end
+	end
+	local extra = #list + kept - NPC_CAP
+	if extra > 0 then
+		table.sort(list, function(a, b) return last[a] < last[b] end)
+		for i = 1, extra do ns.npcs[list[i]] = nil end
+		ns:Fire("NpcRemoved")
+	end
+	commons = #list + kept - math.max(extra, 0)
+end
+
+ns:On("Loaded", function() Prune() end)
 
 local function Zone()
 	return ReadableText(GetRealZoneText and GetRealZoneText())
@@ -406,6 +435,7 @@ function ns.Entry(id, name)
 	if not entry then
 		entry = {n = name, seen = 0}
 		ns.npcs[id] = entry
+		commons = commons + 1
 		ns:Fire("NpcAdded", id)
 	end
 	return entry
@@ -447,6 +477,7 @@ function ns.Record(unit)
 		entry.seen = (entry.seen or 0) + 1
 	end
 	if SPOT_UNITS[unit] then TakeSpot(id, entry) end
+	if commons > NPC_CAP + NPC_SLACK then Prune(id) end
 	return id, entry
 end
 
@@ -480,6 +511,7 @@ end
 function ns.ForgetAll()
 	if not ns.npcs then return end
 	for id in pairs(ns.npcs) do ns.npcs[id] = nil end
+	commons = 0
 	ns:Fire("NpcRemoved")
 	F:Print(L.BES_FORGOTTEN)
 end
@@ -498,7 +530,13 @@ end
 
 ns:RegisterEvent("PLAYER_TARGET_CHANGED", RecordTarget)
 ns:RegisterEvent("UPDATE_MOUSEOVER_UNIT", function() ns.Record("mouseover") end)
-ns:RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit) ns.Record(unit) end)
+-- (a nameplate of a spawn already counted this session: nothing new to read, only "last" and the
+-- zone would change; nameplates come and go all the time, so the whole reading is skipped)
+ns:RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit)
+	local guid = unit and ReadableText(UnitGUID(unit))
+	if guid and seenGUIDs[guid] then return end
+	ns.Record(unit)
+end)
 ns:RegisterEvent("PLAYER_FOCUS_CHANGED", function() ns.Record("focus") end)
 
 

@@ -6,7 +6,8 @@
 	our body's right edge, glued together (Kit.LargeSideTab; the selected one cyan; our
 	painted icons), ForeverGroups' tab too; the role check boxes in
 	our boxes (our painted role and new-players icons on the game's buttons), the category buttons with their art in our rounded
-	rim and a gold hover, the bottom buttons in our button boxes, the lists' rows in our boxes
+	rim and a gold hover, the bottom buttons in our button boxes (List the window's main one), the
+	who search box ours (Kit.SearchBox), the lists' rows in our boxes
 	(cyan when selected, gold rim under the mouse), our scroll bars. The LFG eye (the portrait
 	button) goes into our medallion in the top left corner (the gold-rimmed rounded square), the dropdowns, the comment box and what everything does stay the game's.
 
@@ -115,12 +116,7 @@ local function DressSquare(button)
 	Fade(button:GetPushedTexture())
 	Fade(button:GetDisabledTexture())
 	Fade(button:GetHighlightTexture())
-	local fill = Sliced(button, "fill", "BACKGROUND", -8, "raised")
-	fill:SetSize(SQUARE, SQUARE)
-	fill:SetPoint("CENTER")
-	Sliced(button, "rim", "BORDER", -8, "rimSoft"):SetAllPoints(fill)
-	Sliced(button, "rim", "HIGHLIGHT", 0, "rimStrong"):SetAllPoints(fill)
-	parts[button] = fill
+	parts[button] = Kit.ButtonBox(button, nil, nil, SQUARE)
 end
 
 -- A list row's box: fill, rim, a cyan wash when selected (ours, shown by PaintRow) and a gold
@@ -338,7 +334,7 @@ local function DressListing(listing)
 	local group = listing.GroupRoleButtons
 	if IsFrame(group) then F.Call(DressPanelButton, group.RolePollButton) end
 	F.Call(DressPanelButton, listing.BackButton)
-	F.Call(DressPanelButton, listing.PostButton)
+	F.Call(Kit.StyledButton, listing.PostButton, "primary") -- (the window's main button: List)
 
 	local categories = listing.CategoryView
 	F.Call(DressCategories, categories)
@@ -422,25 +418,13 @@ local function DressWhoRow(row)
 	PaintRow(row)
 end
 
-local function DressSearch(box)
-	if not IsFrame(box) or parts[box] then return end
-	Fade(box.Left)
-	Fade(box.Right)
-	Fade(box.Middle)
-	local fill = Sliced(box, "fill", "BACKGROUND", -8, "control")
-	fill:SetPoint("LEFT", box, "LEFT", -5, 0) -- (where the game's art was: LEFT -5 to RIGHT 0)
-	fill:SetPoint("RIGHT", box, "RIGHT", 0, 0)
-	fill:SetHeight(SQUARE - 4)
-	Sliced(box, "rim", "BORDER", -8, "edge"):SetAllPoints(fill)
-	parts[box] = fill
-end
-
 local function DressWho(who)
 	if not IsFrame(who) then return end
 	-- (its own textures are faded by DressPane: the header, the list's back and frame, the lines)
 	LineOnTop(who, who.BackgroundArt)
 	LineOver(who, who.BarMiddle)
-	F.Call(DressSearch, who.EditBox)
+	-- the search box (SearchBoxTemplate): our box, our magnifier, cyan with the focus
+	F.Call(Kit.SearchBox, who.EditBox, SQUARE - 4)
 	F.Call(DressSquare, who.WhoSearch)
 	F.Call(Kit.ScrollBar, who.ScrollBar)
 	Kit.EachElement(who.ScrollBox, DressWhoRow)

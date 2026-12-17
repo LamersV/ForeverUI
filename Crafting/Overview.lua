@@ -9,11 +9,13 @@
 	primary one, "Unlearn" (with a confirmation). A click on the card opens its recipes in this
 	window; a click on a spell uses it, and it can be dragged to an action bar.
 
-	The spells are cast by secure buttons (SecureActionButtonTemplate) of our own, never children
-	of the window: on a holder of UIParent's, laid over the spells' places while the page shows
-	and out of combat. When combat starts (PLAYER_REGEN_DISABLED, just before the lockdown) they
-	are hidden and let go of the window, so it can still move and close in combat; after it they
-	come back if the page still shows. Nothing here writes on a game frame.
+	The spells are cast by secure buttons (SecureActionButtonTemplate) of our own. Out of combat,
+	while the page shows, each one is a child of its spell's place on the card (so it takes a
+	click only where the card is seen: another window over ours keeps its own clicks). When combat
+	starts (PLAYER_REGEN_DISABLED, just before the lockdown) they are hidden and handed to a holder
+	of UIParent's, out of the window: a protected child would make the window protected too, and
+	it could no longer move or close in combat. After it they come back if the page still shows.
+	Nothing here writes on a game frame.
 --]]
 
 local _, F = ...
@@ -81,9 +83,9 @@ end
 
 --[[ The secure spells ]]--
 
+-- (where the buttons wait, hidden, out of the window: in combat and while the page is not shown)
 local holder = CreateFrame("Frame", nil, UIParent)
-holder:SetFrameStrata("DIALOG")
-holder:SetAllPoints()
+holder:SetFrameStrata("HIGH")
 holder:Hide()
 
 local function SpellTip(self)
@@ -114,19 +116,22 @@ local function SecureButton(i)
 	return button
 end
 
--- let go of the window (out of combat, or just before it: PLAYER_REGEN_DISABLED)
-local function Release()
-	holder:Hide()
-	for _, button in ipairs(O.secure) do
-		button:Hide()
-		button:ClearAllPoints()
-		button:SetPoint("CENTER", holder)
-	end
+-- a button hidden and handed to the holder (out of the lockdown only)
+local function Stow(button)
+	button:Hide()
+	button:SetParent(holder)
+	button:ClearAllPoints()
 end
 
--- over the spells' places of the cards shown (out of combat only)
+-- let go of the window (out of combat, or just before it: PLAYER_REGEN_DISABLED)
+local function Release()
+	for _, button in ipairs(O.secure) do Stow(button) end
+end
+
+-- each button a child of its spell's place on the cards shown, above it (out of combat only;
+-- F:InCombat is already true in the other PLAYER_REGEN_DISABLED handlers)
 local function Place()
-	if InCombatLockdown() then return end
+	if F:InCombat() then return end
 	if not (O.page and O.page:IsVisible()) then
 		Release()
 		return
@@ -141,6 +146,9 @@ local function Place()
 					button.spellID, button.slot = slot.spellID, slot.slot
 					button:SetAttribute("type", "spell")
 					button:SetAttribute("spell", slot.spellID)
+					button:SetParent(slot)
+					button:SetFrameStrata(slot:GetFrameStrata())
+					button:SetFrameLevel(slot:GetFrameLevel() + 2)
 					button:ClearAllPoints()
 					button:SetAllPoints(slot)
 					button:Show()
@@ -148,12 +156,12 @@ local function Place()
 			end
 		end
 	end
-	for i = n + 1, #O.secure do O.secure[i]:Hide() end
-	holder:Show()
+	for i = n + 1, #O.secure do Stow(O.secure[i]) end
 end
 
+-- (every button, placed or not: none may stay in the window under the lockdown)
 ns:RegisterEvent("PLAYER_REGEN_DISABLED", function()
-	if holder:IsShown() then Release() end
+	if #O.secure > 0 then Release() end
 end)
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	if O.page and O.page:IsVisible() then Place() end

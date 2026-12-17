@@ -96,7 +96,8 @@ local function SetIcon(texture, icon)
 end
 ns.SetIcon = SetIcon
 
--- The selection ring around a mark (entry.ring): the mark keeps its size inside it.
+-- The selection ring around a mark (entry.ring): the mark keeps its size inside it. Our painted
+-- ring, in the accent: a selection is a state (gold is structure, cyan is state: docs/DESIGN.md).
 ns.RING = ns.PIN_MEDIA .. "selection_ring"
 ns.RING_SIZE = 1.5 -- times the mark
 
@@ -110,6 +111,8 @@ function ns.ShowRing(frame, shown, size)
 	if not ring then
 		ring = ns.NoSnap(frame:CreateTexture(nil, "ARTWORK", nil, -1))
 		ring:SetTexture(ns.RING)
+		ring:SetDesaturated(true) -- (the art is gold: grey first, then the accent)
+		ring:SetVertexColor(F.Theme.RGBA("accent"))
 		ring:SetPoint("CENTER")
 		ns.Own(frame).ring = ring
 	end
@@ -120,6 +123,7 @@ end
 -- The icon a pin shows now: the selected look while under the mouse or holding the
 -- waypoint, when its entry has one. Shared with the minimap's pins.
 -- [iconSelected]: another icon while selected; [ring]: the selection ring while selected.
+-- pin.ringAny (the world map's pins): the ring for every entry selected without an iconSelected.
 function ns.PinArt(pin, entry)
 	local selected = pin.hover or pin.tracked
 	local icon = selected and entry.iconSelected or entry.icon
@@ -130,11 +134,16 @@ function ns.PinArt(pin, entry)
 			pin.Icon:SetTexCoord(unpack(entry.coords))
 		end
 	end
-	ns.ShowRing(pin, selected and entry.ring, pin:GetWidth() * ns.RING_SIZE)
+	local ring = entry.ring or (pin.ringAny and not entry.iconSelected)
+	ns.ShowRing(pin, selected and ring, pin:GetWidth() * ns.RING_SIZE)
 end
 
 
 --[[ Pin frames ]]--
+
+-- Two map spots this close (in the map's 0-1 units) are the same place: the waypoint and the entry
+-- it was set from.
+local NEAR = 0.002
 
 local function Target(entry)
 	return entry.wmap or currentMap, entry.wx or entry.x, entry.wy or entry.y
@@ -152,7 +161,7 @@ local function OnEnter(pin)
 	-- (right-click works on our own map only: on the game's, our code does not change its map)
 	local own = ns.OwnMap and ns.OwnMap:IsActive()
 	local hint = (own or provider.hintAnyMap) and (provider.hint or ns.L.PIN_HINT) or ns.L.MINI_PIN_HINT
-	GameTooltip:AddLine(hint, 0.6, 0.6, 0.6)
+	ns.TipLine(hint, "textMuted")
 	GameTooltip:Show()
 	pin.tipEntry, pin.tipCount = list[1], #list
 end
@@ -179,21 +188,18 @@ local function OnClick(pin, button)
 	ns:ToggleWaypoint(Target(entry))
 end
 
+-- Under the mouse and holding the waypoint (or selected: Quests' IsTracked), a pin shows its entry's
+-- selected icon, else our painted ring (ringAny: ns.PinArt), one look of selection for every pin.
 local function CreatePin()
 	local pin = CreateFrame("Button", nil, canvas)
 	pin:SetSize(SIZE, SIZE)
 	pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	pin.Ring = pin:CreateTexture(nil, "BACKGROUND")
-	pin.Ring:SetPoint("CENTER")
-	pin.Ring:SetSize(SIZE * 1.9, SIZE * 1.9)
-	SetIcon(pin.Ring, ns.PickIcon("Interface\\Buttons\\UI-ActionButton-Border", "UI-QuestPoi-OuterGlow", "UI-QuestPoi-InnerGlow"))
-	pin.Ring:SetBlendMode("ADD")
-	pin.Ring:Hide()
+	pin.ringAny = true
 	pin.Icon = pin:CreateTexture(nil, "ARTWORK")
 	pin.Icon:SetAllPoints()
-	pin.Count = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	-- how many places the pin holds: the theme's icon numbers
+	pin.Count = F.Theme.IconText(pin:CreateFontString(nil, "OVERLAY"), F.Theme.ICON_TEXT_MIN)
 	pin.Count:SetPoint("BOTTOMRIGHT", 4, -2)
-	pin:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
 	pin:SetScript("OnEnter", OnEnter)
 	pin:SetScript("OnLeave", OnLeave)
 	pin:SetScript("OnClick", OnClick)
@@ -560,23 +566,30 @@ function Pins:Pan()
 	if Place() then self:UpdateWaypoint() end
 end
 
--- Marks the pin(s) holding the current waypoint: their selected icon, else a ring.
+-- Marks the pin holding the current waypoint: its selected icon, else a ring. Only the one nearest
+-- to it (within NEAR): its neighbours stay as they are, even a few yards away.
 local trackContext = {} -- (what IsTracked reads once per call: see Quests:IsTracked)
 function Pins:UpdateWaypoint()
 	local wmap, wx, wy = ns:GetWaypoint()
 	wipe(trackContext)
-	for i = 1, shownCount do
-		local pin = pins[i]
-		local tracked = false
-		if wmap then
+	local best, bestDistance
+	if wmap then
+		for i = 1, shownCount do
+			local pin = pins[i]
 			for _, entry in ipairs(pin.list) do
 				local map, x, y = Target(entry)
-				if map == wmap and math.abs(x - wx) < 0.002 and math.abs(y - wy) < 0.002 then
-					tracked = true
-					break
+				if map == wmap and x and y then
+					local distance = math.max(math.abs(x - wx), math.abs(y - wy))
+					if distance < NEAR and (not bestDistance or distance < bestDistance) then
+						best, bestDistance = pin, distance
+					end
 				end
 			end
 		end
+	end
+	for i = 1, shownCount do
+		local pin = pins[i]
+		local tracked = pin == best
 		if not tracked then
 			for _, entry in ipairs(pin.list) do
 				local provider = entry.provider
@@ -587,14 +600,39 @@ function Pins:UpdateWaypoint()
 			end
 		end
 		pin.tracked = tracked
-		local entry = pin.list[1]
-		ns.PinArt(pin, entry)
-		pin.Ring:SetShown(tracked and not entry.iconSelected and not entry.ring)
+		ns.PinArt(pin, pin.list[1])
 	end
 end
 
 
 --[[ Refresh ]]--
+
+-- A provider with yieldToEntries (the waypoint's): its entry goes away where another entry is at the
+-- same place. The destination is then that entry's ring alone, never a second mark over it.
+local function DropYielding()
+	local count, kept = #entries, 0
+	for i = 1, count do
+		local entry = entries[i]
+		local keep = true
+		if entry.provider.yieldToEntries and entry.x and entry.y then
+			for j = 1, count do
+				local other = entries[j]
+				if not other.provider.yieldToEntries and other.x and other.y
+					and math.abs(other.x - entry.x) < NEAR and math.abs(other.y - entry.y) < NEAR then
+					keep = false
+					break
+				end
+			end
+		end
+		if keep then
+			kept = kept + 1
+			entries[kept] = entry
+		end
+	end
+	for i = count, kept + 1, -1 do
+		entries[i] = nil
+	end
+end
 
 local function Add(entry)
 	entries[#entries + 1] = entry
@@ -620,6 +658,7 @@ function Pins:Refresh()
 				end
 			end
 		end
+		DropYielding()
 	end
 	self:Layout()
 end

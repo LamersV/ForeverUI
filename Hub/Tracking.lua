@@ -30,7 +30,7 @@ local SETTLE = 2 -- seconds after coming back before the game's own changes are 
 local settings
 local wish -- spellID -> true, this character's (session table until the GUID is known)
 local away = true -- dead, a ghost or between worlds: tracking changes are the game's
-local issecretvalue = issecretvalue or function() return false end
+local IsSecret = F.IsSecret
 
 -- spell-based entries of the tracking list: index, spellID, active
 local function EachSpell(func)
@@ -39,7 +39,7 @@ local function EachSpell(func)
 		local ok, info = pcall(C_Minimap.GetTrackingInfo, index)
 		if ok and type(info) == "table" then
 			local spellID = info.spellID
-			if type(spellID) == "number" and not issecretvalue(spellID) and spellID > 0 then
+			if type(spellID) == "number" and not IsSecret(spellID) and spellID > 0 then
 				func(index, spellID, info.active == true)
 			end
 		end

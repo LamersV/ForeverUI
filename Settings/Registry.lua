@@ -354,27 +354,11 @@ end
 
 --[[ Search: no accents, no case, every word must match ]]--
 
-local FOLD = {
-	["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["ä"] = "a",
-	["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e",
-	["í"] = "i", ["ì"] = "i", ["î"] = "i", ["ï"] = "i",
-	["ó"] = "o", ["ò"] = "o", ["ô"] = "o", ["õ"] = "o", ["ö"] = "o",
-	["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u",
-	["ç"] = "c", ["ñ"] = "n",
-	["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["Ä"] = "a",
-	["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["Ë"] = "e",
-	["Í"] = "i", ["Ì"] = "i", ["Î"] = "i", ["Ï"] = "i",
-	["Ó"] = "o", ["Ò"] = "o", ["Ô"] = "o", ["Õ"] = "o", ["Ö"] = "o",
-	["Ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u",
-	["Ç"] = "c", ["Ñ"] = "n",
-}
-
--- Plain text for matching: colour codes, textures and accents out, lower case.
+-- Plain text for matching: colour codes and textures out, then F.Fold (accents out, lower case).
 function S.Fold(text)
 	text = tostring(text or "")
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
-	text = text:gsub("[\195][\128-\191]", FOLD)
-	return text:lower()
+	return F.Fold(text)
 end
 
 local function Searchable(row)
@@ -393,13 +377,13 @@ function S:Search(text)
 	local results = {}
 	for _, page in pairs(self.pages) do
 		if not (page.hidden and page.hidden()) then
-			local pageText = S.Fold(page.title)
 			for index, row in ipairs(page.rows) do
 				if Searchable(row) then
+					-- (folded once per row, not at every key: the label, and the rest it is found by)
 					row.fuiFolded = row.fuiFolded or S.Fold(row.label)
-					local label = row.fuiFolded
-					local extra = S.Fold((row.tip or "") .. " " .. (row.keywords or "") .. " "
-						.. (row.section and row.section.label or "") .. " " .. pageText)
+					row.fuiExtra = row.fuiExtra or S.Fold((row.tip or "") .. " " .. (row.keywords or "") .. " "
+						.. (row.section and row.section.label or "") .. " " .. (page.title or ""))
+					local label, extra = row.fuiFolded, row.fuiExtra
 					local score, all = 0, true
 					for _, word in ipairs(words) do
 						local at = label:find(word, 1, true)

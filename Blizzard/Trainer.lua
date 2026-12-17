@@ -16,14 +16,19 @@
 	  * the category headers (when the game groups the list) in our heading look with a rule
 	    under them, our +/- glyph and a gold band under the mouse
 	  * the profession's rank bar as our bars are drawn (Kit.RoundFill: a dark track, a rounded
-	    cyan fill), the filter button and the train button in our boxes, the player's money (or
-	    the pet's training points) on a dark box
+	    cyan fill), the filter button in our box, Train as the window's main button, the player's
+	    money (or the pet's training points) on a dark box
 	  * ours: a Train all button left of Train, the total cost of what can be learned now on it
 	    (red when the money is short; then the cheapest are learned while it lasts). It leaves out
 	    what the game confirms first (a new profession or a profession rank: those stay with
 	    Train) and the pet trainer (training points). It calls BuyTrainerService for each, from
 	    the last index down. A skill that opens only after the one before needs a second click
 	What everything else does stays the game's.
+
+	Since 14/12/2026 a class or profession trainer opens in our own window (Trainer/, option Game >
+	Trainer): the game's stays open, invisible and deaf (Kit.Conceal: its OnHide ends the
+	session). This skin dresses the game's window when it shows: the pet trainer, "Game window"
+	in ours, and every trainer when that option is off.
 
 	What this client's code is (Blizzard_TrainerUI, load on demand; Mainline/Blizzard_TrainerUI.xml
 	/ .lua and the Camelot override Blizzard_TrainerUI_Camelot.lua, which turns categories on for
@@ -55,7 +60,8 @@
 	but kept in Kit.parts, never a field on a game frame; art is faded with alpha 0 (the game
 	only sets its texture, atlas or shown state); hooks are hooksecurefunc only (the two
 	initializers and ClassTrainerFrame_Update; each category's CollapseIcon:SetAtlas and
-	Label:SetFontObject; Kit's for the status bar's fill). Nothing of the game's is shown, hidden
+	Label:SetFontObject; the window's SetAlpha, to repaint Train all as Kit.Reveal brings it back;
+	Kit's for the status bar's fill and Train's states). Nothing of the game's is shown, hidden
 	or scripted. Geometry (none of these frames is protected): the window's size (the game never
 	sets it; the insets follow by their anchors), the portrait's size and place, the rank bar's
 	and the step row's anchors (set only by the XML), and one more anchor on the ScrollBox after
@@ -96,6 +102,7 @@ F.AddStrings({
 })
 
 local L = F.L
+local UI = F.UI
 local Trainer = {}
 local parts = Kit.parts
 local window -- ClassTrainerFrame
@@ -122,11 +129,7 @@ local BAR_GAP = 10 -- the rank bar's right end before the filter button
 --[[ Pieces ]]--
 
 -- An inset of the template (Bg, NineSlice) faded.
-local function FadeInset(inset)
-	if not IsFrame(inset) then return end
-	FadeRegions(inset)
-	Fade(inset.NineSlice)
-end
+local FadeInset = Kit.FadeInset
 
 -- Our card on region (an inset), drawn on body (under the list); {fill, rim} to show / hide.
 local function Card(body, region)
@@ -303,9 +306,9 @@ end
 
 --[[ Train all: every service the trainer can teach now, the total cost on the button ]]--
 
-local ALL_H, ALL_PAD, ALL_GAP = 22, 10, 6 -- our button: as high as Train, its text's padding, left of Train
+local ALL_H, ALL_GAP = 22, 6 -- our button: as high as Train, left of it
 local ALL_ROOM = 6 -- kept clear right of the money's box
-local allButton -- ours
+local allButton -- ours (UI.Button)
 
 -- (the services to learn now and Train all itself: Blizzard/Training/Core.lua, shared with
 -- Trainer/, our own trainer window)
@@ -314,9 +317,11 @@ local Learnable = function() return F.Training.Learnable() end
 local Coins = Kit.Coins -- gold / silver / copper with the coin icons
 
 -- The button's text (the total in coins after the name; the short name when it does not fit
--- beside the money's box) and state (off with nothing to learn; red when the money is short).
+-- beside the money's box) and state (off with nothing to learn; its label gold, red when the
+-- money is short). Nothing while the window is closed or stands concealed behind our own
+-- trainer window (Trainer/: Kit.Conceal), where nobody sees it.
 local function PaintAll()
-	if not allButton then return end
+	if not (allButton and window:IsShown()) or Kit.IsConcealed(window) then return end
 	local list, total = Learnable()
 	local train = window.TrainButton
 	local room = 0
@@ -324,30 +329,33 @@ local function PaintAll()
 		room = train:GetLeft() - ALL_GAP - (window:GetLeft() + MONEY_RIGHT + ALL_ROOM)
 	end
 	local coins = Coins(total)
-	local label = allButton.label
-	label:SetText(coins ~= "" and (L.TRAIN_ALL .. "  " .. coins) or L.TRAIN_ALL)
-	if room > 0 and label:GetStringWidth() + 2 * ALL_PAD > room then
-		label:SetText(coins ~= "" and (L.TRAIN_ALL_SHORT .. "  " .. coins) or L.TRAIN_ALL_SHORT)
+	allButton:SetLabel(coins ~= "" and (L.TRAIN_ALL .. "  " .. coins) or L.TRAIN_ALL)
+	if room > 0 and allButton:GetWidth() > room then
+		allButton:SetLabel(coins ~= "" and (L.TRAIN_ALL_SHORT .. "  " .. coins) or L.TRAIN_ALL_SHORT)
 	end
-	allButton:SetWidth(label:GetStringWidth() + 2 * ALL_PAD)
 	local enabled = #list > 0
+	-- (UI.Button's label colour; SetEnabled greys it while off and paints it)
+	allButton.fuiLabelColor = enabled and total > (GetMoney() or 0) and "danger" or "title"
 	allButton:SetEnabled(enabled)
-	local short = enabled and total > (GetMoney() or 0)
-	label:SetTextColor(T.RGBA(not enabled and "textDisabled" or short and "danger" or "title"))
 end
 
 local function AllTooltip(button)
 	local list, total, skipped = Learnable()
+	local tr, tg, tb = T.RGBA("text")
+	local mr, mg, mb = T.RGBA("textMuted")
 	GameTooltip:SetOwner(button, "ANCHOR_TOP")
 	GameTooltip:SetText(L.TRAIN_ALL)
-	GameTooltip:AddLine(L.TRAIN_ALL_TIP, 1, 1, 1, true)
+	GameTooltip:AddLine(L.TRAIN_ALL_TIP, tr, tg, tb, true)
 	if #list > 0 then
 		GameTooltip:AddDoubleLine(L.TRAIN_ALL_COUNT:format(#list), L.TRAIN_ALL_TOTAL .. ": " .. Coins(total),
-			0.8, 0.8, 0.8, 1, 1, 1)
-		if total > (GetMoney() or 0) then GameTooltip:AddLine(L.TRAIN_ALL_POOR, 1, 0.4, 0.4, true) end
+			mr, mg, mb, tr, tg, tb)
+		if total > (GetMoney() or 0) then
+			local r, g, b = T.RGBA("danger")
+			GameTooltip:AddLine(L.TRAIN_ALL_POOR, r, g, b, true)
+		end
 	end
-	if skipped then GameTooltip:AddLine(L.TRAIN_ALL_SKIPPED, 0.7, 0.7, 0.7, true) end
-	GameTooltip:AddLine(L.TRAIN_ALL_MORE, 0.7, 0.7, 0.7, true)
+	if skipped then GameTooltip:AddLine(L.TRAIN_ALL_SKIPPED, mr, mg, mb, true) end
+	GameTooltip:AddLine(L.TRAIN_ALL_MORE, mr, mg, mb, true)
 	GameTooltip:Show()
 end
 
@@ -355,26 +363,28 @@ local function TrainAll()
 	F.Training.TrainAll()
 end
 
--- Our button left of Train (a frame of ours: our scripts on it), repainted after each update of
--- the list (AfterUpdate), each change of money and each show.
+-- Our button left of Train (UI.Button: its click sound and states), repainted after each update
+-- of the list (AfterUpdate), each show, each change of money while it shows (the event is
+-- registered only then), and when the window comes back from behind our own (Kit.Reveal gives it
+-- its alpha back).
 local function DressTrainAll()
 	local train = window.TrainButton
 	if allButton or not IsFrame(train) then return end
-	allButton = CreateFrame("Button", nil, window)
-	allButton:SetHeight(ALL_H)
+	allButton = UI.Button(window, {text = L.TRAIN_ALL, height = ALL_H, onClick = function() F.Call(TrainAll) end})
 	allButton:SetPoint("RIGHT", train, "LEFT", -ALL_GAP, 0)
-	Kit.ButtonBox(allButton)
-	local label = allButton:CreateFontString(nil, "OVERLAY")
-	label:SetFontObject(T.font.Body)
-	label:SetPoint("CENTER")
-	allButton.label = label
-	allButton:SetMotionScriptsWhileDisabled(true)
-	allButton:SetScript("OnClick", function() F.Call(TrainAll) end)
-	allButton:SetScript("OnEnter", function(self) F.Call(AllTooltip, self) end)
-	allButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	allButton:RegisterEvent("PLAYER_MONEY")
+	allButton:SetMotionScriptsWhileDisabled(true) -- (its tooltip while off too)
+	allButton:HookScript("OnEnter", function(self) F.Call(AllTooltip, self) end)
+	allButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	allButton:HookScript("OnShow", function(self)
+		self:RegisterEvent("PLAYER_MONEY")
+		F.Call(PaintAll)
+	end)
+	allButton:HookScript("OnHide", function(self) self:UnregisterEvent("PLAYER_MONEY") end)
 	allButton:SetScript("OnEvent", function() F.Call(PaintAll) end)
-	allButton:SetScript("OnShow", function() F.Call(PaintAll) end)
+	if allButton:IsVisible() then allButton:RegisterEvent("PLAYER_MONEY") end
+	hooksecurefunc(window, "SetAlpha", function()
+		if not Kit.IsConcealed(window) then F.Call(PaintAll) end
+	end)
 	PaintAll()
 end
 
@@ -401,7 +411,7 @@ local function Setup()
 	F.Call(Grow)
 	F.Call(DressStatusBar, _G.ClassTrainerStatusBar)
 	F.Call(Kit.FilterDropdown, window.FilterDropdown)
-	F.Call(Kit.PanelButton, window.TrainButton)
+	F.Call(Kit.StyledButton, window.TrainButton, "primary") -- (the window's main button)
 	F.Call(Kit.ScrollBar, window.ScrollBar)
 	hooksecurefunc("ClassTrainerFrame_InitServiceButton", function(button) F.Call(AfterInitService, button) end)
 	if type(_G.ClassTrainerFrame_InitCategoryButton) == "function" then

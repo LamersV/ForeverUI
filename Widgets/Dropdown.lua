@@ -58,7 +58,7 @@ function UI.Dropdown(parent, opts)
 	local native = dropdown.SetEnabled
 	UI.Mixin(dropdown)
 	dropdown.fuiNativeSetEnabled = native
-	dropdown:SetSize(opts.width or 180, T.size.control)
+	dropdown:SetSize(opts.width or T.size.field, T.size.control)
 
 	-- the template's art goes (its text stays): textures keep alpha 0 whatever atlas it sets later
 	local text
@@ -77,14 +77,14 @@ function UI.Dropdown(parent, opts)
 	end
 	text = dropdown.Text or text
 	Skin.Box(dropdown, "control")
-	local chevron = Skin.Glyph(dropdown, "chevron", 14, "OVERLAY", nil, "textMuted")
+	local chevron = Skin.Glyph(dropdown, "chevron", T.size.glyph, "OVERLAY", nil, "textMuted")
 	chevron:SetPoint("RIGHT", -6, 0)
 	dropdown.fuiChevron = chevron
 	if text then
 		text:SetFontObject(T.font.Body)
 		text:ClearAllPoints()
 		text:SetPoint("LEFT", T.space.sm, 0)
-		text:SetPoint("RIGHT", chevron, "LEFT", -4, 0)
+		text:SetPoint("RIGHT", chevron, "LEFT", -T.space.xs, 0)
 		text:SetJustifyH("LEFT")
 		dropdown.fuiText = text
 	end

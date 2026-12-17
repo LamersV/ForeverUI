@@ -17,7 +17,7 @@ local ns = F.Map
 local L = ns.L
 
 local Pins = ns.Pins
-local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3
+local ZONE = ns.MAP_ZONE
 local TOOLTIP_GIVERS = 8
 
 local GIVERS, INFO
@@ -490,21 +490,21 @@ function Quests:Tooltip(_, list)
 			else
 				shown = shown + 1
 				if shown > 1 then GameTooltip:AddLine(" ") end
-				GameTooltip:AddLine(giver[1], 1, 0.82, 0)
+				ns.TipLine(giver[1], "title")
 				for _, questID in ipairs(entry.turnins or {}) do
-					GameTooltip:AddLine(L.TURN_IN:format(TitleText(questID)), 0.25, 1, 0.25, true)
+					ns.TipLine(L.TURN_IN:format(TitleText(questID)), "success", true)
 				end
 				for _, questID in ipairs(entry.pending or {}) do
-					GameTooltip:AddLine(L.IN_PROGRESS:format(TitleText(questID)), 0.62, 0.62, 0.62, true)
+					ns.TipLine(L.IN_PROGRESS:format(TitleText(questID)), "textMuted", true)
 				end
 				for _, questID in ipairs(entry.quests or {}) do
-					GameTooltip:AddLine(TitleText(questID), 1, 1, 1, true)
+					ns.TipLine(TitleText(questID), "text", true)
 				end
 			end
 		end
 	end
 	if hidden > 0 then
-		GameTooltip:AddLine(L.MORE_GIVERS:format(hidden), 0.6, 0.6, 0.6)
+		ns.TipLine(L.MORE_GIVERS:format(hidden), "textMuted")
 	end
 end
 

@@ -17,7 +17,8 @@
 	    difficulty colour for you; the leader's crown (ours, Media/Classes: group_leader, or the
 	    assistant's group_assist) on the portrait's top corner, the raid mark over it
 	  * the frame's rim tells the state: cyan on your target, red while the member has aggro,
-	    else gold (the plates' rim); a member out of range is faded; dead or offline: a grey portrait and
+	    else gold (the plates' rim); a member out of range is faded (UNIT_IN_RANGE_UPDATE, the
+	    secret answer straight to SetAlphaFromBoolean); dead or offline: a grey portrait and
 	    the state written over the health bar
 	The four sit in one column (PARTY_GAP apart) in a holder moved with the HUD boxes (Edit Mode,
 	/foui hud) and saved as the other frames (positions.party, UIParent units); the frames'
@@ -51,7 +52,6 @@ local TOP_PAD, TEXT_PAD = 2, 3
 local NAME_SIZE, VALUE_SIZE = 11, 12
 local LEVEL_W, LEVEL_H, LEVEL_SIZE = 22, 16, 11 -- the level's rounded square (even: its center on a pixel)
 local FAR_ALPHA = 0.45 -- a member out of range
-local RANGE_EVERY = 0.5
 local PERCENT_FORMAT = T.Hex("gold") .. "%.0f%%|r"
 local DEAD_TEXT, OFFLINE_TEXT = _G.DEAD or "Dead", _G.PLAYER_OFFLINE or "Offline"
 local BODY_FONT = T.font.Body:GetFont()
@@ -296,10 +296,16 @@ local function UpdateRim(f)
 	end
 end
 
+-- UnitInRange's answer is always secret on this client: it goes straight to SetAlphaFromBoolean,
+-- never compared (a readable "not checked" stays opaque, as the game's frames do; a frame that
+-- can't take the answer too)
 local function UpdateRange(f)
 	local inRange, checked = UnitInRange(f.fuiUnit)
-	local far = canaccess(checked) and canaccess(inRange) and checked and not inRange
-	f:SetAlpha(far and FAR_ALPHA or 1)
+	if canaccess(checked) and not checked then
+		f:SetAlpha(1)
+	elseif not (f.SetAlphaFromBoolean and pcall(f.SetAlphaFromBoolean, f, inRange, 1, FAR_ALPHA)) then
+		f:SetAlpha(1)
+	end
 end
 
 local function UpdateAll(f)
@@ -331,6 +337,8 @@ local function OnEvent(f, event)
 		UpdatePower(f)
 	elseif event == "UNIT_THREAT_SITUATION_UPDATE" or event == "PLAYER_TARGET_CHANGED" then
 		UpdateRim(f)
+	elseif event == "UNIT_IN_RANGE_UPDATE" then
+		UpdateRange(f)
 	elseif event == "UNIT_PORTRAIT_UPDATE" then
 		UpdatePortrait(f)
 	elseif event == "UNIT_NAME_UPDATE" then
@@ -355,19 +363,12 @@ end
 local UNIT_EVENTS = {
 	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER",
 	"UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_PORTRAIT_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS",
-	"UNIT_THREAT_SITUATION_UPDATE",
+	"UNIT_THREAT_SITUATION_UPDATE", "UNIT_IN_RANGE_UPDATE", -- (the range: the game's event, no polling)
 }
 local EVENTS = {
 	"GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "PLAYER_ROLES_ASSIGNED", "PLAYER_TARGET_CHANGED",
 	"PLAYER_ENTERING_WORLD", "RAID_TARGET_UPDATE",
 }
-
-local function OnUpdate(f, elapsed)
-	f.rangeWait = (f.rangeWait or 0) - elapsed
-	if f.rangeWait > 0 then return end
-	f.rangeWait = RANGE_EVERY
-	UpdateRange(f)
-end
 
 local function OnEnter(f)
 	if GameTooltip:IsForbidden() then return end
@@ -399,7 +400,6 @@ local function CreateMember(index)
 	f:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(index - 1) * (PARTY_H + PARTY_GAP))
 	f:SetScript("OnEnter", OnEnter)
 	f:SetScript("OnLeave", OnLeave)
-	f:SetScript("OnUpdate", OnUpdate)
 	for _, event in ipairs(UNIT_EVENTS) do pcall(f.RegisterUnitEvent, f, event, unit) end
 	pcall(f.RegisterUnitEvent, f, "UNIT_LEVEL", unit, "player")
 	for _, event in ipairs(EVENTS) do pcall(f.RegisterEvent, f, event) end

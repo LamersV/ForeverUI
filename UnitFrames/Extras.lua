@@ -49,9 +49,10 @@
 	group members answer UnitInRange; anyone else is measured with the player's own spells, a
 	harmful one for what it can attack and a helpful one for what it can assist (any spell in
 	range counts); a unit that is neither (a creature that can't be attacked) is not measured
-	and stays bright. Secret answers go to SetAlphaFromBoolean; the lists are longest reach
-	first, so the secret answer followed is the farthest-reaching spell's. Checked five times a
-	second while shown (no event tells range), again whenever the frame shows (Core.lua), and a
+	and stays bright. Secret answers go to SetAlphaFromBoolean, never compared (UnitInRange's always
+	are on this client); the lists are longest reach first, so the secret answer followed is the
+	farthest-reaching spell's. Checked five times a second while shown with the option on (no
+	event tells a spell's range), again whenever the frame shows (Core.lua), and a
 	hidden frame goes back to full alpha, so no frame shows the fade of a unit it no longer
 	shows. FlareUI's spell lists and approach.
 --]]
@@ -459,20 +460,21 @@ local function Shade(f)
 	return shade
 end
 
--- in range (true / false) or a secret answer of the game's (the frame and the shade follow it)
-local function Fade(f, inRange, secret)
+-- in range or not (a readable answer)
+local function Fade(f, inRange)
 	local shade = Shade(f)
-	if secret ~= nil then
-		if f.SetAlphaFromBoolean and pcall(f.SetAlphaFromBoolean, f, secret, 1, RANGE_ALPHA) then
-			if not (shade.SetAlphaFromBoolean and pcall(shade.SetAlphaFromBoolean, shade, secret, 0, SHADE_ALPHA)) then
-				shade:SetAlpha(0)
-			end
-			return true
-		end
-		return false
-	end
 	f:SetAlpha(inRange and 1 or RANGE_ALPHA)
 	shade:SetAlpha(inRange and 0 or SHADE_ALPHA)
+end
+
+-- A secret answer of the game's: the frame and the shade follow it through SetAlphaFromBoolean,
+-- never compared (not even with nil). false when the frame can't take it.
+local function FadeSecret(f, value)
+	if not (f.SetAlphaFromBoolean and pcall(f.SetAlphaFromBoolean, f, value, 1, RANGE_ALPHA)) then return false end
+	local shade = Shade(f)
+	if not (shade.SetAlphaFromBoolean and pcall(shade.SetAlphaFromBoolean, shade, value, 0, SHADE_ALPHA)) then
+		shade:SetAlpha(0)
+	end
 	return true
 end
 
@@ -485,7 +487,7 @@ function UF.UpdateRange(f)
 	end
 	if Yes(UnitInParty(unit)) or Yes(UnitInRaid(unit)) then
 		local inRange, checked = UnitInRange(unit)
-		if not (canaccess(checked) and checked == false) and Fade(f, nil, inRange) then
+		if not (canaccess(checked) and checked == false) and FadeSecret(f, inRange) then
 			return
 		end
 		Fade(f, true)
@@ -505,7 +507,7 @@ function UF.UpdateRange(f)
 			out = true
 		end
 	end
-	if hasSecret and Fade(f, nil, secret) then return end
+	if hasSecret and FadeSecret(f, secret) then return end
 	Fade(f, not out)
 end
 
@@ -566,10 +568,14 @@ function UF.StartExtras()
 				if f and f:IsShown() then UF.UpdateRange(f) end
 			end
 		end
-		-- the range is checked only while there is a target or a focus (it used to tick the
-		-- whole session, with nothing to check most of the time out of a fight)
+		-- the range is checked only while there is a target or a focus whose frame fades (it used
+		-- to tick the whole session, with nothing to check most of the time out of a fight); the
+		-- option's switch runs it again (Settings.lua)
+		local function Fades(unit)
+			return UF.frames[unit] and UnitExists(unit) and UF.Opt(unit, "rangeFade") and true or false
+		end
 		local function Watch()
-			local any = UnitExists("target") or UnitExists("focus")
+			local any = Fades("target") or Fades("focus")
 			if any and not ticker then
 				ticker = C_Timer.NewTicker(0.2, Tick)
 			elseif not any and ticker then
@@ -577,6 +583,7 @@ function UF.StartExtras()
 				ticker = nil
 			end
 		end
+		UF.WatchRange = Watch
 		F:RegisterEvent("PLAYER_TARGET_CHANGED", Watch)
 		F:RegisterEvent("PLAYER_FOCUS_CHANGED", Watch)
 		Watch()

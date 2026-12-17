@@ -12,8 +12,10 @@
 	currencies it costs; red when it cannot be paid). A known item is dimmed. A click selects it,
 	a right click buys one lot at once (as the game's), Shift-click links it, Ctrl-click tries it on.
 
-	The foot of the page: the selected item, the quantity (- and +, typed, Max: the money and the
-	stock), the total and Buy. Buying asks first when the game would (Core.lua: ns.Buy).
+	The foot of the page: the selected item, the quantity (- and +, typed, Max: the money, the
+	stock and the room in the bags), the total and Buy. Buying asks first when the game would
+	(Core.lua: ns.Buy). While a Buy of several calls goes on (Core.lua's queue), its progress
+	("Buying 40 / 100", our bar) takes the place of the selected item and the quantity.
 --]]
 
 local _, F = ...
@@ -21,8 +23,10 @@ local ns = F.Vendor
 local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
+local Bars = T.Bars
 local UI = F.UI
 local Stock = ns.Stock
+local Queue = ns.Queue
 
 local ipairs, pairs = ipairs, pairs
 local floor, max, min = math.floor, math.max, math.min
@@ -35,6 +39,7 @@ local SEARCH_W = 180
 local QTY_W = 52
 local STEP = 20 -- the - and + buttons
 local DIM = 0.55 -- a known item
+local PROGRESS_H = 14 -- the queue's bar (as the crafting's)
 
 -- the filters: key in ns.db, string, test
 local FILTERS = {
@@ -49,6 +54,7 @@ local page
 
 --[[ Small pieces ]]--
 
+-- r, g, b of an item's quality (the text colour without one); Buyback.lua's too
 local function QualityRGB(quality)
 	if quality and C_Item and C_Item.GetItemQualityColor then
 		local r, g, b = C_Item.GetItemQualityColor(quality)
@@ -56,21 +62,13 @@ local function QualityRGB(quality)
 	end
 	return T.RGBA("text")
 end
+ns.QualityRGB = QualityRGB
 
 local function Selected()
 	if not R.sel then return nil end
 	for _, entry in ipairs(Stock.list) do
 		if entry.link == R.sel then return entry end
 	end
-end
-
--- can this be paid now (the game's own answer when it has one)
-local function Affordable(entry)
-	if CanAffordMerchantItem then
-		local can = CanAffordMerchantItem(entry.index)
-		if can == false then return false end
-	end
-	return entry.price <= ns.Money()
 end
 
 -- the price on the right: coins, then each item or currency (its icon and amount)
@@ -81,7 +79,7 @@ local function PriceText(entry)
 		parts[#parts + 1] = ("%d |T%s:0:0:0:-1|t"):format(cost.value, tostring(cost.texture))
 	end
 	local text = concat(parts, "  ")
-	if text ~= "" and not Affordable(entry) then return T.Paint("danger", text) end
+	if text ~= "" and not ns.Affordable(entry) then return T.Paint("danger", text) end
 	return text
 end
 
@@ -177,7 +175,7 @@ local function UpdateRow(row, entry)
 	row.icon:SetTexture(entry.icon or 134400)
 	row.icon:SetDesaturated(dim)
 	row.icon:SetAlpha(dim and DIM or 1)
-	if entry.usable then row.icon:SetVertexColor(1, 1, 1) else row.icon:SetVertexColor(0.9, 0.25, 0.25) end
+	if entry.usable then row.icon:SetVertexColor(1, 1, 1) else row.icon:SetVertexColor(T.RGBA("danger")) end
 	F.SkinKit.PaintQualityRim(row.rim, QualityRGB(entry.quality))
 	row.count:SetText(entry.stack > 1 and entry.stack or "")
 	row.name:SetText(entry.name)
@@ -225,13 +223,24 @@ SetQty = function(value)
 	if R.qtyBox then R.qtyBox:SetValue(R.qty, true) end
 end
 
+-- the queue's progress (Core.lua) while it goes on: true then
+local function PaintQueue()
+	local busy = Queue.active
+	R.progress:SetShown(busy)
+	if not busy then return false end
+	R.progress.text:SetText(L.VND_PROGRESS:format(min(Queue.done + Queue.asked, Queue.total), Queue.total))
+	R.progress:SetValue(Queue.total > 0 and Queue.done / Queue.total or 0)
+	return true
+end
+
 PaintBuy = function()
-	if not R.buy then return end
+	if not R.progress then return end -- (the foot not built yet)
+	local busy = PaintQueue()
 	local entry = Selected()
-	local shown = entry ~= nil
+	local shown = entry ~= nil and not busy
 	for _, part in ipairs({R.selIconBox, R.selName, R.minus, R.qtyBox, R.plus, R.max, R.total}) do part:SetShown(shown) end
-	R.hint:SetShown(not shown)
-	if not entry then
+	R.hint:SetShown(entry == nil and not busy)
+	if not shown then
 		R.buy:SetEnabled(false)
 		return
 	end
@@ -313,6 +322,25 @@ local function BuildFoot()
 	R.hint:SetPoint("RIGHT", R.buy, "LEFT", -GAP, 0)
 	R.hint:SetJustifyH("LEFT")
 	R.selIconBox:Hide()
+
+	-- the queue's progress, in place of the selected item and the quantity while it goes on (the
+	-- crafting's "Crafting 3 / 10" bar)
+	local progress = CreateFrame("StatusBar", nil, bar)
+	progress:SetHeight(PROGRESS_H)
+	progress:SetPoint("LEFT", 2, 0)
+	progress:SetPoint("RIGHT", R.buy, "LEFT", -(PAD + 2), 0)
+	progress:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
+	progress:SetMinMaxValues(0, 1)
+	Bars.Track(progress, progress, 2, 2, "OVERLAY", 2) -- (on the bar itself: hidden with it)
+	progress.round = Bars.RoundFill(progress, "ARTWORK", 1)
+	Bars.RoundFillOn(progress.round, progress:GetStatusBarTexture())
+	Bars.PaintRoundFill(progress.round, T.RGBA("accent"))
+	progress.text = UI.Label(progress, nil, "Small", "OVERLAY")
+	progress.text:SetPoint("CENTER")
+	progress.text:SetTextColor(T.RGBA("text"))
+	progress.text:SetShadowOffset(1, -1)
+	progress:Hide()
+	R.progress = progress
 	return bar
 end
 
@@ -358,6 +386,11 @@ ns:On("Money", function()
 	if not (page and page:IsShown()) then return end
 	R.list:Refresh()
 	F.Call(PaintBuy)
+end)
+
+-- the queue of purchases went on or ended (Core.lua)
+ns:On("Buying", function()
+	if page and page:IsShown() then F.Call(PaintBuy) end
 end)
 
 -- a new merchant: nothing selected, the search empty (the filters stay)

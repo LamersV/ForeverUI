@@ -59,7 +59,7 @@ local function Fill(button, unit)
 		if color then
 			label.Level:SetTextColor(color.r, color.g, color.b)
 		else
-			label.Level:SetTextColor(1, 1, 1)
+			label.Level:SetTextColor(F.Theme.RGBA("text"))
 		end
 	else
 		label.Level:SetText("")

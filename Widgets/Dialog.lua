@@ -7,9 +7,13 @@
 		false: no cancel button), opts.onAccept(), opts.onCancel()
 		opts.input = true: a text field (opts.value, opts.placeholder, opts.maxLetters (255; 0: no
 		limit), opts.select: its text comes selected, ready for Ctrl+C); onAccept(text)
-		opts.danger = true: the main button says so in red (deleting something)
+		opts.danger = true: the main button says so in red (the "danger" style: deleting something)
 		opts.medallion: our medallion in the box's corner with this painted icon (what the
 		question is about: a map marker), the texts right of it
+		opts.owner: who asks (any value, "settings" for the options window): UI.CloseConfirm(owner)
+		closes only a dialog of that owner, never another part's question
+
+	UI.CloseConfirm(owner)   the open dialog cancelled when owner asked it (no owner: whichever is open)
 
 	Our own frame, not the game's StaticPopup: those hang the client in the gamepad
 	interface, and their slots are shared with every other addon. It cannot run protected
@@ -24,7 +28,8 @@ local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
 
-local WIDTH = 360
+local WIDTH = T.size.dialog
+local BUTTON_WIDTH = 120
 local dialog
 
 local function Build()
@@ -59,8 +64,8 @@ local function Build()
 	input:SetScript("OnEnterPressed", function() overlay.accept:Click() end)
 	overlay.input = input
 
-	overlay.accept = UI.Button(box, {style = "primary", width = 120, onClick = function() overlay:Finish(true) end})
-	overlay.cancel = UI.Button(box, {width = 120, onClick = function() overlay:Finish(false) end})
+	overlay.accept = UI.Button(box, {style = "primary", width = BUTTON_WIDTH, onClick = function() overlay:Finish(true) end})
+	overlay.cancel = UI.Button(box, {width = BUTTON_WIDTH, onClick = function() overlay:Finish(false) end})
 
 	function overlay:Finish(accepted)
 		local opts = self.opts
@@ -104,9 +109,12 @@ local function Build()
 	return overlay
 end
 
--- Closes the open dialog (as cancelled), if any.
-function UI.CloseConfirm()
-	if dialog and dialog:IsShown() then dialog:Hide() end
+-- Closes the open dialog (as cancelled), if any; with owner, only a dialog asked with that
+-- opts.owner (a part never closes another part's question).
+function UI.CloseConfirm(owner)
+	if not (dialog and dialog:IsShown()) then return end
+	if owner ~= nil and not (dialog.opts and dialog.opts.owner == owner) then return end
+	dialog:Hide()
 end
 
 function UI.Confirm(opts)
@@ -131,7 +139,7 @@ function UI.Confirm(opts)
 	dialog.title:SetPoint("RIGHT", -T.space.lg, 0)
 	if opts.title then
 		dialog.title:SetText(opts.title)
-		y = y + 20 + T.space.sm
+		y = y + T.size.textLine + T.space.sm
 	end
 	dialog.text:ClearAllPoints()
 	dialog.text:SetPoint("TOPLEFT", left, -y)
@@ -151,7 +159,9 @@ function UI.Confirm(opts)
 	end
 
 	dialog.accept:SetText(opts.accept or OKAY)
-	dialog.accept.fuiLabelColor = opts.danger and "danger" or "title"
+	-- danger: the dark red button (white text on it); else the window's gold main button
+	Skin.SetStyle(dialog.accept, opts.danger and "danger" or "primary")
+	dialog.accept.fuiLabelColor = opts.danger and "text" or "title"
 	UI.Refresh(dialog.accept)
 	dialog.accept:ClearAllPoints()
 	dialog.cancel:ClearAllPoints()
