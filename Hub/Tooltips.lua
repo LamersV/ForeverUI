@@ -8,6 +8,29 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- options
+	UPGRADE_TIP = "Compared to equipped",
+	UPGRADE_TIP_SPEC = "Compared to equipped (%s)",
+	TIP_ITEM_LEVEL = "Item level",
+	UPGRADE_EMPTY_SLOT = "empty slot",
+	-- tooltips
+	TIP_ITEM_ID = "Item ID",
+	TIP_SPELL_ID = "Spell ID",
+	TIP_TARGET = "Target: %s",
+	TIP_YOU = ">> YOU <<",
+}, {
+	UPGRADE_TIP = "Comparado ao equipado",
+	UPGRADE_TIP_SPEC = "Comparado ao equipado (%s)",
+	TIP_ITEM_LEVEL = "Nível do item",
+	UPGRADE_EMPTY_SLOT = "espaço vazio",
+	TIP_ITEM_ID = "ID do item",
+	TIP_SPELL_ID = "ID do feitiço",
+	TIP_TARGET = "Alvo: %s",
+	TIP_YOU = ">> VOCÊ <<",
+})
+
 local T = F.Theme
 
 local Tooltips = ns:NewModule("Tooltips")

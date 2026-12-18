@@ -11,9 +11,13 @@
 	"Exclusive" mode only lets the game show its nameplate and icon for the objects that
 	glow: NPCs, mailboxes and the rest still work with the interact key, unmarked.
 
-	Settings live in ns.db.glow. The game's soft targeting settings are changed while the
-	glow is on; the player's own values come back when it is switched off and at logout,
-	so turning ForeverHub off leaves nothing behind.
+	Settings live in ns.db.glow. The game's soft targeting settings are held while the glow
+	is on (CVars.lua); the player's own values come back when it is switched off and at
+	logout, so turning ForeverUI off leaves nothing behind.
+
+	This file: the target and its nameplate, the light on it, the decision, the driver, the
+	settings API, the ignored objects, the interact key and the module. The rest is in the
+	other files of the glow (listed in Core.lua).
 
 	Written for ForeverHub from scratch; the addon Lueur (same idea) was only used as a
 	reference for the game's behaviour.
@@ -21,660 +25,73 @@
 
 local _, F = ...
 local ns = F.Hub
-local L = ns.L
+local L = F.L
 local FX = ns.GlowFX
-local T = F.Theme
 
-local Glow = ns:NewModule("Glow")
+local Glow = ns.Glow
+local G = Glow.shared
+local Ask, Clamp, Fold, Look, Notify = G.Ask, G.Clamp, G.Fold, G.Look, G.Notify
+local state, current, fontFiles = G.state, G.current, G.fontFiles
+local quests, cache, unnamed, silhouette = G.quests, G.cache, G.unnamed, G.silhouette
+local ReadCursor, ClassifyObject, HasLoot, Trained, ReadState = G.ReadCursor, G.ClassifyObject, G.HasLoot, G.Trained,
+	G.ReadState
+local LearnFromTooltip, LearnContainers, Fishing = G.LearnFromTooltip, G.LearnContainers, G.Fishing
+local ApplySilhouette, ReadCVar = G.ApplySilhouette, G.ReadCVar
+local SetGate, ApplyCVars, RestoreCVars, ApplyRange, Range = G.SetGate, G.ApplyCVars, G.RestoreCVars, G.ApplyRange,
+	G.Range
 
 local SOFT = "softinteract"
-local CURSORS = "Interface\\Cursor\\"
-local LINE_RANGE = 60 -- yards searched while the fishing line is out (the bobber falls far)
-local FISHING_ICON = 136245
-local BOBBERS = {[35591] = true} -- object ID of the fishing bobber, read from its GUID
 -- seconds between checks: while an object glows (its reach can change) or its nameplate is
 -- awaited, and otherwise (a new target comes with PLAYER_SOFT_INTERACT_CHANGED anyway)
 local POLL_ACTIVE, POLL_IDLE = 0.1, 0.5
 local STATE_HOLD, LOCK_HOLD = 0.15, 0.6 -- a state shows once it held this long (no flicker)
-local SILHOUETTE_RATE = 1 / 30
-
-Glow.CATEGORIES = {"ore", "herb", "quest", "chest", "bobber", "loot", "other"}
--- The category's icon on the label and in the window: our painted icons
--- (temp/prompts/icons/43-glow-category-icons.md, tools/import_icon_sheets.py), drawn whole
--- (a game icon, Interface\Icons, would be cropped: Glow.IsGameIcon).
-local ICON_PATH = F.media .. "Hub\\Glow\\Media\\cat_"
-Glow.ICONS = {}
-for _, category in ipairs(Glow.CATEGORIES) do Glow.ICONS[category] = ICON_PATH .. category end
-
-function Glow.IsGameIcon(path)
-	return type(path) == "string" and path:lower():find("^interface\\icons\\") ~= nil
-end
-
-Glow.LIMITS = {
-	range = {5, 15}, -- the game loses the interaction target past 15 yards
-	arc = {0, 2},
-	offsetY = {-200, 200},
-	size = {40, 300},
-	intensity = {30, 150},
-	textSize = {60, 200},
-	bodyScale = {40, 300},
-	bodyShift = {-100, 100},
-}
 local LIMITS = Glow.LIMITS
-
--- Look settings: one value for every object, which a category may override (db.own).
-local LOOK = {effect = true, size = true, intensity = true, offsetY = true, followAlpha = true, silhouette = true,
-	showName = true, showIcon = true, textSize = true, font = true}
-Glow.LOOK = LOOK
-
--- Fonts the name can use: the interface's ("game", the theme's Body font), or one of the
--- other fonts every client has.
-Glow.FONTS = {
-	{"game"},
-	{"arial", "Arial Narrow", "Fonts\\ARIALN.TTF"},
-	{"friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF"},
-	{"morpheus", "Morpheus", "Fonts\\MORPHEUS.TTF"},
-	{"skurri", "Skurri", "Fonts\\SKURRI.TTF"},
-}
-local fontFiles = {}
-for _, font in ipairs(Glow.FONTS) do
-	if font[3] then fontFiles[font[1]] = font[3] end
-end
-
-ns.defaults.glow = {
-	enabled = true,
-	range = 15, arc = 2, -- arc: 0 straight ahead, 1 in front, 2 all around
-	exclusive = true, -- the game marks (nameplate, icon) only the objects that glow
-	glowOnly = false, -- the light alone: no name or icon of ours, the nameplate left to the game
-	effect = "marker", size = 120, intensity = 100, offsetY = -45,
-	followAlpha = false, -- fades with the nameplate (object behind scenery...)
-	silhouette = true, -- the light passes behind the character instead of over it
-	showName = true, showIcon = true, textSize = 100, font = "game",
-	own = {}, -- category -> its own look settings
-	categories = {ore = true, herb = true, quest = true, chest = true, bobber = true, loot = true, other = false},
-	colors = {
-		ore = {1, 0.62, 0.25}, herb = {0.45, 0.9, 0.5}, quest = {1, 0.82, 0.3}, chest = {0.31, 0.76, 0.97},
-		bobber = {1, 0.5, 0.45}, loot = {0.75, 0.6, 1}, other = {0.85, 0.87, 0.92},
-	},
-	hideInCombat = false, hideInInstance = false,
-	hideLocked = false, -- no light on an object the game refuses for now
-	hideUntrained = true, -- no light on ore or herbs this character cannot gather
-	bodyScale = 100, bodyShift = 0, -- the area cut out around the character
-	ignored = {}, -- folded name -> name: objects never lit
-	containers = {}, -- object ID -> true: things looted before, counted as chests
-	questObjects = {}, -- normalized object name -> quest title, learned from tooltips
-	debug = false,
-}
+local LOOK = Glow.LOOK
 local DEFAULT_COLORS = ns.defaults.glow.colors
 
 local db
 local IsSecret = F.IsSecret
 
--- Unit calls can error or answer with secret values in instances: both mean "unknown".
-local function Ask(func, ...)
-	if not func then return nil end
-	local ok, value = pcall(func, ...)
-	if ok and not IsSecret(value) then return value end
-end
-
-local function Clamp(value, low, high)
-	return math.max(low, math.min(high, value))
-end
-
--- Lowercase without accents, so names match however they are typed.
-local ACCENTS = {
-	["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["ä"] = "a", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e",
-	["í"] = "i", ["ì"] = "i", ["î"] = "i", ["ï"] = "i", ["ó"] = "o", ["ò"] = "o", ["ô"] = "o", ["õ"] = "o", ["ö"] = "o",
-	["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ç"] = "c", ["ñ"] = "n",
-	["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["É"] = "e", ["Ê"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ô"] = "o",
-	["Õ"] = "o", ["Ú"] = "u", ["Ç"] = "c", ["Ä"] = "a", ["È"] = "e", ["Ë"] = "e", ["Ì"] = "i", ["Î"] = "i",
-	["Ï"] = "i", ["Ò"] = "o", ["Ö"] = "o", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u", ["Ñ"] = "n",
-}
-
-local function Fold(text)
-	text = text:gsub("\194\160", " "):gsub("\226\128\153", "'")
-	return (text:gsub("[\195][\128-\191]", ACCENTS):lower():gsub("^%s+", ""):gsub("%s+$", ""))
-end
-
-
---[[ Settings ]]--
-
-local function Look(category, key)
-	local own = category and db.own[category]
-	local value = own and own[key]
-	if value == nil then return db[key] end
-	return value
-end
-
-function Glow:Get(key, category)
-	if LOOK[key] then return Look(category, key) end
-	return db[key]
-end
-
-function Glow:GetColor(category)
-	local color = db.colors[category] or db.colors.other
-	return color[1], color[2], color[3]
-end
-
-function Glow:IsCategoryShown(category)
-	return db.categories[category] == true
-end
-
-function Glow:HasOwn(category)
-	return category ~= nil and db.own[category] ~= nil
-end
-
-local listeners = {}
-
--- Called with no argument whenever a setting changes (the window refreshes itself).
-function Glow:OnChange(func)
-	listeners[#listeners + 1] = func
-end
-
-local function Notify()
-	for _, func in ipairs(listeners) do func() end
-end
-
-
---[[ The game's settings ]]--
-
-local GetCVar = C_CVar and C_CVar.GetCVar or GetCVar
-local SetCVar = C_CVar and C_CVar.SetCVar or SetCVar
-
-local MANAGED = {
-	"SoftTargetInteract", "SoftTargetNameplateInteract", "SoftTargetInteractRange", "SoftTargetInteractArc",
-	"SoftTargetInteractOnlyInRange", "SoftTargetInteractRangeIsHard", "SoftTargetIconInteract", "SoftTargetIconGameObject",
-	"nameplateGameObjectMaxDistance",
-}
-
-local function ReadCVar(name)
-	local ok, value = pcall(GetCVar, name)
-	if ok then return value end
-end
-
-local managedByLower = {}
-for _, name in ipairs(MANAGED) do managedByLower[name:lower()] = name end
-local written = {} -- name -> the value the glow wants (to tell the player's changes apart)
-local writing = false -- CVAR_UPDATE during our own write is ours
-
--- Only settings this client knows (the list changes between versions).
-local function WriteCVar(name, value)
-	local current = ReadCVar(name)
-	value = tostring(value)
-	if current == nil then return end
-	written[name] = value -- also when it already holds it (after a /reload, a crash)
-	if current == value then return end
-	writing = true
-	pcall(SetCVar, name, value)
-	writing = false
-	-- what the client really kept (it may round or clamp it)
-	written[name] = ReadCVar(name) or value
-end
-
-local function SameValue(a, b)
-	if a == b then return true end
-	local x, y = tonumber(a), tonumber(b)
-	return x ~= nil and y ~= nil and math.abs(x - y) < 0.0001
-end
-
-local state = {
-	active = false, -- module on and glow enabled
-	gate = nil, -- the game's nameplate/icon on the interaction target: open, closed, nil = to apply
-	pending = nil, -- "apply" or "restore" once combat ends
-	combat = false,
-	line = false, -- the fishing line is in the water
-	leaving = false,
-}
-
-local function Range()
-	return state.line and LINE_RANGE or db.range
-end
-
--- The nameplate and icon the game gives the interaction target. In exclusive mode they
--- open only for an object that glows. The icon setting for world objects must be on for
--- the game to make their nameplate at all.
-local function SetGate(open)
-	open = open or not db.exclusive
-	if open == state.gate or InCombatLockdown() then return end
-	state.gate = open
-	WriteCVar("SoftTargetNameplateInteract", open and 1 or 0)
-	if open then WriteCVar("SoftTargetIconGameObject", 1) end
-	local saved = db.savedCVars and db.savedCVars.SoftTargetIconInteract
-	if saved ~= false then WriteCVar("SoftTargetIconInteract", open and (saved or 1) or 0) end
-end
-
-local function LooksApplied()
-	local range = tonumber(ReadCVar("SoftTargetInteractRange"))
-	return ReadCVar("SoftTargetInteract") == "3" and (range == db.range or range == LINE_RANGE)
-end
-
-local Evaluate
-
-local function ApplyCVars()
-	if InCombatLockdown() then
-		state.pending = "apply"
-		return
-	end
-	if db.cvarsReturned then
-		-- given back at the last logout: what the client holds now is the player's
-		db.cvarsReturned = nil
-		if not LooksApplied() then db.savedCVars = nil end
-	end
-	db.savedCVars = db.savedCVars or {}
-	for _, name in ipairs(MANAGED) do
-		if db.savedCVars[name] == nil then
-			db.savedCVars[name] = ReadCVar(name) or false
-		end
-	end
-	WriteCVar("SoftTargetInteract", 3) -- the interaction target, always
-	WriteCVar("SoftTargetInteractRange", Range())
-	WriteCVar("SoftTargetInteractArc", db.arc)
-	WriteCVar("SoftTargetInteractOnlyInRange", 0) -- also objects a few steps away
-	WriteCVar("SoftTargetInteractRangeIsHard", 0)
-	-- the light rides the nameplate: the game must show it as far as it picks objects
-	WriteCVar("nameplateGameObjectMaxDistance", math.max(tonumber(db.savedCVars.nameplateGameObjectMaxDistance) or 0, LINE_RANGE))
-	state.gate = nil
-	Evaluate()
-end
-
-local function RestoreCVars()
-	if InCombatLockdown() then
-		state.pending = "restore"
-		return
-	end
-	if not db.savedCVars then return end
-	for name, value in pairs(db.savedCVars) do
-		if value ~= false then WriteCVar(name, value) end
-	end
-	db.savedCVars = nil
-	state.gate = nil
-end
-
--- At logout the client gets the player's values back, so disabling ForeverHub leaves
--- nothing behind. They stay saved in case the client does not store them (a crash).
-local function ReturnCVars()
-	if not state.active or not db.savedCVars or InCombatLockdown() then return end
-	for name, value in pairs(db.savedCVars) do
-		if value ~= false then WriteCVar(name, value) end
-	end
-	db.cvarsReturned = true
-end
-
-local function ApplyRange()
-	if not state.active or not db.savedCVars then return end
-	if InCombatLockdown() then
-		state.pending = state.pending or "apply"
-	else
-		WriteCVar("SoftTargetInteractRange", Range())
-	end
-end
-
-
---[[ What the object is ]]--
-
--- Cursor files of the game (Interface\Cursor\*) -> category. "service": the cursor tells
--- what the thing is (mailbox, vendor...), never a quest object by its name alone.
-local CURSOR_CATEGORY = {
-	Mine = "ore", GatherHerbs = "herb",
-	Quest = "quest", QuestRepeatable = "quest", QuestTurnIn = "quest", QuestInteract = "quest",
-	PickLock = "chest", LootAll = "chest", Pickup = "chest",
-	Fishing = "bobber",
-	Interact = "other", Inspect = "other", GamepadInteract = "other",
-	Mail = "service", Speak = "service", Buy = "service", Trainer = "service", Taxi = "service", Innkeeper = "service",
-	Repair = "service", RepairNPC = "service", Stablemaster = "service",
-}
--- the client may answer with a path or an atlas name instead: keywords, first match wins
-local CURSOR_WORDS = {
-	{"gather", "herb"}, {"mine", "ore"}, {"quest", "quest"}, {"lootall", "chest"}, {"pickup", "chest"},
-	{"picklock", "chest"}, {"fishing", "bobber"}, {"mail", "service"}, {"speak", "service"}, {"buy", "service"},
-	{"trainer", "service"}, {"taxi", "service"}, {"innkeeper", "service"}, {"repair", "service"}, {"stable", "service"},
-	{"interact", "other"}, {"inspect", "other"},
-}
-
-local cursorFiles = {} -- file ID -> {category, unable}
-local probe
-
-local function BuildCursorFiles()
-	if not GetFileIDFromPath then return end
-	for name, category in pairs(CURSOR_CATEGORY) do
-		for _, prefix in ipairs({"", "Unable"}) do
-			local id = Ask(GetFileIDFromPath, CURSORS .. prefix .. name)
-			if id then cursorFiles[id] = {category, prefix ~= ""} end
-		end
-	end
-end
-
-local function CursorWords(name)
-	if type(name) ~= "string" then return end
-	name = name:lower()
-	local unable = name:find("unable", 1, true) ~= nil
-	for _, entry in ipairs(CURSOR_WORDS) do
-		if name:find(entry[1], 1, true) then return entry[2], unable end
-	end
-	return nil, unable
-end
-
--- Whether the object has a cursor, its category, whether it is greyed out ("Unable"),
--- and the raw cursor (debug).
-local function ReadCursor(unit)
-	if not (SetUnitCursorTexture and Ask(SetUnitCursorTexture, probe, unit, nil, true)) then return false end
-	local texture, atlas = probe:GetTexture(), probe.GetAtlas and probe:GetAtlas()
-	if IsSecret(texture) then texture = nil end
-	if IsSecret(atlas) then atlas = nil end
-	local key = texture or atlas
-	local known = key and cursorFiles[key]
-	if not known then
-		-- a path or an atlas name: read once, then remembered like a file ID
-		local category, unable = CursorWords(texture)
-		if not category then
-			local fromAtlas, atlasUnable = CursorWords(atlas)
-			category, unable = fromAtlas, unable or atlasUnable
-		end
-		known = {category, unable or false}
-		if key then cursorFiles[key] = known end
-	end
-	return true, known[1], known[2], atlas or texture
-end
-
--- Object ID, the same for every object of a kind, read from its GUID.
-local function ObjectID(guid)
-	return type(guid) == "string" and tonumber(guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
-end
-
--- Quest objectives not done yet, matched against object names.
--- titles: normalized title -> true; raw: title as the game writes it -> normalized (tooltips)
-local quests = {dirty = true, objectives = {}, titles = {}, raw = {}, count = 0}
-
-local function Normalize(text)
-	text = Fold(text)
-	text = text:gsub("%d+%s*/%s*%d+", ""):gsub("^[%s:%-]+", ""):gsub("[%s:%-]+$", "")
-	return text
-end
-
--- words too common to link an object to an objective on their own
-local COMMON = {}
-for word in ("small little large great giant ancient old pequeno pequena grande grandes velho velha antigo antiga"):gmatch("%S+") do
-	COMMON[word] = true
-end
-
-local function RebuildQuests()
-	quests.dirty = false
-	wipe(quests.objectives)
-	wipe(quests.titles)
-	wipe(quests.raw)
-	quests.count = 0
-	local log = C_QuestLog
-	if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestObjectives) then return end
-	for i = 1, Ask(log.GetNumQuestLogEntries) or 0 do
-		local info = Ask(log.GetInfo, i)
-		if type(info) == "table" and not info.isHeader and info.questID then
-			if type(info.title) == "string" and not IsSecret(info.title) then
-				local title = Normalize(info.title)
-				quests.titles[title], quests.raw[info.title] = true, title
-				quests.count = quests.count + 1
-			end
-			for _, objective in ipairs(Ask(log.GetQuestObjectives, info.questID) or {}) do
-				local text = objective.text
-				if not objective.finished and type(text) == "string" and not IsSecret(text) then
-					local progress = text:match("(%d+%s*/%s*%d+)")
-					text = Normalize(text)
-					if #text >= 4 then
-						local kind = objective.type
-						quests.objectives[#quests.objectives + 1] = {text = text, progress = progress and progress:gsub("%s", ""),
-							pickable = kind == nil or kind == "item" or kind == "object"}
-					end
-				end
-			end
-		end
-	end
-end
-
--- a telling word of source that also starts a word of target
-local function SharedWord(source, target)
-	target = " " .. target:gsub("%p", " ")
-	for word in source:gmatch("[^%s%p]+") do
-		if #word >= 5 and not COMMON[word] and target:find(" " .. word, 1, true) then return word end
-	end
-end
-
--- Whether this object name belongs to a quest in the log, and the progress it shows.
--- Returns the reason (debug) and the progress.
-local function MatchQuestName(name)
-	if type(name) ~= "string" or #name < 4 then return end
-	if quests.dirty then RebuildQuests() end
-	name = Normalize(name)
-	if quests.titles[db.questObjects[name] or ""] then return "tooltip" end
-	for _, objective in ipairs(quests.objectives) do
-		local text = objective.text
-		if text:find(name, 1, true) or (#text >= 5 and name:find(text, 1, true)) then return "name", objective.progress end
-	end
-	for _, objective in ipairs(quests.objectives) do
-		-- never a kill objective: a "Murloc Hut" is not a "Murloc slain"
-		if objective.pickable and (SharedWord(name, objective.text) or SharedWord(objective.text, name)) then
-			return "word", objective.progress
-		end
-	end
-end
-
--- The saved list of quest objects stays small: past MAX_QUEST_OBJECTS the ones of quests no
--- longer in the log go, and if that is not enough, all (they are learned again on sight).
-local MAX_QUEST_OBJECTS = 500
-local function KeepQuestObjectsSmall()
-	local count = 0
-	for _ in pairs(db.questObjects) do count = count + 1 end
-	if count < MAX_QUEST_OBJECTS then return end
-	for key, title in pairs(db.questObjects) do
-		if not quests.titles[title] then
-			db.questObjects[key] = nil
-			count = count - 1
-		end
-	end
-	if count >= MAX_QUEST_OBJECTS then wipe(db.questObjects) end
-end
-
--- The tooltip of a quest object names its quest: when the game shows one, the object's
--- name is remembered (the only sure link when the name shares nothing with the objective).
--- The event fires for everything under the mouse: units are skipped before the tooltip is
--- built, and with no quest in the log nothing is read.
-local function LearnFromTooltip()
-	if not (C_TooltipInfo and C_TooltipInfo.GetWorldCursor) or Ask(UnitExists, "mouseover") then return false end
-	if quests.dirty then RebuildQuests() end
-	if quests.count == 0 then return false end
-	local data = Ask(C_TooltipInfo.GetWorldCursor)
-	local lines = type(data) == "table" and data.lines
-	if type(lines) ~= "table" or not lines[1] then return false end
-	local name = lines[1].leftText
-	if IsSecret(name) or type(name) ~= "string" then return false end
-	for i = 2, #lines do
-		local text = lines[i].leftText
-		if type(text) == "string" and not IsSecret(text) then
-			local title = quests.raw[text]
-			if not title then
-				title = Normalize(text) -- a title written another way (spacing, apostrophes)
-				if not quests.titles[title] then title = nil end
-			end
-			if title then
-				local key = Normalize(name)
-				if db.questObjects[key] == title then return false end
-				KeepQuestObjectsSmall()
-				db.questObjects[key] = title
-				return true
-			end
-		end
-	end
-	return false
-end
-
--- Chest names, in English and Portuguese: a chest has no cursor of its own.
-local CHEST_WORDS = {chest = 1, footlocker = 1, strongbox = 1, lockbox = 1, coffer = 1, ["bau"] = 1, cofre = 1, arca = 0,
-	cofrinho = 1}
-
-local function IsContainer(id, name)
-	if id and db.containers[id] then return "looted" end
-	if type(name) ~= "string" then return end
-	for word in Fold(name):gmatch("[^%s%p]+") do
-		local prefix = word:sub(1, 5)
-		if CHEST_WORDS[word] or (#word > 5 and CHEST_WORDS[prefix] == 1) then return "name" end
-	end
-end
-
--- Object IDs of the ore and herbs met since login: never counted as chests when looted.
-local gathered = {}
-
--- the objects classified (ClassifyObject below): GUID -> entry; name -> entry for an object
--- whose GUID cannot be read
-local cache = {}
-local unnamed = {}
-
-local MAX_CONTAINERS = 500 -- the saved list stays small (it only grows otherwise)
-
--- the kinds a looted object is never learned as a chest from (it would glow as one everywhere)
-local NOT_A_CHEST = {quest = true, ore = true, herb = true, bobber = true}
-
--- litCategory: the kind of the object lit when the loot opened. Only an object this module
--- classified itself, and not as one of NOT_A_CHEST, is learned: the lit object is not always
--- the one looted (nothing lit when the quest kind is off or the glow paused, or a click on
--- another object), and a quest object learned so glowed as a chest once its quest was done.
-local function LearnContainers(litCategory)
-	if not (GetNumLootItems and GetLootSourceInfo) then return end
-	if litCategory == "quest" then return end
-	for slot = 1, Ask(GetNumLootItems) or 0 do
-		local guid = Ask(GetLootSourceInfo, slot)
-		local entry = type(guid) == "string" and cache[guid]
-		local id = entry and not NOT_A_CHEST[entry.category or ""] and ObjectID(guid)
-		if id and not BOBBERS[id] and not gathered[id] and not db.containers[id] then
-			local count = 0
-			for _ in pairs(db.containers) do count = count + 1 end
-			if count >= MAX_CONTAINERS then wipe(db.containers) end
-			db.containers[id] = true
-		end
-	end
-end
-
--- Whether the player is fishing (the channel of the Fishing spell).
-local function Fishing()
-	if not UnitChannelInfo then return false end
-	local ok, name, _, icon = pcall(UnitChannelInfo, "player")
-	if not ok or IsSecret(name) or IsSecret(icon) then return false end
-	return icon == FISHING_ICON or (type(icon) == "string" and icon:lower():find("trade_fishing", 1, true) ~= nil)
-		or (name ~= nil and name == PROFESSIONS_FISHING)
-end
-
--- Category of a world object and how it was found; cached per object (GUID) until the
--- target or the quest log changes (the cache is declared above LearnContainers, which reads
--- it). The greyed cursor is read again on every check.
-
-local function QuestOf(unit, name, service)
-	if C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest and Ask(C_QuestLog.UnitIsRelatedToActiveQuest, unit) == true then
-		local _, progress = ns.QuestGlow.Read(unit, true)
-		return "game", progress
-	end
-	local needed, progress = ns.QuestGlow.Read(unit, true)
-	if needed then return "tooltip", progress end
-	if not service then return MatchQuestName(name) end
-end
-
-local function ClassifyObject(unit, cursorCategory, hasCursor)
-	local guid = Ask(UnitGUID, unit)
-	local entry = guid and cache[guid]
-	if entry then return entry end
-	local name = Ask(UnitName, unit)
-	-- (a GUID that cannot be read: kept by name until the next soft-interact target, so the
-	-- checks every moment do not read its tooltip again)
-	entry = not guid and type(name) == "string" and unnamed[name]
-	if entry then return entry end
-	entry = {id = ObjectID(guid), guid = guid, name = name, ignored = type(name) == "string" and db.ignored[Fold(name)] ~= nil}
-	local category = cursorCategory
-	local service = category == "service"
-	if service then category = "other" end
-	if entry.id and BOBBERS[entry.id] then
-		category, entry.why = "bobber", "id"
-	elseif category ~= "ore" and category ~= "herb" and category ~= "bobber" then
-		local why, progress = QuestOf(unit, name, service)
-		if why then
-			category, entry.why, entry.progress = "quest", why, progress
-		elseif not service and not entry.id and (category == nil or category == "other") and state.line then
-			category, entry.why = "bobber", "fishing"
-		elseif not service and (category == nil or category == "other") then
-			local container = IsContainer(entry.id, name)
-			if container then category, entry.why = "chest", container end
-		end
-	end
-	if not category and (hasCursor or Ask(UnitIsInteractable, unit) == true) then category = "other" end
-	entry.category = category
-	if entry.id and (category == "ore" or category == "herb") then gathered[entry.id] = true end
-	-- (read before the client gave the object its cursor: not kept, or a vein or herb found
-	-- that way stayed unlit until the next quest event)
-	if not hasCursor and (category == nil or category == "other") then return entry end
-	if guid then
-		cache[guid] = entry
-	elseif type(name) == "string" then
-		unnamed[name] = entry
-	end
-	return entry
-end
-
--- A dead creature that still holds loot this character may take.
-local function HasLoot(unit)
-	if Ask(UnitIsDead, unit) ~= true or not CanLootUnit then return false end
-	local guid = Ask(UnitGUID, unit)
-	if not guid then return false end
-	local ok, hasLoot, canLoot = pcall(CanLootUnit, guid)
-	return ok and not IsSecret(hasLoot) and not IsSecret(canLoot) and hasLoot == true and canLoot ~= false
-end
-
--- Whether this character has the profession that gathers a category: true, false, or nil
--- when the game does not say.
-local PROFESSIONS = {herb = {line = 182, spells = {2383}}, ore = {line = 186, spells = {2580}}}
-local TRAINED_CACHE = 5 -- seconds an answer is kept (asked on every check of a vein or herb)
-local trained = {}
-
-local function AskTrained(profession)
-	local answered = false
-	local known = IsPlayerSpell or (C_SpellBook and C_SpellBook.IsSpellKnown)
-	if known then
-		for _, spell in ipairs(profession.spells) do
-			local has = Ask(known, spell)
-			if has == true then return true end
-			answered = answered or has == false
-		end
-	end
-	if GetProfessions and GetProfessionInfo then
-		local ok, first, second = pcall(GetProfessions)
-		if ok then
-			for _, index in ipairs({first or 0, second or 0}) do
-				if index > 0 then
-					local line = select(8, pcall(GetProfessionInfo, index)) -- after pcall's own result
-					if line == profession.line then return true end
-				end
-			end
-		end
-	end
-	if answered then return false end
-	return nil
-end
-
-local function Trained(category)
-	local profession = PROFESSIONS[category]
-	if not profession then return nil end
-	local entry = trained[category]
-	local now = GetTime()
-	if not entry or now - entry.at > TRAINED_CACHE then
-		entry = entry or {}
-		entry.value, entry.at = AskTrained(profession), now
-		trained[category] = entry
-	end
-	return entry.value
-end
-
--- "ready": can be used; "far": too far; "locked": in reach but refused (skill too low...).
-local function ReadState(unit, unable)
-	local inRange = UnitIsInInteractRange and Ask(UnitIsInInteractRange, unit)
-	if inRange == false then return "far" end
-	if unable then return inRange == true and "locked" or "far" end
-	return "ready"
-end
-
+F.AddStrings({
+	GLOW_KEY_COMBAT = "key bindings cannot change in combat.",
+	GLOW_KEY_REFUSED = "the game refused the key %s.",
+	GLOW_IGNORE_NONE = "no object targeted to ignore: walk up to it first.",
+	GLOW_IGNORED = "%s will no longer glow.",
+	GLOW_UNIGNORED = "%s glows again.",
+	GLOW_DEBUG_PREFIX = "glow: ",
+	GLOW_DEBUG_OBJECT = "%s → %s (cursor %s, object %s, %s)",
+	GLOW_DEBUG_IGNORED = "%s is ignored.",
+	GLOW_DEBUG_UNTRAINED = "%s: this character cannot gather it.",
+	GLOW_DEBUG_STATE = "glow debug: %s.",
+	GLOW_ON = "on",
+	GLOW_OFF = "off",
+	GLOW_ENABLED = "object glow on.",
+	GLOW_DISABLED = "object glow off; the game's settings are back.",
+	GLOW_STATUS = "glow: active %s, gate %s, exclusive %s, range %d, direction %d. Settings (yours in brackets):",
+	GLOW_STATUS_TRAINED = "Herbalism: %s, Mining: %s",
+	GLOW_STATUS_SILHOUETTE = "Silhouette: %s",
+	-- /foui commands (the help of each in the command list)
+	CMD_GLOW = "Object glow: window · debug · status · ignore · quest · on/off",
+}, {
+	GLOW_KEY_COMBAT = "as teclas não podem mudar em combate.",
+	GLOW_KEY_REFUSED = "o jogo recusou a tecla %s.",
+	GLOW_IGNORE_NONE = "nenhum objeto no alvo para ignorar: chegue perto dele antes.",
+	GLOW_IGNORED = "%s não vai mais brilhar.",
+	GLOW_UNIGNORED = "%s volta a brilhar.",
+	GLOW_DEBUG_PREFIX = "brilho: ",
+	GLOW_DEBUG_OBJECT = "%s → %s (cursor %s, objeto %s, %s)",
+	GLOW_DEBUG_IGNORED = "%s está ignorado.",
+	GLOW_DEBUG_UNTRAINED = "%s: este personagem não sabe colher.",
+	GLOW_DEBUG_STATE = "diagnóstico do brilho: %s.",
+	GLOW_ON = "ligado",
+	GLOW_OFF = "desligado",
+	GLOW_ENABLED = "brilho dos objetos ligado.",
+	GLOW_DISABLED = "brilho dos objetos desligado; os ajustes do jogo voltaram.",
+	GLOW_STATUS = "brilho: ativo %s, placa %s, exclusivo %s, alcance %d, direção %d. Ajustes (os seus entre parênteses):",
+	GLOW_STATUS_TRAINED = "Herborismo: %s, Mineração: %s",
+	GLOW_STATUS_SILHOUETTE = "Silhueta: %s",
+	CMD_GLOW = "Brilho dos objetos: janela · debug · status · ignore · quest · on/off",
+})
 
 --[[ The target and its nameplate ]]--
 
@@ -723,126 +140,10 @@ local function Resolve()
 	return nil, nil, true
 end
 
--- Name and category icon of the object above the light: a small dark plate of ours (fill and
--- soft gold rim) hugging the icon in its box, the name in a light tint of the category's color
--- and the quest progress.
-local Label = {}
-Label.__index = Label
-
-local PLATE_PAD, PLATE_GAP = 4, 4 -- plate around its content, between icon, name and progress
-local ICON_CROP = 0.08
-
--- a theme texture on frame, nine-sliced, in a color token
-local function Sliced(frame, file, layer, sublevel, color, alpha)
-	local texture = T.Skin.Sliced(frame, file, layer, sublevel)
-	texture:SetVertexColor(T.RGBA(color, alpha))
-	texture:SetAllPoints()
-	return texture
-end
-
-function Glow.NewLabel()
-	local frame = CreateFrame("Frame")
-	frame:SetSize(1, 1)
-	frame:Hide()
-	local label = setmetatable({frame = frame}, Label)
-	Sliced(frame, "fill", "BACKGROUND", -8, "window", 0.75)
-	Sliced(frame, "rim", "BORDER", 0, "rimSoft")
-	local box = CreateFrame("Frame", nil, frame)
-	box:SetSize(1, 1)
-	Sliced(box, "fill", "BACKGROUND", 0, "control")
-	Sliced(box, "rim", "OVERLAY", 0, "rimSoft")
-	label.box = box
-	label.icon = box:CreateTexture(nil, "ARTWORK")
-	label.icon:SetPoint("TOPLEFT", 2, -2)
-	label.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-	label.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-	label.name = T.Text(frame, "Body", "OVERLAY")
-	label.progress = T.Text(frame, "Number", "OVERLAY")
-	label.progress:SetPoint("LEFT", label.name, "RIGHT", PLATE_GAP, 0)
-	label.progress:SetTextColor(T.RGBA("text"))
-	for _, text in ipairs({label.name, label.progress}) do
-		text:SetShadowColor(0, 0, 0, 0.9)
-		text:SetShadowOffset(1, -1)
-	end
-	label.font, label.height, label.flags = label.name:GetFont()
-	label.numbers = label.progress:GetFont()
-	return label
-end
-
--- unit: the object (nil in the preview). category: whose look settings apply (nil: every
--- object's); iconCategory: whose icon shows, when not that one.
-function Label:Show(anchor, unit, name, category, progress, followAlpha, iconCategory)
-	local showName, showIcon = Look(category, "showName"), Look(category, "showIcon")
-	if db.glowOnly or not (showName or showIcon) then
-		self:Hide()
-		return
-	end
-	local frame = self.frame
-	local height = (self.height or 12) * Look(category, "textSize") / 100
-	local iconPath = Glow.ICONS[iconCategory or category or "other"] or Glow.ICONS.other
-	local hasIcon = showIcon and self.icon:SetTexture(iconPath) ~= false
-	local crop = Glow.IsGameIcon(iconPath) and ICON_CROP or 0
-	self.icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
-	self.box:SetShown(hasIcon)
-	self.name:SetText(name or "")
-	self.name:SetShown(showName)
-	local hasProgress = showName and progress ~= nil
-	self.progress:SetText(progress or "")
-	self.progress:SetShown(hasProgress)
-	local width, inner = 0, 0
-	if showName then
-		local file = fontFiles[Look(category, "font")] or self.font
-		if not (file and pcall(self.name.SetFont, self.name, file, height, self.flags)) and self.font then
-			self.name:SetFont(self.font, height, self.flags)
-		end
-		width, inner = self.name:GetStringWidth(), height
-		if hasProgress then
-			pcall(self.progress.SetFont, self.progress, self.numbers, height, self.flags)
-			width = width + PLATE_GAP + self.progress:GetStringWidth()
-		end
-	end
-	local side = hasIcon and math.floor(math.max(height * 1.6, 18) + 0.5) or 0
-	if hasIcon then
-		self.box:SetSize(side, side)
-		self.box:ClearAllPoints()
-		self.box:SetPoint("LEFT", frame, "LEFT", PLATE_PAD, 0)
-		if showName then width = width + side + PLATE_GAP else width = side end
-	end
-	self.name:ClearAllPoints()
-	self.name:SetPoint("LEFT", frame, "LEFT", PLATE_PAD + (hasIcon and side + PLATE_GAP or 0), 0)
-	frame:SetSize(math.ceil(width) + 2 * PLATE_PAD, math.ceil(math.max(side, inner + 2)) + 2 * PLATE_PAD)
-	if self.anchor ~= anchor then
-		self.anchor = anchor
-		frame:SetParent(anchor)
-		frame:ClearAllPoints()
-		frame:SetPoint("CENTER", anchor, "CENTER")
-		local ok, level = pcall(anchor.GetFrameLevel, anchor)
-		if ok and type(level) == "number" then frame:SetFrameLevel(level + 2) end
-	end
-	frame:SetIgnoreParentAlpha(not followAlpha)
-	self.category = category
-	frame:Show()
-end
-
--- The name takes a light tint of the light's color, dimmed on a refused object.
-function Label:SetState(stateName, r, g, b)
-	self.name:SetTextColor(r + (1 - r) * 0.6, g + (1 - g) * 0.6, b + (1 - b) * 0.6)
-	self.frame:SetAlpha(stateName == "locked" and (db.hideLocked and 0 or 0.6) or 1)
-end
-
-function Label:Hide()
-	local frame = self.frame
-	frame:Hide()
-	frame:ClearAllPoints()
-	frame:SetParent(nil)
-	self.anchor = nil
-end
-
 
 --[[ The light on the target ]]--
 
-local glow, label
-local current = {} -- anchor, unit, category, state, pending, since, name, progress, guid
+local glow, label -- the light (G.glow too: the silhouette cuts it) and the name above it
 local native, muted -- nameplate frames hidden: the one the light rides, the one of an unlit target in combat
 
 local function SetFrameAlpha(frame, alpha)
@@ -905,130 +206,6 @@ local function Mute(plate)
 end
 
 
---[[ Silhouette: the light passes behind the character ]]--
-
--- The interface is always drawn over the world: nothing can go behind a 3D model. The
--- character is the one model whose place on the screen is known without measuring (the
--- camera looks at it, its size depends on the zoom only), so an elliptic mask cuts the
--- light out there, and it seems to pass behind.
-local BODY_HEIGHT = 1.9 -- character height in screen heights, camera at 1 yard, default field of view
-
-local silhouette = {}
-
-local function Smoothstep(low, high, value)
-	local t = Clamp((value - low) / (high - low), 0, 1)
-	return t * t * (3 - 2 * t)
-end
-
--- Width and height of the character on the screen and its feet below the middle; nil in
--- first person.
-local function MeasureBody()
-	local zoom = Ask(GetCameraZoom)
-	if not zoom or zoom < 2 then return end
-	if not silhouette.fov then
-		silhouette.fov = math.tan(math.rad((tonumber(ReadCVar("cameraFov")) or 90) / 2))
-	end
-	local height = BODY_HEIGHT * UIParent:GetHeight() / zoom / silhouette.fov * db.bodyScale / 100
-	local width = height * 0.45
-	if Ask(IsMounted) == true then
-		height = height * 1.3
-		width = height * 0.8
-	end
-	height = height * 0.9 -- seen from above, the body looks shorter
-	return width, height, (db.bodyShift / 100 - 0.92) * height
-end
-
-local function UpdateSilhouette(self, elapsed)
-	self.wait = (self.wait or 0) - elapsed
-	if self.wait > 0 then return end
-	self.wait = SILHOUETTE_RATE
-	local mask, outline = silhouette.mask, silhouette.outline
-	local width, height, feet = MeasureBody()
-	if not width then
-		if silhouette.w ~= 0.01 then
-			silhouette.w, silhouette.h = 0.01, 0.01
-			mask:SetSize(0.01, 0.01)
-		end
-		outline:Hide()
-		return
-	end
-	-- only when the object is farther than the character, so higher on the screen than its
-	-- feet; nearer the camera, the light covers the character
-	local strength = 1
-	if current.anchor then
-		local _, y = glow:ScreenPosition()
-		if y then strength = Smoothstep(feet - 0.1 * height, feet + 0.2 * height, y - UIParent:GetHeight() / 2) end
-	end
-	local middle = feet + height / 2
-	local w, h = width * 1.9, height * 1.5
-	local mw, mh = math.max(w * strength, 0.01), math.max(h * strength, 0.01)
-	-- moving a mask redraws every layer it cuts: only when it changed by half a pixel
-	if math.abs(mw - (silhouette.w or 0)) + math.abs(mh - (silhouette.h or 0)) + math.abs(middle - (silhouette.y or 0)) > 0.5 then
-		silhouette.w, silhouette.h, silhouette.y = mw, mh, middle
-		mask:SetSize(mw, mh)
-		mask:SetPoint("CENTER", silhouette.owner, "CENTER", 0, middle)
-	end
-	if silhouette.show then
-		outline:SetSize(w * 0.55 / 0.74, h * 0.55 / 0.74) -- the fully hidden part, drawn by the ring
-		outline:SetPoint("CENTER", silhouette.owner, "CENTER", 0, middle)
-		outline:Show()
-	else
-		outline:Hide()
-	end
-end
-
-local function CreateSilhouette()
-	local owner = CreateFrame("Frame", nil, UIParent)
-	owner:SetSize(1, 1)
-	owner:SetPoint("CENTER", WorldFrame or UIParent, "CENTER")
-	owner:Hide()
-	local ok, mask = pcall(owner.CreateMaskTexture, owner)
-	if not ok or not mask then
-		silhouette.failed = L.GLOW_FAIL_MASK
-		return
-	end
-	local set = pcall(mask.SetTexture, mask, FX.MEDIA .. "hole.tga", "CLAMPTOWHITE", "CLAMPTOWHITE")
-	if not set then
-		silhouette.failed = L.GLOW_FAIL_MASK
-		return
-	end
-	mask:SetSize(0.01, 0.01)
-	mask:SetPoint("CENTER", owner, "CENTER")
-	local outline = owner:CreateTexture(nil, "OVERLAY")
-	outline:SetTexture(FX.MEDIA .. "ring.tga")
-	outline:SetVertexColor(1, 0.25, 0.25, 0.9)
-	outline:Hide()
-	silhouette.owner, silhouette.mask, silhouette.outline = owner, mask, outline
-	owner:SetScript("OnUpdate", ns:Track("glow:silhouette", UpdateSilhouette))
-end
-
-local function ApplySilhouette()
-	local wanted = current.anchor ~= nil and Look(current.category, "silhouette") and not silhouette.failed
-	if not (wanted or silhouette.show or silhouette.owner) then return end
-	if not silhouette.owner and not silhouette.failed then CreateSilhouette() end
-	if not silhouette.owner then return end
-	if glow and not glow:SetMask(wanted and silhouette.mask or nil) then
-		glow:SetMask(nil)
-		silhouette.failed = L.GLOW_FAIL_MASK
-		wanted = false
-	end
-	silhouette.owner:SetShown(wanted or silhouette.show or false)
-end
-
-function Glow:ShowZone(shown)
-	silhouette.show = shown or nil
-	ApplySilhouette()
-	Notify()
-end
-
-function Glow:IsZoneShown()
-	return silhouette.show == true
-end
-
-function Glow:SilhouetteFailure()
-	return silhouette.failed
-end
-
 
 --[[ Attaching ]]--
 
@@ -1053,7 +230,10 @@ local function Release(withGhost)
 end
 
 local function Attach(plate, unit, category, stateName)
-	glow = glow or FX.New()
+	if not glow then
+		glow = FX.New()
+		G.glow = glow
+	end
 	label = label or Glow.NewLabel()
 	local r, g, b = Glow:GetColor(category)
 	glow:Setup(Look(category, "effect"), Look(category, "size"), Look(category, "intensity"), r, g, b, stateName)
@@ -1219,7 +399,7 @@ local function Watching()
 	return SoftExists() ~= false -- (unknown: keep checking)
 end
 
-function Evaluate()
+local function Evaluate()
 	if not db then return end
 	state.awaiting = false
 	local plate = Decide()
@@ -1229,6 +409,7 @@ function Evaluate()
 		driver:Show()
 	end
 end
+G.Evaluate = Evaluate -- (CVars.lua: after the settings are held)
 
 local TrackedEvaluate = ns:Track("glow:check", function() Evaluate() end) -- /foui mem
 driver:SetScript("OnUpdate", function(self, elapsed)
@@ -1368,7 +549,7 @@ end
 
 -- Back to the original settings. What was learned (quest objects, chests) and the ignored
 -- objects stay.
-local KEPT = {enabled = true, migrated = true, migratedMarker = true, ignored = true, containers = true, questObjects = true, savedCVars = true, cvarsReturned = true,
+local KEPT = {enabled = true, migrated = true, migratedMarker = true, ignored = true, containers = true, questObjects = true,
 	window = true}
 
 function Glow:Reset()
@@ -1487,19 +668,14 @@ function Glow:Refresh()
 	local active = ns:IsModuleActive("sparkles") and db.enabled
 	Listen(active) -- (first: SetActive's first check reads the nameplates and the quest log)
 	SetActive(active)
-	-- off from the start (module off, or a /reload in combat before they were given back):
-	-- the values the glow wrote may still be in the client
-	if not active and db.savedCVars and not db.cvarsReturned then
-		RestoreCVars()
-	end
 	Notify()
 end
 
 function Glow:Status()
 	ns:Print(L.GLOW_STATUS:format(tostring(state.active), tostring(state.gate), tostring(db.exclusive), Range(), db.arc))
-	for _, name in ipairs(MANAGED) do
-		local saved = db.savedCVars and db.savedCVars[name]
-		print(("  %s = %s  |cff888888(%s)|r"):format(name, tostring(ReadCVar(name)), tostring(saved)))
+	for _, name in ipairs(G.MANAGED) do
+		local mine, held = ns.CVars:PlayerValue(name)
+		print(("  %s = %s  |cff888888(%s)|r"):format(name, tostring(ReadCVar(name)), tostring(held and mine or nil)))
 	end
 	print("  " .. L.GLOW_STATUS_TRAINED:format(tostring(Trained("herb")), tostring(Trained("ore"))))
 	print("  " .. L.GLOW_STATUS_SILHOUETTE:format(tostring(silhouette.failed or Look(nil, "silhouette"))))
@@ -1572,12 +748,12 @@ end
 
 function Glow:OnInitialize()
 	db = ns.db.glow
+	G.OpenData(db)
 	Migrate()
+	G.AdoptSaved() -- (after Migrate: the old sparkles' saved values are among them)
 	MigrateMarker()
 	Validate()
-	probe = UIParent:CreateTexture(nil, "BACKGROUND")
-	probe:Hide()
-	BuildCursorFiles()
+	G.PrepareCursors()
 end
 
 local function Command(rest)
@@ -1611,32 +787,18 @@ function Glow:OnLogin()
 		end,
 		-- the camera's field of view, read by the silhouette
 		CVAR_UPDATE = function(_, name)
+			-- (a change of the player's to one of the glow's settings: CVars:Hold keeps it as theirs
+			-- and writes the glow's again)
 			if name == "cameraFov" or name == "CAMERA_FOV" then silhouette.fov = nil end
-			-- the player changed one of ours in the game's settings: that is the value to
-			-- give back later, not the one saved before
-			local managed = type(name) == "string" and managedByLower[name:lower()]
-			if managed and not writing and state.active and not state.leaving and db.savedCVars then
-				local now = ReadCVar(managed)
-				if now ~= nil and not SameValue(now, written[managed]) then
-					db.savedCVars[managed] = now
-					-- ours given again (the gate too: it believed itself open, and the glow went
-					-- dark until the next loading screen); the player's value is given back when
-					-- the glow is turned off or at logout
-					state.gate = nil
-					C_Timer.After(0, function()
-						if state.active and not state.leaving then ApplyCVars() end
-					end)
-				end
-			end
 		end,
 		-- account settings may arrive after login and overwrite these
 		VARIABLES_LOADED = function()
 			if state.active then ApplyCVars() end
 		end,
+		-- (the settings come back by themselves: CVars:Hold gives back everything at the logout)
 		PLAYER_LOGOUT = function()
 			Release()
 			Unmute()
-			ReturnCVars()
 			state.leaving = true
 		end,
 		-- settings lock in combat: the gate opens just before, so the light still shows

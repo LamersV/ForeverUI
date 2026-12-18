@@ -7,6 +7,13 @@
 local _, F = ...
 local ns = F.Hub
 
+F.AddStrings({
+	-- /foui commands (the help of each in the command list)
+	CMD_BANKINFO = "Show how this client's bank works (to copy)",
+}, {
+	CMD_BANKINFO = "Mostra como o banco deste cliente funciona (para copiar)",
+})
+
 local lines
 
 local function Add(fmt, ...)

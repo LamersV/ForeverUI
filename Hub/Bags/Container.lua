@@ -22,9 +22,125 @@ local Data, Item, Search, Categories = ns.BagData, ns.Item, ns.Search, ns.BagCat
 F.AddStrings({
 	BAGS_FORGET_CONFIRM = "Forget the bags, bank and money kept for %s? They are read again the next time that character logs in.",
 	BAGS_FORGET_ACCEPT = "Forget",
+	-- /foui commands (the help of each in the command list)
+	CMD_BAGS = "Toggle the inventory",
+	CMD_BANK = "Show your bank (offline when not at a banker)",
+	CMD_DEPOSIT = "Deposit reagents into the bank (at a banker)",
+	CMD_BAGTYPES = "List your bags and the type detected for each",
+	-- bags
+	INVENTORY = "Inventory",
+	BAGS_TOGGLE = "Show or hide bags",
+	SORT = "Sort items",
+	SEARCH_HELP = "Search by name, type or slot (feet, finger...).|nPrefixes: |cffffd200q:|r quality (q:epic), |cffffd200t:|r type (t:armor), |cffffd200lvl:|r item level (lvl:>50).|nStates: |cffffd200bound|r, |cffffd200unusable|r, |cffffd200locked|r.|nCombine with spaces; |cffffd200!|r negates.",
+	FREE_SLOTS = "%d/%d",
+	CHARACTERS = "Characters",
+	OFFLINE = "%s (offline)",
+	USE_BLIZZARD_BANK = "Use Blizzard bank frame",
+	BUY_SLOT = "Buy bag slot",
+	BUY_SLOT_COST = "Cost",
+	BUY_SLOT_MONEY = "Not enough money.",
+	BUY_SLOT_TIP = "Adds a bag slot to the bank. The game asks you to confirm the price; then just drag a bag onto the empty slot in the bag bar, at the top of the bank.",
+	BANK_MONEY = "In the bank:",
+	BUY_SLOT_HOWTO = "in Blizzard's bank frame, click the first locked bag slot (or |cffffd200Buy|r) and confirm. ForeverUI's bank comes back after the purchase.",
+	DELETE_CHARACTER = "Forget %s",
+	CHARACTER_OLD_DATA = "%s (old data)", -- a snapshot still under the first name, beside one of the same name
+	CHARACTER_LEVEL = "%s (level %d)", -- two characters with the same first name
+	NOT_CACHED = "No data saved for this character yet.",
+	CURRENCY_MENU = "Currencies on the bag",
+	CURRENCY_AMOUNT = "Amount",
+	CURRENCY_HINT = "Click: currency tab · Right-click: choose currencies",
+	CURRENCY_MONEY_HINT = "Right-click: choose currencies to show on the bag",
+	CURRENCY_OPEN_TAB = "Open currency tab",
+	CURRENCY_NONE = "this character has no currencies yet.",
+	CURRENCY_OFFLINE = "currencies can only be chosen on the character itself.",
+	CURRENCY_LIMIT = "the game shows at most %d currencies on the bag. Untick one first.",
+	CURRENCY_REFUSED = "the game did not accept the change.",
+	-- options
+	BAGS_FULL = "Bags full!",
+	BAGTYPE_normal = "Normal",
+	BAGTYPE_herb = "Herbalism",
+	BAGTYPE_leather = "Skinning and leather",
+	BAGTYPE_enchant = "Enchanting",
+	BAGTYPE_engineering = "Engineering",
+	BAGTYPE_mining = "Mining",
+	BAGTYPE_gems = "Jewelcrafting",
+	BAGTYPE_inscription = "Inscription",
+	BAGTYPE_fishing = "Fishing",
+	BAGTYPE_cooking = "Cooking",
+	BAGTYPE_soul = "Soul shards",
+	BAGTYPE_quiver = "Quiver",
+	BAGTYPE_ammo = "Ammo",
+	BAGTYPE_keys = "Keyring",
+	BAGTYPE_other = "Special",
+	OPEN_OPTIONS = "ForeverUI options",
+	-- merchant
+	JUNK_SELL = "Sell junk",
+	JUNK_ITEMS = "%d items",
+	JUNK_ITEMS_ONE = "%d item",
+	-- bank
+	DEPOSIT_REAGENTS = "Deposit reagents",
+	DEPOSIT_TIP = "Moves trade goods and crafting reagents from your bags to the bank.",
+	DEPOSIT_NONE = "no reagents in the bags to deposit.",
+	DEPOSITED = "%d reagent stacks deposited in the bank.",
+	DEPOSITED_ONE = "%d reagent stack deposited in the bank.",
 }, {
 	BAGS_FORGET_CONFIRM = "Esquecer as bolsas, o banco e o dinheiro guardados de %s? Eles são lidos de novo no próximo login desse personagem.",
 	BAGS_FORGET_ACCEPT = "Esquecer",
+	CMD_BAGS = "Abre ou fecha o inventário",
+	CMD_BANK = "Mostra o seu banco (o salvo, longe do banqueiro)",
+	CMD_DEPOSIT = "Deposita os reagentes no banco (no banqueiro)",
+	CMD_BAGTYPES = "Lista as suas bolsas e o tipo detectado de cada uma",
+	INVENTORY = "Inventário",
+	BAGS_TOGGLE = "Mostrar ou ocultar bolsas",
+	SORT = "Organizar itens",
+	SEARCH_HELP = "Busque por nome, tipo ou espaço (pés, dedo...).|nPrefixos: |cffffd200q:|r qualidade (q:épico), |cffffd200t:|r tipo (t:armadura), |cffffd200lvl:|r nível do item (lvl:>50).|nEstados: |cffffd200vinculado|r, |cffffd200inutilizável|r, |cffffd200travado|r.|nCombine com espaços; |cffffd200!|r nega.",
+	CHARACTERS = "Personagens",
+	OFFLINE = "%s (offline)",
+	USE_BLIZZARD_BANK = "Usar janela do banco da Blizzard",
+	BUY_SLOT = "Comprar espaço",
+	BUY_SLOT_COST = "Custo",
+	BUY_SLOT_MONEY = "Dinheiro insuficiente.",
+	BUY_SLOT_TIP = "Adiciona um compartimento de bolsa ao banco. O jogo pede para confirmar o preço; depois, basta arrastar uma bolsa para o espaço vazio na barra de bolsas, no topo do banco.",
+	BANK_MONEY = "No banco:",
+	BUY_SLOT_HOWTO = "na janela do banco da Blizzard, clique no primeiro compartimento com cadeado (ou em |cffffd200Comprar|r) e confirme. O banco do ForeverUI volta depois da compra.",
+	DELETE_CHARACTER = "Esquecer %s",
+	CHARACTER_OLD_DATA = "%s (dados antigos)",
+	CHARACTER_LEVEL = "%s (nível %d)",
+	NOT_CACHED = "Ainda não há dados salvos deste personagem.",
+	CURRENCY_MENU = "Moedas na bolsa",
+	CURRENCY_AMOUNT = "Quantidade",
+	CURRENCY_HINT = "Clique: aba de moedas · Clique direito: escolher moedas",
+	CURRENCY_MONEY_HINT = "Clique direito: escolher as moedas mostradas na bolsa",
+	CURRENCY_OPEN_TAB = "Abrir aba de moedas",
+	CURRENCY_NONE = "este personagem ainda não tem moedas.",
+	CURRENCY_OFFLINE = "as moedas só podem ser escolhidas no próprio personagem.",
+	CURRENCY_LIMIT = "o jogo mostra no máximo %d moedas na bolsa. Desmarque uma antes.",
+	CURRENCY_REFUSED = "o jogo não aceitou a mudança.",
+	BAGS_FULL = "Bolsas cheias!",
+	BAGTYPE_normal = "Normal",
+	BAGTYPE_herb = "Herborismo",
+	BAGTYPE_leather = "Esfolamento e couro",
+	BAGTYPE_enchant = "Encantamento",
+	BAGTYPE_engineering = "Engenharia",
+	BAGTYPE_mining = "Mineração",
+	BAGTYPE_gems = "Joalheria",
+	BAGTYPE_inscription = "Escrivania",
+	BAGTYPE_fishing = "Pesca",
+	BAGTYPE_cooking = "Culinária",
+	BAGTYPE_soul = "Fragmentos de alma",
+	BAGTYPE_quiver = "Aljava",
+	BAGTYPE_ammo = "Munição",
+	BAGTYPE_keys = "Chaveiro",
+	BAGTYPE_other = "Especial",
+	OPEN_OPTIONS = "Opções do ForeverUI",
+	JUNK_SELL = "Vender lixo",
+	JUNK_ITEMS = "%d itens",
+	JUNK_ITEMS_ONE = "%d item",
+	DEPOSIT_REAGENTS = "Depositar reagentes",
+	DEPOSIT_TIP = "Move os materiais de profissão e reagentes das bolsas para o banco.",
+	DEPOSIT_NONE = "nenhum reagente nas bolsas para depositar.",
+	DEPOSITED = "%d pilhas de reagentes depositadas no banco.",
+	DEPOSITED_ONE = "%d pilha de reagentes depositada no banco.",
 })
 
 local Bags = ns:NewModule("Bags")
@@ -1310,8 +1426,8 @@ local function OpenCharacterMenu(button)
 			for _, key in ipairs(others) do
 				local name = CharacterLabel(key)
 				root:CreateButton(T.Paint("danger", L.DELETE_CHARACTER:format(name)), function()
-					UI.Confirm({title = L.DELETE_CHARACTER:format(name), text = F.L.BAGS_FORGET_CONFIRM:format(name),
-						accept = F.L.BAGS_FORGET_ACCEPT, danger = true, onAccept = function()
+					UI.Confirm({title = L.DELETE_CHARACTER:format(name), text = L.BAGS_FORGET_CONFIRM:format(name),
+						accept = L.BAGS_FORGET_ACCEPT, danger = true, onAccept = function()
 							Data:DeleteCharacter(key)
 							-- the other window (bank) may be showing that character too
 							for _, other in pairs(Bags.frames) do
@@ -1360,7 +1476,11 @@ end
 
 --[[ Bag bar ]]--
 
-local BAG_EMPTY = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+-- An empty bag slot (or a bag whose icon can't be read): the backpack's painted icon, greyed and
+-- dimmed as the character window's empty slots (a place, not an item); until the slot's own icon
+-- exists (temp/prompts/icons/86-bag-slot-empty.md)
+local BAG_EMPTY = F.media .. "Media\\Bags\\bag_backpack"
+local EMPTY_ALPHA = 0.5
 -- the addon's painted icons (Media/Bags) for the backpack, the bank and the key ring: shown
 -- whole (no crop: their art keeps its own margin)
 local PAINTED_BAG = {
@@ -1478,14 +1598,17 @@ function Container:UpdateBagBar(bags)
 		end
 		button.bag = bag
 		button.invSlot = Data:GetBagInventorySlot(bag)
-		button.Icon:SetTexture(BagIcon(self, bag))
-		if PAINTED_BAG[bag] then
+		local icon = BagIcon(self, bag)
+		local empty = icon == BAG_EMPTY and not PAINTED_BAG[bag]
+		local hidden = settings.hiddenBags[bag]
+		button.Icon:SetTexture(icon)
+		if PAINTED_BAG[bag] or empty then
 			button.Icon:SetTexCoord(0, 1, 0, 1)
 		else
 			button.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		end
-		button.Icon:SetDesaturated(settings.hiddenBags[bag] and true or false)
-		button.Icon:SetAlpha(settings.hiddenBags[bag] and 0.4 or 1)
+		button.Icon:SetDesaturated((hidden or empty) and true or false)
+		button.Icon:SetAlpha(hidden and 0.4 or empty and EMPTY_ALPHA or 1)
 		button:Show()
 	end
 	for i = #bags + 1, #buttons do
@@ -1501,8 +1624,8 @@ end
 function Container:UpdateViewTip()
 	local button = self.ViewButton
 	local byType = self:IsByType()
-	local title = byType and F.L.BYTYPE_VIEW_TYPE or F.L.BYTYPE_VIEW_BAG
-	local text = byType and F.L.BYTYPE_TO_BAG or F.L.BYTYPE_TO_TYPE
+	local title = byType and L.BYTYPE_VIEW_TYPE or L.BYTYPE_VIEW_BAG
+	local text = byType and L.BYTYPE_TO_BAG or L.BYTYPE_TO_TYPE
 	UI.AttachTooltip(button, {title, text}, "ANCHOR_TOP")
 	if GameTooltip:IsOwned(button) then
 		UI.ShowTooltip(button, title, text, "ANCHOR_TOP")

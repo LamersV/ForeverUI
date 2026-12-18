@@ -8,6 +8,16 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- errors
+	ERROR_BLOCKED = "[%s] AddOn '%s' tried to call the protected function '%s'.",
+	ERRORS_THROTTLED = "too many errors, capture paused for a moment.",
+}, {
+	ERROR_BLOCKED = "[%s] O AddOn '%s' tentou chamar a função protegida '%s'.",
+	ERRORS_THROTTLED = "erros demais, captura pausada por um instante.",
+})
+
 local Errors = ns:NewModule("Errors")
 
 local MAX_ERRORS = 300

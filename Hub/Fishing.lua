@@ -46,6 +46,20 @@ F.AddStrings({
 	OPT_FISHING_AMBIENCE = "Ambience while fishing",
 	OPT_FISHING_EFFECTS = "Effects while fishing",
 	FISHING_LINE_BACK = "The line came back",
+	OPT_FISHING_COUNTER = "Fishing counter",
+	OPT_FISHING_COUNTER_TIP = "A small panel while you fish: catches, casts and catches per hour of the session. Its tooltip lists what came out, and what this character has fished in the zone. It hides a few minutes after you stop. Right-click: reset the session. Moves in Edit Mode.",
+	FISHING_COUNTER_RESET = "Reset the fishing session",
+	FISHING_COUNTER_RESET_DONE = "fishing session reset.",
+	FISHING_COUNTER_LINE = "Fish %d  ·  Casts %d  ·  %s/h",
+	FISHING_COUNTER_SESSION = "This session",
+	FISHING_COUNTER_CATCHES = "Fish caught",
+	FISHING_COUNTER_CASTS = "Casts",
+	FISHING_COUNTER_RATE = "Fish per hour",
+	FISHING_COUNTER_TIME = "Time fishing",
+	FISHING_COUNTER_ZONE = "%s (this character, every session)",
+	FISHING_COUNTER_NOTHING = "Nothing yet.",
+	FISHING_COUNTER_MORE = "...and %d more",
+	FISHING_COUNTER_HINT = "Right-click: reset the session. Drag: move. A new session also starts after 30 minutes without fishing.",
 }, {
 	OPT_FISHING = "Pescar com duplo clique direito",
 	OPT_FISHING_TIP = "Com uma vara de pesca equipada, dois cliques direitos rápidos no mundo lançam Pesca. O clique direito simples e girar a câmera continuam como eram. Não em combate.",
@@ -63,6 +77,20 @@ F.AddStrings({
 	OPT_FISHING_AMBIENCE = "Ambiente durante a pesca",
 	OPT_FISHING_EFFECTS = "Efeitos durante a pesca",
 	FISHING_LINE_BACK = "A linha voltou",
+	OPT_FISHING_COUNTER = "Contador da pesca",
+	OPT_FISHING_COUNTER_TIP = "Um painel pequeno enquanto você pesca: peixes, lances e peixes por hora da sessão. A dica lista o que saiu e o que este personagem já pescou na zona. Some alguns minutos depois que você para. Clique direito: zera a sessão. Move no Modo de Edição.",
+	FISHING_COUNTER_RESET = "Zerar a sessão de pesca",
+	FISHING_COUNTER_RESET_DONE = "sessão de pesca zerada.",
+	FISHING_COUNTER_LINE = "Peixes %d  ·  Lances %d  ·  %s/h",
+	FISHING_COUNTER_SESSION = "Esta sessão",
+	FISHING_COUNTER_CATCHES = "Peixes",
+	FISHING_COUNTER_CASTS = "Lances",
+	FISHING_COUNTER_RATE = "Peixes por hora",
+	FISHING_COUNTER_TIME = "Tempo pescando",
+	FISHING_COUNTER_ZONE = "%s (este personagem, todas as sessões)",
+	FISHING_COUNTER_NOTHING = "Nada ainda.",
+	FISHING_COUNTER_MORE = "...e mais %d",
+	FISHING_COUNTER_HINT = "Clique direito: zera a sessão. Arrastar: move. Uma sessão nova também começa depois de 30 minutos sem pescar.",
 })
 
 -- Bindings.xml: the key clicks the secure button below
@@ -245,9 +273,12 @@ local NOTICE_POINT = {"CENTER", 0, -160}
 local NOTICE_SHOWN = 3 -- seconds the notice stays
 local RESTORE_AFTER = 4 -- seconds after the line before the volumes come back
 
+local SOUND_OWNER = "fishing" -- (its holds in CVars:Hold)
+
 local notice, noticeText
 local lineEndAt -- when the line out comes back on its own (GetTime() seconds)
 local restoreTimer
+local soundHeld = false -- the volumes are held now
 
 -- cvar -> the value while fishing (the volumes from the options)
 local function Targets()
@@ -266,36 +297,19 @@ local function ReadCVar(name)
 	if ok and value ~= nil then return tonumber(value) end
 end
 
-local function Same(a, b)
-	return a ~= nil and b ~= nil and math.abs(a - b) < 0.005
-end
-
--- ns.db.fishingVolumes: cvar -> {the player's value, ours}, while ours is on. Kept in the
--- saved data: a crash while fishing still gives them back (a /reload or a logout gives them
--- back at PLAYER_LOGOUT). A variable chosen in our options (CVars.lua: sound in the background)
--- is left alone: its hook would take our value for the player's choice.
+-- The volumes are held (CVars:Hold, Hub/CVars.lua): the player's values come back when the
+-- line is in and at every logout (a /reload with the line out holds them again after it), and
+-- a value the player changes meanwhile is the one given back.
 local function SoundUp()
 	if restoreTimer then
 		restoreTimer:Cancel()
 		restoreTimer = nil
 	end
 	if not settings.fishingSound or ReadCVar("Sound_EnableAllSound") == 0 then return end
-	local volumes = ns.db.fishingVolumes or {}
-	local cvars = ns.CVars
 	for name, value in pairs(Targets()) do
-		local current = ReadCVar(name)
-		local entry = volumes[name]
-		if current and not Same(current, value) and not (cvars and cvars:IsManaged(name)) then
-			-- (a value the player changed meanwhile is the new one to give back)
-			if not entry or not Same(current, entry[2]) then
-				entry = {current, value}
-				volumes[name] = entry
-			end
-			entry[2] = value
-			pcall(SetCVar, name, value)
-		end
+		ns.CVars:Hold(SOUND_OWNER, name, value)
 	end
-	ns.db.fishingVolumes = next(volumes) and volumes or nil
+	soundHeld = true
 end
 
 -- The game stops the music track at volume 0 and doesn't start it again when the volume comes
@@ -310,29 +324,23 @@ local function RestartMusic()
 	end)
 end
 
--- The player's values back, except where they changed one meanwhile. (leaving: the logout,
--- with no next frame for the music to start again: it would stay off)
-local function SoundBack(leaving)
+-- The player's values back, except where they changed one meanwhile (CVars:Release).
+local function SoundBack()
 	if restoreTimer then
 		restoreTimer:Cancel()
 		restoreTimer = nil
 	end
-	local volumes = ns.db.fishingVolumes
-	if not volumes then return end
-	ns.db.fishingVolumes = nil
-	local music = false
-	for name, entry in pairs(volumes) do
-		if Same(ReadCVar(name), entry[2]) then
-			pcall(SetCVar, name, entry[1])
-			-- (music given back from silence: its track had stopped)
-			if name == "Sound_MusicVolume" and entry[2] < 0.01 and entry[1] > 0 then music = true end
-		end
-	end
-	if music and not leaving then RestartMusic() end
+	if not soundHeld then return end
+	soundHeld = false
+	local before = ReadCVar("Sound_MusicVolume")
+	ns.CVars:Release(SOUND_OWNER)
+	-- (music given back from silence: its track had stopped)
+	local after = ReadCVar("Sound_MusicVolume")
+	if before and after and before < 0.01 and after > 0 then RestartMusic() end
 end
 
 local function SoundBackLater()
-	if not ns.db.fishingVolumes then return end
+	if not soundHeld then return end
 	if restoreTimer then restoreTimer:Cancel() end
 	restoreTimer = C_Timer.NewTimer(RESTORE_AFTER, function()
 		restoreTimer = nil
@@ -381,12 +389,278 @@ local function BuildNotice()
 	end
 end
 
+--[[ The counter ]]--
+
+-- A small panel while fishing: the session's catches, casts and catches per hour; its tooltip
+-- lists what came out, then what this character has fished in the zone. It shows at a cast and
+-- hides COUNTER_IDLE seconds after the last cast or catch. A catch is a loot window the game
+-- marks as fishing loot (IsFishingLoot, as its own loot window tells), pools included. The
+-- session starts again after SESSION_GAP seconds without fishing, or from a right-click on the
+-- panel (or the options); the time of the rate is the time spent fishing: the gaps up to
+-- ACTIVE_GAP between casts and catches, not the pauses. Nothing runs between those events.
+
+local COUNTER_KEY = "ForeverUIFishingCounter"
+local COUNTER_POINT = {"LEFT", "CENTER", 140, -160} -- (right of the notice)
+local COUNTER_IDLE = 180
+local SESSION_GAP = 30 * 60
+local ACTIVE_GAP = 60
+local RATE_AFTER = 60 -- seconds of fishing before the rate shows
+local LIST_ROWS = 10 -- items per list of the tooltip
+-- the HUD's box (as the performance and experience lines): surface, soft gold rim, brighter under the mouse
+local HUD_STYLE = {normal = {"surface", "rimSoft"}, hover = {"surface", "rim"}}
+local GetItemIcon = C_Item and C_Item.GetItemIconByID or GetItemIcon
+
+local counter, counterTitle, counterLine
+local hideTimer
+local log -- this character's: {session = {casts, catches, time, last, items}, zones = {name -> {catches, items}}}
+local lootCounted = false -- this loot window was counted
+local itemNames = {} -- itemID -> its name from the loot window, until the game has the item
+
+local function NewSession()
+	return {casts = 0, catches = 0, time = 0, items = {}}
+end
+
+local function Zone()
+	return F.ReadableText(GetRealZoneText()) or "?"
+end
+
+-- A cast or a catch: the session goes on (or starts again after a long pause) and counts the
+-- time since the one before when it was short.
+local function Activity()
+	local session = log.session
+	local now = time()
+	if session.last and now - session.last > SESSION_GAP then
+		session = NewSession()
+		log.session = session
+	end
+	if session.last and now - session.last <= ACTIVE_GAP then
+		session.time = session.time + (now - session.last)
+	end
+	session.last = now
+	return session
+end
+
+local function PerHour(session)
+	if session.time < RATE_AFTER then return nil end
+	return session.catches / session.time * 3600
+end
+
+local function TooltipPair(label, value, labelToken)
+	local T = F.Theme
+	local r, g, b = T.RGBA(labelToken or "text")
+	local vr, vg, vb = T.RGBA("text")
+	GameTooltip:AddDoubleLine(label, value, r, g, b, vr, vg, vb)
+end
+
+local function TooltipNote(text)
+	local r, g, b = F.Theme.RGBA("textMuted")
+	GameTooltip:AddLine(text, r, g, b, true)
+end
+
+-- An item's line: its icon and name in its quality's color (the item's own), and how many.
+local function AddItems(items)
+	local list = {}
+	for id, count in pairs(items) do list[#list + 1] = {id, count} end
+	table.sort(list, function(a, b)
+		if a[2] ~= b[2] then return a[2] > b[2] end
+		return a[1] < b[1]
+	end)
+	if #list == 0 then
+		TooltipNote(F.L.FISHING_COUNTER_NOTHING)
+		return
+	end
+	local vr, vg, vb = F.Theme.RGBA("text")
+	for i = 1, math.min(#list, LIST_ROWS) do
+		local id, count = list[i][1], list[i][2]
+		local name, _, quality = C_Item.GetItemInfo(id)
+		name = F.ReadableText(name) or itemNames[id]
+		if not name then
+			if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+			name = "#" .. id
+		end
+		local icon = GetItemIcon and GetItemIcon(id)
+		local color = F.ReadableNumber(quality) and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+		local r, g, b = vr, vg, vb
+		if color then r, g, b = color.r, color.g, color.b end
+		GameTooltip:AddDoubleLine((icon and ("|T%s:0|t "):format(icon) or "") .. name, "x" .. count, r, g, b, vr, vg, vb)
+	end
+	if #list > LIST_ROWS then TooltipNote(F.L.FISHING_COUNTER_MORE:format(#list - LIST_ROWS)) end
+end
+
+local function CounterTooltip(self)
+	local T, L = F.Theme, F.L
+	local session = log.session
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetText(L.SEC_FISHING, T.RGBA("title"))
+	TooltipPair(L.FISHING_COUNTER_SESSION, "", "title")
+	TooltipPair(L.FISHING_COUNTER_CATCHES, session.catches)
+	TooltipPair(L.FISHING_COUNTER_CASTS, session.casts)
+	local rate = PerHour(session)
+	TooltipPair(L.FISHING_COUNTER_RATE, rate and ("%.0f"):format(rate) or "-")
+	TooltipPair(L.FISHING_COUNTER_TIME, ("%d min"):format(math.floor(session.time / 60)))
+	AddItems(session.items)
+	local zone = Zone()
+	local place = log.zones[zone]
+	GameTooltip:AddLine(" ")
+	TooltipPair(L.FISHING_COUNTER_ZONE:format(zone), "", "title")
+	TooltipPair(L.FISHING_COUNTER_CATCHES, place and place.catches or 0)
+	AddItems(place and place.items or {})
+	GameTooltip:AddLine(" ")
+	TooltipNote(L.FISHING_COUNTER_HINT)
+	GameTooltip:Show()
+end
+
+local function UpdateCounter()
+	if not counter then return end
+	local T = F.Theme
+	local session = log.session
+	local rate = PerHour(session)
+	counterLine:SetText(F.L.FISHING_COUNTER_LINE:format(session.catches, session.casts, rate and ("%.0f"):format(rate) or "-"))
+	local text = math.max(counterTitle:GetStringWidth(), counterLine:GetStringWidth())
+	counter:SetWidth(math.ceil(T.space.sm * 2 + T.size.control + T.space.sm + text))
+	if GameTooltip:IsOwned(counter) then CounterTooltip(counter) end
+end
+
+local function CounterDefaultPoint()
+	counter:ClearAllPoints()
+	counter:SetPoint(COUNTER_POINT[1], UIParent, COUNTER_POINT[2], COUNTER_POINT[3], COUNTER_POINT[4])
+end
+
+local function BuildCounter()
+	if counter then return end
+	local T = F.Theme
+	local Skin = T.Skin
+	counter = CreateFrame("Frame", COUNTER_KEY, UIParent)
+	counter:SetFrameStrata("MEDIUM")
+	counter:SetClampedToScreen(true)
+	counter:SetMovable(true)
+	counter:EnableMouse(true)
+	counter:RegisterForDrag("LeftButton")
+	counter:SetSize(T.size.field, T.size.control + T.space.sm * 2)
+	Skin.Box(counter, "card")
+	counter.fuiStyle = HUD_STYLE
+	Skin.SetState(counter, "normal")
+	-- (the Fishing spell's own icon: a spell icon, as everywhere)
+	local icon = counter:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(T.size.control, T.size.control)
+	icon:SetPoint("LEFT", T.space.sm, 0)
+	icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(FISHING) or 136245)
+	icon:SetTexCoord(Skin.CROP, 1 - Skin.CROP, Skin.CROP, 1 - Skin.CROP)
+	Skin.IconBox(counter, icon)
+	counterTitle = T.Text(counter, "SmallText")
+	counterTitle:SetPoint("TOPLEFT", icon, "TOPRIGHT", T.space.sm, 0)
+	counterTitle:SetTextColor(T.RGBA("title"))
+	counterTitle:SetText(F.L.SEC_FISHING)
+	counterLine = T.Text(counter, "Number")
+	counterLine:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", T.space.sm, 0)
+	if not F.ApplyPoint(settings.positions, COUNTER_KEY, counter) then CounterDefaultPoint() end
+	counter:SetScript("OnDragStart", function(self)
+		GameTooltip_Hide()
+		self:StartMoving()
+	end)
+	counter:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		self:SetUserPlaced(false)
+		F.SavePoint(settings.positions, COUNTER_KEY, self)
+	end)
+	counter:SetScript("OnMouseUp", function(_, mouse)
+		if mouse == "RightButton" then Fishing:ResetSession() end
+	end)
+	counter:SetScript("OnEnter", function(self)
+		Skin.SetState(self, "hover")
+		CounterTooltip(self)
+	end)
+	counter:SetScript("OnLeave", function(self)
+		Skin.SetState(self, "normal")
+		GameTooltip_Hide()
+	end)
+	counter:Hide()
+	UpdateCounter()
+	if F.HUD then
+		F.HUD:Register(counter, {key = COUNTER_KEY, label = F.L.OPT_FISHING_COUNTER,
+			options = {page = "merchant", paths = {"automation.fishingCounter"}},
+			save = function(self) F.SavePoint(settings.positions, COUNTER_KEY, self) end,
+			reset = function()
+				settings.positions[COUNTER_KEY] = nil
+				CounterDefaultPoint()
+			end,
+			shown = function() return settings.fishingCounter end})
+	end
+end
+
+-- Shown at a cast or a catch; hidden a while after the last one.
+local function ShowCounter()
+	if not settings.fishingCounter then return end
+	BuildCounter()
+	UpdateCounter()
+	counter:Show()
+	if hideTimer then hideTimer:Cancel() end
+	hideTimer = C_Timer.NewTimer(COUNTER_IDLE, function()
+		hideTimer = nil
+		if counter and not LineOut() then counter:Hide() end
+	end)
+end
+
+local function CountCast()
+	if not settings.fishingCounter then return end
+	local session = Activity()
+	session.casts = session.casts + 1
+	ShowCounter()
+end
+
+-- A loot window from the water: one catch, and what it holds (counted once: LOOT_READY and
+-- LOOT_OPENED both come, LOOT_READY sometimes twice).
+local function CountCatch()
+	if lootCounted or not settings.fishingCounter or not (IsFishingLoot and IsFishingLoot()) then return end
+	lootCounted = true
+	local session = Activity()
+	session.catches = session.catches + 1
+	local zone = Zone()
+	local place = log.zones[zone]
+	if not place then
+		place = {catches = 0, items = {}}
+		log.zones[zone] = place
+	end
+	place.catches = place.catches + 1
+	for slot = 1, F.ReadableNumber(GetNumLootItems()) or 0 do
+		local link = F.ReadableText(GetLootSlotLink(slot))
+		local id = link and tonumber(link:match("item:(%d+)"))
+		if id then
+			local _, name, quantity = GetLootSlotInfo(slot)
+			quantity = math.max(F.ReadableNumber(quantity) or 1, 1)
+			itemNames[id] = F.ReadableText(name) or itemNames[id]
+			session.items[id] = (session.items[id] or 0) + quantity
+			place.items[id] = (place.items[id] or 0) + quantity
+		end
+	end
+	ShowCounter()
+end
+
+function Fishing:ResetSession()
+	if not log then return end
+	log.session = NewSession()
+	UpdateCounter()
+	ns:Print(F.L.FISHING_COUNTER_RESET_DONE)
+end
+
+-- The option switched on or off.
+function Fishing:RefreshCounter()
+	if settings.fishingCounter then
+		BuildCounter() -- (made now: it moves in Edit Mode before the first cast)
+	elseif counter then
+		if hideTimer then hideTimer:Cancel() end
+		hideTimer = nil
+		counter:Hide()
+	end
+end
+
 local function LineStarted()
 	local _, _, _, _, endMs = UnitChannelInfo("player")
 	endMs = F.ReadableNumber(endMs)
 	lineEndAt = endMs and endMs / 1000 or GetTime() + 20
 	if notice then notice:Hide() end
 	SoundUp()
+	CountCast()
 end
 
 local function LineEnded()
@@ -409,6 +683,10 @@ function Fishing:OnInitialize()
 end
 
 function Fishing:OnLogin()
+	-- the counter's data (a table of this session only while the character's key is unknown)
+	log = F:CharData(ns.db.fishingLog) or {}
+	log.session = log.session or NewSession()
+	log.zones = log.zones or {}
 	button = CreateFrame("Button", "ForeverUIFishing", UIParent, "SecureActionButtonTemplate")
 	button:SetAttribute("type", "spell")
 	-- acts as the key or the button comes up, whatever "cast on key down" says: the decision
@@ -428,13 +706,23 @@ function Fishing:OnLogin()
 		ReelKeys(false)
 		LineEnded()
 	end, "player")
-	-- volumes left up by a crash while fishing; after a /reload with the line still out, the
-	-- volumes given back at the logout go up again for the rest of it
-	if LineOut() then SoundUp() else SoundBack() end
-	-- (given back at the logout too: with the addon turned off afterwards they would stay ours)
-	ns:RegisterEvent("PLAYER_LOGOUT", function() SoundBack(true) end)
+	-- (volumes an older version kept, ns.db.fishingVolumes: cvar -> {the player's, ours}: given
+	-- back at login by CVars:Hold where the client still has ours)
+	local old = ns.db.fishingVolumes
+	if type(old) == "table" then
+		for name, entry in pairs(old) do
+			if type(entry) == "table" then ns.CVars:Leftover(name, entry[1], entry[2]) end
+		end
+	end
+	ns.db.fishingVolumes = nil
+	-- after a /reload with the line still out, the volumes given back at the logout go up again
+	if LineOut() then SoundUp() end
 	-- (made now: it moves in Edit Mode before the first line)
 	if settings.fishingLine then BuildNotice() end
+	if settings.fishingCounter then BuildCounter() end
+	ns:RegisterEvent("LOOT_READY", CountCatch)
+	ns:RegisterEvent("LOOT_OPENED", CountCatch)
+	ns:RegisterEvent("LOOT_CLOSED", function() lootCounted = false end)
 	-- (a line that came back during combat: the keys cast again after it)
 	ns:RegisterEvent("PLAYER_REGEN_ENABLED", function() ReelKeys(LineOut()) end)
 	ns:RegisterEvent("GLOBAL_MOUSE_DOWN", OnMouseDown)

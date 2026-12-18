@@ -7,6 +7,23 @@
 local _, F = ...
 local ns = F.Hub
 local L, Data = ns.L, ns.BagData
+
+F.AddStrings({
+	-- bags
+	TOOLTIP_BAGS = "Bags",
+	TOOLTIP_BANK = "Bank",
+	TOOLTIP_EQUIPPED = "Equipped",
+	TOOLTIP_MAIL = "Mail",
+	-- merchant
+	ITEM_LOCKED_TIP = "Locked (Alt+right-click unlocks)",
+}, {
+	TOOLTIP_BAGS = "Bolsas",
+	TOOLTIP_BANK = "Banco",
+	TOOLTIP_EQUIPPED = "Equipado",
+	TOOLTIP_MAIL = "Correio",
+	ITEM_LOCKED_TIP = "Travado (Alt+clique direito destrava)",
+})
+
 local T = F.Theme
 
 local Tooltip = ns:NewModule("BagTooltip")

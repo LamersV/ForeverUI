@@ -13,6 +13,50 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- performance
+	PERF_TITLE = "Performance",
+	PERF_FPS = "FPS",
+	PERF_FPS_AVERAGE = "Average (last minute)",
+	PERF_FPS_LOWEST = "Lowest",
+	PERF_FRAME_TIME = "Frame time",
+	PERF_LATENCY_HOME = "Latency (home)",
+	PERF_LATENCY_WORLD = "Latency (world)",
+	PERF_BANDWIDTH = "Bandwidth in / out",
+	PERF_MEMORY = "Interface memory (Lua)",
+	PERF_CPU = "Addon CPU (per frame)",
+	PERF_CPU_PEAK = "Peak",
+	PERF_CPU_NONE = "not measured by this client",
+	PERF_CPU_SYSTEM = "The game does not tell addons the whole CPU and GPU usage: see them in the NVIDIA overlay (Alt+R).",
+	PERF_MORE = "+%d more addons",
+	PERF_MORE_ONE = "+%d more addon",
+	PERF_ADDONS_COMBAT = "Addon memory is read out of combat.",
+	PERF_FREED = "%s of memory freed.",
+	PERF_COMBAT = "Only out of combat: freeing memory freezes the game for a moment.",
+	PERF_COMMAND = "Show or hide the performance line",
+}, {
+	PERF_TITLE = "Desempenho",
+	PERF_FPS = "FPS",
+	PERF_FPS_AVERAGE = "Média (último minuto)",
+	PERF_FPS_LOWEST = "Mínimo",
+	PERF_FRAME_TIME = "Tempo por quadro",
+	PERF_LATENCY_HOME = "Latência (casa)",
+	PERF_LATENCY_WORLD = "Latência (mundo)",
+	PERF_BANDWIDTH = "Banda entrada / saída",
+	PERF_MEMORY = "Memória da interface (Lua)",
+	PERF_CPU = "CPU dos addons (por quadro)",
+	PERF_CPU_PEAK = "Pico",
+	PERF_CPU_NONE = "não medido neste cliente",
+	PERF_CPU_SYSTEM = "O jogo não informa aos addons o uso total de CPU e GPU: veja no overlay da NVIDIA (Alt+R).",
+	PERF_MORE = "+%d outros addons",
+	PERF_MORE_ONE = "+%d outro addon",
+	PERF_ADDONS_COMBAT = "A memória por addon é lida fora de combate.",
+	PERF_FREED = "%s de memória liberados.",
+	PERF_COMBAT = "Só fora de combate: liberar memória congela o jogo por um instante.",
+	PERF_COMMAND = "Mostrar ou esconder a linha de desempenho",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 

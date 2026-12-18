@@ -7,6 +7,27 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- /foui commands (the help of each in the command list)
+	CMD_GOLD = "Gold gained and spent this session and today",
+	-- gold
+	GOLD_SESSION = "This session",
+	GOLD_TODAY = "Today",
+	GOLD_GAINED = "Gained",
+	GOLD_SPENT = "Spent",
+	GOLD_NET = "Balance",
+	GOLD_PER_HOUR = "Per hour",
+}, {
+	CMD_GOLD = "Ouro ganho e gasto nesta sessão e hoje",
+	GOLD_SESSION = "Nesta sessão",
+	GOLD_TODAY = "Hoje",
+	GOLD_GAINED = "Ganho",
+	GOLD_SPENT = "Gasto",
+	GOLD_NET = "Saldo",
+	GOLD_PER_HOUR = "Por hora",
+})
+
 local T = F.Theme
 
 local Gold = ns:NewModule("Gold")

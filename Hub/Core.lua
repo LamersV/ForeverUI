@@ -7,6 +7,23 @@
 
 local _, F = ...
 local ns = F:NewDomain("Hub", {defer = "frame"})
+ns.L = F.L -- (every string is in F.L: each file adds its own with F.AddStrings)
+
+F.AddStrings({
+	-- /foui commands (the help of each in the command list)
+	CMD_MEM = "Measure what allocates memory (run again to see the result)",
+	-- performance
+	MEM_STARTED = "measuring memory allocations. Play normally for a few minutes, then type /foui mem again.",
+	MEM_REPORT = "allocated in %.1f min: %.1f MB (%.1f MB/min). What allocated most:",
+	MEM_CALLS = "%d calls",
+	MEM_NOTHING = "nothing allocated.",
+}, {
+	CMD_MEM = "Mede o que aloca memória (rode de novo para ver o resultado)",
+	MEM_STARTED = "medindo a memória alocada. Jogue normalmente por alguns minutos e digite /foui mem de novo.",
+	MEM_REPORT = "alocado em %.1f min: %.1f MB (%.1f MB/min). O que mais alocou:",
+	MEM_CALLS = "%d chamadas",
+	MEM_NOTHING = "nada alocado.",
+})
 
 
 --[[ Saved variables ]]--
@@ -87,6 +104,7 @@ ns.defaults = {
 		fishingMusic = 0,
 		fishingAmbience = 0,
 		fishingEffects = 1,
+		fishingCounter = true, -- the fishing counter: casts, catches, fish per hour, what came out (Fishing.lua)
 		positions = {},
 	},
 	durability = {show = true, warn = true, threshold = 20, repairCost = true},
@@ -156,6 +174,8 @@ ns.defaults = {
 	alts = {}, -- character key (F:CharKey) -> what the characters window shows of it (Characters.lua)
 	pvp = {}, -- character key -> enemy GUID -> the encounters with that enemy player (Encounters.lua)
 	cvars = {}, -- console variable -> value chosen in the options (only these are managed)
+	cvarHolds = {}, -- console variable -> {player, held}: held by one of our parts (CVars:Hold)
+	fishingLog = {}, -- character key (F:CharKey) -> {session = {...}, zones = {zone name -> {catches, items}}} (Fishing.lua)
 }
 
 -- Modules register themselves here and are initialised in TOC order.

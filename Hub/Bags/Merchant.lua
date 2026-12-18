@@ -30,6 +30,52 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- /foui commands (the help of each in the command list)
+	CMD_JUNK = "Sell junk (at a merchant)",
+	CMD_RESTOCK = "Items to keep stocked: the window, or /foui restock [item link] [amount]",
+	-- merchant
+	ITEM_LOCKED = "%s locked: never sold as junk nor marked to disenchant.",
+	ITEM_UNLOCKED = "%s unlocked.",
+	ITEM_LOCKED_JUNK = "%s is locked: unlock it first (Alt+right-click).",
+	JUNK_NONE = "no junk to sell.",
+	JUNK_SOLD = "sold %d junk items for %s.",
+	JUNK_SOLD_ONE = "sold %d junk item for %s.",
+	JUNK_MARKED = "%s will be sold as junk.",
+	JUNK_UNMARKED = "%s is no longer junk.",
+	JUNK_KEEP = "%s will be kept (not sold).",
+	JUNK_UNKEEP = "%s will be sold as junk again.",
+	RESTOCK_EMPTY = "no items to restock.",
+	RESTOCK_SET = "%s: keeping %d in the bags.",
+	RESTOCK_REMOVED = "%s removed from restock.",
+	RESTOCKED = "bought %s.",
+	-- merchant: automatic
+	REPAIRED = "equipment repaired for %s.",
+	REPAIRED_GUILD = "equipment repaired for %s from guild funds.",
+	REPAIR_NO_MONEY = "not enough money to repair (%s).",
+}, {
+	CMD_JUNK = "Vende o lixo (no vendedor)",
+	CMD_RESTOCK = "Itens para reabastecer: a janela, ou /foui restock [link do item] [quantidade]",
+	ITEM_LOCKED = "%s travado: nunca será vendido como lixo nem marcado para desencantar.",
+	ITEM_UNLOCKED = "%s destravado.",
+	ITEM_LOCKED_JUNK = "%s está travado: destrave antes (Alt+clique direito).",
+	JUNK_NONE = "nenhum lixo para vender.",
+	JUNK_SOLD = "%d itens de lixo vendidos por %s.",
+	JUNK_SOLD_ONE = "%d item de lixo vendido por %s.",
+	JUNK_MARKED = "%s será vendido como lixo.",
+	JUNK_UNMARKED = "%s não é mais lixo.",
+	JUNK_KEEP = "%s será guardado (não será vendido).",
+	JUNK_UNKEEP = "%s volta a ser vendido como lixo.",
+	RESTOCK_EMPTY = "nenhum item para reabastecer.",
+	RESTOCK_SET = "%s: manter %d nas bolsas.",
+	RESTOCK_REMOVED = "%s removido do reabastecimento.",
+	RESTOCKED = "comprado: %s.",
+	REPAIRED = "equipamento reparado por %s.",
+	REPAIRED_GUILD = "equipamento reparado por %s com fundos da guilda.",
+	REPAIR_NO_MONEY = "dinheiro insuficiente para reparar (%s).",
+})
+
 local T = F.Theme
 
 local Merchant = ns:NewModule("Merchant")

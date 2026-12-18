@@ -12,6 +12,33 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- automation
+	REMIND_MISSING = "missing",
+	REMIND_ENDING = "ending",
+	REMIND_POISON = "Poison on the weapons",
+	REMIND_DEAD = "dead",
+	REMIND_NO_PET = "no pet",
+	REMIND_IF_DEAD = "if it died",
+	REMIND_CLICK = "Click to cast.",
+	REMIND_MOVE = "Shift+drag: move",
+	PET_UNHAPPY = "unhappy",
+	PET_CONTENT = "content",
+	PET_HAPPY = "happy",
+}, {
+	REMIND_MISSING = "faltando",
+	REMIND_ENDING = "acabando",
+	REMIND_POISON = "Veneno nas armas",
+	REMIND_DEAD = "morto",
+	REMIND_NO_PET = "sem ajudante",
+	REMIND_IF_DEAD = "se morreu",
+	REMIND_CLICK = "Clique para lançar.",
+	REMIND_MOVE = "Shift+arrastar: mover",
+	PET_UNHAPPY = "infeliz",
+	PET_CONTENT = "contente",
+	PET_HAPPY = "feliz",
+})
+
 local Reminders = ns:NewModule("Reminders")
 
 local SIZE, GAP = 36, 6

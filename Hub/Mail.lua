@@ -15,6 +15,21 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- automation
+	MAIL_PICK = "Recipients",
+	MAIL_PICK_TIP = "Your characters on this realm and the latest recipients.",
+	MAIL_ALTS = "Your characters",
+	MAIL_RECENT = "Recent",
+	MAIL_NONE = "No names yet",
+}, {
+	MAIL_PICK = "Destinatários",
+	MAIL_PICK_TIP = "Seus personagens neste reino e os últimos destinatários.",
+	MAIL_ALTS = "Seus personagens",
+	MAIL_RECENT = "Recentes",
+	MAIL_NONE = "Nenhum nome ainda",
+})
+
 local Mail = ns:NewModule("Mail")
 
 local settings, store

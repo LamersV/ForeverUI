@@ -154,17 +154,11 @@ local markersOf = {} -- button -> {glow, frame, bang, shade, coin}
 local function AddMarkers(button)
 	local markers = {}
 
-	-- quest item: gold frame with a soft glow around the slot
-	markers.glow = button:CreateTexture(nil, "OVERLAY", nil, 1)
-	markers.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-	markers.glow:SetBlendMode("ADD")
-	markers.glow:SetVertexColor(T.RGBA("title", 0.7))
-	markers.glow:SetPoint("CENTER")
-	markers.glow:SetSize(Item.size * 1.75, Item.size * 1.75)
+	-- quest item: the theme's rim on the slot and its soft halo around it (Skin.Glow, behind the
+	-- slot), in the game's quest yellow ("title")
+	markers.glow = Skin.Glow(button, "title", T.space.xs)
 
-	markers.frame = button:CreateTexture(nil, "OVERLAY", nil, 2)
-	markers.frame:SetTexture("Interface\\Common\\WhiteIconFrame")
-	markers.frame:SetVertexColor(T.RGBA("title"))
+	markers.frame = Skin.Sliced(button, "rim", "OVERLAY", 2, "title")
 	markers.frame:SetAllPoints()
 
 	-- starts a quest: our gold "!" (a quest to take, as on the map) in the corner

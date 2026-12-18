@@ -13,6 +13,19 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- /foui commands (the help of each in the command list)
+	CMD_COPYCHAT = "Copy the text of the chat window",
+	-- chat
+	CHAT_COPY_TITLE = "Chat: %s  |cffaaaaaa(Ctrl+C to copy)|r",
+	CHAT_LINK_TITLE = "Link  |cffaaaaaa(Ctrl+C to copy)|r",
+}, {
+	CMD_COPYCHAT = "Copia o texto da janela de chat",
+	CHAT_COPY_TITLE = "Chat: %s  |cffaaaaaa(Ctrl+C para copiar)|r",
+	CHAT_LINK_TITLE = "Link  |cffaaaaaa(Ctrl+C para copiar)|r",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI

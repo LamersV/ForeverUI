@@ -8,6 +8,20 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- automation
+	OPEN_BOXES = "Open",
+	OPEN_BOXES_TIP = "Opens the next box, clam or sack in the bags. One per click.",
+	AMMO_LOW = "ammo running low: %d left.",
+	SHARDS_LOW = "soul shards running low: %d left.",
+}, {
+	OPEN_BOXES = "Abrir",
+	OPEN_BOXES_TIP = "Abre a próxima caixa, marisco ou saco das bolsas. Um por clique.",
+	AMMO_LOW = "munição acabando: restam %d.",
+	SHARDS_LOW = "fragmentos de alma acabando: restam %d.",
+})
+
 local T = F.Theme
 local UI = F.UI
 

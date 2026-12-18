@@ -15,6 +15,21 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- disenchanting
+	DE_RESULTS = "Disenchant results:",
+	DE_FROM = "Disenchanted from:",
+	DE_ITEM_LEVEL = "Item level",
+	DE_NOT_POSSIBLE = "Cannot be disenchanted",
+	DE_SKILL = "Requires Enchanting (%d)",
+}, {
+	DE_RESULTS = "Resultados de desencantar:",
+	DE_FROM = "Desencantado de:",
+	DE_ITEM_LEVEL = "Nível do item",
+	DE_NOT_POSSIBLE = "Não pode ser desencantado",
+	DE_SKILL = "Requer Encantamento (%d)",
+})
+
 local Disenchant = ns:NewModule("Disenchant")
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo

@@ -14,7 +14,7 @@
 
 local _, F = ...
 local ns = F.Hub
-local L = F.L -- (F.AddStrings writes there; the Hub's own table is ns.L)
+local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI

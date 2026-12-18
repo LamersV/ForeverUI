@@ -23,6 +23,16 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- /foui commands (the help of each in the command list)
+	CMD_RESET = "Reset positions of moved frames",
+	-- mover
+	MOVER_RESET = "positions of all moved frames were reset.",
+}, {
+	CMD_RESET = "Volta as janelas movidas para o lugar original",
+	MOVER_RESET = "as posições de todas as janelas movidas foram restauradas.",
+})
+
 local Mover = ns:NewModule("Mover")
 
 local MIN_SCALE, MAX_SCALE, SCALE_STEP = 0.5, 2, 0.05

@@ -21,6 +21,13 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- automation
+	LOOT_LIMIT = "%s: you have %d/%d and the loot has %d. The game does not split loot stacks, so it stays on the corpse.",
+}, {
+	LOOT_LIMIT = "%s: você tem %d/%d e o saque tem %d. O jogo não divide pilhas do saque, então ela fica no corpo.",
+})
+
 local Automation = ns:NewModule("Automation")
 
 local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount

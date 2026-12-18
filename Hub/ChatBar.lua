@@ -7,8 +7,9 @@
 	the tab strip, centered on the tabs' text, its right end on the chat window box's right
 	edge. The places are ghost buttons (a soft fill under the mouse and while pressed), all of
 	the same width, each with the channel's short name in its color. A click opens a chat tab with only that channel
-	(ChatTabs.lua). It does not open the chat box in that channel: see the note above Color.
-	Buttons only show where they can be used (party when in a group...).
+	(ChatTabs.lua); once the tab exists, the click is the game's own click on it (a secure button
+	over the place: see "The click" below). It does not open the chat box in that channel: see
+	the note above Color. Buttons only show where they can be used (party when in a group...).
 --]]
 
 local _, F = ...
@@ -19,6 +20,17 @@ local Skin = T.Skin
 local UI = F.UI
 
 local ChatBar = ns:NewModule("ChatBar")
+
+F.AddStrings({
+	CHATBAR_TAB_MENU = "Right-click: the tab's own menu (rename, close...)",
+	-- chat
+	CHAT_BAR_TAB = "Click: open a tab with only this channel",
+	CHAT_ABBR_WHISPER = "W",
+}, {
+	CHATBAR_TAB_MENU = "Clique direito: o menu da própria aba (renomear, fechar...)",
+	CHAT_BAR_TAB = "Clique: abrir uma aba só deste canal",
+	CHAT_ABBR_WHISPER = "S",
+})
 
 -- strip height (as tall as the chat's tab strip); space beside each label; rim to buttons
 local HEIGHT, PAD, INSET = T.size.controlSmall, 6, 2
@@ -58,14 +70,22 @@ local function Paint(button, lighter)
 	button.Text:SetTextColor(r, g, b)
 end
 
-local function OnEnter(self)
+-- clicker: the mouse is on the secure button over this place (its tab exists)
+local function ShowTip(self, clicker)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	local r, g, b = T.RGBA("text")
 	GameTooltip:SetText(self.title, r, g, b, 1, true)
 	if ns.ChatTabs then
 		GameTooltip:AddLine(L.CHAT_BAR_TAB, nil, nil, nil, true)
 	end
+	if clicker then
+		GameTooltip:AddLine(L.CHATBAR_TAB_MENU, nil, nil, nil, true)
+	end
 	GameTooltip:Show()
+end
+
+local function OnEnter(self)
+	ShowTip(self, false)
 end
 
 local function OnLeave(self)
@@ -169,9 +189,114 @@ local function Channels()
 	return list
 end
 
--- Right to left: the joined channels last, so the fixed ones keep their place.
+
+--[[ The click: a secure button over each place that has its tab ]]--
+
+-- Once a place's chat tab exists, a click on the place is the game's own click on that tab: an
+-- invisible SecureActionButtonTemplate lies over the place (type "click", clickbutton the real
+-- tab: the game's SECURE_ACTIONS.click runs tab:Click(button) in its own code), so the dock's
+-- selection is never written by our code (ChatTabs.lua's header). Left button: the tab selected
+-- (past the dock's width, the dock scrolls to it: FCFDock_ScrollToSelectedTab); right button:
+-- the tab's own menu. Nothing of ours runs on that click (no OnClick, PreClick or hook of it):
+-- only its OnEnter and OnLeave are hooked, for the place's hover and tip.
+-- These buttons are protected, and a protected frame makes its parents and the frames it is
+-- anchored to protected too: so they are children of a holder of ours on UIParent, each placed
+-- on UIParent where its place is (the place's rect, read out of combat), never on the bar (a
+-- child of the game's dock) or its buttons, which keep being moved, faded and hidden freely.
+-- Their attribute, place and visibility change only out of combat (F:RunOutOfCombat), so the
+-- bar's own layout waits for the end of combat too (Layout) and the two never part. A place
+-- without its tab has none: our button makes the tab (ChatTabs:Open), and the secure one comes
+-- over it right after, out of combat (until then, in combat, our click points at the tab).
+local holder
+local clickers = {} -- index -> secure button over buttons[index]
+local placeOf = {} -- secure button -> our button under it
+
+local function ClickerOnEnter(self)
+	local button = placeOf[self]
+	if not button then return end
+	button.fuiHover = true
+	UI.Refresh(button)
+	ShowTip(button, true)
+end
+
+local function ClickerOnLeave(self)
+	local button = placeOf[self]
+	if not button then return end
+	button.fuiHover = false
+	UI.Refresh(button)
+	GameTooltip:Hide()
+end
+
+local function NewClicker(index)
+	local clicker = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
+	clicker:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	clicker:SetAttribute("type", "click")
+	clicker:SetAttribute("useOnKeyDown", false) -- (on release, whatever ActionButtonUseKeyDown says)
+	clicker:EnableMouse(true)
+	clicker:HookScript("OnEnter", ClickerOnEnter)
+	clicker:HookScript("OnLeave", ClickerOnLeave)
+	clicker:Hide()
+	clickers[index] = clicker
+	return clicker
+end
+
+-- Out of combat only (queued in combat): each place with its tab gets its secure button, on
+-- the place's rect turned into UIParent's units; the others' are hidden and let go of the tab.
+local function SyncClicks()
+	if F:InCombat() then
+		F:RunOutOfCombat("hub:chatbar:clicks", SyncClicks)
+		return
+	end
+	if not bar then return end
+	if not holder then
+		holder = CreateFrame("Frame", "ForeverHubChatBarClicks", UIParent)
+		holder:SetAllPoints(UIParent)
+	end
+	holder:SetFrameStrata(bar:GetFrameStrata())
+	holder:SetFrameLevel(bar:GetFrameLevel() + 10) -- (over the places)
+	local shown = bar:IsVisible() and true or false
+	holder:SetShown(shown)
+	local tabs = shown and ns.ChatTabs
+	local ratio = UIParent:GetEffectiveScale()
+	for index = 1, math.max(#buttons, #clickers) do
+		local button, clicker = buttons[index], clickers[index]
+		local tab = tabs and button and button:IsShown() and tabs:TabButton(button.place)
+		local left, bottom, width, height
+		if tab then left, bottom, width, height = button:GetRect() end
+		if left and width > 0 then
+			clicker = clicker or NewClicker(index)
+			placeOf[clicker] = button
+			local scale = button:GetEffectiveScale() / ratio
+			clicker:SetAttribute("clickbutton", tab)
+			clicker:ClearAllPoints()
+			clicker:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * scale, bottom * scale)
+			clicker:SetSize(width * scale, height * scale)
+			clicker:Show()
+		elseif clicker then
+			clicker:Hide()
+			clicker:SetAttribute("clickbutton", nil)
+		end
+	end
+end
+
+-- On the next frame (the places' rects settled), coalesced.
+local function QueueClicks()
+	if bar then ns:Defer("chat-bar-clicks", SyncClicks) end
+end
+
+function ChatBar:SyncClicks()
+	QueueClicks()
+end
+
+
+-- Right to left: the joined channels last, so the fixed ones keep their place. Out of combat
+-- only (queued in combat): the secure buttons over the places must stay on them.
 local function Layout()
 	if not bar then return end
+	if F:InCombat() then
+		F:RunOutOfCombat("hub:chatbar:layout", Layout)
+		return
+	end
 	local entries = {}
 	for _, info in ipairs(FIXED) do
 		if not info[3] or info[3]() then
@@ -197,6 +322,7 @@ local function Layout()
 	Widths(count)
 	bar:SetShown(settings.channelBar and count > 0)
 	PlaceBar()
+	QueueClicks()
 end
 
 local function Update()
@@ -225,6 +351,9 @@ function ChatBar:Create()
 		Skin.Box(bar, "card")
 	end
 	bar:SetFrameStrata(dock:GetFrameStrata())
+	-- (the secure buttons follow it: hidden with the dock, back with it; out of combat)
+	bar:HookScript("OnShow", QueueClicks)
+	bar:HookScript("OnHide", QueueClicks)
 	Layout()
 end
 
@@ -243,4 +372,16 @@ function ChatBar:OnLogin()
 		"CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE", "ZONE_CHANGED_NEW_AREA", "UPDATE_CHAT_COLOR"}) do
 		ns:RegisterEvent(event, Update)
 	end
+	-- the secure buttons over the places again when a tab opens, closes or is renamed, when the
+	-- chat is moved (its drag, Edit Mode) and when the screen's scale changes (read after the
+	-- game's functions ran; nothing of theirs is changed)
+	for _, name in ipairs({"FCF_OpenNewWindow", "FCF_Close", "FCF_SetWindowName", "FCF_DockFrame",
+		"FCF_UnDockFrame", "FCF_SavePositionAndDimensions"}) do
+		if _G[name] then hooksecurefunc(name, QueueClicks) end
+	end
+	if EventRegistry and EventRegistry.RegisterCallback then
+		EventRegistry:RegisterCallback("EditMode.Exit", QueueClicks, ChatBar)
+	end
+	ns:RegisterEvent("UI_SCALE_CHANGED", QueueClicks)
+	ns:RegisterEvent("DISPLAY_SIZE_CHANGED", QueueClicks)
 end

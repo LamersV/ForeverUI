@@ -10,13 +10,65 @@
 
 	The tab button at the top right of each window opens a menu of places (checked: the tab
 	exists); a click on a letter of the chat bar (ChatBar.lua) opens that tab.
+
+	The game's dock is never driven from here: a window selected, shown or closed by addon code
+	writes the dock's state (dock.selected, isDirty, the list of docked windows) as addon code,
+	and the game's own chain that opens a whisper window reads it (in an instance, with secret
+	values: an error). Once a place's tab exists, the chat bar's click on it is the game's own
+	click on the real tab (a secure button over the place, ChatBar.lua); the tab's own menu
+	closes it. Only a new tab is made from here, with the game's FCF_OpenNewWindow (which
+	selects it itself): the game has no flow that makes one from a click without a name typed
+	in its own dialog. Otherwise a tab is only pointed at (Point): from the tab button's menu, a
+	tab not shown, or a click in combat before the secure button came over the place.
 --]]
 
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+local T = F.Theme
+local Skin = T.Skin
 
 local ChatTabs = ns:NewModule("ChatTabs")
+
+F.AddStrings({
+	CHATTABS_POINT = "Click this tab to read it",
+	CHATTABS_POINT_CLOSE = "Right-click this tab: %s",
+	CHATTABS_NOT_SHOWN = "the tab \"%s\" is open but not on the chat now (its window is hidden or minimized).",
+	-- /foui commands (the help of each in the command list)
+	CMD_CHATTABS = "Chat tabs: what was kept from each place",
+	-- chat
+	CHAT_TABS_MENU = "Tabs with only one channel",
+	CHAT_TABS_BUTTON = "Tab for one channel",
+	CHAT_TABS_BUTTON_TIP = "Party, guild, whispers, a channel...: a tab of the game beside General, already holding what was recently said there. Close or rename it from its own menu.",
+	CHAT_TABS_FULL = "no room for another chat tab (the game allows 10 windows).",
+	CHAT_TABS_DEBUG = "chat tabs: %d lines seen, %d with event (last: %s), %d kept. In this window:",
+	TAB_SAY = "Say",
+	TAB_YELL = "Yell",
+	TAB_PARTY = "Party",
+	TAB_INSTANCE = "Instance",
+	TAB_RAID = "Raid",
+	TAB_GUILD = "Guild",
+	TAB_WHISPER = "Whispers",
+	CHAT_TAB_CHANNEL = "%s (channel)",
+}, {
+	CHATTABS_POINT = "Clique nesta aba para ler",
+	CHATTABS_POINT_CLOSE = "Clique direito nesta aba: %s",
+	CHATTABS_NOT_SHOWN = "a aba \"%s\" está aberta, mas não aparece no chat agora (a janela dela está escondida ou minimizada).",
+	CMD_CHATTABS = "Abas do chat: o que foi guardado de cada lugar",
+	CHAT_TABS_MENU = "Abas só de um canal",
+	CHAT_TABS_BUTTON = "Aba de um canal",
+	CHAT_TABS_BUTTON_TIP = "Grupo, guilda, sussurros, um canal...: uma aba do jogo ao lado de Geral, já com o que foi dito recentemente. Feche ou renomeie pelo menu da própria aba.",
+	CHAT_TABS_FULL = "não há espaço para outra aba (o jogo permite 10 janelas de chat).",
+	CHAT_TABS_DEBUG = "abas do chat: %d linhas vistas, %d com evento (último: %s), %d guardadas. Nesta janela:",
+	TAB_SAY = "Dizer",
+	TAB_YELL = "Gritar",
+	TAB_PARTY = "Grupo",
+	TAB_INSTANCE = "Instância",
+	TAB_RAID = "Raide",
+	TAB_GUILD = "Guilda",
+	TAB_WHISPER = "Sussurros",
+	CHAT_TAB_CHANNEL = "%s (canal)",
+})
 
 local issecretvalue = issecretvalue or function() return false end
 local KEEP = 300 -- lines kept per window, of places that have tabs
@@ -290,21 +342,68 @@ local function Fill(frame, place)
 	ns.ChatFrames:AddOld(frame, L.CHAT_HISTORY_END, 0.5, 0.5, 0.5)
 end
 
-local function Select(frame)
-	if FCFDock_SelectWindow and GENERAL_CHAT_DOCK and frame.isDocked then
-		pcall(FCFDock_SelectWindow, GENERAL_CHAT_DOCK, frame)
-	else
-		frame:Show()
+--[[ Pointing at a tab ]]--
+
+-- A cyan glow and rim of ours around the real tab for a few seconds, with a line above it (our
+-- own frame over the chat, never a field or a texture on the game's tab); gone at the first
+-- click on any tab. A docked tab past the dock's width is in the dock's overflow list: its
+-- button is pointed at instead.
+local POINT_SECONDS = 4
+local pointer, pointerTimer
+
+local function HidePointer()
+	if pointerTimer then
+		pointerTimer:Cancel()
+		pointerTimer = nil
 	end
+	if pointer then pointer:Hide() end
 end
 
--- Opens the tab of a place (or selects it when it already exists).
+local function Pointer()
+	if pointer then return pointer end
+	pointer = CreateFrame("Frame", nil, UIParent)
+	pointer:SetFrameStrata("HIGH")
+	pointer:EnableMouse(false)
+	Skin.Glow(pointer, "accent", T.space.sm):Show()
+	Skin.Sliced(pointer, "rim", "OVERLAY", 0, "accent"):SetAllPoints()
+	pointer.label = T.Text(pointer, "SmallText")
+	pointer.label:SetTextColor(T.RGBA("accent"))
+	pointer.label:SetPoint("BOTTOMLEFT", pointer, "TOPLEFT", 0, T.space.xs)
+	pointer:Hide()
+	-- (the game's tab click, read after it ran)
+	if FCF_Tab_OnClick then hooksecurefunc("FCF_Tab_OnClick", HidePointer) end
+	return pointer
+end
+
+local function Point(frame, text)
+	local tab = _G[frame:GetName() .. "Tab"]
+	local target = tab and tab:IsVisible() and tab
+	if not target and frame.isDocked then
+		local overflow = GENERAL_CHAT_DOCK and GENERAL_CHAT_DOCK.overflowButton
+		target = overflow and overflow:IsVisible() and overflow
+	end
+	if not target then
+		ns:Print(L.CHATTABS_NOT_SHOWN:format(GetChatWindowInfo(frame:GetID()) or "?"))
+		return
+	end
+	local mark = Pointer()
+	local outset = Skin.OUTSET
+	mark:ClearAllPoints()
+	mark:SetPoint("TOPLEFT", target, "TOPLEFT", -outset, outset)
+	mark:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", outset, -outset)
+	mark.label:SetText(text or L.CHATTABS_POINT)
+	mark:Show()
+	if pointerTimer then pointerTimer:Cancel() end
+	pointerTimer = C_Timer.NewTimer(POINT_SECONDS, HidePointer)
+end
+
+-- Opens the tab of a place, or points at it when it already exists.
 function ChatTabs:Open(place)
 	local entry = self:Find(place)
 	if not entry then return end
 	local frame = TabOf(place)
 	if frame then
-		Select(frame)
+		Point(frame)
 		return
 	end
 	if not FCF_OpenNewWindow then return end
@@ -344,14 +443,24 @@ function ChatTabs:Open(place)
 	if ns.Chat.AddButtons then ns.Chat:AddButtons() end
 	self:AddButtons()
 	Fill(frame, place)
-	Select(frame)
+	-- (already the selected tab: FCF_OpenNewWindow docks it selected). The chat bar's secure
+	-- button comes over this place now (out of combat): the next click is the tab's own.
+	if ns.ChatBar and ns.ChatBar.SyncClicks then ns.ChatBar:SyncClicks() end
 end
 
+-- The real tab of a place's window, shown (in the dock, past its width too, or over a window of
+-- its own): what the chat bar's secure button clicks (ChatBar.lua). Nil without one.
+function ChatTabs:TabButton(place)
+	local frame = TabOf(place)
+	local tab = frame and _G[frame:GetName() .. "Tab"]
+	if tab and tab:IsShown() then return tab end
+end
+
+-- Closing is the tab's own menu: the tab is pointed at with the name of the game's menu item.
 function ChatTabs:Close(place)
 	local frame = TabOf(place)
 	if frame then
-		Run("FCF_Close", "Close", frame)
-		Opened()[place] = nil
+		Point(frame, L.CHATTABS_POINT_CLOSE:format(CLOSE_CHAT_WINDOW or CLOSE))
 	end
 end
 

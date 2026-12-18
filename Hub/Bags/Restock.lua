@@ -12,6 +12,36 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- merchant
+	RESTOCK_TITLE = "Restock",
+	RESTOCK_DROP = "Add an item",
+	RESTOCK_DROP_TIP = "Drop an item from the bags here (or click here holding one). It starts with a stack; type the amount to keep.",
+	RESTOCK_DROP_HINT = "Drop an item here to keep it stocked. At a merchant that sells it, what is missing is bought.",
+	RESTOCK_KEEP = "Keep",
+	RESTOCK_HAVE = "Have",
+	RESTOCK_AMOUNT_TIP = "How many to keep in the bags. Enter applies; 0 removes the item.",
+	RESTOCK_REMOVE = "Remove from the list",
+	RESTOCK_EMPTY_LIST = "No items yet.",
+	RESTOCK_BUY = "Buy now",
+	RESTOCK_BUY_TIP = "At a merchant: buys what is missing now, also with the automatic restock off.",
+	RESTOCK_NOTHING = "nothing to buy here: the bags already hold it, or this merchant does not sell it.",
+}, {
+	RESTOCK_TITLE = "Reabastecer",
+	RESTOCK_DROP = "Adicionar um item",
+	RESTOCK_DROP_TIP = "Solte aqui um item das bolsas (ou clique aqui segurando um). Começa com uma pilha; digite a quantidade a manter.",
+	RESTOCK_DROP_HINT = "Solte um item aqui para mantê-lo abastecido. No mercador que o vende, o que falta é comprado.",
+	RESTOCK_KEEP = "Manter",
+	RESTOCK_HAVE = "Tem",
+	RESTOCK_AMOUNT_TIP = "Quantos manter nas bolsas. Enter aplica; 0 remove o item.",
+	RESTOCK_REMOVE = "Tirar da lista",
+	RESTOCK_EMPTY_LIST = "Nenhum item ainda.",
+	RESTOCK_BUY = "Comprar agora",
+	RESTOCK_BUY_TIP = "No mercador: compra agora o que falta, mesmo com o reabastecimento automático desligado.",
+	RESTOCK_NOTHING = "nada para comprar aqui: as bolsas já têm, ou este mercador não vende.",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI

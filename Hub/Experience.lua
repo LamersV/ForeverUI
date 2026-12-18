@@ -7,6 +7,39 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- progress
+	XP_TITLE = "Experience",
+	XP_LEVEL = "Level %d · %.1f%%",
+	XP_RATE = "%s XP/h",
+	XP_TO_LEVEL = "%s to level",
+	XP_RESTED = "Rested %.0f%%",
+	XP_CURRENT = "Current",
+	XP_MISSING = "Missing",
+	XP_SESSION = "Gained this session",
+	XP_SESSION_TIME = "Session time",
+	-- automation
+	XP_READY = "Ready +%.0f%%",
+	XP_READY_TIP = "Quests ready to hand in (%d)",
+	XP_READY_AFTER = "Missing after handing them in",
+	XP_READY_LEVEL = "level up!",
+}, {
+	XP_TITLE = "Experiência",
+	XP_LEVEL = "Nível %d · %.1f%%",
+	XP_RATE = "%s XP/h",
+	XP_TO_LEVEL = "%s p/ o nível",
+	XP_RESTED = "Descanso %.0f%%",
+	XP_CURRENT = "Atual",
+	XP_MISSING = "Faltam",
+	XP_SESSION = "Ganho na sessão",
+	XP_SESSION_TIME = "Tempo de sessão",
+	XP_READY = "Prontas +%.0f%%",
+	XP_READY_TIP = "Missões prontas para entregar (%d)",
+	XP_READY_AFTER = "Faltando depois de entregar",
+	XP_READY_LEVEL = "sobe de nível!",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 

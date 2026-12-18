@@ -18,6 +18,21 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- chat
+	CHAT_ABBR_PARTY_LEADER = "PL",
+	CHAT_ABBR_RAID_LEADER = "RL",
+	CHAT_ABBR_RAID_WARNING = "RW",
+	CHAT_ABBR_OFFICER = "O",
+	CHAT_ABBR_INSTANCE_LEADER = "IL",
+}, {
+	CHAT_ABBR_PARTY_LEADER = "GrL",
+	CHAT_ABBR_RAID_LEADER = "RL",
+	CHAT_ABBR_RAID_WARNING = "AR",
+	CHAT_ABBR_OFFICER = "O",
+	CHAT_ABBR_INSTANCE_LEADER = "IL",
+})
+
 local ChatFrames = ns:NewModule("ChatFrames")
 
 local issecretvalue = issecretvalue or function() return false end

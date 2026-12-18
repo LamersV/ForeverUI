@@ -28,6 +28,15 @@ local settings
 local labels = {} -- slot button -> {Level}
 local L = ns.L
 
+F.AddStrings({
+	-- automation
+	AVG_ITEM_LEVEL = "Average item level",
+	DECIMAL_MARK = ".",
+}, {
+	AVG_ITEM_LEVEL = "Nível de item médio",
+	DECIMAL_MARK = ",",
+})
+
 local function Labels(button)
 	local label = labels[button]
 	if not label then

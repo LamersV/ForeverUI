@@ -9,6 +9,19 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- equipment
+	REPAIR_ITEM = "Repair",
+	REPAIR_TOTAL = "Repairing everything (about)",
+	REPAIR_ABOUT = "Repair: about %s.",
+	DURABILITY_LOW = "Low durability: an item is at %d%%. Repair soon!",
+}, {
+	REPAIR_ITEM = "Reparo",
+	REPAIR_TOTAL = "Reparar tudo (aprox.)",
+	REPAIR_ABOUT = "Reparo: cerca de %s.",
+	DURABILITY_LOW = "Durabilidade baixa: um item está com %d%%. Repare logo!",
+})
+
 local Durability = ns:NewModule("Durability")
 
 local SLOTS = {"HeadSlot", "ShoulderSlot", "ChestSlot", "WaistSlot", "LegsSlot", "FeetSlot", "WristSlot",

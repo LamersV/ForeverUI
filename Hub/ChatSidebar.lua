@@ -68,6 +68,7 @@ F.AddStrings({
 	OPT_CHAT_SIDEBAR = "Barra lateral (amigos, copiar, atalhos, opções)",
 	OPT_CHAT_SIDEBAR_TIP = "Botões à esquerda do chat. O botão social do jogo e o botão de opções do minimapa dão lugar a ela (o do minimapa volta em Opções > Geral).",
 })
+
 local L = F.L
 
 local ChatSidebar = ns:NewModule("ChatSidebar")
@@ -125,17 +126,8 @@ local function UpdateCount()
 end
 
 -- The colour of a class from its name in the client's language (what the friend lists give).
-local classOf -- localized class name -> class file
 local function ClassColor(localized)
-	if not classOf then
-		classOf = {}
-		for _, names in ipairs({LOCALIZED_CLASS_NAMES_MALE or {}, LOCALIZED_CLASS_NAMES_FEMALE or {}}) do
-			for file, name in pairs(names) do classOf[name] = file end
-		end
-	end
-	local color = localized and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classOf[localized] or ""]
-	if color then return color.r, color.g, color.b end
-	return T.RGBA("text")
+	return F.ClassColor(localized, "text")
 end
 
 -- One friend: the name on the left, the zone / character / game on the right.
@@ -370,7 +362,7 @@ function ChatSidebar:Build()
 	count:SetSize(BUTTON + INSET * 2, COUNT)
 	count:SetJustifyH("CENTER")
 	items[#items + 1] = count
-	items[#items + 1] = Button(ICONS.copy, Copy, false, {ns.L.CHAT_COPY, L.CHAT_SIDEBAR_COPY_TIP})
+	items[#items + 1] = Button(ICONS.copy, Copy, false, {L.CHAT_COPY, L.CHAT_SIDEBAR_COPY_TIP})
 	local slot = Slot()
 	if TakeMenu(slot) then
 		items[#items + 1] = slot

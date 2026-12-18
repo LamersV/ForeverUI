@@ -15,9 +15,37 @@
 
 local _, F = ...
 local ns = F.Hub
-local L = ns.L
+local L = F.L
 local FX = ns.GlowFX
 local T = F.Theme
+
+F.AddStrings({
+	GLOW_STATE_FAR = "out of reach",
+	GLOW_STATE_READY = "in reach",
+	GLOW_STATE_LOCKED = "cannot be used yet",
+	GLOW_PREVIEW_HINT = "Drag: turn  ·  right-drag: move  ·  wheel: zoom",
+	GLOW_PREVIEW_NO_MODEL = "No 3D model on this client.",
+	GLOW_SAMPLE_ORE = "Copper Vein",
+	GLOW_SAMPLE_HERB = "Peacebloom",
+	GLOW_SAMPLE_QUEST = "Supply Crate",
+	GLOW_SAMPLE_CHEST = "Battered Chest",
+	GLOW_SAMPLE_BOBBER = "Fishing Bobber",
+	GLOW_SAMPLE_LOOT = "Corpse",
+	GLOW_SAMPLE_OTHER = "Mailbox",
+}, {
+	GLOW_STATE_FAR = "fora de alcance",
+	GLOW_STATE_READY = "ao alcance",
+	GLOW_STATE_LOCKED = "ainda não dá para usar",
+	GLOW_PREVIEW_HINT = "Arrastar: girar  ·  arrastar com o direito: mover  ·  roda: zoom",
+	GLOW_PREVIEW_NO_MODEL = "Sem modelo 3D neste cliente.",
+	GLOW_SAMPLE_ORE = "Veio de Cobre",
+	GLOW_SAMPLE_HERB = "Flor-da-paz",
+	GLOW_SAMPLE_QUEST = "Caixote de Suprimentos",
+	GLOW_SAMPLE_CHEST = "Baú Surrado",
+	GLOW_SAMPLE_BOBBER = "Boia de Pesca",
+	GLOW_SAMPLE_LOOT = "Corpo",
+	GLOW_SAMPLE_OTHER = "Caixa de Correio",
+})
 
 local Preview = {}
 ns.GlowPreview = Preview

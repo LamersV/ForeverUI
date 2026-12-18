@@ -60,6 +60,7 @@ F.AddStrings({
 	CHAT_INPUT_HINT = "%s para conversar",
 	CHAT_INPUT_CLICK = "Clique para conversar",
 })
+
 local L = F.L
 
 local ChatSkin = ns:NewModule("ChatSkin")

@@ -15,8 +15,67 @@ local Window = ns:NewModule("ErrorWindow")
 
 F.AddStrings({
 	ERR_CLEAR_Q = "Delete every error kept, of all sessions? They can't be brought back.",
+	-- /foui commands (the help of each in the command list)
+	CMD_ERRORS = "Open the error window (unignore: catch the ignored errors again)",
+	CMD_BUGS = "Open the error window",
+	CMD_TEST = "Raise a test error",
+	-- errors
+	ERRORS_TITLE = "Errors",
+	ERRORS_COUNT = "%d errors this session",
+	ERRORS_COUNT_ONE = "%d error this session",
+	ERRORS_TOTAL = "%d in total",
+	ERROR_CAUGHT = "error caught: %s",
+	ERROR_NONE = "No errors. Nice!",
+	ERROR_INDEX = "%d / %d",
+	ERROR_COUNTER = "x%d",
+	ERRORS_CLEARED = "all errors deleted.",
+	SESSION_CURRENT = "Session",
+	SESSION_PREVIOUS = "Previous",
+	SESSION_ALL = "All",
+	LOCALS = "Locals",
+	CLICK_TO_COPY = "Click the text to select it for copying (Ctrl+C).",
+	-- errors: copy
+	ERR_COPY = "Copy",
+	ERR_COPY_ALL = "Copy all",
+	ERR_ADDON_FILTER = "Addon: %s",
+	ERR_ADDON_ALL = "all",
+	ERR_ADDON_GAME = "the game's own",
+	ERR_IGNORE = "Ignore",
+	ERR_IGNORE_TIP = "Hides this error for good: it is no longer caught nor counted (also in the next sessions).|n|n|cffffd200/foui errors unignore|r brings back the ignored ones (%d now).",
+	ERR_IGNORED = "error ignored: it will not be caught again (|cffffd200/foui errors unignore|r undoes it).",
+	ERR_UNIGNORED = "%d ignored errors will be caught again.",
+	ERR_UNIGNORED_ONE = "%d ignored error will be caught again.",
+	ERR_COPY_TITLE = "%d errors  |cffaaaaaa(Ctrl+C to copy)|r",
+	ERR_COPY_TITLE_ONE = "%d error  |cffaaaaaa(Ctrl+C to copy)|r",
 }, {
 	ERR_CLEAR_Q = "Apagar todos os erros guardados, de todas as sessões? Não dá para trazê-los de volta.",
+	CMD_ERRORS = "Abre a janela de erros (unignore: volta a capturar os erros ignorados)",
+	CMD_BUGS = "Abre a janela de erros",
+	CMD_TEST = "Gera um erro de teste",
+	ERRORS_TITLE = "Erros",
+	ERRORS_COUNT = "%d erros nesta sessão",
+	ERRORS_COUNT_ONE = "%d erro nesta sessão",
+	ERRORS_TOTAL = "%d no total",
+	ERROR_CAUGHT = "erro capturado: %s",
+	ERROR_NONE = "Nenhum erro. Que beleza!",
+	ERRORS_CLEARED = "todos os erros foram apagados.",
+	SESSION_CURRENT = "Sessão",
+	SESSION_PREVIOUS = "Anterior",
+	SESSION_ALL = "Todos",
+	LOCALS = "Locais",
+	CLICK_TO_COPY = "Clique no texto para selecioná-lo e copiar (Ctrl+C).",
+	ERR_COPY = "Copiar",
+	ERR_COPY_ALL = "Copiar todos",
+	ERR_ADDON_FILTER = "Addon: %s",
+	ERR_ADDON_ALL = "todos",
+	ERR_ADDON_GAME = "do próprio jogo",
+	ERR_IGNORE = "Ignorar",
+	ERR_IGNORE_TIP = "Esconde este erro de vez: ele não é mais capturado nem contado (também nas próximas sessões).|n|n|cffffd200/foui errors unignore|r traz de volta os ignorados (%d agora).",
+	ERR_IGNORED = "erro ignorado: não será mais capturado (|cffffd200/foui errors unignore|r desfaz).",
+	ERR_UNIGNORED = "%d erros ignorados voltarão a ser capturados.",
+	ERR_UNIGNORED_ONE = "%d erro ignorado voltará a ser capturado.",
+	ERR_COPY_TITLE = "%d erros  |cffaaaaaa(Ctrl+C para copiar)|r",
+	ERR_COPY_TITLE_ONE = "%d erro  |cffaaaaaa(Ctrl+C para copiar)|r",
 })
 
 local filter = "current"
@@ -219,7 +278,7 @@ local function Build()
 	frame.Ignore:HookScript("OnLeave", UI.HideTooltip)
 
 	local clear = UI.Button(frame, {text = L.CLEAR, width = 90, onClick = function()
-		UI.Confirm({text = F.L.ERR_CLEAR_Q, accept = L.CLEAR, danger = true, onAccept = function()
+		UI.Confirm({text = L.ERR_CLEAR_Q, accept = L.CLEAR, danger = true, onAccept = function()
 			Errors:Clear()
 			ns:Print(L.ERRORS_CLEARED)
 		end})

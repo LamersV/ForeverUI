@@ -27,6 +27,19 @@
 local _, F = ...
 local ns = F.Hub
 
+F.AddStrings({
+	-- automation
+	GLOW_DEBUG = "quest beacon: %d kill objectives in the quest log.",
+	GLOW_DEBUG_PLATES = "%d creatures lit among %d nameplates.",
+	GLOW_DEBUG_NO_TARGET = "target a creature (or stand near an object) to see what its tooltip says.",
+	GLOW_DEBUG_TARGET = "%s: needed = %s, progress = %s. Tooltip lines:",
+}, {
+	GLOW_DEBUG = "farol de missão: %d objetivos de matar no registro de missões.",
+	GLOW_DEBUG_PLATES = "%d criaturas acesas entre %d placas de nome.",
+	GLOW_DEBUG_NO_TARGET = "selecione uma criatura (ou fique perto de um objeto) para ver o que a dica dela diz.",
+	GLOW_DEBUG_TARGET = "%s: precisa = %s, progresso = %s. Linhas da dica:",
+})
+
 local QuestGlow = ns:NewModule("QuestGlow")
 
 local GLOW = "Interface\\GLUES\\Models\\UI_Draenei\\GenericGlow64"

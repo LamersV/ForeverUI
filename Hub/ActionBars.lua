@@ -33,6 +33,15 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- action bars
+	CMD_FLASH = "Action bars: why each macro flashes or not (run it while attacking)",
+	FLASH_NO_MACROS = "No macro on the action bars.",
+}, {
+	CMD_FLASH = "Barras de ações: por que cada macro pisca ou não (rode atacando)",
+	FLASH_NO_MACROS = "Nenhuma macro nas barras de ações.",
+})
+
 local ActionBars = ns:NewModule("ActionBars")
 
 local IsSecret = F.IsSecret

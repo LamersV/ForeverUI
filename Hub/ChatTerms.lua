@@ -11,6 +11,31 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- chat
+	TERM_LF_N = "Looking for %s more players.",
+	TERM_KIND_DUNGEON = "Dungeon: %s",
+	TERM_KIND_RAID = "Raid: %s",
+	TERM_KIND_BG = "Battleground: %s",
+	TERM_PART_LOWER = "(lower)",
+	TERM_PART_UPPER = "(upper)",
+	TERM_PART_EAST = "(East)",
+	TERM_PART_WEST = "(West)",
+	TERM_PART_NORTH = "(North)",
+	TERM_EITHER = "Either:",
+}, {
+	TERM_LF_N = "Procurando mais %s jogador(es).",
+	TERM_KIND_DUNGEON = "Masmorra: %s",
+	TERM_KIND_RAID = "Raide: %s",
+	TERM_KIND_BG = "Campo de batalha: %s",
+	TERM_PART_LOWER = "(parte de baixo)",
+	TERM_PART_UPPER = "(parte de cima)",
+	TERM_PART_EAST = "(Leste)",
+	TERM_PART_WEST = "(Oeste)",
+	TERM_PART_NORTH = "(Norte)",
+	TERM_EITHER = "Pode ser:",
+})
+
 local ChatTerms = ns:NewModule("ChatTerms")
 
 local PT = GetLocale() == "ptBR"
