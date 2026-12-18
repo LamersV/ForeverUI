@@ -8,17 +8,22 @@
 	answers a right click with the game's own /petautocasttoggle (type2 "macro", macrotext2): the
 	autocast on or off. A shift-click casts nothing (the attributes have no modifier: only a plain
 	click matches) and links the spell (PostClick); a drag picks it up; the tooltip and the row's
-	hover are ours (the button takes the row's mouse). The title bar's "Talents" and "Game window"
-	have one too (type "click"): the game's micro buttons clicked in its own code (Core.lua).
+	hover are ours (the button takes the row's mouse); the mouse wheel over it scrolls the list.
+	The title bar's "Talents" and "Game window" have one too (type "click"): the game's micro
+	buttons clicked in its own code (Core.lua).
 
-	A protected frame makes its parents, and the frames it is anchored to, protected: the window
-	could no longer move, close or scroll in combat. So the buttons are on the rows only out of
-	combat (each one a child of its row's cells, laid over them as the row is drawn: it scrolls and
-	is clipped with the row); when combat starts (PLAYER_REGEN_DISABLED, just before the lockdown)
-	every one of them is hidden and handed to a holder of UIParent's, out of the window (as
-	Crafting/Overview.lua's), and the window only reads until it ends (the rows' own mouse: the
-	tooltip, the drag, the link). After it they come back on the rows shown. Their attributes and
-	places change only out of combat. Nothing here writes on a game frame.
+	A protected frame makes its parents, and the frames it is anchored to, protected: as children
+	of the rows, or anchored on them, the buttons made the rows protected, and the list's ScrollBox
+	could no longer lay them (no scrolling, folding or page change). So they are never the window's:
+	they live on Kit.SecureLayer (Blizzard/Window.lua), a holder of ours on UIParent, each laid on
+	UIParent over its row's rect, cut to the list's box (a row half out of it is covered only where
+	it shows; one almost out of it, or a header, has none), in the window's strata over the row's
+	level. They are laid again, out of combat only, after each update of the list (scroll, fold,
+	search, page change), on a page change, on show and hide, and when the window moves, is sized or
+	raised (the layer looks at it every 0.1 s while it shows). Just before combat (PLAYER_REGEN_
+	DISABLED) every one is hidden, and the window only reads until it ends (the rows' own mouse: the
+	tooltip, the drag, the link); after it the rows are armed and laid again. Their attributes,
+	places and visibility change only out of combat. Nothing here writes on a game frame.
 --]]
 
 local _, F = ...
@@ -26,36 +31,23 @@ local ns = F.Spellbook
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
+local Kit = F.SkinKit
 local Training = F.Training
 
-local ipairs = ipairs
+local ipairs, type = ipairs, type
 
 local Cast = {}
 ns.Cast = Cast
 
-local OVER = 4 -- the buttons' frame level above their row's
+local OVER = 4 -- the buttons' frame level above their row's (or link's)
 
--- (where the buttons wait, hidden, out of the window: in combat, and those not in use)
-local holder = CreateFrame("Frame", nil, UIParent)
-holder:Hide()
+local layer -- Kit.SecureLayer over the window (Cast.SetWindow)
 local rowButtons, clickers = {}, {}
+local watched = setmetatable({}, {__mode = "k"}) -- list boxes whose updates lay the buttons again
 
-local function Stow(button)
-	button:Hide()
-	button:SetParent(holder)
-	button:ClearAllPoints()
-end
-
--- every button out of the window (just before the lockdown: none may stay there)
-local listening = false
-local function Listen()
-	if listening then return end
-	listening = true
-	ns:RegisterEvent("PLAYER_REGEN_DISABLED", function()
-		for _, button in ipairs(rowButtons) do Stow(button) end
-		for _, button in ipairs(clickers) do Stow(button) end
-	end)
-	ns:RegisterEvent("PLAYER_REGEN_ENABLED", function() ns:Fire("Rearm") end)
+-- laid again on the next frame (out of combat; Window.lua: a page change)
+function Cast.Queue()
+	if layer then layer:Queue() end
 end
 
 
@@ -95,47 +87,62 @@ local function RowPostClick(self, button, down)
 	if item and page then F.Call(page.Link, page, item) end
 end
 
+-- (the button is not the list's: the wheel over it is handed to the list's box, as over the row)
+local function RowWheel(self, delta)
+	local page = self.fuiPage
+	local box = page and page.list and page.list.ScrollBox
+	if box and type(box.OnMouseWheel) == "function" then box:OnMouseWheel(delta) end
+end
+
 local function NewRowButton()
-	Listen()
-	local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
+	local button = layer:Button()
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetAttribute("useOnKeyDown", false) -- (on release, whatever ActionButtonUseKeyDown says)
 	button:SetAttribute("type", "spell")
 	button:RegisterForDrag("LeftButton")
+	button:EnableMouseWheel(true)
 	button:SetScript("OnEnter", RowEnter)
 	button:SetScript("OnLeave", RowLeave)
 	button:SetScript("OnDragStart", RowDrag)
 	button:SetScript("PostClick", RowPostClick)
-	button:Hide()
+	button:SetScript("OnMouseWheel", RowWheel)
 	rowButtons[#rowButtons + 1] = button
 	return button
 end
 
+-- each update of page's list (a scroll, new data, a new size) lays the buttons again
+local function Watch(page)
+	local box = page and page.list and page.list.ScrollBox
+	if not box or watched[box] or type(box.RegisterCallback) ~= "function" then return end
+	local event = box.Event and box.Event.OnUpdate
+	if not event then return end
+	watched[box] = true
+	box:RegisterCallback(event, Cast.Queue, Cast)
+end
+
 -- The row just drawn with item (a page's opts.onRow): its secure button set to the item's spell
--- and laid over the row's cells, or put away when it casts nothing. Out of combat only.
+-- and laid over the row on the next frame, or hidden when it casts nothing. Out of combat only.
 function Cast.Arm(row, item, page)
-	if F:InCombat() then return end
+	if F:InCombat() or not layer then return end
 	local spell, autocast = Training.CastSpec(item)
 	local button = row.fuiCast
 	if not spell then
-		if button then Stow(button) end
+		if button then
+			button.fuiItem = nil
+			button:Hide()
+		end
 		return
 	end
 	if not button then
 		button = NewRowButton()
 		row.fuiCast = button
 	end
-	button.fuiRow, button.fuiPage = row, page
-	-- (on the cells: UI.List hides them under a header, the button with them)
-	local body = row.fuiBody or row
-	if button:GetParent() ~= body then button:SetParent(body) end
-	button:ClearAllPoints()
-	button:SetAllPoints(body)
-	button:SetFrameLevel(row:GetFrameLevel() + OVER)
+	button.fuiRow, button.fuiItem, button.fuiPage = row, item, page
 	button:SetAttribute("spell", spell)
 	button:SetAttribute("type2", autocast and "macro" or nil)
 	button:SetAttribute("macrotext2", autocast and ("/petautocasttoggle " .. autocast) or nil)
-	button:Show()
+	Watch(page)
+	layer:Queue()
 end
 
 -- every row of list shown, armed again (after combat; the page shown)
@@ -163,11 +170,10 @@ local function LinkLeave(self)
 end
 
 -- A secure button over link (ours) that clicks target() (a game's button) in the game's code.
--- opts.pre(): before the click; opts.post(): after it. Placed by Cast.PlaceClickers.
+-- opts.pre(): before the click; opts.post(): after it. Laid with the rows (Place).
 function Cast.Clicker(link, target, opts)
 	opts = opts or {}
-	Listen()
-	local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
+	local button = layer:Button()
 	button:RegisterForClicks("LeftButtonUp")
 	button:SetAttribute("type", "click")
 	button:SetAttribute("useOnKeyDown", false)
@@ -178,17 +184,32 @@ function Cast.Clicker(link, target, opts)
 		T.Play("click")
 		if opts.post then F.Call(opts.post) end
 	end)
-	button:Hide()
 	button.fuiLink, button.fuiTarget = link, target
 	clickers[#clickers + 1] = button
 	return button
 end
 
--- each link's button over it while the window shows (out of combat; none when the game's button
--- is not there: the link's own click then). The game's button off (the talents before the first
--- point): the link greyed, as the game's.
+-- the links' buttons laid again (Window.lua: on show, after combat)
 function Cast.PlaceClickers()
-	if F:InCombat() then return end
+	Cast.Queue()
+end
+
+
+--[[ Laying them (the layer's place: out of combat, the window shown) ]]--
+
+-- Each armed row's button over the row's part inside its list's box (none when the row shows
+-- another item now, a header, or is not shown: the other page). Each link's button over it while
+-- the game's button is there and on (else the link's own click); the game's button off (the
+-- talents before the first point): the link greyed, as the game's.
+local function Place()
+	for _, button in ipairs(rowButtons) do
+		local row, item, page = button.fuiRow, button.fuiItem, button.fuiPage
+		if item and row and row.fuiData == item and row:IsVisible() and page and page.list then
+			layer:Over(button, row, page.list.ScrollBox, OVER)
+		else
+			button:Hide()
+		end
+	end
 	for _, button in ipairs(clickers) do
 		local link = button.fuiLink
 		local target = button.fuiTarget()
@@ -196,14 +217,18 @@ function Cast.PlaceClickers()
 		link:SetEnabled(on and true or false)
 		if on and F.IsFrame(target) and link:IsVisible() then
 			button:SetAttribute("clickbutton", target)
-			if button:GetParent() ~= link then button:SetParent(link) end
-			button:ClearAllPoints()
-			button:SetAllPoints(link)
-			button:SetFrameLevel(link:GetFrameLevel() + OVER)
-			button:Show()
+			layer:Over(button, link, nil, OVER)
 		else
+			button:Hide()
 			button:SetAttribute("clickbutton", nil)
-			Stow(button)
 		end
 	end
+end
+
+-- the window the buttons lie over (Window.lua, once, before its links are made)
+function Cast.SetWindow(window)
+	if layer then return end
+	layer = Kit.SecureLayer(window, Place)
+	-- (rows drawn in combat were not armed: armed now, then laid)
+	ns:RegisterEvent("PLAYER_REGEN_ENABLED", function() ns:Fire("Rearm") end)
 end

@@ -3,7 +3,8 @@
 
 	760 x 560, resizable (UI.Window with our medallion: the painted spellbook icon; "Window size" in
 	the options). The title bar: "Talents" and "Game window" (UI.Window's titleLink) before the
-	close button, each over a secure button that clicks the game's micro button (Cast.lua). Two
+	close button, each under a secure button that clicks the game's micro button (Cast.lua: the
+	secure buttons are never the window's children, they lie over it from UIParent). Two
 	pages as bookmarks on the right edge (Kit.OwnSideTabs):
 	  * Spells: every spell in one list (Training.NewSpellsPage, Blizzard/Training/All.lua: the
 	    game's book shows the same page as "All spells" when this window is off), with its own
@@ -53,6 +54,7 @@ local function ShowTab(key)
 	ns.db.tab = key
 	for name, each in pairs(pages) do each.frame:SetShown(name == key) end
 	frame.Tabs:Paint(key)
+	ns.Cast.Queue() -- (the secure buttons laid again: none over a page hidden)
 end
 
 -- the secure buttons back on the window (after combat; on show)
@@ -101,6 +103,7 @@ local function Build()
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
 		scale = function() return ns.db.scale end,
 		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.SPB_GAME_WINDOW_TIP, onClick = function() ns.OpenGameWindow() end}})
+	ns.Cast.SetWindow(frame) -- (the secure buttons' layer, before the links' buttons)
 	BuildTitleLinks()
 
 	local specs = {}

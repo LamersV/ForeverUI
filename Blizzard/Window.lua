@@ -93,6 +93,8 @@
 		Kit.EachElement(scrollBox, fn)  fn(frame) for every frame the box shows, now and after each Update
 		Kit.WhenLoaded(addon, fn)       fn now when addon is loaded, else when it loads
 		Kit.OutOfCombat(fn)             fn now, or once combat ends
+		Kit.SecureLayer(window, place)  secure buttons over a window of ours, never its children: on a
+		                                holder on UIParent, each laid on its place's rect out of combat
 		Kit.MustWait(frame)             true in combat for a protected window only: the skins' Setup
 		                                waits out combat then; any other window is dressed at once
 		Kit.Conceal(frame), Kit.Reveal(frame), Kit.IsConcealed(frame)   a game window that holds an NPC's
@@ -2216,6 +2218,147 @@ end
 -- (the core's combat queue, keyed by the function: asked twice in combat, it runs once)
 function Kit.OutOfCombat(fn)
 	F:RunOutOfCombat(fn, fn)
+end
+
+
+--[[ Secure buttons over a window of ours ]]--
+
+-- A protected frame (a SecureActionButtonTemplate button) makes its parents, and the frames it is
+-- anchored to, protected too. A secure button as a child of a list's row, or anchored on it, made
+-- the row protected, and the game's ScrollBox, run from our code, could no longer lay it ("Cannot
+-- anchor protected frames to regions": no scrolling, folding or page change after that); in combat
+-- the window could no longer move or close. So the secure buttons over a window of ours (the
+-- spellbook's rows and title links, the professions overview's spells) are children of a holder
+-- of ours on UIParent, never of the window, and each is laid on UIParent where its place is: the
+-- place's rect, read out of combat, cut to a clip frame's (a list's box: a row half out of it is
+-- covered only where it shows), in the window's strata, over its place's level. Nothing of them is
+-- anchored on the window, its lists or its rows (Hub/ChatBar.lua does the same for its bar). Their
+-- places, attributes and visibility change only out of combat: just before the lockdown
+-- (PLAYER_REGEN_DISABLED) every one is hidden, and after it (PLAYER_REGEN_ENABLED) all are laid
+-- again. In combat the window only reads (its rows' own mouse: tooltip, drag, link).
+--   Kit.SecureLayer(window, place) -> layer   (window: a window of ours)
+--     place(layer): lays each button of the layer, by layer:Over or by hiding it; run out of combat
+--       only, on the next frame after layer:Queue() (coalesced), and only while window shows (hidden:
+--       every button hidden). Shown or hidden, the window is laid again; while it shows, the holder
+--       looks every SECURE_CHECK seconds at its rect, scale and level (moved, sized, raised over or
+--       under another window: laid again).
+--     layer:Button()   a new secure button of the layer (SecureActionButtonTemplate), hidden
+--     layer:Over(button, region, clip, lift)   button over region's rect (cut to clip's when given),
+--       lift levels over region; hidden, false, when less than SECURE_MIN of it shows
+--     layer:Queue()    laid again on the next frame (at the end of combat when in it)
+local SECURE_MIN = 4 -- (UIParent's units) the least of a place that keeps its button
+local SECURE_CHECK = 0.1 -- seconds between two looks at a shown window's place
+local layers = {}
+
+-- region's rect in UIParent's units: left, bottom, right, top
+local function UIRect(region)
+	local left, bottom, width, height = region:GetRect()
+	if not (left and bottom and width and height) then return nil end
+	local scale = region:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	return left * scale, bottom * scale, (left + width) * scale, (bottom + height) * scale
+end
+
+-- (out of the lockdown only)
+local function HideLayer(layer)
+	for _, button in ipairs(layer.buttons) do button:Hide() end
+	layer.holder:Hide()
+end
+
+local secureEvents = false
+local function SecureEvents()
+	if secureEvents then return end
+	secureEvents = true
+	-- (InCombatLockdown is still false here: the last moment they may be hidden)
+	F:RegisterEvent("PLAYER_REGEN_DISABLED", function()
+		for _, layer in ipairs(layers) do HideLayer(layer) end
+	end)
+	F:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+		for _, layer in ipairs(layers) do layer:Queue() end
+	end)
+end
+
+function Kit.SecureLayer(window, place)
+	SecureEvents()
+	local holder = CreateFrame("Frame", nil, UIParent)
+	holder:SetAllPoints(UIParent)
+	holder:Hide()
+	local layer = {holder = holder, buttons = {}, window = window}
+	layers[#layers + 1] = layer
+	local key = "kit:secure:" .. #layers
+	local seenL, seenB, seenW, seenH, seenScale, seenLevel
+
+	local function Look()
+		local left, bottom, width, height = window:GetRect()
+		return left, bottom, width, height, window:GetEffectiveScale(), window:GetFrameLevel()
+	end
+
+	local function Lay()
+		if F:InCombat() or InCombatLockdown() then return end
+		if not window:IsVisible() then
+			HideLayer(layer)
+			return
+		end
+		seenL, seenB, seenW, seenH, seenScale, seenLevel = Look()
+		holder:SetFrameStrata(window:GetFrameStrata())
+		holder:SetFrameLevel(window:GetFrameLevel() + 1)
+		holder:Show()
+		F.Call(place, layer)
+	end
+
+	function layer:Queue()
+		F:NextFrame(key, Lay)
+	end
+
+	function layer:Button()
+		local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
+		button:Hide()
+		self.buttons[#self.buttons + 1] = button
+		return button
+	end
+
+	function layer:Over(button, region, clip, lift)
+		if InCombatLockdown() then return false end
+		local left, bottom, right, top
+		if region:IsVisible() then left, bottom, right, top = UIRect(region) end
+		if left and clip then
+			local clipL, clipB, clipR, clipT = UIRect(clip)
+			if clipL then
+				left, bottom = math.max(left, clipL), math.max(bottom, clipB)
+				right, top = math.min(right, clipR), math.min(top, clipT)
+			else
+				left = nil
+			end
+		end
+		if not left or right - left < SECURE_MIN or top - bottom < SECURE_MIN then
+			button:Hide()
+			return false
+		end
+		button:ClearAllPoints()
+		button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom)
+		button:SetSize(right - left, top - bottom)
+		button:SetFrameStrata(holder:GetFrameStrata())
+		button:SetFrameLevel(region:GetFrameLevel() + (lift or 1))
+		button:Show()
+		return true
+	end
+
+	-- (shown only while the window shows, out of combat: the look stops with it)
+	local elapsed = 0
+	holder:SetScript("OnUpdate", function(_, delta)
+		elapsed = elapsed + delta
+		if elapsed < SECURE_CHECK then return end
+		elapsed = 0
+		local left, bottom, width, height, scale, level = Look()
+		if left ~= seenL or bottom ~= seenB or width ~= seenW or height ~= seenH or scale ~= seenScale
+			or level ~= seenLevel then
+			layer:Queue()
+		end
+	end)
+	window:HookScript("OnShow", function() layer:Queue() end)
+	window:HookScript("OnHide", function()
+		if not InCombatLockdown() then HideLayer(layer) end
+	end)
+	return layer
 end
 
 

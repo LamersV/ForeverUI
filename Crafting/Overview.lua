@@ -9,13 +9,16 @@
 	primary one, "Unlearn" (with a confirmation). A click on the card opens its recipes in this
 	window; a click on a spell uses it, and it can be dragged to an action bar.
 
-	The spells are cast by secure buttons (SecureActionButtonTemplate) of our own. Out of combat,
-	while the page shows, each one is a child of its spell's place on the card (so it takes a
-	click only where the card is seen: another window over ours keeps its own clicks). When combat
-	starts (PLAYER_REGEN_DISABLED, just before the lockdown) they are hidden and handed to a holder
-	of UIParent's, out of the window: a protected child would make the window protected too, and
-	it could no longer move or close in combat. After it they come back if the page still shows.
-	Nothing here writes on a game frame.
+	The spells are cast by secure buttons (SecureActionButtonTemplate) of our own. A protected
+	child, or a frame anchored on one, would make the cards and the window protected too (the game
+	could refuse to lay them; in combat the window could no longer move or close). So they are never
+	the window's: they live on Kit.SecureLayer (Blizzard/Window.lua), a holder of ours on UIParent,
+	each laid on UIParent over its spell's place on the card (its rect, read out of combat), in the
+	window's strata over the place's level, while the page shows. They are laid again after each
+	fill of the cards, on show and hide, and when the window moves, is sized or raised (the layer
+	looks at it every 0.1 s while it shows). When combat starts (PLAYER_REGEN_DISABLED, just before
+	the lockdown) they are hidden; after it they come back if the page still shows. Nothing here
+	writes on a game frame.
 --]]
 
 local _, F = ...
@@ -24,6 +27,7 @@ local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
+local Kit = F.SkinKit
 
 local ipairs, type, select, max, floor = ipairs, type, select, math.max, math.floor
 local ReadableText, ReadableNumber = F.ReadableText, F.ReadableNumber
@@ -83,10 +87,7 @@ end
 
 --[[ The secure spells ]]--
 
--- (where the buttons wait, hidden, out of the window: in combat and while the page is not shown)
-local holder = CreateFrame("Frame", nil, UIParent)
-holder:SetFrameStrata("HIGH")
-holder:Hide()
+local layer -- Kit.SecureLayer over the window (ns.BuildOverview)
 
 local function SpellTip(self)
 	if not self.spellID then return end
@@ -100,7 +101,8 @@ end
 local function SecureButton(i)
 	local button = O.secure[i]
 	if button then return button end
-	button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
+	button = layer:Button()
+	button:SetAttribute("type", "spell")
 	button:RegisterForClicks("AnyUp", "AnyDown")
 	button:RegisterForDrag("LeftButton")
 	local wash = button:CreateTexture(nil, "HIGHLIGHT")
@@ -116,56 +118,32 @@ local function SecureButton(i)
 	return button
 end
 
--- a button hidden and handed to the holder (out of the lockdown only)
-local function Stow(button)
-	button:Hide()
-	button:SetParent(holder)
-	button:ClearAllPoints()
-end
-
--- let go of the window (out of combat, or just before it: PLAYER_REGEN_DISABLED)
-local function Release()
-	for _, button in ipairs(O.secure) do Stow(button) end
-end
-
--- each button a child of its spell's place on the cards shown, above it (out of combat only;
--- F:InCombat is already true in the other PLAYER_REGEN_DISABLED handlers)
+-- each button over its spell's place on the cards shown, two levels above it; the others hidden
+-- (the layer's place: out of combat only, the window shown)
 local function Place()
-	if F:InCombat() then return end
-	if not (O.page and O.page:IsVisible()) then
-		Release()
-		return
-	end
 	local n = 0
-	for _, card in ipairs(O.cards) do
-		if card:IsShown() then
-			for _, slot in ipairs(card.spells) do
-				if slot:IsShown() and slot.spellID then
-					n = n + 1
-					local button = SecureButton(n)
-					button.spellID, button.slot = slot.spellID, slot.slot
-					button:SetAttribute("type", "spell")
-					button:SetAttribute("spell", slot.spellID)
-					button:SetParent(slot)
-					button:SetFrameStrata(slot:GetFrameStrata())
-					button:SetFrameLevel(slot:GetFrameLevel() + 2)
-					button:ClearAllPoints()
-					button:SetAllPoints(slot)
-					button:Show()
+	if O.page and O.page:IsVisible() then
+		for _, card in ipairs(O.cards) do
+			if card:IsShown() then
+				for _, slot in ipairs(card.spells) do
+					if slot:IsShown() and slot.spellID then
+						n = n + 1
+						local button = SecureButton(n)
+						button.spellID, button.slot = slot.spellID, slot.slot
+						button:SetAttribute("spell", slot.spellID)
+						layer:Over(button, slot, nil, 2)
+					end
 				end
 			end
 		end
 	end
-	for i = n + 1, #O.secure do Stow(O.secure[i]) end
+	for i = n + 1, #O.secure do O.secure[i]:Hide() end
 end
 
--- (every button, placed or not: none may stay in the window under the lockdown)
-ns:RegisterEvent("PLAYER_REGEN_DISABLED", function()
-	if #O.secure > 0 then Release() end
-end)
-ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-	if O.page and O.page:IsVisible() then Place() end
-end)
+-- laid again on the next frame (out of combat)
+local function Queue()
+	if layer then layer:Queue() end
+end
 
 
 --[[ Cards ]]--
@@ -352,14 +330,18 @@ local function Fill()
 		card:Show()
 	end
 	for i = n + 3, #O.cards do O.cards[i]:Hide() end
-	Place()
+	Queue()
 end
 
 function ns.BuildOverview(page)
 	W = ns.W
 	O.page = page
+	-- (the window: the page's top frame, UI.Window's)
+	local window = page
+	while window:GetParent() and window:GetParent() ~= UIParent do window = window:GetParent() end
+	layer = Kit.SecureLayer(window, Place)
 	page:SetScript("OnShow", function() F.Call(Fill) end)
-	page:SetScript("OnHide", function() if not InCombatLockdown() then Release() end end)
+	page:SetScript("OnHide", Queue)
 	page:SetScript("OnSizeChanged", function() F.Call(Fill) end)
 end
 
