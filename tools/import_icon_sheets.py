@@ -173,6 +173,53 @@ LOCK = ["../Hub/Media/lock"] + [None] * 3
 # the character window's pages: characters, dungeon runs, gathering (temp/prompts/icons/72-character-pages.md)
 CHAR_PAGES = folder("../Media/Tabs", ["char_alts", "char_dungeons", "char_gathering"]) + [None]
 
+# Sheets 73-86 and 57-b (temp/prompts/icons/PENDENTES.md: what to generate, in which order). Where
+# the code still shows another icon in the new file's place, it is switched after the import (the
+# prompt says where); the drawn interim icons (tools/make_tool_icons.py) are simply written over.
+
+# the reward card's "highest sell price" coin (second sheet of temp/prompts/icons/57-dialogue-icons.md)
+DIALOGUE_B = folder("../Media/Dialogue", ["coin"]) + [None] * 3
+
+# the mail window's medallion and a "take all" icon (temp/prompts/icons/73-mailbox.md; 2 x 1)
+MAILBOX = ["../Media/Micro/micro_mail", "../Media/Tabs/mail_takeall"]
+
+# the friends window's ignore list tab (temp/prompts/icons/75-social-ignored.md)
+SOCIAL_IGNORED = folder("../Media/Tabs", ["social_ignored"]) + [None] * 3
+
+# a Battle.net friend outside this game (temp/prompts/icons/76-social-bnet.md)
+SOCIAL_BNET = folder("../Media/Tabs", ["social_bnet"]) + [None] * 3
+
+# the professions window's recipes (temp/prompts/icons/77-crafting-recipes.md): no use in the code
+# today, the recipes have one bookmark per profession
+CRAFTING_RECIPES = folder("../Media/Tabs", ["crafting_recipes"])
+
+# the professions window's "level up" tab (temp/prompts/icons/78-crafting-levelup.md)
+CRAFTING_LEVELUP = folder("../Media/Tabs", ["crafting_levelup"])
+
+# the auction house's options page (temp/prompts/icons/79-auction-house.md)
+AUCTION_HOUSE = ["../Media/Micro/micro_auction"]
+
+# a learned auction price (temp/prompts/icons/80-auction-price.md): optional, no use in the code today
+AUCTION_PRICE = folder("../Media/Tabs", ["auction_price"])
+
+# the spellbook's "all spells" tab (temp/prompts/icons/81-spellbook-all.md)
+SPELLBOOK_ALL = folder("../Media/Tabs", ["spellbook_all"])
+
+# the bag window's "view by type" button (temp/prompts/icons/82-bags-bytype.md)
+BYTYPE = ["../Hub/Media/bytype"]
+
+# the chat sidebar's "copy" button (temp/prompts/icons/83-chat-copy.md)
+COPY = ["../Hub/Media/copy"] + [None] * 3
+
+# the arrow on the minimap's edge and beside the destination's marker (temp/prompts/icons/84-edge-arrow.md)
+EDGE_ARROW = ["Media/Pins/edge_arrow"] + [None] * 3
+
+# the group finder's guild and friend marks and its "ask to join" button (temp/prompts/icons/85-groupfinder-marks.md)
+GROUPMARKS = folder("../Media/GroupFinder", ["mark_guild", "mark_friend", "ask_join"]) + [None]
+
+# an empty bag slot on the bag bar (temp/prompts/icons/86-bag-slot-empty.md)
+BAGEMPTY = ["../Media/Bags/bag_empty"]
+
 # file, grid columns and rows, output paths in grid order (None: empty cell)
 SHEETS = [
     ("arte/icones/42-ui-a.png", 4, 4, UI_A),
@@ -212,6 +259,20 @@ SHEETS = [
     ("arte/icones/70-macro.png", 1, 1, MACRO),
     ("arte/icones/71-lock.png", 2, 2, LOCK),
     ("arte/icones/72-character-pages.png", 2, 2, CHAR_PAGES),
+    ("arte/icones/57-dialogue-b.png", 2, 2, DIALOGUE_B),
+    ("arte/icones/73-mailbox.png", 2, 1, MAILBOX),
+    ("arte/icones/75-social-ignored.png", 2, 2, SOCIAL_IGNORED),
+    ("arte/icones/76-social-bnet.png", 2, 2, SOCIAL_BNET),
+    ("arte/icones/77-crafting-recipes.png", 1, 1, CRAFTING_RECIPES),
+    ("arte/icones/78-crafting-levelup.png", 1, 1, CRAFTING_LEVELUP),
+    ("arte/icones/79-auction-house.png", 1, 1, AUCTION_HOUSE),
+    ("arte/icones/80-auction-price.png", 1, 1, AUCTION_PRICE),
+    ("arte/icones/81-spellbook-all.png", 1, 1, SPELLBOOK_ALL),
+    ("arte/icones/82-bags-bytype.png", 1, 1, BYTYPE),
+    ("arte/icones/83-chat-copy.png", 2, 2, COPY),
+    ("arte/icones/84-edge-arrow.png", 2, 2, EDGE_ARROW),
+    ("arte/icones/85-groupfinder-marks.png", 2, 2, GROUPMARKS),
+    ("arte/icones/86-bag-slot-empty.png", 1, 1, BAGEMPTY),
 ]
 
 

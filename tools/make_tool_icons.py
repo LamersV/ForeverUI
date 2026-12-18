@@ -3,14 +3,21 @@ highlight and a thick dark outline, 64x64 TGA. Plain Python, no Pillow needed.
 
     python -I tools/make_tool_icons.py [name ...]
 
-writes Hub/Media/<name>.tga for the names given; with none, only the icons not there yet (a
-painted icon imported over a drawn one is never replaced by accident). The icons:
+writes each icon to its folder (Hub/Media/<name>.tga, unless listed otherwise below) for the names
+given; with none, only the icons not there yet (a painted icon imported over a drawn one is never
+replaced by accident). The icons:
   sort  a broom: the bag window's "sort" button (now replaced by the painted one)
   lock  a padlock: a locked item in the bags (now replaced by the painted one, temp/prompts/icons/71-lock.md)
   bytype  three rows, each a coloured tag and a gold bar: the bag window's "view by type" button
           (interim; the painted one: temp/prompts/icons/82-bags-bytype.md)
   copy  two sheets of parchment, the front one written: the chat sidebar's "copy" button
         (interim; the painted one: temp/prompts/icons/83-chat-copy.md)
+  edge_arrow  a pale arrowhead pointing up (Map/Media/Pins): the arrow on the minimap's edge toward
+        what is tracked and beside the destination's marker at the screen's edge; greyed and
+        tinted by a token in the game (interim; the painted one: temp/prompts/icons/84-edge-arrow.md)
+  coin  a gold coin (Media/Dialogue): the "highest sell price" mark on a quest reward, in the dialogue
+        window and on the game's quest window (interim; the painted one:
+        temp/prompts/icons/57-dialogue-icons.md, second sheet 57-dialogue-b)
 
 Each shape is drawn in order, its outline first, then its fill, so a later shape's outline
 crosses the earlier ones like the painted icons do. Coordinates are in final pixels.
@@ -222,15 +229,69 @@ def sheets():
     ]
 
 
+def edge_arrow():
+    # an arrowhead pointing up, its back cut in by a notch; pale, so the game can tint it (the
+    # quest yellow on the minimap's edge, the accent beside the marker in the world)
+    LIGHT, MID, SHADE = (0xFF, 0xFF, 0xFF), (0xE2, 0xE2, 0xE2), (0xA8, 0xA8, 0xA8)
+    outline = [(32.0, 5.0), (57.0, 52.0), (32.0, 40.0), (7.0, 52.0)]
+
+    def paint(x, y):
+        # lit from the top left: the left half lighter, darker towards the wings' ends
+        base = mix(LIGHT, MID, max(0.0, min(1.0, (y - 8.0) / 40.0)))
+        return mix(base, SHADE, 0.55 if x > 32.0 else 0.0)
+
+    return [(polygon(outline), paint, True)]
+
+
+def coin():
+    # a gold coin seen from the front: a bright rim, a face a little sunk, a thin groove between
+    # them, a raised diamond in the middle and a glint at the top left (light from the top-left)
+    cx, cy = 32.0, 32.0
+    GOLD, GOLD_LIGHT, GOLD_DARK = (0xE6, 0xA8, 0x32), (0xFB, 0xE3, 0x8C), (0xA8, 0x6E, 0x1E)
+    SHINE = (0xFF, 0xF6, 0xD6)
+
+    def disc(radius):
+        return lambda x, y: math.hypot(x - cx, y - cy) - radius
+
+    def slope(x, y, spread):
+        """0 towards the top left, 1 towards the bottom right."""
+        return max(0.0, min(1.0, ((x - cx) + (y - cy)) / spread + 0.5))
+
+    def rim(x, y):
+        return mix(GOLD_LIGHT, GOLD_DARK, slope(x, y, 44.0))
+
+    def face(x, y):
+        # sunk: darker at the top left, lighter at the bottom right
+        return mix(GOLD_DARK, GOLD, 0.35 + 0.65 * slope(x, y, 30.0))
+
+    def groove(x, y):
+        return abs(math.hypot(x - cx, y - cy) - 16.0) - 0.9
+
+    def emblem(x, y):
+        return mix(GOLD_LIGHT, GOLD, slope(x, y, 16.0))
+
+    return [
+        (disc(23.0), rim, True),
+        (disc(16.0), face, False),
+        (groove, lambda x, y: GOLD_DARK, False),
+        (polygon([(32.0, 22.5), (41.5, 32.0), (32.0, 41.5), (22.5, 32.0)]), emblem, False),
+        (capsule(17.5, 25.0, 22.0, 18.5, 1.6), lambda x, y: SHINE, False),
+    ]
+
+
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-    icons = {"sort": broom, "lock": padlock, "bytype": sections, "copy": sheets}
+    hub = ("Hub", "Media")
+    icons = {"sort": (broom, hub), "lock": (padlock, hub), "bytype": (sections, hub), "copy": (sheets, hub),
+             "edge_arrow": (edge_arrow, ("Map", "Media", "Pins")),
+             "coin": (coin, ("Media", "Dialogue"))}
     names = sys.argv[1:]
     for name in names or icons:
-        path = os.path.join(root, "Hub", "Media", name + ".tga")
+        draw, folder = icons[name]
+        path = os.path.join(root, *folder, name + ".tga")
         if not names and os.path.exists(path):
             continue
-        write_tga(path, SIZE, render(icons[name]()))
+        write_tga(path, SIZE, render(draw()))
         print("wrote", path)
 
 
