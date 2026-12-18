@@ -2227,3 +2227,32 @@ Ficaram de fora: o "estacionar" das Profissões por `Kit.Conceal` (JANB-07, moti
 | R65-234 | Brilho dos itens de missão ligado, **reiniciar o jogo** (não `/reload`) · Z-11 | Os itens de missão continuam brilhando depois de reabrir o jogo (V2-02) | ⬜ |
 | R65-235 | Campo de batalha, morrer · Z-12 | Os cemitérios do campo aparecem no mapa e no minimapa (V2-03) | ⬜ |
 | R65-236 | `/way Veio de cobre 45 33` · Z-13 | O destino se chama "Veio de cobre" (o texto antes dos números também vale) | ⬜ |
+
+### Correções depois do primeiro teste (17/12/2026)
+
+O grimório quebrava a lista (rolar, recolher, trocar de aba) com "Cannot anchor protected frames to regions": os botões seguros estavam ancorados nas linhas. Agora ficam num suporte no `UIParent` (`Kit.SecureLayer`), como os da barra de canais; a visão geral de Profissões tinha o mesmo defeito. O botão "Marcador de Mapa" do jogo passou a funcionar no nosso mapa, e a caixa de acompanhar do registro de missões ganhou folga. Basta `/reload`.
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-237 | Grimório · G2-01 | `/reload`, P: abre na aba Magias sem nenhum erro no capturador (`ScrollBoxViewUtil.lua:42` e `Cast.lua:133` sumiram) | ⬜ |
+| R65-238 | Grimório, roda · G2-02 | Com o ponteiro sobre as linhas de magia, a roda do mouse rola a lista (uma vez por clique da roda, sem pular o dobro) | ⬜ |
+| R65-239 | Grimório, barra · G2-03 | Arrastar o polegar da barra de rolagem e clicar nas setas dela: a lista rola | ⬜ |
+| R65-240 | Grimório, seções · G2-04 | Clicar num cabeçalho recolhe a seção e clicar de novo abre; as linhas de baixo sobem e descem junto | ⬜ |
+| R65-241 | Grimório, abas · G2-05 | Trocar entre Magias e O que treinar várias vezes: a página troca; em O que treinar, clicar numa linha não lança nada | ⬜ |
+| R65-242 | Grimório, lançar · G2-06 | Clicar numa magia (ex.: uma de cura ou um buff) lança; depois de rolar a lista, clicar noutra lança a magia certa (a da linha sob o ponteiro, a dica bate) | ⬜ |
+| R65-243 | Grimório, borda da lista · G2-07 | Rolar até uma linha ficar meio cortada no alto ou embaixo: clicar na parte visível lança; clicar logo acima da lista (busca, Mostrar) usa a busca/Mostrar, sem lançar | ⬜ |
+| R65-244 | Grimório, ajudante · G2-08 | Clique direito numa magia do ajudante com automático liga/desliga o automático | ⬜ |
+| R65-245 | Grimório, arrastar · G2-09 | Arrastar uma magia da lista para a barra de ações: ela fica na barra | ⬜ |
+| R65-246 | Grimório, link · G2-10 | Shift-clique numa magia com a caixa do chat aberta: o link entra no chat e a magia não é lançada | ⬜ |
+| R65-247 | Grimório, mover · G2-11 | Arrastar a janela pela barra de título para outro lugar e redimensionar pelo canto: em até ~0,1 s, clicar numa magia lança (a dica aparece na linha certa) | ⬜ |
+| R65-248 | Grimório, sobre outra janela · G2-12 | Abrir outra janela nossa (ex.: Profissões) por cima do grimório: clicar nela onde cobre as linhas não lança magia. Clicar no grimório para trazê-lo à frente: depois de ~0,1 s as magias voltam a lançar | ⬜ |
+| R65-249 | Grimório, título · G2-13 | "Talentos" abre os talentos e "Janela do jogo" abre o livro do jogo (dica e realce do link com o mouse) | ⬜ |
+| R65-250 | Grimório, combate · G2-14 | Com a janela aberta, entrar em combate: as magias não lançam pelo clique (a dica diz fora de combate), a janela move, rola, recolhe e fecha sem "ação bloqueada"; a dica e o arrastar funcionam | ⬜ |
+| R65-251 | Grimório, depois do combate · G2-15 | Sair do combate com a janela aberta (e rolada durante o combate): clicar numa magia lança a da linha certa | ⬜ |
+| R65-252 | Grimório, fechar · G2-16 | Fechar a janela (Esc) e clicar onde ficavam as linhas: nada é lançado | ⬜ |
+| R65-253 | Profissões, visão geral · G2-17 | K: clicar numa magia de um cartão (ex.: Fundir, Pesca) usa a magia; arrastar para a barra funciona; o realce dourado aparece com o mouse | ⬜ |
+| R65-254 | Profissões, mover e trocar · G2-18 | Mover a janela e clicar na magia de novo: usa. Ir para Receitas e clicar onde ficavam os cartões: nada é lançado | ⬜ |
+| R65-255 | Profissões, combate · G2-19 | Em combate com a visão geral aberta: as magias não respondem, a janela move e fecha sem "ação bloqueada"; depois do combate voltam | ⬜ |
+| R65-256 | Erros · G2-20 | Depois de tudo, `/foui errors` vazio e `/foui taint` sem linhas do Spellbook, Crafting ou Kit | ⬜ |
+| R65-257 | Mapa, botão "Marcador de Mapa" (canto do mapa) · Z-14 | Clicar no botão e depois num ponto do nosso mapa: o destino é marcado ali (anel ciano, seta), o cursor é o alfinete do jogo enquanto o modo espera e o botão se desliga sozinho. Clicar num ícone nesse modo marca o destino no ícone, com o nome do lugar. Fechar o mapa no modo: o cursor volta ao normal | ⬜ |
+| R65-258 | Registro de missões ao lado do mapa · Z-15 | A caixa de acompanhar de cada missão tem folga da borda direita, alinhada com o "−" dos cabeçalhos; o ícone de tipo e o título vêm junto; a contagem "0/3" fica alinhada sob a caixa | ⬜ |
