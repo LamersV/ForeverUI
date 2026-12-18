@@ -148,7 +148,7 @@ end
 
 local PIN_SIZE = 22
 
-local pinLayer, updater
+local pinLayer
 local candidates = {} -- {entry, x, y, continent} with world positions; the tables are reused
 local numCandidates = 0
 local builtFor -- zone map the candidates were collected for
@@ -199,7 +199,9 @@ local function PinClick(pin, button)
 		return
 	end
 	if button == "LeftButton" and entry.wmap then
-		ns:ToggleWaypoint(entry.wmap, entry.wx, entry.wy)
+		-- (an entry that has a name gives it to the marker in the world: WorldMarker.lua)
+		local name = entry.provider and entry.provider.Name and entry.provider:Name(entry) or entry.name
+		ns:ToggleWaypoint(entry.wmap, entry.wx, entry.wy, type(name) == "string" and name or nil)
 	end
 end
 
@@ -262,20 +264,20 @@ local function NearPin(base, cx, cy, dx, dy, cell)
 	end
 end
 
--- Places the pins around the player. force: redo even if nothing moved.
-function MiniMap:UpdatePins(force)
+-- Places the pins around the player. force: redo even if nothing moved. now: the engine's reading
+-- (Core.lua), when called by it; else a fresh one.
+function MiniMap:UpdatePins(force, now)
 	if not pinLayer or numCandidates == 0 then return end
-	local px, py, _, instance = UnitPosition("player")
-	if not px or issecret(px) or issecret(py) then
+	now = now or ns.Engine.Read(force)
+	local px, py, instance = now.x, now.y, now.instance
+	if not px or ns.Engine:IsPaused() then
 		HidePins(1)
 		last.x, near.x = nil, nil -- (picked again when the position is back)
 		return
 	end
-	if instance and issecret(instance) then instance = nil end
-	local zoom = Minimap:GetZoom()
-	local indoor = MiniMap:IsIndoorView() and true or false
-	local facing = rotate and GetPlayerFacing and GetPlayerFacing() or 0
-	if issecret(facing) then facing = 0 end
+	local zoom = now.zoom
+	local indoor = (now.indoors or underground) and true or false
+	local facing = rotate and now.facing or 0
 	-- (standing still, this is where it stops: the width in yards, which asks the game, only after;
 	-- our own zoom past the game's, SetExtraOut, and the zone's pins, RebuildPins, force a pass)
 	if not force and px == last.x and py == last.y and zoom == last.zoom and indoor == last.indoor
@@ -551,7 +553,7 @@ local function RebuildPins()
 	end
 	-- the near ones are picked again from the new list (they may hold released entries)
 	near.x, numNear = nil, 0
-	updater:SetShown(numCandidates > 0)
+	ns.Engine:Want("pins", numCandidates > 0)
 	if numCandidates == 0 then
 		HidePins(1)
 	else
@@ -574,13 +576,10 @@ function S.SetupPins()
 	pinLayer:SetFrameLevel(Minimap:GetFrameLevel() + 4)
 	S.pinLayer = pinLayer
 
-	updater = CreateFrame("Frame", nil, pinLayer)
-	updater:Hide()
 	-- every frame, as the terrain moves (a few times a second left the pins trailing it in small
-	-- jumps); standing still it stops at the first check, and walking only the near ones move
-	updater:SetScript("OnUpdate", function()
-		MiniMap:UpdatePins()
-	end)
+	-- jumps), from the engine's reading (Core.lua); standing still it stops at the first check, and
+	-- walking only the near ones move
+	ns.Engine:Add("pins", function(now) MiniMap:UpdatePins(false, now) end, pinLayer)
 
 	rotate = GetCVar("rotateMinimap") == "1"
 	ns:RegisterEvent("CVAR_UPDATE", function(_, name)

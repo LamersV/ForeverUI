@@ -29,7 +29,7 @@ local ns = F.Map
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
-local L = F.L -- (F.AddStrings writes there; the map's own table is ns.L)
+local L = ns.L
 
 local Tracker = {}
 ns.DungeonTracker = Tracker
@@ -67,7 +67,6 @@ F.AddStrings({
 	TRACKER_RUNS = "Runs: %d",
 	TRACKER_HISTORY = "History",
 	TRACKER_HISTORY_TIP = "Your runs of this dungeon (and of the others): time, bosses, enemies, deaths, XP per hour and loot.",
-	HISTORY_TITLE = "Dungeon runs",
 	HISTORY_PAGE = "History",
 	HISTORY_TAB_HINT = "Your dungeon runs and the enemy players you fought.",
 	HISTORY_DUNGEONS = "Dungeons",
@@ -124,7 +123,6 @@ F.AddStrings({
 	TRACKER_RUNS = "Runs: %d",
 	TRACKER_HISTORY = "Histórico",
 	TRACKER_HISTORY_TIP = "Suas runs desta masmorra (e das outras): tempo, chefes, inimigos, mortes, XP por hora e saque.",
-	HISTORY_TITLE = "Runs de masmorra",
 	HISTORY_PAGE = "Histórico",
 	HISTORY_TAB_HINT = "Suas runs de masmorra e os jogadores inimigos com quem você lutou.",
 	HISTORY_DUNGEONS = "Masmorras",

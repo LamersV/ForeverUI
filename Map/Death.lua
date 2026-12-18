@@ -18,6 +18,17 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 
+F.AddStrings({
+	-- pins
+	SPIRIT_HEALER = "Spirit Healer",
+	GRAVEYARD = "Graveyard",
+	CORPSE = "Your corpse",
+}, {
+	SPIRIT_HEALER = "Curandeiro Espiritual",
+	GRAVEYARD = "Cemitério",
+	CORPSE = "Seu corpo",
+})
+
 local Pins = ns.Pins
 local ZONE = ns.MAP_ZONE
 local SPIRIT_HEALER = 6491 -- the spirit healer NPC: its name in the game's language (Services.lua)
@@ -77,7 +88,7 @@ function Graveyards:Collect(mapID, info, add)
 				add(GraveyardEntry(item, x, y, mapID))
 			end
 		end
-		return
+		return false -- (the game's list: read each time, not kept by Pins:Remember)
 	end
 	if ns.graveyards then
 		ns.CollectMapData(ns.graveyards, mapID, info, add, GraveyardEntry)
@@ -104,6 +115,7 @@ function Graveyards:Tooltip(_, list)
 end
 
 Pins:Register(Graveyards)
+Pins:Remember(Graveyards)
 
 
 --[[ Corpse ]]--
@@ -198,7 +210,9 @@ local function DeathChanged()
 	local now = IsDead()
 	if now == dead and not now then return end
 	dead = now
-	Pins:MarkDirty()
+	Pins:MarkDirty(Corpse)
+	-- (and the graveyards: the game's own list, as in a battleground, can come after the map was kept)
+	Pins:MarkDirty(Graveyards)
 end
 
 -- (CORPSE_POSITION_UPDATE may not exist in this client: ns:RegisterEvent skips it then)

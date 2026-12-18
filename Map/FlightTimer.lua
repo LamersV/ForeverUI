@@ -26,7 +26,7 @@ local ns = F.Map
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
-local L = F.L -- (F.AddStrings writes there; the map's own table is ns.L)
+local L = ns.L
 
 local FlightTimer = {}
 ns.FlightTimer = FlightTimer

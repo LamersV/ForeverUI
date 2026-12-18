@@ -11,6 +11,28 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	MINI_CLOCK = "%s  |cffaaaaaa·  realm %s|r",
+	MINI_CLOCK_TITLE = "Clock",
+	MINI_TRACKING_HINT = "Click: choose what to track",
+	MINI_DATE = "%A, %m/%d/%Y",
+	MINI_CALENDAR_HINT = "Click: calendar",
+	MINI_TIME_LOCAL = "Local time",
+	MINI_TIME_GAME = "Realm time",
+	MINI_CLOCK_HINT = "Click: the game's clock (alarm and stopwatch)",
+}, {
+	MINI_CLOCK = "%s  |cffaaaaaa·  jogo %s|r",
+	MINI_CLOCK_TITLE = "Relógio",
+	MINI_TRACKING_HINT = "Clique: escolher o que rastrear",
+	MINI_DATE = "%d/%m/%Y",
+	MINI_CALENDAR_HINT = "Clique: calendário",
+	MINI_TIME_LOCAL = "Hora real",
+	MINI_TIME_GAME = "Hora do jogo",
+	MINI_CLOCK_HINT = "Clique: relógio do jogo (alarme e cronômetro)",
+})
+
 local MiniMap = ns.Minimap
 local S = ns.MinimapState
 local T = F.Theme

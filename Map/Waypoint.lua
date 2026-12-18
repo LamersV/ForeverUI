@@ -1,12 +1,20 @@
 --[[
-	ForeverMap: waypoints, using the game's own map pin and on-screen marker
-	(C_Map user waypoint + super tracking). One waypoint at a time.
+	ForeverMap: waypoints, using the game's own map pin (C_Map user waypoint + super tracking).
+	One waypoint at a time. In the world, the game positions a frame for what it tracks
+	(C_Navigation), and its own marker on it is said not to show in WoW Forever: ours is
+	WorldMarker.lua.
+	Kept here for the marker and the minimap: the name the waypoint was set with (else its map's)
+	and its world position, worked out once for each waypoint.
 --]]
 
 local _, F = ...
 local ns = F.Map
 
 local TOLERANCE = 0.002
+
+local named -- {mapID, x, y, name}: the name the waypoint was set with (a place's, a pin's)
+local world, worldKnown -- its world position {x, y, continent} (false: none), once for each waypoint
+local vector
 
 function ns:CanWaypoint(mapID)
 	if not (mapID and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then
@@ -15,8 +23,11 @@ function ns:CanWaypoint(mapID)
 	return not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(mapID)
 end
 
-function ns:SetWaypoint(mapID, x, y)
+-- name (optional): what the place is called, shown by the marker in the world.
+function ns:SetWaypoint(mapID, x, y, name)
 	if not self:CanWaypoint(mapID) then return false end
+	-- (before the game's event: USER_WAYPOINT_UPDATED may come at once)
+	named = type(name) == "string" and name ~= "" and not ns.issecret(name) and {mapID, x, y, name} or nil
 	C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x, y))
 	if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
 		C_SuperTrack.SetSuperTrackedUserWaypoint(true)
@@ -55,15 +66,42 @@ function ns:IsWaypoint(mapID, x, y)
 	return math.abs(px - x) < TOLERANCE and math.abs(py - y) < TOLERANCE
 end
 
--- Sets the waypoint, or removes it when it is already there.
-function ns:ToggleWaypoint(mapID, x, y)
+-- Sets the waypoint, or removes it when it is already there. name: as SetWaypoint's.
+function ns:ToggleWaypoint(mapID, x, y, name)
 	if self:IsWaypoint(mapID, x, y) then
 		self:ClearWaypoint()
-	elseif not self:SetWaypoint(mapID, x, y) then
+	elseif not self:SetWaypoint(mapID, x, y, name) then
 		self:Print(ns.L.WAY_INVALID)
 	end
 end
 
+-- What the waypoint is called: the name it was set with, else the name of its map; nil without one.
+function ns:WaypointName()
+	local wmap, wx, wy = self:GetWaypoint()
+	if not wmap then return nil end
+	if named and named[1] == wmap and math.abs(named[2] - wx) < TOLERANCE and math.abs(named[3] - wy) < TOLERANCE then
+		return named[4]
+	end
+	return ns.MapName(wmap)
+end
+
+-- The waypoint in the world: {x, y, continent} (x to the north, y to the west, in yards), or nil.
+function ns:WaypointWorld()
+	if worldKnown then return world or nil end
+	worldKnown, world = true, false
+	local wmap, wx, wy = self:GetWaypoint()
+	if wmap then
+		vector = vector or CreateVector2D(0, 0)
+		vector:SetXY(wx, wy)
+		local continent, position = C_Map.GetWorldPosFromMapPos(wmap, vector)
+		if position and type(position.x) == "number" then
+			world = {position.x, position.y, continent}
+		end
+	end
+	return world or nil
+end
+
 ns:RegisterEvent("USER_WAYPOINT_UPDATED", function()
+	worldKnown = false
 	ns:Fire("WaypointChanged")
 end)

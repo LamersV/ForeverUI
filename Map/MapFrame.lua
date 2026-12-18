@@ -49,8 +49,28 @@ end
 
 -- The game's own fade (the same idea at a fixed opacity) would fight ours: off while ours is on,
 -- and back on when ours is turned off (only if it was we who turned it off).
+-- Held by the Hub's CVars:Hold (Hub/CVars.lua): the player's value back when ours is turned off
+-- and at every logout (and at the next login, after a crash).
+local FADE_OWNER = "mapfade"
 function MapFrame:ApplyGameFade()
 	if not (C_CVar and C_CVar.GetCVar) then return end
+	local cvars = F.Hub and F.Hub.CVars
+	if cvars and cvars.Hold then
+		if ns.db.mapFadeTurnedOff then -- (an older version turned it off: the player's was "1")
+			ns.db.mapFadeTurnedOff = nil
+			if ns.db.fade then
+				cvars:Leftover("mapFade", "1", "0")
+			elseif C_CVar.GetCVar("mapFade") == "0" then
+				C_CVar.SetCVar("mapFade", "1")
+			end
+		end
+		if ns.db.fade then
+			if cvars:Hold(FADE_OWNER, "mapFade", "0") then return end
+		else
+			cvars:Release(FADE_OWNER, "mapFade")
+			return
+		end
+	end
 	if ns.db.fade then
 		if C_CVar.GetCVar("mapFade") == "1" then
 			C_CVar.SetCVar("mapFade", "0")

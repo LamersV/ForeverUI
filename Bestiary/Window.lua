@@ -536,7 +536,7 @@ local function BuildOverview(page)
 	o.spotsNote = UI.Note(content, L.BES_SPOTS_NONE, PAGE_W)
 	o.spots = {}
 	for i = 1, 5 do
-		local link = UI.Link(content, {onClick = function(self) ns.ShowSpot(self.spot) end})
+		local link = UI.Link(content, {onClick = function(self) ns.ShowSpot(self.spot, self.spotName) end})
 		UI.AttachTooltip(link, {L.BES_SPOT_TIP_TITLE, L.BES_SPOT_TIP})
 		o.spots[i] = link
 	end
@@ -830,7 +830,7 @@ RefreshOverview = function(parts)
 	for i, link in ipairs(o.spots) do
 		local spot = spots[i]
 		if type(spot) == "table" and type(spot[1]) == "number" then
-			link.spot = spot
+			link.spot, link.spotName = spot, entry.n
 			link:SetText(ns.SpotText(spot) .. "  " .. T.Paint("textDisabled", When(spot[4])))
 			Add(link, i == 1 and T.space.xs or 2)
 		end

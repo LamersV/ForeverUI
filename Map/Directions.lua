@@ -13,6 +13,14 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- pins
+	GUARD_POI = "Pointed out by a guard",
+}, {
+	GUARD_POI = "Indicado por um guarda",
+})
+
 local T = F.Theme
 
 local Pins = ns.Pins
@@ -99,4 +107,5 @@ end
 Pins:Register(MiniDirections)
 
 -- (ns:RegisterEvent skips an event this client does not have)
-ns:RegisterEvent("DYNAMIC_GOSSIP_POI_UPDATED", function() Pins:MarkDirty() end)
+-- (its own pins only: the others kept by map stay; MiniDirections is collected again with them)
+ns:RegisterEvent("DYNAMIC_GOSSIP_POI_UPDATED", function() Pins:MarkDirty(Directions) end)

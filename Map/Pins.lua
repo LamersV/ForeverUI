@@ -23,6 +23,10 @@
 	  [desaturate], [cluster], [level],
 	  [wmap, wx, wy] waypoint target (defaults to the shown map and x, y).
 
+	A provider of data that changes only with itself or an option (the data files, what was
+	learned in play) keeps its entries by map (Pins:Remember) and lets them go when its data
+	changes (Pins:MarkDirty(provider); an option: Pins:MarkDirty(), every provider's).
+
 	Work happens only while the map is open: a refresh when the map changes,
 	a layout (positions, clusters) when it is zoomed or resized. On our own map only the
 	places in view (and half a view around) get a pin, placed again as the view moves out of
@@ -33,6 +37,17 @@
 
 local _, F = ...
 local ns = F.Map
+
+F.AddStrings({
+	-- pins
+	PIN_HINT = "Click: waypoint  ·  Right-click: back",
+	PINS_DUMP_OPEN = "open the world map with the cursor over the icon, then type /foui map pins (Enter opens the chat with the map open).",
+	PINS_DUMP_NONE = "no game icon under the cursor.",
+}, {
+	PIN_HINT = "Clique: marcar destino  ·  Clique direito: voltar",
+	PINS_DUMP_OPEN = "abra o mapa-múndi com o cursor sobre o ícone e digite /foui map pinos (Enter abre o chat com o mapa aberto).",
+	PINS_DUMP_NONE = "nenhum ícone do jogo sob o cursor.",
+})
 
 local Pins = {}
 ns.Pins = Pins
@@ -185,7 +200,10 @@ local function OnClick(pin, button)
 		ns.ShowParentMap() -- (on our own map; the game's goes up by a right-click beside the icon)
 		return
 	end
-	ns:ToggleWaypoint(Target(entry))
+	-- the place's name (provider:Name, else the entry's), shown by the marker in the world
+	local name = entry.provider.Name and entry.provider:Name(entry) or entry.name
+	local mapID, x, y = Target(entry)
+	ns:ToggleWaypoint(mapID, x, y, type(name) == "string" and name or nil)
 end
 
 -- Under the mouse and holding the waypoint (or selected: Quests' IsTracked), a pin shows its entry's
@@ -568,7 +586,7 @@ end
 
 -- Marks the pin holding the current waypoint: its selected icon, else a ring. Only the one nearest
 -- to it (within NEAR): its neighbours stay as they are, even a few yards away.
-local trackContext = {} -- (what IsTracked reads once per call: see Quests:IsTracked)
+local trackContext = {} -- (what IsTracked reads once per call: see LogQuests:IsTracked, OwnMapPins.lua)
 function Pins:UpdateWaypoint()
 	local wmap, wx, wy = ns:GetWaypoint()
 	wipe(trackContext)
@@ -638,6 +656,14 @@ local function Add(entry)
 	entries[#entries + 1] = entry
 end
 
+local function CollectFrom(provider, info)
+	local first = #entries + 1
+	provider:Collect(currentMap, info, Add)
+	for i = first, #entries do
+		entries[i].provider = provider
+	end
+end
+
 function Pins:Refresh()
 	if not canvas then return end
 	if not WorldMapFrame:IsShown() then
@@ -651,11 +677,7 @@ function Pins:Refresh()
 	if info then
 		for _, provider in ipairs(providers) do
 			if not provider.miniOnly and provider:IsEnabled() then
-				local first = #entries + 1
-				provider:Collect(currentMap, info, Add)
-				for i = first, #entries do
-					entries[i].provider = provider
-				end
+				CollectFrom(provider, info)
 			end
 		end
 		DropYielding()
@@ -663,8 +685,96 @@ function Pins:Refresh()
 	self:Layout()
 end
 
--- Something a provider shows changed (quest log, level, settings).
-function Pins:MarkDirty()
+-- Only one provider's entries collected again, the others' kept as they were (the waypoint's when it
+-- moves: OwnMapPins.lua). Only for a provider whose entries yield to the others' (yieldToEntries):
+-- another one's could have hidden an entry that yields, which only a whole refresh brings back.
+function Pins:RefreshProvider(provider)
+	if not canvas then return end
+	if not provider.yieldToEntries or dirty or not WorldMapFrame:IsShown() or ns.ShownMapID() ~= currentMap then
+		return self:Refresh()
+	end
+	local count, kept = #entries, 0
+	for i = 1, count do
+		local entry = entries[i]
+		if entry.provider ~= provider then
+			kept = kept + 1
+			entries[kept] = entry
+		end
+	end
+	for i = count, kept + 1, -1 do
+		entries[i] = nil
+	end
+	local info = currentMap and C_Map.GetMapInfo(currentMap)
+	if info and not provider.miniOnly and provider:IsEnabled() then
+		CollectFrom(provider, info)
+	end
+	DropYielding()
+	self:Layout()
+end
+
+
+--[[ Entries kept by map ]]--
+
+-- A provider whose entries change only with its own data or an option (the data files, what was
+-- learned in play) builds a map's entries once and gives the same tables again at the next refresh,
+-- here and on the minimap (Minimap/Pins.lua): Pins:Remember(provider, [variant]) wraps its Collect.
+-- They are kept until its data changes (Pins:MarkDirty(provider)) or an option does (Pins:MarkDirty()
+-- with no provider: every provider's are let go). variant(provider, mapID, info, context): what else
+-- tells its entries apart on one map (the character's side, the minimap's tracking...), or nil: not
+-- kept, collected each time. The wrapped Collect may return false: this map's entries are live (the
+-- game's own list), not kept. Those who read the entries never change them (only the same provider
+-- and the same target are set again: Pins:Refresh, AddCandidate in Minimap/Pins.lua).
+local KEEP_MAPS = 16 -- maps kept per provider, then all let go (a continent holds thousands of gathering places)
+local remembered = {} -- provider -> {byKey = {key -> its entries}, count}
+
+local function Forget(provider)
+	local kept = remembered[provider]
+	if kept then
+		wipe(kept.byKey)
+		kept.count = 0
+	end
+end
+
+function Pins:Remember(provider, variant)
+	local collect = provider.Collect
+	local kept = {byKey = {}, count = 0}
+	remembered[provider] = kept
+	provider.Collect = function(self, mapID, info, add, context)
+		local key = mapID
+		if variant then
+			local part = variant(self, mapID, info, context)
+			if part == nil then return collect(self, mapID, info, add, context) end
+			key = mapID .. ":" .. tostring(part)
+		end
+		local list = kept.byKey[key]
+		if not list then
+			list = {}
+			local live = collect(self, mapID, info, function(entry) list[#list + 1] = entry end, context)
+			if live ~= false then
+				if kept.count >= KEEP_MAPS then
+					wipe(kept.byKey)
+					kept.count = 0
+				end
+				kept.byKey[key] = list
+				kept.count = kept.count + 1
+			end
+		end
+		for i = 1, #list do
+			add(list[i])
+		end
+	end
+end
+
+-- Something a provider shows changed (quest log, level, settings). provider: only its own data (its
+-- entries kept by map are let go: Pins:Remember); none: an option, every provider's.
+function Pins:MarkDirty(provider)
+	if provider then
+		Forget(provider)
+	else
+		for each in pairs(remembered) do
+			Forget(each)
+		end
+	end
 	dirty = true
 	ns:Fire("PinsDirty")
 	if WorldMapFrame and WorldMapFrame:IsShown() then

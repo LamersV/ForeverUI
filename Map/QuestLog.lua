@@ -32,6 +32,22 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	QL_LEVEL = "Level %d",
+	QL_MIN_LEVEL = "(from %d)",
+	QL_XP = "%s XP",
+	QL_XP_SHARE = "(%d%% of the level)",
+	QL_READY = "Ready to hand in",
+}, {
+	QL_LEVEL = "Nível %d",
+	QL_MIN_LEVEL = "(a partir do %d)",
+	QL_XP = "%s XP",
+	QL_XP_SHARE = "(%d%% do nível)",
+	QL_READY = "Pronta para entregar",
+})
+
 local T = F.Theme
 
 local QuestLog = {}

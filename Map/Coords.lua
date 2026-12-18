@@ -9,6 +9,16 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- coordinates
+	PLAYER = "Player",
+	CURSOR = "Cursor",
+}, {
+	PLAYER = "Jogador",
+	CURSOR = "Cursor",
+})
+
 local T = F.Theme
 
 local format = string.format

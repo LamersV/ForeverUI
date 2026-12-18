@@ -15,6 +15,48 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	MARKERS_TIP = "Pick an icon, then click the map to place it (Shift+click places several). Right-click a marker to rename it, change its icon or remove it.",
+	MARKER = "Marker",
+	MARKER_PICK = "Pick an icon",
+	MARKER_PLACE_HINT = "Click the map to place the marker  ·  Shift+click: several  ·  Right-click: cancel",
+	MARKER_HINT = "Click: waypoint  ·  Right-click: rename, icon or remove",
+	MARKER_RENAME = "Rename",
+	MARKER_ICON = "Change icon",
+	MARKER_REMOVE = "Remove",
+	MARKER_NAME = "Marker name",
+	MARKER_NAME_HINT = "Leave it empty for no name.",
+	MARKER_CHEST = "Chest",
+	MARKER_HERB = "Herb",
+	MARKER_ORE = "Ore",
+	MARKER_FISH = "Fishing",
+	MARKER_MAP = "Treasure",
+	MARKER_FIGHT = "Fight",
+	MARKER_NOTE = "Note",
+	MARKER_QUESTION = "Question",
+}, {
+	MARKERS_TIP = "Escolha um ícone e clique no mapa para colocá-lo (Shift+clique coloca vários). Clique direito num marcador para renomear, trocar o ícone ou remover.",
+	MARKER = "Marcador",
+	MARKER_PICK = "Escolha um ícone",
+	MARKER_PLACE_HINT = "Clique no mapa para colocar o marcador  ·  Shift+clique: vários  ·  Clique direito: cancelar",
+	MARKER_HINT = "Clique: destino  ·  Clique direito: renomear, ícone ou remover",
+	MARKER_RENAME = "Renomear",
+	MARKER_ICON = "Trocar ícone",
+	MARKER_REMOVE = "Remover",
+	MARKER_NAME = "Nome do marcador",
+	MARKER_NAME_HINT = "Deixe em branco para ficar sem nome.",
+	MARKER_CHEST = "Baú",
+	MARKER_HERB = "Erva",
+	MARKER_ORE = "Minério",
+	MARKER_FISH = "Pesca",
+	MARKER_MAP = "Tesouro",
+	MARKER_FIGHT = "Combate",
+	MARKER_NOTE = "Anotação",
+	MARKER_QUESTION = "Dúvida",
+})
+
 local Pins = ns.Pins
 local T = F.Theme
 local Skin = T.Skin
@@ -68,8 +110,10 @@ local function List()
 	return ns.db.markers
 end
 
+local Provider -- the pins' provider (below)
+
 local function Changed()
-	Pins:MarkDirty()
+	Pins:MarkDirty(Provider) -- (its own pins only: the others kept by map stay)
 end
 
 
@@ -77,7 +121,7 @@ end
 
 -- replaces the pins' usual hint (right-click goes back); its right-click menu works on the
 -- game's map too (the usual right-click only on our own map: Pins.lua)
-local Provider = {hint = L.MARKER_HINT, hintAnyMap = true}
+Provider = {hint = L.MARKER_HINT, hintAnyMap = true}
 
 function Provider:IsEnabled()
 	return ns.db.markersShown
@@ -97,6 +141,12 @@ function Provider:Collect(mapID, info, add)
 				icon = IconFile(marker.i), level = 5})
 		end
 	end
+end
+
+-- The marker's name, for the waypoint set by a click (Pins.lua: the marker in the world shows it).
+function Provider:Name(entry)
+	local marker = entry.marker
+	return marker.n and marker.n ~= "" and marker.n or IconName(marker.i)
 end
 
 function Provider:Tooltip(_, list)

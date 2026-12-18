@@ -17,6 +17,33 @@ local ns = F.Map
 local TITLE_R, TITLE_G, TITLE_B = F.Theme.RGBA("title") -- (the game's gold, from the theme)
 local L = ns.L
 
+F.AddStrings({
+	-- settings
+	SVC_INNKEEPER = "Innkeeper",
+	SVC_BANKER = "Banker",
+	SVC_AUCTIONEER = "Auctioneer",
+	SVC_STABLEMASTER = "Stable Master",
+	SVC_REPAIR = "Repair",
+	SVC_BATTLEMASTER = "Battlemaster",
+	SVC_CLASSTRAINER = "Class Trainer",
+	SVC_PROFESSIONTRAINER = "Profession Trainer",
+	SVC_FOOD = "Food & Drink",
+	SVC_REAGENTS = "Reagents",
+	SVC_MAILBOX = "Mailbox",
+}, {
+	SVC_INNKEEPER = "Estalajadeiro",
+	SVC_BANKER = "Banqueiro",
+	SVC_AUCTIONEER = "Leiloeiro",
+	SVC_STABLEMASTER = "Mestre de estábulo",
+	SVC_REPAIR = "Conserto",
+	SVC_BATTLEMASTER = "Mestre de batalha",
+	SVC_CLASSTRAINER = "Instrutor de classe",
+	SVC_PROFESSIONTRAINER = "Instrutor de profissão",
+	SVC_FOOD = "Comida e bebida",
+	SVC_REAGENTS = "Reagentes",
+	SVC_MAILBOX = "Caixa de correio",
+})
+
 local Services = {miniOnly = true}
 ns.ServicePins = Services
 
@@ -211,6 +238,17 @@ end
 
 ns.Pins:Register(Services)
 
+-- Kept by map (Pins:Remember), by the character's side and what the tracking menu has on (Want: the
+-- NPCs' names were asked for when the entries were made).
+local tracking = {}
+ns.Pins:Remember(Services, function()
+	local tracked = ns.Minimap.TrackedServiceKeys()
+	for i, kind in ipairs(ns.Services and ns.Services.kinds or {}) do
+		tracking[i] = tracked[kind] and "1" or "0"
+	end
+	return (UnitFactionGroup("player") or "-") .. table.concat(tracking)
+end)
+
 
 --[[ On the world map ]]--
 
@@ -238,6 +276,8 @@ function WorldServices:Collect(mapID, info, add)
 end
 
 ns.Pins:Register(WorldServices)
+-- (by the character's side; the kinds shown are options: Pins:MarkDirty())
+ns.Pins:Remember(WorldServices, function() return UnitFactionGroup("player") or "-" end)
 
 -- The tracking menu changed what is tracked.
 ns:RegisterEvent("MINIMAP_UPDATE_TRACKING", function()

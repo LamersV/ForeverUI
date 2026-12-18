@@ -28,6 +28,56 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	DUNGEON_WORLD_MAP = "World map",
+	DUNGEON_BACK = "Dungeon map",
+	DUNGEON_REAL = "3D map",
+	DUNGEON_DRAWN = "Drawn map",
+	DUNGEON_IN = "In: %s",
+	DUNGEON_FLOOR_N = "Floor %d",
+	DUNGEON_PART_N = "Part %d",
+	DUNGEON_REAL_NONE = "No 3D map of this dungeon: the game keeps its files locked.",
+	DUNGEON_MAP_FAILED = "This map's pictures did not load. If the addon was just updated, restart the game (a /reload does not see new files).",
+	DUNGEON_BOSSES = "Bosses",
+	DUNGEON_DEAD = "Defeated",
+	DUNGEON_ALIVE = "Not defeated yet",
+	DUNGEON_PIN_HINT = "Right-click: mark as defeated, or not",
+	DUNGEON_NO_ART = "No map of this dungeon yet: the game's files do not let us draw it. The minimap shows where you are.",
+	DUNGEON_CREDIT = "Map art: %s",
+	DUNGEON_LINK = "Way to: %s",
+	DUNGEON_LINK_HINT = "Click: show that floor",
+	DUNGEON_QUEST_START = "Quest given here",
+	DUNGEON_QUEST_END = "Quest turned in here",
+	DUNGEON_QUEST_DONE = "Done",
+	DUNGEON_OBJECT_QUEST = "Quest: %s",
+	DUNGEON_OBJECT_PATROL = "Carried by a patrolling enemy",
+}, {
+	DUNGEON_WORLD_MAP = "Mapa do mundo",
+	DUNGEON_BACK = "Mapa da masmorra",
+	DUNGEON_REAL = "Mapa 3D",
+	DUNGEON_DRAWN = "Mapa desenhado",
+	DUNGEON_IN = "Em: %s",
+	DUNGEON_FLOOR_N = "Andar %d",
+	DUNGEON_PART_N = "Parte %d",
+	DUNGEON_REAL_NONE = "Esta masmorra não tem mapa 3D: o jogo guarda os arquivos dela trancados.",
+	DUNGEON_MAP_FAILED = "As imagens deste mapa não carregaram. Se o addon acabou de ser atualizado, reinicie o jogo (o /reload não enxerga arquivos novos).",
+	DUNGEON_BOSSES = "Chefes",
+	DUNGEON_DEAD = "Derrotado",
+	DUNGEON_ALIVE = "Ainda não derrotado",
+	DUNGEON_PIN_HINT = "Clique direito: marcar como derrotado, ou não",
+	DUNGEON_NO_ART = "Ainda não há mapa desta masmorra: os arquivos do jogo não permitem montá-lo. O minimapa mostra onde você está.",
+	DUNGEON_CREDIT = "Arte do mapa: %s",
+	DUNGEON_LINK = "Passagem para: %s",
+	DUNGEON_LINK_HINT = "Clique: mostrar esse andar",
+	DUNGEON_QUEST_START = "Missão dada aqui",
+	DUNGEON_QUEST_END = "Missão entregue aqui",
+	DUNGEON_QUEST_DONE = "Feita",
+	DUNGEON_OBJECT_QUEST = "Missão: %s",
+	DUNGEON_OBJECT_PATROL = "Com um inimigo que patrulha",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -54,7 +104,7 @@ local LEVEL = 2500
 
 local DRAWN_PATH = ns.MEDIA .. "Dungeons\\"
 local REAL_PATH = ns.MEDIA .. "DungeonsReal\\"
-local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull" -- (the game's: no painted boss pin yet)
+local SKULL = ns.MEDIA .. "Markers\\skull" -- a boss: our painted skull (the markers', Markers.lua)
 local NO_MAP_ICON = ns.MEDIA .. "icon" -- the map's own painted icon (our map's button: MapZoom.lua)
 local ENTRANCE_ICON = ns.PIN_MEDIA .. "dungeon"
 local LINK_ICON = ns.PIN_MEDIA .. "dungeon_path"
@@ -256,8 +306,11 @@ does: an objective while one of its quests is in the log and not yet complete; a
 of its quests is in the log, or always when it starts one (or no quest of it is known), dimmed
 once one is turned in. ]]
 
-local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
-local ICON_COORDS = {0.08, 0.92, 0.08, 0.92} -- (the icon's frame cut off)
+-- an item whose icon is not known yet: our painted question mark (the markers', Markers.lua), whole;
+-- the items' icons are the game's, their frame cut off
+local QUESTION = ns.MEDIA .. "Markers\\question"
+local ICON_COORDS = {0.08, 0.92, 0.08, 0.92}
+local WHOLE = {0, 1, 0, 1}
 local GetItemIconByID = C_Item.GetItemIconByID or GetItemIcon
 
 local function InLog(questID)
@@ -405,9 +458,10 @@ local function UpdateMarks(drawn)
 	-- the quests' items and objectives (only while their quests are in the log)
 	for _, object in ipairs(drawn and entry.objects or {}) do
 		if object.f == floorIndex and ObjectShown(object) then
-			local mark = Add("object", object.x, object.y, ObjectIcon(object), MARK_SIZE)
+			local icon = ObjectIcon(object)
+			local mark = Add("object", object.x, object.y, icon, MARK_SIZE)
 			mark.object = object
-			mark.icon:SetTexCoord(unpack(ICON_COORDS))
+			mark.icon:SetTexCoord(unpack(icon == QUESTION and WHOLE or ICON_COORDS))
 			local done = ObjectDone(object)
 			mark.icon:SetDesaturated(done)
 			mark.icon:SetAlpha(done and 0.5 or 1)
@@ -554,7 +608,7 @@ end
 local function SetFloorText(index)
 	floorLabel:SetText(index and FloorText(index) or "")
 	local kills = index and FloorKills(index) or 0
-	floorKills:SetText(kills > 0 and F.L.RUN_FLOOR_KILLS:format(kills) or "")
+	floorKills:SetText(kills > 0 and L.RUN_FLOOR_KILLS:format(kills) or "")
 end
 
 -- No map in the view: a card that says why, with the way to the drawn map when there is one.
@@ -668,9 +722,9 @@ local function UpdateSummary()
 	end
 	local dead, total = Run:BossCount(run, entry) -- (the tracker's and the history's count)
 	local parts = {Run:Clock(Run:Elapsed(run))}
-	if total > 0 then parts[#parts + 1] = F.L.RUN_SUMMARY_BOSSES:format(dead, total) end
+	if total > 0 then parts[#parts + 1] = L.RUN_SUMMARY_BOSSES:format(dead, total) end
 	local trash = Run:TrashTotal(entryKey)
-	parts[#parts + 1] = trash and F.L.RUN_SUMMARY_KILLS_OF:format(run.kills, trash) or F.L.RUN_SUMMARY_KILLS:format(run.kills)
+	parts[#parts + 1] = trash and L.RUN_SUMMARY_KILLS_OF:format(run.kills, trash) or L.RUN_SUMMARY_KILLS:format(run.kills)
 	local money, items = Run:Loot(run)
 	if money + items > 0 then parts[#parts + 1] = Run:Money(money + items) end
 	local text = table.concat(parts, "  ·  ")
@@ -970,7 +1024,8 @@ function WorldObjects:Collect(mapID, _, add, context)
 	if context and context.neighbor then return end -- (reads the quest log)
 	for _, object in ipairs(ns.DungeonWorldPins[mapID] or {}) do
 		if ObjectShown(object) then
-			add({x = object.x, y = object.y, icon = ObjectIcon(object), coords = ICON_COORDS, scale = 0.8,
+			local icon = ObjectIcon(object)
+			add({x = object.x, y = object.y, icon = icon, coords = icon ~= QUESTION and ICON_COORDS or nil, scale = 0.8,
 				desaturate = ObjectDone(object) or nil, object = object, level = 1})
 		end
 	end
@@ -1007,7 +1062,7 @@ local function QuestsChanged()
 		local state = WorldState()
 		if state ~= worldState then
 			worldState = state
-			ns.Pins:MarkDirty()
+			ns.Pins:MarkDirty(WorldObjects) -- (its own pins only: the others kept by map stay)
 		end
 	end, 0.5)
 end

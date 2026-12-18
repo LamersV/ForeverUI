@@ -10,6 +10,31 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 
+F.AddStrings({
+	-- pins
+	PIER_HINT = "Click: waypoint  ·  Right-click: map of the destination",
+	RAID_ENTRANCE = "Raid entrance",
+	DUNGEON_RAID_ENTRANCE = "Dungeon and raid entrance",
+	DUNGEON_PATH = "Way to the entrance",
+	BOAT = "Boat",
+	ZEPPELIN = "Zeppelin",
+	TRAM = "Tram",
+	TO = "To %s",
+	FLIGHT = "Flight master",
+	FLIGHT_UNKNOWN = "Flight master (not discovered)",
+}, {
+	PIER_HINT = "Clique: marcar destino  ·  Clique direito: mapa do destino",
+	RAID_ENTRANCE = "Entrada da raide",
+	DUNGEON_RAID_ENTRANCE = "Entrada de masmorra e raide",
+	DUNGEON_PATH = "Caminho até a entrada",
+	BOAT = "Barco",
+	ZEPPELIN = "Zepelim",
+	TRAM = "Metrô",
+	TO = "Para %s",
+	FLIGHT = "Mestre de voo",
+	FLIGHT_UNKNOWN = "Mestre de voo (não descoberto)",
+})
+
 local Pins = ns.Pins
 local ZONE = ns.MAP_ZONE
 local CONTINENT = ns.MAP_CONTINENT
@@ -68,7 +93,7 @@ end
 
 ns.CollectMapData = CollectData -- (graveyards, Death.lua; the gathering places, Gathering.lua)
 
--- Entries are rebuilt per map change; their small tables are cheap and short-lived.
+-- Entries are kept by map (Pins:Remember) until the data or an option changes.
 local function NewEntry(item, x, y, sourceMap, icon, level)
 	-- (cluster: the same spot on a bigger map, as Blackrock Mountain from two zones, shares a pin)
 	return {item = item, x = x, y = y, wmap = sourceMap, wx = item.x, wy = item.y, icon = icon, level = level,
@@ -105,6 +130,11 @@ local function DungeonName(item)
 	return ns.Name(item.n)
 end
 
+-- The place's name, for the waypoint set by a click (Pins.lua: the marker in the world shows it).
+function Dungeons:Name(entry)
+	return DungeonName(entry.item)
+end
+
 function Dungeons:Tooltip(_, list)
 	for i, entry in ipairs(list) do
 		local item = entry.item
@@ -121,6 +151,7 @@ function Dungeons:Tooltip(_, list)
 end
 
 Pins:Register(Dungeons)
+Pins:Remember(Dungeons)
 
 
 --[[ Piers ]]--
@@ -177,6 +208,7 @@ function Piers:OnClick(_, button, entry)
 end
 
 Pins:Register(Piers)
+Pins:Remember(Piers)
 
 
 --[[ Flight masters ]]--
@@ -242,6 +274,10 @@ function Flights:Collect(mapID, info, add)
 	end
 end
 
+function Flights:Name(entry)
+	return entry.node.name
+end
+
 function Flights:Tooltip(_, list)
 	for i, entry in ipairs(list) do
 		if i > 1 then GameTooltip:AddLine(" ") end
@@ -251,6 +287,8 @@ function Flights:Tooltip(_, list)
 end
 
 Pins:Register(Flights)
+-- (by the character's side: the other side's masters are left out; the known ones: ReadKnownFlights)
+Pins:Remember(Flights, function() return UnitFactionGroup("player") or "-" end)
 
 -- At a flight master: every node the character can fly to (or is at) is known.
 local function ReadKnownFlights()
@@ -285,7 +323,7 @@ local function ReadKnownFlights()
 	-- (an empty read, the game not ready, must not gray out every flight master of the continent)
 	if found == 0 then return end
 	ns.char.flightMaps[continent] = true
-	Pins:MarkDirty()
+	Pins:MarkDirty(Flights)
 end
 
 ns:RegisterEvent("TAXIMAP_OPENED", function()

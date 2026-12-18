@@ -16,6 +16,17 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 
+F.AddStrings({
+	-- pins
+	TURN_IN = "Turn in: %s",
+	IN_PROGRESS = "In progress: %s",
+	MORE_GIVERS = "+%d more",
+}, {
+	TURN_IN = "Entregar: %s",
+	IN_PROGRESS = "Em andamento: %s",
+	MORE_GIVERS = "+%d outros",
+})
+
 local Pins = ns.Pins
 local ZONE = ns.MAP_ZONE
 local TOOLTIP_GIVERS = 8
@@ -60,7 +71,7 @@ local function CanLoadNow()
 			loadPending = true
 			C_Timer.After(readyAt - GetTime(), function()
 				loadPending = nil
-				Pins:MarkDirty()
+				Pins:MarkDirty(Quests)
 			end)
 		end
 		return false
@@ -75,7 +86,7 @@ end
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	if loadPending == "combat" then
 		loadPending = nil
-		Pins:MarkDirty()
+		Pins:MarkDirty(Quests)
 	end
 end)
 
@@ -336,7 +347,7 @@ function Quests:Reset()
 	stale = true
 	wipe(available)
 	wipe(giverQuests)
-	Pins:MarkDirty()
+	Pins:MarkDirty(Quests)
 end
 
 -- Quests in the log, not complete yet, that this giver takes back.
@@ -510,6 +521,23 @@ end
 
 Pins:Register(Quests)
 
+-- Kept by map (Pins:Remember) until the character's state changes (each Pins:MarkDirty(Quests) above
+-- and below), told apart by the turn-ins the game marks there itself (left to it: ShownByGame): none
+-- for a zone beside yours on the minimap, else by the quests the game shows on the map. Not kept
+-- before the data is loaded, nor on a continent (nothing there).
+local marks = {}
+Pins:Remember(Quests, function(_, mapID, info, context)
+	if not GIVERS or info.mapType < ZONE then return nil end
+	if not ns.db.turnins then return "" end
+	if context and context.neighbor then return "n" end
+	wipe(marks)
+	for _, quest in ipairs(ns.QuestAreas.QuestsOn(mapID) or NONE) do
+		local questID = quest.questID
+		if type(questID) == "number" and not ns.issecret(questID) then marks[#marks + 1] = questID end
+	end
+	return table.concat(marks, ",")
+end)
+
 -- The quest log changes often, in bursts (every objective, every loot): read once, LOG_SETTLE after
 -- the first update of a burst (the later ones do not put it off). Only a change in what is in it, or
 -- in what is complete, redraws, and only a change in what is in it reads availability again.
@@ -524,7 +552,7 @@ local function LogSettled()
 		stale = true
 	end
 	if changed then
-		Pins:MarkDirty()
+		Pins:MarkDirty(Quests)
 	end
 end
 
@@ -538,7 +566,7 @@ end)
 local function Changed()
 	if GIVERS then
 		stale = true
-		Pins:MarkDirty()
+		Pins:MarkDirty(Quests)
 	end
 end
 

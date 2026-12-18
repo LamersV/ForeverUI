@@ -8,7 +8,9 @@
 	and turned with it when the minimap rotates. On it: our pins (Minimap.lua, above),
 	the character's arrow (Arrow.lua), the group, an arrow on the edge toward what the game
 	tracks (the waypoint or a quest) when it is out of sight, the waypoint (on the edge when it is
-	farther) and a ripple where the minimap is pinged.
+	farther) and a ripple where the minimap is pinged. It moves with the minimap's engine
+	(Minimap\Core.lua: one reading of the position, facing and zoom a frame, stopped inside an
+	instance, where the game's minimap is the one shown).
 
 	Gone while ours shows: the game's own dots (mailbox, smith, innkeeper... the old
 	icons that cannot be repainted), the quest areas and the dots of tracked herbs, ores
@@ -23,6 +25,16 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	OWN_MINIMAP_ON = "own minimap on.",
+	OWN_MINIMAP_OFF = "own minimap off: the game's minimap.",
+}, {
+	OWN_MINIMAP_ON = "minimapa próprio ligado.",
+	OWN_MINIMAP_OFF = "minimapa próprio desligado: minimapa do jogo.",
+})
+
 local T = F.Theme
 
 local OwnMinimap = {}
@@ -32,7 +44,9 @@ local SQUARE = 1600 / 3 -- yards of a map square
 local MEMBER_SIZE = 12
 local WAYPOINT_SIZE = 20
 local ARROW_SIZE = 26 -- the edge arrow toward what is tracked
-local QUEST_ARROW = "Interface\\Minimap\\MiniMap-QuestArrow"
+-- our edge arrow (tools\make_tool_icons.py for now; the painted one: temp/prompts/icons/84-edge-arrow.md),
+-- greyed then tinted in the game's quest yellow
+local EDGE_ARROW = ns.PIN_MEDIA .. "edge_arrow"
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local UNITS_EVERY = 0.05
 
@@ -309,16 +323,7 @@ local function UpdateUnits(px, py, instance, perYard, s, c, turned)
 end
 
 local function UpdateWaypoint()
-	wayWorld = nil
-	local wmap, wx, wy = ns:GetWaypoint()
-	if wmap then
-		vector = vector or CreateVector2D(0, 0)
-		vector:SetXY(wx, wy)
-		local continent, world = C_Map.GetWorldPosFromMapPos(wmap, vector)
-		if world then
-			wayWorld = {world.x, world.y, continent}
-		end
-	end
+	wayWorld = ns:WaypointWorld() -- (Waypoint.lua: worked out once for each waypoint)
 	last.x = nil
 end
 
@@ -383,7 +388,7 @@ local function RedrawAreas()
 end
 
 -- The zone you are in: its areas (only when it changed; a subzone keeps them). True when
--- they are to be drawn again. Also looked at every ZONE_EVERY seconds (OnUpdate): right after
+-- they are to be drawn again. Also looked at every ZONE_EVERY seconds (the engine's step): right after
 -- a loading screen the game may not know the zone yet, and no zone event comes after it.
 local function LoadAreas()
 	if not areas then return false end
@@ -532,24 +537,26 @@ end
 -- Under the ground (Minimap/Pins.lua's MiniMap:IsUnderground: the game counts it as outdoors)
 -- our squares would show the surface above; the game's minimap shows the city's own map.
 
-local function OnUpdate(_, elapsed)
+-- A step of the minimap's engine (Minimap\Core.lua): now is its reading of this frame (nothing
+-- known inside an instance, where the engine is stopped and the game's minimap shows).
+local function Step(now)
+	local elapsed = now.elapsed or 0
 	-- (a placing due first: last.x is cleared until it is done, and the areas drawn at the frame
 	-- after it, once they have taken their new size)
 	if areasDirty and last.x then
 		areasDirty = false
 		RedrawAreas()
 	end
-	local px, py, _, instance = UnitPosition("player")
-	local set = px and instance and not issecret(instance) and ns.MinimapTiles[instance]
+	local px, py, instance = now.x, now.y, now.instance
+	local set = px and instance and ns.MinimapTiles[instance]
 	-- (the arrow over ours needs the facing even when the minimap does not turn)
-	local playerFacing = GetPlayerFacing and GetPlayerFacing()
-	if not set or issecret(px) or issecret(py) or type(playerFacing) ~= "number" or issecret(playerFacing)
-		or (IsIndoors and IsIndoors()) or ns.Minimap:IsUnderground() or UnitIsGhost("player")
+	local playerFacing = now.facing
+	if not set or not playerFacing or now.indoors or ns.Minimap:IsUnderground() or UnitIsGhost("player")
 		or (tracking and ns.db.ownMinimapTracking) then
 		if covering then -- (why, for /foui map areas log: worked out only when it changes)
-			local why = (not set and "no tiles for this map") or ((IsIndoors and IsIndoors()) and "indoors")
-				or (ns.Minimap:IsUnderground() and "underground") or (UnitIsGhost("player") and "ghost")
-				or (tracking and "tracking spell") or "position unknown"
+			local why = (now.paused and "instance") or (not set and "no tiles for this map")
+				or (now.indoors and "indoors") or (ns.Minimap:IsUnderground() and "underground")
+				or (UnitIsGhost("player") and "ghost") or (tracking and "tracking spell") or "position unknown"
 			Cover(false, why)
 		end
 		HideAreaTooltip()
@@ -565,19 +572,23 @@ local function OnUpdate(_, elapsed)
 	local facing = ns.Minimap:IsRotating() and playerFacing or 0
 	local width = Minimap:GetWidth()
 	if not (width and width > 0) then return end
-	-- yards across: the game's zoom, or ours past its widest (Minimap.lua)
-	local diameter = ns.Minimap.Diameter(Minimap:GetZoom(), false)
-	-- the squares only when the view changed; the group (which moves by itself) a few times a second
-	local moved = not (px == last.x and py == last.y and facing == last.facing and diameter == last.diameter and width == last.width)
+	-- the squares only when the view changed (the yards across asked of the game only then); the
+	-- group (which moves by itself) a few times a second
+	local zoom, extra = now.zoom, ns.Minimap.extraOut
+	local moved = not (px == last.x and py == last.y and facing == last.facing and zoom == last.zoom
+		and extra == last.extra and width == last.width)
 	unitsWait = unitsWait - elapsed
 	if not moved and unitsWait > 0 then return end
 	if moved then
-		last.x, last.y, last.facing, last.diameter, last.width = px, py, facing, diameter, width
+		-- yards across: the game's zoom, or ours past its widest (Minimap\Pins.lua)
+		local diameter = ns.Minimap.Diameter(zoom, false)
+		last.x, last.y, last.facing, last.zoom, last.extra, last.width = px, py, facing, zoom, extra, width
+		last.perYard = width / diameter
 		Draw(px, py, set, facing, diameter, width)
-		PlaceAreas(px, py, instance, width / diameter, facing)
+		PlaceAreas(px, py, instance, last.perYard, facing)
 	end
 	unitsWait = UNITS_EVERY
-	UpdateUnits(px, py, instance, width / diameter, sin(facing), cos(facing), facing ~= 0)
+	UpdateUnits(px, py, instance, last.perYard, sin(facing), cos(facing), facing ~= 0)
 end
 
 
@@ -604,7 +615,7 @@ local function Create()
 	end
 	local background = content:CreateTexture(nil, "BACKGROUND")
 	background:SetAllPoints()
-	background:SetColorTexture(0, 0, 0, 1)
+	background:SetColorTexture(T.RGBA("track")) -- (opaque: the game's minimap does not show through)
 	if mask then background:AddMaskTexture(mask) end
 
 	-- quest areas, over the squares (cut by the view; not turned with a turning minimap)
@@ -627,7 +638,9 @@ local function Create()
 	waypoint:SetVertexColor(F.Theme.RGBA("accent"))
 	waypoint:Hide()
 	targetArrow = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY", nil, 2))
-	targetArrow:SetTexture(QUEST_ARROW)
+	targetArrow:SetTexture(EDGE_ARROW)
+	targetArrow:SetDesaturated(true) -- (a painted arrow may come in colour: grey first, then the token)
+	targetArrow:SetVertexColor(T.RGBA("title"))
 	targetArrow:SetSize(ARROW_SIZE, ARROW_SIZE)
 	targetArrow:Hide()
 
@@ -656,7 +669,9 @@ local function Create()
 		end
 	end)
 
-	view:SetScript("OnUpdate", OnUpdate)
+	-- moved by the minimap's engine while the view shows (Minimap\Core.lua)
+	ns.Engine:Add("ownMinimap", Step, view)
+	ns.Engine:Want("ownMinimap", true)
 	view:SetScript("OnSizeChanged", function() last.x = nil end)
 	view:SetScript("OnHide", function()
 		Cover(false, "minimap hidden")
@@ -720,7 +735,7 @@ end)
 ns:RegisterEvent("MINIMAP_PING", function(_, _, x, y)
 	if view then pcall(ShowRipple, x, y) end
 end)
--- (turning the minimap on or off changes the facing used: seen by OnUpdate itself)
+-- (turning the minimap on or off changes the facing used: seen by the engine's step itself)
 ns:On("Login", function()
 	OwnMinimap:Apply()
 end)

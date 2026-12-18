@@ -8,6 +8,17 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 
+F.AddStrings({
+	-- settings
+	FILTER_MARKERS = "My markers",
+	FILTER_SERVICES_ON = "Show town services",
+	FILTER_MORE = "More options...",
+}, {
+	FILTER_MARKERS = "Meus marcadores",
+	FILTER_SERVICES_ON = "Mostrar os serviços das cidades",
+	FILTER_MORE = "Mais opções...",
+})
+
 local MapFilter = {}
 ns.MapFilter = MapFilter
 

@@ -19,6 +19,38 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	DETAIL_ALWAYS = "3D map",
+	DETAIL_ALWAYS_ON = "On: the minimap's pictures at any zoom.",
+	DETAIL_ALWAYS_OFF = "Off: they come in as you zoom in.",
+	ZOOM_IN = "Zoom in",
+	ZOOM_OUT = "Zoom out",
+	ZOOM_WHEEL = "Or the mouse wheel over the map (towards the cursor).",
+	ZOOM_CENTER = "Center on you",
+	ZOOM_CENTER_TIP = "And follow you as you walk (zooming with the wheel elsewhere, dragging or clicking the map stops it). From another map, it goes back to the one you are in.",
+	RESIZE_MAP = "Resize the map",
+	RESIZE_MAP_TIP = "Drag to make the window bigger or smaller (the map keeps its shape).",
+	OWN_MAP_IS_ON = "On: ForeverUI draws the map.",
+	OWN_MAP_IS_OFF = "Off: the game's map.",
+	OWN_MAP_TIP = "Click to switch (or /foui map mapa). Left-click a zone opens it, right-click goes back, Ctrl+click sets the waypoint.",
+}, {
+	DETAIL_ALWAYS = "Mapa 3D",
+	DETAIL_ALWAYS_ON = "Ligado: as imagens do minimapa em qualquer zoom.",
+	DETAIL_ALWAYS_OFF = "Desligado: elas aparecem ao aproximar.",
+	ZOOM_IN = "Aproximar",
+	ZOOM_OUT = "Afastar",
+	ZOOM_WHEEL = "Ou a rodinha do mouse sobre o mapa (na direção do cursor).",
+	ZOOM_CENTER = "Centralizar em você",
+	ZOOM_CENTER_TIP = "E seguir você enquanto anda (dar zoom com a rodinha em outro ponto, arrastar ou clicar no mapa interrompe). Em outro mapa, volta para o mapa em que você está.",
+	RESIZE_MAP = "Redimensionar o mapa",
+	RESIZE_MAP_TIP = "Arraste para deixar a janela maior ou menor (o mapa mantém o formato).",
+	OWN_MAP_IS_ON = "Ligado: o ForeverUI desenha o mapa.",
+	OWN_MAP_IS_OFF = "Desligado: mapa do jogo.",
+	OWN_MAP_TIP = "Clique para alternar (ou /foui map mapa). Clique numa zona para abri-la, clique direito volta, Ctrl+clique marca o destino.",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI

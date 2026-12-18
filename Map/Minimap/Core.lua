@@ -16,11 +16,16 @@
 
 	Pins are the expensive part, so: the list is built only when the zone or the
 	quests change (world positions computed once), and positions are recomputed
-	every frame only while the player moves, turns or zooms (standing still, the first
-	check stops there: Pins.lua's updater).
+	only while the player moves, turns or zooms (standing still, a comparison of what the
+	engine read stops there: Pins.lua's UpdatePins).
+
+	One engine (below) reads, once a frame, where the character is, which way it faces and the
+	zoom, and hands it to every part that follows the character: the arrow, the pins, our own
+	minimap, a turning compass, the destination in the world (WorldMarker.lua). It is stopped
+	inside an instance, where the game keeps the position to itself.
 
 	The files of Map\Minimap, in load order:
-	  Core.lua     the module, shared helpers and look, shape and border, scale, clutter
+	  Core.lua     the module, shared helpers and look, the engine, shape and border, scale, clutter
 	  Pins.lua     zoom range (in yards) and the world map's pins on the minimap
 	  Zoom.lua     wheel zoom, the tracking menu, pings
 	  Buttons.lua  the addon buttons' drawer, corner slots, adopted buttons
@@ -30,6 +35,14 @@
 
 local _, F = ...
 local ns = F.Map
+
+F.AddStrings({
+	-- settings
+	COMPASS_N = "N", COMPASS_E = "E", COMPASS_S = "S", COMPASS_W = "W",
+}, {
+	COMPASS_N = "N", COMPASS_E = "L", COMPASS_S = "S", COMPASS_W = "O",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 
@@ -41,6 +54,7 @@ local S = {}
 ns.MinimapState = S
 
 local max = math.max
+local issecret = ns.issecret
 
 local hiddenParent = CreateFrame("Frame")
 hiddenParent:Hide()
@@ -205,6 +219,112 @@ function S.FadeTextures(frame)
 end
 
 
+--[[ Engine: one update a frame for all that follows the character ]]--
+
+-- Each part says what it does with a reading (step), and may name one of our frames it lives on: it
+-- runs only while it is wanted and that frame is visible. The engine's own frame is shown only while
+-- one part runs, and never inside an instance (dungeons, raids, battlegrounds): there UnitPosition
+-- gives nil and the game draws its own minimap. Each running part is then handed, once, a reading
+-- with nothing known (PAUSED), so it steps aside: the game's arrow, the game's minimap, no pins,
+-- no marker in the world.
+local Engine = {}
+ns.Engine = Engine
+
+-- The reading, refreshed once a frame (or on demand, fresh: a zoom just changed):
+-- x, y, instance: the character in the world (nil where unknown or secret); facing (nil where
+-- secret); zoom: the game's minimap zoom; indoors: the game's IsIndoors; elapsed: since the last frame.
+local reading = {}
+local PAUSED = {paused = true, elapsed = 0, zoom = 0, indoors = false}
+local parts = {} -- in the order added: {key, step, frame, wanted, running, told}
+local byKey = {}
+local inInstance = false
+local engineFrame = CreateFrame("Frame")
+engineFrame:Hide()
+
+function Engine.Read(fresh)
+	local now = GetTime()
+	if not fresh and reading.time == now then return reading end
+	reading.time = now
+	local x, y, _, instance = UnitPosition("player")
+	if x == nil or issecret(x) or issecret(y) or issecret(instance) then
+		x, y, instance = nil, nil, nil
+	end
+	reading.x, reading.y, reading.instance = x, y, instance
+	local facing = GetPlayerFacing and GetPlayerFacing()
+	if type(facing) ~= "number" or issecret(facing) then facing = nil end
+	reading.facing = facing
+	local zoom = Minimap:GetZoom()
+	reading.zoom = type(zoom) == "number" and not issecret(zoom) and zoom or 0
+	reading.indoors = IsIndoors and IsIndoors() and true or false
+	return reading
+end
+
+engineFrame:SetScript("OnUpdate", function(_, elapsed)
+	local now = Engine.Read()
+	now.elapsed = elapsed
+	for i = 1, #parts do
+		local part = parts[i]
+		if part.running then part.step(now) end
+	end
+end)
+
+-- Which parts run, and whether the engine does. A part that starts while the engine is stopped
+-- for an instance is told so once.
+local function Check()
+	local any = false
+	for i = 1, #parts do
+		local part = parts[i]
+		part.running = part.wanted and (not part.frame or part.frame:IsVisible()) or false
+		any = any or part.running
+	end
+	engineFrame:SetShown(any and not inInstance)
+	for i = 1, #parts do
+		local part = parts[i]
+		if part.running and inInstance and not part.told then
+			part.told = true
+			part.step(PAUSED)
+		elseif not inInstance or not part.running then
+			part.told = false
+		end
+	end
+end
+Engine.Check = Check
+
+-- step(reading): what the part does each frame. frame (optional): one of ours it lives on.
+function Engine:Add(key, step, frame)
+	local part = {key = key, step = step, frame = frame, wanted = false}
+	parts[#parts + 1] = part
+	byKey[key] = part
+	if frame then
+		frame:HookScript("OnShow", Check)
+		frame:HookScript("OnHide", Check)
+	end
+end
+
+function Engine:Want(key, on)
+	local part = byKey[key]
+	on = on and true or false
+	if not part or part.wanted == on then return end
+	part.wanted = on
+	Check()
+end
+
+-- Whether the engine is stopped for an instance (the parts then show nothing of theirs).
+function Engine:IsPaused()
+	return inInstance
+end
+
+local function CheckInstance()
+	local inside = IsInInstance()
+	inside = not issecret(inside) and inside and true or false
+	if inside == inInstance then return end
+	inInstance = inside
+	Check()
+end
+ns:RegisterEvent("PLAYER_ENTERING_WORLD", CheckInstance)
+ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", CheckInstance)
+
+
 --[[ Shape and size ]]--
 
 local SQUARE_MASK = "Interface\\Buttons\\WHITE8X8"
@@ -288,7 +408,9 @@ end
 
 -- The square map hides the game's round compass: N, E, S and W are written inside its edges
 -- instead, north in the game's yellow. With the game's "rotate minimap" on they go round with
--- the map, along the square's edge; still, nothing runs.
+-- the map, along the square's edge (a part of the engine above); still, nothing runs. Where the
+-- facing is not known (inside an instance: the engine is stopped there), a turning map's
+-- letters are hidden rather than left pointing the wrong way.
 local COMPASS = {
 	{"COMPASS_N", 0, 1, "title"}, {"COMPASS_E", 1, 0, "text"},
 	{"COMPASS_S", 0, -1, "text"}, {"COMPASS_W", -1, 0, "text"},
@@ -297,10 +419,16 @@ local COMPASS_INSET = T.space.sm -- from the map's edge to a letter's centre
 local compass, compassFacing
 local rotating = false -- the game's "rotate minimap", kept by Rotation() (CVAR_UPDATE)
 
-local function PlaceCompass(force)
-	local facing = rotating and GetPlayerFacing and GetPlayerFacing() or 0
-	if F.IsSecret(facing) then facing = 0 end
-	if not force and facing == compassFacing then return end
+-- The letters for a facing (nil: not known, hidden while the map turns). force: placed again even
+-- for the same facing (the map's size changed); with no reading given, a fresh one.
+local function PlaceCompass(force, now)
+	local facing = 0
+	if rotating then
+		facing = (now or Engine.Read(force)).facing
+		if Engine:IsPaused() then facing = nil end
+	end
+	compass:SetAlpha(facing and 1 or 0)
+	if not facing or (not force and facing == compassFacing) then return end
 	compassFacing = facing
 	local half = math.min(Minimap:GetWidth(), Minimap:GetHeight()) / 2 - COMPASS_INSET
 	if half <= 0 then return end
@@ -335,12 +463,12 @@ function MiniMap:ApplyCompass()
 			text:SetText(ns.L[spec[1]])
 			compass.letters[i] = text
 		end
-		-- turns only with the game's option on, and then only while the character turns
-		local turner = CreateFrame("Frame", nil, compass)
-		turner:SetScript("OnUpdate", function() PlaceCompass() end)
+		-- turns only with the game's option on (a part of the engine), and then only while the
+		-- character turns
+		Engine:Add("compass", function(now) PlaceCompass(false, now) end, compass)
 		local function Rotation()
 			rotating = GetCVar("rotateMinimap") == "1"
-			turner:SetShown(rotating)
+			Engine:Want("compass", rotating)
 			PlaceCompass(true)
 		end
 		ns:RegisterEvent("CVAR_UPDATE", function(_, name)

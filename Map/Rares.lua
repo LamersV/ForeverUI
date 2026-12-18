@@ -20,6 +20,44 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- rares
+	RARE = "Rare",
+	RARE_ELITE = "Rare elite",
+	RARE_UNKNOWN = "Rare",
+	RARE_ALIVE = "Alive · seen %s",
+	RARE_DEAD = "Dead · %s",
+	RARE_CORPSE = "Corpse seen · %s",
+	RARE_MAYBE_GONE = "It may have been killed or wandered off since.",
+	RARE_APPROX = "Approximate position (where you were when you saw it).",
+	RARE_NOW = "just now",
+	RARE_ALERT = "Rare: %s",
+	RARE_ALERT_CHAT = "rare |cffffd200%s|r alive at %s",
+	RARE_OFF = "rares are turned off in the options.",
+	RARE_NO_VIGNETTES = "this client has no vignette API: rares come only from nameplates, target and mouseover.",
+	RARE_VIGNETTES = "vignettes the game gives now: %d",
+	RARE_SEEN = "rares on the map: %d  ·  |cffffd200/foui map rares clear|r forgets them",
+	RARE_CLEARED = "rares forgotten.",
+}, {
+	RARE = "Raro",
+	RARE_ELITE = "Raro elite",
+	RARE_UNKNOWN = "Raro",
+	RARE_ALIVE = "Vivo · visto %s",
+	RARE_DEAD = "Morto · %s",
+	RARE_CORPSE = "Corpo visto · %s",
+	RARE_MAYBE_GONE = "Pode ter sido morto ou ter andado desde então.",
+	RARE_APPROX = "Posição aproximada (onde você estava quando o viu).",
+	RARE_NOW = "agora",
+	RARE_ALERT = "Raro: %s",
+	RARE_ALERT_CHAT = "raro |cffffd200%s|r vivo em %s",
+	RARE_OFF = "os raros estão desligados nas opções.",
+	RARE_NO_VIGNETTES = "este cliente não tem a API de vinhetas: raros vêm só das placas de nome, alvo e mouse.",
+	RARE_VIGNETTES = "vinhetas que o jogo informa agora: %d",
+	RARE_SEEN = "raros no mapa: %d  ·  |cffffd200/foui map raros limpar|r esquece todos",
+	RARE_CLEARED = "raros esquecidos.",
+})
+
 local Pins = ns.Pins
 local issecret = ns.issecret
 
@@ -96,9 +134,11 @@ local function CountActive()
 	return count, alive
 end
 
+local Provider -- the pins' provider (below)
+
 local function Changed()
 	activeCount = CountActive()
-	Pins:MarkDirty()
+	Pins:MarkDirty(Provider) -- (its own pins only: the others kept by map stay)
 end
 
 -- "now", "5 min", "1h 20min"
@@ -313,7 +353,7 @@ end
 
 --[[ Pins ]]--
 
-local Provider = {}
+Provider = {}
 -- our painted skulls (Media\Pins): silver, gold for elites, gray stone once dead
 local ICON = ns.PIN_MEDIA .. "rare"
 local ICON_ELITE = ns.PIN_MEDIA .. "rare_elite"
@@ -340,6 +380,11 @@ function Provider:Collect(mapID, info, add)
 			end
 		end
 	end
+end
+
+-- The rare's name, for the waypoint set by a click (Pins.lua: the marker in the world shows it).
+function Provider:Name(entry)
+	return entry.rare.n
 end
 
 function Provider:Tooltip(_, list)

@@ -85,8 +85,7 @@ F.AddStrings({
 	GATHER_CLICK_MAP = "Clique: abrir o mapa nesta zona",
 })
 
-local L = F.L -- (F.AddStrings writes there; the map's own strings: ns.L)
-local ML = ns.L
+local L = ns.L
 
 local NEAR = 0.006 -- of the zone map: about 15-25 yards in a classic zone
 local MAX_PER_MAP = 1500
@@ -97,6 +96,7 @@ local TRACKING = {herb = 2383, ore = 2580} -- Find Herbs, Find Minerals (the pro
 local SCALE = 0.75
 
 local nodes -- ns.db.gatherNodes
+local Provider = {} -- the pins' provider (below): its entries kept by map, let go when a place is learned
 local kinds -- spell name or icon -> kind (read once the client answers)
 local sent -- {kind, name, castGUID, at}
 
@@ -184,7 +184,7 @@ local function Remember(kind, name)
 	end
 	node.last = now
 	if name then node.names[name] = (node.names[name] or 0) + 1 end
-	Pins:MarkDirty()
+	Pins:MarkDirty(Provider)
 end
 
 local function OnSucceeded(_, unit, castGUID)
@@ -217,8 +217,6 @@ local function Gathers(kind)
 	return trained[kind] ~= false
 end
 
-local Provider = {}
-
 function Provider:IsEnabled()
 	return ns.db.gather and nodes ~= nil
 end
@@ -237,9 +235,9 @@ end
 
 local function Ago(stamp)
 	local minutes = math.floor((time() - (stamp or 0)) / 60)
-	if minutes < 60 then return ML.RARE_MINUTES:format(math.max(minutes, 1)) end
+	if minutes < 60 then return L.RARE_MINUTES:format(math.max(minutes, 1)) end
 	if minutes >= 1440 then return date("%d/%m", stamp) end
-	return ML.RARE_HOURS:format(math.floor(minutes / 60), minutes % 60)
+	return L.RARE_HOURS:format(math.floor(minutes / 60), minutes % 60)
 end
 
 function Provider:Tooltip(_, list)
@@ -258,6 +256,11 @@ function Provider:Tooltip(_, list)
 end
 
 Pins:Register(Provider)
+-- (kept by map, Pins:Remember: with "only mine" by the kinds this character gathers)
+Pins:Remember(Provider, function()
+	if not ns.db.gatherOnlyMine then return "all" end
+	return (Gathers("herb") and "h" or "") .. (Gathers("ore") and "o" or "")
+end)
 
 
 --[[ The page: a tab of the character window ]]--
@@ -379,13 +382,13 @@ local function Build(frame, content)
 	frame.show = UI.Check(content, {label = L.OPT_GATHER, tooltip = {L.OPT_GATHER, L.OPT_GATHER_TIP},
 		get = function() return ns.db.gather end, onChange = function(on)
 			ns.db.gather = on
-			Pins:MarkDirty()
+			Pins:MarkDirty(Provider)
 		end})
 	frame.show:SetPoint("TOPLEFT")
 	frame.mine = UI.Check(content, {label = L.OPT_GATHER_MINE, tooltip = {L.OPT_GATHER_MINE, L.OPT_GATHER_MINE_TIP},
 		get = function() return ns.db.gatherOnlyMine end, onChange = function(on)
 			ns.db.gatherOnlyMine = on
-			Pins:MarkDirty()
+			Pins:MarkDirty(Provider)
 		end})
 	frame.mine:SetPoint("TOPLEFT", frame.show, "BOTTOMLEFT", 0, -T.space.xs)
 	frame.forget = UI.Link(content, {text = L.GATHER_FORGET, onClick = function()
@@ -426,7 +429,7 @@ end
 
 function Gathering:Clear()
 	if nodes then wipe(nodes) end
-	Pins:MarkDirty()
+	Pins:MarkDirty(Provider)
 	ns:Print(L.GATHER_CLEARED)
 	if page then page:Refresh() end
 end

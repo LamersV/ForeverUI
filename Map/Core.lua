@@ -8,11 +8,16 @@
 
 local _, F = ...
 local ns = F:NewDomain("Map", {defer = "timer"})
+ns.L = F.L -- (every string is in F.L: each file adds its own with F.AddStrings)
 
 F.AddStrings({
 	MAP_OPEN_COMBAT = "The map opens after the fight.",
+	WAY_USAGE = "usage: /way 45.2 33.1 [name] (in your zone) or /way <map ID> 45.2 33.1 [name]",
+	WAY_SET = "waypoint: %s %.1f, %.1f",
 }, {
 	MAP_OPEN_COMBAT = "O mapa abre depois da luta.",
+	WAY_USAGE = "uso: /way 45,2 33,1 [nome] (na sua zona) ou /way <ID do mapa> 45,2 33,1 [nome]",
+	WAY_SET = "destino: %s %.1f, %.1f",
 })
 
 -- (the core's, Core/Core.lua: under the name the map's files use)
@@ -145,6 +150,7 @@ ns.defaults = {
 	flightPositions = {}, -- the banner's place
 	flightList = true, -- the destinations beside the flight map (FlightList.lua)
 	flightFavorites = {}, -- flight point name -> true: listed first (any character)
+	worldMarker = true, -- the waypoint marked in the 3D world (WorldMarker.lua)
 }
 
 ns.charDefaults = {
@@ -569,7 +575,15 @@ local function Way(text)
 		ns:Print(ns.L.WAY_USAGE)
 		return
 	end
-	if ns:SetWaypoint(mapID, x, y) then
+	-- the text beside the numbers names the place, shown by the marker in the world: after them
+	-- ("/way 45 33 Copper vein"), or before them ("/way Copper vein 45 33")
+	local name
+	if text:match("^%s*%d") then
+		name = text:match("^[%s%d%.,]*(.-)%s*$")
+	else
+		name = text:match("^%s*(.-)[%s%d%.,]*$")
+	end
+	if ns:SetWaypoint(mapID, x, y, name ~= "" and name or nil) then
 		ns:Print(ns.L.WAY_SET:format(ns.MapName(mapID) or mapID, x * 100, y * 100))
 	else
 		ns:Print(ns.L.WAY_INVALID)
@@ -600,6 +614,8 @@ ns:RegisterCommand("map", function(msg)
 		ns.DungeonTracker:OpenHistory(rest ~= "" and rest or nil)
 	elseif cmd == "raio" or cmd == "radius" then
 		ns.Minimap.ReportRadius()
+	elseif cmd == "destino" or cmd == "destination" then
+		ns.WorldMarker:Report()
 	elseif cmd == "areas" then
 		ns.QuestAreas:Report(rest)
 	elseif cmd == "pinos" or cmd == "pins" then

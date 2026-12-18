@@ -16,6 +16,13 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 
+F.AddStrings({
+	-- settings
+	ZONE_FISHING = "Fishing",
+}, {
+	ZONE_FISHING = "Pesca",
+})
+
 local ZoneLevels = {}
 ns.ZoneLevels = ZoneLevels
 

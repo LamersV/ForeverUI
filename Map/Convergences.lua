@@ -11,6 +11,15 @@ local _, F = ...
 local ns = F.Map
 local L = ns.L
 
+F.AddStrings({
+	-- pins
+	CONVERGENCE_ELEMENTAL = "Elemental Convergence",
+	CONVERGENCE_LEYLINE = "Ley Line",
+}, {
+	CONVERGENCE_ELEMENTAL = "Convergência elemental",
+	CONVERGENCE_LEYLINE = "Linha de Ley",
+})
+
 local ZONE = ns.MAP_ZONE
 local floor = math.floor
 
@@ -100,3 +109,5 @@ function Convergences:Tooltip(_, list)
 end
 
 ns.Pins:Register(Convergences)
+-- (by the character's side: its own kind of points)
+ns.Pins:Remember(Convergences, function() return UnitFactionGroup("player") or "-" end)

@@ -5,6 +5,16 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	MINI_TRACKING_NONE = "Nothing to track",
+	MINI_TRACKING_FAIL = "the game did not allow changing this tracking here.",
+}, {
+	MINI_TRACKING_NONE = "Nada para rastrear",
+	MINI_TRACKING_FAIL = "o jogo não deixou mudar este rastreamento aqui.",
+})
+
 local MiniMap = ns.Minimap
 local S = ns.MinimapState
 

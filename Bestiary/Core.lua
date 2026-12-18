@@ -370,11 +370,11 @@ end
 
 -- Our map opened on a place an NPC was seen, with the waypoint on it: by the map's own way
 -- (F.Map.OpenMapAt: out of combat, the game's map never set by our code), else, on a version
--- without it, the game's map opened on it as before.
-function ns.ShowSpot(spot)
+-- without it, the game's map opened on it as before. name: the NPC's (shown by the marker in the world).
+function ns.ShowSpot(spot, name)
 	local map = F.Map
 	if type(spot) ~= "table" or type(spot[1]) ~= "number" or not map then return end
-	if map.SetWaypoint then map:SetWaypoint(spot[1], spot[2], spot[3]) end
+	if map.SetWaypoint then map:SetWaypoint(spot[1], spot[2], spot[3], type(name) == "string" and name or nil) end
 	if type(map.OpenMapAt) == "function" then
 		map.OpenMapAt(spot[1])
 	elseif OpenWorldMap then

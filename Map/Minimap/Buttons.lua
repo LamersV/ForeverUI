@@ -11,6 +11,16 @@
 local _, F = ...
 local ns = F.Map
 local L = ns.L
+
+F.AddStrings({
+	-- settings
+	MINI_BUTTONS = "Addon buttons",
+	MINI_BUTTONS_HINT = "%d addons. Click: the game's addon menu.",
+}, {
+	MINI_BUTTONS = "Botões de addons",
+	MINI_BUTTONS_HINT = "%d addons. Clique: menu de addons do jogo.",
+})
+
 local MiniMap = ns.Minimap
 local S = ns.MinimapState
 local T = F.Theme

@@ -9,8 +9,10 @@
 	(OwnMap.lua) and minimap.
 	Minimap: the game's arrow cannot be relied on to take another texture, so ours is
 	drawn over the map's center and turned with the character (it points up when the
-	minimap itself turns); the game's is hidden when the client allows it. Where the
-	game keeps the facing secret (some instances), ours steps aside for the game's.
+	minimap itself turns); the game's is hidden when the client allows it. It turns with the
+	minimap's engine (Minimap\Core.lua: one reading of the facing a frame). Where the facing is
+	not known (kept secret, or inside an instance, where the engine is stopped), ours steps aside
+	for the game's, which the game turns by itself.
 --]]
 
 local _, F = ...
@@ -25,8 +27,6 @@ Arrow.GAME_MAP = "Interface\\WorldMap\\WorldMapArrow"
 local GAME_MINIMAP = "Interface\\Minimap\\MinimapArrow"
 local MINI_SIZE = 27 -- the art fills about 72% of it
 local GAME_SIZE = 24 -- the game's arrow, drawn by us over our own minimap
-
-local issecret = ns.issecret
 
 
 --[[ Minimap ]]--
@@ -43,12 +43,13 @@ local function HideGame(hide)
 	end
 end
 
-local function Update()
-	local facing = 0
-	if not ns.Minimap:IsRotating() then -- (a turning minimap keeps the arrow pointing up)
-		facing = GetPlayerFacing and GetPlayerFacing()
-		if type(facing) ~= "number" or issecret(facing) then
-			-- unknown here: the game's arrow, which always knows
+-- now: the engine's reading (a fresh one when none is given).
+local function Update(now)
+	local facing = 0 -- (a turning minimap keeps the arrow pointing up: nothing to read)
+	if not ns.Minimap:IsRotating() then
+		facing = not ns.Engine:IsPaused() and (now or ns.Engine.Read()).facing or nil
+		if not facing then
+			-- unknown here (kept secret, or inside an instance): the game's arrow, which always knows
 			arrow:Hide()
 			HideGame(false)
 			lastFacing = nil
@@ -78,7 +79,18 @@ local function ApplyMinimap()
 			arrow = holder:CreateTexture(nil, "OVERLAY")
 			arrow:SetPoint("CENTER")
 			arrow:Hide()
-			holder:SetScript("OnUpdate", Update)
+			ns.Engine:Add("arrow", Update, holder)
+			ns.Engine:Want("arrow", true)
+			-- the game's "rotate minimap" turned on or off (also inside an instance, engine stopped)
+			ns:RegisterEvent("CVAR_UPDATE", function(_, name)
+				-- (after Minimap\Pins.lua's own handler has read it: IsRotating)
+				if (name == "rotateMinimap" or name == "ROTATE_MINIMAP") and holder:IsVisible() then
+					ns:Defer("miniArrowTurn", function()
+						lastFacing = nil
+						Update()
+					end, 0)
+				end
+			end)
 		end
 		arrow:SetTexture(ns.db.playerArrow and Arrow.TEXTURE or GAME_MINIMAP)
 		arrow:SetSize(ns.db.playerArrow and MINI_SIZE or GAME_SIZE, ns.db.playerArrow and MINI_SIZE or GAME_SIZE)
