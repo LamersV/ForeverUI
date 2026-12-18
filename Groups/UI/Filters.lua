@@ -11,6 +11,98 @@
 
 local _, F = ...
 local ns = F.Groups
+
+F.AddStrings({
+	-- general
+	SETTINGS = "Settings",
+	-- search row
+	CATEGORY = "Category",
+	ALL_ACTIVITIES = "All activities",
+	ACTIVITIES_SELECTED = "%d activities",
+	NO_CATEGORIES = "No category available",
+	TEXT_FILTER = "Filter results",
+	TEXT_FILTER_TIP = "Narrows the current list as you type: leader, comment, activity and zone. No new search needed.",
+	ROLE_CHECK = "Role check",
+	ROLE_CHECK_LEADER = "Only the group leader or an assistant can start a role check.",
+	-- filters
+	FILTERS = "Filters",
+	SECTION_CHANGED = "Changed filters in this folded section still apply.",
+	SECTION_GROUPS = "Groups",
+	GROUP_TANK_AVAILABLE = "Needs tank",
+	GROUP_HEALER_AVAILABLE = "Needs healer",
+	GROUP_DAMAGE_AVAILABLE = "Needs damage",
+	GROUP_HAS_TANK = "Has tank",
+	GROUP_HAS_HEALER = "Has healer",
+	HIDE_GROUPS_WITH = "Hide groups with:",
+	SECTION_PLAYERS = "Players",
+	ROLE_TANK = "Tank",
+	ROLE_HEALER = "Healer",
+	ROLE_DAMAGE = "Damage",
+	LEVEL = "Level",
+	SECTION_CLASSES = "Player classes",
+	SECTION_MORE = "More",
+	PLAYSTYLE = "Playstyle",
+	LANGUAGES = "Languages",
+	NONE = "None",
+	ALL = "All",
+	DEFAULT = "Default",
+	SELECTED_COUNT = "%d selected",
+	CLASSES_SELECTED = "%d classes",
+	SELECT_ALL = "All",
+	UNSELECT_ALL = "None",
+	NO_LANGUAGES = "No languages available",
+	RESET = "Reset",
+	MY_FILTERS = "My filters",
+	SAVE_FILTER = "Save",
+	DELETE = "Delete",
+	MY_FILTER_PROMPT = "Name for these filters:",
+	MY_FILTER_SAVED = "filters saved as \"%s\".",
+	MY_FILTER_APPLIED = "filters \"%s\" applied. Click Search.",
+}, {
+	SETTINGS = "Opções",
+	CATEGORY = "Categoria",
+	ALL_ACTIVITIES = "Todas as atividades",
+	ACTIVITIES_SELECTED = "%d atividades",
+	NO_CATEGORIES = "Nenhuma categoria disponível",
+	TEXT_FILTER = "Filtrar resultados",
+	TEXT_FILTER_TIP = "Filtra a lista atual enquanto você digita: líder, comentário, atividade e zona. Não precisa buscar de novo.",
+	ROLE_CHECK = "Verificar funções",
+	ROLE_CHECK_LEADER = "Só o líder do grupo ou um assistente pode verificar funções.",
+	FILTERS = "Filtros",
+	SECTION_CHANGED = "Os filtros alterados nesta seção recolhida continuam valendo.",
+	SECTION_GROUPS = "Grupos",
+	GROUP_TANK_AVAILABLE = "Falta tanque",
+	GROUP_HEALER_AVAILABLE = "Falta cura",
+	GROUP_DAMAGE_AVAILABLE = "Falta dano",
+	GROUP_HAS_TANK = "Tem tanque",
+	GROUP_HAS_HEALER = "Tem cura",
+	HIDE_GROUPS_WITH = "Esconder grupos com:",
+	SECTION_PLAYERS = "Jogadores",
+	ROLE_TANK = "Tanque",
+	ROLE_HEALER = "Cura",
+	ROLE_DAMAGE = "Dano",
+	LEVEL = "Nível",
+	SECTION_CLASSES = "Classes dos jogadores",
+	SECTION_MORE = "Mais",
+	PLAYSTYLE = "Estilo de jogo",
+	LANGUAGES = "Idiomas",
+	NONE = "Nenhuma",
+	ALL = "Todos",
+	DEFAULT = "Padrão",
+	SELECTED_COUNT = "%d selecionados",
+	CLASSES_SELECTED = "%d classes",
+	SELECT_ALL = "Todas",
+	UNSELECT_ALL = "Nenhuma",
+	NO_LANGUAGES = "Nenhum idioma disponível",
+	RESET = "Restaurar",
+	MY_FILTERS = "Meus filtros",
+	SAVE_FILTER = "Salvar",
+	DELETE = "Excluir",
+	MY_FILTER_PROMPT = "Nome para estes filtros:",
+	MY_FILTER_SAVED = "filtros salvos como \"%s\".",
+	MY_FILTER_APPLIED = "filtros \"%s\" aplicados. Clique em Buscar.",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -454,9 +546,8 @@ local function BuildSearchRow()
 	search:SetPoint("LEFT", panel.Activity, "RIGHT", 6, 0)
 	panel.Search = search
 
-	local gear = UI.IconButton(panel, {icon = "OptionsIcon-Brown", atlas = true, size = T.size.iconButton,
+	local gear = UI.IconButton(panel, {icon = "cog", size = T.size.iconButton, -- (the theme's gear)
 		iconSize = T.size.icon, tooltip = L.SETTINGS, onClick = function() ns:OpenSettings() end})
-	gear.fuiIcon:SetDesaturated(true) -- (the theme's tint, not the atlas' brown)
 	gear:RegisterForClicks("LeftButtonUp")
 	gear:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -8)
 

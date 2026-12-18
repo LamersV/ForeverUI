@@ -235,12 +235,19 @@ local function Gone(f)
 	if UF.IsDead(unit) then return Yes(UnitIsGhost(unit)) and L.UF_GHOST or DEAD_TEXT end
 end
 
+-- The bars' colours only when they can change (a new member, a redraw, UNIT_CONNECTION /
+-- UNIT_FLAGS; the power's on UNIT_DISPLAYPOWER), never on a health or power tick.
+local function UpdateColors(f)
+	local unit = f.fuiUnit
+	f.Health:SetStatusBarColor(UF.HealthColor(unit, UF.Opt("party", "classColor")))
+	f.Power:SetStatusBarColor(UF.PowerColor(unit))
+end
+
 local function UpdateHealth(f)
 	local unit = f.fuiUnit
 	local bar = f.Health
 	bar:SetMinMaxValues(0, UnitHealthMax(unit))
 	bar:SetValue(UnitHealth(unit))
-	bar:SetStatusBarColor(UF.HealthColor(unit, UF.Opt("party", "classColor")))
 	UF.UpdateHealPrediction(f)
 	local gone = Gone(f)
 	f.portrait:SetDesaturated(gone and true or false)
@@ -272,7 +279,6 @@ local function UpdatePower(f)
 	local bar = f.Power
 	bar:SetMinMaxValues(0, max)
 	bar:SetValue(UnitPower(unit, powerType))
-	bar:SetStatusBarColor(UF.PowerColor(unit))
 	local empty = canaccess(max) and (not max or max == 0)
 	if not UF.Opt("party", "powerText") or empty or Gone(f) then
 		f.powerText:SetText("")
@@ -318,6 +324,7 @@ local function UpdateAll(f)
 	UpdatePortrait(f)
 	UpdateHealth(f)
 	UpdatePower(f)
+	UpdateColors(f)
 	UpdateRim(f)
 	UpdateRange(f)
 end
@@ -335,6 +342,7 @@ local function OnEvent(f, event)
 		UpdateHealth(f)
 	elseif POWER_EVENTS[event] then
 		UpdatePower(f)
+		if event == "UNIT_DISPLAYPOWER" then UpdateColors(f) end
 	elseif event == "UNIT_THREAT_SITUATION_UPDATE" or event == "PLAYER_TARGET_CHANGED" then
 		UpdateRim(f)
 	elseif event == "UNIT_IN_RANGE_UPDATE" then
@@ -354,6 +362,7 @@ local function OnEvent(f, event)
 	elseif event == "UNIT_CONNECTION" or event == "UNIT_FLAGS" then
 		UpdateHealth(f)
 		UpdatePower(f)
+		UpdateColors(f)
 	else
 		-- the member behind the token changed (roster), or a loading screen ended
 		UpdateAll(f)

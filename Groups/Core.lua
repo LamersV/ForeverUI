@@ -14,6 +14,14 @@
 
 local _, F = ...
 local ns = F:NewDomain("Groups", {defer = "timer"})
+ns.L = F.L -- (every string is in F.L: each file adds its own with F.AddStrings)
+
+F.AddStrings({
+	-- general
+	SLASH_HELP = "/foui groups: open or close  ·  /foui groups config: settings  ·  /foui groups reset: window position",
+}, {
+	SLASH_HELP = "/foui groups: abrir ou fechar  ·  /foui groups config: opções  ·  /foui groups reset: posição da janela",
+})
 
 ns.name = "ForeverGroups"
 ns.title = "|cff4fc3f7Forever|rGroups"
@@ -52,7 +60,7 @@ ns.defaults = {
 		markFriends = true,
 		playerSort = "newest",
 		minimap = {hide = false, angle = 225},
-		window = {},
+		window = nil, -- the window's place and size, kept by UI.Window (F.SavePoint)
 		filters = nil, -- the Filters tab as last searched (see Data.lua)
 		category = nil, -- last searched category
 		myFilters = {}, -- {name = ..., filters = {...}} in save order
@@ -64,9 +72,26 @@ ns.defaults = {
 	},
 }
 
+-- The window's place was its centre's offset from the screen's centre, in UIParent units, and its
+-- size ({x, y, width, height}); since 17/12 UI.Window keeps it as every window does (F.SavePoint:
+-- {point, relPoint, x, y, width, height}). Moved once: the same centre, the same size.
+local function MigrateWindow(db)
+	local old = db.window
+	if type(old) ~= "table" or type(old[1]) == "string" then return end
+	db.window = nil
+	if type(old.x) == "number" and type(old.y) == "number" then
+		local entry = {"CENTER", "CENTER", old.x, old.y}
+		if type(old.width) == "number" and type(old.height) == "number" then
+			entry[5], entry[6] = old.width, old.height
+		end
+		db.window = entry
+	end
+end
+
 -- After the core opened the saved data (Core/Data.lua registers its handler first).
 ns:OnLoad(function()
 	local db, char = F:DomainData("groups")
+	MigrateWindow(db)
 	F.MergeDefaults(db, ns.defaults.account)
 	F.MergeDefaults(char, ns.defaults.char)
 	ns.db, ns.char = db, char
@@ -138,7 +163,8 @@ function ns.PaintActionButton(button)
 end
 
 -- A small square action button on a row (invite, ask to join), behind the shared cooldown; the
--- row sets button.action. icon: a theme icon name ("plus"), or an atlas with atlas = true.
+-- row sets button.action. icon: a theme icon name ("plus") or a file of ours (UI.IconButton), or
+-- an atlas with atlas = true.
 function ns.ActionButton(parent, icon, tooltip, atlas)
 	local button = F.UI.IconButton(parent, {icon = icon, atlas = atlas, size = 22, iconSize = 14,
 		style = "button", color = "text", sound = false, tooltip = tooltip,

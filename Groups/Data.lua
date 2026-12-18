@@ -12,6 +12,18 @@
 
 local _, F = ...
 local ns = F.Groups
+
+F.AddStrings({
+	-- filters
+	MY_FILTER_EMPTY = "type a name for the filters.",
+	MY_FILTER_EXISTS = "there are already filters with this name.",
+	MY_FILTERS_FULL = "you can keep up to 10 saved filters. Delete one first.",
+}, {
+	MY_FILTER_EMPTY = "digite um nome para os filtros.",
+	MY_FILTER_EXISTS = "já existem filtros com esse nome.",
+	MY_FILTERS_FULL = "dá para guardar até 10 filtros. Exclua um antes.",
+})
+
 local L
 
 local Data = {}

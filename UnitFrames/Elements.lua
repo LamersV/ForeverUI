@@ -300,13 +300,28 @@ function UF.UpdateLevel(f)
 	end
 end
 
+-- The bars' colours, only when they can change: a new unit behind the token or a redraw
+-- (UpdateAll), UNIT_FACTION / UNIT_FLAGS / UNIT_CONNECTION (reaction, tapped, PvP, offline) and,
+-- for the power, UNIT_DISPLAYPOWER; never on a health or power tick (Core.lua's OnEvent). Each
+-- SetStatusBarColor repaints the rounded fill too (Layout.lua's NewBar).
+function UF.UpdateHealthColor(f)
+	local unit = f.fuiUnit
+	if not UF.Exists(unit) then return end
+	f.Health:SetStatusBarColor(HealthColor(unit, UF.Opt(f, "classColor")))
+end
+
+function UF.UpdatePowerColor(f)
+	local unit = f.fuiUnit
+	if not UF.Exists(unit) then return end
+	f.Power:SetStatusBarColor(PowerColor(unit))
+end
+
 function UF.UpdateHealth(f)
 	local unit = f.fuiUnit
 	if not UF.Exists(unit) then return end
 	local bar = f.Health
 	bar:SetMinMaxValues(0, UnitHealthMax(unit))
 	bar:SetValue(UnitHealth(unit))
-	bar:SetStatusBarColor(HealthColor(unit, UF.Opt(f, "classColor")))
 
 	local text = f.HealthText
 	local mode = UF.Opt(f, "healthText")
@@ -363,7 +378,6 @@ function UF.UpdatePower(f)
 	local max = UnitPowerMax(unit, powerType)
 	bar:SetMinMaxValues(0, max)
 	bar:SetValue(UnitPower(unit, powerType))
-	bar:SetStatusBarColor(PowerColor(unit))
 	local text = f.PowerText
 	if not f.sizes or not f.sizes.powerText then return end
 	local empty = canaccess(max) and (not max or max == 0)

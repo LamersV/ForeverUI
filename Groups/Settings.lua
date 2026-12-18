@@ -9,6 +9,67 @@
 local _, F = ...
 local ns = F.Groups
 local L = ns.L
+
+F.AddStrings({
+	-- messages
+	SET_MESSAGE_LANGUAGE = "Language",
+	-- settings
+	SET_MESSAGES = "Messages",
+	SET_ASK_WHISPER = "\"Ask to join\" whispers the message to the group leader",
+	SET_ASK_WHISPER_TIP = "Off: the button only opens a whisper to the leader.",
+	SET_ASK_MESSAGE = "\"Ask to join\" message",
+	SET_ASK_PLACEHOLDERS = "|cffffd200%class%|r class  ·  |cffffd200%level%|r level  ·  |cffffd200%talents%|r main talent tree  ·  |cffffd200%points%|r talent points (11/5/35)  ·  |cffffd200%role%|r roles chosen in the finder  ·  |cffffd200%name%|r leader",
+	SET_INVITE_WHISPER = "\"Invite\" also whispers the message to the player",
+	SET_INVITE_WHISPER_TIP = "Only when you lead the group or are alone.",
+	SET_INVITE_MESSAGE = "\"Invite\" message",
+	SET_INVITE_PLACEHOLDERS = "|cffffd200%dungeon%|r activities of your listing (or ticked in the filters)  ·  |cffffd200%name%|r player",
+	SET_PER_CHARACTER = "Messages are saved per character and per language: the boxes show the language chosen above (also at the bottom of the window). Clear a box to go back to the default message. Activity names (%dungeon%) stay in the game's language.",
+	SET_SEARCH = "Search",
+	SET_ALL_LEVELS = "Show activities of every level",
+	SET_ALL_LEVELS_TIP = "Off: only activities whose suggested level range includes yours.",
+	SET_LEVEL_RANGES = "Show level ranges in the activity list",
+	SET_MARK_GUILD = "Mark and list guild members first",
+	SET_MARK_FRIENDS = "Mark and list friends first",
+	SET_SORT = "Sort players by",
+	SORT_NEWEST = "newest first",
+	SORT_OLDEST = "oldest first",
+	SORT_LEVELHIGH = "highest level",
+	SORT_LEVELLOW = "lowest level",
+	SORT_CLASS = "class",
+	SET_LOG_SIZE = "Whispers kept in the log",
+	SET_INTERFACE = "Interface",
+	SET_RESET_WINDOW = "Reset window position and size",
+	SET_KEYBIND = "Key to open the window: Options > Keybindings > ForeverUI.",
+}, {
+	SET_MESSAGE_LANGUAGE = "Idioma",
+	SET_MESSAGES = "Mensagens",
+	SET_ASK_WHISPER = "\"Pedir para entrar\" sussurra a mensagem ao líder do grupo",
+	SET_ASK_WHISPER_TIP = "Desligado: o botão só abre um sussurro para o líder.",
+	SET_ASK_MESSAGE = "Mensagem de \"Pedir para entrar\"",
+	SET_ASK_PLACEHOLDERS = "|cffffd200%class%|r classe  ·  |cffffd200%level%|r nível  ·  |cffffd200%talents%|r árvore principal  ·  |cffffd200%points%|r pontos (11/5/35)  ·  |cffffd200%role%|r funções escolhidas no localizador  ·  |cffffd200%name%|r líder",
+	SET_INVITE_WHISPER = "\"Convidar\" também sussurra a mensagem ao jogador",
+	SET_INVITE_WHISPER_TIP = "Só quando você lidera o grupo ou está sozinho.",
+	SET_INVITE_MESSAGE = "Mensagem de \"Convidar\"",
+	SET_INVITE_PLACEHOLDERS = "|cffffd200%dungeon%|r atividades do seu anúncio (ou marcadas nos filtros)  ·  |cffffd200%name%|r jogador",
+	SET_PER_CHARACTER = "As mensagens são salvas por personagem e por idioma: as caixas mostram o idioma escolhido acima (também no rodapé da janela). Apague o texto para voltar à mensagem padrão. Os nomes das atividades (%dungeon%) ficam no idioma do jogo.",
+	SET_SEARCH = "Busca",
+	SET_ALL_LEVELS = "Mostrar atividades de todos os níveis",
+	SET_ALL_LEVELS_TIP = "Desligado: só atividades cuja faixa de nível sugerida inclui o seu.",
+	SET_LEVEL_RANGES = "Mostrar a faixa de nível na lista de atividades",
+	SET_MARK_GUILD = "Marcar e listar primeiro membros da guilda",
+	SET_MARK_FRIENDS = "Marcar e listar primeiro amigos",
+	SET_SORT = "Ordenar jogadores por",
+	SORT_NEWEST = "mais recentes",
+	SORT_OLDEST = "mais antigos",
+	SORT_LEVELHIGH = "maior nível",
+	SORT_LEVELLOW = "menor nível",
+	SORT_CLASS = "classe",
+	SET_LOG_SIZE = "Sussurros guardados no registro",
+	SET_INTERFACE = "Interface",
+	SET_RESET_WINDOW = "Restaurar posição e tamanho da janela",
+	SET_KEYBIND = "Tecla para abrir a janela: Opções > Teclas de atalho > ForeverUI.",
+})
+
 local S = F.Settings
 
 local function Languages()
@@ -27,7 +88,7 @@ local function Sorts()
 	return list
 end
 
-S:AddPage({key = "groups", title = F.L.PAGE_GROUPS, icon = ns.icon, group = "social", order = 10,
+S:AddPage({key = "groups", title = L.PAGE_GROUPS, icon = ns.icon, group = "social", order = 10,
 	domain = "groups", db = function() return ns.db end, defaults = ns.defaults.account},
 	function(P)
 		-- messages, in the language chosen here or at the bottom of the window (per character)

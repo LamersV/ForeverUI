@@ -10,6 +10,33 @@
 
 local _, F = ...
 local ns = F.Groups
+
+F.AddStrings({
+	-- general
+	WINDOW_RESET = "window position and size reset.",
+	COMBAT_BLIZZARD = "Blizzard's Group Finder cannot be opened by an addon in combat.",
+	-- side tabs
+	TAB_CREATE = "Create listing",
+	TAB_BROWSE = "Group browser",
+	TAB_WHO = "Who list",
+	-- list
+	LIST_HINT = "Right-click: menu  ·  Shift-click: whisper",
+	-- messages
+	MESSAGE_LANGUAGE = "Messages: |cffffffff%s|r",
+	MESSAGE_LANGUAGE_TITLE = "Language of the messages",
+	MESSAGE_LANGUAGE_TIP = "\"Invite\" and \"Ask to join\" whisper in this language. Click to change.",
+}, {
+	WINDOW_RESET = "posição e tamanho da janela restaurados.",
+	COMBAT_BLIZZARD = "O Localizador de Grupos da Blizzard não pode ser aberto por addon em combate.",
+	TAB_CREATE = "Criar anúncio",
+	TAB_BROWSE = "Procurar grupos",
+	TAB_WHO = "Lista de Quem",
+	LIST_HINT = "Clique direito: menu  ·  Shift+clique: sussurrar",
+	MESSAGE_LANGUAGE = "Mensagens: |cffffffff%s|r",
+	MESSAGE_LANGUAGE_TITLE = "Idioma das mensagens",
+	MESSAGE_LANGUAGE_TIP = "\"Convidar\" e \"Pedir para entrar\" sussurram neste idioma. Clique para trocar.",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -22,10 +49,11 @@ local OWN = "own" -- the rail's item for this window
 
 local window
 
+-- (our painted tab icons, the same the game's finder gets in Blizzard/GroupFinder.lua)
 local BLIZZARD_TABS = {
-	{tab = 1, icon = "Interface\\ICONS\\INV_SideTab_GroupFinder_c60", key = "TAB_CREATE"},
-	{tab = 2, icon = "Interface\\ICONS\\INV_SideTab_GroupBrowsing_c60", key = "TAB_BROWSE"},
-	{tab = 3, icon = "Interface\\ICONS\\INV_SideTab_WhoList_c60", key = "TAB_WHO"},
+	{tab = 1, icon = F.media .. "Media\\Tabs\\lfg_listing", key = "TAB_CREATE"},
+	{tab = 2, icon = F.media .. "Media\\Tabs\\lfg_browse", key = "TAB_BROWSE"},
+	{tab = 3, icon = F.media .. "Media\\Tabs\\lfg_who", key = "TAB_WHO"},
 }
 
 function ns:OpenBlizzardTab(tab)
@@ -41,37 +69,17 @@ function ns:OpenBlizzardTab(tab)
 end
 
 
---[[ Position and size (centre offset from the screen centre) ]]--
+--[[ Position and size ]]--
 
--- The frame is a child of UIParent: its own coordinates times its scale are UIParent's.
-local function SaveGeometry(frame)
-	local saved = ns.db.window
-	local scale = frame:GetScale()
-	local x, y = frame:GetCenter()
-	local cx, cy = UIParent:GetCenter()
-	if x and cx then
-		saved.x, saved.y = x * scale - cx, y * scale - cy
-	end
-	saved.width, saved.height = frame:GetSize()
-end
-
-local function Place(frame)
-	local saved = ns.db.window
-	local height = HEIGHT + (frame.fuiExtra or 0) -- (the medallion's taller title bar)
-	frame:SetSize(math.max(saved.width or WIDTH, WIDTH), math.max(saved.height or height, height))
-	FrameUtil.UpdateScaleForFit(frame, 20, 20)
-	frame:ClearAllPoints()
-	if saved.x and saved.y then
-		local scale = frame:GetScale()
-		frame:SetPoint("CENTER", UIParent, "CENTER", saved.x / scale, saved.y / scale)
-	else
-		frame:SetPoint("TOP", UIParent, "TOP", 0, -116)
-	end
-end
-
+-- Kept by UI.Window as every window's (ns.db.window, F.SavePoint; the old centre offset is moved
+-- once in Core.lua). Restore: the default place and size.
 function ns:ResetWindow()
-	wipe(ns.db.window)
-	if window then Place(window) end
+	L = L or ns.L
+	if window then
+		window:ResetPosition()
+	elseif ns.db then
+		ns.db.window = nil
+	end
 	ns:Print(L.WINDOW_RESET)
 end
 
@@ -95,8 +103,7 @@ local function Rail(parent)
 		local icon = item.fuiIcon
 		icon:ClearAllPoints()
 		icon:SetPoint("CENTER")
-		icon:SetSize(20, 20)
-		if info then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end -- (the icons' own border goes)
+		icon:SetSize(T.size.controlSmall, T.size.controlSmall)
 		UI.AttachTooltip(item, info and L[info.key] or F.L.PAGE_GROUPS)
 	end
 	return nav
@@ -126,13 +133,9 @@ end
 
 local function Build()
 	L = ns.L
-	local frame
-	frame = UI.Window({name = "ForeverGroupsFrame", title = F.L.PAGE_GROUPS, medallion = "Groups/Media/icon",
+	local frame = UI.Window({name = "ForeverGroupsFrame", title = F.L.PAGE_GROUPS, medallion = "Groups/Media/icon",
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = WIDTH, minHeight = HEIGHT,
-		strata = "MEDIUM",
-		onMove = function() SaveGeometry(frame) end,
-		onResize = function() SaveGeometry(frame) end,
-		onClose = function() SaveGeometry(frame) end})
+		strata = "MEDIUM", store = ns.db, key = "window", point = {"TOP", 0, -116}})
 	local content = frame.content
 
 	local rail = Rail(content)
@@ -160,7 +163,6 @@ local function Build()
 	language:SetPoint("RIGHT", hint, "LEFT", -T.space.md, 0)
 
 	frame:HookScript("OnShow", function()
-		Place(frame)
 		ns.Data:RequestGuildRoster()
 		if not ns.Data:EnsureFinder() then ns:Print(L.FINDER_COMBAT) end
 	end)

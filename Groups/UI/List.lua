@@ -12,6 +12,38 @@
 
 local _, F = ...
 local ns = F.Groups
+
+F.AddStrings({
+	-- list
+	SEARCHING = "Searching...",
+	NO_SEARCH_YET = "Choose a category and click Search.",
+	NO_RESULTS = "No groups or players found with these filters.",
+	SEARCH_FAILED = "Search failed. Wait a moment and try again.",
+	SEARCH_REPLACED = "The game's group finder searched for something else. Search again to see yours.",
+	GROUPS = "Groups",
+	PLAYERS = "Players",
+	ACTIVITY_COUNT = "%d activities",
+	ASK_TO_JOIN = "Ask to join (whisper the leader)",
+	RELATION_GUILD = "Guild member",
+	RELATION_FRIEND = "Friend",
+	FOOTER_COUNTS = "%d groups, %d players",
+	FOOTER_TIME = "searched at %s",
+}, {
+	SEARCHING = "Buscando...",
+	NO_SEARCH_YET = "Escolha uma categoria e clique em Buscar.",
+	NO_RESULTS = "Nenhum grupo ou jogador encontrado com esses filtros.",
+	SEARCH_FAILED = "A busca falhou. Aguarde um pouco e tente de novo.",
+	SEARCH_REPLACED = "O localizador do jogo fez outra busca. Busque de novo para ver a sua.",
+	GROUPS = "Grupos",
+	PLAYERS = "Jogadores",
+	ACTIVITY_COUNT = "%d atividades",
+	ASK_TO_JOIN = "Pedir para entrar (sussurra o líder)",
+	RELATION_GUILD = "Membro da guilda",
+	RELATION_FRIEND = "Amigo",
+	FOOTER_COUNTS = "%d grupos, %d jogadores",
+	FOOTER_TIME = "busca às %s",
+})
+
 local T = F.Theme
 local Skin = T.Skin
 local UI = F.UI
@@ -26,8 +58,12 @@ ns.List = List
 local ROW_TEMPLATE = "LFGBrowseSearchEntryTemplate"
 local DIVIDER_TEMPLATE = "LFGBrowseSearchEntryGroupingTemplate"
 local INVITE_ICON = "plus" -- a theme icon
-local ASK_ATLAS = "transmog-icon-chat"
-local RELATION_ATLAS = {guild = "friends-icon-tab-guildmates", friend = "friends-icon-tab-friends"}
+-- Our painted icons, borrowed from other parts until the finder's own sheet exists
+-- (temp/prompts/icons/85-groupfinder-marks.md): the dialogue's speech bubble, the guild's
+-- micro button and the friends tab.
+local ASK_ICON = F.media .. "Media\\Dialogue\\gossip_talk"
+local RELATION_ICON = {guild = F.media .. "Media\\Micro\\micro_guild", friend = F.media .. "Media\\Tabs\\social_friends"}
+ns.RELATION_ICON = RELATION_ICON -- (the whispers' list shows the same marks)
 
 
 --[[ Row contents ]]--
@@ -91,7 +127,7 @@ end
 local function LayOutName(row, isSolo, member, relation)
 	row.PartyIcon:SetShown(not isSolo)
 	local icon = row.FGRelation
-	local atlas = relation and RELATION_ATLAS[relation]
+	local file = relation and RELATION_ICON[relation]
 	local anchor, x, y
 	if isSolo then
 		anchor, x, y = "TOPLEFT", row.NameSoloOffsetX or 0, row.NameSoloOffsetY or 0
@@ -99,8 +135,8 @@ local function LayOutName(row, isSolo, member, relation)
 		anchor, x, y = "TOPRIGHT", row.NameGroupOffsetX or 0, row.NameGroupOffsetY or 0
 	end
 	row.Name:ClearAllPoints()
-	if atlas then
-		icon.Icon:SetAtlas(atlas)
+	if file then
+		icon.Icon:SetTexture(file)
 		icon.relation = relation
 		icon:ClearAllPoints()
 		icon:SetPoint("TOPLEFT", row.PartyIcon, anchor, x, y)
@@ -115,7 +151,7 @@ local function LayOutName(row, isSolo, member, relation)
 		row.ClassIcon:Hide()
 		row.Level:Hide()
 		row.NewPlayerFriendlyIcon:SetPoint("LEFT", row.Name, "RIGHT", 2, 0)
-		return atlas and 18 or 0
+		return file and 18 or 0
 	end
 	row.NewPlayerFriendlyIcon:SetPoint("LEFT", row.ClassIcon, "RIGHT", 2, 0)
 	local classIcon = member and ns.ClassIcon(member.classFilename)
@@ -134,7 +170,7 @@ local function LayOutName(row, isSolo, member, relation)
 		end
 		row.Level:Show()
 	end
-	return atlas and 18 or 0
+	return file and 18 or 0
 end
 
 -- "|| Zone || Playstyle" after the activity name.
@@ -331,7 +367,7 @@ local function SetUpRow(row)
 
 	row.FGInvite = ns.ActionButton(row, INVITE_ICON, L.INVITE)
 	row.FGInvite:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-	row.FGAsk = ns.ActionButton(row, ASK_ATLAS, L.ASK_TO_JOIN, true)
+	row.FGAsk = ns.ActionButton(row, ASK_ICON, L.ASK_TO_JOIN)
 
 	local relation = CreateFrame("Frame", nil, row)
 	relation:SetSize(16, 16)

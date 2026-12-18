@@ -614,6 +614,8 @@ function UF.UpdateAll(f)
 	UF.UpdateLevel(f)
 	UF.UpdateHealth(f)
 	UF.UpdatePower(f)
+	UF.UpdateHealthColor(f)
+	UF.UpdatePowerColor(f)
 	UF.UpdatePortrait(f, true)
 	UF.UpdateIndicators(f)
 	UF.UpdateCast(f)
@@ -684,7 +686,10 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 			UF.UpdateMana(f) -- a druid's mana in a form
 		end
 		UF.UpdatePower(f)
-		if event == "UNIT_DISPLAYPOWER" then UF.UpdateMana(f) end
+		if event == "UNIT_DISPLAYPOWER" then
+			UF.UpdatePowerColor(f)
+			UF.UpdateMana(f)
+		end
 	elseif event:find("^UNIT_SPELLCAST") then
 		UF.UpdateCast(f, event, arg4, arg5)
 	elseif event == "UNIT_THREAT_SITUATION_UPDATE" or (event == "UNIT_TARGET" and arg1 == unit) then
@@ -704,8 +709,11 @@ local function OnEvent(f, event, arg1, arg2, _, arg4, arg5)
 	elseif event == "QUEST_LOG_UPDATE" then
 		UF.UpdateQuest(f)
 	elseif event == "UNIT_FACTION" or event == "UNIT_CONNECTION" or event == "UNIT_FLAGS" then
+		-- the colour events (reaction, tapped, PvP, offline): the bars' colours only change here
 		UF.UpdateHealth(f)
 		UF.UpdatePower(f)
+		UF.UpdateHealthColor(f)
+		UF.UpdatePowerColor(f)
 		UF.UpdateLevel(f)
 		UF.UpdateIndicators(f)
 		UF.UpdatePortrait(f) -- (the tint: tapped)
@@ -815,6 +823,13 @@ local function Poll(f, elapsed)
 		UF.UpdateLevel(f)
 		UF.UpdatePortrait(f, true)
 		UF.UpdateIndicators(f)
+	end
+	-- the colours: a new unit (told by its GUID) at once, else once a second (no colour event
+	-- reaches these units: tapped, PvP or offline is read here)
+	if (readable and not same) or now - (f.coloredAt or 0) >= 1 then
+		f.coloredAt = now
+		UF.UpdateHealthColor(f)
+		UF.UpdatePowerColor(f)
 	end
 end
 

@@ -9,6 +9,20 @@
 
 local _, F = ...
 local ns = F.Groups
+
+F.AddStrings({
+	-- whispers
+	NO_WHISPERS = "No whispers yet this session.",
+	REMOVE = "Remove",
+	REPLY = "Reply",
+	WHERE = "Where",
+}, {
+	NO_WHISPERS = "Nenhum sussurro nesta sessão.",
+	REMOVE = "Remover",
+	REPLY = "Responder",
+	WHERE = "Onde está",
+})
+
 local T = F.Theme
 local UI = F.UI
 local Skin = T.Skin
@@ -141,7 +155,7 @@ local function FillRow(row, entry)
 	local relation = Data:RelationByGUID(entry.guid)
 	row.Name:ClearAllPoints()
 	if relation then
-		row.Relation:SetAtlas(relation == "guild" and "friends-icon-tab-guildmates" or "friends-icon-tab-friends")
+		row.Relation:SetTexture(ns.RELATION_ICON[relation == "guild" and "guild" or "friend"]) -- (List.lua's marks)
 		row.Relation:SetPoint("LEFT", row, "TOPLEFT", 8, -ROW_HEIGHT / 2)
 		row.Relation:Show()
 		row.Name:SetPoint("LEFT", row.Relation, "RIGHT", 2, 0)
