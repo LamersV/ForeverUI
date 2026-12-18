@@ -390,10 +390,12 @@ end
 
 ns.Pins:Register(POIs)
 
--- The game's waypoint (its own pin is on the hidden canvas): on its map and the maps above. Only our
--- cyan selection ring, no icon of its own. Where another entry is at the same place (the waypoint was
--- set from it) it is not shown at all: that entry's ring marks the destination (Pins.lua, yieldToEntries).
+-- The game's waypoint (its own pin is on the hidden canvas): on its map and the maps above. Where another
+-- entry is at the same place (the waypoint was set from it) it is not shown at all: that entry's cyan
+-- ring marks the destination (Pins.lua, yieldToEntries). Alone (a /way, a Ctrl+click, the game's "Map
+-- Pin"): our map pin in the accent, its point on the spot, no ring.
 local Waypoint = {worldOnly = true, hint = L.WAYPOINT_HINT, yieldToEntries = true}
+local WAYPOINT_ICON = ns.MEDIA .. "Pins\\waypoint"
 
 function Waypoint:IsEnabled()
 	return OwnMap:IsActive()
@@ -409,7 +411,8 @@ function Waypoint:Collect(id, _, add)
 		x, y = ns.OnAncestor(wmap, id, wx, wy)
 		if not x then return end
 	end
-	add({x = x, y = y, wmap = wmap, wx = wx, wy = wy, level = 6, ring = true})
+	add({x = x, y = y, wmap = wmap, wx = wx, wy = wy, level = 6, icon = WAYPOINT_ICON, iconSelected = WAYPOINT_ICON,
+		tint = "accent", anchor = "BOTTOM"})
 end
 
 function Waypoint:Tooltip(_, list)

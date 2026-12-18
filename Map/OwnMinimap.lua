@@ -47,6 +47,7 @@ local ARROW_SIZE = 26 -- the edge arrow toward what is tracked
 -- our edge arrow (tools\make_tool_icons.py for now; the painted one: temp/prompts/icons/84-edge-arrow.md),
 -- greyed then tinted in the game's quest yellow
 local EDGE_ARROW = ns.PIN_MEDIA .. "edge_arrow"
+local WAYPOINT_PIN = ns.PIN_MEDIA .. "waypoint" -- (pale, its point at the bottom: tinted by the accent)
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local UNITS_EVERY = 0.05
 
@@ -67,6 +68,7 @@ local last = {}
 local unitsWait = 0
 local RAID_UNITS, PARTY_UNITS = ns.RAID_UNITS, ns.PARTY_UNITS -- (Core.lua)
 local wayWorld -- {x, y, continent} of the waypoint, worked out when it changes
+local wayOnPin -- the waypoint was set from a pin (the ring) or not (our map pin): WaypointLook
 local targetWorld, targetIsWaypoint -- what the game tracks (the waypoint or a quest), the same way
 local vector
 
@@ -315,15 +317,32 @@ local function UpdateUnits(px, py, instance, perYard, s, c, turned)
 			dx, dy = ToEdge(dx, dy, limit)
 		end
 		waypoint:ClearAllPoints()
-		waypoint:SetPoint("CENTER", view, "CENTER", dx, dy)
+		-- (our map pin's point on the spot; the ring around it)
+		waypoint:SetPoint(wayOnPin and "CENTER" or "BOTTOM", view, "CENTER", dx, dy)
 		waypoint:Show()
 	else
 		waypoint:Hide()
 	end
 end
 
+-- The waypoint's look as on the world map: set from a pin, our cyan ring around that place; alone
+-- (a /way, a Ctrl+click, the game's "Map Pin"), our map pin in the accent.
+local function WaypointLook()
+	if not waypoint then return end
+	wayOnPin = ns:WaypointOnPin()
+	if wayOnPin then
+		waypoint:SetTexture(ns.RING)
+		waypoint:SetDesaturated(true) -- (the art is gold: grey first, then the accent)
+	else
+		waypoint:SetTexture(WAYPOINT_PIN)
+		waypoint:SetDesaturated(false)
+	end
+	waypoint:SetVertexColor(F.Theme.RGBA("accent"))
+end
+
 local function UpdateWaypoint()
 	wayWorld = ns:WaypointWorld() -- (Waypoint.lua: worked out once for each waypoint)
+	WaypointLook()
 	last.x = nil
 end
 
@@ -632,10 +651,8 @@ local function Create()
 	marks:Hide()
 	waypoint = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY"))
 	waypoint:SetSize(WAYPOINT_SIZE, WAYPOINT_SIZE)
-	-- the destination as on the world map: our cyan selection ring, no icon of its own (Pins.lua)
-	waypoint:SetTexture(ns.RING)
-	waypoint:SetDesaturated(true) -- (the art is gold: grey first, then the accent)
-	waypoint:SetVertexColor(F.Theme.RGBA("accent"))
+	-- the destination as on the world map: the ring or our map pin (WaypointLook)
+	WaypointLook()
 	waypoint:Hide()
 	targetArrow = ns.NoSnap(marks:CreateTexture(nil, "OVERLAY", nil, 2))
 	targetArrow:SetTexture(EDGE_ARROW)

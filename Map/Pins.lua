@@ -21,6 +21,8 @@
 	  only with entries of the same key; default: its provider), [coords] (l, r, t, b of the icon's image),
 	  [iconSelected] (under the mouse or the waypoint, in place of the ring),
 	  [desaturate], [cluster], [level],
+	  [tint] (a theme colour token for a pale icon), [anchor] (the icon's point on the spot: "BOTTOM"
+	  for a pin whose point is at its bottom; default its centre),
 	  [wmap, wx, wy] waypoint target (defaults to the shown map and x, y).
 
 	A provider of data that changes only with itself or an option (the data files, what was
@@ -203,7 +205,8 @@ local function OnClick(pin, button)
 	-- the place's name (provider:Name, else the entry's), shown by the marker in the world
 	local name = entry.provider.Name and entry.provider:Name(entry) or entry.name
 	local mapID, x, y = Target(entry)
-	ns:ToggleWaypoint(mapID, x, y, type(name) == "string" and name or nil)
+	-- (set from a pin: its own ring marks the destination, not our map pin)
+	ns:ToggleWaypoint(mapID, x, y, type(name) == "string" and name or nil, not entry.provider.yieldToEntries)
 end
 
 -- Under the mouse and holding the waypoint (or selected: Quests' IsTracked), a pin shows its entry's
@@ -441,7 +444,9 @@ local function ShowPin(index, list, x, y, count, width, height, scale, alpha)
 		pin.tracked = nil -- (another entry: Pins:UpdateWaypoint tells)
 		ns.PinArt(pin, entry)
 		pin.Icon:SetDesaturated(entry.desaturate and true or false)
-		pin.Icon:SetVertexColor(1, 1, 1, entry.desaturate and 0.75 or 1)
+		local r, g, b = 1, 1, 1
+		if entry.tint then r, g, b = F.Theme.RGBA(entry.tint) end
+		pin.Icon:SetVertexColor(r, g, b, entry.desaturate and 0.75 or 1)
 		pin.Count:SetText(count > 1 and count or "")
 		pin:SetFrameLevel(baseLevel + (entry.level or 0))
 	end
@@ -455,7 +460,7 @@ local function ShowPin(index, list, x, y, count, width, height, scale, alpha)
 		pin:SetScale(scale)
 	end
 	pin:ClearAllPoints()
-	pin:SetPoint("CENTER", canvas, "TOPLEFT", x * width / scale, -y * height / scale)
+	pin:SetPoint(entry.anchor or "CENTER", canvas, "TOPLEFT", x * width / scale, -y * height / scale)
 	pin:Show()
 	-- (each layout step of a zoom: the tooltip again only when the pin shows something else)
 	if GameTooltip:IsOwned(pin) and (pin.tipEntry ~= entry or pin.tipCount ~= #list) then

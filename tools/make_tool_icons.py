@@ -15,6 +15,9 @@ replaced by accident). The icons:
   edge_arrow  a pale arrowhead pointing up (Map/Media/Pins): the arrow on the minimap's edge toward
         what is tracked and beside the destination's marker at the screen's edge; greyed and
         tinted by a token in the game (interim; the painted one: temp/prompts/icons/84-edge-arrow.md)
+  waypoint  a pale map pin, its point at the bottom centre (Map/Media/Pins): the waypoint on the map
+        and the minimap when no other pin is at its place, tinted by the accent in the game (replaced by the painted one,
+        temp/prompts/icons/87-waypoint-pin.md)
   coin  a gold coin (Media/Dialogue): the "highest sell price" mark on a quest reward, in the dialogue
         window and on the game's quest window (interim; the painted one:
         temp/prompts/icons/57-dialogue-icons.md, second sheet 57-dialogue-b)
@@ -279,11 +282,38 @@ def coin():
     ]
 
 
+def waypoint_pin():
+    # a map pin: a round head over a point at the bottom centre (the spot it marks), a hole in the
+    # head; pale, so the game tints it (the accent: the waypoint with no other pin at its place)
+    LIGHT, MID, SHADE = (0xFF, 0xFF, 0xFF), (0xE2, 0xE2, 0xE2), (0xA8, 0xA8, 0xA8)
+    cx, cy, radius = 32.0, 23.0, 16.0
+    tip = 58.5
+
+    def head_and_point(x, y):
+        head = math.hypot(x - cx, y - cy) - radius
+        point = sd_polygon(x, y, [(cx - 13.2, cy + 9.5), (cx + 13.2, cy + 9.5), (cx, tip)])
+        return min(head, point)
+
+    def paint(x, y):
+        # lit from the top left: lighter up and to the left, the right side in shade
+        base = mix(LIGHT, MID, max(0.0, min(1.0, (y - 8.0) / 44.0)))
+        return mix(base, SHADE, max(0.0, min(1.0, (x - cx) / 14.0)) * 0.55)
+
+    def hole(x, y):
+        return math.hypot(x - cx, y - cy) - 6.0
+
+    return [
+        (head_and_point, paint, True),
+        (hole, lambda x, y: INK, False),
+    ]
+
+
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     hub = ("Hub", "Media")
     icons = {"sort": (broom, hub), "lock": (padlock, hub), "bytype": (sections, hub), "copy": (sheets, hub),
              "edge_arrow": (edge_arrow, ("Map", "Media", "Pins")),
+             "waypoint": (waypoint_pin, ("Map", "Media", "Pins")),
              "coin": (coin, ("Media", "Dialogue"))}
     names = sys.argv[1:]
     for name in names or icons:

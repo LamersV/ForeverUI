@@ -201,7 +201,7 @@ local function PinClick(pin, button)
 	if button == "LeftButton" and entry.wmap then
 		-- (an entry that has a name gives it to the marker in the world: WorldMarker.lua)
 		local name = entry.provider and entry.provider.Name and entry.provider:Name(entry) or entry.name
-		ns:ToggleWaypoint(entry.wmap, entry.wx, entry.wy, type(name) == "string" and name or nil)
+		ns:ToggleWaypoint(entry.wmap, entry.wx, entry.wy, type(name) == "string" and name or nil, true)
 	end
 end
 

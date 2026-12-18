@@ -12,7 +12,9 @@ local ns = F.Map
 
 local TOLERANCE = 0.002
 
-local named -- {mapID, x, y, name}: the name the waypoint was set with (a place's, a pin's)
+-- {mapID, x, y, name = the name it was set with (a place's, a pin's) or nil, onPin = set from a pin}:
+-- how our code set the waypoint (the game's "Map Pin" or another addon set it otherwise: nil then)
+local named
 local world, worldKnown -- its world position {x, y, continent} (false: none), once for each waypoint
 local vector
 
@@ -23,11 +25,14 @@ function ns:CanWaypoint(mapID)
 	return not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(mapID)
 end
 
--- name (optional): what the place is called, shown by the marker in the world.
-function ns:SetWaypoint(mapID, x, y, name)
+-- name (optional): what the place is called, shown by the marker in the world. onPin: set from a
+-- pin of the map or the minimap (that pin's ring marks it; else our map pin does: OwnMapPins.lua,
+-- OwnMinimap.lua).
+function ns:SetWaypoint(mapID, x, y, name, onPin)
 	if not self:CanWaypoint(mapID) then return false end
 	-- (before the game's event: USER_WAYPOINT_UPDATED may come at once)
-	named = type(name) == "string" and name ~= "" and not ns.issecret(name) and {mapID, x, y, name} or nil
+	name = type(name) == "string" and name ~= "" and not ns.issecret(name) and name or nil
+	named = {mapID, x, y, name = name, onPin = onPin and true or nil}
 	C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x, y))
 	if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
 		C_SuperTrack.SetSuperTrackedUserWaypoint(true)
@@ -66,23 +71,36 @@ function ns:IsWaypoint(mapID, x, y)
 	return math.abs(px - x) < TOLERANCE and math.abs(py - y) < TOLERANCE
 end
 
--- Sets the waypoint, or removes it when it is already there. name: as SetWaypoint's.
-function ns:ToggleWaypoint(mapID, x, y, name)
+-- Sets the waypoint, or removes it when it is already there. name, onPin: as SetWaypoint's.
+function ns:ToggleWaypoint(mapID, x, y, name, onPin)
 	if self:IsWaypoint(mapID, x, y) then
 		self:ClearWaypoint()
-	elseif not self:SetWaypoint(mapID, x, y, name) then
+	elseif not self:SetWaypoint(mapID, x, y, name, onPin) then
 		self:Print(ns.L.WAY_INVALID)
 	end
 end
 
+-- how our code set the waypoint there is now, or nil (set otherwise, or none)
+local function Named()
+	local wmap, wx, wy = ns:GetWaypoint()
+	if wmap and named and named[1] == wmap and math.abs(named[2] - wx) < TOLERANCE
+		and math.abs(named[3] - wy) < TOLERANCE then
+		return named, wmap
+	end
+	return nil, wmap
+end
+
 -- What the waypoint is called: the name it was set with, else the name of its map; nil without one.
 function ns:WaypointName()
-	local wmap, wx, wy = self:GetWaypoint()
+	local set, wmap = Named()
 	if not wmap then return nil end
-	if named and named[1] == wmap and math.abs(named[2] - wx) < TOLERANCE and math.abs(named[3] - wy) < TOLERANCE then
-		return named[4]
-	end
-	return ns.MapName(wmap)
+	return set and set.name or ns.MapName(wmap)
+end
+
+-- Whether the waypoint was set from a pin (that pin marks it, by its ring).
+function ns:WaypointOnPin()
+	local set = Named()
+	return set ~= nil and set.onPin == true
 end
 
 -- The waypoint in the world: {x, y, continent} (x to the north, y to the west, in yards), or nil.
