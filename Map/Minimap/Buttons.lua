@@ -473,8 +473,8 @@ local function SquareButton(button, slot, crop, inset)
 end
 
 -- The new-mail icon (MiniMapMailIcon: the mail frame's MailIcon, shown / hidden by the game)
--- in our painted envelope (Media/Tabs/mail_inbox): the game's held at alpha 0, ours shown with
--- it. A texture of ours on the game's mail frame; nothing of the game's moved or scripted.
+-- in our painted mailbox (Media/Micro/micro_mail, the one of our mail window): the game's held
+-- at alpha 0, ours shown with it. A texture of ours on the game's mail frame; nothing of the game's moved or scripted.
 local MAIL_ICON = 26
 local mailIcon
 local function SyncMailIcon()
@@ -484,7 +484,7 @@ local function DressMailIcon()
 	local game = _G.MiniMapMailIcon
 	if mailIcon or not (game and game.GetParent and game:GetParent()) then return end
 	mailIcon = game:GetParent():CreateTexture(nil, "ARTWORK", nil, 1)
-	mailIcon:SetTexture(F.media .. "Media\\Tabs\\mail_inbox")
+	mailIcon:SetTexture(F.media .. "Media\\Micro\\micro_mail")
 	mailIcon:SetSize(MAIL_ICON, MAIL_ICON)
 	mailIcon:SetPoint("CENTER", game:GetParent(), "CENTER")
 	F.SkinKit.Hold(game)
