@@ -12,6 +12,18 @@ local _, F = ...
 local ns = F.Hub
 local L = ns.L
 
+F.AddStrings({
+	-- equipment
+	QUEST_ITEM_FOR = "Quest: %s",
+	-- automation
+	REWARD_VALUE = "most valuable: %s (%s)",
+	REWARD_UPGRADE = "best upgrade: %s %s",
+}, {
+	QUEST_ITEM_FOR = "Missão: %s",
+	REWARD_VALUE = "mais valiosa: %s (%s)",
+	REWARD_UPGRADE = "melhor melhoria: %s %s",
+})
+
 local Quests = ns:NewModule("Quests")
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
@@ -230,7 +242,7 @@ local function Mark(index, value, upgrade)
 	if not mark then
 		mark = {}
 		mark.Coin = button:CreateTexture(nil, "OVERLAY", nil, 7)
-		mark.Coin:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+		mark.Coin:SetTexture(F.media .. "Media\\Dialogue\\coin") -- (the dialogue window's mark)
 		mark.Coin:SetSize(14, 14)
 		mark.Coin:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
 		mark.Upgrade = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
@@ -256,67 +268,92 @@ local function UpgradeText(result)
 	end
 end
 
-local rewardRound = 0 -- a new QUEST_COMPLETE makes the pending retries of the last one stop
+-- an item's upgrade score (ns.Upgrade): 0.5% or more, or 1000 for a slot with nothing in it;
+-- and the result itself (for its text)
+local function UpgradeScore(link)
+	local upgrade = ns.Upgrade
+	if not (upgrade and upgrade.Compare) then return end
+	local ok, result = pcall(upgrade.Compare, upgrade, link)
+	if not ok then return end
+	local score = (result == "new" and 1000) or (type(result) == "number" and result) or nil
+	if score and score >= 0.5 then return score, result end
+end
 
-local function CheckRewards(tries, round)
-	if round and round ~= rewardRound then return end
-	if not round then
-		rewardRound = rewardRound + 1
-		round = rewardRound
-	end
-	ClearMarks()
-	if not settings.bestReward then return end
-	local count = GetNumQuestChoices and GetNumQuestChoices() or 0
-	if count < 2 then return end
+local LOOT_CURRENCY = 1 -- GetQuestItemInfoLootType of a currency choice (LOOT_LIST_CURRENCY)
 
-	local bestValue, valueIndex, bestUp, upIndex = 0, nil, 0, nil
-	local links, missing = {}, false
-	for index = 1, count do
-		local link = GetQuestItemLink("choice", index)
-		local _, _, amount = GetQuestItemInfo("choice", index)
-		links[index] = link
-		if link then
-			local price = select(11, GetItemInfo(link))
-			if price == nil then
-				missing = true
-			elseif price * (amount or 1) > bestValue then
-				bestValue, valueIndex = price * (amount or 1), index
-			end
-			local ok, result = pcall(ns.Upgrade.Compare, ns.Upgrade, link)
-			local score = ok and (result == "new" and 1000 or type(result) == "number" and result) or nil
-			if score and score >= 0.5 and score > bestUp then
-				bestUp, upIndex = score, index
-			end
-		else
-			missing = true
-		end
-	end
-	-- item data still loading: try again shortly
-	if missing and (tries or 0) < 3 then
-		C_Timer.After(0.4, function() CheckRewards((tries or 0) + 1, round) end)
+-- The best of the quest's reward choices (the reward page, QUEST_COMPLETE): the one worth most at
+-- a vendor (price x count) and the biggest upgrade. One rule for the game's quest window (the
+-- marks and the chat line below) and for ForeverUI's dialogue window (Blizzard/Dialogue/Rewards.lua,
+-- read at run time: the Hub knows nothing of the dialogue). Item data still loading: up to 3 more
+-- looks, 0.4 s apart, while valid() (optional) says the page is still the same. Currency choices
+-- are left out. done(best) once: nil with fewer than 2 choices, else
+--   {count, links = {[index] = link}, value = index, price = copper, upgrade = index,
+--    upgradeText = "+N%" or "+"}  (value / price and upgrade / upgradeText nil when none)
+function Quests:BestChoices(done, valid, tries)
+	if valid and not valid() then return end
+	local count = tonumber(GetNumQuestChoices and GetNumQuestChoices()) or 0
+	if count < 2 then
+		done(nil)
 		return
 	end
-
+	local best = {count = count, links = {}}
+	local bestValue, bestUp, missing = 0, 0, false
 	for index = 1, count do
-		local upgrade
-		if index == upIndex then
-			local ok, result = pcall(ns.Upgrade.Compare, ns.Upgrade, links[index])
-			upgrade = ok and UpgradeText(result)
+		local lootType = GetQuestItemInfoLootType and tonumber(GetQuestItemInfoLootType("choice", index))
+		if lootType ~= LOOT_CURRENCY then
+			local link = GetQuestItemLink("choice", index)
+			local _, _, amount = GetQuestItemInfo("choice", index)
+			best.links[index] = link
+			if link then
+				local price = select(11, GetItemInfo(link))
+				local stack = math.max(1, tonumber(amount) or 0)
+				if price == nil then
+					missing = true
+				elseif price * stack > bestValue then
+					bestValue, best.value = price * stack, index
+				end
+				local score, result = UpgradeScore(link)
+				if score and score > bestUp then
+					bestUp, best.upgrade, best.upgradeText = score, index, UpgradeText(result)
+				end
+			else
+				missing = true
+			end
 		end
-		Mark(index, index == valueIndex, upgrade)
 	end
+	if missing and (tries or 0) < 3 then
+		C_Timer.After(0.4, function() self:BestChoices(done, valid, (tries or 0) + 1) end)
+		return
+	end
+	best.price = best.value and bestValue
+	done(best)
+end
 
-	local parts = {}
-	if valueIndex and links[valueIndex] then
-		parts[#parts + 1] = L.REWARD_VALUE:format(links[valueIndex], GetMoneyString(bestValue, true))
-	end
-	if upIndex and links[upIndex] then
-		local ok, result = pcall(ns.Upgrade.Compare, ns.Upgrade, links[upIndex])
-		parts[#parts + 1] = L.REWARD_UPGRADE:format(links[upIndex], ok and UpgradeText(result) or "")
-	end
-	if #parts > 0 then
-		ns:Print(table.concat(parts, "  ·  "))
-	end
+local rewardRound = 0 -- a new QUEST_COMPLETE makes the pending retries of the last one stop
+
+local function CheckRewards()
+	rewardRound = rewardRound + 1
+	local round = rewardRound
+	ClearMarks()
+	if not settings.bestReward then return end
+	Quests:BestChoices(function(best)
+		if not best then return end
+		for index = 1, best.count do
+			local value, upgrade = index == best.value, index == best.upgrade and best.upgradeText or nil
+			if value or upgrade then Mark(index, value, upgrade) end
+		end
+		local parts = {}
+		local valueLink, upLink = best.value and best.links[best.value], best.upgrade and best.links[best.upgrade]
+		if valueLink then
+			parts[#parts + 1] = L.REWARD_VALUE:format(valueLink, GetMoneyString(best.price, true))
+		end
+		if upLink then
+			parts[#parts + 1] = L.REWARD_UPGRADE:format(upLink, best.upgradeText or "")
+		end
+		if #parts > 0 then
+			ns:Print(table.concat(parts, "  ·  "))
+		end
+	end, function() return round == rewardRound end)
 end
 
 

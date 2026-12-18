@@ -65,7 +65,7 @@ end
 local function Fonts()
 	-- (this client's SimpleHTML takes the text type first, always; plain text uses "P", as
 	-- ItemTextFrame sets it)
-	for tag, key in pairs({P = "Dialogue", H1 = "DialogueTitle", H2 = "Heading", H3 = "Heading"}) do
+	for tag, key in pairs({P = "Reading", H1 = "ReadingTitle", H2 = "Heading", H3 = "Heading"}) do
 		html:SetFontObject(tag, T.font[key])
 	end
 	html:SetTextColor("P", T.RGBA("text"))
@@ -110,7 +110,7 @@ local function Build()
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
 	header:SetHeight(HEADER_H)
-	header.title = T.Text(header, "DialogueTitle")
+	header.title = T.Text(header, "ReadingTitle")
 	header.title:SetWordWrap(true)
 	header.title:SetMaxLines(2)
 	header.title:SetPoint("LEFT")

@@ -266,7 +266,7 @@ end
 
 local function CreateRow(parent)
 	local row = CreateFrame("Button", nil, parent)
-	Skin.Box(row, "dialogueCard")
+	Skin.Box(row, "cardRow")
 
 	row.badge = CreateFrame("Frame", nil, row)
 	row.badge:SetSize(BADGE, BADGE)
@@ -280,7 +280,7 @@ local function CreateRow(parent)
 	row.icon:SetSize(ICON, ICON)
 	row.icon:SetPoint("LEFT", 8 + BADGE + 10, 0)
 
-	row.label = T.Text(row, "Dialogue")
+	row.label = T.Text(row, "Reading")
 	row.label:SetWordWrap(true)
 	row.label:SetJustifyH("LEFT")
 	row.label:SetJustifyV("MIDDLE")
@@ -331,7 +331,7 @@ local function PlaceRow(spec, number)
 	row.tipTag, row.tipSpell = nil, nil
 	row:SetScript("OnUpdate", nil)
 	row.fuiHover, row.fuiPressed = false, false
-	Skin.SetStyle(row, spec.chosen and "dialogueCardMuted" or "dialogueCard")
+	Skin.SetStyle(row, spec.chosen and "cardRowMuted" or "cardRow")
 	UI.Refresh(row)
 
 	row.badge:SetShown(number ~= nil)
@@ -557,7 +557,7 @@ local function Confirm(gossipID, text, cost)
 	D.Open("gossip", "npc")
 	D.SetHeader(nil)
 	page = {mode = "confirm", kind = "gossip"}
-	D.Paragraph(text, "Dialogue", "text")
+	D.Paragraph(text, "Reading", "text")
 
 	cost = tonumber(cost) or 0
 	if cost > 0 then
@@ -587,7 +587,7 @@ local function EnterCode(gossipID)
 	D.Open("gossip", "npc")
 	D.SetHeader(nil)
 	page = {mode = "code", kind = "gossip"}
-	D.Paragraph(L.DLG_GOSSIP_CODE, "Dialogue", "text")
+	D.Paragraph(L.DLG_GOSSIP_CODE, "Reading", "text")
 
 	local input = D.Get("gossipCode")
 	input:SetValue("", true)
