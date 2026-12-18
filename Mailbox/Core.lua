@@ -259,8 +259,8 @@ F.AddStrings({
 })
 
 -- our painted icon (the window's medallion, the options page). Provisional: the inbox tab's
--- (temp/prompts/icons/73-mailbox.md asks for a mailbox of its own)
-ns.icon = "Media/Tabs/mail_inbox"
+-- (its own painted mailbox: sheet 73, temp/prompts/icons/73-mailbox.md)
+ns.icon = "Media/Micro/micro_mail"
 
 ns.RECEIVE = ATTACHMENTS_MAX_RECEIVE or 16 -- attachments a letter can bring
 ns.SEND = ATTACHMENTS_MAX_SEND or 12 -- attachments a letter can take

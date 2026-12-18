@@ -51,16 +51,16 @@ local STATUS_W = 150 -- the status dropdown
 local ROW = T.size.row
 local REQUEST_ROW = T.size.controlSmall + 2 * SMALL -- a request's small buttons and their margin
 local DIM = 0.55 -- an offline friend's row
--- a Battle.net friend who is not in this game: provisional painted icon (temp/prompts/icons/76-social-bnet.md)
-local BNET_ICON = "Media\\Tabs\\social_friends"
+-- a Battle.net friend who is not in this game: its painted icon (sheet 76, temp/prompts/icons/76-social-bnet.md)
+local BNET_ICON = "Media\\Tabs\\social_bnet"
 
--- the pages as bookmarks: key, string, our painted icon (the ignore list's is provisional:
+-- the pages as bookmarks: key, string, our painted icon (the ignore list's: sheet 75,
 -- temp/prompts/icons/75-social-ignored.md)
 local TABS = {
 	{"friends", "FRN_TAB_FRIENDS", "Media\\Tabs\\social_friends"},
 	{"recent", "FRN_TAB_RECENT", "Media\\Tabs\\social_allies"},
 	{"requests", "FRN_TAB_REQUESTS", "Media\\Tabs\\social_requests"},
-	{"ignore", "FRN_TAB_IGNORE", "Media\\Tabs\\social_quickjoin"},
+	{"ignore", "FRN_TAB_IGNORE", "Media\\Tabs\\social_ignored"},
 }
 
 -- the friends' columns, left to right: {key, width (0: the rest), kept (1 = last dropped), least}

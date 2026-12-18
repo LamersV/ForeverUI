@@ -57,11 +57,11 @@ local REAGENT_ROW, REAGENT_ICON = 30, 24
 local QTY_W = 44 -- the quantity's box (UI.Quantity)
 local PROGRESS_H = 14 -- the crafts' progress bar's fill
 
--- the pages as bookmarks: key, string, our painted icon (provisional: temp/prompts/icons/78-*);
+-- the pages as bookmarks: key, string, our painted icon (the level-up page's: sheet 78);
 -- the recipes have one bookmark per profession between these two (FillTabs)
 local TABS = {
 	{"overview", "CRF_TAB_OVERVIEW", "Media\\Tabs\\prof_overview"},
-	{"level", "CRF_TAB_LEVEL", "Media\\Tabs\\spell_training"},
+	{"level", "CRF_TAB_LEVEL", "Media\\Tabs\\crafting_levelup"},
 }
 local PAGES = {"overview", "recipes", "level"}
 local PIP_W, PIP_GAP = 3, 1 -- the chance of a skill point: three bars, each this wide

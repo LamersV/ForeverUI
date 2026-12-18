@@ -214,6 +214,9 @@ COPY = ["../Hub/Media/copy"] + [None] * 3
 # the arrow on the minimap's edge and beside the destination's marker (temp/prompts/icons/84-edge-arrow.md)
 EDGE_ARROW = ["Media/Pins/edge_arrow"] + [None] * 3
 
+# the waypoint alone on the map and the minimap, its point on the spot (temp/prompts/icons/87-waypoint-pin.md)
+WAYPOINT_PIN = ["Media/Pins/waypoint"] + [None] * 3
+
 # the group finder's guild and friend marks and its "ask to join" button (temp/prompts/icons/85-groupfinder-marks.md)
 GROUPMARKS = folder("../Media/GroupFinder", ["mark_guild", "mark_friend", "ask_join"]) + [None]
 
@@ -271,6 +274,7 @@ SHEETS = [
     ("arte/icones/82-bags-bytype.png", 1, 1, BYTYPE),
     ("arte/icones/83-chat-copy.png", 2, 2, COPY),
     ("arte/icones/84-edge-arrow.png", 2, 2, EDGE_ARROW),
+    ("arte/icones/87-waypoint-pin.png", 2, 2, WAYPOINT_PIN),
     ("arte/icones/85-groupfinder-marks.png", 2, 2, GROUPMARKS),
     ("arte/icones/86-bag-slot-empty.png", 1, 1, BAGEMPTY),
 ]

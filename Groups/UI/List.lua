@@ -58,11 +58,9 @@ ns.List = List
 local ROW_TEMPLATE = "LFGBrowseSearchEntryTemplate"
 local DIVIDER_TEMPLATE = "LFGBrowseSearchEntryGroupingTemplate"
 local INVITE_ICON = "plus" -- a theme icon
--- Our painted icons, borrowed from other parts until the finder's own sheet exists
--- (temp/prompts/icons/85-groupfinder-marks.md): the dialogue's speech bubble, the guild's
--- micro button and the friends tab.
-local ASK_ICON = F.media .. "Media\\Dialogue\\gossip_talk"
-local RELATION_ICON = {guild = F.media .. "Media\\Micro\\micro_guild", friend = F.media .. "Media\\Tabs\\social_friends"}
+-- The finder's painted guild, friend, and ask-to-join marks.
+local ASK_ICON = F.media .. "Media\\GroupFinder\\ask_join"
+local RELATION_ICON = {guild = F.media .. "Media\\GroupFinder\\mark_guild", friend = F.media .. "Media\\GroupFinder\\mark_friend"}
 ns.RELATION_ICON = RELATION_ICON -- (the whispers' list shows the same marks)
 
 

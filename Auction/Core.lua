@@ -62,8 +62,8 @@ F.AddStrings({
 })
 
 -- our painted icon (the options page): the Buy tab's, as the skin puts it on the game's window, for now
--- (temp/prompts/icons/79-auction-house.md asks for one of its own)
-ns.icon = "Media/Tabs/auction_buy"
+-- (its own painted icon: sheet 79, temp/prompts/icons/79-auction-house.md)
+ns.icon = "Media/Micro/micro_auction"
 
 local DAYS = 14 -- the learned prices kept, in days
 

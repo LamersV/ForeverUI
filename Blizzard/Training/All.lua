@@ -111,8 +111,8 @@ F.AddStrings({
 	SPA_COL_CD = "Recarga",
 })
 
--- our painted tab icon: provisional (temp/prompts/icons/81-spellbook-all.md asks for one of its own)
-local TAB_ICON = "char_skills"
+-- our painted tab icon (sheet 81, temp/prompts/icons/81-spellbook-all.md)
+local TAB_ICON = "spellbook_all"
 local PAD, GAP = T.space.md, T.space.sm
 local SEARCH_W, SHOW_W = 200, 150
 local CHILD_INDENT = T.space.lg -- a flyout's spell under it

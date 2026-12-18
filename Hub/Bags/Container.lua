@@ -1476,10 +1476,9 @@ end
 
 --[[ Bag bar ]]--
 
--- An empty bag slot (or a bag whose icon can't be read): the backpack's painted icon, greyed and
--- dimmed as the character window's empty slots (a place, not an item); until the slot's own icon
--- exists (temp/prompts/icons/86-bag-slot-empty.md)
-local BAG_EMPTY = F.media .. "Media\\Bags\\bag_backpack"
+-- An empty bag slot (or a bag whose icon can't be read): its own painted icon (sheet 86), greyed and
+-- dimmed as the character window's empty slots (a place, not an item)
+local BAG_EMPTY = F.media .. "Media\\Bags\\bag_empty"
 local EMPTY_ALPHA = 0.5
 -- the addon's painted icons (Media/Bags) for the backpack, the bank and the key ring: shown
 -- whole (no crop: their art keeps its own margin)

@@ -28,10 +28,10 @@ local NAME = "ForeverUISpellbook"
 local WIDTH, HEIGHT = 760, 560
 local MIN_W, MIN_H = 560, 420
 
--- the pages: key, the bookmark's tooltip, its painted icon (the spells' provisional: the 5a tab's,
--- temp/prompts/icons/81-spellbook-all.md)
+-- the pages: key, the bookmark's tooltip, its painted icon (the spells': sheet 81, the same as the game's
+-- book's "All spells" tab)
 local TABS = {
-	{"spells", "SPB_TAB_SPELLS", "Media\\Tabs\\char_skills"},
+	{"spells", "SPB_TAB_SPELLS", "Media\\Tabs\\spellbook_all"},
 	{"training", "TRAINING_TAB", "Media\\Tabs\\spell_training"},
 }
 
