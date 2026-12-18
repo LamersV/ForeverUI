@@ -15,6 +15,11 @@
 		opts.strata ("HIGH"), opts.onClose(), opts.onResize(width, height), opts.onMove()
 		opts.padding (12): the space between the rim and window.content
 		opts.point       its place until moved: {point, x, y} on the screen (default CENTER, 0, 40)
+		opts.scale       a function that reads the saved size (a part's db.scale): the window that
+		                 large (kept between 0.7 and 1.5) once made and at each window:ApplyScale()
+		opts.titleLink   {text, tip, onClick}: a link at the right of the title bar, left of the close
+		                 button ("Game window": L.WIN_GAME_WINDOW), its tooltip {text, tip}; the title
+		                 stops short of it (one line). window.fuiTitleLink
 
 	window.content     the area under the title bar, inside the padding
 	window.contentTop  the y of window.content's top from the window's top (for a layout anchored
@@ -22,7 +27,7 @@
 	                   before the window exists (a file's layout constants)
 	window.titleBar    the strip that drags the window (add buttons to it at its right)
 	window.fuiTitle, window.fuiClose   the title text and the close button
-	window:SetTitle(text), window:Toggle(), window:ResetPosition()
+	window:SetTitle(text), window:Toggle(), window:ResetPosition(), window:ApplyScale()
 	window:SetMedallion(name)   another icon in the medallion (a window made with opts.medallion)
 	window.fuiTitleX   the title's left in the title bar; window.fuiBarHeight the bar's height
 
@@ -40,6 +45,7 @@ local Skin = T.Skin
 local UI = F.UI
 
 local Medal = T.Medallion
+local MIN_SCALE, MAX_SCALE = 0.7, 1.5 -- opts.scale's limits (the option itself goes 0.8 to 1.4)
 
 
 --[[ Medallion ]]--
@@ -170,6 +176,17 @@ function UI.Window(opts)
 	close:SetPoint("RIGHT", -5, 0)
 	window.fuiClose = close
 
+	-- a link left of the close button (the own windows' "Game window"), the title up to it
+	local spec = opts.titleLink
+	if spec then
+		local link = UI.Link(bar, {text = spec.text or spec[1], onClick = spec.onClick or spec[3]})
+		link:SetPoint("RIGHT", close, "LEFT", -T.space.md, 0)
+		UI.AttachTooltip(link, {spec.text or spec[1], spec.tip or spec[2]}, "ANCHOR_BOTTOM")
+		title:SetPoint("RIGHT", link, "LEFT", -T.space.md, 0)
+		title:SetWordWrap(false)
+		window.fuiTitleLink = link
+	end
+
 	local line = Skin.Line(window, "rimSoft")
 	line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", medal + T.space.sm, 0)
 	line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -T.space.sm, 0)
@@ -206,8 +223,15 @@ function UI.Window(opts)
 		RestorePosition(self)
 	end
 
+	-- the saved size (the own windows' "Window size" option), after the place: as before
+	function window:ApplyScale()
+		if not opts.scale then return end
+		self:SetScale(math.max(MIN_SCALE, math.min(tonumber(opts.scale()) or 1, MAX_SCALE)))
+	end
+
 	if opts.medallion then UI.Medallion(window, opts.medallion) end
 
 	RestorePosition(window)
+	window:ApplyScale()
 	return window
 end

@@ -42,6 +42,7 @@
 	S:Get(row), S:Set(row, value), S:Default(row), S:Reset(rows)
 	S:Search(text) -> results; S:Collect() / S:ApplyValues(values) for profiles
 	S:On(event, func): "Changed" (row, value), "ReloadChanged" (pending), "Reset"
+	S:WindowOptions(P, opts): an own window's rows ("Our window", its size, reset its place)
 --]]
 
 local _, F = ...
@@ -148,6 +149,32 @@ function S:AddPage(page, declare)
 	self.pages[page.key] = page
 	table.insert(self.groups, page)
 	return page
+end
+
+F.AddStrings({
+	WIN_SET_SCALE = "Window size",
+	WIN_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
+	WIN_SET_RESET = "Reset the window's place and size",
+}, {
+	WIN_SET_SCALE = "Tamanho da janela",
+	WIN_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
+	WIN_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
+})
+
+-- The rows every page of an own window has (Guild, Friends, Mailbox...), in a page's declare(P):
+--	opts.enabled = {text, tip, apply(value)}: "Our window", path "enabled" (first)
+--	opts.rows(P): the page's own rows after it
+--	opts.apply(): the "Window size" slider (path "scale", 80 to 140%, live) applies it
+--	opts.reset(): "Reset the window's place and size"
+function S:WindowOptions(P, opts)
+	local enabled = opts.enabled
+	if enabled then
+		P:Check{"enabled", enabled.text or enabled[1], tip = enabled.tip or enabled[2], apply = enabled.apply or enabled[3]}
+	end
+	if opts.rows then opts.rows(P) end
+	P:Slider{"scale", F.L.WIN_SET_SCALE, 0.8, 1.4, 0.05, percent = true, live = true, tip = F.L.WIN_SET_SCALE_TIP,
+		apply = opts.apply}
+	P:Button{F.L.WIN_SET_RESET, onClick = opts.reset}
 end
 
 -- Runs every page's declaration once (at login: the parts' saved data is ready).

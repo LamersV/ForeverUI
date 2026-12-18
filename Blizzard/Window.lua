@@ -98,6 +98,11 @@
 		Kit.Conceal(frame), Kit.Reveal(frame), Kit.IsConcealed(frame)   a game window that holds an NPC's
 		                                session (its OnHide ends it) kept shown but invisible and deaf while
 		                                our own window stands in for it; Reveal gives it back as it was
+		Kit.StandIn(name, spec)         our own window in place of the game's _G[name]: taking it over when
+		                                it shows, "Game window", taking it back, the NPC session kept
+		                                (Kit.Conceal) or not; the one recipe of the own windows (see its code)
+		Kit.OwnSideTabs(frame, specs, onSelect)   an own window's pages as side bookmarks (Kit.SideTabBox):
+		                                tabs:Paint(key), tabs:SetCount(key, n); Kit.OwnSideTab(frame, spec) one
 
 	Taint: as every skin, only looks; our textures are made on the game's frames but kept in Kit.parts;
 	hooks are hooksecurefunc (the global SetItemButtonQuality, each scroll box's Update, a styled
@@ -2286,4 +2291,315 @@ end
 
 function Kit.IsConcealed(frame)
 	return IsFrame(frame) and concealed[frame] ~= nil or false
+end
+
+
+--[[ Our own window standing in for one of the game's ]]--
+
+-- Kit.StandIn(name, spec): our window in place of the game's window _G[name] (Guild, Friends,
+-- Macros, Mailbox, Trainer, Vendor...). When the game's shows and spec.enabled(), ours takes over:
+--   * spec.session false (no NPC behind it: the guild, the friends, the macros): the game's is made
+--     invisible at once and hidden the next frame (the panel manager is busy showing it now), then
+--     spec.taken(frame, wasOpen) (default: spec.toggle and ours was open: ours closes; else it opens).
+--     spec.begin(frame): as a take begins; spec.keep(frame) the next frame: true leaves the game's as
+--     it is this time (until it closes; ours closes if it was open). stand:IsPending() meanwhile.
+--   * spec.session true (its OnHide ends a session with an NPC: CloseMail, CloseTrainer...): the game's
+--     stays shown, concealed (Kit.Conceal: invisible and deaf), again the next frame, and ours opens;
+--     spec.onTake(frame) after each conceal of a take. When the game's hides (the session ended): it
+--     is revealed, spec.onHide(frame) (true: ours stays open), ours closes.
+-- spec.enabled(), spec.open(), spec.close(), spec.isShown(): ours (required).
+-- spec.accept(frame): false leaves this showing to the game's (not the guild, a pet trainer...).
+-- spec.declined(frame): a showing not taken (not enabled, passthrough, not accepted).
+-- spec.addon: the game's addon that makes the frame (Kit.WhenLoaded), when it is not there yet.
+-- spec.onHook(frame, stand): once the frame is hooked (more hooks: SelectClub, SocialUIControl).
+-- spec.closedEvent: ours closes with it (TRAINER_CLOSED, MERCHANT_CLOSED).
+-- Returns stand:
+--   stand:Frame()           the game's window, or nil
+--   stand:IsUp()            the game's window is shown (visible or not: at the NPC)
+--   stand:Take(frame)       try to take over now (a hook of the caller's; the frame shown)
+--   stand:OpenGameWindow()  "Game window": the game's as it is until it closes. No session:
+--                           spec.refuse() (true: not now; it says why), ours closes, spec.showGame()
+--                           shows the game's. Session: at the NPC only (spec.away printed when
+--                           not), = stand:HandOver(true)
+--   stand:HandOver(keep)    (session) ours closes, the session goes on: spec.onGive(frame), the
+--                           game's revealed; keep: left alone until it closes (passthrough)
+--   stand:TakeBack()        (session) ours again over the game's (spec.away when not at the NPC)
+--   stand:Closed()          call from our window's onClose: (session) the game's hidden too
+--                           (spec.hide(frame), default HideUIPanel) or spec.closeSession() when it
+--                           is not shown, which ends the session; false while handing over. In
+--                           combat (the panel manager refuses HideUIPanel from an addon then),
+--                           without spec.hide: spec.closeSession(), and the game's own code hides it
+--   stand:KeepConcealed()   (session) the game's out of sight again after it made new frames
+--   stand:IsConcealed(), stand:IsPassthrough()
+-- Nothing is written on the game's frames: HookScript / hooksecurefunc only.
+local function DefaultHide(frame)
+	if HideUIPanel then pcall(HideUIPanel, frame) end
+end
+
+function Kit.StandIn(name, spec)
+	local stand = {}
+	local passthrough, pending, switching, hooked = false, false, false, false
+
+	local function Frame()
+		local frame = _G[name]
+		return IsFrame(frame) and frame or nil
+	end
+	local function Ours() return spec.isShown() and true or false end
+	local function Declined(frame)
+		if spec.declined then spec.declined(frame) end
+		return false
+	end
+
+	local function TakeHidden(frame)
+		if pending then return false end
+		if passthrough or not spec.enabled() or not frame:IsShown() then return Declined(frame) end
+		if spec.accept and not spec.accept(frame) then return Declined(frame) end
+		if InCombatLockdown() then
+			-- (hiding the game's is refused in combat: it stays until it closes and ours closes, as spec.keep)
+			passthrough = true
+			if Ours() then spec.close() end
+			return Declined(frame)
+		end
+		pending = true
+		local wasOpen = Ours()
+		if spec.begin then spec.begin(frame) end
+		frame:SetAlpha(0) -- (hidden the next frame: the panel manager is busy showing it now)
+		C_Timer.After(0, function()
+			pending = false
+			if (spec.keep and spec.keep(frame)) or InCombatLockdown() then
+				frame:SetAlpha(1)
+				if frame:IsShown() then
+					passthrough = true
+					if wasOpen then spec.close() end
+				end
+				return
+			end
+			if frame:IsShown() and HideUIPanel then pcall(HideUIPanel, frame) end
+			frame:SetAlpha(1)
+			if spec.taken then
+				spec.taken(frame, wasOpen)
+			elseif spec.toggle and wasOpen then
+				spec.close()
+			else
+				spec.open()
+			end
+		end)
+		return true
+	end
+
+	local function TakeSession(frame)
+		if passthrough or not spec.enabled() or not frame:IsShown() then return Declined(frame) end
+		if spec.accept and not spec.accept(frame) then return Declined(frame) end
+		Kit.Conceal(frame)
+		if spec.onTake then spec.onTake(frame) end
+		-- (the next frame: the game's own show goes on with its first update; frames made since are
+		-- deafened too)
+		C_Timer.After(0, function()
+			if passthrough or not frame:IsShown() then return end
+			Kit.Conceal(frame)
+			spec.open()
+		end)
+		return true
+	end
+
+	local Take = spec.session and TakeSession or TakeHidden
+
+	local function Hook()
+		local frame = Frame()
+		if hooked or not frame then return end
+		hooked = true
+		frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
+		frame:HookScript("OnHide", function(self)
+			passthrough = false
+			if not spec.session then
+				if spec.onHide then spec.onHide(self) end
+				return
+			end
+			Kit.Reveal(self)
+			local stay = spec.onHide and spec.onHide(self)
+			if not stay and Ours() then spec.close() end
+		end)
+		if spec.onHook then spec.onHook(frame, stand) end
+	end
+
+	function stand:Frame() return Frame() end
+
+	function stand:IsUp()
+		local frame = Frame()
+		return frame ~= nil and frame:IsShown()
+	end
+
+	function stand:IsPending() return pending end
+	function stand:IsPassthrough() return passthrough end
+
+	function stand:IsConcealed()
+		local frame = Frame()
+		return frame ~= nil and Kit.IsConcealed(frame)
+	end
+
+	function stand:Take(frame)
+		frame = frame or Frame()
+		if not frame then return false end
+		return F.Call(Take, frame)
+	end
+
+	function stand:KeepConcealed()
+		local frame = Frame()
+		if frame and Kit.IsConcealed(frame) then Kit.Conceal(frame) end
+	end
+
+	function stand:HandOver(keep)
+		if keep then passthrough = true end
+		switching = true
+		spec.close()
+		switching = false
+		local frame = Frame()
+		if frame then
+			if spec.onGive then spec.onGive(frame) end
+			Kit.Reveal(frame)
+		end
+	end
+
+	function stand:OpenGameWindow()
+		if spec.session then
+			if not self:IsUp() then
+				if spec.away then F:Print(spec.away) end
+				return false
+			end
+			self:HandOver(true)
+			return true
+		end
+		if spec.refuse and spec.refuse() then return false end
+		passthrough = true
+		if Ours() then spec.close() end
+		if spec.showGame then spec.showGame() end
+		Hook() -- (a frame its addon made just now: hooked before it can show again)
+		if not self:IsUp() then passthrough = false end
+		return true
+	end
+
+	function stand:TakeBack()
+		local frame = Frame()
+		if not (frame and frame:IsShown()) then
+			if spec.away then F:Print(spec.away) end
+			return false
+		end
+		if spec.accept and not spec.accept(frame) then return false end
+		passthrough = false
+		Kit.Conceal(frame)
+		if spec.onTake then spec.onTake(frame) end
+		spec.open()
+		return true
+	end
+
+	function stand:Closed()
+		if switching then return false end
+		if not spec.session then return true end
+		local frame = Frame()
+		if frame and frame:IsShown() and (spec.hide or not spec.closeSession or not InCombatLockdown()) then
+			(spec.hide or DefaultHide)(frame)
+		elseif spec.closeSession then
+			pcall(spec.closeSession)
+		end
+		return true
+	end
+
+	if spec.closedEvent then
+		F:RegisterEvent(spec.closedEvent, function()
+			if Ours() then spec.close() end
+		end)
+	end
+	if Frame() then
+		Hook()
+	elseif spec.addon then
+		Kit.WhenLoaded(spec.addon, Hook)
+	end
+	return stand
+end
+
+
+--[[ Our own windows' side tabs ]]--
+
+-- Kit.OwnSideTab(frame, spec): one bookmark on the right edge of a window of ours (Kit.SideTabBox,
+-- the selected one cyan and further out), not placed: spec.icon (a file of the addon:
+-- "Media\\Tabs\\guild_roster"), spec.tip (its tooltip), spec.onClick(tab), spec.count (a number
+-- under the icon: tab.count). tab.box is the bookmark (Kit.PaintTabBox).
+function Kit.OwnSideTab(frame, spec)
+	local UI = F.UI
+	local tab = CreateFrame("Button", nil, frame)
+	tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
+	tab.box = Kit.SideTabBox(tab, 0, true)
+	if spec.icon then tab.box.icon:SetTexture(F.media .. spec.icon, nil, nil, "TRILINEAR") end
+	if spec.count then
+		tab.count = UI.Label(tab, nil, "Number", "OVERLAY")
+		tab.count:SetPoint("BOTTOMRIGHT", -T.space.xs, T.space.xs)
+		tab.count:SetTextColor(T.RGBA("accent"))
+	end
+	if spec.tip then UI.AttachTooltip(tab, spec.tip, "ANCHOR_RIGHT") end
+	if spec.onClick then tab:SetScript("OnClick", spec.onClick) end
+	return tab
+end
+
+-- Kit.OwnSideTabs(frame, specs, onSelect): a window of ours' pages as a column of those bookmarks,
+-- the first SIDE_TAB_TOP under its top right corner, each SIDE_TAB_GAP (plus spec.gap) under the
+-- one above. specs: {{key, tip, icon, count = true, gap = n}, ...}. onSelect(key): a click on another
+-- bookmark than the selected one (the tab sound played first; the caller shows the page and
+-- calls tabs:Paint(key)). Returns tabs: tabs.list (in order), tabs.byKey[key], tabs.selected,
+-- tabs:Paint(key) (that one cyan), tabs:SetCount(key, n) (nil or 0: none).
+function Kit.OwnSideTabs(frame, specs, onSelect)
+	local tabs = {list = {}, byKey = {}}
+	local above
+	for _, spec in ipairs(specs) do
+		local key = spec.key or spec[1]
+		local tab = Kit.OwnSideTab(frame, {icon = spec.icon or spec[3], tip = spec.tip or spec[2], count = spec.count,
+			onClick = function()
+				if tabs.selected == key then return end
+				T.Play("tab")
+				onSelect(key)
+			end})
+		tab.key = key
+		if above then
+			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -(SIDE_TAB_GAP + (spec.gap or 0)))
+		else
+			tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, SIDE_TAB_TOP)
+		end
+		tabs.list[#tabs.list + 1] = tab
+		tabs.byKey[key] = tab
+		above = tab
+	end
+
+	function tabs:Paint(key)
+		self.selected = key
+		for _, tab in ipairs(self.list) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	end
+
+	function tabs:SetCount(key, count)
+		local tab = self.byKey[key]
+		if tab and tab.count then tab.count:SetText((count and count ~= 0) and count or "") end
+	end
+
+	return tabs
+end
+
+-- The Kit's recipes in the widget gallery (/foui ui > Kit): the side bookmarks on a card.
+if F.UI and F.UI.GalleryPage then
+	F.UI.GalleryPage("kit", "Kit", function(page, report, G)
+		local card = F.UI.Card(page, {width = 360, height = 200, title = G.sideTabs})
+		card:SetPoint("TOPLEFT")
+		local shown = F.UI.Label(card.content, nil, "Body")
+		shown:SetPoint("CENTER")
+		local tabs
+		tabs = Kit.OwnSideTabs(card, {
+			{"a", G.tabA, "Media\\Tabs\\guild_roster"},
+			{"b", G.tabB, "Media\\Tabs\\guild_chat"},
+			{"c", G.tabC, "Media\\Tabs\\social_requests", count = true, gap = T.space.sm},
+		}, function(key)
+			tabs:Paint(key)
+			shown:SetText(key == "a" and G.tabA or key == "b" and G.tabB or G.tabC)
+			report("Kit.OwnSideTabs", key)
+		end)
+		tabs:Paint("a")
+		shown:SetText(G.tabA)
+		tabs:SetCount("c", 3)
+	end)
 end

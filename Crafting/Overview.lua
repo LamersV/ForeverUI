@@ -23,7 +23,6 @@ local ns = F.Crafting
 local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
-local Bars = T.Bars
 local UI = F.UI
 
 local ipairs, type, select, max, floor = ipairs, type, select, math.max, math.floor
@@ -32,7 +31,8 @@ local ReadableText, ReadableNumber = F.ReadableText, F.ReadableNumber
 local PAD, GAP, SMALL = T.space.md, T.space.sm, T.space.xs
 local BIG = 40 -- a card's icon
 local SPELL = 28 -- a spell's icon
-local BAR_H = 14
+local BAR_H = 14 -- the skill bar's fill
+local BAR_INSET = 2 -- its track around the fill (UI.ProgressBar's)
 local PRIMARY_H = PAD + BIG + GAP + BAR_H + GAP + SPELL + PAD
 local SPELLS = 2 -- spells on a card (the game's book shows two)
 
@@ -250,18 +250,10 @@ local function BuildCard(i)
 	card.rank:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -SMALL)
 	card.rank:SetTextColor(T.RGBA("textMuted"))
 
-	local bar = CreateFrame("StatusBar", nil, card)
-	bar:SetHeight(BAR_H)
-	bar:SetPoint("TOPLEFT", card.box, "BOTTOMLEFT", 0, -GAP)
-	bar:SetPoint("RIGHT", -PAD, 0)
-	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-	bar:SetMinMaxValues(0, 1)
-	Bars.Track(card, bar, 2, 2, "OVERLAY", 2)
-	card.round = Bars.RoundFill(bar, "ARTWORK", 1)
-	Bars.RoundFillOn(card.round, bar:GetStatusBarTexture())
-	bar.text = UI.Label(bar, nil, "Number", "OVERLAY")
-	bar.text:SetPoint("CENTER")
-	bar.text:SetShadowOffset(1, -1)
+	-- (UI.ProgressBar: the track is the bar's own frame, BAR_INSET around the fill, and hides with it)
+	local bar = UI.ProgressBar(card, {height = BAR_H + 2 * BAR_INSET, text = true})
+	bar:SetPoint("TOPLEFT", card.box, "BOTTOMLEFT", -BAR_INSET, -(GAP - BAR_INSET))
+	bar:SetPoint("RIGHT", -(PAD - BAR_INSET), 0)
 	card.bar = bar
 
 	card.none = UI.Label(card, L.CRF_OV_NONE, "Body")
@@ -309,11 +301,11 @@ local function FillCard(card, info, primary)
 	local top = info.max
 	card.bar:SetValue(top > 0 and math.min(info.rank / top, 1) or 0)
 	if info.mod > 0 then
-		card.bar.text:SetText(L.CRF_OV_SKILL_MOD:format(info.rank, info.mod, top))
+		card.bar:SetText(L.CRF_OV_SKILL_MOD:format(info.rank, info.mod, top))
 	else
-		card.bar.text:SetText(L.CRF_OV_SKILL:format(info.rank, top))
+		card.bar:SetText(L.CRF_OV_SKILL:format(info.rank, top))
 	end
-	Bars.PaintRoundFill(card.round, T.RGBA(top > 0 and info.rank >= top and "warning" or "accent"))
+	card.bar:SetColor(top > 0 and info.rank >= top and "warning" or "accent")
 	for s, slot in ipairs(card.spells) do
 		local spell = info.spells[s]
 		slot.spellID, slot.slot = spell and spell.spellID, spell and spell.slot

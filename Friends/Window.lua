@@ -38,7 +38,7 @@ local Kit = F.SkinKit
 local Friends, Recent, Requests, Ignored = ns.Friends, ns.Recent, ns.Requests, ns.Ignored
 
 local ipairs, pairs = ipairs, pairs
-local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
+local ceil = math.ceil
 local sort, wipe = table.sort, wipe
 
 local NAME = "ForeverUIFriendsFrame"
@@ -50,10 +50,6 @@ local MARK_W = 2 -- the bar's gold mark
 local STATUS_W = 150 -- the status dropdown
 local ROW = T.size.row
 local REQUEST_ROW = T.size.controlSmall + 2 * SMALL -- a request's small buttons and their margin
-local CARD_W = 240
-local CARD_ICON = 32
-local CARD_LABEL_W = CARD_W - 2 * PAD
-local CARD_NAME_W = CARD_W - PAD - CARD_ICON - GAP - 28 -- the name, short of the close button
 local DIM = 0.55 -- an offline friend's row
 -- a Battle.net friend who is not in this game: provisional painted icon (temp/prompts/icons/76-social-bnet.md)
 local BNET_ICON = "Media\\Tabs\\social_friends"
@@ -89,16 +85,6 @@ local I = {view = {}} -- the ignored page
 
 --[[ Small pieces ]]--
 
-local function Muted(label)
-	label:SetTextColor(T.RGBA("textMuted"))
-end
-
-local function SmallTitle(parent, text)
-	local label = UI.Label(parent, text, "Small")
-	label:SetTextColor(T.RGBA("title"))
-	return label
-end
-
 local function Tone(label, token, dim)
 	local r, g, b = T.RGBA(token)
 	label:SetTextColor(r, g, b, dim and DIM or 1)
@@ -128,13 +114,13 @@ local function WhereText(e)
 		if e.here then return e.zone ~= "" and e.zone or L.FRN_ONLINE end
 		return e.game ~= nil and e.game ~= "" and e.game or L.FRN_ONLINE
 	end
-	if e.away then return L.FRN_SEEN_AGO:format(ns.Ago(e.away)) end
+	if e.away then return L.FRN_SEEN_AGO:format(F.Ago(e.away)) end
 	return L.FRN_OFFLINE_ONE
 end
 
 -- the line under a friend's name: level and class, or what kind of friend
 local function SubText(e)
-	if e.level and e.level > 0 and e.class then return L.FRN_LEVEL_CLASS:format(e.level, ns.ClassName(e.class)) end
+	if e.level and e.level > 0 and e.class then return L.FRN_LEVEL_CLASS:format(e.level, F.ClassName(e.class)) end
 	return e.bnet and (e.tag or L.FRN_BNET_FRIEND) or L.FRN_GAME_FRIEND
 end
 
@@ -158,7 +144,7 @@ end
 local function FriendTip(owner, e)
 	if not e or e.header then return end
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	local r, g, b = ns.ClassColor(e.class)
+	local r, g, b = F.ClassColor(e.class)
 	if not e.class then r, g, b = T.RGBA("text") end
 	GameTooltip:SetText(e.shown, r, g, b)
 	local tr, tg, tb = T.RGBA("text")
@@ -171,26 +157,6 @@ local function FriendTip(owner, e)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L.FRN_CARD_HINT, mr, mg, mb, true)
 	GameTooltip:Show()
-end
-
--- a row of a list with section headers: the header's label, or the row's own cells (in body)
-local function BuildHeaderPart(row)
-	row.body = CreateFrame("Frame", nil, row)
-	row.body:SetAllPoints()
-	row.head = SmallTitle(row, nil)
-	row.head:SetPoint("LEFT", PAD, 0)
-	row.head:Hide()
-end
-
--- shows the header (true) or the body; a header takes no mouse
-local function ShowHeader(row, text)
-	local header = text ~= nil
-	row.head:SetShown(header)
-	row.body:SetShown(not header)
-	if header then row.head:SetText(text) end
-	row:EnableMouse(not header)
-	if row.sel then row.sel:SetShown(false) end
-	return header
 end
 
 
@@ -214,7 +180,7 @@ local function UpdateBar()
 	if not on then
 		B.text:SetPoint("LEFT", B.mark, "RIGHT", GAP + SMALL, 0)
 		B.text:SetText(L.FRN_BNET_OFF)
-		Muted(B.text)
+		B.text:SetTextColor(T.RGBA("textMuted"))
 		return
 	end
 	for _, spec in ipairs(STATUS) do
@@ -233,11 +199,7 @@ local function UpdateBar()
 end
 
 local function BuildHeader()
-	-- title bar: "Game window" and the online count at its right, the title up to them
-	local game = UI.Link(frame.titleBar, {text = L.FRN_GAME_WINDOW, onClick = function() ns.OpenGameWindow() end})
-	game:SetPoint("RIGHT", frame.fuiClose, "LEFT", -PAD, 0)
-	UI.AttachTooltip(game, {L.FRN_GAME_WINDOW, L.FRN_GAME_WINDOW_TIP}, "ANCHOR_BOTTOM")
-
+	-- title bar: the online count left of "Game window" (UI.Window's titleLink), the title up to it
 	local chip = CreateFrame("Frame", nil, frame.titleBar)
 	chip:SetHeight(T.size.controlSmall)
 	Skin.Panel(chip, {fill = "control", rim = "edge"})
@@ -245,10 +207,9 @@ local function BuildHeader()
 	dot:SetPoint("LEFT", GAP, 0)
 	chip.text = UI.Label(chip, nil, "Small")
 	chip.text:SetPoint("LEFT", dot, "RIGHT", SMALL, 0)
-	chip:SetPoint("RIGHT", game, "LEFT", -PAD, 0)
+	chip:SetPoint("RIGHT", frame.fuiTitleLink, "LEFT", -PAD, 0)
 	frame.Online = chip
 	frame.fuiTitle:SetPoint("RIGHT", chip, "LEFT", -GAP, 0)
-	frame.fuiTitle:SetWordWrap(false)
 
 	-- the Battle.net bar: the gold mark, the status, the BattleTag, the message (a click edits it)
 	local bar = CreateFrame("Button", nil, frame.content)
@@ -283,7 +244,7 @@ local function BuildHeader()
 	tag:SetScript("OnLeave", UI.HideTooltip)
 	B.tag = tag
 
-	B.edit = UI.Link(bar, {text = L.FRN_EDIT, onClick = function() ns.EditMessage() end})
+	B.edit = UI.Link(bar, {text = L.WIN_EDIT, onClick = function() ns.EditMessage() end})
 	B.edit:SetPoint("RIGHT", -PAD, 0)
 	B.text = UI.Label(bar, nil, "Body")
 	B.text:SetPoint("RIGHT", B.edit, "LEFT", -PAD, 0)
@@ -339,18 +300,13 @@ FillFriends = function()
 	elseif not query or query == "" then
 		empty = L.FRN_NONE_ONLINE
 	end
-	P.list.fuiEmpty:SetText(empty)
+	P.list:SetEmptyText(empty)
 	P.count:SetText(L.FRN_SHOWING:format(#online + (ns.db.offline and #offline or 0), Friends.total))
 	ShowCard()
 end
 
-local function FitColumns()
-	if COLUMNS:Fit(P.list:RowWidth()) then P.list:Refresh() end
-end
-
-local function BuildFriendRow(row)
-	BuildHeaderPart(row)
-	local body = row.body
+-- (the headers "Online (n)" / "Offline (n)" are UI.List's: the cells on body)
+local function BuildFriendRow(row, body)
 	local name = CreateFrame("Frame", nil, body)
 	name:SetHeight(ROW)
 	name.icon = name:CreateTexture(nil, "ARTWORK")
@@ -366,14 +322,11 @@ local function BuildFriendRow(row)
 		label:SetWordWrap(false)
 		row[spec[1]] = label
 	end
-	row.sel = Skin.Sliced(row, "fill", "BACKGROUND", -5, "accentSoft")
-	row.sel:SetAllPoints()
 	row:HookScript("OnEnter", function(self) FriendTip(self, self.fuiData) end)
 	row:HookScript("OnLeave", UI.HideTooltip)
 end
 
 local function UpdateFriendRow(row, e)
-	if ShowHeader(row, e.header) then return end
 	COLUMNS:Place(row)
 	local dim = not e.online
 	local icon = row.name.icon
@@ -384,7 +337,7 @@ local function UpdateFriendRow(row, e)
 	if e.bnet and e.tag and e.tag ~= e.shown then text = text .. "  " .. T.Paint("textMuted", e.tag) end
 	row.name.text:SetText(text .. StatusTag(e.status))
 	if e.class then
-		local r, g, b = ns.ClassColor(e.class)
+		local r, g, b = F.ClassColor(e.class)
 		row.name.text:SetTextColor(r, g, b, dim and DIM or 1)
 	else
 		Tone(row.name.text, "text", dim)
@@ -395,7 +348,6 @@ local function UpdateFriendRow(row, e)
 	Tone(row.where, (e.online and e.here) and "text" or "textMuted", dim)
 	row.note:SetText(e.note)
 	Tone(row.note, "textMuted", dim)
-	row.sel:SetShown(P.selected ~= nil and P.selected == e.key)
 end
 
 local function SelectFriend(key)
@@ -414,120 +366,50 @@ local function ClickFriend(row, e, button)
 	SelectFriend(P.selected ~= e.key and e.key or nil)
 end
 
--- a titled block of the card: its title, its text (muted when empty), "Edit" when given
-local function PaintBlock(head, label, text, empty)
-	label:SetText(text ~= "" and text or empty)
-	label:SetTextColor(T.RGBA(text ~= "" and "text" or "textMuted"))
-	head:Show()
-	label:Show()
-end
-
+-- The card of the selected friend (hidden when none, or gone from the list): the list then stops
+-- at its left (UI.DetailCard).
 ShowCard = function()
 	local card = P.card
 	local e = P.selected and ns.Friend(P.selected)
 	if not e then P.selected = nil end
-	local shown = e ~= nil
-	if card:IsShown() ~= shown then
-		card:SetShown(shown)
-		if shown then
-			P.list:SetPoint("BOTTOMRIGHT", card, "BOTTOMLEFT", -GAP, 0)
-		else
-			P.list:SetPoint("BOTTOMRIGHT", pages.friends, "BOTTOMRIGHT")
-		end
-	end
+	card:Open(e ~= nil)
 	if not e then return end
 	card.who = Snapshot(e)
 	card.icon:SetTexture(IconOf(e))
 	card.name:SetText(e.shown)
-	if e.class then card.name:SetTextColor(ns.ClassColor(e.class)) else card.name:SetTextColor(T.RGBA("text")) end
+	if e.class then card.name:SetTextColor(F.ClassColor(e.class)) else card.name:SetTextColor(T.RGBA("text")) end
 	card.sub:SetText(SubText(e))
 	card.kind:SetText(e.bnet and ((e.tag and e.tag ~= e.shown) and e.tag or L.FRN_BNET_FRIEND) or L.FRN_GAME_FRIEND)
 	card.kind:SetTextColor(T.RGBA("text"))
 	card.where:SetText(WhereText(e) .. StatusTag(e.status))
 	card.where:SetTextColor(T.RGBA(e.online and "success" or "textMuted"))
-	PaintBlock(card.noteHead, card.note, e.note, L.FRN_NOTE_EMPTY)
+	card:SetBlock(card.note, e.note, L.FRN_NOTE_EMPTY)
 	local message = e.message or ""
-	card.msgHead:SetShown(message ~= "")
-	card.msg:SetShown(message ~= "")
-	if message ~= "" then PaintBlock(card.msgHead, card.msg, message, "") end
+	if message ~= "" then card:SetBlock(card.msg, message) else card:HideBlock(card.msg) end
 	card.whisper:SetEnabled(e.online)
 	card.party:SetEnabled(ns.CanInvite(e))
-	card.copyTag:SetShown(e.bnet and e.tag ~= nil)
-	card.copyName:SetShown(not e.bnet or e.here)
-	local x = 0
-	for _, key in ipairs({"copyName", "copyTag", "remove"}) do
-		local link = card[key]
-		if link:IsShown() then
-			link:ClearAllPoints()
-			link:SetPoint("BOTTOMLEFT", PAD + x, PAD)
-			x = x + link:GetWidth() + GAP
-		end
-	end
+	card.links.copyTag:SetShown(e.bnet and e.tag ~= nil)
+	card.links.copyName:SetShown(not e.bnet or e.here)
+	card:PlaceLinks()
 end
 
+-- (from the list's top to the foot, at the right of the page)
 local function BuildCard(page)
-	local card = CreateFrame("Frame", nil, page)
-	card:SetWidth(CARD_W)
-	Skin.Box(card, "card")
-	card:Hide()
-	local close = UI.IconButton(card, {icon = "close", size = T.size.controlSmall, tooltip = CLOSE,
-		onClick = function() SelectFriend(nil) end})
-	close:SetPoint("TOPRIGHT", -SMALL, -SMALL)
-
-	card.icon = card:CreateTexture(nil, "ARTWORK")
-	card.icon:SetSize(CARD_ICON, CARD_ICON)
-	card.icon:SetPoint("TOPLEFT", PAD, -PAD)
-	card.name = UI.Label(card, nil, "Heading")
-	card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", GAP, -1)
-	card.name:SetWidth(CARD_NAME_W)
-	card.name:SetWordWrap(false)
-	card.sub = UI.Label(card, nil, "Small")
-	card.sub:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
-	card.sub:SetWidth(CARD_NAME_W)
-	card.sub:SetWordWrap(false)
-
-	card.kind = UI.Label(card, nil, "Body")
-	card.kind:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -PAD)
-	card.kind:SetWidth(CARD_LABEL_W)
-	card.kind:SetWordWrap(false)
-	card.where = UI.Label(card, nil, "Small")
-	card.where:SetPoint("TOPLEFT", card.kind, "BOTTOMLEFT", 0, -SMALL)
-	card.where:SetWidth(CARD_LABEL_W)
-	local line = Skin.Line(card, "line")
-	line:SetPoint("TOPLEFT", card.where, "BOTTOMLEFT", 0, -PAD)
-	line:SetWidth(CARD_LABEL_W)
-
-	local function Block(anchor, title)
-		local head = SmallTitle(card, title)
-		head:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -PAD)
-		local label = UI.Label(card, nil, "SmallText")
-		label:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -SMALL)
-		label:SetWidth(CARD_LABEL_W)
-		label:SetJustifyH("LEFT")
-		label:SetWordWrap(true)
-		return head, label
-	end
-	card.noteHead, card.note = Block(line, L.FRN_NOTE)
-	local edit = UI.Link(card, {text = L.FRN_EDIT, onClick = function() if card.who then ns.EditNote(card.who) end end})
-	edit:SetPoint("TOPRIGHT", card.noteHead, "TOPLEFT", CARD_LABEL_W + 4, 2)
-	card.msgHead, card.msg = Block(card.note, L.FRN_BROADCAST)
-
+	local card = UI.DetailCard(page, {list = P.list, top = -(T.size.control + GAP),
+		onClose = function() SelectFriend(nil) end})
+	card.kind = card:AddLine("Body")
+	card.where = card:AddLine("Small")
+	card:AddRule()
+	card.note = card:AddBlock(L.FRN_NOTE, {L.WIN_EDIT, function() if card.who then ns.EditNote(card.who) end end})
+	card.msg = card:AddBlock(L.FRN_BROADCAST)
 	-- the foot: copy / remove (links), above them whisper and invite
-	card.copyName = UI.Link(card, {text = L.FRN_COPY_NAME,
-		onClick = function() ns.CopyText(card.who.bnet and card.who.shown or card.who.name) end})
-	card.copyTag = UI.Link(card, {text = L.FRN_COPY_TAG, onClick = function() ns.CopyText(card.who.tag) end})
-	card.remove = UI.Link(card, {text = L.FRN_REMOVE, onClick = function() ns.Remove(card.who) end})
-	local links = PAD + card.remove:GetHeight() + GAP
-	local rule = Skin.Line(card, "line")
-	rule:SetPoint("BOTTOMLEFT", PAD, links)
-	rule:SetPoint("BOTTOMRIGHT", -PAD, links)
-	local half = floor((CARD_W - 2 * PAD - GAP) / 2)
-	card.whisper = UI.Button(card, {text = L.FRN_WHISPER, style = "primary", width = half,
-		onClick = function() ns.Whisper(card.who) end})
-	card.whisper:SetPoint("BOTTOMLEFT", rule, "TOPLEFT", 0, GAP)
-	card.party = UI.Button(card, {text = L.FRN_PARTY_INVITE, width = half,
-		onClick = function() ns.PartyInvite(card.who) end})
-	card.party:SetPoint("LEFT", card.whisper, "RIGHT", GAP, 0)
+	card:AddLinks({
+		{"copyName", L.FRN_COPY_NAME, function() ns.CopyText(card.who.bnet and card.who.shown or card.who.name) end},
+		{"copyTag", L.FRN_COPY_TAG, function() ns.CopyText(card.who.tag) end},
+		{"remove", L.FRN_REMOVE, function() ns.Remove(card.who) end},
+	})
+	card.whisper, card.party = card:AddButtons({L.FRN_WHISPER, function() ns.Whisper(card.who) end},
+		{L.FRN_PARTY_INVITE, function() ns.PartyInvite(card.who) end})
 	return card
 end
 
@@ -550,16 +432,14 @@ local function BuildFriends(page)
 	P.count = UI.Label(page, nil, "Small")
 	P.count:SetPoint("RIGHT", P.add, "LEFT", -PAD, 0)
 
-	P.card = BuildCard(page)
-	P.card:SetPoint("TOPRIGHT", 0, -(T.size.control + GAP))
-	P.card:SetPoint("BOTTOMRIGHT")
-
-	P.list = UI.List(page, {rowHeight = ROW, spacing = 0, empty = L.FRN_NO_FRIENDS,
-		build = BuildFriendRow, update = UpdateFriendRow, onClick = ClickFriend})
+	P.list = UI.List(page, {rowHeight = ROW, spacing = 0, empty = L.FRN_NO_FRIENDS, headers = true,
+		build = BuildFriendRow, update = UpdateFriendRow, onClick = ClickFriend,
+		selected = function(e) return P.selected ~= nil and P.selected == e.key end})
 	P.list:SetPoint("TOPLEFT", P.search, "BOTTOMLEFT", 0, -GAP)
 	P.list:SetPoint("BOTTOMRIGHT")
-	P.list:HookScript("OnSizeChanged", function() F.Call(FitColumns) end)
-	page:SetScript("OnShow", function() F.Call(FitColumns); F.Call(FillFriends) end)
+	COLUMNS:Follow(P.list)
+	P.card = BuildCard(page)
+	page:SetScript("OnShow", function() F.Call(COLUMNS.Refit, COLUMNS, P.list); F.Call(FillFriends) end)
 end
 
 
@@ -586,26 +466,22 @@ local function FillRecent()
 	elseif not Recent.ready and #Recent.list == 0 then
 		empty = L.FRN_RECENT_LOADING
 	end
-	A.list.fuiEmpty:SetText(#Recent.list == 0 and empty or L.FRN_NO_MATCH)
+	A.list:SetEmptyText(#Recent.list == 0 and empty or L.FRN_NO_MATCH)
 	A.count:SetText(L.FRN_SHOWING:format(#view, #Recent.list))
-end
-
-local function FitRecent()
-	if RECENT_COLUMNS:Fit(A.list:RowWidth()) then A.list:Refresh() end
 end
 
 local function TogetherText(e)
 	if e.last == "" then return "" end
-	return e.when and (e.last .. "  " .. T.Paint("textMuted", ns.Ago(e.when))) or e.last
+	return e.when and (e.last .. "  " .. T.Paint("textMuted", F.Ago(e.when))) or e.last
 end
 
 local function RecentTip(owner, e)
 	if not e then return end
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	GameTooltip:SetText(e.short, ns.ClassColor(e.class))
+	GameTooltip:SetText(e.short, F.ClassColor(e.class))
 	local tr, tg, tb = T.RGBA("text")
 	local mr, mg, mb = T.RGBA("textMuted")
-	if e.level > 0 then GameTooltip:AddLine(L.FRN_LEVEL_CLASS:format(e.level, ns.ClassName(e.class)), tr, tg, tb) end
+	if e.level > 0 then GameTooltip:AddLine(L.FRN_LEVEL_CLASS:format(e.level, F.ClassName(e.class)), tr, tg, tb) end
 	GameTooltip:AddLine(e.online and (e.zone ~= "" and e.zone or L.FRN_ONLINE) or L.FRN_OFFLINE_ONE, mr, mg, mb)
 	if e.last ~= "" then GameTooltip:AddLine(L.FRN_TOGETHER .. ": " .. TogetherText(e), tr, tg, tb, true) end
 	if e.note ~= "" then GameTooltip:AddLine(L.FRN_NOTE .. ": " .. e.note, tr, tg, tb, true) end
@@ -658,7 +534,7 @@ local function UpdateRecentRow(row, e)
 	local text = e.short .. StatusTag(e.status)
 	if e.pinned then text = text .. "  " .. T.Paint("title", L.FRN_PINNED) end
 	row.name.text:SetText(text)
-	local r, g, b = ns.ClassColor(e.class)
+	local r, g, b = F.ClassColor(e.class)
 	row.name.text:SetTextColor(r, g, b, dim and DIM or 1)
 	row.level:SetText(e.level > 0 and e.level or "")
 	Tone(row.level, "text", dim)
@@ -682,9 +558,9 @@ local function BuildRecent(page)
 		onClick = function(row, e) if e then RecentMenu(row, e) end end})
 	A.list:SetPoint("TOPLEFT", A.search, "BOTTOMLEFT", 0, -GAP)
 	A.list:SetPoint("BOTTOMRIGHT")
-	A.list:HookScript("OnSizeChanged", function() F.Call(FitRecent) end)
+	RECENT_COLUMNS:Follow(A.list)
 	page:SetScript("OnShow", function()
-		F.Call(FitRecent)
+		F.Call(RECENT_COLUMNS.Refit, RECENT_COLUMNS, A.list)
 		F.Call(Recent.Read, Recent) -- (asks the server when it has not answered yet)
 	end)
 end
@@ -693,17 +569,14 @@ end
 --[[ Requests page ]]--
 
 local function PaintRequestCount()
-	local tab = frame and frame.TabByKey.requests
-	if not tab then return end
-	local count = #Requests.list
-	tab.count:SetText(count > 0 and count or "")
+	if frame then frame.Tabs:SetCount("requests", #Requests.list) end
 end
 
 local function FillRequests()
 	PaintRequestCount()
 	if not (frame and pages.requests:IsShown()) then return end
 	Q.list:SetData(Requests.list)
-	Q.list.fuiEmpty:SetText(ns.BNetOn() and L.FRN_REQUESTS_EMPTY or L.FRN_REQUESTS_OFF)
+	Q.list:SetEmptyText(ns.BNetOn() and L.FRN_REQUESTS_EMPTY or L.FRN_REQUESTS_OFF)
 	Q.count:SetText(#Requests.list > 0 and #Requests.list or "")
 	Q.add:SetShown(ns.BNetOn())
 end
@@ -729,7 +602,7 @@ end
 
 local function UpdateRequestRow(row, e)
 	row.text:SetText(e.name)
-	row.when:SetText(e.when and L.FRN_SENT_AGO:format(ns.Ago(e.when)) or "")
+	row.when:SetText(e.when and L.FRN_SENT_AGO:format(F.Ago(e.when)) or "")
 end
 
 local function BuildRequests(page)
@@ -737,7 +610,7 @@ local function BuildRequests(page)
 	Q.add:SetPoint("TOPRIGHT")
 	Q.count = UI.Label(page, nil, "Small")
 	Q.count:SetPoint("RIGHT", Q.add, "LEFT", -PAD, 0)
-	local title = SmallTitle(page, L.FRN_TAB_REQUESTS)
+	local title = UI.Label(page, L.FRN_TAB_REQUESTS, "SmallTitle")
 	title:SetPoint("LEFT", page, "TOPLEFT", SMALL, -T.size.control / 2) -- (centred on the buttons' row)
 	Q.list = UI.List(page, {rowHeight = REQUEST_ROW, spacing = 2, empty = L.FRN_REQUESTS_EMPTY,
 		build = BuildRequestRow, update = UpdateRequestRow})
@@ -766,22 +639,21 @@ local function FillIgnored()
 	I.count:SetText(total > 0 and total or "")
 end
 
-local function BuildIgnoredRow(row)
-	BuildHeaderPart(row)
-	row.undo = UI.Link(row.body, {text = L.FRN_UNIGNORE, onClick = function()
+-- (the headers "Ignored (n)" / "Blocked (n)" are UI.List's: the cells on body)
+local function BuildIgnoredRow(row, body)
+	row.undo = UI.Link(body, {text = L.FRN_UNIGNORE, onClick = function()
 		local e = row.fuiData
 		if not e or e.header then return end
 		if e.block then ns.Unblock(e.block) else ns.Unignore(e.name) end
 	end})
 	row.undo:SetPoint("RIGHT", -GAP, 0)
-	row.text = UI.Label(row.body, nil, "Body")
+	row.text = UI.Label(body, nil, "Body")
 	row.text:SetPoint("LEFT", PAD, 0)
 	row.text:SetPoint("RIGHT", row.undo, "LEFT", -GAP, 0)
 	row.text:SetWordWrap(false)
 end
 
 local function UpdateIgnoredRow(row, e)
-	if ShowHeader(row, e.header) then return end
 	row.text:SetText(e.name)
 	row.undo:SetText(e.block and L.FRN_UNBLOCK or L.FRN_UNIGNORE)
 end
@@ -791,9 +663,9 @@ local function BuildIgnored(page)
 	I.add:SetPoint("TOPRIGHT")
 	I.count = UI.Label(page, nil, "Small")
 	I.count:SetPoint("RIGHT", I.add, "LEFT", -PAD, 0)
-	local title = SmallTitle(page, L.FRN_TAB_IGNORE)
+	local title = UI.Label(page, L.FRN_TAB_IGNORE, "SmallTitle")
 	title:SetPoint("LEFT", page, "TOPLEFT", SMALL, -T.size.control / 2) -- (centred on the buttons' row)
-	I.list = UI.List(page, {rowHeight = ROW, spacing = 0, empty = L.FRN_IGNORE_EMPTY,
+	I.list = UI.List(page, {rowHeight = ROW, spacing = 0, empty = L.FRN_IGNORE_EMPTY, headers = true,
 		build = BuildIgnoredRow, update = UpdateIgnoredRow})
 	I.list:SetPoint("TOPLEFT", 0, -(T.size.control + GAP))
 	I.list:SetPoint("BOTTOMRIGHT")
@@ -807,50 +679,29 @@ local function ShowTab(key)
 	if not pages[key] then key = "friends" end
 	ns.db.tab = key
 	for name, page in pairs(pages) do page:SetShown(name == key) end
-	for _, tab in ipairs(frame.Tabs) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	frame.Tabs:Paint(key)
 end
 
 local function BuildTabs()
-	frame.Tabs, frame.TabByKey = {}, {}
-	local above
-	for _, spec in ipairs(TABS) do
-		local tab = CreateFrame("Button", nil, frame)
-		tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-		if above then
-			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
-		else
-			tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, Kit.SIDE_TAB_TOP)
-		end
-		tab.key = spec[1]
-		tab.box = Kit.SideTabBox(tab, 0, true)
-		tab.box.icon:SetTexture(F.media .. spec[3], nil, nil, "TRILINEAR")
-		-- (a count under the icon: the friend requests waiting)
-		tab.count = UI.Label(tab, nil, "Number", "OVERLAY")
-		tab.count:SetPoint("BOTTOMRIGHT", -SMALL, SMALL)
-		tab.count:SetTextColor(T.RGBA("accent"))
-		UI.AttachTooltip(tab, L[spec[2]], "ANCHOR_RIGHT")
-		tab:SetScript("OnClick", function(self)
-			if ns.db.tab == self.key and pages[self.key]:IsShown() then return end
-			T.Play("tab")
-			ShowTab(self.key)
-		end)
-		frame.Tabs[#frame.Tabs + 1] = tab
-		frame.TabByKey[spec[1]] = tab
-		above = tab
-	end
+	local specs = {}
+	-- (a count under the icon: the friend requests waiting)
+	for _, spec in ipairs(TABS) do specs[#specs + 1] = {spec[1], L[spec[2]], spec[3], count = true} end
+	frame.Tabs = Kit.OwnSideTabs(frame, specs, ShowTab)
 end
 
 
 --[[ The window ]]--
 
 function ns.ApplyScale()
-	if frame then frame:SetScale(max(0.7, min(tonumber(ns.db.scale) or 1, 1.5))) end
+	if frame then frame:ApplyScale() end
 end
 
 local function Build()
 	if frame then return end
 	frame = UI.Window({name = NAME, store = ns.db.positions, medallion = ns.icon, title = L.FRN_TITLE,
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
+		scale = function() return ns.db.scale end,
+		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.FRN_GAME_WINDOW_TIP, onClick = function() ns.OpenGameWindow() end},
 		onClose = function() ns.SetOpen(false) end})
 	BuildHeader()
 	BuildTabs()
@@ -868,7 +719,6 @@ local function Build()
 	BuildRecent(pages.recent)
 	BuildRequests(pages.requests)
 	BuildIgnored(pages.ignore)
-	ns.ApplyScale()
 
 	frame:HookScript("OnShow", function()
 		ns.SetOpen(true)

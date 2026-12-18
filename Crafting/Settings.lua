@@ -13,9 +13,10 @@ S:AddPage({key = "crafting", title = L.CRF_PAGE, icon = F.media .. ns.icon:gsub(
 	order = 40, domain = "crafting", desc = L.CRF_SET_DESC,
 	db = function() return ns.db end, defaults = ns.defaults},
 	function(P)
-		P:Check{"enabled", L.CRF_SET_ENABLED, tip = L.CRF_SET_ENABLED_TIP,
-			apply = function(value) if not value and ns.IsShown and ns.IsShown() then ns.OpenGameWindow() end end}
-		P:Slider{"scale", L.CRF_SET_SCALE, 0.8, 1.4, 0.05, percent = true, live = true, tip = L.CRF_SET_SCALE_TIP,
-			apply = function() ns.ApplyScale() end}
-		P:Button{L.CRF_SET_RESET, onClick = function() ns:ResetWindow() end}
+		S:WindowOptions(P, {
+			enabled = {L.CRF_SET_ENABLED, L.CRF_SET_ENABLED_TIP,
+				function(value) if not value and ns.IsShown and ns.IsShown() then ns.OpenGameWindow() end end},
+			apply = function() ns.ApplyScale() end,
+			reset = function() ns:ResetWindow() end,
+		})
 	end)

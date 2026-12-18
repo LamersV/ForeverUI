@@ -15,6 +15,9 @@
 
 	UI.CloseConfirm(owner)   the open dialog cancelled when owner asked it (no owner: whichever is open)
 
+	UI.CopyText(text, question)   text in a field, selected, for Ctrl+C (question: L.WIN_COPY_Q);
+	                              one button (OKAY)
+
 	Our own frame, not the game's StaticPopup: those hang the client in the gamepad
 	interface, and their slots are shared with every other addon. It cannot run protected
 	actions (an action the game reserves to its own buttons).
@@ -184,4 +187,10 @@ function UI.Confirm(opts)
 	end
 	T.Play("open")
 	return dialog
+end
+
+-- a text to copy (a name, a link of the message of the day): selected in the field
+function UI.CopyText(text, question)
+	return UI.Confirm({text = question, input = true, value = text, select = true, maxLetters = 0,
+		accept = OKAY, cancel = false})
 end

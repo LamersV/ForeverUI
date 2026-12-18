@@ -1,9 +1,9 @@
 --[[
 	ForeverUI - Mailbox: the window (docs/interfaces/correio.html)
 
-	820 x 500, resizable (UI.Window with our medallion). The title bar says "Mailbox" and the
-	count of letters, "Game window" at its right. The pages are bookmarks on the right edge, as the
-	other windows' side tabs: Inbox (Inbox.lua) and Send (Send.lua). It always opens on the
+	820 x 500, resizable (UI.Window with our medallion, its saved size and its "Game window"
+	titleLink). The title bar says "Mailbox" and the count of letters. The pages are bookmarks on
+	the right edge (Kit.OwnSideTabs): Inbox (Inbox.lua) and Send (Send.lua). It always opens on the
 	Inbox, as the game's does; Reply moves to Send.
 
 	Built the first time it opens. While it is open (and only then) it listens to the mail's
@@ -18,11 +18,9 @@ local UI = F.UI
 local Kit = F.SkinKit
 
 local ipairs, pairs = ipairs, pairs
-local max, min = math.max, math.min
 
 local NAME = "ForeverUIMailboxFrame"
 local WIDTH, HEIGHT, MIN_W, MIN_H = 820, 500, 720, 420
-local PAD = T.space.md
 
 -- the pages as bookmarks: key, string, our painted icon, builder (set by Inbox.lua / Send.lua)
 local TABS = {
@@ -56,51 +54,24 @@ local function UpdateTitle()
 	frame:SetTitle(L.MBX_TITLE .. "  " .. T.Paint("textMuted", text))
 end
 
-local function BuildHeader()
-	local game = UI.Link(frame.titleBar, {text = L.MBX_GAME_WINDOW, onClick = function() ns.OpenGameWindow() end})
-	game:SetPoint("RIGHT", frame.fuiClose, "LEFT", -PAD, 0)
-	UI.AttachTooltip(game, {L.MBX_GAME_WINDOW, L.MBX_GAME_WINDOW_TIP}, "ANCHOR_BOTTOM")
-	frame.fuiTitle:SetPoint("RIGHT", game, "LEFT", -PAD, 0)
-	frame.fuiTitle:SetWordWrap(false)
-end
-
 
 --[[ Pages and side tabs ]]--
 
 function ns.ShowTab(key)
 	if not frame then return end
 	if not pages[key] then key = "inbox" end
-	ns.tab = key
 	for name, page in pairs(pages) do
 		if name ~= key then page:Hide() end
 	end
 	pages[key]:Show()
-	for _, tab in ipairs(frame.Tabs) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	frame.Tabs:Paint(key)
 end
 
+-- (Kit.OwnSideTabs: a click on another bookmark plays the tab sound and shows its page)
 local function BuildTabs()
-	frame.Tabs = {}
-	local above
-	for _, spec in ipairs(TABS) do
-		local tab = CreateFrame("Button", nil, frame)
-		tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-		if above then
-			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
-		else
-			tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, Kit.SIDE_TAB_TOP)
-		end
-		tab.key = spec[1]
-		tab.box = Kit.SideTabBox(tab, 0, true)
-		tab.box.icon:SetTexture(F.media .. spec[3], nil, nil, "TRILINEAR")
-		UI.AttachTooltip(tab, L[spec[2]], "ANCHOR_RIGHT")
-		tab:SetScript("OnClick", function(self)
-			if ns.tab == self.key and pages[self.key]:IsShown() then return end
-			T.Play("tab")
-			ns.ShowTab(self.key)
-		end)
-		frame.Tabs[#frame.Tabs + 1] = tab
-		above = tab
-	end
+	local specs = {}
+	for _, spec in ipairs(TABS) do specs[#specs + 1] = {spec[1], L[spec[2]], spec[3]} end
+	frame.Tabs = Kit.OwnSideTabs(frame, specs, ns.ShowTab)
 end
 
 
@@ -148,7 +119,7 @@ end
 --[[ The window ]]--
 
 function ns.ApplyScale()
-	if frame then frame:SetScale(max(0.7, min(tonumber(ns.db.scale) or 1, 1.5))) end
+	if frame then frame:ApplyScale() end
 end
 
 local function Build()
@@ -156,11 +127,12 @@ local function Build()
 	frame = UI.Window({name = NAME, store = ns.db.positions, medallion = ns.icon, title = L.MBX_TITLE,
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
 		point = {"LEFT", 60, 40},
+		scale = function() return ns.db.scale end,
+		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.MBX_GAME_WINDOW_TIP, onClick = function() ns.OpenGameWindow() end},
 		onClose = function()
 			Listen(false)
 			ns.Closed()
 		end})
-	BuildHeader()
 	BuildTabs()
 	for _, spec in ipairs(TABS) do
 		local page = CreateFrame("Frame", nil, frame.content)
@@ -171,7 +143,6 @@ local function Build()
 	for _, spec in ipairs(TABS) do
 		if builders[spec[1]] then builders[spec[1]](pages[spec[1]]) end
 	end
-	ns.ApplyScale()
 
 	frame:HookScript("OnShow", function()
 		Listen(true)

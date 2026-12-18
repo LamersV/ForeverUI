@@ -1,12 +1,12 @@
 --[[
 	ForeverUI - Vendor: the window (docs/interfaces/vendedor.html)
 
-	640 x 560, resizable (UI.Window with our medallion). The title bar says the merchant's name and
-	how many items it sells, "Game window" at its right. The pages are bookmarks on the right edge,
-	as the other windows' side tabs: Buy (Buy.lua) and Buyback (Buyback.lua). It always opens on
-	Buy. The foot, under both pages: the player's money, Sell junk (the count; Hub/Bags/Merchant.lua
-	sells), Repair (the cost) and Guild (when the guild may pay), these two only at a merchant that
-	repairs.
+	640 x 560, resizable (UI.Window with our medallion and its saved size). The title bar says the
+	merchant's name and how many items it sells, "Game window" at its right (titleLink). The pages
+	are bookmarks on the right edge (Kit.OwnSideTabs): Buy (Buy.lua) and Buyback (Buyback.lua). It
+	always opens on Buy. The foot, under both pages: the player's money, Sell junk (the count;
+	Hub/Bags/Merchant.lua sells), Repair (the cost) and Guild (when the guild may pay), these two
+	only at a merchant that repairs.
 
 	Built the first time it opens. While it is open (and only then) it listens to the merchant's
 	events; nothing here writes on a game frame.
@@ -21,11 +21,10 @@ local Kit = F.SkinKit
 local Stock = ns.Stock
 
 local ipairs, pairs = ipairs, pairs
-local max, min = math.max, math.min
 
 local NAME = "ForeverUIVendorFrame"
 local WIDTH, HEIGHT, MIN_W, MIN_H = 640, 560, 540, 440
-local PAD, GAP = T.space.md, T.space.sm
+local GAP = T.space.sm
 local FOOT_H = T.size.control
 
 -- the pages as bookmarks: key, string, our painted icon (the vendor skin's)
@@ -55,51 +54,24 @@ local function UpdateTitle()
 	frame:SetTitle(text)
 end
 
-local function BuildHeader()
-	local game = UI.Link(frame.titleBar, {text = L.VND_GAME_WINDOW, onClick = function() ns.OpenGameWindow() end})
-	game:SetPoint("RIGHT", frame.fuiClose, "LEFT", -PAD, 0)
-	UI.AttachTooltip(game, {L.VND_GAME_WINDOW, L.VND_GAME_WINDOW_TIP}, "ANCHOR_BOTTOM")
-	frame.fuiTitle:SetPoint("RIGHT", game, "LEFT", -PAD, 0)
-	frame.fuiTitle:SetWordWrap(false)
-end
-
 
 --[[ Pages and side tabs ]]--
 
 function ns.ShowTab(key)
 	if not frame then return end
 	if not pages[key] then key = "buy" end
-	ns.tab = key
 	for name, page in pairs(pages) do
 		if name ~= key then page:Hide() end
 	end
 	pages[key]:Show()
-	for _, tab in ipairs(frame.Tabs) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	frame.Tabs:Paint(key)
 end
 
+-- (Kit.OwnSideTabs: a click on another bookmark plays the tab sound and shows its page)
 local function BuildTabs()
-	frame.Tabs = {}
-	local above
-	for _, spec in ipairs(TABS) do
-		local tab = CreateFrame("Button", nil, frame)
-		tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-		if above then
-			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
-		else
-			tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, Kit.SIDE_TAB_TOP)
-		end
-		tab.key = spec[1]
-		tab.box = Kit.SideTabBox(tab, 0, true)
-		tab.box.icon:SetTexture(F.media .. spec[3], nil, nil, "TRILINEAR")
-		UI.AttachTooltip(tab, L[spec[2]], "ANCHOR_RIGHT")
-		tab:SetScript("OnClick", function(self)
-			if ns.tab == self.key and pages[self.key]:IsShown() then return end
-			T.Play("tab")
-			ns.ShowTab(self.key)
-		end)
-		frame.Tabs[#frame.Tabs + 1] = tab
-		above = tab
-	end
+	local specs = {}
+	for _, spec in ipairs(TABS) do specs[#specs + 1] = {spec[1], L[spec[2]], spec[3]} end
+	frame.Tabs = Kit.OwnSideTabs(frame, specs, ns.ShowTab)
 end
 
 
@@ -214,7 +186,7 @@ end)
 --[[ The window ]]--
 
 function ns.ApplyScale()
-	if frame then frame:SetScale(max(0.7, min(tonumber(ns.db.scale) or 1, 1.5))) end
+	if frame then frame:ApplyScale() end
 end
 
 local function Build()
@@ -222,11 +194,12 @@ local function Build()
 	frame = UI.Window({name = NAME, store = ns.db.positions, medallion = ns.icon, title = L.VND_TITLE,
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
 		point = {"LEFT", 60, 40},
+		scale = function() return ns.db.scale end,
+		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.VND_GAME_WINDOW_TIP, onClick = function() ns.OpenGameWindow() end},
 		onClose = function()
 			Listen(false)
 			ns.Closed()
 		end})
-	BuildHeader()
 	BuildTabs()
 	BuildFoot(frame.content)
 	for _, spec in ipairs(TABS) do
@@ -239,7 +212,6 @@ local function Build()
 	for _, spec in ipairs(TABS) do
 		if builders[spec[1]] then builders[spec[1]](pages[spec[1]]) end
 	end
-	ns.ApplyScale()
 
 	frame:HookScript("OnShow", function()
 		Listen(true)

@@ -55,14 +55,11 @@ F.AddStrings({
 	GLD_TAB_INFO = "Guild",
 	GLD_ONLINE_COUNT = "%d / %d online",
 	GLD_ONLINE_TIP = "Who is online now, by class",
-	GLD_GAME_WINDOW = "Game window",
 	GLD_GAME_WINDOW_TIP = "The game's Guild & Communities window: communities, the guild log, guild control, recruitment, benefits and play settings.",
 	GLD_MOTD = "Message of the day",
 	GLD_MOTD_EMPTY = "No message of the day.",
 	GLD_MOTD_COPY = "Click to copy it (links cannot be opened from the game).",
-	GLD_MOTD_EDIT = "Edit",
 	GLD_MOTD_EDIT_Q = "The guild's message of the day:",
-	GLD_COPY_Q = "Copy with Ctrl+C:",
 	GLD_SAVE = "Save",
 	GLD_FAILED = "The game did not allow it now (in combat or in an instance?).",
 	-- members
@@ -85,11 +82,6 @@ F.AddStrings({
 	GLD_YOU = "you",
 	GLD_ONLINE = "online",
 	GLD_MOBILE = "on the app",
-	GLD_AGO_NOW = "< 1 h",
-	GLD_AGO_HOURS = "%d h",
-	GLD_AGO_DAYS = "%d d",
-	GLD_AGO_MONTHS = "%d mo",
-	GLD_AGO_YEARS = "%d y",
 	GLD_SEEN_AGO = "Last seen %s ago",
 	GLD_OFFLINE_ONE = "Offline",
 	GLD_LEVEL_CLASS = "Level %d %s",
@@ -128,9 +120,6 @@ F.AddStrings({
 	GLD_SET_DESC = "ForeverUI's own guild window, in place of the game's Guild & Communities window while it shows the guild.",
 	GLD_SET_ENABLED = "Our guild window",
 	GLD_SET_ENABLED_TIP = "J, the micro button and the guild links open ForeverUI's window. Off: the game's window (dressed by the skin, if on). Communities always open in the game's.",
-	GLD_SET_SCALE = "Window size",
-	GLD_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
-	GLD_SET_RESET = "Reset the window's place and size",
 }, {
 	CMD_GUILD = "a janela da sua guilda: membros, chat, informações; /foui guild game abre a do jogo",
 	GLD_TITLE = "Guilda",
@@ -140,14 +129,11 @@ F.AddStrings({
 	GLD_TAB_INFO = "Guilda",
 	GLD_ONLINE_COUNT = "%d / %d online",
 	GLD_ONLINE_TIP = "Quem está online agora, por classe",
-	GLD_GAME_WINDOW = "Janela do jogo",
 	GLD_GAME_WINDOW_TIP = "A janela Guilda e Comunidades do jogo: comunidades, registro da guilda, controle da guilda, recrutamento, benefícios e preferências de jogo.",
 	GLD_MOTD = "Mensagem do dia",
 	GLD_MOTD_EMPTY = "Sem mensagem do dia.",
 	GLD_MOTD_COPY = "Clique para copiar (o jogo não abre links).",
-	GLD_MOTD_EDIT = "Editar",
 	GLD_MOTD_EDIT_Q = "A mensagem do dia da guilda:",
-	GLD_COPY_Q = "Copie com Ctrl+C:",
 	GLD_SAVE = "Salvar",
 	GLD_FAILED = "O jogo não deixou agora (em combate ou numa instância?).",
 	GLD_SEARCH = "Nome, zona, posto ou nota",
@@ -169,11 +155,6 @@ F.AddStrings({
 	GLD_YOU = "você",
 	GLD_ONLINE = "online",
 	GLD_MOBILE = "no app",
-	GLD_AGO_NOW = "< 1 h",
-	GLD_AGO_HOURS = "%d h",
-	GLD_AGO_DAYS = "%d d",
-	GLD_AGO_MONTHS = "%d mês",
-	GLD_AGO_YEARS = "%d a",
 	GLD_SEEN_AGO = "Visto há %s",
 	GLD_OFFLINE_ONE = "Desconectado",
 	GLD_LEVEL_CLASS = "Nível %d %s",
@@ -209,9 +190,6 @@ F.AddStrings({
 	GLD_SET_DESC = "A janela de guilda própria do ForeverUI, no lugar da janela Guilda e Comunidades do jogo quando ela mostra a guilda.",
 	GLD_SET_ENABLED = "Nossa janela de guilda",
 	GLD_SET_ENABLED_TIP = "J, o microbotão e os links de guilda abrem a janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada). As comunidades sempre abrem na do jogo.",
-	GLD_SET_SCALE = "Tamanho da janela",
-	GLD_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
-	GLD_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
 })
 
 -- our painted icon (the window's medallion, the options page)
@@ -248,32 +226,7 @@ end)
 
 --[[ Small helpers ]]--
 
--- r, g, b of a class file name ("MAGE"): the game's class colours (data, as T.reaction), grey
--- when unknown
-function ns.ClassColor(class)
-	local color = type(class) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-	if color then return color.r, color.g, color.b end
-	local r, g, b = T.RGBA("textMuted")
-	return r, g, b
-end
-
--- the class's name in the client's language ("Mago")
-function ns.ClassName(class)
-	local names = LOCALIZED_CLASS_NAMES_MALE
-	return type(class) == "string" and names and names[class] or class or ""
-end
-
--- "3 d", "5 h"... from a number of hours ("" when unknown)
-function ns.Ago(hours)
-	if type(hours) ~= "number" then return "" end
-	if hours < 1 then return L.GLD_AGO_NOW end
-	if hours < 24 then return L.GLD_AGO_HOURS:format(hours) end
-	local days = floor(hours / 24)
-	if days < 30 then return L.GLD_AGO_DAYS:format(days) end
-	local months = floor(days / 30)
-	if months < 12 then return L.GLD_AGO_MONTHS:format(months) end
-	return L.GLD_AGO_YEARS:format(floor(months / 12))
-end
+-- (a class's colour and name, "3 d" from hours: the core's F.ClassColor, F.ClassName, F.Ago)
 
 -- the name without the realm (the game's own rule for guild names)
 local function Short(name)
@@ -363,7 +316,7 @@ end
 
 -- the folded text a search looks in
 function ns.SearchText(m)
-	if not m.fold then m.fold = F.Fold(m.short .. " " .. m.zone .. " " .. m.rank .. " " .. m.note .. " " .. ns.ClassName(m.class)) end
+	if not m.fold then m.fold = F.Fold(m.short .. " " .. m.zone .. " " .. m.rank .. " " .. m.note .. " " .. F.ClassName(m.class)) end
 	return m.fold
 end
 
@@ -458,10 +411,7 @@ end
 -- a call of the game's that may be refused (restricted in combat or in an instance): false and a
 -- line in the chat when it was
 local function Try(func, ...)
-	if type(func) ~= "function" then return false end
-	local ok = pcall(func, ...)
-	if not ok then F:Print(L.GLD_FAILED) end
-	return ok
+	return F.Try(func, L.GLD_FAILED, ...)
 end
 ns.Try = Try
 
@@ -499,8 +449,7 @@ function ns.EditNote(m, public)
 end
 
 function ns.CopyText(text)
-	F.UI.Confirm({text = L.GLD_COPY_Q, input = true, value = text, select = true, maxLetters = 0,
-		accept = OKAY, cancel = false})
+	F.UI.CopyText(text, L.WIN_COPY_Q)
 end
 
 function ns.InviteToGuild()
@@ -638,7 +587,7 @@ function Chat.Line(message)
 	local class
 	local classID = ReadableNumber(author.classID)
 	if classID and GetClassInfo then class = select(2, GetClassInfo(classID)) end
-	local r, g, b = ns.ClassColor(class)
+	local r, g, b = F.ClassColor(class)
 	local stamp = ""
 	local id = type(message.messageId) == "table" and message.messageId
 	local epoch = id and ReadableNumber(id.epoch)
@@ -664,39 +613,12 @@ end
 
 --[[ Taking the game's window over ]]--
 
-local passthrough = false -- the game's window was asked for (Game window): left alone
-local pending = false
-
 -- (ids may be secret in the chat's lockdown: compared only when readable)
 local function GuildShown(frame)
 	local club = C_Club and C_Club.GetGuildClubId and C_Club.GetGuildClubId()
 	if F.IsSecret(club) or not club or type(frame.GetSelectedClubId) ~= "function" then return false end
 	local ok, selected = pcall(frame.GetSelectedClubId, frame)
 	return ok and not F.IsSecret(selected) and selected ~= nil and selected == club
-end
-
-local function Take(frame)
-	if pending or passthrough or not (ns.db and ns.db.enabled) or not IsInGuild() then return end
-	if not frame:IsShown() or not GuildShown(frame) then return end
-	pending = true
-	local wasOpen = ns.IsShown and ns.IsShown()
-	frame:SetAlpha(0) -- (hidden the next frame: the panel manager is busy showing it now)
-	C_Timer.After(0, function()
-		pending = false
-		if frame:IsShown() and HideUIPanel then pcall(HideUIPanel, frame) end
-		frame:SetAlpha(1)
-		if wasOpen then ns:Close() else ns:Open() end
-	end)
-end
-
-local function HookGameWindow()
-	local frame = _G.CommunitiesFrame
-	if not F.IsFrame(frame) then return end
-	frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
-	frame:HookScript("OnHide", function() passthrough = false end)
-	if type(frame.SelectClub) == "function" then
-		hooksecurefunc(frame, "SelectClub", function(self) F.Call(Take, self) end)
-	end
 end
 
 -- A click of ours that would open the game's club window, refused in combat and in the chat's
@@ -721,23 +643,35 @@ local function Refused()
 	return true
 end
 
--- The game's window as it is (communities, log, control...), until it closes.
-function ns.OpenGameWindow()
-	if Refused() then return end
-	passthrough = true
-	if ns.IsShown and ns.IsShown() then ns:Close() end
-	if ToggleGuildFrame then
-		ToggleGuildFrame()
-	elseif ToggleCommunitiesFrame then
-		ToggleCommunitiesFrame()
-	end
-	local frame = _G.CommunitiesFrame
-	if not (F.IsFrame(frame) and frame:IsShown()) then passthrough = false end
-end
+-- The game's window shows the guild (J, the micro button, a link, a club picked in it): made
+-- invisible, hidden the next frame and ours opens (open: ours closes, so J still toggles).
+-- "Game window" opens it as it is (communities, log, control...) until it closes.
+local stand = F.SkinKit.StandIn("CommunitiesFrame", {
+	addon = "Blizzard_Communities",
+	enabled = function() return ns.db ~= nil and ns.db.enabled end,
+	accept = function(frame) return IsInGuild() and GuildShown(frame) end,
+	open = function() ns:Open() end,
+	close = function() ns:Close() end,
+	isShown = function() return ns.IsShown ~= nil and ns.IsShown() end,
+	toggle = true,
+	refuse = Refused,
+	showGame = function()
+		if ToggleGuildFrame then
+			ToggleGuildFrame()
+		elseif ToggleCommunitiesFrame then
+			ToggleCommunitiesFrame()
+		end
+	end,
+	onHook = function(frame, self)
+		if type(frame.SelectClub) == "function" then
+			hooksecurefunc(frame, "SelectClub", function(shown) self:Take(shown) end)
+		end
+	end,
+})
 
-ns:On("Loaded", function()
-	F.SkinKit.WhenLoaded("Blizzard_Communities", HookGameWindow)
-end)
+function ns.OpenGameWindow()
+	stand:OpenGameWindow()
+end
 
 
 --[[ The command ]]--

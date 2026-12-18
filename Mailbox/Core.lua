@@ -11,7 +11,7 @@
 	  Send.lua      the Send page: recipient, subject, text, attachments, gold / C.O.D.
 	  Settings.lua  the options page (Social > Mailbox)
 
-	Standing in for the game's window. The mail session lives as long as MailFrame is shown: its
+	Standing in for the game's window (Kit.StandIn, with a session). The mail session lives as long as MailFrame is shown: its
 	OnHide calls CloseMail (and the interaction manager hides it when the player walks away). So
 	the game's window is never hidden while ours is open: Kit.Conceal makes it invisible (alpha 0)
 	and deaf (mouse, clicks and wheel off on it and every child that had them, kept by the Kit in
@@ -54,11 +54,9 @@ F.AddStrings({
 	MBX_TITLE = "Mailbox",
 	MBX_TAB_INBOX = "Inbox",
 	MBX_TAB_SEND = "Send",
-	MBX_GAME_WINDOW = "Game window",
 	MBX_GAME_WINDOW_TIP = "The game's mailbox as it is (dressed by the skin, if on). /foui mail brings this one back.",
 	MBX_NOT_AT_MAILBOX = "Open a mailbox first.",
 	MBX_UNKNOWN = "Unknown",
-	MBX_FAILED = "The game did not allow it now.",
 	-- inbox
 	MBX_SEARCH = "Sender or subject",
 	MBX_F_MONEY = "Gold",
@@ -157,19 +155,14 @@ F.AddStrings({
 	MBX_SET_ENABLED_TIP = "A mailbox opens ForeverUI's window. Off: the game's window (dressed by the skin, if on).",
 	MBX_SET_SUMMARY = "Summary in the chat after Take all",
 	MBX_SET_SUMMARY_TIP = "The gold and the items taken, in one line.",
-	MBX_SET_SCALE = "Window size",
-	MBX_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
-	MBX_SET_RESET = "Reset the window's place and size",
 }, {
 	MBX_CMD = "a sua janela de correio (na caixa de correio): todas as cartas numa lista, pegar tudo, enviar; /foui mail game abre a do jogo",
 	MBX_TITLE = "Correio",
 	MBX_TAB_INBOX = "Caixa de entrada",
 	MBX_TAB_SEND = "Enviar",
-	MBX_GAME_WINDOW = "Janela do jogo",
 	MBX_GAME_WINDOW_TIP = "A caixa de correio do jogo como ela é (com a skin, se ligada). /foui mail volta para esta.",
 	MBX_NOT_AT_MAILBOX = "Abra uma caixa de correio primeiro.",
 	MBX_UNKNOWN = "Desconhecido",
-	MBX_FAILED = "O jogo não deixou agora.",
 	MBX_SEARCH = "Remetente ou assunto",
 	MBX_F_MONEY = "Ouro",
 	MBX_F_MONEY_TIP = "Só as cartas com ouro anexado.",
@@ -263,9 +256,6 @@ F.AddStrings({
 	MBX_SET_ENABLED_TIP = "A caixa de correio abre a janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada).",
 	MBX_SET_SUMMARY = "Resumo no chat depois de Pegar tudo",
 	MBX_SET_SUMMARY_TIP = "O ouro e os itens recebidos, numa linha.",
-	MBX_SET_SCALE = "Tamanho da janela",
-	MBX_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
-	MBX_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
 })
 
 -- our painted icon (the window's medallion, the options page). Provisional: the inbox tab's
@@ -317,12 +307,9 @@ function ns.Left(days)
 	return L.MBX_HOURS:format(max(1, math.floor(days * 24)))
 end
 
--- a call of the game's that may be refused: false and a line in the chat when it was
+-- a call of the game's that may be refused: false and a line in the chat when it was (F.Try)
 local function Try(func, ...)
-	if type(func) ~= "function" then return false end
-	local ok = pcall(func, ...)
-	if not ok then F:Print(L.MBX_FAILED) end
-	return ok
+	return F.Try(func, nil, ...)
 end
 ns.Try = Try
 
@@ -769,98 +756,67 @@ function ns.LastRecipient()
 end
 
 
---[[ Standing in for the game's window ]]--
-
-local Kit = F.SkinKit
-local passthrough = false -- the game's window was asked for (Game window): left alone until it closes
-local switching = false -- ours closes for the game's: the session goes on
-
-local function GameFrame()
-	local frame = _G.MailFrame
-	return F.IsFrame(frame) and frame or nil
-end
-
--- at a mailbox now (the game's window up, visible or not)
-function ns.AtMailbox()
-	local frame = GameFrame()
-	return frame ~= nil and frame:IsShown()
-end
+--[[ Standing in for the game's window (Kit.StandIn, with the mail session) ]]--
 
 -- the client's "a right click in the bags attaches" state, as the game's tabs set it
 function ns.SendShowing(on)
 	if SetSendMailShowing then pcall(SetSendMailShowing, on and true or false) end
 end
 
-local function Take(frame)
-	if passthrough or not (ns.db and ns.db.enabled) then return end
-	Kit.Conceal(frame)
-	-- (the next frame: MailFrame_Show goes on after ShowUIPanel, its first tab set last; frames
-	-- made since are deafened too)
-	C_Timer.After(0, function()
-		if passthrough or not frame:IsShown() then return end
-		Kit.Conceal(frame)
-		ns:Open()
-	end)
-end
+-- MailFrame shows and the option is on: concealed at once, ours opens the next frame (after
+-- MailFrame_Show set its first tab). Its OnHide (Escape, walking away) stops Take all and closes
+-- ours. Ours closed: the game's hidden too (the session ends); CloseMail only when there is no
+-- MailFrame at all, or in combat (HideUIPanel refused then: Kit.StandIn's Closed).
+local stand = F.SkinKit.StandIn("MailFrame", {
+	addon = "Blizzard_MailFrame",
+	session = true,
+	enabled = function() return ns.db ~= nil and ns.db.enabled end,
+	open = function() ns:Open() end,
+	close = function() ns:Close() end,
+	isShown = function() return ns.IsShown ~= nil and ns.IsShown() end,
+	away = L.MBX_NOT_AT_MAILBOX,
+	-- (no MailFrame at all; or, in combat, the game's still shown: CloseMail, the game's code hides it)
+	closeSession = function()
+		local frame = _G.MailFrame
+		if CloseMail and not (F.IsFrame(frame) and not frame:IsShown()) then CloseMail() end
+	end,
+	-- (ours again over the game's: the letter it had open goes; not in combat, where the panel
+	-- manager refuses our HideUIPanel: it stays behind ours, concealed with the mail frame)
+	onTake = function()
+		local letter = _G.OpenMailFrame
+		if F.IsFrame(letter) and letter:IsShown() and HideUIPanel and not InCombatLockdown() then
+			pcall(HideUIPanel, letter)
+		end
+	end,
+	onHide = function() Run:Stop("closed") end,
+	-- (the game's tabs again: a right click in the bags attaches while its Send tab shows)
+	onGive = function()
+		local send = _G.SendMailFrame
+		ns.SendShowing(F.IsFrame(send) and send:IsShown())
+	end,
+})
 
-local function Hook()
-	local frame = GameFrame()
-	if not frame then return end
-	frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
-	frame:HookScript("OnHide", function(self)
-		passthrough = false
-		Kit.Reveal(self)
-		Run:Stop("closed")
-		if ns.IsShown and ns.IsShown() then ns:Close() end
-	end)
+-- at a mailbox now (the game's window up, visible or not)
+function ns.AtMailbox()
+	return stand:IsUp()
 end
 
 -- Ours closed (Window.lua's onClose): the session ends with it, unless the game's window takes over.
 function ns.Closed()
 	Run:Stop("closed")
 	ns.SendShowing(false)
-	if switching then return end
-	local frame = GameFrame()
-	if frame and frame:IsShown() and HideUIPanel then
-		pcall(HideUIPanel, frame)
-	elseif not frame and CloseMail then
-		pcall(CloseMail)
-	end
+	stand:Closed()
 end
 
 -- The game's window as it is, until it closes (ours closes, the session goes on).
 function ns.OpenGameWindow()
-	local frame = GameFrame()
-	if not (frame and frame:IsShown()) then
-		F:Print(L.MBX_NOT_AT_MAILBOX)
-		return
-	end
-	passthrough = true
-	switching = true
-	ns:Close()
-	switching = false
-	Kit.Reveal(frame)
-	local send = _G.SendMailFrame
-	ns.SendShowing(F.IsFrame(send) and send:IsShown())
+	stand:OpenGameWindow()
 end
 
 -- Ours again, over the game's window (/foui mail while the game's shows, or the option was off).
 function ns.TakeBack()
-	local frame = GameFrame()
-	if not (frame and frame:IsShown()) then
-		F:Print(L.MBX_NOT_AT_MAILBOX)
-		return
-	end
-	passthrough = false
-	local letter = _G.OpenMailFrame
-	if F.IsFrame(letter) and letter:IsShown() and HideUIPanel then pcall(HideUIPanel, letter) end
-	Kit.Conceal(frame)
-	ns:Open()
+	stand:TakeBack()
 end
-
-ns:On("Loaded", function()
-	F.SkinKit.WhenLoaded("Blizzard_MailFrame", Hook)
-end)
 
 
 --[[ The command ]]--

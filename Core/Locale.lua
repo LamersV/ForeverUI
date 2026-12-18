@@ -1,7 +1,8 @@
 --[[
-	ForeverUI - the core's own strings (each part keeps its own table: F.Hub.L, F.Map.L...).
+	ForeverUI - the core's own strings, and F.AddStrings: every other file declares its own
+	strings with it, in the file that reads them (all go to F.L; each part's ns.L is F.L).
 	English is the base; a translation only replaces what it has, so a missing translated
-	phrase shows in English instead of breaking.
+	phrase shows in English instead of breaking. tools/check_strings.py checks them.
 --]]
 
 local _, F = ...
@@ -10,8 +11,19 @@ local L = {
 	COMMANDS = "available commands:",
 	LOAD_INCOMPLETE = "some files did not load (an update in the middle of a session?). Restart the game to finish installing it.",
 
+	-- words more than one part uses
+	CLEAR = "Clear",
+	SEARCH = "Search",
+
+	-- the core's F.Try and F.Ago (Core/Core.lua: called only after loading)
+	WIN_FAILED = "The game did not allow it now.",
+	WIN_AGO_NOW = "< 1 h",
+	WIN_AGO_HOURS = "%d h",
+	WIN_AGO_DAYS = "%d d",
+	WIN_AGO_MONTHS = "%d mo",
+	WIN_AGO_YEARS = "%d y",
+
 	-- parts, as named in the options and the command list
-	PAGE_MAP = "Map",
 	PAGE_WORLD_MAP = "World map",
 	PAGE_MINIMAP = "Minimap",
 	PAGE_GROUPS = "Group finder",
@@ -224,7 +236,16 @@ if GetLocale() == "ptBR" then
 		COMMANDS = "comandos disponíveis:",
 		LOAD_INCOMPLETE = "alguns arquivos não carregaram (uma atualização no meio da sessão?). Reinicie o jogo para terminar a instalação.",
 
-		PAGE_MAP = "Mapa",
+		CLEAR = "Limpar",
+		SEARCH = "Buscar",
+
+		WIN_FAILED = "O jogo não deixou agora.",
+		WIN_AGO_NOW = "< 1 h",
+		WIN_AGO_HOURS = "%d h",
+		WIN_AGO_DAYS = "%d d",
+		WIN_AGO_MONTHS = "%d mês",
+		WIN_AGO_YEARS = "%d a",
+
 		PAGE_WORLD_MAP = "Mapa-múndi",
 		PAGE_MINIMAP = "Minimapa",
 		PAGE_GROUPS = "Procurar grupo",

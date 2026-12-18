@@ -34,7 +34,7 @@ local Kit = F.SkinKit
 local Roster, Chat = ns.Roster, ns.Chat
 
 local ipairs, pairs, pcall = ipairs, pairs, pcall
-local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
+local floor, ceil, max = math.floor, math.ceil, math.max
 local sort, wipe = table.sort, wipe
 
 local NAME = "ForeverUIGuildFrame"
@@ -45,10 +45,6 @@ local MOTD_H = 40 -- the banner: two lines of text and their margins
 local MARK_W = 2 -- the banner's gold mark
 local STRIPE_H = 2 -- the online members' class colours at the banner's foot
 local ROW, HEAD_H = T.size.row, T.size.controlSmall -- a member's row, the columns' headers
-local CARD_W = 240 -- a member's card
-local CARD_ICON = 32
-local CARD_LABEL_W = CARD_W - 2 * PAD -- a line of the card
-local CARD_NAME_W = CARD_W - PAD - CARD_ICON - GAP - 28 -- the name, short of the close button
 local SIDE_W = 200 -- the chat's online list
 local SIDE_ROW = 20
 local INFO_SIDE_W = 320 -- the guild page's right column
@@ -89,17 +85,6 @@ local G = {} -- the guild page
 
 --[[ Small pieces ]]--
 
-local function Muted(label)
-	label:SetTextColor(T.RGBA("textMuted"))
-end
-
--- a label in the gold of titles, the small font (a section's name inside a card)
-local function SmallTitle(parent, text)
-	local label = UI.Label(parent, text, "Small")
-	label:SetTextColor(T.RGBA("title"))
-	return label
-end
-
 -- a copy of what an action needs of a member (the roster's tables are reused)
 local function Snapshot(m)
 	return {name = m.name, short = m.short, index = m.index, guid = m.guid, note = m.note,
@@ -138,16 +123,16 @@ local function WhereText(m)
 		return m.zone ~= "" and m.zone or L.GLD_ONLINE
 	end
 	if not m.away then return L.GLD_OFFLINE_ONE end
-	return L.GLD_SEEN_AGO:format(ns.Ago(m.away))
+	return L.GLD_SEEN_AGO:format(F.Ago(m.away))
 end
 
 local function MemberTip(owner, m)
 	if not m then return end
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	local r, g, b = ns.ClassColor(m.class)
+	local r, g, b = F.ClassColor(m.class)
 	GameTooltip:SetText(m.short, r, g, b)
 	local tr, tg, tb = T.RGBA("text")
-	GameTooltip:AddLine(L.GLD_LEVEL_CLASS:format(m.level, ns.ClassName(m.class)) .. "  ·  " .. m.rank, tr, tg, tb)
+	GameTooltip:AddLine(L.GLD_LEVEL_CLASS:format(m.level, F.ClassName(m.class)) .. "  ·  " .. m.rank, tr, tg, tb)
 	local mr, mg, mb = T.RGBA("textMuted")
 	GameTooltip:AddLine(WhereText(m), mr, mg, mb)
 	if m.note ~= "" then GameTooltip:AddLine(L.GLD_NOTE .. ": " .. m.note, tr, tg, tb, true) end
@@ -177,8 +162,8 @@ local function OnlineTip(owner)
 	GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
 	GameTooltip:SetText(L.GLD_ONLINE_TIP, T.RGBA("title"))
 	for _, each in ipairs(OnlineClasses()) do
-		local r, g, b = ns.ClassColor(each[1])
-		GameTooltip:AddDoubleLine(ns.ClassName(each[1]), each[2], r, g, b, T.RGBA("text"))
+		local r, g, b = F.ClassColor(each[1])
+		GameTooltip:AddDoubleLine(F.ClassName(each[1]), each[2], r, g, b, T.RGBA("text"))
 	end
 	GameTooltip:Show()
 end
@@ -200,7 +185,7 @@ local function PaintStripe()
 		piece:ClearAllPoints()
 		piece:SetPoint("LEFT", stripe, "LEFT", x, 0)
 		piece:SetWidth(max(share, 1))
-		piece:SetColorTexture(ns.ClassColor(each[1]))
+		piece:SetColorTexture(F.ClassColor(each[1]))
 		piece:Show()
 		x = x + share
 	end
@@ -227,11 +212,7 @@ local function UpdateMotd()
 end
 
 local function BuildHeader()
-	-- title bar: "Game window" and the online count at its right, the title up to them
-	local game = UI.Link(frame.titleBar, {text = L.GLD_GAME_WINDOW, onClick = function() ns.OpenGameWindow() end})
-	game:SetPoint("RIGHT", frame.fuiClose, "LEFT", -PAD, 0)
-	UI.AttachTooltip(game, {L.GLD_GAME_WINDOW, L.GLD_GAME_WINDOW_TIP}, "ANCHOR_BOTTOM")
-
+	-- title bar: the online count left of "Game window" (UI.Window's titleLink), the title up to it
 	local chip = CreateFrame("Frame", nil, frame.titleBar)
 	chip:SetHeight(T.size.controlSmall)
 	Skin.Panel(chip, {fill = "control", rim = "edge"})
@@ -239,13 +220,12 @@ local function BuildHeader()
 	dot:SetPoint("LEFT", GAP, 0)
 	chip.text = UI.Label(chip, nil, "Small")
 	chip.text:SetPoint("LEFT", dot, "RIGHT", SMALL, 0)
-	chip:SetPoint("RIGHT", game, "LEFT", -PAD, 0)
+	chip:SetPoint("RIGHT", frame.fuiTitleLink, "LEFT", -PAD, 0)
 	chip:EnableMouse(true)
 	chip:SetScript("OnEnter", OnlineTip)
 	chip:SetScript("OnLeave", UI.HideTooltip)
 	frame.Online = chip
 	frame.fuiTitle:SetPoint("RIGHT", chip, "LEFT", -GAP, 0)
-	frame.fuiTitle:SetWordWrap(false)
 
 	-- the message of the day
 	local banner = CreateFrame("Button", nil, frame.content)
@@ -264,7 +244,7 @@ local function BuildHeader()
 	banner.text:SetJustifyH("LEFT")
 	banner.text:SetWordWrap(true)
 	if banner.text.SetMaxLines then banner.text:SetMaxLines(2) end
-	banner.edit = UI.Link(banner, {text = L.GLD_MOTD_EDIT, onClick = function() ns.EditMotd() end})
+	banner.edit = UI.Link(banner, {text = L.WIN_EDIT, onClick = function() ns.EditMotd() end})
 	banner.edit:SetPoint("RIGHT", -PAD, 0)
 	banner:SetScript("OnClick", function(self)
 		if self.motd and self.motd ~= "" then ns.CopyText(ns.FindLink(self.motd) or self.motd) end
@@ -316,30 +296,13 @@ FillRoster = function()
 	end
 	SortView(view)
 	R.list:SetData(view)
-	R.list.fuiEmpty:SetText(Roster.read and L.GLD_NO_MATCH or L.GLD_LOADING)
+	R.list:SetEmptyText(Roster.read and L.GLD_NO_MATCH or L.GLD_LOADING)
 	R.count:SetText(L.GLD_SHOWING:format(#view, Roster.total))
 	R.invite:SetShown(ns.CanInvite())
 	ShowCard()
 end
 
--- the sorted column's chevron (pointing down: high first)
-local function PaintHeaders()
-	for key, button in pairs(R.heads) do
-		local on = key == ns.db.sort
-		button.label:SetTextColor(T.RGBA(on and "title" or "textMuted"))
-	end
-	local button = R.heads[ns.db.sort]
-	local arrow = R.arrow
-	arrow:ClearAllPoints()
-	if button and button:IsShown() then
-		arrow:SetPoint("LEFT", button.label, "RIGHT", 2, 0)
-		if ns.db.desc then arrow:SetTexCoord(0, 1, 0, 1) else arrow:SetTexCoord(0, 1, 1, 0) end
-		arrow:Show()
-	else
-		arrow:Hide()
-	end
-end
-
+-- a click on a column's name: sorted by it (again: the other way)
 local function SortBy(key)
 	if ns.db.sort == key then
 		ns.db.desc = not ns.db.desc
@@ -348,20 +311,8 @@ local function SortBy(key)
 		ns.db.desc = SORTS[key][1]
 	end
 	T.Play("click")
-	PaintHeaders()
+	R.head:Paint()
 	FillRoster()
-end
-
--- the columns that fit the list's width now (headers and rows laid out again when that changed;
--- the headers' strip as wide as the rows)
-local function FitColumns()
-	local width = R.list:RowWidth()
-	R.head:SetWidth(max(width, 1))
-	if COLUMNS:Fit(width) then
-		COLUMNS:Place(R.head)
-		R.list:Refresh()
-		PaintHeaders()
-	end
 end
 
 local function BuildMemberRow(row)
@@ -380,8 +331,6 @@ local function BuildMemberRow(row)
 		label:SetWordWrap(false)
 		row[spec[1]] = label
 	end
-	row.sel = Skin.Sliced(row, "fill", "BACKGROUND", -5, "accentSoft")
-	row.sel:SetAllPoints()
 	row:HookScript("OnEnter", function(self) MemberTip(self, self.fuiData) end)
 	row:HookScript("OnLeave", UI.HideTooltip)
 end
@@ -406,7 +355,7 @@ local function UpdateMemberRow(row, m)
 		text = text .. "  " .. T.Paint("danger", L.GLD_DND)
 	end
 	row.name.text:SetText(text)
-	local r, g, b = ns.ClassColor(m.class)
+	local r, g, b = F.ClassColor(m.class)
 	row.name.text:SetTextColor(r, g, b, dim and DIM or 1)
 	row.level:SetText(m.level > 0 and m.level or "")
 	Tone(row.level, "text", dim)
@@ -420,10 +369,9 @@ local function UpdateMemberRow(row, m)
 		row.seen:SetText(L.GLD_ONLINE)
 		Tone(row.seen, "success", false)
 	else
-		row.seen:SetText(ns.Ago(m.away))
+		row.seen:SetText(F.Ago(m.away))
 		Tone(row.seen, "textMuted", true)
 	end
-	row.sel:SetShown(R.selected ~= nil and R.selected == m.name)
 end
 
 local function SelectMember(name)
@@ -442,130 +390,56 @@ local function ClickMember(row, m, button)
 	SelectMember(R.selected ~= m.name and m.name or nil)
 end
 
--- the card's notes: text (muted when empty), "Edit" when allowed
-local function PaintNote(head, label, edit, text, can)
-	label:SetText(text ~= "" and text or L.GLD_NOTE_EMPTY)
-	label:SetTextColor(T.RGBA(text ~= "" and "text" or "textMuted"))
-	edit:SetShown(can)
-	head:Show()
-	label:Show()
-end
-
 -- The card of the selected member (hidden when none, or gone from the roster): the list then
--- stops at its left.
+-- stops at its left (UI.DetailCard).
 ShowCard = function()
 	local card = R.card
 	local m = R.selected and ns.Member(R.selected)
 	if not m then R.selected = nil end
-	local shown = m ~= nil
-	if card:IsShown() ~= shown then
-		card:SetShown(shown)
-		if shown then
-			R.list:SetPoint("BOTTOMRIGHT", card, "BOTTOMLEFT", -GAP, 0)
-		else
-			R.list:SetPoint("BOTTOMRIGHT", pages.roster, "BOTTOMRIGHT")
-		end
-	end
+	card:Open(m ~= nil)
 	if not m then return end
 	local who = Snapshot(m)
 	card.who = who
 	local rights = ns.Rights(who)
 	card.icon:SetTexture(F.ClassIcon(m.class))
-	local r, g, b = ns.ClassColor(m.class)
 	card.name:SetText(m.short)
-	card.name:SetTextColor(r, g, b)
-	card.sub:SetText(L.GLD_LEVEL_CLASS:format(m.level, ns.ClassName(m.class)))
+	card.name:SetTextColor(F.ClassColor(m.class))
+	card.sub:SetText(L.GLD_LEVEL_CLASS:format(m.level, F.ClassName(m.class)))
 	card.rank:SetText(m.rank)
 	card.rank:SetTextColor(T.RGBA(m.rankIndex == 0 and "title" or "text"))
 	card.where:SetText(WhereText(m))
 	card.where:SetTextColor(T.RGBA(m.online and "success" or "textMuted"))
-	PaintNote(card.noteHead, card.note, card.noteEdit, m.note, rights.note)
+	card:SetBlock(card.note, m.note, L.GLD_NOTE_EMPTY, rights.note)
 	if rights.viewOfficer then
-		PaintNote(card.officerHead, card.officer, card.officerEdit, m.officerNote, rights.officerNote)
+		card:SetBlock(card.officer, m.officerNote, L.GLD_NOTE_EMPTY, rights.officerNote)
 	else
-		card.officerHead:Hide()
-		card.officer:Hide()
-		card.officerEdit:Hide()
+		card:HideBlock(card.officer)
 	end
 	card.whisper:SetEnabled(rights.whisper)
 	card.party:SetEnabled(rights.party)
 	-- the rank's actions, those allowed, side by side at the foot
-	local x = 0
-	for _, key in ipairs({"promote", "demote", "remove"}) do
-		local link = card[key]
-		link:SetShown(rights[key])
-		if rights[key] then
-			link:ClearAllPoints()
-			link:SetPoint("BOTTOMLEFT", PAD + x, PAD)
-			x = x + link:GetWidth() + GAP
-		end
-	end
-	card.actions:SetShown(x > 0)
+	for _, key in ipairs({"promote", "demote", "remove"}) do card.links[key]:SetShown(rights[key]) end
+	card:PlaceLinks()
 end
 
+-- (from the headers' top to the foot, at the right of the page)
 local function BuildCard(page)
-	local card = CreateFrame("Frame", nil, page)
-	card:SetWidth(CARD_W)
-	Skin.Box(card, "card")
-	card:Hide()
-	local close = UI.IconButton(card, {icon = "close", size = T.size.controlSmall, tooltip = CLOSE,
-		onClick = function() SelectMember(nil) end})
-	close:SetPoint("TOPRIGHT", -SMALL, -SMALL)
-
-	card.icon = card:CreateTexture(nil, "ARTWORK")
-	card.icon:SetSize(CARD_ICON, CARD_ICON)
-	card.icon:SetPoint("TOPLEFT", PAD, -PAD)
-	card.name = UI.Label(card, nil, "Heading")
-	card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", GAP, -1)
-	card.name:SetWidth(CARD_NAME_W)
-	card.name:SetWordWrap(false)
-	card.sub = UI.Label(card, nil, "Small")
-	card.sub:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
-	card.sub:SetWidth(CARD_NAME_W)
-	card.sub:SetWordWrap(false)
-
-	-- (each line as wide as the card's inside: anchored by its top left only)
-	card.rank = UI.Label(card, nil, "Body")
-	card.rank:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -PAD)
-	card.rank:SetWidth(CARD_LABEL_W)
-	card.where = UI.Label(card, nil, "Small")
-	card.where:SetPoint("TOPLEFT", card.rank, "BOTTOMLEFT", 0, -SMALL)
-	card.where:SetWidth(CARD_LABEL_W)
-	local line = Skin.Line(card, "line")
-	line:SetPoint("TOPLEFT", card.where, "BOTTOMLEFT", 0, -PAD)
-	line:SetWidth(CARD_LABEL_W)
-
-	local function Note(anchor, title, public)
-		local head = SmallTitle(card, title)
-		head:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -PAD)
-		local edit = UI.Link(card, {text = L.GLD_MOTD_EDIT,
-			onClick = function() if card.who then ns.EditNote(card.who, public) end end})
-		edit:SetPoint("TOPRIGHT", head, "TOPLEFT", CARD_LABEL_W + 4, 2)
-		local label = UI.Label(card, nil, "SmallText")
-		label:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -SMALL)
-		label:SetWidth(CARD_LABEL_W)
-		label:SetJustifyH("LEFT")
-		label:SetWordWrap(true)
-		return head, label, edit
-	end
-	card.noteHead, card.note, card.noteEdit = Note(line, L.GLD_NOTE, true)
-	card.officerHead, card.officer, card.officerEdit = Note(card.note, L.GLD_OFFICER_NOTE, false)
-
+	local card = UI.DetailCard(page, {list = R.list, top = -(T.size.control + GAP),
+		onClose = function() SelectMember(nil) end})
+	card.rank = card:AddLine("Body")
+	card.where = card:AddLine("Small")
+	card:AddRule()
+	card.note = card:AddBlock(L.GLD_NOTE, {L.WIN_EDIT, function() if card.who then ns.EditNote(card.who, true) end end})
+	card.officer = card:AddBlock(L.GLD_OFFICER_NOTE,
+		{L.WIN_EDIT, function() if card.who then ns.EditNote(card.who, false) end end})
 	-- the foot: the rank's actions (links), above them whisper and invite
-	card.promote = UI.Link(card, {text = L.GLD_PROMOTE, onClick = function() ns.Promote(card.who) end})
-	card.demote = UI.Link(card, {text = L.GLD_DEMOTE, onClick = function() ns.Demote(card.who) end})
-	card.remove = UI.Link(card, {text = L.GLD_REMOVE, onClick = function() ns.Remove(card.who) end})
-	local links = PAD + card.promote:GetHeight() + GAP
-	card.actions = Skin.Line(card, "line")
-	card.actions:SetPoint("BOTTOMLEFT", PAD, links)
-	card.actions:SetPoint("BOTTOMRIGHT", -PAD, links)
-	local half = floor((CARD_W - 2 * PAD - GAP) / 2)
-	card.whisper = UI.Button(card, {text = L.GLD_WHISPER, style = "primary", width = half,
-		onClick = function() ns.Whisper(card.who) end})
-	card.whisper:SetPoint("BOTTOMLEFT", card.actions, "TOPLEFT", 0, GAP)
-	card.party = UI.Button(card, {text = L.GLD_PARTY_INVITE, width = half,
-		onClick = function() ns.PartyInvite(card.who) end})
-	card.party:SetPoint("LEFT", card.whisper, "RIGHT", GAP, 0)
+	card:AddLinks({
+		{"promote", L.GLD_PROMOTE, function() ns.Promote(card.who) end},
+		{"demote", L.GLD_DEMOTE, function() ns.Demote(card.who) end},
+		{"remove", L.GLD_REMOVE, function() ns.Remove(card.who) end},
+	})
+	card.whisper, card.party = card:AddButtons({L.GLD_WHISPER, function() ns.Whisper(card.who) end},
+		{L.GLD_PARTY_INVITE, function() ns.PartyInvite(card.who) end})
 	return card
 end
 
@@ -589,36 +463,19 @@ local function BuildRoster(page)
 	R.count = UI.Label(page, nil, "Small")
 	R.count:SetPoint("RIGHT", R.invite, "LEFT", -PAD, 0)
 
-	-- (the card from the headers' top to the foot, at the right)
-	R.card = BuildCard(page)
-	R.card:SetPoint("TOPRIGHT", 0, -(T.size.control + GAP))
-	R.card:SetPoint("BOTTOMRIGHT")
-
 	R.list = UI.List(page, {rowHeight = ROW, spacing = 0, empty = L.GLD_LOADING,
-		build = BuildMemberRow, update = UpdateMemberRow, onClick = ClickMember})
+		build = BuildMemberRow, update = UpdateMemberRow, onClick = ClickMember,
+		selected = function(m) return R.selected ~= nil and R.selected == m.name end})
 	R.list:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", 0, -(GAP + HEAD_H + 2))
 	R.list:SetPoint("BOTTOMRIGHT")
-	R.list:HookScript("OnSizeChanged", function() F.Call(FitColumns) end)
+	R.card = BuildCard(page)
 
-	-- the headers, over the rows' columns (the rows start 4 in: UI.ScrollBox; as wide as the
-	-- rows, list:RowWidth: FitColumns)
-	local head = CreateFrame("Frame", nil, page)
-	head:SetPoint("BOTTOMLEFT", R.list, "TOPLEFT", SMALL, 2)
-	head:SetSize(1, HEAD_H)
-	R.head, R.heads = head, {}
-	for key in pairs(SORTS) do
-		local button = CreateFrame("Button", nil, head)
-		button:SetHeight(HEAD_H)
-		button.label = UI.Label(button, L["GLD_COL_" .. key:upper()], "Small")
-		button.label:SetPoint("LEFT")
-		button:SetScript("OnClick", function() SortBy(key) end)
-		button:SetScript("OnEnter", function(self) self.label:SetTextColor(T.RGBA("text")) end)
-		button:SetScript("OnLeave", function() PaintHeaders() end)
-		head[key] = button
-		R.heads[key] = button
-	end
-	R.arrow = Skin.Glyph(head, "chevron", 10, "OVERLAY", nil, "title")
-	page:SetScript("OnShow", function() F.Call(FitColumns); F.Call(FillRoster) end)
+	-- the columns' names over the rows (a click sorts); the columns follow the list's width
+	local labels = {}
+	for key in pairs(SORTS) do labels[key] = L["GLD_COL_" .. key:upper()] end
+	R.head = COLUMNS:Head(R.list, labels, {height = HEAD_H, gap = 2,
+		sort = {get = function() return ns.db.sort, ns.db.desc end, onClick = SortBy}})
+	page:SetScript("OnShow", function() F.Call(COLUMNS.Refit, COLUMNS, R.list); F.Call(FillRoster) end)
 end
 
 
@@ -742,7 +599,7 @@ local function BuildOnlineRow(row)
 	row.icon:SetPoint("LEFT", SMALL, 0)
 	row.level = UI.Label(row, nil, "Number")
 	row.level:SetPoint("RIGHT", -SMALL, 0)
-	Muted(row.level)
+	row.level:SetTextColor(T.RGBA("textMuted"))
 	row.text = UI.Label(row, nil, "SmallText")
 	row.text:SetPoint("LEFT", row.icon, "RIGHT", SMALL + 2, 0)
 	row.text:SetPoint("RIGHT", row.level, "LEFT", -SMALL, 0)
@@ -754,7 +611,7 @@ end
 local function UpdateOnlineRow(row, m)
 	row.icon:SetTexture(F.ClassIcon(m.class))
 	row.text:SetText(m.status and (m.short .. " " .. T.Paint(m.status == "afk" and "warning" or "danger", "•")) or m.short)
-	row.text:SetTextColor(ns.ClassColor(m.class))
+	row.text:SetTextColor(F.ClassColor(m.class))
 	row.level:SetText(m.level > 0 and m.level or "")
 end
 
@@ -765,7 +622,7 @@ local function BuildChat(page)
 	side:SetPoint("TOPRIGHT")
 	side:SetPoint("BOTTOMRIGHT")
 	side:SetWidth(SIDE_W)
-	side.head = SmallTitle(side, nil)
+	side.head = UI.Label(side, nil, "SmallTitle")
 	side.head:SetPoint("TOPLEFT", SMALL, -SMALL)
 	side.list = UI.List(side, {rowHeight = SIDE_ROW, spacing = 0, build = BuildOnlineRow, update = UpdateOnlineRow,
 		onClick = function(row, m, button)
@@ -852,17 +709,16 @@ end
 
 local function EditInfo(on)
 	G.editing = on
-	G.text:SetShown(not on)
-	G.edit:SetShown(on)
+	G.area:SetShown(not on)
+	G.editor:SetShown(on)
 	G.editLink:SetShown(not on and ns.CanEditInfo())
 	G.save:SetShown(on)
 	G.cancel:SetShown(on)
 	if on then
-		G.edit:SetText(ns.InfoText())
-		G.edit:SetFocus()
-		G.content:SetHeight(max(G.area:GetHeight(), G.edit:GetHeight()))
+		G.editor:SetValue(ns.InfoText())
+		G.editor:SetFocus()
 	else
-		G.edit:ClearFocus()
+		G.editor:ClearFocus()
 		FillInfo()
 	end
 end
@@ -887,9 +743,9 @@ local function FillClasses()
 		local each = list[i]
 		row:SetShown(each ~= nil)
 		if each then
-			local r, g, b = ns.ClassColor(each[1])
+			local r, g, b = F.ClassColor(each[1])
 			row.icon:SetTexture(F.ClassIcon(each[1]))
-			row.name:SetText(ns.ClassName(each[1]))
+			row.name:SetText(F.ClassName(each[1]))
 			row.name:SetTextColor(r, g, b)
 			row.count:SetText(L.GLD_CLASS_COUNT:format(each[2], each[3]))
 			local width = row.track:GetWidth() or 0
@@ -997,10 +853,10 @@ local function BuildInfo(page)
 	info:SetPoint("TOPLEFT")
 	info:SetPoint("TOPRIGHT", classes, "TOPLEFT", -GAP, 0)
 	info:SetPoint("BOTTOMLEFT")
-	G.editLink = UI.Link(info, {text = L.GLD_MOTD_EDIT, onClick = function() EditInfo(true) end})
+	G.editLink = UI.Link(info, {text = L.WIN_EDIT, onClick = function() EditInfo(true) end})
 	G.editLink:SetPoint("TOPRIGHT", -PAD + 4, -GAP)
 	G.save = UI.Link(info, {text = L.GLD_SAVE, onClick = function()
-		ns.Try(C_GuildInfo.SetInfoText, G.edit:GetText() or "")
+		ns.Try(C_GuildInfo.SetInfoText, G.editor:GetValue() or "")
 		EditInfo(false)
 	end})
 	G.save:SetPoint("TOPRIGHT", -PAD + 4, -GAP)
@@ -1019,18 +875,13 @@ local function BuildInfo(page)
 	G.text:SetJustifyH("LEFT")
 	G.text:SetWordWrap(true)
 	if G.text.SetSpacing then G.text:SetSpacing(3) end
-	local edit = CreateFrame("EditBox", nil, content)
-	edit:SetPoint("TOPLEFT")
-	edit:SetPoint("TOPRIGHT")
-	edit:SetMultiLine(true)
-	edit:SetAutoFocus(false)
-	edit:SetMaxLetters(500)
-	edit:SetFontObject(T.font.Body)
-	edit:SetTextColor(T.RGBA("text"))
-	edit:SetHeight(200)
-	edit:SetScript("OnEscapePressed", function() EditInfo(false) end)
-	edit:Hide()
-	G.edit = edit
+	-- (the editor where the text is read: no box of its own, the same margins; Escape cancels)
+	local editor = UI.TextArea(info, {box = false, inset = 0, maxLetters = 500,
+		onEscape = function() EditInfo(false) end})
+	editor:SetPoint("TOPLEFT", area, "TOPLEFT")
+	editor:SetPoint("BOTTOMRIGHT", info, "BOTTOMRIGHT", -PAD, PAD)
+	editor:Hide()
+	G.editor = editor
 	content:SetScript("OnSizeChanged", function()
 		if not G.editing then F.Call(FillInfo) end
 	end)
@@ -1051,45 +902,28 @@ local function ShowTab(key)
 	if not pages[key] then key = "roster" end
 	ns.db.tab = key
 	for name, page in pairs(pages) do page:SetShown(name == key) end
-	for _, tab in ipairs(frame.Tabs) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	frame.Tabs:Paint(key)
 end
 
 local function BuildTabs()
-	frame.Tabs = {}
-	local above
-	for _, spec in ipairs(TABS) do
-		local tab = CreateFrame("Button", nil, frame)
-		tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-		if above then
-			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
-		else
-			tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, Kit.SIDE_TAB_TOP)
-		end
-		tab.key = spec[1]
-		tab.box = Kit.SideTabBox(tab, 0, true)
-		tab.box.icon:SetTexture(F.media .. spec[3], nil, nil, "TRILINEAR")
-		UI.AttachTooltip(tab, L[spec[2]], "ANCHOR_RIGHT")
-		tab:SetScript("OnClick", function(self)
-			if ns.db.tab == self.key and pages[self.key]:IsShown() then return end
-			T.Play("tab")
-			ShowTab(self.key)
-		end)
-		frame.Tabs[#frame.Tabs + 1] = tab
-		above = tab
-	end
+	local specs = {}
+	for _, spec in ipairs(TABS) do specs[#specs + 1] = {spec[1], L[spec[2]], spec[3]} end
+	frame.Tabs = Kit.OwnSideTabs(frame, specs, ShowTab)
 end
 
 
 --[[ The window ]]--
 
 function ns.ApplyScale()
-	if frame then frame:SetScale(max(0.7, min(tonumber(ns.db.scale) or 1, 1.5))) end
+	if frame then frame:ApplyScale() end
 end
 
 local function Build()
 	if frame then return end
 	frame = UI.Window({name = NAME, store = ns.db.positions, medallion = ns.icon, title = L.GLD_TITLE,
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
+		scale = function() return ns.db.scale end,
+		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.GLD_GAME_WINDOW_TIP, onClick = function() ns.OpenGameWindow() end},
 		onClose = function() ns.SetOpen(false) end})
 	BuildHeader()
 	BuildTabs()
@@ -1106,7 +940,6 @@ local function Build()
 	BuildRoster(pages.roster)
 	BuildChat(pages.chat)
 	BuildInfo(pages.info)
-	ns.ApplyScale()
 
 	frame:HookScript("OnShow", function()
 		ns.SetOpen(true)

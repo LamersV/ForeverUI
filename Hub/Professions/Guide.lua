@@ -4,8 +4,11 @@
 	A panel beside the profession window suggests what to craft next to gain
 	skill: known recipes that still give points (orange, yellow, green), the ones
 	that can be made with what the character has first (bags + bank), then by
-	cost per expected point. The cost is an estimate: what the materials cost at
-	a vendor, or their sell price.
+	cost per expected point. The order's cost is an estimate: each material at a
+	price seen (paid at a vendor, else the lowest in the auction house searches:
+	Data.lua's SeenPrice), else at its sell price. What is shown (the row, its
+	tooltip, ForeverUI's Level up page) is the cost at the prices seen only: a
+	material never seen is a "?" and the sum a minimum ("≥").
 
 	Also adds an "add to shopping list" button next to the craft buttons.
 	Only our own frames are created on Blizzard's window; nothing of it is replaced.
@@ -22,6 +25,39 @@ local Skin = T.Skin
 local UI = F.UI
 
 local Guide = ns:NewModule("ProfessionGuide")
+
+F.AddStrings({
+	PROF_PRICE_CRAFT = "Cost per craft",
+	PROF_PRICE_POINT = "Cost per point",
+	PROF_PRICE_PER_POINT = "%s / point",
+	PROF_PRICE_ITEM = "%d x %s",
+	-- professions
+	PROF_ADD_LIST = "Add to list",
+	PROF_ADD_LIST_TIP = "Adds the selected recipe to the shopping list, as many times as the number next to \"Create\".",
+	PROF_GUIDE_TITLE = "Leveling %s",
+	PROF_GUIDE_TRAIN = "maximum: learn the next rank at the trainer",
+	PROF_GUIDE_NONE = "no recipe gives points",
+	PROF_GUIDE_CAN = "you can make %d",
+	PROF_GUIDE_BANK = "(part in the bank)",
+	PROF_GUIDE_MISSING = "missing %d %s",
+	PROF_GUIDE_HINT = "Click: open · Shift: +1 to the list · Ctrl: +5",
+	PROF_GUIDE_ROW_HINT = "Orange: always a point · yellow: often · green: rarely. Click: open the recipe · Shift-click: +1 to the shopping list · Ctrl-click: +5",
+}, {
+	PROF_PRICE_CRAFT = "Custo por fabricação",
+	PROF_PRICE_POINT = "Custo por ponto",
+	PROF_PRICE_PER_POINT = "%s / ponto",
+	PROF_PRICE_ITEM = "%d x %s",
+	PROF_ADD_LIST = "Adicionar à lista",
+	PROF_ADD_LIST_TIP = "Põe a receita selecionada na lista de compras, tantas vezes quanto o número ao lado de \"Criar\".",
+	PROF_GUIDE_TITLE = "Subir %s",
+	PROF_GUIDE_TRAIN = "no máximo: aprenda o próximo nível no instrutor",
+	PROF_GUIDE_NONE = "nenhuma receita dá pontos",
+	PROF_GUIDE_CAN = "dá para fazer %d",
+	PROF_GUIDE_BANK = "(parte no banco)",
+	PROF_GUIDE_MISSING = "faltam %d %s",
+	PROF_GUIDE_HINT = "Clique: abrir · Shift: +1 na lista · Ctrl: +5",
+	PROF_GUIDE_ROW_HINT = "Laranja: ponto garantido · amarela: muitas vezes · verde: raramente. Clique: abrir a receita · Shift+clique: +1 na lista de compras · Ctrl+clique: +5",
+})
 
 local ROWS, ROW_HEIGHT, WIDTH = 6, 34, 260
 local PAD, ROW_PAD = T.space.md, T.space.sm
@@ -60,12 +96,28 @@ local function Possible(recipe)
 	return crafts, inBags, missing, missingCount
 end
 
-local function Cost(recipe)
-	local reagents, total = recipe.r, 0
-	for i = 1, #reagents, 2 do
-		total = total + Prof:GetValue(reagents[i]) * reagents[i + 1]
+-- the prices seen in this reading (Prof:SeenPrice reads the auction's saved string each time)
+local seen = {} -- itemID -> price or false
+
+local function Seen(itemID)
+	local price = seen[itemID]
+	if price == nil then
+		price = Prof:SeenPrice(itemID) or false
+		seen[itemID] = price
 	end
-	return total
+	return price or nil
+end
+
+-- One craft's materials: the estimate the order uses (a price seen, else the sell price), the
+-- sum of the prices seen and how many materials have none.
+local function Cost(recipe)
+	local reagents, estimate = recipe.r, 0
+	for i = 1, #reagents, 2 do
+		local itemID = reagents[i]
+		estimate = estimate + (Seen(itemID) or Prof:GetValue(itemID)) * reagents[i + 1]
+	end
+	local total, unseen = Prof:SeenCost(reagents, 1, Seen)
+	return estimate, total, unseen
 end
 
 local function Compare(a, b)
@@ -80,6 +132,7 @@ end
 
 local function Collect()
 	wipe(candidates)
+	wipe(seen)
 	for recipeID, info in pairs(Prof.live) do
 		local chance = CHANCE[info.relativeDifficulty]
 		local recipe = Prof:GetRecipe(recipeID)
@@ -88,22 +141,60 @@ local function Collect()
 				chance = info.numSkillUps
 			end
 			local crafts, inBags, missing, missingCount = Possible(recipe)
+			local estimate, cost, unseen = Cost(recipe)
 			candidates[#candidates + 1] = {
 				id = recipeID, name = info.name or recipe.n or "?", icon = info.icon or recipe.i,
 				difficulty = info.relativeDifficulty, crafts = crafts, bags = inBags,
-				missing = missing, missingCount = missingCount, perPoint = Cost(recipe) / chance,
+				missing = missing, missingCount = missingCount, perPoint = estimate / chance,
+				cost = cost, unseen = unseen, chance = chance,
 			}
 		end
 	end
 	table.sort(candidates, Compare)
 end
 
--- The suggestions, best first (Crafting/Window.lua shows them in ForeverUI's professions
--- window): {id, name, icon, difficulty, crafts, bags, missing, missingCount, perPoint}. The
--- table is filled again on each call.
+-- The suggestions, best first (Crafting/Level.lua shows them in ForeverUI's professions
+-- window): {id, name, icon, difficulty, crafts, bags, missing, missingCount, perPoint (the
+-- order's estimate), cost (one craft at the prices seen), unseen (its materials without one),
+-- chance (expected points per craft)}. The table is filled again on each call.
 function Guide:Suggestions()
 	Collect()
 	return candidates
+end
+
+-- A suggestion's costs as texts: one craft, per expected point ("?" / "≥" as PriceText).
+function Guide:CostTexts(entry)
+	local craft = Prof:PriceText(entry.cost, entry.unseen)
+	local point = Prof:PriceText((entry.cost or 0) / math.max(entry.chance or 1, 0.01), entry.unseen)
+	return craft, point
+end
+
+-- A suggestion's costs on a tooltip: one craft, per expected point, then each material with
+-- its price seen ("?" when none) and where it comes from.
+function Guide:AddCostLines(tooltip, entry)
+	local recipe = entry and Prof:GetRecipe(entry.id)
+	if not recipe then return end
+	local craft, point = self:CostTexts(entry)
+	local r, g, b = T.RGBA("title")
+	local tr, tg, tb = T.RGBA("text")
+	local mr, mg, mb = T.RGBA("textMuted")
+	if craft ~= "" then
+		tooltip:AddDoubleLine(L.PROF_PRICE_CRAFT, craft, r, g, b, tr, tg, tb)
+		tooltip:AddDoubleLine(L.PROF_PRICE_POINT, point, r, g, b, tr, tg, tb)
+	end
+	local reagents = recipe.r
+	for i = 1, #reagents, 2 do
+		local itemID, amount = reagents[i], reagents[i + 1]
+		local price, days, source = Prof:SeenPrice(itemID)
+		local text = L.PROF_PRICE_UNSEEN
+		if price then
+			local when = Prof:SeenText(days, source)
+			text = Prof:PriceText(price * amount, 0) .. (when ~= "" and T.Paint("textMuted", " (" .. when .. ")") or "")
+		end
+		tooltip:AddDoubleLine(L.PROF_PRICE_ITEM:format(amount, Prof:ItemName(itemID) or ("item " .. itemID)), text,
+			mr, mg, mb, tr, tg, tb)
+	end
+	if (entry.unseen or 0) > 0 then tooltip:AddLine(L.PROF_PRICE_NOTE, mr, mg, mb, true) end
 end
 
 
@@ -145,11 +236,7 @@ local function RowEnter(row)
 		GameTooltip:SetText(entry.name)
 	end
 	GameTooltip:AddLine(" ")
-	if entry.perPoint > 0 then
-		local r, g, b = T.RGBA("title")
-		local vr, vg, vb = T.RGBA("text")
-		GameTooltip:AddDoubleLine(L.PROF_GUIDE_COST, GetMoneyString(math.ceil(entry.perPoint), true), r, g, b, vr, vg, vb)
-	end
+	Guide:AddCostLines(GameTooltip, entry)
 	local r, g, b = T.RGBA("textMuted")
 	GameTooltip:AddLine(L.PROF_GUIDE_ROW_HINT, r, g, b, true)
 	GameTooltip:Show()
@@ -170,10 +257,15 @@ local function CreateRow(i)
 	row.Icon:SetSize(ROW_HEIGHT - 8, ROW_HEIGHT - 8)
 	row.Icon:SetPoint("LEFT", T.space.xs, 0)
 	row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	-- the cost per expected point at the prices seen, right of the name
+	row.Cost = T.Text(row, "Small")
+	row.Cost:SetPoint("TOPRIGHT", -T.space.xs, -2)
+	row.Cost:SetJustifyH("RIGHT")
 	row.Name = T.Text(row, "Body")
 	row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", T.space.sm, -1)
-	row.Name:SetPoint("RIGHT", -T.space.xs, 0)
+	row.Name:SetPoint("RIGHT", row.Cost, "LEFT", -T.space.xs, 0)
 	row.Name:SetJustifyH("LEFT")
+	row.Name:SetWordWrap(false)
 	row.Info = T.Text(row, "SmallText")
 	row.Info:SetPoint("BOTTOMLEFT", row.Icon, "BOTTOMRIGHT", T.space.sm, 1)
 	row.Info:SetPoint("RIGHT", -T.space.xs, 0)
@@ -308,6 +400,8 @@ function Guide:Refresh()
 			row.Icon:SetTexture(entry.icon)
 			row.Name:SetText(entry.name)
 			row.Name:SetTextColor(color[1], color[2], color[3])
+			local _, point = Guide:CostTexts(entry)
+			row.Cost:SetText(point ~= "" and L.PROF_PRICE_PER_POINT:format(point) or "")
 			if entry.crafts > 0 then
 				local text = L.PROF_GUIDE_CAN:format(entry.crafts)
 				if entry.bags < entry.crafts then

@@ -4,7 +4,11 @@
 	Recipes and how many times to craft them, per character. A small window that
 	is always visible lists the materials: what the character has (bags + bank)
 	out of what is needed, which ones a vendor sells and which ones the character
-	can craft. Crafting one of the recipes takes one off the list.
+	can craft, and what the missing ones cost at the prices seen (Data.lua's
+	SeenPrice: a vendor's, else the lowest in the auction house searches; "?" when
+	none, its tooltip says when it was seen), with the total to buy at the foot
+	("≥" when a missing one has no price). Crafting one of the recipes takes one
+	off the list.
 
 	At a merchant that sells missing materials, a button buys them.
 --]]
@@ -19,8 +23,61 @@ local UI = F.UI
 
 local Shopping = ns:NewModule("Shopping")
 
+F.AddStrings({
+	PROF_LIST_TOTAL = "Total to buy",
+	PROF_LIST_PRICE = "Price",
+	PROF_LIST_EACH = "%s each",
+	PROF_LIST_TO_BUY = "To buy: %d",
+	-- professions
+	PROF_LIST_TITLE = "Shopping list",
+	PROF_LIST_READY = "all set",
+	PROF_LIST_HINT = "Drag to move. Right-click a recipe: one less (Shift: remove). Shift-click a material: link in chat. /foui lista clear empties the list.",
+	PROF_LIST_RECIPE_HINT = "Right-click: one less · Shift+right-click: remove",
+	PROF_LIST_CLEAR = "Shift-click: empty the list",
+	PROF_LIST_CLEAR_HINT = "hold Shift and click the X to empty the shopping list.",
+	PROF_LIST_MORE = "+%d more materials",
+	PROF_LIST_MORE_ONE = "+%d more material",
+	PROF_LIST_MORE_RECIPES = "+%d more recipes",
+	PROF_LIST_MORE_RECIPES_ONE = "+%d more recipe",
+	PROF_LIST_VENDOR = "(vendor)",
+	PROF_LIST_CRAFT = "(you craft it)",
+	PROF_LIST_IN_BANK = "(bank)",
+	PROF_LIST_ADDED = "shopping list: %s x%d.",
+	PROF_LIST_DONE = "shopping list: %s done.",
+	PROF_LIST_UNKNOWN = "recipe not read yet: open the profession window again.",
+	PROF_LIST_BUY = "Buy the list's materials",
+	PROF_LIST_BUY_COST = "Buy from the list (%s)",
+	PROF_LIST_BOUGHT = "bought for the shopping list: %s.",
+	PROF_LIST_COMMAND = "Show or hide the shopping list (/foui lista clear empties it)",
+}, {
+	PROF_LIST_TOTAL = "Total a comprar",
+	PROF_LIST_PRICE = "Preço",
+	PROF_LIST_EACH = "%s cada",
+	PROF_LIST_TO_BUY = "A comprar: %d",
+	PROF_LIST_TITLE = "Lista de compras",
+	PROF_LIST_READY = "tudo pronto",
+	PROF_LIST_HINT = "Arraste para mover. Clique direito numa receita: uma a menos (Shift: tira). Shift+clique num material: link no chat. /foui lista limpar esvazia a lista.",
+	PROF_LIST_RECIPE_HINT = "Clique direito: uma a menos · Shift+clique direito: tirar",
+	PROF_LIST_CLEAR = "Shift+clique: esvaziar a lista",
+	PROF_LIST_CLEAR_HINT = "segure Shift e clique no X para esvaziar a lista de compras.",
+	PROF_LIST_MORE = "+%d outros materiais",
+	PROF_LIST_MORE_ONE = "+%d outro material",
+	PROF_LIST_MORE_RECIPES = "+%d outras receitas",
+	PROF_LIST_MORE_RECIPES_ONE = "+%d outra receita",
+	PROF_LIST_VENDOR = "(vendedor)",
+	PROF_LIST_CRAFT = "(você fabrica)",
+	PROF_LIST_IN_BANK = "(banco)",
+	PROF_LIST_ADDED = "lista de compras: %s x%d.",
+	PROF_LIST_DONE = "lista de compras: %s concluída.",
+	PROF_LIST_UNKNOWN = "receita ainda não lida: abra a janela da profissão de novo.",
+	PROF_LIST_BUY = "Comprar os materiais da lista",
+	PROF_LIST_BUY_COST = "Comprar da lista (%s)",
+	PROF_LIST_BOUGHT = "comprado para a lista de compras: %s.",
+	PROF_LIST_COMMAND = "Mostrar ou esconder a lista de compras (/foui lista limpar esvazia)",
+})
+
 local POSITION = "ForeverHubShopping"
-local ROW_HEIGHT, WIDTH, MAX_ROWS = 18, 250, 24
+local ROW_HEIGHT, WIDTH, MAX_ROWS = 18, 290, 24
 local PAD, HEADER_HEIGHT, HEADER_GAP = T.space.sm, 22, T.space.xs -- the title row and the line under it
 local GREEN, RED, GRAY, GOLD = T.Hex("success"), T.Hex("danger"), T.Hex("textMuted"), T.Hex("gold")
 
@@ -101,12 +158,36 @@ end
 
 --[[ Window ]]--
 
+-- a material's price seen (each, and when) and what buying the missing ones costs
+local function AddPriceLines(itemID)
+	local missing = Shopping:GetMissing(itemID)
+	local price, days, source = Prof:SeenPrice(itemID)
+	local r, g, b = T.RGBA("title")
+	local tr, tg, tb = T.RGBA("text")
+	GameTooltip:AddLine(" ")
+	if price then
+		local when = Prof:SeenText(days, source)
+		GameTooltip:AddDoubleLine(L.PROF_LIST_PRICE, L.PROF_LIST_EACH:format(Prof:PriceText(price, 0))
+			.. (when ~= "" and T.Paint("textMuted", " (" .. when .. ")") or ""), r, g, b, tr, tg, tb)
+		if missing > 0 then
+			GameTooltip:AddDoubleLine(L.PROF_LIST_TO_BUY:format(missing), Prof:PriceText(price * missing, 0), r, g, b, tr, tg, tb)
+		end
+	else
+		GameTooltip:AddDoubleLine(L.PROF_LIST_PRICE, L.PROF_PRICE_UNSEEN, r, g, b, tr, tg, tb)
+		local mr, mg, mb = T.RGBA("textMuted")
+		GameTooltip:AddLine(L.PROF_PRICE_NOTE, mr, mg, mb, true)
+	end
+end
+
 local function RowEnter(row)
 	if row.fuiFill then Skin.SetState(row, "hover") end
 	if row.itemID then
 		GameTooltip:SetOwner(row, "ANCHOR_LEFT")
 		GameTooltip:SetItemByID(row.itemID)
+		AddPriceLines(row.itemID)
 		GameTooltip:Show()
+	elseif row.total then
+		UI.ShowTooltip(row, L.PROF_LIST_TOTAL, L.PROF_PRICE_NOTE, "ANCHOR_LEFT")
 	elseif row.recipeID then
 		UI.ShowTooltip(row, row.Text:GetText(), L.PROF_LIST_RECIPE_HINT, "ANCHOR_LEFT")
 	else
@@ -147,8 +228,12 @@ local function GetRow(i)
 	row.Icon:SetSize(ROW_HEIGHT - 2, ROW_HEIGHT - 2)
 	row.Icon:SetPoint("LEFT", 2, 0)
 	row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	-- what the missing ones cost (a material), the total (the foot); the count left of it
+	row.Price = T.Text(row, "SmallText")
+	row.Price:SetPoint("RIGHT", -2, 0)
+	row.Price:SetJustifyH("RIGHT")
 	row.Count = T.Text(row, "Number")
-	row.Count:SetPoint("RIGHT", -2, 0)
+	row.Count:SetPoint("RIGHT", row.Price, "LEFT", -T.space.sm, 0)
 	row.Count:SetJustifyH("RIGHT")
 	row.Text = T.Text(row, header and "Heading" or "SmallText")
 	row.Text:SetPoint("RIGHT", row.Count, "LEFT", -4, 0)
@@ -170,10 +255,11 @@ local function RowTop(i)
 	return -(PAD + HEADER_HEIGHT + HEADER_GAP + (i - 2) * ROW_HEIGHT)
 end
 
-local function SetRow(i, text, count, icon, recipeID, itemID)
+local function SetRow(i, text, count, icon, recipeID, itemID, price)
 	local row = GetRow(i)
 	row:SetPoint("TOP", frame, "TOP", 0, RowTop(i))
-	row.recipeID, row.itemID = recipeID, itemID
+	row.recipeID, row.itemID, row.total = recipeID, itemID, nil
+	row.Price:SetText(price or "")
 	row.Icon:SetShown(icon ~= nil)
 	row.Icon:SetTexture(icon)
 	row.Text:ClearAllPoints()
@@ -262,6 +348,18 @@ local function Render()
 		SetRow(n, ("%dx %s"):format(list[recipeID], recipe.n or "?"), nil, recipe.i, recipeID)
 	end
 
+	-- what buying the missing ones costs at the prices seen: each material's, and the total of
+	-- every one (those past the last row too); unseen: missing ones without a price
+	local total, unseen, buying = 0, 0, false
+	for _, id in ipairs(order) do
+		local missing = math.max(0, needs[id] - Prof:Count(id))
+		if missing > 0 then
+			buying = true
+			local price = Prof:SeenPrice(id)
+			if price then total = total + price * missing else unseen = unseen + 1 end
+		end
+	end
+
 	for i, id in ipairs(order) do
 		if n >= MAX_ROWS then
 			n = n + 1
@@ -272,18 +370,26 @@ local function Render()
 		local have, inBags = Prof:Count(id)
 		local name = Prof:ItemName(id) or ("item " .. id)
 		local color = have >= need and GREEN or RED
-		local note = ""
+		local note, cost = "", nil
 		if have < need then
 			if Prof:IsVendorItem(id) then
 				note = " " .. GRAY .. L.PROF_LIST_VENDOR .. "|r"
 			elseif Prof:GetProducer(id) then
 				note = " " .. GOLD .. L.PROF_LIST_CRAFT .. "|r"
 			end
+			local price = Prof:SeenPrice(id)
+			cost = price and Prof:PriceText(price * (need - have), 0) or (GRAY .. L.PROF_PRICE_UNSEEN .. "|r")
 		elseif inBags < need then
 			note = " " .. GRAY .. L.PROF_LIST_IN_BANK .. "|r"
 		end
 		n = n + 1
-		SetRow(n, "  " .. name .. note, ("%s%d|r/%d"):format(color, math.min(have, need), need), Prof:ItemIcon(id), nil, id)
+		SetRow(n, "  " .. name .. note, ("%s%d|r/%d"):format(color, math.min(have, need), need), Prof:ItemIcon(id), nil, id, cost)
+	end
+
+	if buying then
+		n = n + 1
+		SetRow(n, GOLD .. L.PROF_LIST_TOTAL .. "|r", nil, nil, nil, nil, Prof:PriceText(total, unseen))
+		rows[n].total = true
 	end
 
 	for i = n + 1, #rows do
@@ -443,6 +549,12 @@ function Shopping:OnLogin()
 		if buyButton then buyButton:Hide() end
 	end)
 	Prof:On("RecipesChanged", Changed)
+	-- a search at the auction house teaches prices (Auction/Tooltip.lua, a moment after its
+	-- results): the list's prices again once a burst of them is over (these fire only there)
+	local function Learned() Prof:Schedule("shopping-prices", 0.6, Changed) end
+	for _, event in ipairs({"AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED"}) do
+		ns:RegisterEvent(event, Learned)
+	end
 
 	ns:RegisterCommand("lista", function(rest)
 		if rest == "limpar" or rest == "clear" then

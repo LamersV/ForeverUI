@@ -50,6 +50,8 @@ T.color = {
 	textMuted = {0.64, 0.65, 0.69, 1},
 	textDisabled = {0.40, 0.41, 0.44, 1},
 	textOnAccent = {0.04, 0.05, 0.06, 1}, -- dark text on a cyan fill
+	speech = {0.902, 0.871, 0.804, 1}, -- an NPC's words: warm parchment (the dialogue window)
+	xp = {0.79, 0.63, 1, 1}, -- experience in a line of text: a soft purple (a quest's rewards)
 
 	-- accent and states
 	accent = {0.31, 0.765, 0.97, 1}, -- Forever's cyan #4FC3F7
@@ -60,6 +62,22 @@ T.color = {
 	warning = {1, 0.69, 0.23, 1},
 	danger = {0.95, 0.33, 0.36, 1},
 	dangerSoft = {0.95, 0.33, 0.36, 0.45}, -- the red rim of a "danger" button at rest
+
+	-- a quest's kind (data colours: the dialogue's stripe, header box and tags)
+	legendary = {1, 0.5, 0, 1},
+	raid = {0.663, 0.482, 1, 1},
+	dungeon = {0.298, 0.553, 1, 1},
+	-- a level against the player's (T.difficulty; easy is "success")
+	diffTrivial = {0.60, 0.61, 0.64, 1},
+	diffNormal = {1, 0.882, 0.302, 1},
+	diffHard = {1, 0.502, 0.251, 1},
+	diffVeryHard = {1, 0.42, 0.42, 1},
+}
+
+-- A level's band against the player's (the dialogue's D.Difficulty: the game's quest difficulty
+-- colours) -> its colour above: the same wherever a quest's or a spell's level is coloured.
+T.difficulty = {
+	trivial = "diffTrivial", easy = "success", normal = "diffNormal", hard = "diffHard", veryhard = "diffVeryHard",
 }
 
 -- A cast bar's state (the game's CastingBarType) -> its colour above: the same on every cast bar
@@ -156,6 +174,21 @@ end
 -- text wrapped in a token's colour
 function T.Paint(name, text)
 	return T.Hex(name) .. tostring(text) .. "|r"
+end
+
+-- r, g, b of an item's quality (the game's colours: data, as the class colours); the "text"
+-- token without a quality
+function T.QualityRGB(quality)
+	if type(quality) == "number" and not (issecretvalue and issecretvalue(quality)) and quality >= 0 then
+		if C_Item and C_Item.GetItemQualityColor then
+			local r, g, b = C_Item.GetItemQualityColor(quality)
+			if r then return r, g, b end
+		end
+		local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+		if color then return color.r, color.g, color.b end
+	end
+	local r, g, b = T.RGBA("text")
+	return r, g, b
 end
 
 function T.Play(name)

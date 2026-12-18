@@ -46,6 +46,9 @@ read_globals = {
 	"GetNumRoutes", "TaxiGetNodeSlot", "TakeTaxiNode", "TaxiNodeOnButtonEnter",
 	-- (16/12/2026) the leave button's early landing (blizzard_actionbar/shared/vehicleleavebutton.lua)
 	"TaxiRequestEarlyLanding",
+	-- (17/12/2026) our damage meter (Meter/): blizzard_apidocumentationgenerated/damagemeterdocumentation.lua,
+	-- localizationdocumentation.lua (AbbreviateLargeNumbers takes secrets from addon code)
+	"C_DamageMeter", "AbbreviateLargeNumbers",
 	"GetLootRollItemInfo",
 	"AcceptResurrect", "AddonCompartmentFrame", "ALT_KEY_TEXT", "Ambiguate", "ATTACHMENTS_MAX_RECEIVE", "ATTACK_BUTTON_FLASH_TIME",
 	"AttemptToSaveBindings", "AuctionFrame", "AuctionHouseFrame", "BackdropTemplateMixin", "BACKPACK_TOOLTIP",
@@ -53,9 +56,9 @@ read_globals = {
 	"BNET_CLIENT_WOW", "BNet_GetBNetIDAccount", "BNGetNumFriends", "BreakUpLargeNumbers", "BugGrabber",
 	"ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "BuyMerchantItem",
 	"C_ActionBar", "C_AddOnProfiler", "C_AddOns", "C_EncodingUtil", "RegisterStateDriver", "ReloadUI", "C_AreaPoiInfo", "C_Bank", "C_BattleNet", "C_ChatInfo", "C_ClassColor", "C_Container",
-	"C_CreatureInfo", "C_CurrencyInfo", "C_CVar", "C_DeathInfo", "C_FriendList", "C_GameRules", "C_GossipInfo",
+	"C_CreatureInfo", "C_CurrencyInfo", "C_CVar", "C_DeathInfo", "C_Flyout", "PlayerSpellsUtil", "C_FriendList", "C_GameRules", "C_GossipInfo",
 	"C_GuildInfo", "C_Item", "C_KeyBindings", "C_LFGList", "C_LFGListRoles", "C_Mail", "C_Map",
-	"C_MapExplorationInfo", "C_MerchantFrame", "C_Minimap", "C_NamePlate", "C_NewItems", "C_PartyInfo",
+	"C_MapExplorationInfo", "C_MerchantFrame", "C_Minimap", "C_NamePlate", "C_Navigation", "SuperTrackedFrame", "C_NewItems", "C_PartyInfo",
 	"C_QuestLog", "C_Reputation", "C_Secrets", "C_SkillInfo", "C_SpecializationInfo", "C_Spell", "C_SpellBook", "C_SuperTrack",
 	"C_TaxiMap", "C_Texture", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Traits", "C_UI", "C_UnitAuras",
 	"C_VignetteInfo", "canaccessvalue", "CANCEL", "CanDualWield", "CanGuildBankRepair", "CanLootUnit",
@@ -73,6 +76,7 @@ read_globals = {
 	"DEFAULT_CHAT_FRAME", "DELETE", "EditModeManagerFrame", "ENCHANTED_TOOLTIP_LINE", "Enum", "ERR_CLIENT_LOCKED_OUT", "ERR_NOT_ENOUGH_MONEY", "ERR_NOT_IN_COMBAT", "EventRegistry",
 	"EventUtil", "ExpandCurrencyList", "ExpandQuestHeader", "ExpansionLandingPageMinimapButton", "FACTION_ALLIANCE", "FACTION_HORDE",
 	"FCF_OpenNewWindow", "FCF_OpenTemporaryWindow", "FCFDock_GetSelectedWindow", "FCFDock_SelectWindow",
+	"FCF_Tab_OnClick", "CLOSE_CHAT_WINDOW", -- (the chat tab's click, hooked; the game's "Close Window" menu text)
 	"FCFDock_UpdateTabs", "FCFTab_UpdateColors", "floor", "ForeverGroupsCharDB", "ForeverGroupsDB",
 	"ForeverHubDB", "ForeverMapCharDB", "ForeverMapDB", "FrameUtil", "GameEvent", "GameFontDisable",
 	"GameFontDisableSmall", "GameFontHighlight", "GameFontHighlightMed2", "GameFontHighlightSmall",
@@ -105,7 +109,7 @@ read_globals = {
 	"GRAY_FONT_COLOR", "GroupFinderVanillaStyle_LoadUI", "HandleModifiedItemClick", "HasKey", "HideUIPanel",
 	"hooksecurefunc", "InboxFrame", "InCombatLockdown", "InitiateRolePoll", "InspectFrame",
 	"InspectPaperDollItemSlotButton_Update", "InviteUnit", "INVSLOT_LAST_EQUIPPED", "INVSLOT_MAINHAND", "INVSLOT_OFFHAND", "INVSLOT_RANGED", "GetAverageItemLevel", "C_PaperDollInfo", "IsAltKeyDown",
-	"IsBuiltinChatWindow", "IsControlKeyDown", "IsEquippableItem", "IsGuildMember", "IsIndoors", "IsInGroup",
+	"IsBuiltinChatWindow", "IsControlKeyDown", "IsEquippableItem", "IsFishingLoot", "IsGuildMember", "IsIndoors", "IsInGroup",
 	"IsInGuild", "IsInInstance", "IsInRaid", "IsModifiedClick", "IsMounted", "IsMouseButtonDown",
 	"IsPlayerMoving", "IsPlayerSpell", "issecretvalue", "issecurevariable", "IsShiftKeyDown", "IsSpellKnown", "IsXPUserDisabled",
 	"ITEM_DISENCHANT_NOT_DISENCHANTABLE", "ITEM_LEVEL", "ITEM_QUALITY_COLORS", "ITEM_UNIQUE",

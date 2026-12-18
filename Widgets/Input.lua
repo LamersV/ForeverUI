@@ -11,6 +11,17 @@
 	UI.SearchBox(parent, opts)   UI.Input with opts.search = true
 
 	Enter commits and leaves the field; Escape restores the text it had when focused.
+
+	UI.TextArea(parent, opts)    text of several lines in a box, scrolling when longer than it
+		opts.placeholder (grey while empty), opts.maxLetters, opts.font ("Body")
+		opts.box (a Skin style, "control": the rim lights up with the focus; false: no box)
+		opts.inset (T.space.sm): the text from the box's edges (the scroll bar's room on the right)
+		opts.onChange(text)   on every change the player types
+		opts.onEscape(area)   Escape (default: the field loses the focus)
+		opts.count            a "n / max" under the box's right (with opts.maxLetters)
+		area:SetValue(text), area:GetValue(), area:SetFocus(), area:ClearFocus(), area:HasFocus(),
+		area:SetPlaceholder(text); area.edit (the EditBox: Tab, Enter... set on it)
+		A click anywhere in the box puts the cursor in it; the view follows the cursor.
 --]]
 
 local _, F = ...
@@ -120,4 +131,105 @@ function UI.SearchBox(parent, opts)
 	opts.search = true
 	opts.placeholder = opts.placeholder or SEARCH
 	return UI.Input(parent, opts)
+end
+
+
+--[[ Text of several lines ]]--
+
+local AREA_BAR_GAP = 6 -- UI.ScrollArea's bar, right of the area
+
+-- the view moved so the cursor shows (the game's ScrollingEdit_OnUpdate, once, a frame after the
+-- cursor moved: the text and the scroll range are laid out by then)
+local function FollowCursor(area)
+	area.fuiFollow = false
+	local scroll = area.fuiScroll
+	local height, range = scroll:GetHeight(), scroll:GetVerticalScrollRange()
+	if not height or height <= 0 or F.IsSecret(range) or (range or 0) <= 0 then return end
+	local top, bottom = -(area.fuiCursorY or 0), -(area.fuiCursorY or 0) + (area.fuiCursorH or 0)
+	local at = scroll:GetVerticalScroll()
+	if top < at then
+		at = top
+	elseif bottom > at + height then
+		at = bottom - height
+	end
+	scroll:SetVerticalScroll(math.max(0, math.min(at, range)))
+end
+
+local function PaintArea(area)
+	local edit = area.edit
+	local text = edit:GetText()
+	area.fuiPlaceholder:SetShown(text == "" and not edit:HasFocus())
+	if area.fuiFill then Skin.SetState(area, edit:HasFocus() and "focus" or "normal") end
+	if area.count then area.count:SetText(("%d / %d"):format(edit:GetNumLetters(), area.fuiMax or 0)) end
+end
+
+function UI.TextArea(parent, opts)
+	opts = opts or {}
+	local area = CreateFrame("Frame", nil, parent)
+	if opts.box ~= false then Skin.Box(area, opts.box or "control") end
+	area:EnableMouse(true)
+	local inset = opts.inset or INSET
+
+	local scroll, content = UI.ScrollArea(area)
+	scroll:SetPoint("TOPLEFT", inset, -inset)
+	scroll:SetPoint("BOTTOMRIGHT", -(inset + T.size.scrollBar + AREA_BAR_GAP), inset)
+	area.fuiScroll = scroll
+
+	-- (a multi-line edit box grows with its text: the content as high, at least the view's height)
+	local edit = CreateFrame("EditBox", nil, content)
+	edit:SetPoint("TOPLEFT")
+	edit:SetPoint("TOPRIGHT")
+	edit:SetHeight(1) -- (as the game's InputScrollFrameTemplate: it grows from there)
+	edit:SetMultiLine(true)
+	edit:SetAutoFocus(false)
+	edit:SetFontObject(T.font[opts.font or "Body"])
+	edit:SetTextColor(T.RGBA("text"))
+	if edit.SetSpacing then edit:SetSpacing(3) end
+	if opts.maxLetters then edit:SetMaxLetters(opts.maxLetters) end
+	area.edit, area.fuiMax = edit, opts.maxLetters
+	local function Fit()
+		content:SetHeight(math.max(edit:GetHeight() or 0, scroll:GetHeight() or 0, 1))
+	end
+	edit:SetScript("OnSizeChanged", Fit)
+	scroll:HookScript("OnSizeChanged", Fit)
+
+	local placeholder = UI.Label(area, opts.placeholder, "Small")
+	placeholder:SetPoint("TOPLEFT", inset, -inset)
+	area.fuiPlaceholder = placeholder
+	if opts.count then
+		area.count = UI.Label(parent, nil, "Small")
+		area.count:SetPoint("TOPRIGHT", area, "BOTTOMRIGHT", 0, -T.space.xs)
+	end
+
+	edit:SetScript("OnTextChanged", function(self, userInput)
+		PaintArea(area)
+		if userInput and opts.onChange then F.Call(opts.onChange, self:GetText(), area) end
+	end)
+	edit:SetScript("OnEditFocusGained", function() PaintArea(area) end)
+	edit:SetScript("OnEditFocusLost", function() PaintArea(area) end)
+	edit:SetScript("OnEscapePressed", function(self)
+		if opts.onEscape then F.Call(opts.onEscape, area) else self:ClearFocus() end
+	end)
+	edit:SetScript("OnCursorChanged", function(_, _, y, _, h)
+		area.fuiCursorY, area.fuiCursorH = y, h
+		if area.fuiFollow then return end
+		area.fuiFollow = true
+		C_Timer.After(0, function() FollowCursor(area) end)
+	end)
+	area:SetScript("OnMouseUp", function() edit:SetFocus() end)
+
+	function area:SetValue(text)
+		edit:SetText(text or "")
+		edit:SetCursorPosition(0)
+		scroll:SetVerticalScroll(0)
+		PaintArea(self)
+	end
+	function area:GetValue() return edit:GetText() end
+	function area:SetFocus() edit:SetFocus() end
+	function area:ClearFocus() edit:ClearFocus() end
+	function area:HasFocus() return edit:HasFocus() end
+	function area:SetPlaceholder(text) placeholder:SetText(text or "") end
+
+	PaintArea(area)
+	return area
 end

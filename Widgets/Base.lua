@@ -23,6 +23,20 @@ local Skin = T.Skin
 local UI = {}
 F.UI = UI
 
+-- The texts the own windows share (the widgets show none of their own: the caller passes these,
+-- docs/DESIGN.md rule 3). Those of the core's F.Ago and F.Try are in Core/Locale.lua.
+F.AddStrings({
+	WIN_GAME_WINDOW = "Game window",
+	WIN_EDIT = "Edit",
+	WIN_COPY_Q = "Copy with Ctrl+C:",
+	WIN_MAX = "Max",
+}, {
+	WIN_GAME_WINDOW = "Janela do jogo",
+	WIN_EDIT = "Editar",
+	WIN_COPY_Q = "Copie com Ctrl+C:",
+	WIN_MAX = "Máx.",
+})
+
 
 --[[ Tooltips ]]--
 

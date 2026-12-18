@@ -5,9 +5,10 @@
 	many skills it can teach now, "Game window" at its right.
 	  * the bar: search (skill or rank; no accents, any case), the totals at the right (now, and in
 	    the next levels)
-	  * a profession trainer's skill as our bar (Bars.RoundFill), under the bar
+	  * a profession trainer's skill as our bar (UI.ProgressBar: its track hides with it), under the
+	    bar
 	  * the list in groups (Core.lua: available, missing, next, future, quest, known), each a header
-	    (+/-, its count, its total price) that closes; each skill a row: its icon in our box, the
+	    (UI.List's: +/-, its count, its total price) that closes; each skill a row: its icon in our box, the
 	    name and rank, the level in its difficulty colour and what it still needs (red), the price
 	    on the right (red beyond the money; "Quest" for one a quest teaches). A known skill is
 	    dimmed. A click selects it (cyan), Shift-click links a class spell What's Training knows.
@@ -24,12 +25,11 @@ local ns = F.Trainer
 local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
-local Bars = T.Bars
 local UI = F.UI
 local Book = ns.Book
 
 local ipairs = ipairs
-local max, min = math.max, math.min
+local min = math.min
 local sort, wipe, concat = table.sort, wipe, table.concat
 
 local NAME = "ForeverUITrainerFrame"
@@ -38,7 +38,8 @@ local PAD, GAP = T.space.md, T.space.sm
 local ROW = 38 -- a skill's row (and a group's header)
 local ICON = 28
 local SEARCH_W = 200
-local BAR_H = 16
+local BAR_H = 16 -- the skill bar's fill
+local BAR_INSET = 2 -- its track around the fill (UI.ProgressBar's)
 local DIM = 0.55 -- a known skill
 
 -- the groups whose price counts in their header (and in red beyond the money)
@@ -148,7 +149,8 @@ Fill = function()
 			if PRICED[key] then
 				for _, entry in ipairs(list) do total = total + entry.cost end
 			end
-			header.count, header.total = #list, total
+			header.text, header.count = L[ns.LABELS[key]], #list
+			header.right = total > 0 and ns.Coins(total) or nil
 			header.folded = not searching and ns.db.collapsed[key] == true
 			view[#view + 1] = header
 			if not header.folded then
@@ -160,16 +162,14 @@ Fill = function()
 	local selected = Selected()
 	if not selected or selected.group == "known" then R.sel = FirstAvailable() or (selected and selected.key) end
 	R.list:SetData(view)
-	R.list.fuiEmpty:SetText(#Book.list + #Book.quest == 0 and L.TRN_EMPTY or L.TRN_NO_MATCH)
+	R.list:SetEmptyText(#Book.list + #Book.quest == 0 and L.TRN_EMPTY or L.TRN_NO_MATCH)
 	Summary(groups)
 	UpdateTitle(#groups.available)
 end
 
-local function BuildRow(row)
-	row.glyph = Skin.Glyph(row, "minus", 10, "OVERLAY", nil, "textMuted")
-	row.glyph:SetPoint("LEFT", GAP, 0)
-
-	row.iconBox = CreateFrame("Frame", nil, row)
+-- (a group's header is UI.List's own: the cells are on body, hidden under a header)
+local function BuildRow(row, body)
+	row.iconBox = CreateFrame("Frame", nil, body)
 	row.iconBox:SetSize(ICON, ICON)
 	row.iconBox:SetPoint("LEFT", GAP, 0)
 	row.icon = row.iconBox:CreateTexture(nil, "ARTWORK")
@@ -177,54 +177,25 @@ local function BuildRow(row)
 	row.icon:SetTexCoord(Skin.CROP, 1 - Skin.CROP, Skin.CROP, 1 - Skin.CROP)
 	row.rim = Skin.IconBox(row.iconBox, row.icon, 1)
 
-	row.right = UI.Label(row, nil, "Body")
+	row.right = UI.Label(body, nil, "Body")
 	row.right:SetPoint("RIGHT", -GAP, 0)
 	row.right:SetJustifyH("RIGHT")
-	row.name = UI.Label(row, nil, "Body")
+	row.name = UI.Label(body, nil, "Body")
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
-	row.detail = UI.Label(row, nil, "Small")
+	row.name:SetPoint("TOPLEFT", row.iconBox, "TOPRIGHT", GAP, 0)
+	row.name:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
+	row.detail = UI.Label(body, nil, "Small")
 	row.detail:SetJustifyH("LEFT")
 	row.detail:SetWordWrap(false)
+	row.detail:SetPoint("BOTTOMLEFT", row.iconBox, "BOTTOMRIGHT", GAP, 0)
+	row.detail:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
 
-	row.sel = Skin.Sliced(row, "fill", "BACKGROUND", -5, "accentSoft")
-	row.sel:SetAllPoints()
 	row:HookScript("OnEnter", function(self) F.Call(R.Tip, self, self.fuiData) end)
 	row:HookScript("OnLeave", UI.HideTooltip)
 end
 
-local function PlaceTexts(row, header)
-	row.name:ClearAllPoints()
-	row.detail:ClearAllPoints()
-	if header then
-		row.name:SetPoint("LEFT", row.glyph, "RIGHT", GAP, 0)
-		row.name:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
-		return
-	end
-	row.name:SetPoint("TOPLEFT", row.iconBox, "TOPRIGHT", GAP, 0)
-	row.name:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
-	row.detail:SetPoint("BOTTOMLEFT", row.iconBox, "BOTTOMRIGHT", GAP, 0)
-	row.detail:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
-end
-
 local function UpdateRow(row, item)
-	if item.header then
-		PlaceTexts(row, true)
-		row.glyph:SetTexture(T.Texture(item.folded and "plus" or "minus"))
-		row.glyph:Show()
-		row.iconBox:Hide()
-		row.detail:Hide()
-		row.name:SetText(L[ns.LABELS[item.group]] .. "  " .. T.Paint("textMuted", "(" .. item.count .. ")"))
-		row.name:SetTextColor(T.RGBA("title"))
-		row.name:SetAlpha(1)
-		row.right:SetText(item.total > 0 and ns.Coins(item.total) or "")
-		row.right:SetAlpha(1)
-		row.sel:Hide()
-		return
-	end
-	PlaceTexts(row, false)
-	row.glyph:Hide()
-	row.iconBox:Show()
 	local known = item.group == "known"
 	row.icon:SetTexture(item.icon or 134400)
 	row.icon:SetDesaturated(known or item.group == "missing")
@@ -244,7 +215,10 @@ local function UpdateRow(row, item)
 	row.detail:SetAlpha(known and DIM or 1)
 	row.right:SetText(PriceText(item))
 	row.right:SetAlpha(known and DIM or 1)
-	row.sel:SetShown(R.sel ~= nil and item.key == R.sel and not item.quest)
+end
+
+local function IsSelected(item)
+	return R.sel ~= nil and item.key == R.sel and not item.quest
 end
 
 function R.Tip(row, item)
@@ -305,17 +279,11 @@ local function UpdateBar()
 	R.list:SetPoint("BOTTOMRIGHT", R.learn, "TOPRIGHT", 0, GAP)
 	if not shown then return end
 	bar:SetValue(min(Book.rank / Book.maxRank, 1))
-	bar.text:SetText(L.TRN_POINTS:format(Book.rank, Book.maxRank))
-	Bars.PaintRoundFill(R.round, T.RGBA(Book.rank >= Book.maxRank and "warning" or "accent"))
+	bar:SetText(L.TRN_POINTS:format(Book.rank, Book.maxRank))
+	bar:SetColor(Book.rank >= Book.maxRank and "warning" or "accent")
 end
 
 local function BuildTop(content)
-	local game = UI.Link(frame.titleBar, {text = L.TRN_GAME_WINDOW, onClick = function() ns.OpenGameWindow() end})
-	game:SetPoint("RIGHT", frame.fuiClose, "LEFT", -PAD, 0)
-	UI.AttachTooltip(game, {L.TRN_GAME_WINDOW, L.TRN_GAME_WINDOW_TIP}, "ANCHOR_BOTTOM")
-	frame.fuiTitle:SetPoint("RIGHT", game, "LEFT", -PAD, 0)
-	frame.fuiTitle:SetWordWrap(false)
-
 	R.search = UI.SearchBox(content, {width = SEARCH_W, placeholder = L.TRN_SEARCH,
 		onChange = function(text)
 			R.query = F.Fold(text)
@@ -328,18 +296,10 @@ local function BuildTop(content)
 	R.summary:SetJustifyH("RIGHT")
 	R.summary:SetWordWrap(false)
 
-	local bar = CreateFrame("StatusBar", nil, content)
-	bar:SetHeight(BAR_H)
-	bar:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", 2, -GAP)
-	bar:SetPoint("RIGHT", content, "RIGHT", -2, 0)
-	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-	bar:SetMinMaxValues(0, 1)
-	Bars.Track(content, bar, 2, 2, "OVERLAY", 2)
-	R.round = Bars.RoundFill(bar, "ARTWORK", 1)
-	Bars.RoundFillOn(R.round, bar:GetStatusBarTexture())
-	bar.text = UI.Label(bar, nil, "Number", "OVERLAY")
-	bar.text:SetPoint("CENTER")
-	bar.text:SetShadowOffset(1, -1)
+	-- (the track is the bar's own frame, BAR_INSET around the fill: it hides with the bar)
+	local bar = UI.ProgressBar(content, {height = BAR_H + 2 * BAR_INSET, text = true})
+	bar:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", 0, -(GAP - BAR_INSET))
+	bar:SetPoint("RIGHT", content, "RIGHT", 0, 0)
 	bar:Hide()
 	R.bar = bar
 end
@@ -439,7 +399,7 @@ end
 --[[ The window ]]--
 
 function ns.ApplyScale()
-	if frame then frame:SetScale(max(0.7, min(tonumber(ns.db.scale) or 1, 1.5))) end
+	if frame then frame:ApplyScale() end
 end
 
 local function Build()
@@ -447,6 +407,8 @@ local function Build()
 	frame = UI.Window({name = NAME, store = ns.db.positions, medallion = ns.icon, title = L.TRN_TITLE,
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
 		point = {"LEFT", 60, 40},
+		scale = function() return ns.db.scale end,
+		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.TRN_GAME_WINDOW_TIP, onClick = function() ns.OpenGameWindow() end},
 		onClose = function()
 			Listen(false)
 			ns.Closed()
@@ -454,10 +416,9 @@ local function Build()
 	local content = frame.content
 	BuildTop(content)
 	BuildFoot(content)
-	R.list = UI.List(content, {rowHeight = ROW, spacing = 2, empty = L.TRN_EMPTY,
-		build = BuildRow, update = UpdateRow, onClick = ClickRow})
+	R.list = UI.List(content, {rowHeight = ROW, spacing = 2, empty = L.TRN_EMPTY, headers = true,
+		build = BuildRow, update = UpdateRow, onClick = ClickRow, selected = IsSelected})
 	UpdateBar()
-	ns.ApplyScale()
 	frame:HookScript("OnShow", function()
 		Listen(true)
 		F.Call(Book.Read, Book)

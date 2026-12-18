@@ -12,8 +12,13 @@
 		ForeverUIFontBodyMuted  12  muted    secondary labels
 		ForeverUIFontSmall      11  muted    notes, hints, descriptions
 		ForeverUIFontSmallText  11  text     dense lists
+		ForeverUIFontSmallTitle 11  title    a small gold title (a block of a card, a page's name)
 		ForeverUIFontNumber     12  text     numbers (ARIALN: narrow, tabular)
 		ForeverUIFontDisabled   12  disabled
+		ForeverUIFontReading    14  text     reading: the dialogue's speech and options, a book's text
+		ForeverUIFontReadingTitle 18 title   reading: a quest's or a book's title
+		ForeverUIFontCaps       12  rim      a small section title in capitals (the dialogue)
+		ForeverUIFontKeyCap     11  muted    a key's name on its cap (ARIALN)
 --]]
 
 local _, F = ...
@@ -29,8 +34,14 @@ local SPECS = {
 	{"BodyMuted", base, 12, "textMuted"},
 	{"Small", base, 11, "textMuted"},
 	{"SmallText", base, 11, "text"},
+	{"SmallTitle", base, 11, "title"},
 	{"Number", numbers, 12, "text"},
 	{"Disabled", base, 12, "textDisabled"},
+	-- reading (the dialogue window, the book): a little larger, with room between the lines
+	{"Reading", base, 14, "text", 4},
+	{"ReadingTitle", base, 18, "title", 3},
+	{"Caps", base, 12, "rim"}, -- a small section title in capitals (the dialogue's sections)
+	{"KeyCap", numbers, 11, "textMuted"}, -- a key's name on its cap ("Space", "Esc", "Tab")
 }
 
 T.font = {}
@@ -80,6 +91,7 @@ for _, spec in ipairs(SPECS) do
 	font:SetShadowColor(0, 0, 0, 0.9)
 	font:SetShadowOffset(1, -1)
 	font:SetJustifyH("LEFT")
+	if spec[5] then font:SetSpacing(spec[5]) end -- (the space between the lines, the reading fonts')
 	T.font[key] = font
 end
 

@@ -32,7 +32,6 @@ local ns = F.Crafting
 local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
-local Bars = T.Bars
 local UI = F.UI
 local Kit = F.SkinKit
 local Book, Run = ns.Book, ns.Run
@@ -47,18 +46,18 @@ local PAD, GAP, SMALL = T.space.md, T.space.sm, T.space.xs
 local ICON = T.size.icon
 local CROP = Skin.CROP
 local TOP_H = 40 -- the skill bar
-local BAR_H = 16
+local BAR_H = 16 -- the skill bar's fill
+local BAR_INSET = 2 -- a bar's track around its fill (UI.ProgressBar's)
 local LIST_W = 340 -- the recipes' column
 local ROW = 20
 local INDENT = 14 -- a recipe under its category
 local DOT = 6 -- the shopping list's mark
 local ITEM = 40 -- the product's icon
 local REAGENT_ROW, REAGENT_ICON = 30, 24
-local QTY_W = 44
-local STEP = 20 -- the - and + buttons
-local PROGRESS_H = 14
+local QTY_W = 44 -- the quantity's box (UI.Quantity)
+local PROGRESS_H = 14 -- the crafts' progress bar's fill
 
--- the pages as bookmarks: key, string, our painted icon (provisional: temp/prompts/icons/77-*, 78-*);
+-- the pages as bookmarks: key, string, our painted icon (provisional: temp/prompts/icons/78-*);
 -- the recipes have one bookmark per profession between these two (FillTabs)
 local TABS = {
 	{"overview", "CRF_TAB_OVERVIEW", "Media\\Tabs\\prof_overview"},
@@ -72,7 +71,7 @@ local PIPS_W = 3 * PIP_W + 2 * PIP_GAP
 local frame
 local pages = {}
 local H = {tabs = {}} -- the professions' side tabs, the skill bar
-local R = {view = {}, headers = {}, groups = {}, keys = {}, qty = 1} -- the recipes
+local R = {view = {}, headers = {}, groups = {}, keys = {}} -- the recipes
 local D = {reagents = {}} -- the selected recipe
 
 local FillList, UpdateDetail, ShowTab
@@ -82,12 +81,6 @@ local function FillLevel() if ns.FillLevel then ns.FillLevel() end end
 
 
 --[[ Small pieces ]]--
-
-local function SmallTitle(parent, text)
-	local label = UI.Label(parent, text, "Small")
-	label:SetTextColor(T.RGBA("title"))
-	return label
-end
 
 local function Crop(texture)
 	texture:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
@@ -140,15 +133,13 @@ end
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 
--- r, g, b of an item's quality, or nil
+-- r, g, b of an item's quality (T.QualityRGB), or nil while it is not known
 local function QualityColor(itemID)
 	if not itemID then return nil end
 	local quality = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(itemID)
 	if type(quality) ~= "number" and GetItemInfo then quality = select(3, GetItemInfo(itemID)) end
-	if type(quality) == "number" and C_Item and C_Item.GetItemQualityColor then
-		local r, g, b = C_Item.GetItemQualityColor(quality)
-		if r then return r, g, b end
-	end
+	if type(quality) ~= "number" or F.IsSecret(quality) or quality < 0 then return nil end
+	return T.QualityRGB(quality)
 end
 
 -- An item's name, or nil while the game has not loaded it yet ("item 8152" for now): then it is
@@ -204,13 +195,12 @@ local function OpenTab(tab)
 	ns.OpenProfession(info.line)
 end
 
+-- (a bookmark of the page's column without a place in it: FillTabs places it; its tooltip is
+-- the profession's, read when shown)
 local function ProfessionTab(i)
 	local tab = H.tabs[i]
 	if tab then return tab end
-	tab = CreateFrame("Button", nil, frame)
-	tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-	tab.box = Kit.SideTabBox(tab, 0, true)
-	tab:SetScript("OnClick", OpenTab)
+	tab = Kit.OwnSideTab(frame, {onClick = OpenTab})
 	tab:SetScript("OnEnter", ProfessionTip)
 	tab:SetScript("OnLeave", UI.HideTooltip)
 	H.tabs[i] = tab
@@ -220,7 +210,7 @@ end
 -- the selected bookmark in cyan: the page's, or the open profession's on the recipes
 local function PaintTabs()
 	local key = ns.db.tab
-	for _, tab in ipairs(frame.Tabs or {}) do Kit.PaintTabBox(tab.box, tab.key == key) end
+	if frame.Tabs then frame.Tabs:Paint(key) end
 	local open = key == "recipes" and ns.OwnOpen() and Book.line
 	for _, tab in ipairs(H.tabs) do
 		if tab:IsShown() and tab.info then Kit.PaintTabBox(tab.box, tab.info.line == open) end
@@ -231,7 +221,7 @@ end
 local function FillTabs()
 	if not (frame and frame.Tabs) then return end
 	local list = ns.Professions()
-	local above = frame.Tabs[1]
+	local above = frame.Tabs.byKey.overview
 	for i, info in ipairs(list) do
 		local tab = ProfessionTab(i)
 		tab.info = info
@@ -245,7 +235,7 @@ local function FillTabs()
 		above = tab
 	end
 	for i = #list + 1, #H.tabs do H.tabs[i]:Hide() end
-	local level = frame.Tabs[2]
+	local level = frame.Tabs.byKey.level
 	level:ClearAllPoints()
 	level:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -(Kit.SIDE_TAB_GAP + GAP))
 	PaintTabs()
@@ -263,37 +253,23 @@ local function UpdateTop()
 	frame:SetMedallion(ns.ICONS[Book.line] or ns.icon)
 	local skill, top = Book.skill or 0, Book.max or 0
 	H.bar:SetValue(top > 0 and min(skill / top, 1) or 0)
-	H.bar.text:SetText(L.CRF_SKILL:format(Book.name or "", skill, top))
+	H.bar:SetText(L.CRF_SKILL:format(Book.name or "", skill, top))
 	H.full = top > 0 and skill >= top
-	Bars.PaintRoundFill(H.round, T.RGBA(H.full and "warning" or "accent"))
+	H.bar:SetColor(H.full and "warning" or "accent")
 end
 
 local function BuildTop()
-	-- title bar: "Game window" at its right, the title up to it
-	local game = UI.Link(frame.titleBar, {text = L.CRF_GAME_WINDOW, onClick = function() ns.OpenGameWindow() end})
-	game:SetPoint("RIGHT", frame.fuiClose, "LEFT", -PAD, 0)
-	UI.AttachTooltip(game, {L.CRF_GAME_WINDOW, L.CRF_GAME_WINDOW_TIP}, "ANCHOR_BOTTOM")
-	frame.fuiTitle:SetPoint("RIGHT", game, "LEFT", -GAP, 0)
-	frame.fuiTitle:SetWordWrap(false)
-
+	-- (the title bar's "Game window" is UI.Window's titleLink)
 	local strip = CreateFrame("Frame", nil, frame.content)
 	strip:SetPoint("TOPLEFT")
 	strip:SetPoint("TOPRIGHT")
 	strip:SetHeight(TOP_H)
 	H.strip = strip
 
-	local bar = CreateFrame("StatusBar", nil, strip)
-	bar:SetHeight(BAR_H)
-	bar:SetPoint("LEFT", GAP, 0)
-	bar:SetPoint("RIGHT", -2, 0)
-	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-	bar:SetMinMaxValues(0, 1)
-	Bars.Track(strip, bar, 2, 2, "OVERLAY", 2)
-	H.round = Bars.RoundFill(bar, "ARTWORK", 1)
-	Bars.RoundFillOn(H.round, bar:GetStatusBarTexture())
-	bar.text = UI.Label(bar, nil, "Number", "OVERLAY")
-	bar.text:SetPoint("CENTER")
-	bar.text:SetShadowOffset(1, -1)
+	-- (the track is the bar's own frame, BAR_INSET around the fill)
+	local bar = UI.ProgressBar(strip, {height = BAR_H + 2 * BAR_INSET, text = true})
+	bar:SetPoint("LEFT", GAP - BAR_INSET, 0)
+	bar:SetPoint("RIGHT")
 	bar:EnableMouse(true)
 	bar:SetScript("OnEnter", function(self)
 		UI.ShowTooltip(self, Book.name or L.CRF_TITLE, H.full and T.Paint("warning", L.CRF_TRAIN) or nil, "ANCHOR_BOTTOM")
@@ -356,8 +332,9 @@ FillList = function()
 			R.headers[key] = header
 		end
 		local cat = ns.Category(key)
-		header.name = cat and cat.name ~= "" and cat.name or L.CRF_OTHER
-		header.count = #group
+		-- (UI.List draws it: the name, the count at the right, +/- and a click that folds it)
+		header.text = cat and cat.name ~= "" and cat.name or L.CRF_OTHER
+		header.right = #group
 		header.folded = not searching and collapsed[key] == true
 		view[#view + 1] = header
 		if not header.folded then
@@ -366,7 +343,7 @@ FillList = function()
 		end
 	end
 	R.list:SetData(view)
-	R.list.fuiEmpty:SetText(Book.ready and L.CRF_NO_MATCH or L.CRF_LOADING)
+	R.list:SetEmptyText(Book.ready and L.CRF_NO_MATCH or L.CRF_LOADING)
 end
 
 local function RecipeTip(row)
@@ -384,65 +361,42 @@ local function RecipeTip(row)
 	GameTooltip:Show()
 end
 
-local function BuildRow(row)
-	row.glyph = Skin.Glyph(row, "plus", 10, "ARTWORK", nil, "title")
-	row.glyph:SetPoint("LEFT", SMALL, 0)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
+-- (a category's header is UI.List's own: the recipe's cells are on body, hidden under a header)
+local function BuildRow(row, body)
+	row.icon = body:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ICON, ICON)
 	row.icon:SetPoint("LEFT", INDENT, 0)
 	Crop(row.icon)
-	row.right = UI.Label(row, nil, "Small")
-	row.right:SetPoint("RIGHT", -SMALL, 0)
-	row.pips = Pips(row)
+	row.pips = Pips(body)
 	row.pips:SetPoint("RIGHT", -GAP, 0)
-	row.mark = Skin.Glyph(row, "dot", DOT, "OVERLAY", nil, "gold")
+	row.mark = Skin.Glyph(body, "dot", DOT, "OVERLAY", nil, "gold")
 	row.mark:SetPoint("RIGHT", row.pips, "LEFT", -GAP, 0)
-	row.text = UI.Label(row, nil, "Body")
-	row.text:SetPoint("RIGHT", row.right, "LEFT", -SMALL, 0)
+	row.text = UI.Label(body, nil, "Body")
+	row.text:SetPoint("LEFT", row.icon, "RIGHT", GAP - 2, 0)
+	row.text:SetPoint("RIGHT", row.pips, "LEFT", -(GAP + DOT + GAP), 0)
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
-	row.sel = Skin.Sliced(row, "fill", "BACKGROUND", -5, "accentSoft")
-	row.sel:SetAllPoints()
 	row:HookScript("OnEnter", RecipeTip)
 	row:HookScript("OnLeave", UI.HideTooltip)
 end
 
 local function UpdateRow(row, item)
-	if item.header then
-		row.glyph:SetTexture(T.Texture(item.folded and "plus" or "minus"))
-		row.glyph:Show()
-		row.icon:Hide()
-		row.mark:Hide()
-		row.pips:Hide()
-		row.text:SetPoint("LEFT", row.glyph, "RIGHT", GAP, 0)
-		row.text:SetPoint("RIGHT", row.right, "LEFT", -SMALL, 0)
-		row.text:SetText(item.name)
-		row.text:SetTextColor(T.RGBA("title"))
-		row.right:SetText(item.count)
-		row.right:SetTextColor(T.RGBA("textMuted"))
-		row.right:Show()
-		row.sel:Hide()
-		return
-	end
-	row.glyph:Hide()
 	row.icon:SetTexture(item.icon)
-	row.icon:Show()
-	row.text:SetPoint("LEFT", row.icon, "RIGHT", GAP - 2, 0)
-	row.text:SetPoint("RIGHT", row.pips, "LEFT", -(GAP + DOT + GAP), 0)
 	PaintPips(row.pips, item.diff)
-	row.pips:Show()
 	local text = item.name
 	if (item.count or 0) > 0 then text = text .. " " .. T.Paint("textMuted", "(" .. item.count .. ")") end
 	row.text:SetText(text)
 	row.text:SetTextColor(DiffColor(item.diff))
-	row.right:Hide()
 	row.mark:SetShown(ns.OnList(item.id) ~= nil)
-	row.sel:SetShown(R.selected == item.id)
+end
+
+local function IsSelected(item)
+	return R.selected ~= nil and R.selected == item.id
 end
 
 local function SelectRecipe(id)
 	R.selected = id
-	R.qty = 1
+	if D.qty then D.qty:SetValue(1, true) end
 	if Book.line and id then ns.db.last[Book.line] = id end
 	if R.list then R.list:Refresh() end
 	UpdateDetail()
@@ -569,12 +523,10 @@ local function FillReagents(e)
 	end
 end
 
-local function SetQty(value)
+-- the most the quantity takes: as many as the bags allow (at least 1)
+local function MostCrafts()
 	local e = Selected()
-	local top = e and max(e.count or 0, 1) or 1
-	value = floor(tonumber(value) or 1)
-	R.qty = max(1, min(value, top))
-	if D.qty then D.qty:SetValue(R.qty, true) end
+	return e and max(e.count or 0, 1) or 1
 end
 
 local function UpdateButtons()
@@ -587,9 +539,8 @@ local function UpdateButtons()
 	D.all:SetShown(not e.enchant)
 	D.all:SetText(L.CRF_CRAFT_ALL:format(e.count or 0))
 	D.all:SetEnabled(can and (e.count or 0) > 1)
-	local multi = not e.enchant
-	for _, part in ipairs({D.minus, D.qty, D.plus, D.max}) do part:SetShown(multi) end
-	SetQty(R.qty)
+	D.qty:SetShown(not e.enchant)
+	D.qty:SetValue(D.qty:GetValue(), true) -- (kept within what the bags allow now)
 end
 
 local PROGRESS_TOKENS = {run = "accent", done = "success", stopped = "warning", moved = "warning"}
@@ -614,9 +565,9 @@ local function UpdateProgress()
 		text = L.CRF_STOPPED:format(Run.done, Run.total)
 	end
 	if Run.id ~= R.selected and Run.name then text = Run.name .. "  ·  " .. text end
-	D.progress.text:SetText(text)
+	D.progress:SetText(text)
 	D.progress:SetValue(Run.total > 0 and Run.done / Run.total or 0)
-	Bars.PaintRoundFill(D.progress.round, T.RGBA(PROGRESS_TOKENS[state] or "accent"))
+	D.progress:SetColor(PROGRESS_TOKENS[state] or "accent")
 	D.progress:Show()
 end
 
@@ -673,7 +624,7 @@ end
 local function Craft(all)
 	local e = Selected()
 	if not e then return end
-	ns.Craft(e, all and (e.count or 0) or R.qty)
+	ns.Craft(e, all and (e.count or 0) or D.qty:GetValue())
 end
 
 local function BuildDetail(page, left)
@@ -726,49 +677,31 @@ local function BuildDetail(page, left)
 	line:SetPoint("RIGHT", -PAD, 0)
 
 	-- the reagents, "Add to the shopping list" at their right
-	D.head = SmallTitle(body, L.CRF_REAGENTS)
+	D.head = UI.Label(body, L.CRF_REAGENTS, "SmallTitle")
 	D.head:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -GAP)
 	D.addList = UI.Link(body, {text = L.CRF_ADD_LIST, onClick = function()
 		local e = Selected()
-		if e then ns.AddToList(e.id, R.qty) end
+		if e then ns.AddToList(e.id, D.qty:GetValue()) end
 	end})
 	D.addList:SetPoint("RIGHT", -PAD + 4, 0)
 	D.addList:SetPoint("TOP", D.head, "TOP", 0, 2)
 	UI.AttachTooltip(D.addList, {L.CRF_ADD_LIST, L.CRF_ADD_LIST_TIP}, "ANCHOR_TOP")
 
-	-- the foot: quantity and the buttons; the progress (or the enchant's note) above them
-	D.minus = UI.IconButton(body, {icon = "minus", size = STEP, iconSize = 12, onClick = function() SetQty(R.qty - 1) end})
-	D.minus:SetPoint("BOTTOMLEFT", PAD, PAD + 2)
-	D.qty = UI.Input(body, {width = QTY_W, numeric = true, maxLetters = 3, value = 1,
-		onCommit = function(text) SetQty(text) end})
-	D.qty:SetJustifyH("CENTER")
-	D.qty:SetPoint("LEFT", D.minus, "RIGHT", SMALL, 0)
-	D.plus = UI.IconButton(body, {icon = "plus", size = STEP, iconSize = 12, onClick = function() SetQty(R.qty + 1) end})
-	D.plus:SetPoint("LEFT", D.qty, "RIGHT", SMALL, 0)
-	D.max = UI.Link(body, {text = L.CRF_MAX, onClick = function()
-		local e = Selected()
-		SetQty(e and e.count or 1)
-	end})
-	D.max:SetPoint("LEFT", D.plus, "RIGHT", GAP, 0)
-	UI.AttachTooltip(D.max, L.CRF_MAX_TIP)
+	-- the foot: quantity (UI.Quantity: - [n] + Max, at most what the bags allow) and the buttons;
+	-- the progress (or the enchant's note) above them
+	D.qty = UI.Quantity(body, {width = QTY_W, digits = 3, max = MostCrafts, maxText = L.WIN_MAX, maxTip = L.CRF_MAX_TIP})
+	D.qty:SetPoint("BOTTOMLEFT", PAD, PAD)
 	D.craft = UI.Button(body, {text = L.CRF_CRAFT, style = "primary", width = 110, onClick = function() Craft(false) end})
 	D.craft:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 	D.all = UI.Button(body, {text = L.CRF_CRAFT_ALL:format(0), onClick = function() Craft(true) end})
 	D.all:SetPoint("RIGHT", D.craft, "LEFT", -GAP, 0)
 
-	local progress = CreateFrame("StatusBar", nil, body)
-	progress:SetHeight(PROGRESS_H)
-	progress:SetPoint("BOTTOMLEFT", PAD + 2, PAD + T.size.control + GAP + 2)
-	progress:SetPoint("BOTTOMRIGHT", -(PAD + 2), PAD + T.size.control + GAP + 2)
-	progress:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-	progress:SetMinMaxValues(0, 1)
-	Bars.Track(body, progress, 2, 2, "OVERLAY", 2)
-	progress.round = Bars.RoundFill(progress, "ARTWORK", 1)
-	Bars.RoundFillOn(progress.round, progress:GetStatusBarTexture())
-	progress.text = UI.Label(progress, nil, "Small", "OVERLAY")
-	progress.text:SetPoint("CENTER")
+	-- (the track is the bar's own frame, BAR_INSET around the fill: it hides with the bar)
+	local above = PAD + T.size.control + GAP
+	local progress = UI.ProgressBar(body, {height = PROGRESS_H + 2 * BAR_INSET, text = true, font = "Small"})
+	progress:SetPoint("BOTTOMLEFT", PAD, above)
+	progress:SetPoint("BOTTOMRIGHT", -PAD, above)
 	progress.text:SetTextColor(T.RGBA("text"))
-	progress.text:SetShadowOffset(1, -1)
 	progress:Hide()
 	D.progress = progress
 	D.note = UI.Label(body, L.CRF_ENCHANT_NOTE, "Small")
@@ -799,8 +732,8 @@ local function BuildRecipes(page)
 		check:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", x, -GAP)
 		x = x + check:GetWidth() + PAD
 	end
-	R.list = UI.List(left, {rowHeight = ROW, spacing = 0, empty = L.CRF_LOADING,
-		build = BuildRow, update = UpdateRow, onClick = ClickRow})
+	R.list = UI.List(left, {rowHeight = ROW, spacing = 0, empty = L.CRF_LOADING, headers = true,
+		build = BuildRow, update = UpdateRow, onClick = ClickRow, selected = IsSelected})
 	R.list:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", 0, -(GAP + T.size.check + GAP))
 	R.list:SetPoint("BOTTOMRIGHT")
 	BuildDetail(page, left)
@@ -881,42 +814,27 @@ ShowTab = function(key, clicked)
 	F.Call(UpdateTop)
 end
 
+-- Kit.OwnSideTabs: Professions on top, Level up under it (FillTabs puts the professions'
+-- bookmarks between the two and moves Level up under the last one)
 local function BuildTabs()
-	frame.Tabs = {}
-	local above
-	for _, spec in ipairs(TABS) do
-		local tab = CreateFrame("Button", nil, frame)
-		tab:SetSize(Kit.SIDE_TAB_WIDTH, Kit.SIDE_TAB_HEIGHT)
-		if above then
-			tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Kit.SIDE_TAB_GAP)
-		else
-			tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, Kit.SIDE_TAB_TOP)
-		end
-		tab.key = spec[1]
-		tab.box = Kit.SideTabBox(tab, 0, true)
-		tab.box.icon:SetTexture(F.media .. spec[3], nil, nil, "TRILINEAR")
-		UI.AttachTooltip(tab, L[spec[2]], "ANCHOR_RIGHT")
-		tab:SetScript("OnClick", function(self)
-			if ns.db.tab == self.key and pages[self.key]:IsShown() then return end
-			T.Play("tab")
-			ShowTab(self.key, true)
-		end)
-		frame.Tabs[#frame.Tabs + 1] = tab
-		above = tab
-	end
+	local specs = {}
+	for i, spec in ipairs(TABS) do specs[i] = {spec[1], L[spec[2]], spec[3]} end
+	frame.Tabs = Kit.OwnSideTabs(frame, specs, function(key) ShowTab(key, true) end)
 end
 
 
 --[[ The window ]]--
 
 function ns.ApplyScale()
-	if frame then frame:SetScale(max(0.7, min(tonumber(ns.db.scale) or 1, 1.5))) end
+	if frame then frame:ApplyScale() end
 end
 
 local function Build()
 	if frame then return end
 	frame = UI.Window({name = NAME, store = ns.db.positions, medallion = ns.icon, title = L.CRF_TITLE,
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
+		scale = function() return ns.db.scale end,
+		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.CRF_GAME_WINDOW_TIP, onClick = function() ns.OpenGameWindow() end},
 		onClose = function() ns.Closed() end})
 	BuildTop()
 	BuildTabs()
@@ -934,7 +852,6 @@ local function Build()
 	BuildRecipes(pages.recipes)
 	ns.BuildLevel(pages.level)
 	ns.BuildOverview(pages.overview)
-	ns.ApplyScale()
 
 	frame:HookScript("OnShow", function()
 		ns.SetOpen(true)

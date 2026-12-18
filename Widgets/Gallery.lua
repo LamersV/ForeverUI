@@ -4,6 +4,10 @@
 	Every widget of the library in every state, built only when first opened, to check the
 	look and the behaviour in the game. The line at the bottom shows each change a widget
 	reports (onChange, onCommit, onSelect, clicks).
+
+	UI.GalleryPage(key, title, build)   one more page, for a layer above the widgets (the Kit's
+	                                    own windows' recipes: Blizzard/Window.lua); build(page,
+	                                    report(what, value), G) the first time the gallery opens
 --]]
 
 local _, F = ...
@@ -31,6 +35,15 @@ local G = {
 	tooltipTitle = "Tooltip", tooltipText = "Every widget can explain itself on hover.",
 	tab = "Tab", accepted = "accepted", cancelled = "cancelled", search = "Search",
 	navBags = "Bags", navChat = "Chat", navMap = "Map", navGroups = "Groups", navPlain = "No icon",
+	tabWindows = "Own windows", tabKit = "Kit",
+	recipes = "List: section headers, selection, column names", empty = "Empty list", emptyText = "Nothing here.",
+	card = "Detail card (click a row)", colName = "Name", colLevel = "Lvl", colZone = "Zone",
+	groupOn = "Online", groupOff = "Offline", note = "Note", noteEmpty = "No note.", whisper = "Whisper",
+	invite = "Invite", copy = "Copy name", remove = "Remove", textBar = "Progress with text",
+	quantity = "Quantity", max = "Max", maxTip = "As many as allowed (20).", textArea = "Text of several lines",
+	textHint = "Type a few lines...", titleLink = "Title link", titleLinkTip = "UI.Window's titleLink (\"Game window\").",
+	sideTabs = "Kit.OwnSideTabs: an own window's pages as side bookmarks", tabA = "Members", tabB = "Chat",
+	tabC = "Requests (with a count)",
 }
 if GetLocale() == "ptBR" then
 	G = {
@@ -54,6 +67,15 @@ if GetLocale() == "ptBR" then
 		tooltipTitle = "Dica", tooltipText = "Todo widget pode se explicar ao passar o mouse.",
 		tab = "Aba", accepted = "aceito", cancelled = "cancelado", search = "Procurar",
 		navBags = "Bolsas", navChat = "Chat", navMap = "Mapa", navGroups = "Grupos", navPlain = "Sem ícone",
+		tabWindows = "Janelas próprias", tabKit = "Kit",
+		recipes = "Lista: cabeçalhos de seção, seleção, nomes das colunas", empty = "Lista vazia", emptyText = "Nada aqui.",
+		card = "Ficha lateral (clique numa linha)", colName = "Nome", colLevel = "Nv", colZone = "Zona",
+		groupOn = "Online", groupOff = "Desconectados", note = "Nota", noteEmpty = "Sem nota.", whisper = "Sussurrar",
+		invite = "Convidar", copy = "Copiar nome", remove = "Remover", textBar = "Progresso com texto",
+		quantity = "Quantidade", max = "Máx.", maxTip = "Quantos der (20).", textArea = "Texto de várias linhas",
+		textHint = "Digite algumas linhas...", titleLink = "Link do título", titleLinkTip = "O titleLink do UI.Window (\"Janela do jogo\").",
+		sideTabs = "Kit.OwnSideTabs: as páginas de uma janela própria como marcadores laterais", tabA = "Membros", tabB = "Chat",
+		tabC = "Pedidos (com contador)",
 	}
 end
 
@@ -189,7 +211,7 @@ end
 
 --[[ Text and colours ]]--
 
-local FONT_KEYS = {"Title", "Heading", "Body", "BodyMuted", "Small", "SmallText", "Number", "Disabled"}
+local FONT_KEYS = {"Title", "Heading", "Body", "BodyMuted", "Small", "SmallText", "SmallTitle", "Number", "Disabled"}
 local COLOR_KEYS = {
 	"window", "surface", "control", "raised", "hover", "primary",
 	"rim", "rimSoft", "rimStrong", "line", "edge", "edgeHover",
@@ -277,18 +299,165 @@ local function BuildLists(page)
 end
 
 
+--[[ Own windows: the recipes the own windows share ]]--
+
+local WINDOW_ROWS = {
+	{"Arthas", 60, "Orgrimmar", true}, {"Jaina", 58, "Ventobravo", true}, {"Thrall", 60, "Durotar", true},
+	{"Sylvanas", 55, "Undercity", false}, {"Varian", 60, "Ventobravo", false}, {"Tyrande", 42, "Darnassus", false},
+}
+
+local function BuildWindows(page)
+	local holder = CreateFrame("Frame", nil, page)
+	holder:SetPoint("TOPLEFT")
+	holder:SetSize(COL * 2 + 28, 300)
+	local header = UI.Header(holder, G.recipes)
+	header:SetPoint("TOPLEFT")
+	header:SetPoint("TOPRIGHT", -160, 0) -- (the "Empty list" check at its right)
+
+	-- a list with folding headers, the selection, sortable column names and a card that narrows it
+	local cols = UI.Columns({{"name", 0, 1, 120}, {"level", 44, 2}, {"zone", 140, 3}})
+	local state = {sort = "name", desc = false, folded = {}, empty = false}
+	local list, card
+	local function Fill()
+		local view = {}
+		if not state.empty then
+			for _, online in ipairs({true, false}) do
+				local items = {}
+				for _, spec in ipairs(WINDOW_ROWS) do
+					if spec[4] == online then items[#items + 1] = {name = spec[1], level = spec[2], zone = spec[3]} end
+				end
+				table.sort(items, function(a, b)
+					if state.desc then return a[state.sort] > b[state.sort] end
+					return a[state.sort] < b[state.sort]
+				end)
+				local key = online and "on" or "off"
+				view[#view + 1] = {header = true, text = online and G.groupOn or G.groupOff, count = #items,
+					right = online and ("%d / %d"):format(#items, #WINDOW_ROWS) or nil, folded = state.folded[key] == true, key = key}
+				if not state.folded[key] then
+					for _, item in ipairs(items) do view[#view + 1] = item end
+				end
+			end
+		end
+		list:SetData(view)
+		list:SetEmptyText(G.emptyText)
+	end
+	list = UI.List(holder, {rowHeight = T.size.row, spacing = 0, headers = true,
+		selected = function(item) return state.selected == item.name end,
+		build = function(row, body)
+			for _, key in ipairs({"name", "level", "zone"}) do
+				row[key] = UI.Label(body, nil, key == "level" and "Number" or "Body")
+				row[key]:SetWordWrap(false)
+			end
+		end,
+		update = function(row, item)
+			cols:Place(row)
+			row.name:SetText(item.name)
+			row.level:SetText(item.level)
+			row.zone:SetText(item.zone)
+		end,
+		onClick = function(_, item)
+			if item.header then
+				state.folded[item.key] = not item.folded
+				Report(G.recipes, item.text .. (item.folded and " +" or " -"))
+				Fill()
+				return
+			end
+			state.selected = state.selected ~= item.name and item.name or nil
+			list:Refresh()
+			card:Open(state.selected ~= nil)
+			if state.selected then
+				card.name:SetText(item.name)
+				card.sub:SetText(item.zone)
+				card.line:SetText(G.colLevel .. " " .. item.level)
+				card:SetBlock(card.note, "", G.noteEmpty)
+				card:PlaceLinks()
+			end
+			Report(G.card, state.selected or "-")
+		end})
+	list:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -(T.space.sm + T.size.controlSmall))
+	list:SetPoint("BOTTOMRIGHT")
+	cols:Head(list, {name = G.colName, level = G.colLevel, zone = G.colZone}, {sort = {
+		get = function() return state.sort, state.desc end,
+		onClick = function(key)
+			if state.sort == key then state.desc = not state.desc else state.sort, state.desc = key, false end
+			cols.head:Paint()
+			Report(G.colName, key .. (state.desc and " (desc)" or " (asc)"))
+			Fill()
+		end}})
+	card = UI.DetailCard(holder, {list = list, top = -(T.size.textLine + T.space.sm),
+		onClose = function()
+			state.selected = nil
+			list:Refresh()
+			card:Open(false)
+		end})
+	card.icon:SetTexture(F.ClassIcon("MAGE"))
+	card.line = card:AddLine("Body")
+	card:AddRule()
+	card.note = card:AddBlock(G.note, {G.text, function() Report(G.note, G.text) end})
+	card:AddLinks({{"copy", G.copy, function() Report(G.card, G.copy) end}, {"remove", G.remove, function() Report(G.card, G.remove) end}})
+	card:AddButtons({G.whisper, function() Report(G.card, G.whisper) end}, {G.invite, function() Report(G.card, G.invite) end})
+	local empty = UI.Check(page, {label = G.empty, onChange = function(value)
+		state.empty = value
+		Fill()
+	end})
+	empty:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, 0)
+	Fill()
+	holder:SetScript("OnShow", function() cols:Refit(list) end)
+
+	-- progress with a text, quantity, text of several lines
+	local left = UI.Stack(page, 0, -(300 + T.space.lg), T.space.md)
+	left:Add(UI.Header(page, G.textBar, COL))
+	local bar = UI.ProgressBar(page, {width = COL, height = 16, text = true, value = 0.4})
+	bar:SetText("40 / 100")
+	bar:EnableMouse(true)
+	bar:SetScript("OnMouseUp", function(self)
+		local value = ((self:GetValue() or 0) + 0.15) % 1.05
+		self:SetValue(math.min(value, 1))
+		self:SetText(("%d / 100"):format(math.min(value, 1) * 100))
+		self:SetColor(value >= 1 and "warning" or "accent")
+		Report(G.textBar, self.text:GetText())
+	end)
+	left:Add(bar)
+	left:Add(UI.Header(page, G.quantity, COL), T.space.lg)
+	left:Add(UI.Quantity(page, {step = 5, max = function() return 20 end, maxText = G.max, maxTip = G.maxTip,
+		onChange = function(value) Report(G.quantity, value) end}))
+
+	local right = UI.Stack(page, COL + 28, -(300 + T.space.lg), T.space.md)
+	right:Add(UI.Header(page, G.textArea, COL))
+	local area = UI.TextArea(page, {placeholder = G.textHint, maxLetters = 255, count = true,
+		onChange = function(text) Report(G.textArea, #text) end})
+	area:SetSize(COL, 96)
+	right:Add(area)
+end
+
+
+--[[ Pages of the layers above (UI.GalleryPage) ]]--
+
+local extras = {}
+
+function UI.GalleryPage(key, title, build)
+	extras[#extras + 1] = {key, title, build}
+end
+
+
 --[[ Window ]]--
 
 local function Build()
 	F.saved.ui = type(F.saved.ui) == "table" and F.saved.ui or {}
 	window = UI.Window({name = "ForeverUIGallery", title = G.title, width = 820, height = 690,
-		store = F.saved.ui, key = "gallery", medallion = "Media/Micro/micro_collections"})
+		store = F.saved.ui, key = "gallery", medallion = "Media/Micro/micro_collections",
+		titleLink = {text = G.titleLink, tip = G.titleLinkTip, onClick = function() Report(G.titleLink, true) end}})
 
 	local pages = {}
 	local function Show(key)
 		for name, page in pairs(pages) do page:SetShown(name == key) end
 	end
-	local tabList = {{"controls", G.tabControls}, {"type", G.tabType}, {"lists", G.tabLists}}
+	local tabList = {{"controls", G.tabControls}, {"type", G.tabType}, {"lists", G.tabLists}, {"windows", G.tabWindows}}
+	local builders = {controls = BuildControls, type = BuildType, lists = BuildLists, windows = BuildWindows}
+	for _, extra in ipairs(extras) do
+		tabList[#tabList + 1] = {extra[1], extra[2]}
+		builders[extra[1]] = function(page) extra[3](page, Report, G) end
+	end
 	local tabs = UI.Tabs(window.content, {tabs = tabList, onSelect = function(key)
 		Show(key)
 		for _, tab in ipairs(tabList) do
@@ -302,7 +471,7 @@ local function Build()
 	status:SetPoint("BOTTOMLEFT", 0, 0)
 	status:SetPoint("BOTTOMRIGHT", -20, 0)
 
-	for key, build in pairs({controls = BuildControls, type = BuildType, lists = BuildLists}) do
+	for key, build in pairs(builders) do
 		local page = CreateFrame("Frame", nil, window.content)
 		page:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 0, -T.space.lg)
 		page:SetPoint("BOTTOMRIGHT", 0, 24)

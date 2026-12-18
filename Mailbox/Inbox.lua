@@ -103,7 +103,7 @@ FillList = function()
 	end
 	ShowLetter() -- (first: the selection's index made current for the rows)
 	R.list:SetData(view)
-	R.list.fuiEmpty:SetText(Inbox.shown == 0 and L.MBX_EMPTY or L.MBX_NO_MATCH)
+	R.list:SetEmptyText(Inbox.shown == 0 and L.MBX_EMPTY or L.MBX_NO_MATCH)
 end
 
 local function LetterTip(owner, m)
@@ -147,8 +147,6 @@ local function BuildRow(row)
 	row.subject:SetPoint("RIGHT", row.extra, "LEFT", -GAP, 0)
 	row.subject:SetWordWrap(false)
 
-	row.sel = Skin.Sliced(row, "fill", "BACKGROUND", -5, "accentSoft")
-	row.sel:SetAllPoints()
 	row:HookScript("OnEnter", function(self) LetterTip(self, self.fuiData) end)
 	row:HookScript("OnLeave", UI.HideTooltip)
 end
@@ -177,9 +175,12 @@ local function UpdateRow(row, m)
 	if m.items > 1 then parts[#parts + 1] = T.Paint("textMuted", "x" .. m.items) end
 	row.extra:SetText(table.concat(parts, "  "))
 	row.extra:SetAlpha(dim and DIM or 1)
+end
 
+-- the open letter's row (UI.List paints it selected)
+local function IsSelected(m)
 	local sel = R.sel
-	row.sel:SetShown(sel ~= nil and sel.sender == m.sender and sel.subject == m.subject and sel.index == m.index)
+	return sel ~= nil and m ~= nil and sel.sender == m.sender and sel.subject == m.subject and sel.index == m.index
 end
 
 local function Select(m)
@@ -403,8 +404,7 @@ local function BuildPanel(parent)
 	lower:SetPoint("BOTTOMRIGHT", -PAD, foot + PAD + GAP)
 	lower:SetHeight(1)
 	P.lower = lower
-	P.attachHead = UI.Label(lower, L.MBX_ATTACHED, "Small")
-	P.attachHead:SetTextColor(T.RGBA("title"))
+	P.attachHead = UI.Label(lower, L.MBX_ATTACHED, "SmallTitle")
 	P.attachHead:SetPoint("TOPLEFT")
 	P.slotArea = CreateFrame("Frame", nil, lower)
 	P.slotArea:SetPoint("TOPLEFT", P.attachHead, "BOTTOMLEFT", 0, -SMALL)
@@ -507,7 +507,7 @@ local function Build(p)
 	panel:SetPoint("TOPRIGHT", 0, -(T.size.control + GAP))
 	panel:SetPoint("BOTTOMRIGHT")
 	R.list = UI.List(page, {rowHeight = ROW, spacing = 2, empty = L.MBX_EMPTY,
-		build = BuildRow, update = UpdateRow, onClick = ClickRow})
+		build = BuildRow, update = UpdateRow, onClick = ClickRow, selected = IsSelected})
 	R.list:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", 0, -GAP)
 	R.list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMLEFT", -GAP, 0)
 

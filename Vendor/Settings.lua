@@ -13,10 +13,11 @@ S:AddPage({key = "vendor", title = L.VND_PAGE, icon = F.media .. ns.icon:gsub("/
 	order = 37, domain = "vendor", desc = L.VND_SET_DESC,
 	db = function() return ns.db end, defaults = ns.defaults},
 	function(P)
-		-- (turned off at a merchant: the game's window takes over, the merchant stays open)
-		P:Check{"enabled", L.VND_SET_ENABLED, tip = L.VND_SET_ENABLED_TIP,
-			apply = function(value) if not value and ns.IsShown() then ns.OpenGameWindow() end end}
-		P:Slider{"scale", L.VND_SET_SCALE, 0.8, 1.4, 0.05, percent = true, live = true, tip = L.VND_SET_SCALE_TIP,
-			apply = function() ns.ApplyScale() end}
-		P:Button{L.VND_SET_RESET, onClick = function() ns:ResetWindow() end}
+		S:WindowOptions(P, {
+			-- (turned off at a merchant: the game's window takes over, the merchant stays open)
+			enabled = {L.VND_SET_ENABLED, L.VND_SET_ENABLED_TIP,
+				function(value) if not value and ns.IsShown() then ns.OpenGameWindow() end end},
+			apply = function() ns.ApplyScale() end,
+			reset = function() ns:ResetWindow() end,
+		})
 	end)

@@ -3,11 +3,13 @@
 
 	The Hub's leveling guide (Hub/Professions/Guide.lua, Guide:Suggestions) inside our window, in
 	place of its panel beside the game's: the known recipes that still give points, those the
-	bags and bank allow first, then by cost per expected point (the materials at a vendor's price
-	or their sell price). A row: the recipe in its difficulty colour, how many can be made (or
-	the first reagent missing) and the cost per point; the chance of a point as three bars before
-	the name, as on the Recipes page. A click opens the recipe on the Recipes
-	page; Shift / Ctrl add 1 / 5 to the shopping list.
+	bags and bank allow first, then by cost per expected point (the guide's estimate: each
+	material at a price seen, else its sell price). A row: the recipe in its difficulty colour,
+	how many can be made (or the first reagent missing) and, at its right, what one craft costs
+	and the cost per expected point at the prices seen (a vendor's, the auction house's: "?"
+	when none, "≥" when a material has none); its tooltip lists each material's price. The
+	chance of a point as three bars before the name, as on the Recipes page. A click opens the
+	recipe on the Recipes page; Shift / Ctrl add 1 / 5 to the shopping list.
 
 	Filled when the page shows, on a new reading of the recipes, the bags and the Hub's scan.
 	Window.lua builds it (ns.BuildLevel) and shares its helpers (ns.W).
@@ -20,7 +22,7 @@ local T = F.Theme
 local UI = F.UI
 local Book = ns.Book
 
-local ipairs, wipe, ceil = ipairs, wipe, math.ceil
+local ipairs, wipe = ipairs, wipe
 
 local GAP, SMALL = T.space.sm, T.space.xs
 local LEVEL_ROW, LEVEL_ICON = 36, 28
@@ -39,11 +41,7 @@ local function LevelTip(row)
 	local link = e and ns.Link(e)
 	if link then GameTooltip:SetHyperlink(link) else GameTooltip:SetText(item.name) end
 	GameTooltip:AddLine(" ")
-	if (item.perPoint or 0) > 0 and GetMoneyString then
-		local r, g, b = T.RGBA("title")
-		local vr, vg, vb = T.RGBA("text")
-		GameTooltip:AddDoubleLine(L.CRF_LEVEL_COST, GetMoneyString(ceil(item.perPoint), true), r, g, b, vr, vg, vb)
-	end
+	ns.AddCostLines(GameTooltip, item)
 	local mr, mg, mb = T.RGBA("textMuted")
 	GameTooltip:AddLine(L.CRF_LEVEL_HINT, mr, mg, mb, true)
 	GameTooltip:Show()
@@ -54,9 +52,13 @@ local function BuildLevelRow(row)
 	row.icon:SetSize(LEVEL_ICON, LEVEL_ICON)
 	row.icon:SetPoint("LEFT", SMALL, 0)
 	W.Crop(row.icon)
-	row.cost = UI.Label(row, nil, "Small")
-	row.cost:SetPoint("RIGHT", -GAP, 0)
-	row.cost:SetTextColor(T.RGBA("textMuted"))
+	-- at the right: one craft's cost on the name's line, the cost per point on the info's
+	row.cost = UI.Label(row, nil, "SmallText")
+	row.cost:SetPoint("TOPRIGHT", -GAP, -SMALL)
+	row.cost:SetJustifyH("RIGHT")
+	row.point = UI.Label(row, nil, "Small")
+	row.point:SetPoint("BOTTOMRIGHT", -GAP, SMALL)
+	row.point:SetJustifyH("RIGHT")
 	row.name = UI.Label(row, nil, "Body")
 	row.pips = W.Pips(row)
 	row.pips:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", GAP, -3)
@@ -66,7 +68,7 @@ local function BuildLevelRow(row)
 	row.name:SetWordWrap(false)
 	row.info = UI.Label(row, nil, "SmallText")
 	row.info:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", GAP, 1)
-	row.info:SetPoint("RIGHT", row.cost, "LEFT", -GAP, 0)
+	row.info:SetPoint("RIGHT", row.point, "LEFT", -GAP, 0)
 	row.info:SetJustifyH("LEFT")
 	row.info:SetWordWrap(false)
 	row:HookScript("OnEnter", LevelTip)
@@ -88,7 +90,9 @@ local function UpdateLevelRow(row, item)
 	else
 		row.info:SetText("")
 	end
-	row.cost:SetText((item.perPoint or 0) > 0 and GetMoneyString and GetMoneyString(ceil(item.perPoint), true) or "")
+	local craft, point = ns.CostTexts(item)
+	row.cost:SetText(craft)
+	row.point:SetText(point ~= "" and L.PROF_PRICE_PER_POINT:format(point) or "")
 end
 
 local function ClickLevel(_, item)
@@ -112,7 +116,7 @@ function ns.FillLevel()
 	wipe(items)
 	-- (a copy: the guide's own table is filled again on its next reading)
 	for i, entry in ipairs(suggestions or {}) do items[i] = entry end
-	V.list.fuiEmpty:SetText(suggestions and L.CRF_LEVEL_NONE or L.CRF_LEVEL_NO_HUB)
+	V.list:SetEmptyText(suggestions and L.CRF_LEVEL_NONE or L.CRF_LEVEL_NO_HUB)
 	V.list:SetData(items)
 end
 

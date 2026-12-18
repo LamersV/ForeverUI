@@ -61,7 +61,11 @@ Skin.styles = {
 		checkedDisabled = {"raised", "line"}, -- (a dark box would hide behind its grey mark)
 	},
 	card = {normal = {"surface", "edge"}},
-	selected = {normal = {"accentSoft", "none"}, hover = {"accentSoft", "none"}, pressed = {"accentSoft", "none"}},
+	-- a card that is a whole option and lights up under the mouse (muted: one already taken);
+	-- the dialogue window's gossip options
+	cardRow = {normal = {"surface", "edge"}, hover = {"hover", "edgeHover"}, pressed = {"pressed", "edgeHover"}},
+	cardRowMuted = {normal = {"control", "line"}, hover = {"hover", "edgeHover"}, pressed = {"pressed", "edgeHover"}},
+	selected ={normal = {"accentSoft", "none"}, hover = {"accentSoft", "none"}, pressed = {"accentSoft", "none"}},
 	row = {normal = {"none", "none"}, hover = {"goldSoft", "none"}, pressed = {"goldSoft", "none"}},
 }
 

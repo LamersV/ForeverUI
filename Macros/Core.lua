@@ -21,7 +21,7 @@
 	with the #showtooltip spell's ID, not the macro's index: CLAUDE.md) and GetActionText the
 	macro's name; so a macro counts as on the bars when a macro slot carries its name.
 
-	Taking the game's window over (as Guild/ and Friends/ do; it holds no session): MacroFrame
+	Taking the game's window over (Kit.StandIn, as Guild/ and Friends/; it holds no session): MacroFrame
 	shows (/macro, the game menu's Macros, ShowMacroFrame) and the option is on: it goes again the
 	next frame (HideUIPanel) and ours opens. "Game window" (title bar, /foui macros game) opens the
 	game's, left alone until it closes.
@@ -41,7 +41,6 @@ local ReadableText, ReadableNumber, Readable = F.ReadableText, F.ReadableNumber,
 F.AddStrings({
 	MAC_CMD = "your macro window: every macro in one list, a larger editor, search, icons by name, \"not on the bars\"; /foui macros game opens the game's",
 	MAC_TITLE = "Macros",
-	MAC_GAME_WINDOW = "Game window",
 	MAC_GAME_WINDOW_TIP = "The game's macro window as it is (dressed by the skin, if on). /foui macros brings this one back.",
 	MAC_SEARCH = "Name or text",
 	MAC_F_OFFBAR = "Not on the bars",
@@ -61,7 +60,6 @@ F.AddStrings({
 	MAC_PICK = "Select a macro, or make a new one.",
 	MAC_NAME = "Name",
 	MAC_TEXT_HINT = "/cast Spell, /use Item... one command a line",
-	MAC_CHARS = "%d / %d",
 	MAC_SAVE = "Save",
 	MAC_SAVE_TIP = "Keeps the name, the icon and the text (Enter in the name does it too).",
 	MAC_REVERT = "Undo",
@@ -79,18 +77,13 @@ F.AddStrings({
 	MAC_DRAG = "Drag the icon or the row to an action bar.",
 	MAC_COMBAT = "Not in combat: the game refuses to change macros now.",
 	MAC_UNSAVED = "Not saved",
-	MAC_FAILED = "The game did not allow it now.",
 	MAC_PAGE = "Macros",
 	MAC_SET_DESC = "ForeverUI's own macro window, in place of the game's: every macro of the account and of the character in one list, search by name or text, the macros not on any bar, a larger editor with the count, icons by name, move between the account and the character.",
 	MAC_SET_ENABLED = "Our macro window",
 	MAC_SET_ENABLED_TIP = "/macro and the game menu open ForeverUI's window. Off: the game's window (dressed by the skin, if on).",
-	MAC_SET_SCALE = "Window size",
-	MAC_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
-	MAC_SET_RESET = "Reset the window's place and size",
 }, {
 	MAC_CMD = "a sua janela de macros: todas as macros numa lista, editor maior, busca, ícones pelo nome, \"fora das barras\"; /foui macros game abre a do jogo",
 	MAC_TITLE = "Macros",
-	MAC_GAME_WINDOW = "Janela do jogo",
 	MAC_GAME_WINDOW_TIP = "A janela de macros do jogo como ela é (com a skin, se ligada). /foui macros volta para esta.",
 	MAC_SEARCH = "Nome ou texto",
 	MAC_F_OFFBAR = "Fora das barras",
@@ -110,7 +103,6 @@ F.AddStrings({
 	MAC_PICK = "Selecione uma macro, ou crie uma nova.",
 	MAC_NAME = "Nome",
 	MAC_TEXT_HINT = "/lançar Magia, /usar Item... um comando por linha",
-	MAC_CHARS = "%d / %d",
 	MAC_SAVE = "Salvar",
 	MAC_SAVE_TIP = "Guarda o nome, o ícone e o texto (Enter no nome também).",
 	MAC_REVERT = "Desfazer",
@@ -128,14 +120,10 @@ F.AddStrings({
 	MAC_DRAG = "Arraste o ícone ou a linha para uma barra de ações.",
 	MAC_COMBAT = "Fora de combate: o jogo não deixa mudar macros agora.",
 	MAC_UNSAVED = "Não salva",
-	MAC_FAILED = "O jogo não deixou agora.",
 	MAC_PAGE = "Macros",
 	MAC_SET_DESC = "A janela de macros própria do ForeverUI, no lugar da do jogo: todas as macros da conta e do personagem numa lista, busca pelo nome ou pelo texto, as macros fora das barras, um editor maior com a contagem, ícones pelo nome, mover entre a conta e o personagem.",
 	MAC_SET_ENABLED = "Nossa janela de macros",
 	MAC_SET_ENABLED_TIP = "/macro e o menu do jogo abrem a janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada).",
-	MAC_SET_SCALE = "Tamanho da janela",
-	MAC_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
-	MAC_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
 })
 
 -- our painted icon (the window's medallion, the options page): the macro skin's
@@ -175,19 +163,14 @@ end)
 
 --[[ Small helpers ]]--
 
--- a change of the game's: refused in combat (a line in the chat), false when it failed
+-- a change of the game's: refused in combat (a line in the chat), false when it failed (F.Try:
+-- true and its results)
 local function Try(func, ...)
 	if InCombatLockdown() then
 		F:Print(L.MAC_COMBAT)
 		return false
 	end
-	if type(func) ~= "function" then return false end
-	local ok, result = pcall(func, ...)
-	if not ok then
-		F:Print(L.MAC_FAILED)
-		return false
-	end
-	return true, result
+	return F.Try(func, nil, ...)
 end
 
 function ns.InCombat()
@@ -440,44 +423,34 @@ function ns.IconForSaving(icon)
 end
 
 
---[[ Taking the game's window over ]]--
+--[[ Taking the game's window over (Kit.StandIn, no session) ]]--
 
-local passthrough = false -- the game's window was asked for (Game window): left alone until it closes
-local pending = false
-
-local function Take(frame)
-	if pending or passthrough or not (ns.db and ns.db.enabled) then return end
-	pending = true
-	frame:SetAlpha(0) -- (hidden the next frame: the panel manager is busy showing it now)
-	C_Timer.After(0, function()
-		pending = false
-		if frame:IsShown() and HideUIPanel then pcall(HideUIPanel, frame) end
-		frame:SetAlpha(1)
-		ns:Open()
-	end)
-end
-
-local function Hook()
-	local frame = _G.MacroFrame
-	if not F.IsFrame(frame) then return end
-	frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
-	frame:HookScript("OnHide", function() passthrough = false end)
-end
+-- MacroFrame shows and the option is on: invisible at once, hidden the next frame and ours opens
+-- (always: /macro again with ours open leaves it open). "Game window" opens the game's as it is
+-- until it closes.
+local stand = F.SkinKit.StandIn("MacroFrame", {
+	addon = "Blizzard_MacroUI",
+	enabled = function() return ns.db ~= nil and ns.db.enabled end,
+	open = function() ns:Open() end,
+	close = function() ns:Close() end,
+	isShown = function() return ns.IsShown ~= nil and ns.IsShown() end,
+	-- "Game window" in combat: the panel manager refuses our ShowUIPanel then (the game's own error line)
+	refuse = function()
+		if not InCombatLockdown() then return false end
+		if UIErrorsFrame then
+			UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, F.Theme.RGBA("danger"))
+		else
+			F:Print(ERR_NOT_IN_COMBAT)
+		end
+		return true
+	end,
+	showGame = function() if ShowMacroFrame then ShowMacroFrame() end end,
+})
 
 -- The game's window as it is, until it closes.
 function ns.OpenGameWindow()
-	passthrough = true
-	if ns.IsShown and ns.IsShown() then ns:Close() end
-	if ShowMacroFrame then
-		ShowMacroFrame()
-	end
-	local frame = _G.MacroFrame
-	if not (F.IsFrame(frame) and frame:IsShown()) then passthrough = false end
+	stand:OpenGameWindow()
 end
-
-ns:On("Loaded", function()
-	F.SkinKit.WhenLoaded("Blizzard_MacroUI", Hook)
-end)
 
 
 --[[ The command ]]--

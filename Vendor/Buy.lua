@@ -23,7 +23,6 @@ local ns = F.Vendor
 local L = ns.L
 local T = F.Theme
 local Skin = T.Skin
-local Bars = T.Bars
 local UI = F.UI
 local Stock = ns.Stock
 local Queue = ns.Queue
@@ -36,10 +35,9 @@ local PAD, GAP, SMALL = T.space.md, T.space.sm, T.space.xs
 local ROW = 40
 local ICON = 32
 local SEARCH_W = 180
-local QTY_W = 52
-local STEP = 20 -- the - and + buttons
+local QTY_W, QTY_DIGITS = 52, 4 -- the quantity's box
 local DIM = 0.55 -- a known item
-local PROGRESS_H = 14 -- the queue's bar (as the crafting's)
+local PROGRESS_H = 14 -- the queue's bar inside its track (as the crafting's)
 
 -- the filters: key in ns.db, string, test
 local FILTERS = {
@@ -48,20 +46,14 @@ local FILTERS = {
 	{"upgrades", "VND_F_UPGRADE", function(e) return e.upgrade == "new" or (type(e.upgrade) == "number" and e.upgrade > 0.5) end},
 }
 
-local R = {view = {}, checks = {}, qty = 1}
+local R = {view = {}, checks = {}, qty = 1} -- (qty: always whole lots of the selected item)
 local page
 
 
 --[[ Small pieces ]]--
 
 -- r, g, b of an item's quality (the text colour without one); Buyback.lua's too
-local function QualityRGB(quality)
-	if quality and C_Item and C_Item.GetItemQualityColor then
-		local r, g, b = C_Item.GetItemQualityColor(quality)
-		if r then return r, g, b end
-	end
-	return T.RGBA("text")
-end
+local QualityRGB = T.QualityRGB
 ns.QualityRGB = QualityRGB
 
 local function Selected()
@@ -123,7 +115,7 @@ local function Fill()
 	end
 	if R.sel and not Selected() then R.sel = nil end
 	R.list:SetData(view)
-	R.list.fuiEmpty:SetText(#Stock.list == 0 and L.VND_EMPTY or L.VND_NO_MATCH)
+	R.list:SetEmptyText(#Stock.list == 0 and L.VND_EMPTY or L.VND_NO_MATCH)
 	PaintBuy()
 end
 
@@ -164,8 +156,6 @@ local function BuildRow(row)
 	row.detail:SetJustifyH("LEFT")
 	row.detail:SetWordWrap(false)
 
-	row.sel = Skin.Sliced(row, "fill", "BACKGROUND", -5, "accentSoft")
-	row.sel:SetAllPoints()
 	row:HookScript("OnEnter", function(self) F.Call(ItemTip, self, self.fuiData) end)
 	row:HookScript("OnLeave", UI.HideTooltip)
 end
@@ -186,7 +176,11 @@ local function UpdateRow(row, entry)
 	row.detail:SetAlpha(dim and DIM or 1)
 	row.price:SetText(PriceText(entry))
 	row.price:SetAlpha(dim and DIM or 1)
-	row.sel:SetShown(R.sel ~= nil and entry.link == R.sel)
+end
+
+-- the selected item's row (UI.List paints it selected)
+local function IsSelected(entry)
+	return R.sel ~= nil and entry ~= nil and entry.link == R.sel
 end
 
 local SetQty
@@ -213,10 +207,21 @@ end
 
 --[[ The foot: quantity, total, Buy ]]--
 
-SetQty = function(value)
+-- the selected item's lot, and the most of it that can be bought now (at least one lot)
+local function Lot()
 	local entry = Selected()
-	local step = entry and entry.stack or 1
-	local top = entry and max(ns.MaxQuantity(entry), step) or 1
+	return entry and entry.stack or 1
+end
+
+local function Top()
+	local entry = Selected()
+	return entry and max(ns.MaxQuantity(entry), entry.stack) or 1
+end
+
+-- (UI.Quantity keeps 1 to Top(), in steps of a lot; this keeps whole lots: typed 7 of a lot of 5
+-- is 5, never under one lot)
+SetQty = function(value)
+	local step, top = Lot(), Top()
 	value = floor(tonumber(value) or step)
 	value = floor(value / step + 0.5) * step -- (whole lots)
 	R.qty = max(step, min(value, top))
@@ -228,7 +233,7 @@ local function PaintQueue()
 	local busy = Queue.active
 	R.progress:SetShown(busy)
 	if not busy then return false end
-	R.progress.text:SetText(L.VND_PROGRESS:format(min(Queue.done + Queue.asked, Queue.total), Queue.total))
+	R.progress:SetText(L.VND_PROGRESS:format(min(Queue.done + Queue.asked, Queue.total), Queue.total))
 	R.progress:SetValue(Queue.total > 0 and Queue.done / Queue.total or 0)
 	return true
 end
@@ -238,7 +243,7 @@ PaintBuy = function()
 	local busy = PaintQueue()
 	local entry = Selected()
 	local shown = entry ~= nil and not busy
-	for _, part in ipairs({R.selIconBox, R.selName, R.minus, R.qtyBox, R.plus, R.max, R.total}) do part:SetShown(shown) end
+	for _, part in ipairs({R.selIconBox, R.selName, R.qtyBox, R.total}) do part:SetShown(shown) end
 	R.hint:SetShown(entry == nil and not busy)
 	if not shown then
 		R.buy:SetEnabled(false)
@@ -278,43 +283,23 @@ local function BuildFoot()
 	R.selIcon:SetTexCoord(Skin.CROP, 1 - Skin.CROP, Skin.CROP, 1 - Skin.CROP)
 	Skin.IconBox(R.selIconBox, R.selIcon, 1)
 
-	R.minus = UI.IconButton(bar, {icon = "minus", size = STEP, iconSize = 12,
-		onClick = function()
-			local entry = Selected()
-			SetQty(R.qty - (entry and entry.stack or 1))
+	-- − [n] + Max: a lot at a time; every change kept in whole lots (SetQty)
+	R.qtyBox = UI.Quantity(bar, {width = QTY_W, digits = QTY_DIGITS, step = Lot, max = Top,
+		maxText = L.WIN_MAX, maxTip = L.VND_MAX_TIP,
+		onChange = function(value)
+			SetQty(value)
 			PaintBuy()
 		end})
-	R.qtyBox = UI.Input(bar, {width = QTY_W, numeric = true, maxLetters = 4, value = 1,
-		onCommit = function(text)
-			SetQty(text)
-			PaintBuy()
-		end})
-	R.qtyBox:SetJustifyH("CENTER")
-	R.plus = UI.IconButton(bar, {icon = "plus", size = STEP, iconSize = 12,
-		onClick = function()
-			local entry = Selected()
-			SetQty(R.qty + (entry and entry.stack or 1))
-			PaintBuy()
-		end})
-	R.max = UI.Link(bar, {text = L.VND_MAX, onClick = function()
-		local entry = Selected()
-		if entry then SetQty(ns.MaxQuantity(entry)) end
-		PaintBuy()
-	end})
-	UI.AttachTooltip(R.max, L.VND_MAX_TIP)
 	R.total = UI.Label(bar, nil, "Body")
 	R.total:SetJustifyH("RIGHT")
 	R.total:SetWordWrap(false)
 
-	-- right to left from Buy: total, Max, +, quantity, -; the name takes what is left
+	-- right to left from Buy: total, the quantity; the name takes what is left
 	R.total:SetPoint("RIGHT", R.buy, "LEFT", -PAD, 0)
-	R.max:SetPoint("RIGHT", R.total, "LEFT", -PAD, 0)
-	R.plus:SetPoint("RIGHT", R.max, "LEFT", -GAP, 0)
-	R.qtyBox:SetPoint("RIGHT", R.plus, "LEFT", -SMALL, 0)
-	R.minus:SetPoint("RIGHT", R.qtyBox, "LEFT", -SMALL, 0)
+	R.qtyBox:SetPoint("RIGHT", R.total, "LEFT", -PAD, 0)
 	R.selName = UI.Label(bar, nil, "Body")
 	R.selName:SetPoint("LEFT", R.selIconBox, "RIGHT", GAP, 0)
-	R.selName:SetPoint("RIGHT", R.minus, "LEFT", -GAP, 0)
+	R.selName:SetPoint("RIGHT", R.qtyBox, "LEFT", -GAP, 0)
 	R.selName:SetJustifyH("LEFT")
 	R.selName:SetWordWrap(false)
 	R.hint = UI.Label(bar, L.VND_PICK, "Small")
@@ -324,21 +309,10 @@ local function BuildFoot()
 	R.selIconBox:Hide()
 
 	-- the queue's progress, in place of the selected item and the quantity while it goes on (the
-	-- crafting's "Crafting 3 / 10" bar)
-	local progress = CreateFrame("StatusBar", nil, bar)
-	progress:SetHeight(PROGRESS_H)
-	progress:SetPoint("LEFT", 2, 0)
-	progress:SetPoint("RIGHT", R.buy, "LEFT", -(PAD + 2), 0)
-	progress:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-	progress:SetMinMaxValues(0, 1)
-	Bars.Track(progress, progress, 2, 2, "OVERLAY", 2) -- (on the bar itself: hidden with it)
-	progress.round = Bars.RoundFill(progress, "ARTWORK", 1)
-	Bars.RoundFillOn(progress.round, progress:GetStatusBarTexture())
-	Bars.PaintRoundFill(progress.round, T.RGBA("accent"))
-	progress.text = UI.Label(progress, nil, "Small", "OVERLAY")
-	progress.text:SetPoint("CENTER")
-	progress.text:SetTextColor(T.RGBA("text"))
-	progress.text:SetShadowOffset(1, -1)
+	-- crafting's "Crafting 3 / 10" bar; UI.ProgressBar: the track hides with it)
+	local progress = UI.ProgressBar(bar, {height = PROGRESS_H + 4, text = true, font = "SmallText", color = "accent"})
+	progress:SetPoint("LEFT")
+	progress:SetPoint("RIGHT", R.buy, "LEFT", -PAD, 0)
 	progress:Hide()
 	R.progress = progress
 	return bar
@@ -371,7 +345,7 @@ local function Build(p)
 
 	local bar = BuildFoot()
 	R.list = UI.List(page, {rowHeight = ROW, spacing = 2, empty = L.VND_EMPTY,
-		build = BuildRow, update = UpdateRow, onClick = ClickRow})
+		build = BuildRow, update = UpdateRow, onClick = ClickRow, selected = IsSelected})
 	R.list:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", 0, -GAP)
 	R.list:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, GAP)
 

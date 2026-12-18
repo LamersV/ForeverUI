@@ -12,7 +12,7 @@
 	  Buyback.lua   the Buyback page: what was sold here, a click buys it back
 	  Settings.lua  the options page (Game > Vendor)
 
-	Standing in for the game's window. MerchantFrame's OnHide calls CloseMerchant, and the bags
+	Standing in for the game's window (Kit.StandIn, with a session). MerchantFrame's OnHide calls CloseMerchant, and the bags
 	sell on a right click only while MerchantFrame:IsShown() (and its first tab is the one
 	selected): it stays shown, invisible and deaf (Kit.Conceal), while ours is open; its tab is
 	never changed here. The junk, repair and "already known" come from Hub/Bags/Merchant.lua (the
@@ -56,10 +56,8 @@ F.AddStrings({
 	VND_TITLE = "Vendor",
 	VND_TAB_BUY = "Buy",
 	VND_TAB_BUYBACK = "Buyback",
-	VND_GAME_WINDOW = "Game window",
 	VND_GAME_WINDOW_TIP = "The game's vendor window as it is (dressed by the skin, if on). /foui vendor brings this one back.",
 	VND_NOT_AT_MERCHANT = "Talk to a merchant first.",
-	VND_FAILED = "The game did not allow it now.",
 	VND_COUNT = "%d items",
 	VND_SEARCH = "Item or type",
 	VND_F_USABLE = "Usable",
@@ -78,7 +76,6 @@ F.AddStrings({
 	VND_PICK = "Click an item to buy it. Right-click buys one at once.",
 	VND_BUY = "Buy",
 	VND_BUY_TIP = "Buy the quantity chosen.",
-	VND_MAX = "Max",
 	VND_MAX_TIP = "As many as your money, the merchant's stock and the room in your bags allow.",
 	VND_TOTAL = "Total: %s",
 	VND_POOR = "Not enough to buy it.",
@@ -110,18 +107,13 @@ F.AddStrings({
 	VND_SET_DESC = "ForeverUI's own vendor window, in place of the game's at a merchant: every item in one list, search, filters (usable, known, upgrades), a quantity to buy, the buyback, sell junk and repair.",
 	VND_SET_ENABLED = "Our vendor window",
 	VND_SET_ENABLED_TIP = "A merchant opens ForeverUI's window. Off: the game's window (dressed by the skin, if on).",
-	VND_SET_SCALE = "Window size",
-	VND_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
-	VND_SET_RESET = "Reset the window's place and size",
 }, {
 	VND_CMD = "a sua janela de vendedor (no vendedor): todos os itens numa lista, busca, filtros, quantidade, recompra; /foui vendor game abre a do jogo",
 	VND_TITLE = "Vendedor",
 	VND_TAB_BUY = "Comprar",
 	VND_TAB_BUYBACK = "Recompra",
-	VND_GAME_WINDOW = "Janela do jogo",
 	VND_GAME_WINDOW_TIP = "A janela de vendedor do jogo como ela é (com a skin, se ligada). /foui vendor volta para esta.",
 	VND_NOT_AT_MERCHANT = "Fale com um vendedor primeiro.",
-	VND_FAILED = "O jogo não deixou agora.",
 	VND_COUNT = "%d itens",
 	VND_SEARCH = "Item ou tipo",
 	VND_F_USABLE = "Posso usar",
@@ -140,7 +132,6 @@ F.AddStrings({
 	VND_PICK = "Clique num item para comprar. Botão direito compra um na hora.",
 	VND_BUY = "Comprar",
 	VND_BUY_TIP = "Compra a quantidade escolhida.",
-	VND_MAX = "Máx",
 	VND_MAX_TIP = "Quantos o seu dinheiro, o estoque do vendedor e o espaço nas bolsas permitirem.",
 	VND_TOTAL = "Total: %s",
 	VND_POOR = "Não dá para comprar.",
@@ -172,9 +163,6 @@ F.AddStrings({
 	VND_SET_DESC = "A janela de vendedor própria do ForeverUI, no lugar da do jogo no vendedor: todos os itens numa lista, busca, filtros (posso usar, conhecidas, melhorias), quantidade para comprar, a recompra, vender lixo e consertar.",
 	VND_SET_ENABLED = "Nossa janela de vendedor",
 	VND_SET_ENABLED_TIP = "O vendedor abre a janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada).",
-	VND_SET_SCALE = "Tamanho da janela",
-	VND_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
-	VND_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
 })
 
 -- our painted icon (the window's medallion, the options page): the skin's buy tab
@@ -224,12 +212,9 @@ function ns.Money()
 	return ReadableNumber(GetMoney()) or 0
 end
 
--- a call of the game's that may be refused: false and a line in the chat when it was
+-- a call of the game's that may be refused: false and a line in the chat when it was (F.Try)
 local function Try(func, ...)
-	if type(func) ~= "function" then return false end
-	local ok = pcall(func, ...)
-	if not ok then F:Print(L.VND_FAILED) end
-	return ok
+	return F.Try(func, nil, ...)
 end
 ns.Try = Try
 
@@ -554,7 +539,7 @@ Step = function()
 	if not index then return Finish(L.VND_STOP_GONE) end
 	local amount = min(Queue.total - Queue.done, Queue.chunk)
 	Queue.asked, Queue.before, Queue.step = amount, Held(entry), Queue.step + 1
-	if not pcall(BuyMerchantItem, index, amount) then return Finish(L.VND_FAILED) end
+	if not pcall(BuyMerchantItem, index, amount) then return Finish(L.WIN_FAILED) end
 	ns:Fire("Buying")
 	local step = Queue.step
 	ns:Defer("buyWait", function()
@@ -565,7 +550,7 @@ end
 watcher:SetScript("OnEvent", function(_, event, _, message)
 	if not Queue.active then return end
 	if event == "UI_ERROR_MESSAGE" then
-		Finish(ReadableText(message) or L.VND_FAILED)
+		Finish(ReadableText(message) or L.WIN_FAILED)
 	elseif Queue.asked > 0 then
 		-- (BAG_UPDATE_DELAYED, CURRENCY_DISPLAY_UPDATE: the call waiting came when the count grew)
 		local before, now = Queue.before, Held(Queue.entry)
@@ -665,48 +650,32 @@ function ns.Repair(guild)
 end
 
 
---[[ Standing in for the game's window ]]--
+--[[ Standing in for the game's window (Kit.StandIn, with the merchant's session) ]]--
 
-local passthrough = false -- the game's window was asked for (Game window): left alone until it closes
-local switching = false -- ours closes for the game's: the session goes on
-
-local function GameFrame()
-	local frame = _G.MerchantFrame
-	return F.IsFrame(frame) and frame or nil
-end
+-- MerchantFrame shows and the option is on: concealed at once, ours opens the next frame (after
+-- MerchantFrame_MerchantShow's first update). Its OnHide (Escape, walking away) and
+-- MERCHANT_CLOSED close ours. Ours closed: the game's hidden too, or CloseMerchant when it is not
+-- shown: the session ends. (MerchantFrame is made at startup, as Blizzard/Merchant.lua expects too.)
+local stand = Kit.StandIn("MerchantFrame", {
+	addon = "Blizzard_UIPanels_Game",
+	session = true,
+	enabled = function() return ns.db ~= nil and ns.db.enabled end,
+	open = function() ns:Open() end,
+	close = function() ns:Close() end,
+	isShown = function() return ns.IsShown ~= nil and ns.IsShown() end,
+	away = L.VND_NOT_AT_MERCHANT,
+	closeSession = CloseMerchant,
+	closedEvent = "MERCHANT_CLOSED",
+})
 
 -- at a merchant now (the game's window up, visible or not)
 function ns.AtMerchant()
-	local frame = GameFrame()
-	return frame ~= nil and frame:IsShown()
+	return stand:IsUp()
 end
 
 -- the game's window out of sight again (an update may make frames of its own: deaf too)
 function ns.KeepConcealed()
-	local frame = GameFrame()
-	if frame and Kit.IsConcealed(frame) then Kit.Conceal(frame) end
-end
-
-local function Take(frame)
-	if passthrough or not (ns.db and ns.db.enabled) then return end
-	Kit.Conceal(frame)
-	-- (the next frame: MerchantFrame_MerchantShow goes on after ShowUIPanel with its first update)
-	C_Timer.After(0, function()
-		if passthrough or not frame:IsShown() then return end
-		Kit.Conceal(frame)
-		ns:Open()
-	end)
-end
-
-local function Hook()
-	local frame = GameFrame()
-	if not frame then return end
-	frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
-	frame:HookScript("OnHide", function(self)
-		passthrough = false
-		Kit.Reveal(self)
-		if ns.IsShown and ns.IsShown() then ns:Close() end
-	end)
+	stand:KeepConcealed()
 end
 
 -- Ours closed (Window.lua's onClose): the session ends with it, unless the game's window takes over.
@@ -714,49 +683,18 @@ end
 function ns.Closed()
 	Finish(L.VND_STOP_CLOSED)
 	ForgetAwaited()
-	if switching then return end
-	local frame = GameFrame()
-	if frame and frame:IsShown() and HideUIPanel then
-		pcall(HideUIPanel, frame)
-	elseif CloseMerchant then
-		pcall(CloseMerchant)
-	end
+	stand:Closed()
 end
 
 -- The game's window as it is, until it closes (ours closes, the session goes on).
 function ns.OpenGameWindow()
-	local frame = GameFrame()
-	if not (frame and frame:IsShown()) then
-		F:Print(L.VND_NOT_AT_MERCHANT)
-		return
-	end
-	passthrough = true
-	switching = true
-	ns:Close()
-	switching = false
-	Kit.Reveal(frame)
+	stand:OpenGameWindow()
 end
 
 -- Ours again, over the game's window (/foui vendor while the game's shows, or the option was off).
 function ns.TakeBack()
-	local frame = GameFrame()
-	if not (frame and frame:IsShown()) then
-		F:Print(L.VND_NOT_AT_MERCHANT)
-		return
-	end
-	passthrough = false
-	Kit.Conceal(frame)
-	ns:Open()
+	stand:TakeBack()
 end
-
-ns:RegisterEvent("MERCHANT_CLOSED", function()
-	if ns.IsShown and ns.IsShown() then ns:Close() end
-end)
-
-ns:On("Loaded", function()
-	-- (MerchantFrame is made at startup, as Blizzard/Merchant.lua expects too)
-	if GameFrame() then Hook() else Kit.WhenLoaded("Blizzard_UIPanels_Game", Hook) end
-end)
 
 
 --[[ The command ]]--

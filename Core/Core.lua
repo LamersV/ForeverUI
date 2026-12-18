@@ -128,6 +128,72 @@ function F.IconForAtlas(atlas)
 end
 
 
+--[[ Small helpers every part shares (the windows' own copies moved here: R65) ]]--
+
+-- The class file name ("MAGE") of a class given by its file name or by its name in the client's
+-- language ("Maga", "Mago": what the friend lists give), or nil (unknown or secret).
+local classByName -- localized name -> file name, made the first time
+function F.ClassFile(class)
+	if type(class) ~= "string" or issecretvalue(class) or class == "" then return nil end
+	local colors = RAID_CLASS_COLORS
+	if colors and colors[class] then return class end
+	if not classByName then
+		classByName = {}
+		for _, names in ipairs({LOCALIZED_CLASS_NAMES_MALE or {}, LOCALIZED_CLASS_NAMES_FEMALE or {}}) do
+			for file, name in pairs(names) do classByName[name] = file end
+		end
+	end
+	return classByName[class]
+end
+
+-- r, g, b of a class (file name or localized name): the game's class colours (data, as
+-- T.reaction); the colour token fallback (default "textMuted") when unknown.
+function F.ClassColor(class, fallback)
+	local file = F.ClassFile(class)
+	local color = file and RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]
+	if color then return color.r, color.g, color.b end
+	local r, g, b = F.Theme.RGBA(fallback or "textMuted")
+	return r, g, b
+end
+
+-- the class's name in the client's language ("Mago"), the given text when unknown
+function F.ClassName(class)
+	local file = F.ClassFile(class)
+	local names = LOCALIZED_CLASS_NAMES_MALE
+	return file and names and names[file] or (type(class) == "string" and not issecretvalue(class) and class) or ""
+end
+
+-- "< 1 h", "5 h", "3 d", "2 mo", "1 y" from a number of hours ("" when not a number). The texts
+-- (WIN_AGO_*, and F.Try's WIN_FAILED) are in Core/Locale.lua, which loads right after this file.
+function F.Ago(hours)
+	if type(hours) ~= "number" or issecretvalue(hours) then return "" end
+	local L = F.L
+	if hours < 1 then return L.WIN_AGO_NOW end
+	if hours < 24 then return L.WIN_AGO_HOURS:format(hours) end
+	local days = math.floor(hours / 24)
+	if days < 30 then return L.WIN_AGO_DAYS:format(days) end
+	local months = math.floor(days / 30)
+	if months < 12 then return L.WIN_AGO_MONTHS:format(months) end
+	return L.WIN_AGO_YEARS:format(math.floor(months / 12))
+end
+
+local function Tried(message, ok, ...)
+	if not ok then
+		F:Print(message or F.L.WIN_FAILED)
+		return false
+	end
+	return true, ...
+end
+
+-- A call of the game's that may be refused (restricted in combat, in an instance...): true and
+-- its results, or false and a line in the chat (message, default "The game did not allow it
+-- now."). Not a function: false, quietly.
+function F.Try(func, message, ...)
+	if type(func) ~= "function" then return false end
+	return Tried(message, pcall(func, ...))
+end
+
+
 --[[ Profile (/foui mem, /foui cpu rec) ]]--
 
 -- While on, every event handler, deferred call, timer and tracked function adds up the Lua
@@ -548,8 +614,8 @@ end
 local commands = {}
 
 -- name: the word after /foui; help: one line for the command list (localized by the caller).
--- help: the line for /foui, or a function giving it (a string of a part's locale, which loads
--- after the file that registers the command)
+-- help: the line for /foui, or a function giving it (a string declared in a file that loads
+-- after the one that registers the command)
 function F:RegisterCommand(name, func, help)
 	commands[name:lower()] = {func = func, help = help}
 end

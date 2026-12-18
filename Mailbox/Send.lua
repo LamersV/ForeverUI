@@ -35,6 +35,7 @@ local NAME_W = 260
 local SLOT, SLOT_GAP = 36, 4
 local GOLD_W, COIN_W = 72, 40
 local SEND_TIMEOUT = 15 -- seconds: Send given back if the server never answers
+local BODY_MAX = 500 -- letters in the text
 
 local S = {slots = {}}
 local page
@@ -141,7 +142,7 @@ end
 local function Reset()
 	S.to:SetValue("", true)
 	S.subject:SetValue("", true)
-	S.body:SetText("")
+	S.body:SetValue("")
 	S.gold:SetValue("", true)
 	S.silver:SetValue("", true)
 	S.copper:SetValue("", true)
@@ -172,7 +173,7 @@ local function Send()
 	-- (the letter replied to found again now: the indices move as letters go, Take all may run
 	-- meanwhile; gone, the mail is sent as a new one)
 	local reply = S.replyRef and ns.Locate(S.replyRef) or nil
-	if not ns.Try(SendMail, name, subject, S.body:GetText() or "", reply) then
+	if not ns.Try(SendMail, name, subject, S.body:GetValue() or "", reply) then
 		S.sending = false
 		Validate()
 		return
@@ -348,40 +349,20 @@ local function Build(p)
 		button:SetPoint("LEFT", (slot - 1) * (SLOT + SLOT_GAP), 0)
 		S.slots[slot] = button
 	end
-	local head = UI.Label(page, L.MBX_ATTACHED, "Small")
-	head:SetTextColor(T.RGBA("title"))
+	local head = UI.Label(page, L.MBX_ATTACHED, "SmallTitle")
 	head:SetPoint("BOTTOMLEFT", slots, "TOPLEFT", 0, SMALL)
 	local hint = UI.Label(page, L.MBX_ATTACH_HINT, "Small")
 	hint:SetPoint("LEFT", head, "RIGHT", GAP, 0)
 	hint:SetPoint("RIGHT")
 	hint:SetWordWrap(false)
 
-	-- the letter's text, from the subject to the attachments
-	local card = CreateFrame("Frame", nil, page)
+	-- the letter's text, from the subject to the attachments (UI.TextArea: it scrolls when longer)
+	local card = UI.TextArea(page, {box = "card", inset = GAP, placeholder = L.MBX_BODY, maxLetters = BODY_MAX})
 	card:SetPoint("TOPLEFT", S.subject, "BOTTOMLEFT", -(LABEL_W + GAP), -GAP)
 	card:SetPoint("RIGHT")
 	card:SetPoint("BOTTOM", head, "TOP", 0, GAP)
-	Skin.Box(card, "card")
-	card:EnableMouse(true)
-	local body = CreateFrame("EditBox", nil, card)
-	body:SetPoint("TOPLEFT", PAD, -GAP)
-	body:SetPoint("BOTTOMRIGHT", -PAD, GAP)
-	body:SetMultiLine(true)
-	body:SetAutoFocus(false)
-	body:SetMaxLetters(500)
-	body:SetFontObject(T.font.Body)
-	body:SetTextColor(T.RGBA("text"))
-	if body.SetSpacing then body:SetSpacing(3) end
-	S.body = body
-	local placeholder = UI.Label(card, L.MBX_BODY, "Small")
-	placeholder:SetPoint("TOPLEFT", PAD, -GAP)
-	local function Placeholder()
-		placeholder:SetShown(body:GetText() == "" and not body:HasFocus())
-	end
-	body:SetScript("OnTextChanged", Placeholder)
-	body:SetScript("OnEditFocusGained", Placeholder)
-	body:SetScript("OnEditFocusLost", Placeholder)
-	body:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	S.body = card
+	local body = card.edit
 	body:SetScript("OnTabPressed", function() S.gold:SetFocus() end)
 	-- a click on the page: the text; with an item in the cursor, attached (as the game's letter)
 	local function Drop()
@@ -391,7 +372,7 @@ local function Build(p)
 			body:SetFocus()
 		end
 	end
-	card:SetScript("OnMouseUp", Drop)
+	card:SetScript("OnMouseUp", Drop) -- (in place of the TextArea's own: the focus, unless an item drops)
 	body:SetScript("OnMouseUp", function() if CursorHasItem() then ClickSendMailItemButton() end end)
 	card:SetScript("OnReceiveDrag", function() if CursorHasItem() then ClickSendMailItemButton() end end)
 

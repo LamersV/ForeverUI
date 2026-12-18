@@ -6,7 +6,16 @@
 		opts.build(row)            once per row frame: create its textures and texts
 		opts.update(row, data)     every time a row shows an item
 		opts.onClick(row, data, mouseButton)
-		opts.empty                 text shown while the list is empty
+		opts.empty                 text shown while the list is empty; list:SetEmptyText(text)
+		opts.selected(data)        true: the row shows as selected (the "selected" style, cyan), on
+		                           show and at each list:Refresh() (call it after the selection changes)
+		opts.headers               rows may be section headers, drawn by the list: an item with
+		                           .header (true, or the header's text) and .text, .count (muted
+		                           "(n)" after the text), .right (muted, at the right), .folded
+		                           (true / false: a +/- and the row clicks as any row, onClick;
+		                           nil: no mouse). A soft gold rule at its foot. The row's own cells
+		                           go on body (build(row, body)): hidden while it is a header;
+		                           update is not called for a header
 		list:SetData(items)        an array; list:Refresh() redraws the shown rows
 		list:RowWidth(width)       how wide its rows are when the list is width wide (default: now)
 
@@ -18,6 +27,17 @@
 	                               cols:Fit(rowWidth) picks them (true when that changed);
 	                               cols:Place(row) lays row[key] out (a font string or a frame;
 	                               a column left out is hidden), once per change; cols:Shows(key)
+	                               cols:Follow(list): fitted again to list's rows whenever its
+	                               size changes (the rows and the head laid out again when that
+	                               changed); cols:Refit(list) does it now (a page's OnShow)
+	                               cols:Head(list, labels, opts): the columns' names in a strip
+	                               just over list (labels: {key = text}), as wide as its rows,
+	                               each over its column; follows the list (cols:Follow).
+	                               opts.height (T.size.controlSmall), opts.gap (0: px between it
+	                               and the list); opts.sort = {get = function() -> key, desc end,
+	                               onClick = function(key)}: the names sort (the sorted one gold,
+	                               a chevron pointing down for high first). Returns the head;
+	                               head:Paint() after the sort changed
 
 	UI.ScrollBox(parent, empty)    the pieces of a list for a view of one's own (a tree, rows of
 	                               several templates): the game's ScrollBox and our bar inside
@@ -139,6 +159,70 @@ function UI.SetScrollView(box, bar, view)
 	end
 end
 
+--[[ Section headers (UI.List's opts.headers) ]]--
+
+-- One look for every header inside a list (Kit.ListHeader's, for the game's lists): the title in
+-- gold, a muted count after it, a muted value at the right, a +/- when it folds, a soft gold
+-- rule at its foot. Its pieces are made on a row the first time it shows a header.
+local function HeaderParts(row)
+	local head = row.fuiHead
+	if head then return head end
+	local space = T.space.sm
+	head = {}
+	head.glyph = Skin.Glyph(row, "minus", T.size.glyphTiny, "ARTWORK", nil, "title")
+	head.glyph:SetPoint("LEFT", space, 0)
+	head.right = UI.Label(row, nil, "Small")
+	head.right:SetPoint("RIGHT", -space, 0)
+	head.text = UI.Label(row, nil, "Body")
+	head.text:SetTextColor(T.RGBA("title"))
+	head.text:SetPoint("RIGHT", head.right, "LEFT", -space, 0)
+	head.rule = Skin.Line(row, "rimSoft", false, "BORDER")
+	head.rule:SetPoint("BOTTOMLEFT", T.space.xs, 2)
+	head.rule:SetPoint("BOTTOMRIGHT", -T.space.xs, 2)
+	row.fuiHead = head
+	return head
+end
+
+local function SetHeaderShown(row, head, shown)
+	head.shown = shown
+	head.text:SetShown(shown)
+	head.right:SetShown(shown)
+	head.rule:SetShown(shown)
+	if not shown then head.glyph:Hide() end
+	row.fuiBody:SetShown(not shown)
+end
+
+-- The row as a header when item is one (true), else its own cells back (false).
+local function ShowHeader(row, item)
+	if item == nil or not item.header then
+		local head = row.fuiHead
+		if head and head.shown then
+			SetHeaderShown(row, head, false)
+			row:EnableMouse(true)
+		end
+		return false
+	end
+	local head = HeaderParts(row)
+	SetHeaderShown(row, head, true)
+	local folds = item.folded ~= nil
+	head.glyph:SetShown(folds)
+	if folds then
+		head.glyph:SetTexture(T.Texture(item.folded and "plus" or "minus"))
+		head.text:SetPoint("LEFT", head.glyph, "RIGHT", T.space.sm, 0)
+	else
+		head.text:SetPoint("LEFT", row, "LEFT", T.space.sm, 0)
+	end
+	local text = item.text or (type(item.header) == "string" and item.header) or ""
+	if item.count ~= nil then text = text .. "  " .. T.Paint("textMuted", "(" .. tostring(item.count) .. ")") end
+	head.text:SetText(text)
+	head.right:SetText(item.right or "")
+	-- (a header that does not fold takes no mouse: no hover, no click, no tooltip)
+	row:EnableMouse(folds)
+	if not folds then Skin.SetState(row, "normal") end
+	return true
+end
+
+
 function UI.List(parent, opts)
 	opts = opts or {}
 	local list = CreateFrame("Frame", nil, parent)
@@ -146,7 +230,17 @@ function UI.List(parent, opts)
 
 	local box, bar, empty = UI.ScrollBox(list, opts.empty)
 	list.ScrollBox, list.ScrollBar = box, bar
-	list.fuiEmpty = empty
+	list.fuiEmpty = empty -- (read by older code: list:SetEmptyText)
+
+	-- a row shows its item: a header (opts.headers), or its cells (opts.update), selected or not
+	local function Show(row, data)
+		if opts.headers and ShowHeader(row, data) then
+			if opts.selected then Skin.SetStyle(row, "row") end
+			return
+		end
+		if opts.selected then Skin.SetStyle(row, opts.selected(data) and "selected" or "row") end
+		if opts.update then opts.update(row, data) end
+	end
 
 	local view = CreateScrollBoxListLinearView(0, 0, 0, 0, opts.spacing or 2)
 	view:SetElementExtent(opts.rowHeight or T.size.row)
@@ -160,10 +254,16 @@ function UI.List(parent, opts)
 			row:SetScript("OnLeave", function(self) Skin.SetState(self, "normal") end)
 			row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 			row:SetScript("OnClick", onClick)
-			if opts.build then opts.build(row) end
+			local body = row
+			if opts.headers then
+				body = CreateFrame("Frame", nil, row)
+				body:SetAllPoints()
+				row.fuiBody = body
+			end
+			if opts.build then opts.build(row, body) end
 		end
 		row.fuiData = data
-		if opts.update then opts.update(row, data) end
+		Show(row, data)
 	end)
 	UI.SetScrollView(box, bar, view)
 
@@ -173,10 +273,12 @@ function UI.List(parent, opts)
 		empty:SetShown(#self.fuiItems == 0)
 	end
 
+	function list:SetEmptyText(text)
+		empty:SetText(text or "")
+	end
+
 	function list:Refresh()
-		box:ForEachFrame(function(row)
-			if opts.update then opts.update(row, row.fuiData) end
-		end)
+		box:ForEachFrame(function(row) Show(row, row.fuiData) end)
 	end
 
 	-- (the rows: the box's width, UI.ScrollBox's 4 in on each side and the bar's room)
@@ -244,6 +346,71 @@ function UI.Columns(columns)
 		end
 	end
 
+	-- fitted to list's rows now: the head and the rows laid out again when that changed
+	function cols:Refit(list)
+		if not self:Fit(list:RowWidth()) then return end
+		local head = self.head
+		if head then self:Place(head) end
+		list:Refresh()
+		if head then head:Paint() end
+	end
+
+	function cols:Follow(list)
+		if self.followed == list then return end
+		self.followed = list
+		list:HookScript("OnSizeChanged", function() F.Call(cols.Refit, cols, list) end)
+	end
+
+	-- the columns' names over list: a strip of its parent, from the rows' left (UI.ScrollBox's
+	-- inset) to the scroll bar's room, gap above the list
+	function cols:Head(list, labels, opts)
+		opts = opts or {}
+		local height, gap, sort = opts.height or T.size.controlSmall, opts.gap or 0, opts.sort
+		local head = CreateFrame("Frame", nil, list:GetParent())
+		head:SetHeight(height)
+		head:SetPoint("BOTTOMLEFT", list, "TOPLEFT", T.space.xs, gap)
+		head:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", -(T.space.xs + T.size.scrollBar + BAR_GAP), gap)
+		local names, arrow = {}, nil
+		for key, text in pairs(labels) do
+			if sort then
+				local button = CreateFrame("Button", nil, head)
+				button:SetHeight(height)
+				local label = UI.Label(button, text, "Small")
+				label:SetPoint("LEFT")
+				button:SetScript("OnClick", function() sort.onClick(key) end)
+				button:SetScript("OnEnter", function() label:SetTextColor(T.RGBA("text")) end)
+				button:SetScript("OnLeave", function() head:Paint() end)
+				names[key] = label
+				head[key] = button
+			else
+				local label = UI.Label(head, text, "Small")
+				label:SetJustifyH("LEFT")
+				head[key] = label
+			end
+		end
+		if sort then arrow = Skin.Glyph(head, "chevron", T.size.glyphTiny, "OVERLAY", nil, "title") end
+
+		-- the sorted name in gold, the chevron after it (down: high first)
+		function head:Paint()
+			if not sort then return end
+			local current, desc = sort.get()
+			for key, label in pairs(names) do label:SetTextColor(T.RGBA(key == current and "title" or "textMuted")) end
+			local button = head[current]
+			arrow:ClearAllPoints()
+			if names[current] and button:IsShown() then
+				arrow:SetPoint("LEFT", names[current], "RIGHT", 2, 0)
+				if desc then arrow:SetTexCoord(0, 1, 0, 1) else arrow:SetTexCoord(0, 1, 1, 0) end
+				arrow:Show()
+			else
+				arrow:Hide()
+			end
+		end
+
+		self.head = head
+		self:Follow(list)
+		return head
+	end
+
 	return cols
 end
 
@@ -269,6 +436,12 @@ function UI.ScrollArea(parent)
 		area:HookScript("OnScrollRangeChanged", function(_, _, yRange)
 			if F.IsSecret(yRange) then return end -- (a secret value inside the content: left as is)
 			bar:SetShown((yRange or 0) > 0.5)
+		end)
+		-- (the bar is the parent's child: hidden with the area, back with it when there is still something to scroll)
+		area:HookScript("OnHide", function() bar:Hide() end)
+		area:HookScript("OnShow", function(self)
+			local range = self:GetVerticalScrollRange()
+			if not F.IsSecret(range) then bar:SetShown((range or 0) > 0.5) end
 		end)
 	else
 		-- (no helper on this client: the wheel scrolls, the bar stays hidden)

@@ -13,9 +13,9 @@ S:AddPage({key = "guild", title = L.PAGE_GUILD, icon = F.media .. ns.icon:gsub("
 	order = 20, domain = "guild", desc = L.GLD_SET_DESC,
 	db = function() return ns.db end, defaults = ns.defaults},
 	function(P)
-		P:Check{"enabled", L.GLD_SET_ENABLED, tip = L.GLD_SET_ENABLED_TIP,
-			apply = function(value) if not value then ns:Close() end end}
-		P:Slider{"scale", L.GLD_SET_SCALE, 0.8, 1.4, 0.05, percent = true, live = true, tip = L.GLD_SET_SCALE_TIP,
-			apply = function() ns.ApplyScale() end}
-		P:Button{L.GLD_SET_RESET, onClick = function() ns:ResetWindow() end}
+		S:WindowOptions(P, {
+			enabled = {L.GLD_SET_ENABLED, L.GLD_SET_ENABLED_TIP, function(value) if not value then ns:Close() end end},
+			apply = function() ns.ApplyScale() end,
+			reset = function() ns:ResetWindow() end,
+		})
 	end)

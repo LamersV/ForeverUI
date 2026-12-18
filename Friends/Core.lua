@@ -38,7 +38,6 @@ local _, F = ...
 local ns = F:NewDomain("Friends", {defer = "timer"})
 ns.L = F.L
 local L = ns.L
-local T = F.Theme
 
 local type, ipairs, pairs, pcall, select = type, ipairs, pairs, pcall, select
 local floor, max = math.floor, math.max
@@ -52,9 +51,7 @@ F.AddStrings({
 	FRN_TAB_REQUESTS = "Friend requests",
 	FRN_TAB_IGNORE = "Ignored",
 	FRN_ONLINE_COUNT = "%d / %d online",
-	FRN_GAME_WINDOW = "Game window",
 	FRN_GAME_WINDOW_TIP = "The game's social window: the raid, quick join, recruit a friend and everything else it has.",
-	FRN_FAILED = "The game did not allow it now.",
 	FRN_COMBAT = "Not in combat: the game's social window is protected now.",
 	-- Battle.net bar
 	FRN_BNET_OFF = "Battle.net is unavailable: only your friends of the game are shown.",
@@ -68,9 +65,7 @@ F.AddStrings({
 	FRN_MESSAGE_Q = "Your message to your Battle.net friends:",
 	FRN_MESSAGE_TIP = "Click to change it.",
 	FRN_BATTLETAG_TIP = "Your BattleTag: click to copy it.",
-	FRN_EDIT = "Edit",
 	FRN_SAVE = "Save",
-	FRN_COPY_Q = "Copy with Ctrl+C:",
 	-- friends
 	FRN_SEARCH = "Name, BattleTag, zone or note",
 	FRN_OFFLINE = "Offline",
@@ -89,11 +84,6 @@ F.AddStrings({
 	FRN_ONLINE = "online",
 	FRN_OFFLINE_ONE = "Offline",
 	FRN_SEEN_AGO = "Seen %s ago",
-	FRN_AGO_NOW = "< 1 h",
-	FRN_AGO_HOURS = "%d h",
-	FRN_AGO_DAYS = "%d d",
-	FRN_AGO_MONTHS = "%d mo",
-	FRN_AGO_YEARS = "%d y",
 	FRN_LEVEL_CLASS = "Level %d %s",
 	FRN_BNET_FRIEND = "Battle.net friend",
 	FRN_GAME_FRIEND = "Friend in the game",
@@ -137,9 +127,6 @@ F.AddStrings({
 	FRN_SET_DESC = "ForeverUI's own friends window, in place of the game's social window for friends, recent allies, friend requests and the ignore list.",
 	FRN_SET_ENABLED = "Our friends window",
 	FRN_SET_ENABLED_TIP = "O, the micro button and the friends' key bindings open ForeverUI's window. Off: the game's social window (dressed by the skin, if on). The raid tab always opens in the game's.",
-	FRN_SET_SCALE = "Window size",
-	FRN_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
-	FRN_SET_RESET = "Reset the window's place and size",
 }, {
 	FRN_CMD = "a sua janela de amigos: amigos, aliados recentes, pedidos, ignorados; /foui friends game abre a do jogo",
 	FRN_TITLE = "Amigos",
@@ -148,9 +135,7 @@ F.AddStrings({
 	FRN_TAB_REQUESTS = "Pedidos de amizade",
 	FRN_TAB_IGNORE = "Ignorados",
 	FRN_ONLINE_COUNT = "%d / %d online",
-	FRN_GAME_WINDOW = "Janela do jogo",
 	FRN_GAME_WINDOW_TIP = "A janela social do jogo: a raide, o entrar rápido, o recrute um amigo e o resto que ela tem.",
-	FRN_FAILED = "O jogo não deixou agora.",
 	FRN_COMBAT = "Em combate não: a janela social do jogo está protegida agora.",
 	FRN_BNET_OFF = "O Battle.net está indisponível: só aparecem os seus amigos do jogo.",
 	FRN_STATUS_ONLINE = "Disponível",
@@ -163,9 +148,7 @@ F.AddStrings({
 	FRN_MESSAGE_Q = "A sua mensagem para os amigos do Battle.net:",
 	FRN_MESSAGE_TIP = "Clique para mudar.",
 	FRN_BATTLETAG_TIP = "O seu BattleTag: clique para copiar.",
-	FRN_EDIT = "Editar",
 	FRN_SAVE = "Salvar",
-	FRN_COPY_Q = "Copie com Ctrl+C:",
 	FRN_SEARCH = "Nome, BattleTag, zona ou nota",
 	FRN_OFFLINE = "Desconectados",
 	FRN_OFFLINE_TIP = "Os amigos que não estão jogando agora, depois de quem está.",
@@ -183,11 +166,6 @@ F.AddStrings({
 	FRN_ONLINE = "online",
 	FRN_OFFLINE_ONE = "Desconectado",
 	FRN_SEEN_AGO = "Visto há %s",
-	FRN_AGO_NOW = "< 1 h",
-	FRN_AGO_HOURS = "%d h",
-	FRN_AGO_DAYS = "%d d",
-	FRN_AGO_MONTHS = "%d mês",
-	FRN_AGO_YEARS = "%d a",
 	FRN_LEVEL_CLASS = "Nível %d %s",
 	FRN_BNET_FRIEND = "Amigo do Battle.net",
 	FRN_GAME_FRIEND = "Amigo no jogo",
@@ -227,9 +205,6 @@ F.AddStrings({
 	FRN_SET_DESC = "A janela de amigos própria do ForeverUI, no lugar da janela social do jogo para amigos, aliados recentes, pedidos de amizade e a lista de ignorados.",
 	FRN_SET_ENABLED = "Nossa janela de amigos",
 	FRN_SET_ENABLED_TIP = "O, o microbotão e as teclas de amigos abrem a janela do ForeverUI. Desligado: a janela social do jogo (com a skin, se ligada). A aba de raide sempre abre na do jogo.",
-	FRN_SET_SCALE = "Tamanho da janela",
-	FRN_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
-	FRN_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
 })
 
 -- our painted icon (the window's medallion, the options page): the social window's emblem
@@ -262,49 +237,15 @@ end)
 
 --[[ Small helpers ]]--
 
--- r, g, b of a class file name ("MAGE"), grey when unknown
-function ns.ClassColor(class)
-	local color = type(class) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-	if color then return color.r, color.g, color.b end
-	local r, g, b = T.RGBA("textMuted")
-	return r, g, b
-end
-
-function ns.ClassName(class)
-	local names = LOCALIZED_CLASS_NAMES_MALE
-	return type(class) == "string" and names and names[class] or class or ""
-end
-
--- the class file name of a localized class name ("Maga" -> "MAGE"), or nil
-local byLocalName
-local function ClassFile(localized)
-	if type(localized) ~= "string" then return nil end
-	if not byLocalName then
-		byLocalName = {}
-		for _, names in ipairs({LOCALIZED_CLASS_NAMES_MALE or {}, LOCALIZED_CLASS_NAMES_FEMALE or {}}) do
-			for file, name in pairs(names) do byLocalName[name] = file end
-		end
-	end
-	return byLocalName[localized]
-end
+-- (a class's colour, name and file name from its localized name, "3 d" from hours: the core's
+-- F.ClassColor, F.ClassName, F.ClassFile, F.Ago)
+local ClassFile = F.ClassFile
 
 -- the class file name of a class ID, or nil
 local function ClassOfID(classID)
 	classID = ReadableNumber(classID)
 	if not (classID and GetClassInfo) then return nil end
 	return ReadableText((select(2, GetClassInfo(classID))))
-end
-
--- "3 d", "5 h"... from a number of hours ("" when unknown)
-function ns.Ago(hours)
-	if type(hours) ~= "number" then return "" end
-	if hours < 1 then return L.FRN_AGO_NOW end
-	if hours < 24 then return L.FRN_AGO_HOURS:format(hours) end
-	local days = floor(hours / 24)
-	if days < 30 then return L.FRN_AGO_DAYS:format(days) end
-	local months = floor(days / 30)
-	if months < 12 then return L.FRN_AGO_MONTHS:format(months) end
-	return L.FRN_AGO_YEARS:format(floor(months / 12))
 end
 
 -- the hours since an epoch time (seconds), or nil
@@ -321,10 +262,7 @@ end
 
 -- a call of the game's that may be refused: false and a line in the chat when it was
 local function Try(func, ...)
-	if type(func) ~= "function" then return false end
-	local ok = pcall(func, ...)
-	if not ok then F:Print(L.FRN_FAILED) end
-	return ok
+	return F.Try(func, nil, ...)
 end
 ns.Try = Try
 
@@ -474,7 +412,7 @@ end
 function ns.SearchText(e)
 	if not e.fold then
 		e.fold = F.Fold(e.shown .. " " .. (e.bnet and e.name or "") .. " " .. (e.tag or "") .. " " .. e.zone .. " "
-			.. (e.game or "") .. " " .. e.note .. " " .. ns.ClassName(e.class))
+			.. (e.game or "") .. " " .. e.note .. " " .. F.ClassName(e.class))
 	end
 	return e.fold
 end
@@ -543,7 +481,7 @@ function Recent:Read()
 end
 
 function ns.RecentSearchText(e)
-	if not e.fold then e.fold = F.Fold(e.short .. " " .. e.zone .. " " .. e.note .. " " .. e.last .. " " .. ns.ClassName(e.class)) end
+	if not e.fold then e.fold = F.Fold(e.short .. " " .. e.zone .. " " .. e.note .. " " .. e.last .. " " .. F.ClassName(e.class)) end
 	return e.fold
 end
 
@@ -657,8 +595,7 @@ end
 --[[ Actions (each on a copy of an entry taken when it is chosen: the lists are reused) ]]--
 
 function ns.CopyText(text)
-	F.UI.Confirm({text = L.FRN_COPY_Q, input = true, value = text, select = true, maxLetters = 0,
-		accept = OKAY, cancel = false})
+	F.UI.CopyText(text, L.WIN_COPY_Q)
 end
 
 -- the whisper: by character for a friend of the game, by account for a Battle.net friend
@@ -851,9 +788,8 @@ end
 
 --[[ Taking the game's window over ]]--
 
-local passthrough = false -- the game's window was asked for (Game window, the raid tab): left alone
-local pending = false
 local requested -- what the last SocialUIControl call asked for: our page, false (a page of the game's), nil (none)
+local wasPage, want -- the page ours showed when a take began; the page asked, read the next frame
 
 -- a SocialUIControl request -> our page, or false when it is one of the game's (raid...)
 local function PageOf(tabType, sideType)
@@ -878,48 +814,61 @@ local function GameTabOf(page)
 	return tabs.Friends
 end
 
-local function Take(frame)
-	if pending or passthrough or not (ns.db and ns.db.enabled) then return end
-	if not frame:IsShown() then return end
-	pending = true
-	requested = nil -- (the hooks below run after this, when a tab was asked for)
-	local wasOpen = ns.IsShown and ns.IsShown()
-	local wasPage = ns.db.tab
-	frame:SetAlpha(0) -- (hidden the next frame: the panel manager is busy showing it now)
-	C_Timer.After(0, function()
-		pending = false
-		local want = requested
-		requested = nil
-		if want == false or (InCombatLockdown() and frame:IsProtected()) then
-			-- a page of the game's (raid, quick join...), or a protected window in combat: left as it is
-			frame:SetAlpha(1)
-			if frame:IsShown() then
-				passthrough = true
-				if wasOpen then ns:Close() end
-			end
-			return
-		end
-		if frame:IsShown() and HideUIPanel then pcall(HideUIPanel, frame) end
-		frame:SetAlpha(1)
+local stand
+
+-- (our hooks on SocialUIControl run after the window showed: what was asked is known the next frame)
+local function Note(tabType, sideType)
+	if stand:IsPending() then requested = PageOf(tabType, sideType) end
+end
+
+stand = F.SkinKit.StandIn("SocialUIFrame", {
+	addon = "Blizzard_SocialUI",
+	enabled = function() return ns.db ~= nil and ns.db.enabled end,
+	open = function() ns:Open() end,
+	close = function() ns:Close() end,
+	isShown = function() return ns.IsShown ~= nil and ns.IsShown() end,
+	begin = function()
+		requested = nil -- (the hooks below run after this, when a tab was asked for)
+		wasPage = ns.db.tab
+	end,
+	-- a page of the game's (raid, quick join...), or a protected window in combat: left as it is
+	keep = function(frame)
+		want, requested = requested, nil
+		return want == false or (InCombatLockdown() and frame:IsProtected())
+	end,
+	-- O again on the page ours shows: ours closes; else ours on the page asked
+	taken = function(_, wasOpen)
 		if wasOpen and (want == nil or want == wasPage) then
 			ns:Close()
 		else
 			ns:Open(want)
 		end
-	end)
-end
-
-local function Note(tabType, sideType)
-	if pending then requested = PageOf(tabType, sideType) end
-end
-
-local function HookGameWindow()
-	local frame = _G.SocialUIFrame
-	if not F.IsFrame(frame) then return end
-	frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
-	frame:HookScript("OnHide", function() passthrough = false end)
-	local control = _G.SocialUIControl
-	if type(control) == "table" then
+	end,
+	refuse = function()
+		local frame = _G.SocialUIFrame
+		if InCombatLockdown() and F.IsFrame(frame) and frame:IsProtected() then
+			F:Print(L.FRN_COMBAT)
+			return true
+		end
+		return false
+	end,
+	-- the game's window as it is, on the page shown in ours
+	showGame = function()
+		local page = ns.db and ns.db.tab
+		local control = _G.SocialUIControl
+		if type(control) == "table" and control.IsEnabled and control.IsEnabled() then
+			if page == "ignore" and SocialUISideWindowType then
+				control.ToggleToTabAndSideWindow(SocialUITabType.Friends, SocialUISideWindowType.IgnoreListFrame)
+			else
+				control.OpenToTab(GameTabOf(page))
+			end
+		elseif ToggleFriendsFrame then
+			ToggleFriendsFrame()
+		end
+	end,
+	onHook = function()
+		local control = _G.SocialUIControl
+		if type(control) ~= "table" then return end
 		if type(control.ToggleToTab) == "function" then
 			hooksecurefunc(control, "ToggleToTab", function(tabType) Note(tabType) end)
 		end
@@ -929,35 +878,13 @@ local function HookGameWindow()
 		if type(control.ToggleToTabAndSideWindow) == "function" then
 			hooksecurefunc(control, "ToggleToTabAndSideWindow", function(tabType, sideType) Note(tabType, sideType) end)
 		end
-	end
-end
+	end,
+})
 
 -- The game's window as it is (on the page shown in ours), until it closes.
 function ns.OpenGameWindow()
-	local frame = _G.SocialUIFrame
-	if InCombatLockdown() and F.IsFrame(frame) and frame:IsProtected() then
-		F:Print(L.FRN_COMBAT)
-		return
-	end
-	local page = ns.db and ns.db.tab
-	passthrough = true
-	if ns.IsShown and ns.IsShown() then ns:Close() end
-	local control = _G.SocialUIControl
-	if type(control) == "table" and control.IsEnabled and control.IsEnabled() then
-		if page == "ignore" and SocialUISideWindowType then
-			control.ToggleToTabAndSideWindow(SocialUITabType.Friends, SocialUISideWindowType.IgnoreListFrame)
-		else
-			control.OpenToTab(GameTabOf(page))
-		end
-	elseif ToggleFriendsFrame then
-		ToggleFriendsFrame()
-	end
-	if not (F.IsFrame(frame) and frame:IsShown()) then passthrough = false end
+	stand:OpenGameWindow()
 end
-
-ns:On("Loaded", function()
-	F.SkinKit.WhenLoaded("Blizzard_SocialUI", HookGameWindow)
-end)
 
 
 --[[ The command ]]--

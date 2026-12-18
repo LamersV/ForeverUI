@@ -14,6 +14,26 @@
 local _, F = ...
 local ns = F.Hub
 local L = ns.L
+
+F.AddStrings({
+	-- professions
+	PROF_TIP_LIST = "Shopping list",
+	PROF_TIP_USED = "Used in %d recipes (%s)",
+	PROF_TIP_USED_ONE = "Used in %d recipe (%s)",
+	PROF_TIP_MORE = "+%d more",
+	PROF_SKIN_REQUIRED = "Skinning %d (you: %d)",
+	PROF_SKIN_UNKNOWN = "Skinning: level too high",
+	PROF_BEAST = "Beast",
+}, {
+	PROF_TIP_LIST = "Lista de compras",
+	PROF_TIP_USED = "Usado em %d receitas (%s)",
+	PROF_TIP_USED_ONE = "Usado em %d receita (%s)",
+	PROF_TIP_MORE = "+%d outras",
+	PROF_SKIN_REQUIRED = "Esfolamento %d (você: %d)",
+	PROF_SKIN_UNKNOWN = "Esfolamento: nível alto demais",
+	PROF_BEAST = "Fera",
+})
+
 local Prof = ns.Professions
 
 local ProfTooltip = ns:NewModule("ProfessionTooltip")

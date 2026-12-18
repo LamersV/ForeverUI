@@ -87,6 +87,7 @@ Blizzard\Training\Data\Warlock.lua
 Blizzard\Training\Data\Warrior.lua
 Blizzard\Training\Data\QuestSpells.lua
 Blizzard\Training\Data\TrainerFactions.lua
+Blizzard\Training\Rows.lua
 Blizzard\Training\Tab.lua
 Blizzard\Training\All.lua
 Blizzard\SpellBook.lua
@@ -115,7 +116,11 @@ Blizzard\EditMode.lua
 Blizzard\HelpTips.lua
 Blizzard\SettingsPanel.lua
 Blizzard\Dialogue\Core.lua
+Blizzard\Dialogue\Window.lua
+Blizzard\Dialogue\Header.lua
+Blizzard\Dialogue\Footer.lua
 Blizzard\Dialogue\Gossip.lua
+Blizzard\Dialogue\Rewards.lua
 Blizzard\Dialogue\Quest.lua
 Blizzard\Dialogue\Book.lua
 Blizzard\Dialogue\Spoken.lua
@@ -183,8 +188,12 @@ Hub\ChatTerms.lua
 Hub\CVars.lua
 Hub\Sparkles.lua
 Hub\QuestGlow.lua
-Hub\Glow\Locale.lua
 Hub\Glow\Effects.lua
+Hub\Glow\Core.lua
+Hub\Glow\CVars.lua
+Hub\Glow\Classify.lua
+Hub\Glow\Label.lua
+Hub\Glow\Silhouette.lua
 Hub\Glow\Glow.lua
 Hub\Glow\Preview.lua
 Hub\Glow\Window.lua
@@ -226,6 +235,10 @@ Map\QuestAreas.lua
 Map\MapDetail.lua
 Map\SpokenPlaces.lua
 Map\OwnMap.lua
+Map\OwnMapArt.lua
+Map\OwnMapForeign.lua
+Map\OwnMapPins.lua
+Map\OwnMapCrumbs.lua
 Map\Quests.lua
 Map\Convergences.lua
 Map\Minimap\Core.lua
@@ -235,6 +248,7 @@ Map\Minimap\Buttons.lua
 Map\Minimap\Info.lua
 Map\Services.lua
 Map\OwnMinimap.lua
+Map\WorldMarker.lua
 Map\Coords.lua
 Map\ZoneLevels.lua
 Map\MapFrame.lua
@@ -307,10 +321,21 @@ Macros\Core.lua
 Macros\Window.lua
 Macros\Settings.lua
 
+# Spellbook: our own spellbook window (every spell in one list, click to cast, what to train) in place of the game's book
+Spellbook\Core.lua
+Spellbook\Cast.lua
+Spellbook\Window.lua
+Spellbook\Settings.lua
+
 # Auction: the prices learned in the game's auction house window, on item tooltips and when selling
 Auction\Core.lua
 Auction\Tooltip.lua
 Auction\Settings.lua
+
+# Meter: our own damage meter on the HUD (the game's meter data, C_DamageMeter), optional, in place of the game's
+Meter\Core.lua
+Meter\Window.lua
+Meter\Settings.lua
 
 # Last: publishes the options page to the game's list, once every part has logged in
 Core\Finish.lua

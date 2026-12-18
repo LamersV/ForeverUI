@@ -51,10 +51,8 @@ local ReadableText, ReadableNumber, Readable = F.ReadableText, F.ReadableNumber,
 F.AddStrings({
 	TRN_CMD = "your trainer window (at a trainer): what to learn now, next and later, Train all; /foui trainer game opens the game's",
 	TRN_TITLE = "Trainer",
-	TRN_GAME_WINDOW = "Game window",
 	TRN_GAME_WINDOW_TIP = "The game's trainer window as it is (dressed by the skin, if on). /foui trainer brings this one back.",
 	TRN_NOT_AT_TRAINER = "Talk to a trainer first.",
-	TRN_FAILED = "The game did not allow it now.",
 	TRN_SEARCH = "Skill or rank",
 	TRN_G_AVAILABLE = "Available now",
 	TRN_G_MISSING = "A requirement missing",
@@ -84,16 +82,11 @@ F.AddStrings({
 	TRN_SET_DESC = "ForeverUI's own trainer window, in place of the game's at a class or profession trainer: what to learn now, what misses a requirement, the next levels and later, the spells a quest teaches, Train all with the total.",
 	TRN_SET_ENABLED = "Our trainer window",
 	TRN_SET_ENABLED_TIP = "A trainer opens ForeverUI's window. Off: the game's window (dressed by the skin, if on). The pet trainer always opens the game's.",
-	TRN_SET_SCALE = "Window size",
-	TRN_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
-	TRN_SET_RESET = "Reset the window's place and size",
 }, {
 	TRN_CMD = "a sua janela de treinador (no treinador): o que aprender agora, a seguir e depois, Treinar tudo; /foui trainer game abre a do jogo",
 	TRN_TITLE = "Treinador",
-	TRN_GAME_WINDOW = "Janela do jogo",
 	TRN_GAME_WINDOW_TIP = "A janela de treinador do jogo como ela é (com a skin, se ligada). /foui trainer volta para esta.",
 	TRN_NOT_AT_TRAINER = "Fale com um treinador primeiro.",
-	TRN_FAILED = "O jogo não deixou agora.",
 	TRN_SEARCH = "Habilidade ou grau",
 	TRN_G_AVAILABLE = "Disponível agora",
 	TRN_G_MISSING = "Falta um requisito",
@@ -123,9 +116,6 @@ F.AddStrings({
 	TRN_SET_DESC = "A janela de treinador própria do ForeverUI, no lugar da do jogo no treinador de classe ou de profissão: o que aprender agora, o que falta um requisito, os próximos níveis e mais adiante, as magias ensinadas por missão, Treinar tudo com o total.",
 	TRN_SET_ENABLED = "Nossa janela de treinador",
 	TRN_SET_ENABLED_TIP = "O treinador abre a janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada). O treinador de ajudante sempre abre a do jogo.",
-	TRN_SET_SCALE = "Tamanho da janela",
-	TRN_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
-	TRN_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
 })
 
 -- our painted icon (the window's medallion, the options page): the spellbook's "What to train"
@@ -166,14 +156,6 @@ end)
 
 function ns.Coins(amount)
 	return Kit.Coins(amount)
-end
-
--- a call of the game's that may be refused: false and a line in the chat when it was
-local function Try(func, ...)
-	if type(func) ~= "function" then return false end
-	local ok = pcall(func, ...)
-	if not ok then F:Print(L.TRN_FAILED) end
-	return ok
 end
 
 local function TrainerType()
@@ -337,7 +319,7 @@ function ns.Learn(entry)
 	if not ns.CanLearn(entry) then return end
 	local function Buy()
 		local index = Locate(entry)
-		if index then Try(BuyTrainerService, index) end
+		if index then F.Try(BuyTrainerService, nil, index) end
 	end
 	if not entry.isProfession then
 		Buy()
@@ -405,97 +387,40 @@ end
 
 --[[ Standing in for the game's window ]]--
 
-local passthrough = false -- the game's window was asked for (Game window): left alone until it closes
-local switching = false -- ours closes for the game's: the session goes on
-
-local function GameFrame()
-	local frame = _G.ClassTrainerFrame
-	return F.IsFrame(frame) and frame or nil
-end
+-- Kit.StandIn (Blizzard/Window.lua) with a session: ClassTrainerFrame stays shown, concealed,
+-- while ours is open (its OnHide calls CloseTrainer). Every filter of the game's list on while
+-- ours shows (after each conceal of a take), the player's choice back before the game's comes
+-- back ("Game window") or once it closed. The pet trainer stays the game's.
+local stand = Kit.StandIn("ClassTrainerFrame", {
+	addon = "Blizzard_TrainerUI",
+	session = true,
+	enabled = function() return ns.db ~= nil and ns.db.enabled end,
+	accept = function() return not IsPetTrainer() end,
+	open = function() ns:Open() end,
+	close = function() ns:Close() end,
+	isShown = function() return ns.IsShown ~= nil and ns.IsShown() end,
+	away = L.TRN_NOT_AT_TRAINER,
+	closeSession = function() if CloseTrainer then CloseTrainer() end end,
+	closedEvent = "TRAINER_CLOSED",
+	onTake = ShowEveryService,
+	onHide = RestoreFilters,
+	onGive = RestoreFilters,
+})
 
 -- at a trainer now (the game's window up, visible or not)
-function ns.AtTrainer()
-	local frame = GameFrame()
-	return frame ~= nil and frame:IsShown()
-end
+function ns.AtTrainer() return stand:IsUp() end
 
 -- the game's window out of sight again (after an update made rows of its list: those are deafened too)
-function ns.KeepConcealed()
-	local frame = GameFrame()
-	if frame and Kit.IsConcealed(frame) then Kit.Conceal(frame) end
-end
-
-local function Take(frame)
-	if passthrough or not (ns.db and ns.db.enabled) or IsPetTrainer() then return end
-	Kit.Conceal(frame)
-	ShowEveryService()
-	-- (the next frame: the game's OnShow goes on with its first update and selection)
-	C_Timer.After(0, function()
-		if passthrough or not frame:IsShown() then return end
-		Kit.Conceal(frame)
-		ns:Open()
-	end)
-end
-
-local function Hook()
-	local frame = GameFrame()
-	if not frame then return end
-	frame:HookScript("OnShow", function(self) F.Call(Take, self) end)
-	frame:HookScript("OnHide", function(self)
-		passthrough = false
-		Kit.Reveal(self)
-		RestoreFilters()
-		if ns.IsShown and ns.IsShown() then ns:Close() end
-	end)
-end
+function ns.KeepConcealed() stand:KeepConcealed() end
 
 -- Ours closed (Window.lua's onClose): the session ends with it, unless the game's window takes over.
-function ns.Closed()
-	if switching then return end
-	local frame = GameFrame()
-	if frame and frame:IsShown() and HideUIPanel then
-		pcall(HideUIPanel, frame)
-	elseif CloseTrainer then
-		pcall(CloseTrainer)
-	end
-end
+function ns.Closed() stand:Closed() end
 
 -- The game's window as it is, until it closes (ours closes, the session goes on).
-function ns.OpenGameWindow()
-	local frame = GameFrame()
-	if not (frame and frame:IsShown()) then
-		F:Print(L.TRN_NOT_AT_TRAINER)
-		return
-	end
-	passthrough = true
-	switching = true
-	ns:Close()
-	switching = false
-	RestoreFilters()
-	Kit.Reveal(frame)
-end
+function ns.OpenGameWindow() stand:OpenGameWindow() end
 
 -- Ours again, over the game's window (/foui trainer while the game's shows, or the option was off).
-function ns.TakeBack()
-	local frame = GameFrame()
-	if not (frame and frame:IsShown()) then
-		F:Print(L.TRN_NOT_AT_TRAINER)
-		return
-	end
-	if IsPetTrainer() then return end
-	passthrough = false
-	Kit.Conceal(frame)
-	ShowEveryService()
-	ns:Open()
-end
-
-ns:RegisterEvent("TRAINER_CLOSED", function()
-	if ns.IsShown and ns.IsShown() then ns:Close() end
-end)
-
-ns:On("Loaded", function()
-	Kit.WhenLoaded("Blizzard_TrainerUI", Hook)
-end)
+function ns.TakeBack() stand:TakeBack() end
 
 
 --[[ The command ]]--

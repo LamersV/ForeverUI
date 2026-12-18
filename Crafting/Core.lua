@@ -23,7 +23,12 @@
 	(checkFit): ShowUIPanel, HideUIPanel, UpdateUIPanelPositions and
 	UpdateScaleForFitForOpenPanels are followed (hooksecurefunc) and the speck made again.
 	Nothing is written on the game's frames: alpha and scale are set, the old scale is kept
-	here.
+	here. Why not Kit.Conceal (Kit.StandIn's session, as the trainer, vendor and mail windows):
+	ProfessionsFrame is a "left" panel 750 wide (+35 xoffset); concealed at its full scale it
+	keeps that width in the panel manager's layout (GetUIPanelWidth is the width times the
+	scale), so a panel opened over ours (the character window, the spellbook) would be placed
+	beyond an invisible 785 px gap, and when it does not fit there the manager hides the left
+	panel (UpdateUIPanelPositions), which closes the trade skill. The speck weighs nothing there.
 	  * ours closed (its X, Escape, the command): the game's window is hidden (HideUIPanel; in
 	    combat, where addons may not hide panels, Hide), which closes the trade skill; its scale
 	    and alpha come back once it is hidden
@@ -64,11 +69,9 @@ local ReadableText, ReadableNumber, Readable = F.ReadableText, F.ReadableNumber,
 F.AddStrings({
 	CRF_CMD = "your professions window (recipes, level up); /foui craft game opens the game's",
 	CRF_TITLE = "Professions",
-	CRF_GAME_WINDOW = "Game window",
 	CRF_GAME_WINDOW_TIP = "The game's professions window, as it is: specializations, the guild's crafters, its own filters. ForeverUI's comes back the next time a profession opens.",
 	CRF_NO_PROFESSION = "Open one of your professions first (its spell, or the Professions window).",
 	CRF_SWITCH_FAILED = "The game did not open that profession from here: use its spell.",
-	CRF_FAILED = "The game did not allow it now.",
 	CRF_SKILL = "%s  %d / %d",
 	CRF_TRAIN = "Train the next rank",
 	CRF_TAB_TIP = "Skill %d / %d. A click opens this profession.",
@@ -116,7 +119,6 @@ F.AddStrings({
 	CRF_ADD_LIST_TIP = "Adds the quantity chosen below to the Hub's shopping list (its window lists the reagents still missing).",
 	CRF_CRAFT = "Craft",
 	CRF_CRAFT_ALL = "Craft all (%d)",
-	CRF_MAX = "Max",
 	CRF_MAX_TIP = "As many as your bags allow.",
 	CRF_ENCHANT_NOTE = "After the click, pick the item to enchant.",
 	CRF_PROGRESS = "Crafting %d / %d",
@@ -129,7 +131,6 @@ F.AddStrings({
 	CRF_LEVEL_CAN = "Can make %d",
 	CRF_LEVEL_BANK = "(with the bank)",
 	CRF_LEVEL_MISSING = "Missing %d x %s",
-	CRF_LEVEL_COST = "Cost per point",
 	CRF_LEVEL_HINT = "Click: open the recipe. Shift-click: 1 to the shopping list; Ctrl-click: 5. Cheapest per point first, those you can make now on top.",
 	CRF_LEVEL_NO_HUB = "The leveling guide is part of the Hub's professions (Options > Professions).",
 	-- options
@@ -137,17 +138,12 @@ F.AddStrings({
 	CRF_SET_DESC = "ForeverUI's own professions window, in place of the recipes page of the game's when one of your professions opens.",
 	CRF_SET_ENABLED = "Our professions window",
 	CRF_SET_ENABLED_TIP = "Your professions and the Professions page (the overview) open in ForeverUI's window. Off: the game's window (dressed by the skin, if on). Other players' and the guild's professions always open in the game's.",
-	CRF_SET_SCALE = "Window size",
-	CRF_SET_SCALE_TIP = "The whole window, texts and rows included, larger or smaller.",
-	CRF_SET_RESET = "Reset the window's place and size",
 }, {
 	CRF_CMD = "a janela das suas profissões (receitas, subir nível); /foui craft game abre a do jogo",
 	CRF_TITLE = "Profissões",
-	CRF_GAME_WINDOW = "Janela do jogo",
 	CRF_GAME_WINDOW_TIP = "A janela de profissões do jogo, como ela é: especializações, os artesãos da guilda, os filtros dela. A do ForeverUI volta na próxima vez que uma profissão abrir.",
 	CRF_NO_PROFESSION = "Abra uma das suas profissões primeiro (a magia dela ou a janela Profissões).",
 	CRF_SWITCH_FAILED = "O jogo não abriu essa profissão daqui: use a magia dela.",
-	CRF_FAILED = "O jogo não deixou agora.",
 	CRF_SKILL = "%s  %d / %d",
 	CRF_TRAIN = "Treine o próximo nível",
 	CRF_TAB_TIP = "Perícia %d / %d. Um clique abre esta profissão.",
@@ -191,7 +187,6 @@ F.AddStrings({
 	CRF_ADD_LIST_TIP = "Põe a quantidade escolhida abaixo na lista de compras do Hub (a janela dela mostra os reagentes que ainda faltam).",
 	CRF_CRAFT = "Fabricar",
 	CRF_CRAFT_ALL = "Fabricar tudo (%d)",
-	CRF_MAX = "Máx.",
 	CRF_MAX_TIP = "Quantos as suas bolsas permitem.",
 	CRF_ENCHANT_NOTE = "Depois do clique, escolha o item a encantar.",
 	CRF_PROGRESS = "Fabricando %d / %d",
@@ -203,16 +198,12 @@ F.AddStrings({
 	CRF_LEVEL_CAN = "Dá para fazer %d",
 	CRF_LEVEL_BANK = "(com o banco)",
 	CRF_LEVEL_MISSING = "Faltam %d x %s",
-	CRF_LEVEL_COST = "Custo por ponto",
 	CRF_LEVEL_HINT = "Clique: abre a receita. Shift+clique: 1 na lista de compras; Ctrl+clique: 5. O mais barato por ponto primeiro, os que dá para fazer agora no topo.",
 	CRF_LEVEL_NO_HUB = "O guia para subir nível é parte das profissões do Hub (Opções > Profissões).",
 	CRF_PAGE = "Fabricação",
 	CRF_SET_DESC = "A janela de profissões própria do ForeverUI, no lugar da página de receitas da janela do jogo quando uma das suas profissões abre.",
 	CRF_SET_ENABLED = "Nossa janela de profissões",
 	CRF_SET_ENABLED_TIP = "As suas profissões e a página Profissões (visão geral) abrem na janela do ForeverUI. Desligado: a janela do jogo (com a skin, se ligada). As profissões de outros jogadores ou da guilda sempre abrem na do jogo.",
-	CRF_SET_SCALE = "Tamanho da janela",
-	CRF_SET_SCALE_TIP = "A janela inteira, com textos e linhas, maior ou menor.",
-	CRF_SET_RESET = "Voltar a janela ao lugar e tamanho iniciais",
 })
 
 -- our painted icon (the window's medallion when the profession has none, the options page)
@@ -633,11 +624,7 @@ function ns.Craft(e, count)
 	if count < 1 or Run.state == "run" then return end
 	local craft = Api("CraftRecipe")
 	if not craft then return end
-	local ok = pcall(craft, e.id, count)
-	if not ok then
-		F:Print(L.CRF_FAILED)
-		return
-	end
+	if not F.Try(craft, nil, e.id, count) then return end
 	Run.id, Run.name, Run.total, Run.done, Run.state = e.id, e.name, count, 0, "run"
 	Watch(true)
 	ns:Fire("Progress")
@@ -660,11 +647,25 @@ function ns.AddToList(id, amount)
 end
 
 -- the guide's suggestions (Hub/Professions/Guide.lua): {id, name, icon, difficulty, crafts,
--- bags, missing, missingCount, perPoint}, best first; nil without the Hub's guide
+-- bags, missing, missingCount, perPoint, cost, unseen, chance}, best first; nil without the
+-- Hub's guide
 function ns.Suggestions()
 	local guide = Hub("ProfessionGuide")
 	if not (guide and guide.Suggestions) then return nil end
 	return guide:Suggestions()
+end
+
+-- a suggestion's costs at the prices seen: one craft, per expected point ("" without the guide)
+function ns.CostTexts(entry)
+	local guide = Hub("ProfessionGuide")
+	if not (guide and guide.CostTexts) then return "", "" end
+	return guide:CostTexts(entry)
+end
+
+-- a suggestion's costs and each material's price on a tooltip (the guide's own lines)
+function ns.AddCostLines(tooltip, entry)
+	local guide = Hub("ProfessionGuide")
+	if guide and guide.AddCostLines then guide:AddCostLines(tooltip, entry) end
 end
 
 local function GuideUpdate()

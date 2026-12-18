@@ -303,10 +303,76 @@ function Prof:SetVendorPrice(itemID, price)
 	db.vendor[itemID] = price
 end
 
--- Rough value of one unit, to compare recipe costs: the vendor price when
--- bought from one, else the item's sell price.
+-- What one unit is known to cost to buy: the price paid at a vendor (learned at a merchant),
+-- else the lowest seen at the auction house on this realm (Auction/Core.lua: the game's own
+-- searches, kept 14 days). Returns price, days since it was seen (nil for a vendor's) and
+-- "vendor" or "auction"; nil when neither was seen.
+function Prof:SeenPrice(itemID)
+	local vendor = self:GetVendorPrice(itemID)
+	if vendor then return vendor, nil, "vendor" end
+	local auction = F.Auction
+	local prices = auction and auction.Prices
+	if prices and prices.Last then
+		local price, days = prices.Last(itemID)
+		if price and price > 0 then return price, days, "auction" end
+	end
+end
+
+-- Rough value of one unit, to compare recipe costs: a price seen (a vendor's, the auction
+-- house's), else the item's sell price.
 function Prof:GetValue(itemID)
-	return self:GetVendorPrice(itemID) or select(11, GetItemInfo(itemID)) or 0
+	return (self:SeenPrice(itemID)) or select(11, GetItemInfo(itemID)) or 0
+end
+
+-- What the reagents (flat {itemID, amount...}) of `times` crafts cost at the prices seen: the
+-- sum of those seen, and how many reagents have none (the sum is then a minimum). price(itemID)
+-- may stand in for Prof:SeenPrice (a reading's cache).
+function Prof:SeenCost(reagents, times, price)
+	local total, unseen = 0, 0
+	for i = 1, #(reagents or {}), 2 do
+		local each
+		if price then each = price(reagents[i]) else each = self:SeenPrice(reagents[i]) end
+		if each then
+			total = total + each * reagents[i + 1] * (times or 1)
+		else
+			unseen = unseen + 1
+		end
+	end
+	return total, unseen
+end
+
+F.AddStrings({
+	PROF_PRICE_MIN = "≥ %s",
+	PROF_PRICE_UNSEEN = "?",
+	PROF_PRICE_VENDOR = "vendor",
+	PROF_PRICE_TODAY = "seen today",
+	PROF_PRICE_AGO = "seen %s ago",
+	PROF_PRICE_NOTE = "?: no price seen yet. Prices: what a vendor charged you, else the lowest in your auction house searches (14 days).",
+}, {
+	PROF_PRICE_MIN = "≥ %s",
+	PROF_PRICE_UNSEEN = "?",
+	PROF_PRICE_VENDOR = "vendedor",
+	PROF_PRICE_TODAY = "visto hoje",
+	PROF_PRICE_AGO = "visto há %s",
+	PROF_PRICE_NOTE = "?: nenhum preço visto ainda. Preços: o que um vendedor cobrou, senão o menor nas suas buscas da casa de leilões (14 dias).",
+})
+
+-- A sum of prices as text: "1g 20s", "≥ 1g 20s" (some reagent never seen: left out), "?"
+-- (none seen), "" (nothing to pay).
+function Prof:PriceText(total, unseen)
+	local L = F.L
+	if (total or 0) <= 0 then return (unseen or 0) > 0 and L.PROF_PRICE_UNSEEN or "" end
+	local money = GetMoneyString(math.ceil(total), true)
+	return (unseen or 0) > 0 and L.PROF_PRICE_MIN:format(money) or money
+end
+
+-- Where a price seen comes from, as text: "vendor", "seen today", "seen 2 d ago" (F.Ago).
+function Prof:SeenText(days, source)
+	local L = F.L
+	if source == "vendor" then return L.PROF_PRICE_VENDOR end
+	if type(days) ~= "number" then return "" end
+	if days < 1 then return L.PROF_PRICE_TODAY end
+	return L.PROF_PRICE_AGO:format(F.Ago(days * 24))
 end
 
 function Prof:ItemName(itemID)

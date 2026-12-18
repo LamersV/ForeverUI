@@ -1,16 +1,19 @@
 --[[
 	ForeverUI - Macros: the window (docs/interfaces/macros.html)
 
-	760 x 520, resizable (UI.Window with our medallion). The title bar: "Macros", the counts
-	(account n / 120, character n / 30), "Game window" at its right.
+	760 x 520, resizable (UI.Window with our medallion and its saved size). The title bar:
+	"Macros", the counts (account n / 120, character n / 30), "Game window" at its right
+	(titleLink).
 	  * left, the list: search (name or text; no accents, any case), "Not on the bars", then the
-	    account's macros and the character's under a header each (its count): the icon in our
+	    account's macros and the character's under a header each (its count; UI.List's headers:
+	    no mouse, no drag): the icon in our
 	    box, the name, the text's first line, "not on the bars" in amber when no bar holds it.
 	    A click selects; a drag (from the row) puts it on the cursor for the bars. Under the list:
 	    + Account and + Character (a new empty macro, selected)
 	  * right, the editor: the icon (a click opens the icon picker in place of the text; a drag
 	    takes the macro), the name, the set it is in with "Move to the character / account", the
-	    text (255 letters) with its count, "Not saved" while it changed, Delete, Undo and Save.
+	    text (255 letters; UI.TextArea, it scrolls) with its count, "Not saved" while it changed,
+	    Delete, Undo and Save.
 	    Switching to another macro (or closing) saves what changed, as the game's window does.
 	    In combat the game refuses changes: the editor says so and its buttons are off
 	  * the icon picker: search (spells and items by name, the game's icons by file name), a grid
@@ -30,7 +33,7 @@ local UI = F.UI
 local Book = ns.Book
 
 local ipairs = ipairs
-local floor, max, min = math.floor, math.max, math.min
+local floor, min = math.floor, math.min
 local wipe = wipe
 
 local NAME = "ForeverUIMacrosFrame"
@@ -77,7 +80,7 @@ local function Fill()
 	wipe(view)
 	local sets = {{false, L.MAC_ACCOUNT, Book.account, ns.MAX_ACCOUNT}, {true, L.MAC_CHARACTER, Book.character, ns.MAX_CHARACTER}}
 	for _, set in ipairs(sets) do
-		local header = {header = true, text = set[2], count = L.MAC_COUNT:format(set[3], set[4])}
+		local header = {header = true, text = set[2], right = L.MAC_COUNT:format(set[3], set[4])}
 		local any = false
 		for _, entry in ipairs(Book.list) do
 			if entry.character == set[1]
@@ -92,28 +95,32 @@ local function Fill()
 		end
 	end
 	R.list:SetData(view)
-	R.list.fuiEmpty:SetText(#Book.list == 0 and L.MAC_EMPTY or L.MAC_NO_MATCH)
+	R.list:SetEmptyText(#Book.list == 0 and L.MAC_EMPTY or L.MAC_NO_MATCH)
 	UpdateTitle()
 end
 
-local function BuildRow(row)
-	row.iconBox = CreateFrame("Frame", nil, row)
+-- (the cells on body: UI.List draws the set's header in their place, without mouse)
+local function BuildRow(row, body)
+	row.iconBox = CreateFrame("Frame", nil, body)
 	row.iconBox:SetSize(ICON, ICON)
 	row.iconBox:SetPoint("LEFT", SMALL, 0)
 	row.icon = row.iconBox:CreateTexture(nil, "ARTWORK")
 	row.icon:SetAllPoints()
 	row.icon:SetTexCoord(Skin.CROP, 1 - Skin.CROP, Skin.CROP, 1 - Skin.CROP)
 	Skin.IconBox(row.iconBox, row.icon, 1)
-	row.right = UI.Label(row, nil, "Small")
+	row.right = UI.Label(body, nil, "Small")
 	row.right:SetPoint("TOPRIGHT", -GAP, -SMALL)
-	row.name = UI.Label(row, nil, "Body")
+	row.name = UI.Label(body, nil, "Body")
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
-	row.line = UI.Label(row, nil, "SmallText")
+	row.name:SetTextColor(T.RGBA("text"))
+	row.name:SetPoint("TOPLEFT", row.iconBox, "TOPRIGHT", GAP, 0)
+	row.name:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
+	row.line = UI.Label(body, nil, "SmallText")
 	row.line:SetJustifyH("LEFT")
 	row.line:SetWordWrap(false)
-	row.sel = Skin.Sliced(row, "fill", "BACKGROUND", -5, "accentSoft")
-	row.sel:SetAllPoints()
+	row.line:SetPoint("BOTTOMLEFT", row.iconBox, "BOTTOMRIGHT", GAP, 0)
+	row.line:SetPoint("RIGHT", -GAP, 0)
 	row:RegisterForDrag("LeftButton")
 	row:SetScript("OnDragStart", function(self)
 		local entry = self.fuiData
@@ -126,36 +133,17 @@ local function BuildRow(row)
 	row:HookScript("OnLeave", UI.HideTooltip)
 end
 
+-- (a macro's row; UI.List does the headers)
 local function UpdateRow(row, item)
-	row.name:ClearAllPoints()
-	if item.header then
-		row.iconBox:Hide()
-		row.line:Hide()
-		row.sel:Hide()
-		row.name:SetPoint("LEFT", GAP, 0)
-		row.name:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
-		row.name:SetText(item.text)
-		row.name:SetTextColor(T.RGBA("title"))
-		row.right:ClearAllPoints()
-		row.right:SetPoint("RIGHT", -GAP, 0)
-		row.right:SetText(T.Paint("textMuted", item.count))
-		return
-	end
-	row.iconBox:Show()
-	row.line:Show()
 	row.icon:SetTexture(item.icon or ns.QUESTION)
-	row.right:ClearAllPoints()
-	row.right:SetPoint("TOPRIGHT", -GAP, -SMALL)
 	row.right:SetText(item.onBars and "" or T.Paint("warning", L.MAC_OFF_BARS))
-	row.name:SetPoint("TOPLEFT", row.iconBox, "TOPRIGHT", GAP, 0)
-	row.name:SetPoint("RIGHT", row.right, "LEFT", -GAP, 0)
 	row.name:SetText(item.name)
-	row.name:SetTextColor(T.RGBA("text"))
-	row.line:ClearAllPoints()
-	row.line:SetPoint("BOTTOMLEFT", row.iconBox, "BOTTOMRIGHT", GAP, 0)
-	row.line:SetPoint("RIGHT", -GAP, 0)
 	row.line:SetText(FirstLine(item.body))
-	row.sel:SetShown(E.sel == item.index)
+end
+
+-- the macro in the editor (UI.List paints its row selected)
+local function IsSelected(item)
+	return item ~= nil and not item.header and E.sel == item.index
 end
 
 local function Select(index)
@@ -196,8 +184,7 @@ LoadEditor = function()
 	E.name, E.icon, E.body = entry and entry.name or "", entry and entry.icon or ns.QUESTION, entry and entry.body or ""
 	if E.nameBox then
 		E.nameBox:SetValue(E.name, true)
-		E.text:SetText(E.body)
-		E.text:SetCursorPosition(0)
+		E.card:SetValue(E.body)
 		ShowPicker(false)
 	end
 	PaintEditor()
@@ -223,7 +210,7 @@ local function Save()
 		E.sel = index
 		E.dirty = false
 		E.nameBox:ClearFocus()
-		E.text:ClearFocus()
+		E.card:ClearFocus()
 	end
 	PaintEditor()
 end
@@ -243,9 +230,8 @@ PaintEditor = function()
 	E.icon_:SetTexture(E.icon or ns.QUESTION)
 	E.set:SetText(T.Paint("textMuted", entry.character and L.MAC_CHARACTER or L.MAC_ACCOUNT))
 	E.move:SetText(entry.character and L.MAC_TO_ACCOUNT or L.MAC_TO_CHARACTER)
-	E.count:SetText(L.MAC_CHARS:format(#E.body, ns.MAX_TEXT))
-	E.count:SetTextColor(T.RGBA(#E.body >= ns.MAX_TEXT and "warning" or "textMuted"))
-	E.placeholder:SetShown(E.body == "" and not E.text:HasFocus())
+	-- (the count's text is the TextArea's, in letters as the game's editor counts: its colour here)
+	E.count:SetTextColor(T.RGBA(E.card.edit:GetNumLetters() >= ns.MAX_TEXT and "warning" or "textMuted"))
 	local combat = ns.InCombat()
 	E.combat:SetShown(combat)
 	E.unsaved:SetShown(E.dirty and not combat)
@@ -331,38 +317,19 @@ local function BuildEditor(content)
 	E.combat:SetPoint("RIGHT", E.revert, "LEFT", -PAD, 0)
 	E.combat:SetWordWrap(true)
 
-	-- the text: a card from under the icon to over the foot, the count under it
-	local card = CreateFrame("Frame", nil, body)
+	-- the text: a box from under the icon to over the foot (it scrolls when longer), the count
+	-- under it ("n / 255"; Escape leaves the text, a click in the box puts the cursor in it)
+	local card = UI.TextArea(body, {box = "control", inset = GAP, placeholder = L.MAC_TEXT_HINT,
+		maxLetters = ns.MAX_TEXT, count = true,
+		onChange = function(text)
+			E.body = text
+			Changed()
+		end})
 	card:SetPoint("TOPLEFT", iconButton, "BOTTOMLEFT", 0, -PAD)
 	card:SetPoint("RIGHT")
 	card:SetPoint("BOTTOM", E.save, "TOP", 0, PAD + 14)
-	Skin.Box(card, "control")
-	card:EnableMouse(true)
 	E.card = card
-	local text = CreateFrame("EditBox", nil, card)
-	text:SetPoint("TOPLEFT", GAP, -GAP)
-	text:SetPoint("BOTTOMRIGHT", -GAP, GAP)
-	text:SetMultiLine(true)
-	text:SetAutoFocus(false)
-	text:SetMaxLetters(ns.MAX_TEXT)
-	text:SetFontObject(T.font.Body)
-	text:SetTextColor(T.RGBA("text"))
-	if text.SetSpacing then text:SetSpacing(3) end
-	E.text = text
-	E.placeholder = UI.Label(card, L.MAC_TEXT_HINT, "Small")
-	E.placeholder:SetPoint("TOPLEFT", GAP, -GAP)
-	text:SetScript("OnTextChanged", function(self, userInput)
-		if userInput then
-			E.body = self:GetText()
-			Changed()
-		end
-	end)
-	text:SetScript("OnEditFocusGained", function() PaintEditor() end)
-	text:SetScript("OnEditFocusLost", function() PaintEditor() end)
-	text:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	card:SetScript("OnMouseUp", function() text:SetFocus() end)
-	E.count = UI.Label(body, nil, "Small")
-	E.count:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", 0, -SMALL)
+	E.count = card.count
 	local drag = UI.Label(body, L.MAC_DRAG, "Small")
 	drag:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -SMALL)
 	drag:SetPoint("RIGHT", E.count, "LEFT", -GAP, 0)
@@ -494,8 +461,8 @@ local function BuildList(content)
 		tooltip = L.MAC_NEW_CHARACTER, onClick = function() New(true) end})
 	E.newCharacter:SetPoint("LEFT", E.newAccount, "RIGHT", GAP, 0)
 
-	R.list = UI.List(content, {rowHeight = ROW, spacing = 2, empty = L.MAC_EMPTY,
-		build = BuildRow, update = UpdateRow, onClick = ClickRow})
+	R.list = UI.List(content, {rowHeight = ROW, spacing = 2, empty = L.MAC_EMPTY, headers = true,
+		build = BuildRow, update = UpdateRow, onClick = ClickRow, selected = IsSelected})
 	R.list:SetPoint("TOPLEFT", R.search, "BOTTOMLEFT", 0, -GAP)
 	R.list:SetPoint("BOTTOM", E.newAccount, "TOP", 0, GAP)
 	R.list:SetWidth(LIST_W)
@@ -539,7 +506,7 @@ end)
 --[[ The window ]]--
 
 function ns.ApplyScale()
-	if frame then frame:SetScale(max(0.7, min(tonumber(ns.db.scale) or 1, 1.5))) end
+	if frame then frame:ApplyScale() end
 end
 
 local function Build()
@@ -547,25 +514,22 @@ local function Build()
 	frame = UI.Window({name = NAME, store = ns.db.positions, medallion = ns.icon, title = L.MAC_TITLE,
 		width = WIDTH, height = HEIGHT, resizable = true, minWidth = MIN_W, minHeight = MIN_H,
 		point = {"LEFT", 60, 40},
+		scale = function() return ns.db.scale end,
+		-- (what was typed saved first, as closing does)
+		titleLink = {text = L.WIN_GAME_WINDOW, tip = L.MAC_GAME_WINDOW_TIP, onClick = function()
+			F.Call(SaveIfChanged)
+			ns.OpenGameWindow()
+		end},
 		onClose = function()
 			F.Call(SaveIfChanged)
 			ShowPicker(false)
 			Listen(false)
 		end})
-	local game = UI.Link(frame.titleBar, {text = L.MAC_GAME_WINDOW, onClick = function()
-		F.Call(SaveIfChanged)
-		ns.OpenGameWindow()
-	end})
-	game:SetPoint("RIGHT", frame.fuiClose, "LEFT", -PAD, 0)
-	UI.AttachTooltip(game, {L.MAC_GAME_WINDOW, L.MAC_GAME_WINDOW_TIP}, "ANCHOR_BOTTOM")
-	frame.fuiTitle:SetPoint("RIGHT", game, "LEFT", -PAD, 0)
-	frame.fuiTitle:SetWordWrap(false)
 
 	local content = frame.content
 	BuildEditor(content)
 	BuildPicker()
 	BuildList(content)
-	ns.ApplyScale()
 	frame:HookScript("OnShow", function()
 		Listen(true)
 		F.Call(Book.Read, Book)
