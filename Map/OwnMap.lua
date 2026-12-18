@@ -514,10 +514,20 @@ function OwnMap:Center(switched)
 	Place()
 end
 
+-- The game's "Map Pin" button (WorldMapTrackingPinButton, on its map's corner) turned on: its next
+-- click on the map sets the waypoint there. The game's own canvas, under ours, never gets that click,
+-- so ours does it (as a Ctrl+click), and the button turns itself off on USER_WAYPOINT_UPDATED (its own
+-- event handler). Only its field is read; nothing is written on it.
+local function PinMode()
+	local button = WorldMapFrame and WorldMapFrame.WorldMapTrackingPinButton
+	return button ~= nil and button.isActive == true and button:IsVisible()
+end
+local pinCursor = false -- the game's map pin as the cursor over our map, in that mode
+
 local function Click()
 	local x, y = OwnMap:Cursor()
 	if not (x and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
-	if IsControlKeyDown() then
+	if IsControlKeyDown() or PinMode() then
 		ns:ToggleWaypoint(mapID, x, y)
 		return
 	end
@@ -596,6 +606,14 @@ local function OnUpdate(_, elapsed)
 		end
 	end
 	if moved then Place() end
+	-- the game's map pin as the cursor while its "Map Pin" mode waits for the click (PinMode)
+	if PinMode() and view:IsMouseOver() then
+		SetCursor("MAP_PIN_CURSOR")
+		pinCursor = true
+	elseif pinCursor then
+		pinCursor = false
+		ResetCursor()
+	end
 	-- the areas after the map is placed: drawn for the scale shown in this frame. Drawn with the
 	-- scale still changing, once more at the next frame (the client may lay out the new scale
 	-- only by then): the last one is right.
@@ -627,6 +645,13 @@ local function Create()
 	view:SetClipsChildren(true)
 	view:EnableMouse(true)
 	view:EnableMouseWheel(true)
+	-- (the map closed with the game's map pin as the cursor: the usual one back)
+	view:HookScript("OnHide", function()
+		if pinCursor then
+			pinCursor = false
+			ResetCursor()
+		end
+	end)
 	local background = view:CreateTexture(nil, "BACKGROUND", nil, -8)
 	background:SetAllPoints()
 	background:SetColorTexture(0, 0, 0, 1)

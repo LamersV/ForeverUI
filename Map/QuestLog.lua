@@ -366,7 +366,13 @@ local function Mark(button)
 	mark.edge:SetPoint("BOTTOMLEFT", 2, 2)
 	mark.count = button:CreateFontString(nil, "ARTWORK")
 	mark.count:SetFontObject(T.font.Small)
-	mark.count:SetPoint("TOPRIGHT", button, "TOPRIGHT", -6, -28)
+	-- (under the track box, its right edge on the box's: the box may sit off the edge, Blizzard/WorldMap.lua)
+	local box = button.Checkbox
+	if box and box.GetObjectType then
+		mark.count:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -6)
+	else
+		mark.count:SetPoint("TOPRIGHT", button, "TOPRIGHT", -6, -28)
+	end
 	mark.count:SetJustifyH("RIGHT")
 	marks[button] = mark
 	return mark

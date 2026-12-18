@@ -711,6 +711,9 @@ end
 -- the game: followed on each).
 local QUEST_BADGE = 20 -- our badge on a quest's button (20 x 20)
 local TRACK_BOX, TRACK_CHECK = 14, 11 -- our track box (the game's art: 14 x 14) and our check in it
+-- the track box off the quest's right edge (the game's sits on it; the headers' sign has room there):
+-- its tag, storyline icon and title are anchored to it, so they come along
+local TRACK_INSET = T.space.sm
 local BAND_ALPHA, BAND_EDGE = 0.10, 0.7 -- the hover band (as the tracker's): its gold wash, its edge
 
 -- the tracking box: its art faded, our box (gold rim under the mouse), our check in the accent
@@ -765,6 +768,12 @@ local function DressQuestRow(button)
 		Hover(false)
 	end
 	DressTrack(button.Checkbox)
+	-- (anchored by the game's XML only, TOPRIGHT 0, -8: set once for each pooled button)
+	local box = button.Checkbox
+	if CanMove(box) and box:GetNumPoints() == 1 then
+		box:ClearAllPoints()
+		box:SetPoint("TOPRIGHT", button, "TOPRIGHT", -TRACK_INSET, -8)
+	end
 	Kit.Font(button.Text, "Body", nil, true)
 	parts[button] = {band = band, edge = edge}
 end
