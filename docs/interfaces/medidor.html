@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Medidor de dano</title>
+<link rel="stylesheet" href="assets/foui.css">
+<script src="assets/foui.js"></script>
+<style>
+	.cv { position: relative; flex: none; }
+	.abs { position: absolute; }
+
+	/* Meter/Window.lua: WIDTH 280, HEIGHT 196 até ser redimensionado (200-640 × 72-800); HEADER_H 28 (T.size.tab), PAD 8;
+	   linhas de barHeight (18) com ROW_GAP 2 entre elas, a partir de 28 + 4; coluna dos valores VALUE_W 96 (buttonMin 80 + 16).
+	   Corpo: Skin.Window (degradê window → windowTop, filete rim, sombra) com a opacidade da opção alpha (0,85); o filete
+	   a rim × (0,3 + 0,7 × alpha) */
+	.mt { position: relative; width: 280px; height: 196px; flex: none; border-radius: var(--radius);
+		background: linear-gradient(to top, rgba(14, 15, 17, .82), rgba(26, 26, 29, .82)); box-shadow: 0 0 20px 4px rgba(0, 0, 0, .75); }
+	.mt::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); border: 1.5px solid rgba(199, 161, 87, .76); pointer-events: none; }
+	.mt.dim { opacity: .85; }
+	/* cabeçalho: modo (chevron 10 textMuted + Heading) a PAD; à direita a engrenagem (20, glifo 14) a 4, a luta (UI.Link
+	   em accent: texto Small + 8 de cada lado, 16 de altura) e o tempo (Number, textMuted); filete rimSoft em y = 28 */
+	.mt .rule { position: absolute; left: 8px; right: 8px; top: 28px; height: 1px; background: var(--rimSoft); }
+	.mt .mode { position: absolute; left: 8px; top: 4px; height: 20px; display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--title); white-space: nowrap; }
+	.mt .mode .glyph { width: 10px; height: 10px; color: var(--textMuted); }
+	.mt .tm { position: absolute; top: 4px; height: 20px; display: flex; align-items: center; font: 12px var(--font-num); color: var(--textMuted); }
+	.mt .ses { position: absolute; top: 6px; height: 16px; padding: 0 8px; display: flex; align-items: center; font-size: 11px; color: var(--accent); white-space: nowrap; }
+	.mt .cog { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; display: grid; place-items: center; }
+	/* arte branca do addon (Theme/Media) pintada por um token, como o SetVertexColor do jogo: a sombra da imagem deslocada */
+	.paint { position: relative; display: inline-block; overflow: hidden; flex: none; }
+	.paint img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: translateX(-400px); filter: drop-shadow(400px 0 0 var(--pc, var(--textMuted))); }
+	/* linha: caixinha do ícone (Skin.Panel: control + rimSoft, 1 para fora do ícone de 16), a barra 4 depois dela
+	   (Bars.Track: trilho track e filete rimSoft 1 para fora; Bars.RoundFill na cor da classe); nome SmallText a 4,
+	   valor Number à direita a 4 (o "(...)" em textMuted); a sua linha: filete accent; sob o mouse: rimStrong */
+	.mt .row { position: absolute; left: 8px; right: 8px; height: 18px; }
+	.mt .row .ic { position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 4px; background: var(--control); border: 1px solid var(--rimSoft); }
+	.mt .row .ic img { position: absolute; left: 0; top: 0; width: 16px; height: 16px; }
+	.mt .row .bar { position: absolute; left: 20px; right: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--track); border: 1px solid var(--rimSoft); overflow: hidden; }
+	.mt .row.noic .bar { left: 0; }
+	.mt .row .bar .f { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 3px;
+		background: linear-gradient(color-mix(in srgb, var(--c) 100%, white 14%), color-mix(in srgb, var(--c) 72%, black)); }
+	.mt .row .nm, .mt .row .vl { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; white-space: nowrap; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.mt .row .nm { left: 4px; right: 100px; font-size: 11px; overflow: hidden; }
+	.mt .row .vl { right: 4px; width: 96px; justify-content: flex-end; gap: 3px; font: 12px var(--font-num); }
+	.mt .row .vl i { font-style: normal; color: var(--textMuted); }
+	.mt .row.me .bar { border-color: var(--accent); }
+	.mt .row.hov .bar { border-color: var(--rimStrong); }
+	.mt .grip { position: absolute; right: 2px; bottom: 2px; width: 16px; height: 16px; }
+	.mt .msg { position: absolute; left: 8px; right: 8px; top: 36px; font-size: 11px; line-height: 1.35; color: var(--textMuted); white-space: pre-line; }
+
+	/* dica (GameTooltip no tema) */
+	.ftip .m { color: var(--textMuted); }
+	.ftip .line span:last-child { color: var(--text); }
+	.ftip .sp { height: 12px; }
+	.ftip .ti { color: var(--title); }
+	.ftip .line img { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+
+	/* menus (o do jogo, na nossa caixa) */
+	.fmenu .mi .fc { min-height: 0; }
+
+	/* caixa do Modo de Edição (Layout/EditMode.lua) */
+	.mover { position: absolute; display: grid; place-items: center; font-size: 11px; color: var(--text); border-radius: 6px;
+		background: var(--accentSoft); border: 1.5px solid var(--edgeHover); }
+	.mover.hover { border-color: var(--accent); }
+
+	/* página de opções (Settings/Panel.lua): linhas de 26, 10 entre elas; escolha = rótulo + menu (240 ou 200) em até 460;
+	   controle deslizante até 420; sub-opção da mesma seção recuada 26 */
+	.optp { width: 700px; padding: 12px 16px 16px; }
+	.optp .rows { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+	.optp .choice { width: 460px; display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-size: 12px; color: var(--text); }
+	.optp .half { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+	.optp .fhead .fb { margin-left: auto; order: 2; }
+	.optp .fs { width: 420px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+	<div>
+		<div class="crumb"><a href="index.html">Interfaces do ForeverUI</a> · HUD</div>
+		<h1>Medidor de dano</h1>
+	</div>
+	<div class="meta">
+		<span>Opcional, desligado por padrão: Opções &gt; Interface &gt; Medidor de dano ou <code>/foui meter</code> (<code>/foui meter reset</code> zera as lutas, <code>/foui meter place</code> volta o painel ao lugar)</span>
+		<span>Código <code>Meter/Core.lua</code> · <code>Meter/Window.lua</code> · <code>Meter/Settings.lua</code></span>
+	</div>
+	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
+</header>
+
+<p class="intro">O medidor de dano próprio do ForeverUI, no lugar do do jogo: um painel do HUD com dano, cura, por segundo, interrupções, dissipações, mortes e dano sofrido, por luta ou geral, barras na cor da classe e a sua linha marcada. Os números são os do próprio medidor do jogo (<code>C_DamageMeter</code>); enquanto o nosso está ligado, o do jogo fica desligado pela chave dele. Em combate o jogo esconde dos addons os números, mas o painel continua mostrando nomes, valores, barras e ordem como vêm; a parte e as magias de cada um chegam depois da luta. O medidor do jogo vestido pela skin (desligado o nosso) está em “Lançamento, auras, rastreador e medidor”.</p>
+
+<section class="scene">
+	<h2>Depois de uma luta em grupo <small>Dano causado, a luta atual; mouse sobre a linha da maga</small></h2>
+	<div class="stage">
+		<div class="ui cv" style="width:640px;height:250px">
+			<div class="mt abs" style="left:350px;top:40px">
+				<span class="mode"><i class="glyph g-chevron"></i>Dano causado</span>
+				<span class="tm" style="left:190px">1:42</span>
+				<span class="ses" style="left:212px">Atual</span>
+				<span class="cog"><span class="paint" style="width:14px;height:14px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
+				<span class="rule"></span>
+				<div class="row" style="top:32px"><span class="ic"><img src="img/Media/Classes/class_rogue.png" alt=""></span><span class="bar"><span class="f" style="--v:100%;--c:var(--c-rogue)"></span><span class="nm">1. Vexx</span><span class="vl">52.4K <i>(514)</i></span></span></div>
+				<div class="row hov" style="top:52px"><span class="ic"><img src="img/Media/Classes/class_mage.png" alt=""></span><span class="bar"><span class="f" style="--v:92%;--c:var(--c-mage)"></span><span class="nm">2. Ilyana</span><span class="vl">48.2K <i>(473)</i></span></span></div>
+				<div class="row me" style="top:72px"><span class="ic"><img src="img/Media/Classes/class_hunter.png" alt=""></span><span class="bar"><span class="f" style="--v:79.6%;--c:var(--c-hunter)"></span><span class="nm">3. Brennor</span><span class="vl">41.7K <i>(409)</i></span></span></div>
+				<div class="row" style="top:92px"><span class="ic"><img src="img/Media/Classes/class_warrior.png" alt=""></span><span class="bar"><span class="f" style="--v:57.4%;--c:var(--c-warrior)"></span><span class="nm">4. Thorgrim</span><span class="vl">30.1K <i>(295)</i></span></span></div>
+				<div class="row" style="top:112px"><span class="ic"><img src="img/Media/Classes/class_priest.png" alt=""></span><span class="bar"><span class="f" style="--v:12%;--c:var(--c-priest)"></span><span class="nm">5. Lunaria</span><span class="vl">6.3K <i>(62)</i></span></span></div>
+				<span class="grip"><span class="paint" style="width:16px;height:16px;--pc:var(--rimSoft)"><img src="img/Theme/Media/grip.png" alt=""></span></span>
+
+				<span class="mk" style="left:-8px;top:190px">1</span>
+				<span class="mk" style="left:40px;top:-6px">2</span>
+				<span class="mk" style="left:200px;top:-6px">3</span>
+				<span class="mk" style="left:234px;top:-6px">4</span>
+				<span class="mk" style="left:276px;top:-6px">5</span>
+				<span class="mk" style="left:180px;top:142px">6</span>
+				<span class="mk" style="left:286px;top:81px">7</span>
+				<span class="mk" style="left:286px;top:61px">8</span>
+				<span class="mk" style="left:280px;top:196px">10</span>
+			</div>
+			<div class="ftip abs" style="left:24px;top:4px;width:300px">
+				<div class="tt" style="color:var(--c-mage)">Ilyana</div>
+				<div class="line"><span class="m">Total</span><span>48.2K</span></div>
+				<div class="line"><span class="m">Por segundo</span><span>473</span></div>
+				<div class="line"><span class="m">Parte</span><span>27.0%</span></div>
+				<div class="sp"></div>
+				<div class="ti">Magias</div>
+				<div class="line"><span><img src="img/game/spell_fire_flamebolt.png" alt="">Bola de Fogo</span><span>31.5K&nbsp;&nbsp;65.4%</span></div>
+				<div class="line"><span><img src="img/game/spell_nature_wispsplode.png" alt="">Explosão Arcana</span><span>11.2K&nbsp;&nbsp;23.2%</span></div>
+				<div class="line"><span><img src="img/game/spell_frost_frostbolt02.png" alt="">Seta de Gelo</span><span>5.5K&nbsp;&nbsp;11.4%</span></div>
+				<div class="m" style="margin-top:2px">Botão direito: o que mostrar. Roda do mouse: rolar.</div>
+				<span class="mk" style="left:-8px;top:10px">9</span>
+			</div>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Painel</b> — um quadro nosso do HUD (não uma janela: sem fechar, sem Esc, sem som), 280 × 196 até ser redimensionado (de 200 × 72 a 640 × 800): o corpo das nossas janelas (degradê escuro, filete dourado fino e sombra) na opacidade da opção “Opacidade do fundo” (85%); as barras e os textos ficam sólidos. Padrão: embaixo à direita (24 px da borda direita, 260 px do pé).<span class="src">Build · PaintBody · WIDTH/HEIGHT · DEFAULT_POINT · Meter/Window.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Modo</b> — o chevron do tema e o que é mostrado, na fonte Heading em amarelo; clique (ou clique direito em qualquer lugar do painel) abre o menu dos modos (cena 2). Arrastar o cabeçalho move o painel.<span class="src">modeButton · ModeMenu · header (OnDragStart)</span></div></li>
+		<li><span class="n">3</span><div><b>Tempo da luta</b> — na fonte de números, cinza; corre a cada segundo só em combate e com o painel à vista.<span class="src">UpdateTimer · StartTicker · ns.Clock</span></div></li>
+		<li><span class="n">4</span><div><b>Luta</b> — “Atual”, “Geral” ou o nome de uma luta anterior, em ciano (o estado escolhido): um link que abre o menu das lutas (cena 2).<span class="src">sessionLink (UI.Link, accent) · SessionMenu · SessionLabel</span></div></li>
+		<li><span class="n">5</span><div><b>Opções</b> — a engrenagem do tema (20 px) abre a página do medidor nas opções (cena 4).<span class="src">cog (UI.IconButton) · F.Settings:Open("meter")</span></div></li>
+		<li><span class="n">6</span><div><b>Linha</b> — o nosso ícone de classe (<code>Media/Classes</code>) numa caixinha; a barra das nossas barras (trilho escuro com filete dourado suave e o preenchimento arredondado na cor da classe; uma criatura fica vermelha se inimiga, amarela senão); “1. Nome” à esquerda e o valor com o por segundo entre parênteses, em cinza, numa coluna de 96 px na fonte de números. A altura das barras é opção (18). Tantas linhas quantas cabem na altura (aqui 8, com 5 pessoas); a roda do mouse rola. A ordem é a que o jogo dá.<span class="src">NewRow · Fill · Layout · Bars.Track · Bars.RoundFill · F.ClassIcon</span></div></li>
+		<li><span class="n">7</span><div><b>A sua linha</b> — filete ciano em volta da barra. Nos modos em que o jogo sempre mostra o jogador, a sua linha toma a última vaga quando a rolagem a esconderia.<span class="src">row.mark · isLocalPlayer · ns.alwaysPlayer · Render</span></div></li>
+		<li><span class="n">8</span><div><b>Sob o mouse</b> — o filete dourado forte em volta da barra; a dica abre à esquerda.<span class="src">row.hover · ShowTip</span></div></li>
+		<li><span class="n">9</span><div><b>Dica</b> — o nome na cor da classe; Total, Por segundo e Parte (rótulos em cinza); depois as magias de quem está na linha (até 8: ícone, nome, valor e a parte dele em %; “... e mais N”) e a ajuda. Só depois da luta: em combate o jogo esconde esses números (cena 3).<span class="src">ShowTip · AddSpells · TIP_SPELLS 8 · ns.ReadSource</span></div></li>
+		<li><span class="n">10</span><div><b>Tamanho</b> — a alça do tema no canto, só com o mouse sobre o painel; arrastar redimensiona e o número de linhas acompanha. “Travar no lugar” desliga a alça e o arrastar do cabeçalho. Lugar e tamanho ficam em <code>ForeverUIDB.meter</code>.<span class="src">grip · CheckGrip · Save (F.SavePoint com o tamanho)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Menus <small>o do modo (clique no nome, ou clique direito no painel) e o da luta (clique em “Atual”)</small></h2>
+	<div class="stage">
+		<div class="col has-mk">
+			<div class="ui fmenu" style="width:220px">
+				<div class="mh">Dano</div>
+				<div class="mi"><label class="fc radio on"><span class="box"></span>Dano causado</label></div>
+				<div class="mi is-hover"><label class="fc radio"><span class="box"></span>Dano por segundo</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Dano sofrido</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Dano evitável sofrido</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Dano nos inimigos</label></div>
+				<div class="mh">Cura</div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Cura realizada</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Cura por segundo</label></div>
+				<div class="mh">Ações</div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Interrupções</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Dissipações</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Mortes</label></div>
+			</div>
+			<span class="cap">o que mostrar</span>
+			<span class="mk" style="left:8px;top:10px">11</span>
+		</div>
+		<div class="col has-mk">
+			<div class="ui fmenu" style="width:220px">
+				<div class="mh">Lutas</div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Hogger [1:42]</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Ladrão Defias [0:38]</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Luta 3 [0:21]</label></div>
+				<div class="sep"></div>
+				<div class="mi"><label class="fc radio on"><span class="box"></span>Luta atual</label></div>
+				<div class="mi"><label class="fc radio"><span class="box"></span>Geral</label></div>
+				<div class="sep"></div>
+				<div class="mi is-hover">Zerar todas as lutas</div>
+			</div>
+			<span class="cap">a luta</span>
+			<span class="mk" style="left:8px;top:10px">12</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">11</span><div><b>O que mostrar</b> — o menu do jogo, na nossa caixa, com os grupos do medidor do jogo: Dano, Cura e Ações; o atual marcado. As regras de cada modo são as do jogo: no DPS e na cura por segundo, o por segundo vem primeiro e o total entre parênteses; interrupções, dissipações e mortes sem por segundo; “Dano nos inimigos” sem ícone de classe.<span class="src">ModeMenu · ns.CATEGORIES · ns.perSecondFirst · ns.noPerSecond · ns.noIcon</span></div></li>
+		<li><span class="n">12</span><div><b>Lutas</b> — as anteriores que o jogo guarda, com o nome que ele dá (ou “Luta N”) e a duração; depois Luta atual e Geral; por fim “Zerar todas as lutas”, que pergunta antes no diálogo do tema (botão vermelho): “Zerar todas as lutas do medidor de dano (as do jogo também)?”. A escolha de uma luta antiga vale só nesta sessão (depois volta para Atual ou Geral).<span class="src">SessionMenu · ns.PastSessions · ns.AskReset (UI.Confirm danger)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>Em combate, mortes, vazio e Modo de Edição <small>o mesmo painel em outros estados</small></h2>
+	<div class="stage">
+		<div class="col has-mk" style="gap:6px">
+			<div class="ui ftip" style="width:280px">
+				<div class="tt" style="color:var(--c-rogue)">Vexx</div>
+				<div class="m">A parte e as magias aparecem depois da luta (o jogo as esconde dos addons durante ela).</div>
+				<div class="m">Botão direito: o que mostrar. Roda do mouse: rolar.</div>
+				<span class="mk" style="left:-8px;top:10px">14</span>
+			</div>
+			<div class="ui mt" style="height:116px">
+				<span class="mode"><i class="glyph g-chevron"></i>Dano por segundo</span>
+				<span class="tm" style="left:190px">0:37</span>
+				<span class="ses" style="left:212px">Atual</span>
+				<span class="cog"><span class="paint" style="width:14px;height:14px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
+				<span class="rule"></span>
+				<div class="row hov" style="top:32px"><span class="ic"><img src="img/Media/Classes/class_rogue.png" alt=""></span><span class="bar"><span class="f" style="--v:100%;--c:var(--c-rogue)"></span><span class="nm">1. Vexx</span><span class="vl">505 <i>(18.7K)</i></span></span></div>
+				<div class="row" style="top:52px"><span class="ic"><img src="img/Media/Classes/class_mage.png" alt=""></span><span class="bar"><span class="f" style="--v:88%;--c:var(--c-mage)"></span><span class="nm">2. Ilyana</span><span class="vl">446 <i>(16.5K)</i></span></span></div>
+				<div class="row me" style="top:72px"><span class="ic"><img src="img/Media/Classes/class_hunter.png" alt=""></span><span class="bar"><span class="f" style="--v:81%;--c:var(--c-hunter)"></span><span class="nm">3. Brennor</span><span class="vl">411 <i>(15.2K)</i></span></span></div>
+				<div class="row" style="top:92px"><span class="ic"><img src="img/Media/Classes/class_warrior.png" alt=""></span><span class="bar"><span class="f" style="--v:54%;--c:var(--c-warrior)"></span><span class="nm">4. Thorgrim</span><span class="vl">273 <i>(10.1K)</i></span></span></div>
+				<span class="mk" style="left:-8px;top:62px">13</span>
+			</div>
+			<span class="cap">em combate (aqui com 116 px de altura)</span>
+		</div>
+
+		<div class="col has-mk" style="gap:6px">
+			<div class="ui ftip" style="width:220px">
+				<div class="tt" style="color:var(--c-warrior)">Thorgrim</div>
+				<div style="color:var(--text)">Morreu aos 1:12 da luta.</div>
+				<div style="color:var(--accent)">Clique: o resumo da morte.</div>
+			</div>
+			<div class="ui mt" style="height:76px">
+				<span class="mode"><i class="glyph g-chevron"></i>Mortes</span>
+				<span class="tm" style="left:190px">1:42</span>
+				<span class="ses" style="left:212px">Atual</span>
+				<span class="cog"><span class="paint" style="width:14px;height:14px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
+				<span class="rule"></span>
+				<div class="row hov" style="top:32px"><span class="ic"><img src="img/Media/Classes/class_warrior.png" alt=""></span><span class="bar"><span class="f" style="--v:100%;--c:var(--c-warrior)"></span><span class="nm">Thorgrim</span><span class="vl">1:12</span></span></div>
+				<div class="row" style="top:52px"><span class="ic"><img src="img/Media/Classes/class_priest.png" alt=""></span><span class="bar"><span class="f" style="--v:100%;--c:var(--c-priest)"></span><span class="nm">Lunaria</span><span class="vl">1:30</span></span></div>
+				<span class="mk" style="left:-8px;top:42px">15</span>
+			</div>
+			<span class="cap">Mortes</span>
+		</div>
+
+		<div class="col has-mk" style="gap:6px">
+			<div class="ui mt" style="height:150px">
+				<span class="mode"><i class="glyph g-chevron"></i>Dano causado</span>
+				<span class="ses" style="left:212px">Atual</span>
+				<span class="cog"><span class="paint" style="width:14px;height:14px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
+				<span class="rule"></span>
+				<div class="msg">Nada nesta luta ainda.
+
+Se continuar vazio depois de uma luta, desligue "Esconder o medidor do jogo" nas opções (e esconda o do jogo pelo Modo de Edição).</div>
+				<span class="mk" style="left:-8px;top:44px">16</span>
+			</div>
+			<span class="cap">sem nenhuma luta guardada</span>
+		</div>
+
+		<div class="col has-mk" style="gap:6px">
+			<div class="ui" style="position:relative;width:280px;height:116px">
+				<div class="mt dim" style="position:absolute;left:0;top:0;height:116px">
+					<span class="mode"><i class="glyph g-chevron"></i>Dano causado</span>
+					<span class="ses" style="left:212px">Atual</span>
+					<span class="cog"><span class="paint" style="width:14px;height:14px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
+					<span class="rule"></span>
+				</div>
+				<div class="mover hover" style="left:0;top:0;width:280px;height:116px">Medidor de dano</div>
+				<span class="mk" style="left:12px;top:12px">17</span>
+			</div>
+			<span class="cap">no Modo de Edição</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">13</span><div><b>Em combate</b> — o jogo esconde dos addons os números da luta, mas deixa mostrá-los: nomes, valores, barras e ordem aparecem como vêm (direto no texto e na barra, sem conta nenhuma). Aqui no modo Dano por segundo: o por segundo primeiro e o total entre parênteses. Atualiza no máximo a cada 0,3 s, e de novo meio segundo depois do fim da luta.<span class="src">Fill · Abbrev (AbbreviateLargeNumbers) · SetBar · REFRESH · AFTER_FIGHT</span></div></li>
+		<li><span class="n">14</span><div><b>Dica em combate</b> — só o nome (quando o jogo deixa) e o aviso de que a parte e as magias aparecem depois da luta.<span class="src">ShowTip · L.MTR_TIP_COMBAT</span></div></li>
+		<li><span class="n">15</span><div><b>Mortes</b> — uma linha por morte: o nome (sem número), a barra cheia na cor da classe e o momento da luta em que morreu. A dica diz “Morreu aos 1:12 da luta.” e o clique abre o resumo da morte (a nossa janela do registro de mortes).<span class="src">Fill (deathRecapID) · OpenDeathRecapUI · Hub/DeathLog.lua</span></div></li>
+		<li><span class="n">16</span><div><b>Vazio</b> — “Nada nesta luta ainda.” em cinza; fora de combate, sem nenhuma luta guardada e com “Esconder o medidor do jogo” ligado, mais a dica de desligar essa opção (caso o jogo pare de juntar os dados com o medidor dele desligado). Se o jogo esconder a lista inteira numa luta: “Nesta luta o jogo esconde esta lista dos addons: ela volta quando a luta acabar.”<span class="src">MessageFor · L.MTR_EMPTY · L.MTR_NO_DATA_HINT · L.MTR_HIDDEN</span></div></li>
+		<li><span class="n">17</span><div><b>Modo de Edição</b> — a caixa “Medidor de dano” sobre o painel: arrastar move; as opções da caixa são as da página (Mostrar, altura das barras, opacidade, travar).<span class="src">F.HUD:Register (ForeverUIMeter)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>A página de opções <small>Opções &gt; Interface &gt; Medidor de dano, só a parte da página (a janela é a da página Opções)</small></h2>
+	<div class="stage">
+		<div class="ui fw optp">
+			<span class="t-title">Medidor de dano</span>
+			<p class="fnote" style="margin:4px 0 0;max-width:670px">O medidor de dano próprio do ForeverUI, no lugar do do jogo: dano, cura, por segundo, interrupções, dissipações, mortes, dano sofrido, por luta ou geral, barras na cor da classe, a sua linha marcada, as magias de cada um na dica depois da luta. Ele lê os dados do próprio medidor do jogo.</p>
+			<div class="rows">
+				<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Medidor de dano do ForeverUI</label>
+				<label class="fc on indent"><span class="box"><i class="glyph g-check"></i></span>Esconder o medidor do jogo</label>
+				<div class="choice indent" style="width:434px"><span>O que mostrar</span><span class="fi fd" style="width:240px">Dano causado<i class="glyph g-chevron"></i></span></div>
+				<div class="choice indent" style="width:434px"><span>Luta</span><span class="fi fd" style="width:200px">Luta atual<i class="glyph g-chevron"></i></span></div>
+				<span class="indent"><span class="fb">Zerar todas as lutas</span></span>
+
+				<div class="fhead">Aparência <span class="fb ghost small">Restaurar</span></div>
+				<div class="choice"><span>Mostrar</span><span class="fi fd" style="width:200px">Sempre<i class="glyph g-chevron"></i></span></div>
+				<div class="fs" style="--v:28.6%"><span class="lbl">Altura das barras</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">18</span></div>
+				<div class="fs" style="--v:85%"><span class="lbl">Opacidade do fundo</span><span class="track"><span class="fill"></span><span class="thumb"></span></span><span class="val">85%</span></div>
+				<div class="half">
+					<label class="fc on"><span class="box"><i class="glyph g-check"></i></span>Ícones de classe</label>
+					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Travar no lugar</label>
+				</div>
+				<span><span class="fb">Voltar o medidor ao lugar e tamanho iniciais</span></span>
+				<p class="fnote" style="margin:0">Em combate o jogo esconde os números dos addons: o medidor os mostra como o jogo dá (nomes, valores, barras e ordem continuam aparecendo), e a parte e as magias de cada um vêm depois da luta.</p>
+			</div>
+			<span class="mk" style="left:12px;top:84px">18</span>
+			<span class="mk" style="left:38px;top:120px">19</span>
+			<span class="mk" style="left:38px;top:160px">20</span>
+			<span class="mk" style="left:12px;top:290px">21</span>
+			<span class="mk" style="left:12px;top:528px">22</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">18</span><div><b>Ligar</b> — “Medidor de dano do ForeverUI”, desligado por padrão; ligado, o nosso aparece e o do jogo some na hora, sem /reload (desligado: o do jogo volta, com a skin dele se ela estiver ligada).<span class="src">enabled · ns:Apply · Meter/Settings.lua</span></div></li>
+		<li><span class="n">19</span><div><b>Esconder o medidor do jogo</b> (ligado por padrão) — pela chave do próprio jogo (a variável <code>damageMeterEnabled</code>), sempre fora de combate; volta como estava quando o nosso desliga.<span class="src">hideGame · ns.ApplyGame · gameCVar</span></div></li>
+		<li><span class="n">20</span><div><b>O que mostrar, Luta e Zerar</b> — o modo e a luta do painel (os mesmos dos menus da cena 2) e o zerar, que pergunta antes. Sub-opções: ficam cinza com o medidor desligado.<span class="src">mode · session · ns.AskReset</span></div></li>
+		<li><span class="n">21</span><div><b>Aparência</b> — Mostrar (Sempre, Em grupo, Em combate e um pouco depois: 10 s), altura das barras (14 a 28), opacidade do fundo, ícones de classe, travar no lugar e o botão que volta o painel ao lugar e ao tamanho iniciais. Tudo muda na hora.<span class="src">visibility · barHeight · alpha · classIcons · locked · ResetPosition · LINGER</span></div></li>
+		<li><span class="n">22</span><div><b>Nota</b> — o que o jogo esconde em combate.<span class="src">L.MTR_SET_NOTE</span></div></li>
+	</ol>
+</section>
+
+<div class="notes">
+	<h3>O que o HTML não mostra</h3>
+	<ul>
+		<li>Nomes, valores e magias são exemplos. A abreviação dos números (“48.2K”) é a do jogo (<code>AbbreviateLargeNumbers</code>), que pode escrever de outro jeito no cliente em português; as porcentagens usam ponto (“27.0%”).</li>
+		<li>O preenchimento arredondado (<code>Bars.RoundFill</code>) tem o brilho e os cantos da arte do tema; aqui é um degradê com cantos de 3 px. A engrenagem e a alça são a arte branca do tema pintada (aqui por sombra da imagem).</li>
+		<li>Com a visibilidade “Em combate” ou “Em grupo” e o painel escondido, a caixa do Modo de Edição aparece sobre o lugar vazio dele.</li>
+		<li>Em instâncias o nome pode vir escondido pelo jogo: aparece como vem, mas sem recorte nem cor pelo nome. O ícone de especialização do jogo fica sempre escondido dos addons: o painel usa o nosso ícone de classe.</li>
+		<li>Não testado no jogo (R65): se o jogo parar de juntar os dados com o medidor dele desligado, o painel fica vazio e mostra a dica da cena 3.</li>
+	</ul>
+</div>
+</body>
+</html>

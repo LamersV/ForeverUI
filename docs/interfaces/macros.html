@@ -19,11 +19,13 @@
 	.mw .bar { position: relative; display: flex; align-items: center; gap: 8px; height: 24px; flex: none; }
 	.mw .bar .fi { width: 160px; }
 	.mw .mlist { flex: 1; min-height: 0; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: 4px 22px 4px 4px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; position: relative; }
-	.mw .hd { height: 36px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 13px; color: var(--title); }
+	/* cabeçalho do UI.List (headers): Body 12 dourado a 8 px, valor em Small à direita, filete rimSoft no pé; sem mouse */
+	.mw .hd { height: 36px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 12px; color: var(--title); position: relative; }
+	.mw .hd::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 1px; background: var(--rimSoft); }
 	.mw .hd small { font-size: 11px; color: var(--textMuted); }
 	.mw .mr { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; border-radius: 4px; position: relative; }
 	.mw .mr.hov { background: var(--goldSoft); }
-	.mw .mr.sel { background: var(--accentSoft); }
+	.mw .mr.sel, .mw .mr.sel.hov { background: var(--accentSoft); } /* (selecionada: só ciano, também sob o mouse) */
 	.mw .mr .slot { width: 30px; height: 30px; } .mw .mr .slot > img { width: 28px; height: 28px; }
 	.mw .mr .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 	.mw .mr .nm { font-size: 12px; color: var(--text); white-space: nowrap; }
@@ -36,7 +38,8 @@
 	.mw .ed .top .rows { display: flex; flex-direction: column; gap: 2px; }
 	.mw .ed .top .r1 { display: flex; gap: 8px; align-items: center; }
 	.mw .ed .top .fi { width: 220px; }
-	.mw .ed .txt { flex: 1; background: var(--control); border: 1.5px solid var(--accent); border-radius: var(--radius); padding: 8px; font-size: 12px; color: var(--text); white-space: pre; line-height: 1.6; position: relative; }
+	/* UI.TextArea box "control", inset 8: o texto fica 8 + scrollBar 10 + 6 longe da direita (o lugar da barra); filete ciano com o foco */
+	.mw .ed .txt { flex: 1; background: var(--control); border: 1.5px solid var(--accent); border-radius: var(--radius); padding: 8px 24px 8px 8px; font-size: 12px; color: var(--text); white-space: pre; line-height: 1.6; position: relative; overflow: hidden; }
 	.mw .ed .cnt { display: flex; justify-content: space-between; font-size: 11px; color: var(--textMuted); }
 	.mw .ed .foot { position: relative; display: flex; gap: 8px; align-items: center; height: 24px; }
 	.mw .ed .foot .sp { flex: 1; }
@@ -129,16 +132,16 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Título</b> — quantas macros há na conta (de 120) e no personagem (de 30).<span class="src">UpdateTitle · Macros/Window.lua</span></div></li>
-		<li><span class="n">2</span><div><b>Janela do jogo</b> — salva o que mudou e abre a do jogo (com a skin) até fechar; <code>/foui macros</code> volta para a nossa.<span class="src">ns.OpenGameWindow · Macros/Core.lua</span></div></li>
+		<li><span class="n">2</span><div><b>Janela do jogo</b> — o link da barra de título (o mesmo das outras janelas próprias): salva o que mudou e abre a do jogo (com a skin) até fechar; <code>/foui macros</code> volta para a nossa.<span class="src">UI.Window titleLink · Macros/Window.lua:519 · Kit.StandIn (Macros/Core.lua)</span></div></li>
 		<li><span class="n">3</span><div><b>Busca</b> — pelo nome ou pelo texto da macro, sem acento e sem diferença de maiúsculas.<span class="src">F.Fold · Fill · Macros/Window.lua</span></div></li>
 		<li><span class="n">4</span><div><b>Fora das barras</b> — só as macros que nenhum espaço das barras de ação tem (pelo nome que o espaço mostra).<span class="src">NamesOnBars · Macros/Core.lua</span></div></li>
-		<li><span class="n">5</span><div><b>Conta e Personagem</b> — as duas listas numa só, cada uma com o seu cabeçalho e a contagem.<span class="src">Fill · Macros/Window.lua</span></div></li>
-		<li><span class="n">6</span><div><b>Selecionada</b> — clique seleciona (ciano); trocar de macro salva a anterior, como o jogo. Arrastar a linha leva a macro para uma barra.<span class="src">Select · Macros/Window.lua</span></div></li>
+		<li><span class="n">5</span><div><b>Conta e Personagem</b> — as duas listas numa só, cada uma com o seu cabeçalho (o do <code>UI.List</code>: dourado, a contagem à direita e o filete no pé). O cabeçalho não acende, não aceita clique nem arrasto.<span class="src">Fill · Macros/Window.lua:83 · UI.List (headers)</span></div></li>
+		<li><span class="n">6</span><div><b>Selecionada</b> — clique seleciona: a linha fica ciano, também sob o mouse (sem o dourado do realce por cima). Trocar de macro salva a anterior, como o jogo. Arrastar a linha leva a macro para uma barra.<span class="src">IsSelected · Select · Macros/Window.lua:144</span></div></li>
 		<li><span class="n">7</span><div><b>Fora das barras</b> — em âmbar, quando nenhuma barra tem a macro. A dica mostra o texto inteiro.<span class="src">UpdateRow · Macros/Window.lua</span></div></li>
 		<li><span class="n">8</span><div><b>Ícone</b> — clique abre a escolha de ícones no lugar do texto: busca pelo nome das suas magias e itens (e dos arquivos do jogo, quando ele dá o nome), a grade com todos, o ponto de interrogação primeiro (segue o #showtooltip). Arrastar o ícone leva a macro.<span class="src">ShowPicker · ns.IconsFor</span></div></li>
 		<li><span class="n">9</span><div><b>Nome</b> — até 16 letras; Enter salva. Ao lado, em qual lista ela está.<span class="src">E.nameBox · Macros/Window.lua</span></div></li>
 		<li><span class="n">10</span><div><b>Mover</b> — leva a macro (como está no editor) para a outra lista. As barras só a mantêm se o nome continuar o mesmo.<span class="src">ns.Move · Macros/Core.lua</span></div></li>
-		<li><span class="n">11</span><div><b>Texto</b> — até 255 caracteres, com a contagem embaixo (âmbar no limite).<span class="src">E.text · PaintEditor</span></div></li>
+		<li><span class="n">11</span><div><b>Texto</b> — a caixa de texto comum: o filete acende ciano com o foco, o texto rola quando passa da caixa e acompanha o cursor (a barra só aparece então, à direita, num lugar reservado). Até 255 letras, com a contagem “n / 255” embaixo, em letras como a do jogo (âmbar no limite); Esc sai do texto.<span class="src">UI.TextArea · Macros/Window.lua:322 · PaintEditor</span></div></li>
 		<li><span class="n">12</span><div><b>Apagar</b> — pergunta antes.<span class="src">ns.Delete · Macros/Core.lua</span></div></li>
 		<li><span class="n">13</span><div><b>Não salva / Desfazer</b> — aparece quando algo mudou; Desfazer volta ao que está salvo. Em combate, no lugar, “Fora de combate: o jogo não deixa mudar macros agora” e os botões desligam.<span class="src">PaintEditor · Macros/Window.lua</span></div></li>
 		<li><span class="n">14</span><div><b>Salvar</b> — guarda nome, ícone e texto (o jogo reordena a lista pelo nome).<span class="src">ns.Save · Macros/Core.lua</span></div></li>

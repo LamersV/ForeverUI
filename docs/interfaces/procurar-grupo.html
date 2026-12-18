@@ -15,7 +15,6 @@
 	.gw .rail .fnav { width: 40px; }
 	.gw .rail .ni { justify-content: center; padding: 0; height: 34px; }
 	.gw .rail .ni img { width: 20px; height: 20px; }
-	.gw .rail .ni img.crop { object-fit: cover; clip-path: inset(8%); transform: scale(1.18); }
 	.gw .vdiv { position: absolute; left: 46px; top: 0; bottom: 0; width: 1px; background: var(--line); }
 	/* resultados: de 52 até 12 antes do painel de filtros; filtros: 440 à direita, até 24 do fundo */
 	.gw .results { position: absolute; left: 52px; top: 0; width: 472px; bottom: 24px; }
@@ -74,6 +73,11 @@
 	.fmenu .mi.half .ck { background: var(--accentSoft); border-color: var(--accent); }
 	.fmenu .mi .sub { margin-left: auto; width: 10px; height: 10px; color: var(--textMuted); }
 	.fmenu .mi img { width: 16px; height: 16px; }
+	/* arte branca do addon (Theme/Media) pintada por um token, como o SetVertexColor do jogo: a sombra da imagem deslocada */
+	.paint { position: relative; display: inline-block; overflow: hidden; flex: none; }
+	.paint img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: translateX(-400px); filter: drop-shadow(400px 0 0 var(--pc, var(--textMuted))); }
+	/* marca de guilda ou amigo antes do nome (16 px, os nossos ícones pintados: Media/Micro/micro_guild, Media/Tabs/social_friends) */
+	.rel { width: 16px; height: 16px; flex: none; }
 </style>
 </head>
 <body>
@@ -104,9 +108,9 @@
 				<div class="rail">
 					<div class="fnav">
 						<div class="ni on"><img src="img/Groups/Media/icon.png" alt=""></div>
-						<div class="ni"><img class="crop" src="img/game/inv_sidetab_groupfinder_c60.png" alt=""></div>
-						<div class="ni"><img class="crop" src="img/game/inv_sidetab_groupbrowsing_c60.png" alt=""></div>
-						<div class="ni"><img class="crop" src="img/game/inv_sidetab_wholist_c60.png" alt=""></div>
+						<div class="ni"><img src="img/Media/Tabs/lfg_listing.png" alt=""></div>
+						<div class="ni"><img src="img/Media/Tabs/lfg_browse.png" alt=""></div>
+						<div class="ni"><img src="img/Media/Tabs/lfg_who.png" alt=""></div>
 					</div>
 					<span class="mk" style="left:20px;top:17px">1</span>
 					<span class="mk" style="left:34px;top:70px">2</span>
@@ -121,15 +125,15 @@
 							<span class="nm" style="color:var(--c-paladin)">Aldrenor</span>
 							<span class="act">Minas Mortas  || Tranquilo</span>
 							<span class="data" style="right:56px"><span><img src="img/Media/Classes/role_tank.png" alt="">1</span><span><img class="dim" src="img/Media/Classes/role_healer.png" alt="">0</span><span><img src="img/Media/Classes/role_damage.png" alt="">2</span></span>
-							<span class="ab" style="right:28px"><img src="img/game/inv_letter_15.png" alt=""></span>
+							<span class="ab" style="right:28px"><img src="img/Media/Dialogue/gossip_talk.png" alt=""></span>
 							<span class="ab" style="right:4px"><i class="glyph g-plus"></i></span>
 						</div>
 						<div class="lr hov">
 							<img class="lead" src="img/Groups/Media/icon.png" alt="">
-							<span class="nm"><span class="ico ph" style="width:16px;height:16px;font-size:9px">G</span><span style="color:var(--c-mage)">Kaelyth</span></span>
+							<span class="nm"><img class="rel" src="img/Media/Micro/micro_guild.png" alt=""><span style="color:var(--c-mage)">Kaelyth</span></span>
 							<span class="act">3 atividades  || Experiente</span>
 							<span class="data" style="right:56px"><span><img class="dim" src="img/Media/Classes/role_tank.png" alt="">0</span><span><img src="img/Media/Classes/role_healer.png" alt="">1</span><span><img src="img/Media/Classes/role_damage.png" alt="">2</span></span>
-							<span class="ab" style="right:28px"><img src="img/game/inv_letter_15.png" alt=""></span>
+							<span class="ab" style="right:28px"><img src="img/Media/Dialogue/gossip_talk.png" alt=""></span>
 							<span class="ab" style="right:4px"><i class="glyph g-plus"></i></span>
 						</div>
 						<div class="lr">
@@ -137,15 +141,15 @@
 							<span class="nm"><span style="color:var(--c-warrior)">Thorgrim</span><img src="img/Media/GroupFinder/new_players.png" alt="" style="width:16px;height:16px"></span>
 							<span class="act">Fortaleza de Presa Negra  || Tranquilo</span>
 							<span class="data" style="right:56px"><span><img src="img/Media/Classes/role_tank.png" alt="">1</span><span><img src="img/Media/Classes/role_healer.png" alt="">1</span><span><img src="img/Media/Classes/role_damage.png" alt="">1</span></span>
-							<span class="ab" style="right:28px"><img src="img/game/inv_letter_15.png" alt=""></span>
+							<span class="ab" style="right:28px"><img src="img/Media/Dialogue/gossip_talk.png" alt=""></span>
 							<span class="ab" style="right:4px"><i class="glyph g-plus"></i></span>
 						</div>
 						<div class="lr">
 							<img class="lead" src="img/Groups/Media/icon.png" alt="">
-							<span class="nm" style="color:var(--c-druid)">Sylvara</span>
+							<span class="nm"><img class="rel" src="img/Media/Tabs/social_friends.png" alt=""><span style="color:var(--c-druid)">Sylvara</span></span>
 							<span class="act">Cavernas Lamentosas</span>
 							<span class="data" style="right:56px"><span><img class="dim" src="img/Media/Classes/role_tank.png" alt="">0</span><span><img src="img/Media/Classes/role_healer.png" alt="">1</span><span><img src="img/Media/Classes/role_damage.png" alt="">3</span></span>
-							<span class="ab" style="right:28px"><img src="img/game/inv_letter_15.png" alt=""></span>
+							<span class="ab" style="right:28px"><img src="img/Media/Dialogue/gossip_talk.png" alt=""></span>
 							<span class="ab" style="right:4px"><i class="glyph g-plus"></i></span>
 						</div>
 						<div class="lr off">
@@ -214,7 +218,7 @@
 					<span class="pa fb primary" style="left:332px;top:12px;width:96px">Buscar</span>
 					<span class="pa fi" style="left:12px;top:44px;width:246px"><i class="glyph g-search"></i><span class="ph">Filtrar resultados</span></span>
 					<span class="pa fb" style="left:266px;top:44px;width:130px">Verificar funções</span>
-					<span class="pa fib" style="left:404px;top:44px"><img src="img/game/inv_misc_gear_01.png" alt="" style="width:16px;height:16px;filter:grayscale(1) brightness(1.3)"></span>
+					<span class="pa fib" style="left:404px;top:44px"><span class="paint" style="width:16px;height:16px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
 					<div class="pa ftabs" style="left:12px;top:76px;right:12px">
 						<span class="ftab on">Filtros</span>
 						<span class="ftab" style="padding-right:26px">Sussurros<span class="badge num">2</span></span>
@@ -295,14 +299,14 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Trilho</b> — 40 px; este localizador sempre escolhido no alto.<span class="src">Window.lua:19, 82-103</span></div></li>
-		<li><span class="n">2</span><div><b>Abas do jogo</b> — Criar anúncio, Procurar grupos e Lista de Quem abrem o localizador da Blizzard (fora de combate); ícones de 20 px com a borda cortada.<span class="src">Window.lua:25-45</span></div></li>
+		<li><span class="n">2</span><div><b>Abas do jogo</b> — Criar anúncio, Procurar grupos e Lista de Quem abrem o localizador da Blizzard (fora de combate); os nossos ícones pintados (<code>Media/Tabs/lfg_listing</code>, <code>lfg_browse</code>, <code>lfg_who</code>, os mesmos que a skin dá às abas da janela do jogo), inteiros, de 20 px.<span class="src">Window.lua (BLIZZARD_TABS) · Blizzard/GroupFinder.lua</span></div></li>
 		<li><span class="n">3</span><div><b>Divisor “Grupos” / “Jogadores”</b> — título dourado com − / + e um filete; clique recolhe.<span class="src">List.lua:335-358, 459-472</span></div></li>
 		<li><span class="n">4</span><div><b>Linha de grupo</b> — a linha do próprio jogo (LFGBrowseSearchEntry) com as nossas fontes e cores; o nome do líder na cor da classe.<span class="src">List.lua:161-177, 268-332</span></div></li>
 		<li><span class="n">5</span><div><b>Atividade e extras</b> — nome da atividade (ou “3 atividades”), depois “|| zona” (jogador sozinho) e “|| estilo de jogo”, em texto pequeno cinza.<span class="src">List.lua:140-159, 202-209</span></div></li>
 		<li><span class="n">6</span><div><b>Funções</b> — o quadro do jogo: quantos tanques, curas e danos o grupo tem; para quem está sozinho, as funções que marcou.<span class="src">List.lua:215-233</span></div></li>
-		<li><span class="n">7</span><div><b>Pedir para entrar</b> — só em grupos: sussurra o líder com a mensagem pronta (no idioma escolhido embaixo).<span class="src">List.lua:62-75, 306</span></div></li>
+		<li><span class="n">7</span><div><b>Pedir para entrar</b> — só em grupos: sussurra o líder com a mensagem pronta (no idioma escolhido embaixo). Botão de 22 px com o balão de conversa pintado (<code>Media/Dialogue/gossip_talk</code>, emprestado do diálogo até existir a folha do localizador; o botão tinge o ícone de leve).<span class="src">List.lua (ASK_ICON) · ns.ActionButton (Groups/Core.lua)</span></div></li>
 		<li><span class="n">8</span><div><b>Convidar</b> — o jogo decide se é convidar o jogador ou pedir ao líder; também sussurra a mensagem. Botões de ícone de 22 px.<span class="src">List.lua:52-60, 304 · Widgets.lua:129-139</span></div></li>
-		<li><span class="n">9</span><div><b>Sob o mouse</b> — o realce dourado do tema em vez da barra azul do jogo; a dica do jogo abre ao lado. Ícone de guilda/amigo antes do nome.<span class="src">List.lua:288-298, 91-112</span></div></li>
+		<li><span class="n">9</span><div><b>Sob o mouse</b> — o realce dourado do tema em vez da barra azul do jogo; a dica do jogo abre ao lado. Antes do nome, a marca de guilda (o ícone pintado da guilda do micromenu) ou de amigo (o de amigos da janela social), 16 px, com a dica “Membro da guilda” ou “Amigo”.<span class="src">List.lua (RELATION_ICON, LayOutName)</span></div></li>
 		<li><span class="n">10</span><div><b>Anúncio removido</b> — tudo em cinza, sem botões.<span class="src">List.lua:35-37, 164-176</span></div></li>
 		<li><span class="n">11</span><div><b>Jogador sozinho</b> — ícone da classe, “Nv 19” e o nome; só o botão de convidar.<span class="src">List.lua:119-137</span></div></li>
 		<li><span class="n">12</span><div><b>Rodapé</b> — quantos grupos e jogadores e a hora da busca.<span class="src">List.lua:372-379 · Window.lua:127-168</span></div></li>
@@ -311,7 +315,7 @@
 		<li><span class="n">15</span><div><b>Buscar</b> — o único botão principal da janela (96 px); só os filtros mudam o que aparece depois de buscar.<span class="src">Filters.lua:439-455</span></div></li>
 		<li><span class="n">16</span><div><b>Filtrar resultados</b> — estreita a lista atual enquanto você digita, sem buscar de novo.<span class="src">Filters.lua:439-491</span></div></li>
 		<li><span class="n">17</span><div><b>Verificar funções</b> — 130 px; desligado fora de grupo ou sem ser líder/assistente (a dica explica).<span class="src">Filters.lua:422-437, 439-491</span></div></li>
-		<li><span class="n">18</span><div><b>Opções</b> — engrenagem (24 px) sob o Buscar.<span class="src">Filters.lua:439-491</span></div></li>
+		<li><span class="n">18</span><div><b>Opções</b> — a engrenagem do tema (botão de 24 px, glifo de 16) sob o Buscar.<span class="src">Filters.lua (gear = UI.IconButton cog)</span></div></li>
 		<li><span class="n">19</span><div><b>Abas</b> — Filtros e Sussurros; os não lidos em dourado no canto da aba (ver a página Sussurros).<span class="src">Filters.lua:643-680</span></div></li>
 		<li><span class="n">20</span><div><b>Seção</b> — título dourado com −/+ (18 px) e filete; recolher guarda a escolha.<span class="src">Widgets.lua:155-220 · Filters.lua:319-342</span></div></li>
 		<li><span class="n">21</span><div><b>Meus filtros · Salvar · Restaurar</b> — links pequenos no título; salvar pede um nome no diálogo do tema.<span class="src">Filters.lua:348-415, 493-540</span></div></li>
@@ -383,10 +387,10 @@
 <div class="notes">
 	<h3>O que o HTML não mostra</h3>
 	<ul>
-		<li>As linhas são o modelo da Blizzard (<code>LFGBrowseSearchEntryTemplate</code>) e o quadro de funções também: a altura de 36 px, o ícone de grupo (aqui o ícone do localizador), o ícone de guilda (aqui “G”) e o de “pedir para entrar” (aqui um envelope) são aproximados.</li>
+		<li>As linhas são o modelo da Blizzard (<code>LFGBrowseSearchEntryTemplate</code>) e o quadro de funções também: a altura de 36 px e o ícone de grupo (aqui o ícone do localizador) são aproximados; as marcas de guilda e amigo e o balão de “pedir para entrar” são os nossos ícones pintados (provisórios: a folha 85 ainda não existe).</li>
 		<li>A dica de um resultado é a do jogo (líder, membros, comentário), aberta à direita da linha.</li>
 		<li>Os nomes, atividades, níveis e o estilo de jogo (“Tranquilo”, “Experiente”) são exemplos; o texto real vem do jogo.</li>
-		<li>A janela pode crescer pela alça (mínimo 1000 × 620) e encolhe sozinha para caber na tela.</li>
+		<li>A janela pode crescer pela alça (mínimo 1000 × 620); lugar e tamanho ficam salvos pela receita das nossas janelas (<code>UI.Window</code>, ao arrastar e ao redimensionar). Ela não muda mais de escala para caber numa tela baixa: fica presa às bordas.</li>
 	</ul>
 </div>
 </body>

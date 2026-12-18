@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="assets/foui.css">
 <script src="assets/foui.js"></script>
 <style>
-	/* ---- a janela própria (Crafting/Window.lua): 900 × 560 + a barra do medalhão, redimensionável ---- */
+	/* ---- a janela própria (Crafting/Window.lua): 900 × 560 + a barra do medalhão, redimensionável;
+	   TOP_H 40, BAR_H 16, PROGRESS_H 14, BAR_INSET 2 (UI.ProgressBar), LIST_W 340, ROW 20, INDENT 14, QTY_W 44 ---- */
 	.cwin { width: 900px; height: 580px; }
 	.cwin .fw-titlebar { gap: 12px; }
 	.cwin .fw-content { display: flex; flex-direction: column; gap: 8px; }
@@ -19,9 +20,12 @@
 
 	/* o topo: as profissões e a barra de perícia */
 	.strip { height: 40px; flex: none; display: flex; align-items: center; gap: 4px; position: relative; }
-	.skill { flex: 1; margin-left: 8px; height: 16px; background: var(--track); border: 1.5px solid var(--rimSoft); border-radius: 8px; position: relative; overflow: hidden; }
-	.skill i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: linear-gradient(#7fd6fa, #3a9fd0); }
-	.skill span { position: absolute; inset: 0; display: grid; place-items: center; font: 11px var(--font-num); color: var(--text); text-shadow: 1px -1px 0 #000; }
+	/* toda barra é o UI.ProgressBar: trilho escuro opaco com filete dourado suave, preenchimento arredondado 2 px para dentro */
+	.skill, .ov .sk, .prog { position: relative; background: var(--track); box-shadow: inset 0 0 0 1px var(--rimSoft); border-radius: var(--radius); }
+	.skill i, .ov .sk i, .prog i { position: absolute; left: 2px; top: 2px; bottom: 2px; max-width: calc(100% - 4px); border-radius: 3px; background: linear-gradient(#7fd6fa, #3a9fd0); }
+	.skill span, .ov .sk span, .prog span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.skill { flex: 1; margin-left: 6px; height: 20px; }
+	.skill span { font: 12px var(--font-num); }
 
 	.page { flex: 1; min-height: 0; position: relative; display: flex; gap: 8px; }
 	.left { width: 340px; flex: none; display: flex; flex-direction: column; gap: 8px; }
@@ -32,11 +36,13 @@
 	.rrow img { width: 16px; height: 16px; }
 	.rrow .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.rrow.rec { padding-left: 14px; }
-	.rrow.hd { color: var(--title); }
-	.rrow.hd .glyph { width: 10px; height: 10px; }
+	/* cabeçalho de categoria = o do UI.List: +/- dourado a 8 px, nome Body dourado, a contagem em Small à direita, filete no pé */
+	.rrow.hd { color: var(--title); gap: 8px; position: relative; }
+	.rrow.hd::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 1px; background: var(--rimSoft); }
+	.rrow.hd .glyph { width: 10px; height: 10px; color: var(--title); }
 	.rrow.hd .n { color: var(--textMuted); font-size: 11px; }
-	.rrow.sel { background: var(--accentSoft); }
 	.rrow.hov { background: var(--goldSoft); }
+	.rrow.sel, .rrow.sel.hov { background: var(--accentSoft); } /* (selecionada: só ciano, também sob o mouse) */
 	.rrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 	.d0 { color: #FF8040; } .d1 { color: #FFFF00; } .d2 { color: #40BF40; } .d3 { color: #8C8C8C; }
 	/* a chance de ponto em barras: 3 sempre, 2 quase sempre, 1 raramente, nenhuma */
@@ -59,10 +65,9 @@
 	.ov .top b { font-weight: normal; font-size: 14px; color: var(--title); display: block; }
 	.ov .top small { font-size: 11px; color: var(--textMuted); }
 	.ov .top .lnk { margin-left: auto; align-self: flex-start; }
-	.ov .sk { height: 14px; background: var(--track); border: 1.5px solid var(--rimSoft); border-radius: 7px; position: relative; overflow: hidden; }
-	.ov .sk i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: linear-gradient(#7fd6fa, #3a9fd0); }
+	.ov .sk { height: 18px; margin: 0 -2px; }
 	.ov .sk.full i { background: linear-gradient(#ffc46a, #e0902a); }
-	.ov .sk span { position: absolute; inset: 0; display: grid; place-items: center; font: 10px var(--font-num); color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.ov .sk span { font: 12px var(--font-num); }
 	.ov .spells { display: flex; gap: 8px; margin-top: auto; }
 	.ov .sp { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 11px; min-width: 0; }
 	.ov .sp img { width: 28px; height: 28px; border: 1.5px solid var(--rimSoft); border-radius: 4px; }
@@ -86,9 +91,8 @@
 	.rg .bk { color: var(--textMuted); }
 	.rg .ct { font: 12px var(--font-num); }
 	.foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
-	.prog { height: 14px; background: var(--track); border: 1.5px solid var(--rimSoft); border-radius: 7px; position: relative; overflow: hidden; }
-	.prog i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: linear-gradient(#7fd6fa, #3a9fd0); }
-	.prog span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.prog { height: 18px; }
+	.prog span { font-size: 11px; }
 	.ctrl { display: flex; align-items: center; gap: 4px; }
 	.ctrl .qty { width: 44px; height: 24px; display: grid; place-items: center; background: var(--control); border: 1.5px solid var(--edge); border-radius: var(--radius); font: 12px var(--font-num); }
 	.ctrl .sp { flex: 1; }
@@ -101,7 +105,15 @@
 	.lrow img { width: 28px; height: 28px; }
 	.lrow .tx { flex: 1; display: flex; flex-direction: column; font-size: 12px; }
 	.lrow .tx small { font-size: 11px; }
-	.lrow .cost { font-size: 11px; color: var(--textMuted); }
+	/* à direita: o custo de uma fabricação (SmallText, na linha do nome) e o custo por ponto (Small, embaixo) */
+	.lrow .cost { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 11px; white-space: nowrap; }
+	.lrow .cost .c1 { color: var(--text); }
+	.lrow .cost .c2 { color: var(--textMuted); }
+	.coin { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-num); }
+	.coin img { width: 11px; height: 11px; margin-right: 3px; }
+	.lvw { display: flex; gap: 16px; align-items: flex-start; }
+	.ftip .dl { display: flex; justify-content: space-between; gap: 16px; }
+	.ftip .k { color: var(--title); } .ftip .mu { color: var(--textMuted); }
 	.lrow.hov { background: var(--goldSoft); }
 
 	.bms { position: absolute; left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
@@ -191,12 +203,12 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Uma profissão</b>: o ícone pintado dela, o nome e o nível (Aprendiz, Artesão, Perito, Artífice...). A abertura pelo jogo (K, micromenu, a página Profissões) chega aqui: a janela do jogo some, porque nenhuma profissão está aberta atrás dela.<span class="src">Read · FillCard (Crafting/Overview.lua) · TakeBook (Crafting/Core.lua)</span></div></li>
-		<li><span class="n">2</span><div><b>Perícia</b>: perícia / máximo na barra do addon (com o bônus entre parênteses), laranja no máximo.<span class="src">FillCard · Bars.RoundFill</span></div></li>
+		<li><span class="n">2</span><div><b>Perícia</b>: perícia / máximo (com o bônus entre parênteses) no <code>UI.ProgressBar</code>: trilho escuro com filete dourado, preenchimento 2 px para dentro, laranja no máximo. Um lugar sem profissão mostra “Nenhuma profissão” / “Um instrutor numa cidade ensina.” e nenhuma barra: o trilho é da barra e some com ela.<span class="src">FillCard · Crafting/Overview.lua:252-256, 276-284</span></div></li>
 		<li><span class="n">3</span><div><b>Magias</b>: as da profissão (a dela, Fundição, Curtimento, Pesca, uma fogueira...). Um clique usa a magia; dá para arrastar para uma barra de ações. São botões seguros nossos, por cima dos lugares, só fora de combate.<span class="src">Place · SecureButton (SecureActionButtonTemplate)</span></div></li>
 		<li><span class="n">4</span><div><b>Esquecer</b>: só nas principais, com confirmação; a perícia e as receitas se perdem.<span class="src">Unlearn (AbandonSkill)</span></div></li>
 		<li><span class="n">5</span><div><b>Clique no cartão</b>: abre as receitas daquela profissão nesta mesma janela, na página Receitas. Coleta sem receitas (Herborismo, Esfolamento sem Curtimento) não abre nada.<span class="src">OpenCard · ns.OpenProfession</span></div></li>
 		<li><span class="n">6</span><div><b>Secundárias</b>: lado a lado embaixo, tantas quantas o personagem tiver.<span class="src">Fill</span></div></li>
-		<li><span class="n">7</span><div><b>Marcadores</b>: Profissões (esta página), uma por profissão do personagem (abre as receitas dela) e, um pouco separado, Subir nível. Subir nível sem profissão aberta abre a última usada.<span class="src">BuildTabs · FillTabs · ShowTab (Crafting/Window.lua)</span></div></li>
+		<li><span class="n">7</span><div><b>Marcadores</b>: Profissões (esta página), uma por profissão do personagem (abre as receitas dela) e, um pouco separado, Subir nível. Subir nível sem profissão aberta abre a última usada.<span class="src">Kit.OwnSideTabs · FillTabs · ShowTab (Crafting/Window.lua)</span></div></li>
 	</ol>
 </section>
 
@@ -260,7 +272,7 @@
 								<span class="fib boxed"><i class="glyph g-minus"></i></span>
 								<span class="qty">10</span>
 								<span class="fib boxed"><i class="glyph g-plus"></i></span>
-								<span class="lnk" style="margin-left:4px">Máx.</span>
+								<span class="lnk" style="margin-left:8px">Máx.</span>
 								<span class="sp"></span>
 								<span class="fb is-disabled">Fabricar tudo (3)</span>
 								<span class="fb primary is-disabled" style="width:110px;justify-content:center">Fabricar</span>
@@ -289,21 +301,21 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Título e Janela do jogo</b>: o nome da profissão aberta, e o medalhão com o ícone pintado dela. “Janela do jogo” fecha a nossa e devolve a do jogo como ela é (especializações, artesãos da guilda, filtros), sem fechar a profissão; a nossa volta na próxima vez que uma profissão abrir, ou com <code>/foui craft</code>.<span class="src">BuildTop · UpdateTop (Crafting/Window.lua) · ns.OpenGameWindow (Crafting/Core.lua)</span></div></li>
-		<li><span class="n">2</span><div><b>Profissões do personagem</b>: na coluna da direita, como na janela do jogo, um marcador por profissão que tem receitas (coleta sem receitas não entra), com os ícones pintados <code>prof_*</code>. O da profissão aberta fica ciano nas Receitas. A dica mostra a perícia; um clique abre as receitas dela.<span class="src">FillTabs · OpenTab · ns.Professions · ns.OpenProfession (C_TradeSkillUI.OpenTradeSkill)</span></div></li>
-		<li><span class="n">3</span><div><b>Barra de perícia</b>: perícia / máximo na barra arredondada do addon. No máximo ela fica laranja e a dica diz para treinar o próximo nível.<span class="src">UpdateTop · Bars.Track · Bars.RoundFill</span></div></li>
+		<li><span class="n">1</span><div><b>Título e Janela do jogo</b>: o nome da profissão aberta, e o medalhão com o ícone pintado dela. O título para a 12 px do link (o <code>titleLink</code> do <code>UI.Window</code>). “Janela do jogo” fecha a nossa e devolve a do jogo como ela é (especializações, artesãos da guilda, filtros), sem fechar a profissão; a nossa volta na próxima vez que uma profissão abrir, ou com <code>/foui craft</code>.<span class="src">UI.Window{titleLink} · UpdateTop (Crafting/Window.lua) · ns.OpenGameWindow (Crafting/Core.lua)</span></div></li>
+		<li><span class="n">2</span><div><b>Profissões do personagem</b>: na coluna da direita, como na janela do jogo, um marcador por profissão que tem receitas (coleta sem receitas não entra), com os ícones pintados <code>prof_*</code>. O da profissão aberta fica ciano nas Receitas. A dica mostra a perícia; um clique abre as receitas dela.<span class="src">FillTabs · Kit.OwnSideTab · OpenTab · ns.OpenProfession (C_TradeSkillUI.OpenTradeSkill)</span></div></li>
+		<li><span class="n">3</span><div><b>Barra de perícia</b>: “Alfaiataria 187 / 300” no <code>UI.ProgressBar</code> (trilho escuro com filete dourado, o preenchimento 2 px para dentro). No máximo ela fica laranja e a dica diz para treinar o próximo nível.<span class="src">BuildTop · UpdateTop · Crafting/Window.lua:261-279</span></div></li>
 		<li><span class="n">4</span><div><b>Busca</b>: procura no nome da receita, no produto e nos reagentes, sem acento nem maiúscula. Com busca, todas as categorias aparecem abertas.<span class="src">FillList · ns.SearchText · ns.Fold</span></div></li>
 		<li><span class="n">5</span><div><b>Filtros rápidos</b>: “Dá para fazer” (todos os reagentes nas bolsas), “Dá ponto” (laranja, amarela e verde) e “Na lista” (lista de compras do Hub). A janela lembra os três.<span class="src">Match · ns.db.make / skill / list</span></div></li>
-		<li><span class="n">6</span><div><b>Categorias</b>: as do jogo, na ordem dele, com quantas receitas passam nos filtros. Um clique recolhe ou abre (lembrado por categoria).<span class="src">ClickRow · ns.Category · ns.db.collapsed</span></div></li>
-		<li><span class="n">7</span><div><b>Receitas</b>: na cor de dificuldade (laranja, amarela, verde, cinza) e com a chance de ponto em três barras à direita (3: sempre; 2: quase sempre; 1: raramente; nenhuma acesa: não dá mais), para não depender só da cor; a dica diz a chance por extenso. Primeiro as que dão mais ponto. Entre parênteses, quantas dá para fazer com as bolsas. A dica é a do produto; Shift+clique põe o link no chat.<span class="src">UpdateRow · RecipeTip · Book:Count (GetCraftableCount)</span></div></li>
+		<li><span class="n">6</span><div><b>Categorias</b>: as do jogo, na ordem dele, no cabeçalho do <code>UI.List</code>: +/- dourado a 8 px, o nome em dourado, quantas receitas passam nos filtros à direita (cinza) e o filete dourado suave no pé. Um clique recolhe ou abre (lembrado por categoria).<span class="src">FillList · Crafting/Window.lua:325-345 · HeaderParts (Widgets/List.lua) · ns.db.collapsed</span></div></li>
+		<li><span class="n">7</span><div><b>Receitas</b>: na cor de dificuldade (laranja, amarela, verde, cinza) e com a chance de ponto em três barras à direita (3: sempre; 2: quase sempre; 1: raramente; nenhuma acesa: não dá mais), para não depender só da cor; a dica diz a chance por extenso. Primeiro as que dão mais ponto. Entre parênteses, quantas dá para fazer com as bolsas. A escolhida fica ciano (o estilo <code>selected</code> do tema; sob o mouse continua só ciano). A dica é a do produto; Shift+clique põe o link no chat.<span class="src">UpdateRow · IsSelected · RecipeTip · Book:Count (GetCraftableCount)</span></div></li>
 		<li><span class="n">8</span><div><b>Na lista de compras</b>: o ponto dourado à direita. A dica diz quantas vezes ela está na lista.<span class="src">ns.OnList (Hub/Professions)</span></div></li>
 		<li><span class="n">9</span><div><b>Produto</b>: ícone com o aro na cor da qualidade, o nome na mesma cor, e a chance de ponto nas mesmas três barras e por extenso, na cor de dificuldade (com “N pontos” quando uma laranja dá mais de um). “Faz 2-4” quando a receita faz mais de um. Dica do item; Shift+clique faz o link.<span class="src">UpdateDetail · ProductTip · ns.Link · ns.Quantity</span></div></li>
 		<li><span class="n">10</span><div><b>Requisitos e recarga</b>: o que a receita precisa por perto (verde se tem, vermelho se falta) e a recarga, quando houver; com recarga, Fabricar fica apagado.<span class="src">ns.Requirements · ns.Cooldown</span></div></li>
 		<li><span class="n">11</span><div><b>Reagentes</b>: “bolsas / precisa”, verde se as bolsas bastam, amarelo se o banco tem o resto (“+4 no banco”) e vermelho se falta. O banco é o que o jogo guardou da última visita. A dica é a do item, com bolsas, banco e quanto precisa.<span class="src">FillReagents · ReagentTip · ns.Count</span></div></li>
 		<li><span class="n">12</span><div><b>Adicionar à lista de compras</b>: põe a quantidade escolhida embaixo na lista de compras do Hub, a janelinha que mostra os reagentes que faltam e compra no vendedor.<span class="src">ns.AddToList (Hub/Professions/Shopping.lua)</span></div></li>
-		<li><span class="n">13</span><div><b>Andamento</b>: “Fabricando 3 / 10” na barra enquanto fabrica, depois “Pronto: 10”, “Parou em 4 / 10” ou “Você se mexeu: parou em 4 / 10” por alguns segundos. Andar interrompe o lançamento e o jogo descarta o resto. Para um encantamento, no lugar da barra: “Depois do clique, escolha o item a encantar.”<span class="src">UpdateProgress · ns.Craft · Run (Crafting/Core.lua)</span></div></li>
-		<li><span class="n">14</span><div><b>Quantidade e botões</b>: − / + e “Máx.” (quantos as bolsas permitem). Fabricar faz a quantidade e Fabricar tudo faz o máximo; cada clique é um <code>C_TradeSkillUI.CraftRecipe</code>. Apagados enquanto fabrica, sem reagentes ou em recarga. Encantamento: um por vez, sem quantidade.<span class="src">UpdateButtons · SetQty · Craft</span></div></li>
-		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Profissões (visão geral), as profissões do personagem (a aberta em ciano; veja o 2) e Subir nível, um pouco separado. Ícones provisórios (<code>prof_overview</code>, <code>spell_training</code>); os definitivos estão nos prompts 77 e 78.<span class="src">BuildTabs · FillTabs · ShowTab · Kit.SideTabBox</span></div></li>
+		<li><span class="n">13</span><div><b>Andamento</b>: “Fabricando 3 / 10” na barra enquanto fabrica, depois “Pronto: 10”, “Parou em 4 / 10” ou “Você se mexeu: parou em 4 / 10” por alguns segundos (texto Small branco no <code>UI.ProgressBar</code>; sem fabricação, a barra some com o trilho). Andar interrompe o lançamento e o jogo descarta o resto. Para um encantamento, no lugar da barra: “Depois do clique, escolha o item a encantar.”<span class="src">UpdateProgress · Crafting/Window.lua:699-706 · ns.Craft · Run (Crafting/Core.lua)</span></div></li>
+		<li><span class="n">14</span><div><b>Quantidade e botões</b>: − / + e “Máx.” (o <code>UI.Quantity</code>: quantos as bolsas permitem; digitar mais limita; volta a 1 ao escolher outra receita). Fabricar faz a quantidade e Fabricar tudo faz o máximo; cada clique é um <code>C_TradeSkillUI.CraftRecipe</code>. Apagados enquanto fabrica, sem reagentes ou em recarga. Encantamento: um por vez, sem quantidade.<span class="src">UI.Quantity · UpdateButtons · Craft · Crafting/Window.lua:690-699</span></div></li>
+		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Profissões (visão geral), as profissões do personagem (a aberta em ciano; veja o 2) e Subir nível, um pouco separado. Ícones provisórios (<code>prof_overview</code>, <code>spell_training</code>); os definitivos estão nos prompts 77 e 78.<span class="src">Kit.OwnSideTabs (Profissões, Subir nível) · Kit.OwnSideTab (as profissões) · FillTabs · Crafting/Window.lua:198-207, 817-823</span></div></li>
 	</ol>
 </section>
 
@@ -326,14 +338,14 @@
 						<div class="hd">O que fabricar para subir Alfaiataria</div>
 						<div class="t-small">187 / 300</div>
 						<div class="box llist">
-							<div class="lrow"><img src="img/game/inv_chest_cloth_17.png" alt=""><span class="tx"><span class="d0"><i class="pips d0"><b></b><b></b><b></b></i> Túnica de Linho Verde</span><small>Dá para fazer 3</small></span><span class="cost">42c</span></div>
-							<div class="lrow hov"><img src="img/game/inv_boots_cloth_03.png" alt=""><span class="tx"><span class="d1"><i class="pips d1"><b></b><b></b><b></b></i> Botas de Lã</span><small>Dá para fazer 2 <span class="muted">(com o banco)</span></small></span><span class="cost">1p 10c</span></div>
-							<div class="lrow"><img src="img/game/inv_pants_03.png" alt=""><span class="tx"><span class="d0"><i class="pips d0"><b></b><b></b><b></b></i> Calças de Lã Reforçadas</span><small class="bad">Faltam 2 x Rolo de Lã</small></span><span class="cost">1p 35c</span></div>
-							<div class="lrow"><img src="img/game/inv_bracer_03.png" alt=""><span class="tx"><span class="d2"><i class="pips d2"><b></b><b></b><b></b></i> Braçadeiras de Linho</span><small class="bad">Faltam 1 x Linha Grossa</small></span><span class="cost">2p 80c</span></div>
+							<div class="lrow"><img src="img/game/inv_chest_cloth_17.png" alt=""><span class="tx"><span class="d0"><i class="pips d0"><b></b><b></b><b></b></i> Túnica de Linho Verde</span><small>Dá para fazer 3</small></span><span class="cost"><span class="c1"><span class="coin">1<img src="img/game/ui-silvericon.png" alt="">20<img src="img/game/ui-coppericon.png" alt=""></span></span><span class="c2"><span class="coin">1<img src="img/game/ui-silvericon.png" alt="">20<img src="img/game/ui-coppericon.png" alt=""></span> / ponto</span></span></div>
+							<div class="lrow hov"><img src="img/game/inv_boots_cloth_03.png" alt=""><span class="tx"><span class="d1"><i class="pips d1"><b></b><b></b><b></b></i> Botas de Lã</span><small>Dá para fazer 2 <span class="muted">(com o banco)</span></small></span><span class="cost"><span class="c1">≥ <span class="coin">2<img src="img/game/ui-silvericon.png" alt="">40<img src="img/game/ui-coppericon.png" alt=""></span></span><span class="c2">≥ <span class="coin">4<img src="img/game/ui-silvericon.png" alt=""></span> / ponto</span></span></div>
+							<div class="lrow"><img src="img/game/inv_pants_03.png" alt=""><span class="tx"><span class="d0"><i class="pips d0"><b></b><b></b><b></b></i> Calças de Lã Reforçadas</span><small class="bad">Faltam 2 x Rolo de Lã</small></span><span class="cost"><span class="c1">?</span><span class="c2">? / ponto</span></span></div>
+							<div class="lrow"><img src="img/game/inv_bracer_03.png" alt=""><span class="tx"><span class="d2"><i class="pips d2"><b></b><b></b><b></b></i> Braçadeiras de Linho</span><small class="bad">Faltam 1 x Linha Grossa</small></span><span class="cost"><span class="c1"><span class="coin">60<img src="img/game/ui-coppericon.png" alt=""></span></span><span class="c2"><span class="coin">2<img src="img/game/ui-silvericon.png" alt="">40<img src="img/game/ui-coppericon.png" alt=""></span> / ponto</span></span></div>
 							<div class="fscroll" style="--top:0%;--h:70%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
 							<span class="mk" style="left:260px;top:8px">2</span>
 							<span class="mk" style="left:420px;top:44px">3</span>
-							<span class="mk" style="left:560px;top:8px">4</span>
+							<span class="mk" style="left:730px;top:2px">4</span>
 						</div>
 						<div class="t-small">Clique: abre a receita. Shift+clique: 1 na lista de compras; Ctrl+clique: 5. O mais barato por ponto primeiro, os que dá para fazer agora no topo.</div>
 						<span class="mk" style="left:330px;top:0">1</span>
@@ -350,12 +362,31 @@
 				<span class="bm apart on"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
 			</div>
 		</div>
+		<div class="col" style="width:300px;margin-left:40px;position:relative">
+			<div class="ftip ui">
+				<div class="tt" style="color:var(--q2)">Botas de Lã</div>
+				<div class="dl"><span>Pés</span><span>Tecido</span></div>
+				<div>&nbsp;</div>
+				<div class="dl"><span class="k">Custo por fabricação</span><span>≥ <span class="coin">2<img src="img/game/ui-silvericon.png" alt="">40<img src="img/game/ui-coppericon.png" alt=""></span></span></div>
+				<div class="dl"><span class="k">Custo por ponto</span><span>≥ <span class="coin">4<img src="img/game/ui-silvericon.png" alt=""></span></span></div>
+				<div class="dl"><span class="mu">3 x Rolo de Lã</span><span><span class="coin">2<img src="img/game/ui-silvericon.png" alt="">10<img src="img/game/ui-coppericon.png" alt=""></span> <span class="mu">(visto há 2 d)</span></span></div>
+				<div class="dl"><span class="mu">2 x Linha Grossa</span><span><span class="coin">30<img src="img/game/ui-coppericon.png" alt=""></span> <span class="mu">(vendedor)</span></span></div>
+				<div class="dl"><span class="mu">1 x Tinta Cinza</span><span>?</span></div>
+				<div class="mu">?: nenhum preço visto ainda. Preços: o que um vendedor cobrou, senão o menor nas suas buscas da casa de leilões (14 dias).</div>
+				<div class="mu">Clique: abre a receita. Shift+clique: 1 na lista de compras; Ctrl+clique: 5. O mais barato por ponto primeiro, os que dá para fazer agora no topo.</div>
+			</div>
+			<span class="mk" style="left:150px;top:56px">5</span>
+			<span class="mk" style="left:150px;top:112px">6</span>
+			<span class="cap">Dica da linha sob o mouse (Botas de Lã)</span>
+		</div>
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Cabeçalho</b>: a profissão e a perícia; no máximo, “Treine o próximo nível” em laranja.<span class="src">ns.FillLevel (Crafting/Level.lua)</span></div></li>
-		<li><span class="n">2</span><div><b>Sugestões</b>: as receitas conhecidas que ainda dão ponto, as que dá para fazer agora (bolsas e banco) primeiro, depois pelo custo por ponto. São as mesmas do painel do guia, que fica escondido enquanto a nossa janela está aberta.<span class="src">ns.Suggestions → Guide:Suggestions (Hub/Professions/Guide.lua)</span></div></li>
+		<li><span class="n">2</span><div><b>Sugestões</b>: as receitas conhecidas que ainda dão ponto, as que dá para fazer agora (bolsas e banco) primeiro, depois pelo custo por ponto estimado (cada reagente pelo preço visto, senão pelo preço de venda: sem preço visto, a ordem é a de antes). São as mesmas do painel do guia, que fica escondido enquanto a nossa janela está aberta.<span class="src">ns.Suggestions → Guide:Suggestions (Hub/Professions/Guide.lua)</span></div></li>
 		<li><span class="n">3</span><div><b>O que falta</b>: quantas dá para fazer (com “(com o banco)” quando parte está no banco) ou o primeiro reagente que falta, em vermelho.<span class="src">UpdateLevelRow</span></div></li>
-		<li><span class="n">4</span><div><b>Custo por ponto</b>: estimado pelo preço no vendedor (quando o Hub viu) ou pelo preço de venda dos reagentes. Um clique abre a receita na página Receitas; Shift/Ctrl põem 1/5 na lista de compras.<span class="src">ClickLevel · LevelTip</span></div></li>
+		<li><span class="n">4</span><div><b>Custo</b>: em cima, o de uma fabricação (letra pequena branca); embaixo, “x / ponto” (cinza), o custo dividido pela chance de ponto. Pelos preços vistos: o que um vendedor cobrou, senão o menor nas buscas da casa de leilões (14 dias). “≥” quando algum reagente não tem preço (fica de fora da soma); “?” quando nenhum tem. Um clique abre a receita na página Receitas; Shift/Ctrl põem 1/5 na lista de compras.<span class="src">UpdateLevelRow · Crafting/Level.lua:52-60, 93-95 · Guide:CostTexts · Prof:PriceText (Hub/Professions)</span></div></li>
+			<li><span class="n">5</span><div><b>Dica: custos</b>: “Custo por fabricação” e “Custo por ponto” em dourado, com os mesmos números da linha.<span class="src">LevelTip · Guide:AddCostLines (Hub/Professions/Guide.lua:174-198)</span></div></li>
+			<li><span class="n">6</span><div><b>Dica: cada reagente</b>: “3 x Rolo de Lã” com o preço do que a receita usa e de onde veio: “(vendedor)”, “(visto hoje)” ou “(visto há 2 d)”; “?” sem preço, e então a nota que explica o “?”. A dica é a mesma no painel do guia ao lado da janela do jogo.<span class="src">Prof:SeenPrice · Prof:SeenText (Hub/Professions/Data.lua:310-376)</span></div></li>
 	</ol>
 </section>
 

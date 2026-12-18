@@ -37,6 +37,12 @@ O visual de toda janela, página de opções e controle do ForeverUI vem daqui. 
 | `gold` / `goldSoft` | destaque dourado / realce de linha com o mouse em cima | #FFD161 / 14% |
 | `success` / `warning` / `danger` | verde / laranja / vermelho | #4DC763 / #FFB03B / #F2545C |
 | `dangerSoft` | filete do botão `danger` em repouso (com o mouse em cima: `danger`) | #F2545C, 45% |
+| `speech` | as falas de um NPC (pergaminho morno; a janela de conversa) | #E6DECD |
+| `xp` | experiência numa linha de texto (recompensas de missão) | #C9A0FF |
+| `legendary` / `raid` / `dungeon` | o tipo de uma missão (cores de dado: faixa, caixa do ícone e etiquetas da conversa) | #FF8000 / #A97BFF / #4C8DFF |
+| `diffTrivial` / `diffNormal` / `diffHard` / `diffVeryHard` | um nível contra o do jogador (fácil é `success`); a faixa → token está em `T.difficulty` (`trivial`, `easy`, `normal`, `hard`, `veryhard`) | #999BA3 / #FFE14D / #FF8040 / #FF6B6B |
+
+A cor da qualidade de um item é dado do jogo: `T.QualityRGB(qualidade)` (r, g, b; `text` sem qualidade). A cor de uma classe: `F.ClassColor(classe)` (o nome do arquivo ou o nome no idioma do cliente; `textMuted` quando não se sabe).
 
 ### Espaços (`T.space`), sempre em múltiplos de 4
 
@@ -83,8 +89,13 @@ São objetos de fonte próprios, feitos com a fonte do jogo no idioma do cliente
 | `BodyMuted` | 12 | `textMuted` | rótulo secundário |
 | `Small` | 11 | `textMuted` | notas, dicas, descrições |
 | `SmallText` | 11 | `text` | listas densas |
+| `SmallTitle` | 11 | `title` | título pequeno dourado: bloco de uma ficha, nome de uma página, "Online agora (n)" |
 | `Number` | 12 | `text` | números (Arial Narrow: estreita, alinha bem) |
 | `Disabled` | 12 | `textDisabled` | texto desligado |
+| `Reading` | 14 | `text` | leitura: falas e opções da conversa, texto do livro (4 px entre as linhas) |
+| `ReadingTitle` | 18 | `title` | leitura: título de uma missão ou de um livro (3 px entre as linhas) |
+| `Caps` | 12 | `rim` | título pequeno de seção em maiúsculas (a conversa) |
+| `KeyCap` | 11 | `textMuted` | o nome de uma tecla no botão ("Espaço", "Esc", "Tab"; Arial Narrow) |
 
 ### Sons (`T.Play(nome)`)
 
@@ -130,6 +141,7 @@ Estilos (`Skin.styles`):
 - `danger`: o botão principal quando apaga algo (fundo vermelho escuro, filete `danger` com o mouse em cima; o de aceitar do `UI.Confirm` com `danger = true`).
 - `control`: campos, menus, caixas de marcar (`checkedDisabled`: caixa marcada e desligada, cinza).
 - `card`: caixas de agrupar.
+- `cardRow`, `cardRowMuted`: um cartão que é uma opção inteira e acende com o mouse em cima (`Muted`: opção já escolhida, fundo `control`); as opções da conversa.
 - `row`: linha clicável, dourada com o mouse em cima.
 - `selected`: linha selecionada, ciano.
 
@@ -144,7 +156,7 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 
 | Widget | Opções principais | Observações |
 |---|---|---|
-| `UI.Window(opts)` | `name`, `title`, `icon`, `medallion`, `width`, `height`, `store`+`key`, `point` (lugar padrão `{ponto, x, y}`), `resizable`, `minWidth/minHeight`, `strata`, `onClose`, `onResize` | A única janela própria do addon. Arrasta pela barra de título, fecha com Esc (precisa de `name`), lembra posição e tamanho (`F.SavePoint`); `window.content`, `window.contentTop` (`UI.WindowContentTop(medalhão)` antes de existir), `window.titleBar`, `window.fuiTitle`, `window.fuiClose`, `:SetTitle`, `:SetMedallion`, `:Toggle`, `:ResetPosition` |
+| `UI.Window(opts)` | `name`, `title`, `icon`, `medallion`, `width`, `height`, `store`+`key`, `point` (lugar padrão `{ponto, x, y}`), `resizable`, `minWidth/minHeight`, `strata`, `onClose`, `onResize`, `scale` (leitor do tamanho salvo: `:ApplyScale()`, entre 0,7 e 1,5), `titleLink = {text, tip, onClick}` (o "Janela do jogo" das janelas próprias: `window.fuiTitleLink`) | A única janela própria do addon. Arrasta pela barra de título, fecha com Esc (precisa de `name`), lembra posição e tamanho (`F.SavePoint`); `window.content`, `window.contentTop` (`UI.WindowContentTop(medalhão)` antes de existir), `window.titleBar`, `window.fuiTitle`, `window.fuiClose`, `:SetTitle`, `:SetMedallion`, `:Toggle`, `:ResetPosition` |
 | `UI.Button(pai, opts)` | `text`, `style` (`button`, `primary`, `ghost`), `width`, `onClick`, `rightClick` | Sem `width`, a largura acompanha o texto (mínimo 80); só um `primary` por janela |
 | `UI.IconButton(pai, opts)` | `icon` (nome da arte ou arquivo; `atlas = true`), `size`, `iconSize`, `color`, `onClick` | |
 | `UI.Check(pai, opts)` | `label`, `value`, `get` (relido ao mostrar), `icon` (função, classe), `onChange`, `width` | A linha inteira clica |
@@ -155,7 +167,8 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.ColorSwatch(pai, opts)` | `label`, `color = {r,g,b,a}`, `hasAlpha`, `onChange` | Abre o seletor de cor do jogo; Cancelar volta a cor |
 | `UI.Tabs(pai, opts)` | `tabs = {{chave, texto}}`, `selected`, `onSelect` (ou `onChange`) | `:Select(chave)` (= `:SetValue`), `:GetSelected()` (= `:GetValue`) |
 | `UI.SideNav(pai, opts)` | `items = {{chave, texto, ícone}}` ou `{heading = texto}`, `width`, `selected`, `onSelect` (ou `onChange`) | Navegação lateral das janelas com seções; `heading` é um título cinza de grupo; `:Select` (= `:SetValue`) |
-| `UI.List(pai, opts)` | `rowHeight`, `build(row)`, `update(row, dado)`, `onClick`, `empty` | Linhas recicladas (ScrollBox do jogo); `:SetData(lista)`, `:Refresh()` |
+| `UI.List(pai, opts)` | `rowHeight`, `build(row, body)`, `update(row, dado)`, `onClick`, `empty`, `selected(dado)`, `headers` | Linhas recicladas (ScrollBox do jogo); `:SetData(lista)`, `:Refresh()`, `:SetEmptyText(texto)`. `selected`: a linha no estilo `selected` (ciano). `headers`: um dado com `header` vira cabeçalho de seção desenhado pela lista (título dourado em `Body`, `count` cinza "(n)", `right` cinza à direita, `folded` dá o +/− e o clique; sem `folded`, sem mouse; filete `rimSoft` no pé) e as células da linha ficam em `body` |
+| `UI.Columns(colunas)` | `cols:Fit`, `cols:Place`, `cols:Head(list, rótulos, {sort})`, `cols:Follow(list)`, `cols:Refit(list)` | As colunas que cabem; `Head`: os nomes em `Small` cinza sobre as linhas (o ordenado em dourado com a seta) |
 | `UI.ScrollBox(pai, vazio)` / `UI.SetScrollView(box, barra, view)` | | As peças do `UI.List` para uma visão própria (árvore, linhas de vários modelos): caixa, barra e aviso de lista vazia |
 | `UI.Link(pai, opts)` | `text`, `onClick`, `height`, `sound`, `tooltip` | Link de texto pequeno ("Redefinir", "Marcar todos"): cinza, branco com o mouse |
 | `UI.Divider(pai, altura)` | | Linha vertical curta entre itens de uma fileira (links) |
@@ -165,7 +178,11 @@ Todos recebem `(pai, opts)` e devolvem um frame com a mesma API básica:
 | `UI.Header(pai, texto, largura)` | | Cabeçalho de seção (dourado com filete) |
 | `UI.Separator`, `UI.Note`, `UI.Label` | | Linha, texto cinza com quebra, texto numa fonte do tema |
 | `UI.Card(pai, opts)` | `width`, `height`, `title` | `card.content` |
-| `UI.ProgressBar(pai, opts)` | `width`, `height`, `color`, `min`, `max`, `value` | |
+| `UI.ProgressBar(pai, opts)` | `width`, `height` (a barra inteira, trilho incluído), `color`, `min`, `max`, `value`, `text`, `font` | O trilho é o do `Bars.Track` (escuro, filete `rimSoft`), no próprio frame: some com a barra. `text = true`: texto centrado em `Number` (`:SetText`) |
+| `UI.Quantity(pai, opts)` | `max()`, `step` (número ou função), `width`, `digits`, `maxText`/`maxTip`, `value`, `onChange` | − [n] + Máx numa fileira só; `:GetValue()`, `:SetValue(v, silencioso)` (entre 1 e `max()`), `:SetEnabled` |
+| `UI.TextArea(pai, opts)` | `placeholder`, `maxLetters`, `font`, `box` (estilo, `control`; `false`: sem caixa), `inset`, `onChange`, `onEscape`, `count` | Texto de várias linhas que rola e segue o cursor; o filete acende com o foco; `:SetValue`, `:GetValue`, `:SetFocus`, `area.edit` |
+| `UI.DetailCard(pai, opts)` | `width` (240), `top`, `list`, `onClose` | A ficha lateral de um item (guilda, amigos): `icon`, `name`, `sub`; `:AddLine`, `:AddRule`, `:AddBlock(título, editar)`, `:SetBlock`, `:AddButtons`, `:AddLinks`, `:PlaceLinks`, `:Open(b)` (estreita a lista) |
+| `UI.CopyText(texto, pergunta)` | | O texto selecionado num campo para Ctrl+C (`UI.Confirm`) |
 | `UI.Confirm(opts)` | `title`, `text`, `accept`, `cancel`, `onAccept`, `onCancel`, `input` (`value`, `placeholder`, `maxLetters`, `select`), `danger` (botão no estilo `danger`), `medallion`, `owner` | Diálogo próprio (não o `StaticPopup`, que trava o modo controle); não executa ações protegidas. `UI.CloseConfirm(owner)` fecha só o diálogo desse dono (a janela de opções usa `"settings"`) |
 | `UI.Stack(pai, x, y, espaço)` | | Empilha widgets: `:Add(w, espaço, recuo)`, `:Space(n)`, `:Height()` |
 | `UI.ShowTooltip`, `UI.AttachTooltip` | | Dica com título dourado e texto |

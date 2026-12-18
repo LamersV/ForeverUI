@@ -9,7 +9,7 @@ Análise de 13/12/2026, feita depois das janelas próprias de guilda, amigos, co
 | 3 | Macros | janela própria | médio | **feito em 14/12** (`Macros/`, R54), esperando o teste no jogo |
 | 4 | Voo | gaveta ao lado do mapa de voo da skin | pequeno | **feito em 14/12** (`Map/FlightList.lua`, R55), esperando o teste no jogo |
 | 5a | Grimório: aba "Todas" | página nossa dentro do grimório do jogo | médio-pequeno | **feito em 14/12** (`Blizzard/Training/All.lua`, R56), esperando o teste no jogo |
-| 5b | Grimório: janela própria | janela própria (só o livro) | grande | só se a 5a não bastar |
+| 5b | Grimório: janela própria | janela própria (só o livro) | grande | **feito em 17/12** (`Spellbook/`, R65-G), a pedido do usuário; esperando o teste no jogo |
 | — | Talentos, coleções, transmog, calendário, saque | — | — | não fazer (fim do documento) |
 
 ## Padrão comum a todas
@@ -123,6 +123,22 @@ Uma segunda página nossa, pelo mesmo caminho da "O que treinar":
 - Flyouts, autocast do pet e talentos continuam nas páginas do jogo.
 
 ### 5b. Janela própria do livro (só se a 5a não bastar)
+
+**Feito em 17/12/2026** a pedido do usuário: `Spellbook/` (Core, Cast, Window, Settings), roteiro R65-G, relatório
+`docs/r65/G.md`. Como ficou, diferente do plano abaixo:
+- **Em combate** o P abre o livro do jogo (o gerenciador de painéis recusa `ShowUIPanel`/`HideUIPanel` de addon em
+  combate) e a nossa fecha; aberta antes do combate, ela só mostra (os botões seguros voltam ao `UIParent` no
+  `PLAYER_REGEN_DISABLED`, como em `Crafting/Overview.lua`).
+- **Flyouts**: o `type = "flyout"` não é seguro para nós (exige o `FlyoutButtonMixin` e um campo gravado por nós):
+  cada grupo mostra as magias conhecidas como linhas filhas, cada uma lança normalmente.
+- **Automático do ajudante**: clique direito pelo `/petautocasttoggle` do próprio jogo.
+- **"Talentos" e "Janela do jogo"** clicam o micro botão do jogo por um botão seguro nosso (`type = "click"`): quem abre
+  é o código do jogo, e as magias do livro do jogo continuam lançando. Nenhum comando abre a do jogo por código.
+- **WINA-08**: `Blizzard/Training/Rows.lua` é a lista única das duas páginas (`Training.NewTrainingPage`,
+  `Training.NewSpellsPage`), a mesma no livro do jogo (com a nossa desligada) e na nossa janela.
+- O evento de magia aprendida neste cliente é `LEARNED_SPELL_IN_SKILL_LINE` (o `LEARNED_SPELL_IN_TAB` não existe).
+
+O plano original:
 
 - Ganha o mesmo da 5a, mais o clique para lançar em toda linha e o fim da dependência dos internos do `Blizzard_PlayerSpells` na parte do livro.
 - Custa: botões seguros (`SecureActionButtonTemplate`) só fora de combate; flyouts (`type = "flyout"`, aceito pelo `securetemplates.lua` deste cliente, a testar) e autocast do pet com caminho seguro próprio; tomar a abertura (tecla, microbotão, avisos de magia nova); e a troca Grimório ↔ Talentos passa a alternar entre duas janelas, porque os talentos ficam na do jogo.

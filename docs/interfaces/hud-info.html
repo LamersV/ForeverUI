@@ -51,6 +51,21 @@
 	.slotlbl { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font: 11px/1 var(--font-num); }
 	.err { font-size: 16px; color: rgb(255, 89, 51); text-shadow: 1px -1px 0 #000; }
 	.chatline { font: 14px var(--font-num); color: rgb(255, 96, 64); text-shadow: 1px -1px 0 #000; }
+	/* contador da pesca (Hub/Fishing.lua, BuildCounter): a mesma caixa das linhas (HUD_STYLE), altura control 24 + 2 × 8;
+	   ícone 24 da magia Pesca (recortado, Skin.IconBox) a 8 da esquerda; "Pesca" em SmallText amarelo rente ao topo do
+	   ícone e a linha em Number rente ao pé; largura = 8 + 24 + 8 + texto + 8 */
+	.fcount { position: relative; height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 8px; white-space: nowrap;
+		background: var(--surface); border: 1.5px solid var(--rimSoft); border-radius: 6px; }
+	.fcount.hover { border-color: var(--rim); }
+	.fcount .fic { width: 24px; height: 24px; flex: none; position: relative; border-radius: 4px; overflow: hidden; }
+	.fcount .fic img { width: 24px; height: 24px; transform: scale(1.16); }
+	.fcount .fic::after { content: ""; position: absolute; inset: 0; border-radius: 4px; border: 1.5px solid var(--rimSoft); }
+	.fcount .ft { display: flex; flex-direction: column; justify-content: space-between; height: 24px; }
+	.fcount .ft b { font-weight: 400; font-size: 11px; line-height: 11px; color: var(--title); }
+	.fcount .ft span { font: 12px/12px var(--font-num); color: var(--text); }
+	.gtip .it { display: flex; justify-content: space-between; gap: 22px; line-height: 1.35; }
+	.gtip .it img { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
+	.gtip .ti { color: var(--title); }
 </style>
 </head>
 <body>
@@ -61,12 +76,12 @@
 	</div>
 	<div class="meta">
 		<span>Sempre na tela; <code>/foui perf</code> liga e desliga o desempenho; <code>/foui gold</code> resume o ouro; <code>/foui hud</code> mostra as caixas de mover</span>
-		<span>Código <code>Hub/Experience.lua</code> · <code>Hub/Performance.lua</code> · <code>Hub/Reminders.lua</code> · <code>Hub/Durability.lua</code> · <code>Hub/Gold.lua</code> · <code>Layout/EditMode.lua</code></span>
+		<span>Código <code>Hub/Experience.lua</code> · <code>Hub/Performance.lua</code> · <code>Hub/Reminders.lua</code> · <code>Hub/Durability.lua</code> · <code>Hub/Gold.lua</code> · <code>Hub/Fishing.lua</code> · <code>Layout/EditMode.lua</code></span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">Peças pequenas e fixas na tela: a linha de desempenho no alto, os lembretes de bufo acima do centro e a linha de XP acima das barras. As duas linhas são caixas do tema (superfície escura e filete dourado suave, mais forte com o mouse em cima) com texto de 11 px; a largura acompanha o texto. Durabilidade e ouro não têm peça própria: aparecem em avisos e dicas. O boneco de armadura do jogo (perto do minimapa, quando algo gasta) fica num cartão do tema, com as peças inteiras em cinza discreto, a gasta em âmbar e a quebrada em vermelho (Blizzard/Durability.lua).</p>
+<p class="intro">Peças pequenas e fixas na tela: a linha de desempenho no alto, os lembretes de bufo acima do centro e a linha de XP acima das barras. As duas linhas são caixas do tema (superfície escura e filete dourado suave, mais forte com o mouse em cima) com texto de 11 px; a largura acompanha o texto. Pescando, um contador pequeno mostra a sessão de pesca. Durabilidade e ouro não têm peça própria: aparecem em avisos e dicas. O boneco de armadura do jogo (perto do minimapa, quando algo gasta) fica num cartão do tema, com as peças inteiras em cinza discreto, a gasta em âmbar e a quebrada em vermelho (Blizzard/Durability.lua).</p>
 
 <section class="scene">
 	<h2>Na tela <small>mago nível 38, fora de combate; distâncias verticais encurtadas</small></h2>
@@ -244,12 +259,75 @@ Clique direito: volta ao lugar padrão</p>
 	</ol>
 </section>
 
+<section class="scene">
+	<h2>Contador da pesca <small>no meio de uma sessão; a dica com o mouse em cima e a caixa no Modo de Edição</small></h2>
+	<div class="stage">
+		<div class="col" style="align-items:flex-start;gap:12px">
+			<div class="ui fcount has-mk">
+				<span class="fic"><img src="img/game/trade_fishing.png" alt=""></span>
+				<span class="ft"><b>Pesca</b><span>Peixes 12&nbsp;&nbsp;·&nbsp;&nbsp;Lances 31&nbsp;&nbsp;·&nbsp;&nbsp;48/h</span></span>
+				<span class="mk" style="left:-6px;top:8px">14</span>
+				<span class="mk" style="left:52px;top:-4px">15</span>
+			</div>
+			<span class="cap">o painel, à direita do aviso “A linha voltou”</span>
+		</div>
+
+		<div class="col" style="align-items:flex-start;gap:6px">
+			<div class="gtip ui" style="width:330px">
+				<div class="h" style="color:var(--title)">Pesca</div>
+				<div class="l ti"><span>Esta sessão</span><span></span></div>
+				<div class="l"><span>Peixes</span><span>12</span></div>
+				<div class="l"><span>Lances</span><span>31</span></div>
+				<div class="l"><span>Peixes por hora</span><span>48</span></div>
+				<div class="l"><span>Tempo pescando</span><span>15 min</span></div>
+				<div class="it"><span><img src="img/game/inv_misc_fish_02.png" alt="">Peixinho Brilhante Cru</span><span>x7</span></div>
+				<div class="it"><span><img src="img/game/inv_misc_fish_05.png" alt="">Pargo-do-lodo Cru</span><span>x4</span></div>
+				<div class="it"><span style="color:var(--q0)"><img src="img/game/inv_boots_01.png" alt="">Bota Encharcada</span><span>x1</span></div>
+				<div class="gap"></div>
+				<div class="l ti"><span>Floresta de Elwynn (este personagem, todas as sessões)</span><span></span></div>
+				<div class="l"><span>Peixes</span><span>56</span></div>
+				<div class="it"><span><img src="img/game/inv_misc_fish_02.png" alt="">Peixinho Brilhante Cru</span><span>x34</span></div>
+				<div class="it"><span><img src="img/game/inv_misc_fish_05.png" alt="">Pargo-do-lodo Cru</span><span>x19</span></div>
+				<div class="it"><span style="color:var(--q0)"><img src="img/game/inv_boots_01.png" alt="">Bota Encharcada</span><span>x3</span></div>
+				<div class="gap"></div>
+				<p>Clique direito: zera a sessão. Arrastar: move. Uma sessão nova também começa depois de 30 minutos sem pescar.</p>
+				<span class="mk" style="left:-6px;top:8px">16</span>
+				<span class="mk" style="left:-6px;top:180px">17</span>
+			</div>
+			<span class="fcount hover ui">
+				<span class="fic"><img src="img/game/trade_fishing.png" alt=""></span>
+				<span class="ft"><b>Pesca</b><span>Peixes 12&nbsp;&nbsp;·&nbsp;&nbsp;Lances 31&nbsp;&nbsp;·&nbsp;&nbsp;48/h</span></span>
+			</span>
+		</div>
+
+		<div class="col" style="align-items:flex-start;gap:6px">
+			<div class="ui" style="position:relative;width:186px;height:40px">
+				<span class="fcount under" style="position:absolute;left:0;top:0">
+					<span class="fic"><img src="img/game/trade_fishing.png" alt=""></span>
+					<span class="ft"><b>Pesca</b><span>Peixes 12&nbsp;&nbsp;·&nbsp;&nbsp;Lances 31&nbsp;&nbsp;·&nbsp;&nbsp;48/h</span></span>
+				</span>
+				<div class="mover hover" style="left:0;top:0;width:186px;height:40px">Contador da pesca</div>
+				<span class="mk" style="left:-6px;top:8px">18</span>
+			</div>
+			<span class="cap">no Modo de Edição (aparece mesmo antes do primeiro lance)</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">14</span><div><b>Contador da pesca</b> — a caixa das linhas do HUD (superfície e filete dourado suave, mais forte com o mouse), 40 px de altura, com o ícone da magia Pesca (24 px). Aparece no lance e na fisgada e some 3 min depois da última; nada roda entre esses eventos. Arrastar move; clique direito zera a sessão (“sessão de pesca zerada.” no chat). Padrão: à direita do aviso “A linha voltou”.<span class="src">BuildCounter · ShowCounter · COUNTER_IDLE 180 · Hub/Fishing.lua</span></div></li>
+		<li><span class="n">15</span><div><b>“Pesca” e a linha</b> — o título em amarelo (texto pequeno) e “Peixes N  ·  Lances N  ·  N/h” na fonte de números. Peixe = uma janela de saque de pesca (cardumes também; um lixo pescado conta); por hora só depois de 1 min pescando (antes, “-”), contando só o tempo pescando (intervalos de até 60 s entre lance e fisgada).<span class="src">UpdateCounter · CountCast · CountCatch · PerHour · L.FISHING_COUNTER_LINE</span></div></li>
+		<li><span class="n">16</span><div><b>Esta sessão</b> — peixes, lances, peixes por hora e tempo pescando, depois o que saiu: ícone, nome na cor da qualidade e quantos (até 10, depois “...e mais N”). A sessão recomeça sozinha depois de 30 min sem pescar e sobrevive ao /reload (salva por personagem).<span class="src">CounterTooltip · AddItems · SESSION_GAP · LIST_ROWS</span></div></li>
+		<li><span class="n">17</span><div><b>A zona</b> — “&lt;zona&gt; (este personagem, todas as sessões)”: os peixes e os itens deste personagem nesta zona, guardados por zona (o clique direito não apaga). No fim, a ajuda em cinza.<span class="src">ns.db.fishingLog · Zone · L.FISHING_COUNTER_ZONE</span></div></li>
+		<li><span class="n">18</span><div><b>Modo de Edição</b> — a caixa “Contador da pesca” sobre o painel: arrastar move e, como nas outras caixas, dá para voltar ao lugar padrão. A opção “Contador da pesca” (ligada por padrão) e o botão “Zerar a sessão de pesca” ficam em Opções &gt; Vendedor, saque e correio, seção Pesca.<span class="src">F.HUD:Register (ForeverUIFishingCounter) · Hub/Options.lua</span></div></li>
+	</ol>
+</section>
+
 <div class="notes">
 	<h3>O que o HTML não mostra</h3>
 	<ul>
 		<li>A “tela” é uma faixa de referência: as distâncias verticais entre as peças estão encurtadas (no jogo: desempenho 4 px abaixo do topo, lembretes 170 px acima do centro, XP 130 px acima da borda de baixo). Larguras das linhas são as do texto; aqui aproximadas pela fonte do navegador.</li>
 		<li>Os lembretes dependem da classe (bufos, armaduras, aspectos, bênçãos, venenos, ajudante do caçador e do bruxo) e a face de humor do ajudante do caçador vai ao lado do quadro do ajudante.</li>
 		<li>O começo da dica do dinheiro (personagens e totais) é da janela de bolsas; o prefixo da mensagem no chat é o do ForeverUI e não aparece aqui.</li>
+		<li>Os nomes dos peixes e os números da pesca são exemplos; o painel some sozinho 3 min depois do último lance ou fisgada.</li>
 		<li>Os números mudam ao vivo (desempenho a cada segundo, XP a cada 5 s e a cada ganho); a caixa de mover acompanha o tamanho da peça (checagem a cada 0,25 s enquanto o Modo de Edição está aberto).</li>
 	</ul>
 </div>

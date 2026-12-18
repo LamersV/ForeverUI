@@ -8,19 +8,23 @@
 <link rel="stylesheet" href="assets/foui.css">
 <script src="assets/foui.js"></script>
 <style>
-	/* Professions/Guide.lua: WIDTH 260, ROWS 6, ROW_HEIGHT 34, PAD 12, ROW_PAD 8, TOP 54, HINT 42, COLLAPSED 48 */
+	/* Hub/Professions/Guide.lua: WIDTH 260, ROWS 6, ROW_HEIGHT 34, PAD 12, ROW_PAD 8, MEDAL 50 (UI.Medallion),
+	   TOP = MEDAL + 12 = 62, HINT 42, COLLAPSED = TOP */
 	.guide { width: 260px; position: relative; flex: none; }
 	.guide .abs, .shop .abs, .prof .abs { position: absolute; }
-	.guide .title { left: 12px; right: 36px; top: 12px; font-size: 13px; color: var(--title); }
-	.guide .status { left: 12px; right: 12px; top: 31px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+	.guide .title { left: 58px; right: 36px; top: 12px; font-size: 13px; color: var(--title); }
+	.guide .status { left: 58px; right: 12px; top: 31px; font-size: 11px; line-height: 1.3; }
 	.guide .collapse { right: 8px; top: 8px; width: 20px; height: 20px; }
 	.guide .collapse .glyph { width: 12px; height: 12px; }
-	.guide .gline { left: 8px; right: 8px; top: 50px; height: 1px; background: var(--rimSoft); }
-	.guide .rows { left: 8px; right: 8px; top: 54px; }
+	.guide .gline { left: 8px; right: 8px; top: 58px; height: 1px; background: var(--rimSoft); }
+	.guide .rows { left: 8px; right: 8px; top: 62px; }
 	.guide .r { height: 34px; position: relative; border-radius: 4px; }
 	.guide .r.is-hover { background: var(--goldSoft); }
-	.guide .r img { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 2px; box-shadow: 0 0 0 1px #000; }
-	.guide .r .n { position: absolute; left: 38px; right: 4px; top: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.guide .r > img { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 2px; box-shadow: 0 0 0 1px #000; }
+	/* a linha de cima: o nome (cortado em uma linha) e, à direita, "x / ponto" em Small cinza */
+	.guide .r .top { position: absolute; left: 38px; right: 4px; top: 3px; display: flex; gap: 4px; align-items: baseline; }
+	.guide .r .n { flex: 1; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.guide .r .pp { flex: none; font-size: 11px; color: var(--textMuted); white-space: nowrap; }
 	.guide .r .i { position: absolute; left: 38px; right: 4px; bottom: 4px; font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.guide .hint { left: 12px; right: 12px; bottom: 12px; font-size: 11px; color: var(--textMuted); line-height: 1.3; }
 	.d-orange { color: #FF8040; } .d-yellow { color: #FFFF00; } .d-green { color: #40BF40; } .d-gray { color: #8C8C8C; }
@@ -32,8 +36,9 @@
 	.prof .form { left: 212px; right: 8px; top: 36px; bottom: 8px; background: rgba(40,34,24,.5); border: 1px solid #3a3226; padding: 12px; font-size: 12px; color: #d8cfb8; }
 	.prof .form .ico { width: 38px; height: 38px; }
 	.prof .gbtn { height: 22px; border-radius: 3px; background: linear-gradient(#8c1c12, #5a0f08); border: 1px solid #2a0a05; color: #ffd100; display: grid; place-items: center; font-size: 12px; }
-	/* lista de compras: Professions/Shopping.lua: WIDTH 250, PAD 8, cabeçalho 22 + 4, linhas 18 */
-	.shop { width: 250px; position: relative; flex: none; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
+	/* lista de compras: Hub/Professions/Shopping.lua: WIDTH 290 (era 250), PAD 8, cabeçalho 22 + 4, linhas 18;
+	   à direita da linha: Price (SmallText, a 2 px da borda) e, 8 px antes dele, a contagem (Number) */
+	.shop { width: 290px; position: relative; flex: none; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); }
 	.shop .hd { left: 8px; right: 30px; top: 8px; height: 22px; display: flex; align-items: center; font-size: 13px; color: var(--title); gap: 8px; white-space: nowrap; }
 	.shop .clear { right: 6px; top: 9px; width: 20px; height: 20px; }
 	.shop .clear .glyph { width: 12px; height: 12px; }
@@ -41,15 +46,18 @@
 	.shop .rows { left: 8px; right: 8px; top: 34px; }
 	.shop .r { height: 18px; display: flex; align-items: center; gap: 4px; padding: 0 2px; border-radius: 4px; font-size: 11px; color: var(--text); white-space: nowrap; }
 	.shop .r.is-hover { background: var(--goldSoft); }
-	.shop .r img { width: 16px; height: 16px; border-radius: 2px; }
+	.shop .r > img { width: 16px; height: 16px; border-radius: 2px; }
 	.shop .r .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	.shop .r .c { font: 12px var(--font-num); }
+	.shop .r .p { margin-left: 4px; font-size: 11px; color: var(--text); font-family: var(--font-num); } /* (4 + o gap de 4 = 8 px) */
+	.shop .r .p:empty { margin-left: 0; }
 	.muted { color: var(--textMuted); } .gold { color: var(--gold); }
 	/* mercador, em esquema (só a borda de cima) */
 	.merchant { width: 340px; height: 120px; position: relative; border: 3px solid #4d4130; border-bottom: 0; border-radius: 4px 4px 0 0; background: linear-gradient(#15130f, rgba(21,19,15,.3)); }
 	.merchant .pt { position: absolute; left: 0; right: 0; top: 0; height: 26px; background: linear-gradient(#3a3022, #241e15); border-bottom: 2px solid #4d4130; color: var(--title); font: 13px var(--font); display: flex; align-items: center; justify-content: center; }
 	.coin { width: 11px; height: 11px; vertical-align: -1px; margin-left: 1px; }
 	.ftip .dl { display: flex; justify-content: space-between; gap: 18px; }
+	.ftip .k { color: var(--title); } .ftip .mu { color: var(--textMuted); }
 </style>
 </head>
 <body>
@@ -95,66 +103,75 @@
 			<span class="mk" style="left:226px;top:390px">7</span>
 		</div>
 
-		<div class="ui fw guide" style="height:300px;margin-top:24px">
+		<div class="ui fw guide" style="height:308px;margin-top:24px">
+			<div class="medal"><img src="img/Media/Micro/micro_professions.png" alt=""></div>
 			<span class="abs title">Subir Ferraria</span>
 			<span class="abs status">62/75</span>
 			<span class="abs fib collapse"><i class="glyph g-minus"></i></span>
 			<div class="abs gline"></div>
 			<div class="abs rows">
-				<div class="r"><img src="img/game/inv_stone_sharpeningstone_01.png" alt=""><span class="n d-orange">Pedra de Amolar Rústica</span><span class="i">dá para fazer 10</span></div>
-				<div class="r is-hover"><img src="img/game/inv_stone_weightstone_01.png" alt=""><span class="n d-orange">Pedra de Peso Rústica</span><span class="i">dá para fazer 2 <span class="muted">(parte no banco)</span></span></div>
-				<div class="r"><img src="img/game/inv_pants_03.png" alt=""><span class="n d-yellow">Calças de Cota de Cobre</span><span class="i">dá para fazer 2</span></div>
-				<div class="r"><img src="img/game/inv_bracer_03.png" alt=""><span class="n d-yellow">Braçadeiras de Cobre</span><span class="i t-bad">faltam 2 Barra de Cobre</span></div>
-				<div class="r"><img src="img/game/inv_mace_01.png" alt=""><span class="n d-green">Clava de Cobre</span><span class="i t-bad">faltam 1 Fundente Fraco</span></div>
-				<div class="r"><img src="img/game/inv_chest_chain_05.png" alt=""><span class="n d-green">Colete de Cota de Cobre</span><span class="i t-bad">faltam 4 Barra de Cobre</span></div>
+				<div class="r"><img src="img/game/inv_stone_sharpeningstone_01.png" alt=""><span class="top"><span class="n d-orange">Pedra de Amolar Rústica</span><span class="pp">10<img class="coin" src="img/game/ui-coppericon.png" alt=""> / ponto</span></span><span class="i">dá para fazer 10</span></div>
+				<div class="r is-hover"><img src="img/game/inv_stone_weightstone_01.png" alt=""><span class="top"><span class="n d-orange">Pedra de Peso Rústica</span><span class="pp">14<img class="coin" src="img/game/ui-coppericon.png" alt=""> / ponto</span></span><span class="i">dá para fazer 2 <span class="muted">(parte no banco)</span></span></div>
+				<div class="r"><img src="img/game/inv_pants_03.png" alt=""><span class="top"><span class="n d-yellow">Calças de Cota de Cobre</span><span class="pp">1<img class="coin" src="img/game/ui-silvericon.png" alt=""> / ponto</span></span><span class="i">dá para fazer 2</span></div>
+				<div class="r"><img src="img/game/inv_bracer_03.png" alt=""><span class="top"><span class="n d-yellow">Braçadeiras de Cobre</span><span class="pp">50<img class="coin" src="img/game/ui-coppericon.png" alt=""> / ponto</span></span><span class="i t-bad">faltam 2 Barra de Cobre</span></div>
+				<div class="r"><img src="img/game/inv_mace_01.png" alt=""><span class="top"><span class="n d-green">Clava de Cobre</span><span class="pp">≥ 4<img class="coin" src="img/game/ui-silvericon.png" alt=""> 50<img class="coin" src="img/game/ui-coppericon.png" alt=""> / ponto</span></span><span class="i t-bad">faltam 1 Fundente Fraco</span></div>
+				<div class="r"><img src="img/game/inv_chest_chain_05.png" alt=""><span class="top"><span class="n d-green">Colete de Cota de Cobre</span><span class="pp">? / ponto</span></span><span class="i t-bad">faltam 4 Barra de Cobre</span></div>
 			</div>
 			<p class="abs hint" style="margin:0">Clique: abrir · Shift: +1 na lista · Ctrl: +5</p>
-			<span class="mk" style="left:12px;top:12px">1</span>
+			<span class="mk" style="left:60px;top:12px">1</span>
 			<span class="mk" style="left:232px;top:30px">2</span>
-			<span class="mk" style="left:220px;top:70px">3</span>
-			<span class="mk" style="left:240px;top:110px">4</span>
-			<span class="mk" style="left:220px;top:182px">5</span>
-			<span class="mk" style="left:12px;top:270px">6</span>
+			<span class="mk" style="left:120px;top:78px">3</span>
+			<span class="mk" style="left:150px;top:120px">4</span>
+			<span class="mk" style="left:150px;top:190px">5</span>
+			<span class="mk" style="left:12px;top:278px">6</span>
+			<span class="mk" style="left:200px;top:58px">18</span>
 		</div>
 
-		<div class="ftip" style="margin:96px 0 0 8px;width:280px">
+		<div class="ftip has-mk" style="margin:96px 0 0 8px;width:280px">
 			<div style="color:#fff;font-size:13px">Pedra de Peso Rústica</div>
 			<div>Use: Aumenta o dano de uma arma de concussão em 2 por 30 min.</div>
 			<div>&nbsp;</div>
-			<div class="dl"><span style="color:var(--title)">Custo estimado por ponto</span><span>14<img class="coin" src="img/game/ui-coppericon.png" alt=""></span></div>
+			<div class="dl"><span class="k">Custo por fabricação</span><span>14<img class="coin" src="img/game/ui-coppericon.png" alt=""></span></div>
+			<div class="dl"><span class="k">Custo por ponto</span><span>14<img class="coin" src="img/game/ui-coppericon.png" alt=""></span></div>
+			<div class="dl"><span class="mu">1 x Pedra Bruta</span><span>10<img class="coin" src="img/game/ui-coppericon.png" alt=""> <span class="mu">(visto hoje)</span></span></div>
+			<div class="dl"><span class="mu">1 x Tecido de Linho</span><span>4<img class="coin" src="img/game/ui-coppericon.png" alt=""> <span class="mu">(visto há 2 d)</span></span></div>
+			<span class="mk" style="left:262px;top:76px">19</span>
 			<div class="muted" style="font-size:12px">Laranja: ponto garantido · amarela: muitas vezes · verde: raramente. Clique: abrir a receita · Shift+clique: +1 na lista de compras · Ctrl+clique: +5</div>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Título e perícia</b> — “Subir” + a profissão (fonte de cabeçalho) e a perícia atual/máxima.<span class="src">Guide.lua:181-188, 263-277</span></div></li>
-		<li><span class="n">2</span><div><b>Recolher</b> (20 px, “−”/“+”) — deixa só o título e a perícia (48 px de altura); lembrado entre sessões.<span class="src">Guide.lua:190-195, 304</span></div></li>
-		<li><span class="n">3</span><div><b>Sugestão</b> (linha de 34 px) — ícone, nome na cor da dificuldade (laranja, amarela, verde) e quantas vezes dá para fazer. Até 6, primeiro as possíveis, depois pelo custo por ponto.<span class="src">CreateRow · Guide.lua:150 · Collect :76 · Compare :66</span></div></li>
-		<li><span class="n">4</span><div><b>Parte no banco</b> — os materiais dão, mas parte está no banco; dourada com o mouse em cima, com a dica do item, o custo estimado por ponto e os atalhos.<span class="src">Guide.lua:288-293 · RowEnter :120</span></div></li>
-		<li><span class="n">5</span><div><b>Falta material</b> — em vermelho, o primeiro que falta e quantos.<span class="src">MissingText · Guide.lua:214, 295</span></div></li>
-		<li><span class="n">6</span><div><b>Dica de uso</b> — clique abre a receita; Shift põe 1 na lista de compras, Ctrl põe 5.<span class="src">Guide.lua:206-211 · RowClick :108</span></div></li>
-		<li><span class="n">7</span><div><b>Adicionar à lista</b> (130 px) — dentro dos detalhes da receita, embaixo à esquerda: põe a receita na lista tantas vezes quanto o número ao lado de “Criar”.<span class="src">CreateAddButton · Guide.lua:336-355</span></div></li>
+		<li><span class="n">1</span><div><b>Título e perícia</b> — o medalhão (o ícone das profissões), “Subir” + a profissão (fonte de cabeçalho) e a perícia atual/máxima (até duas linhas) à direita dele.<span class="src">CreatePanel · Hub/Professions/Guide.lua:279-296 · Refresh :364-392</span></div></li>
+		<li><span class="n">2</span><div><b>Recolher</b> (20 px, “−”/“+”) — deixa só o medalhão, o título e a perícia (62 px de altura); lembrado entre sessões.<span class="src">Guide.lua:298-303 · COLLAPSED :69</span></div></li>
+		<li><span class="n">3</span><div><b>Sugestão</b> (linha de 34 px) — ícone, nome na cor da dificuldade (laranja, amarela, verde), cortado em uma linha, e quantas vezes dá para fazer. Até 6, primeiro as possíveis, depois pelo custo estimado por ponto (cada material pelo preço visto, senão pelo preço de venda: sem preço visto, a ordem de antes).<span class="src">CreateRow · Guide.lua:250-277 · Collect :133 · Cost :113 · Compare :123</span></div></li>
+		<li><span class="n">4</span><div><b>Parte no banco</b> — os materiais dão, mas parte está no banco; dourada com o mouse em cima, com a dica do item, os custos (19) e os atalhos.<span class="src">Guide.lua:405-410 · RowEnter :224</span></div></li>
+		<li><span class="n">5</span><div><b>Falta material</b> — em vermelho, o primeiro que falta e quantos.<span class="src">MissingText · Guide.lua:321, 412</span></div></li>
+		<li><span class="n">6</span><div><b>Dica de uso</b> — clique abre a receita; Shift põe 1 na lista de compras, Ctrl põe 5.<span class="src">Guide.lua:313-318 · RowClick :212</span></div></li>
+		<li><span class="n">7</span><div><b>Adicionar à lista</b> (130 px) — dentro dos detalhes da receita, embaixo à esquerda: põe a receita na lista tantas vezes quanto o número ao lado de “Criar”.<span class="src">CreateAddButton · Guide.lua:453-475</span></div></li>
+		<li><span class="n">18</span><div><b>Custo por ponto</b> — à direita do nome, em cinza: “x / ponto”, o custo de uma fabricação pelos preços vistos dividido pela chance de ponto (laranja 1, amarela 0,6, verde 0,2). Preços vistos: o que um vendedor cobrou, senão o menor nas buscas da casa de leilões (14 dias). “≥” quando algum material não tem preço (fica de fora da soma); “? / ponto” quando nenhum tem.<span class="src">Refresh · Guide.lua:403-404 · Guide:CostTexts :166 · Prof:PriceText (Data.lua:362)</span></div></li>
+		<li><span class="n">19</span><div><b>Custos na dica</b> — “Custo por fabricação” e “Custo por ponto” em dourado e cada material (“1 x Pedra Bruta”, em cinza) com o preço do que a receita usa e de onde veio: “(vendedor)”, “(visto hoje)” ou “(visto há 2 d)”; “?” sem preço, e então uma nota que explica o “?”. A mesma dica aparece na página Subir nível da janela de profissões.<span class="src">Guide:AddCostLines · Guide.lua:174-198 · Prof:SeenText (Data.lua:370)</span></div></li>
 	</ol>
 </section>
 
 <section class="scene">
 	<h2>Guia recolhido e no máximo <small>75/75: hora de treinar</small></h2>
 	<div class="stage">
-		<div class="ui fw guide" style="height:48px">
+		<div class="ui fw guide" style="height:62px">
+			<div class="medal"><img src="img/Media/Micro/micro_professions.png" alt=""></div>
 			<span class="abs title">Subir Ferraria</span>
 			<span class="abs status">75/75  <span class="t-warn">no máximo: aprenda o próximo nível no instrutor</span></span>
 			<span class="abs fib collapse"><i class="glyph g-plus"></i></span>
-			<span class="mk" style="left:250px;top:38px">8</span>
+			<span class="mk" style="left:250px;top:40px">8</span>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">8</span><div><b>Perícia no máximo</b> — aviso laranja; sem receitas que dão pontos, “nenhuma receita dá pontos” em cinza. O texto passa da largura e é cortado.<span class="src">Guide.lua:268-277</span></div></li>
+		<li><span class="n">8</span><div><b>Perícia no máximo</b> — aviso laranja; sem receitas que dão pontos, “nenhuma receita dá pontos” em cinza. O texto quebra em até duas linhas ao lado do medalhão.<span class="src">Refresh · Guide.lua:379-392</span></div></li>
 	</ol>
 </section>
 
 <section class="scene">
 	<h2>Lista de compras <small>três receitas, uma linha com o mouse em cima</small></h2>
 	<div class="stage">
-		<div class="ui shop" style="height:168px">
+		<div class="ui shop" style="height:204px">
 			<span class="abs hd">Lista de compras</span>
 			<span class="abs fib clear"><i class="glyph g-close"></i></span>
 			<div class="abs gline"></div>
@@ -162,17 +179,42 @@
 				<div class="r"><img src="img/game/inv_mace_01.png" alt=""><span class="t">1x Clava de Cobre</span></div>
 				<div class="r"><img src="img/game/inv_pants_03.png" alt=""><span class="t">2x Calças de Cota de Cobre</span></div>
 				<div class="r"><img src="img/game/inv_stone_sharpeningstone_01.png" alt=""><span class="t">5x Pedra de Amolar Rústica</span></div>
-				<div class="r is-hover"><img src="img/game/inv_ingot_02.png" alt=""><span class="t">  Barra de Cobre <span class="gold">(você fabrica)</span></span><span class="c"><span class="t-bad">9</span>/14</span></div>
-				<div class="r"><img src="img/game/inv_misc_powder_tin.png" alt=""><span class="t">  Fundente Fraco <span class="muted">(vendedor)</span></span><span class="c"><span class="t-bad">0</span>/1</span></div>
-				<div class="r"><img src="img/game/inv_stone_01.png" alt=""><span class="t">  Pedra Bruta</span><span class="c"><span class="t-ok">5</span>/5</span></div>
-				<div class="r"><img src="img/game/inv_fabric_linen_01.png" alt=""><span class="t">  Tecido de Linho <span class="muted">(banco)</span></span><span class="c"><span class="t-ok">2</span>/2</span></div>
+				<div class="r is-hover"><img src="img/game/inv_ingot_02.png" alt=""><span class="t">  Barra de Cobre <span class="gold">(você fabrica)</span></span><span class="c"><span class="t-bad">9</span>/14</span><span class="p">75<img class="coin" src="img/game/ui-coppericon.png" alt=""></span></div>
+				<div class="r"><img src="img/game/inv_misc_powder_tin.png" alt=""><span class="t">  Fundente Fraco <span class="muted">(vendedor)</span></span><span class="c"><span class="t-bad">0</span>/1</span><span class="p">1<img class="coin" src="img/game/ui-silvericon.png" alt=""></span></div>
+				<div class="r"><img src="img/game/inv_misc_thread_01.png" alt=""><span class="t">  Linha Grossa</span><span class="c"><span class="t-bad">0</span>/2</span><span class="p muted">?</span></div>
+				<div class="r"><img src="img/game/inv_stone_01.png" alt=""><span class="t">  Pedra Bruta</span><span class="c"><span class="t-ok">5</span>/5</span><span class="p"></span></div>
+				<div class="r"><img src="img/game/inv_fabric_linen_01.png" alt=""><span class="t">  Tecido de Linho <span class="muted">(banco)</span></span><span class="c"><span class="t-ok">2</span>/2</span><span class="p"></span></div>
+				<div class="r"><span class="t gold">Total a comprar</span><span class="p">≥ 1<img class="coin" src="img/game/ui-silvericon.png" alt=""> 75<img class="coin" src="img/game/ui-coppericon.png" alt=""></span></div>
 			</div>
 			<span class="mk" style="left:12px;top:8px">9</span>
-			<span class="mk" style="left:236px;top:8px">10</span>
+			<span class="mk" style="left:276px;top:8px">10</span>
 			<span class="mk" style="left:0;top:97px">11</span>
 			<span class="mk" style="left:0;top:115px">12</span>
-			<span class="mk" style="left:0;top:151px">13</span>
+			<span class="mk" style="left:0;top:169px">13</span>
 			<span class="mk" style="left:0;top:61px">14</span>
+			<span class="mk" style="left:292px;top:115px">20</span>
+			<span class="mk" style="left:292px;top:187px">21</span>
+		</div>
+		<div class="col">
+			<span class="cap">Dica de um material da lista (Barra de Cobre)</span>
+			<div class="ui ftip has-mk" style="width:270px">
+				<div style="color:#fff;font-size:13px">Barra de Cobre</div>
+				<div>&nbsp;</div>
+				<div class="dl"><span style="color:#FFD100">Lista de compras</span><span><span style="color:#FF5040">9</span>/14</span></div>
+				<div style="color:#FFD100">Usado em 12 receitas (Ferraria)</div>
+				<div style="color:#999">   …</div>
+				<div>&nbsp;</div>
+				<div class="dl"><span class="k">Preço</span><span>15<img class="coin" src="img/game/ui-coppericon.png" alt=""> cada <span class="mu">(visto há 2 d)</span></span></div>
+				<div class="dl"><span class="k">A comprar: 5</span><span>75<img class="coin" src="img/game/ui-coppericon.png" alt=""></span></div>
+				<span class="mk" style="left:60px;top:100px">22</span>
+			</div>
+			<span class="cap">Sem preço visto (Linha Grossa)</span>
+			<div class="ui ftip" style="width:270px">
+				<div style="color:#fff;font-size:13px">Linha Grossa</div>
+				<div>&nbsp;</div>
+				<div class="dl"><span class="k">Preço</span><span>?</span></div>
+				<div class="mu">?: nenhum preço visto ainda. Preços: o que um vendedor cobrou, senão o menor nas suas buscas da casa de leilões (14 dias).</div>
+			</div>
 		</div>
 		<div class="col">
 			<span class="cap">Tudo pronto (só o título muda)</span>
@@ -200,13 +242,16 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">9</span><div><b>Título</b> — “Lista de compras”; com tudo em mãos ganha “tudo pronto” em verde. Arrastar qualquer linha move a lista.<span class="src">Render · Shopping.lua:241 · GetRow :160</span></div></li>
-		<li><span class="n">10</span><div><b>Esvaziar</b> (X, 20 px) — só com Shift+clique; sem Shift, o chat explica.<span class="src">Shopping.lua:219-229</span></div></li>
-		<li><span class="n">11</span><div><b>Material</b> — tem/precisa (vermelho faltando, verde completo; bolsas + banco). “(você fabrica)” em dourado: uma receita conhecida o produz.<span class="src">Shopping.lua:265-287</span></div></li>
-		<li><span class="n">12</span><div><b>(vendedor)</b> — em cinza, quando um mercador vende o que falta.<span class="src">Shopping.lua:277-278</span></div></li>
-		<li><span class="n">13</span><div><b>(banco)</b> — completo, mas parte está no banco.<span class="src">Shopping.lua:282-283</span></div></li>
-		<li><span class="n">14</span><div><b>Linhas</b> — as receitas primeiro (“5x …”, no máximo metade das 24 linhas), depois os materiais em ordem alfabética; “+N outros materiais” quando não cabe. Clique direito numa receita tira uma (Shift: tira todas); Shift+clique num material põe o link no chat. Criar a receita também tira uma.<span class="src">Render · Shopping.lua:232-293 · RowClick :122 · :411-420</span></div></li>
-		<li><span class="n">15</span><div><b>Comprar da lista</b> — botão principal em cima da janela do mercador, com o total; dica com o que vai comprar. O texto fica vermelho sem dinheiro para tudo (compra o que der, na ordem da lista).<span class="src">UpdateBuyButton · Shopping.lua:331-383</span></div></li>
+		<li><span class="n">9</span><div><b>Título</b> — “Lista de compras”; com tudo em mãos ganha “tudo pronto” em verde. Arrastar qualquer linha move a lista.<span class="src">Render · Hub/Professions/Shopping.lua:327 · GetRow :215</span></div></li>
+		<li><span class="n">10</span><div><b>Esvaziar</b> (X, 20 px) — só com Shift+clique; sem Shift, o chat explica.<span class="src">Create · Shopping.lua:278-316</span></div></li>
+		<li><span class="n">11</span><div><b>Material</b> — tem/precisa (vermelho faltando, verde completo; bolsas + banco). “(você fabrica)” em dourado: uma receita conhecida o produz.<span class="src">Render · Shopping.lua:363-387</span></div></li>
+		<li><span class="n">12</span><div><b>(vendedor)</b> — em cinza, quando um mercador vende o que falta.<span class="src">Shopping.lua:375-376</span></div></li>
+		<li><span class="n">13</span><div><b>(banco)</b> — completo, mas parte está no banco.<span class="src">Shopping.lua:382-383</span></div></li>
+		<li><span class="n">14</span><div><b>Linhas</b> — as receitas primeiro (“5x …”, no máximo metade das 24 linhas), depois os materiais em ordem alfabética; “+N outros materiais” quando não cabe. Clique direito numa receita tira uma (Shift: tira todas); Shift+clique num material põe o link no chat. Criar a receita também tira uma.<span class="src">Render · Shopping.lua:318-399 · RowClick :203</span></div></li>
+		<li><span class="n">15</span><div><b>Comprar da lista</b> — botão principal em cima da janela do mercador, com o total; dica com o que vai comprar. O texto fica vermelho sem dinheiro para tudo (compra o que der, na ordem da lista).<span class="src">UpdateBuyButton · Shopping.lua:437-490</span></div></li>
+		<li><span class="n">20</span><div><b>Preço</b> — à direita da contagem (8 px), em cada material que falta: o que custa comprar o que falta, pelo preço visto (o que um vendedor cobrou, senão o menor nas buscas da casa de leilões, 14 dias); “?” em cinza quando não há preço. Completos não têm preço. Na casa de leilões a lista se refaz 0,6 s depois de cada rajada de resultados: o “?” vira preço logo depois da busca.<span class="src">SetRow · Render · Shopping.lua:374-381 · :554-557</span></div></li>
+		<li><span class="n">21</span><div><b>Total a comprar</b> — a última linha, em dourado: a soma de todos os que faltam (também os além da última linha), com “≥” quando algum não tem preço. Some quando nada falta. A dica explica de onde vêm os preços.<span class="src">Render · Shopping.lua:351-360, 389-393 · RowEnter :188</span></div></li>
+		<li><span class="n">22</span><div><b>Preço na dica</b> — na dica de um material da lista: “Preço: 15c cada (visto há 2 d)” e “A comprar: 5 → 75c”; sem preço, “?” e a nota.<span class="src">AddPriceLines · Shopping.lua:162-180</span></div></li>
 	</ol>
 </section>
 
@@ -243,7 +288,7 @@
 	<h3>O que o HTML não mostra</h3>
 	<ul>
 		<li>A janela da profissão e a do mercador são do jogo e estão em esquema; o guia se encaixa à direita da janela, depois de qualquer aba que saia da borda (procurada ao abrir).</li>
-		<li>O custo por ponto é uma estimativa (preço no vendedor ou de venda dos materiais) e só aparece na dica da linha.</li>
+		<li>A ordem das sugestões usa uma estimativa (o preço visto, senão o de venda dos materiais); o que aparece na linha, na dica e na lista de compras é só o preço visto: o menor das buscas do jogador na casa de leilões, não a média do mercado.</li>
 		<li>As receitas só são conhecidas depois de abrir cada profissão uma vez; antes disso a lista não aceita a receita.</li>
 		<li>Dicas: o corpo é o da dica do jogo no tema do ForeverUI; nomes de receitas e itens são exemplos do clássico.</li>
 	</ul>

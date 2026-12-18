@@ -25,17 +25,20 @@ Não retomar sem pedido.
 | **Juntar os espaços vazios** também na visão por bolsa (na visão por tipo já é assim desde R64) | `Hub/Bags/Container.lua` | `hub/MELHORIAS.md` 7 |
 | **Buscas salvas** nas bolsas, e busca pelo texto da dica (mais pesada) | `Hub/Bags/Search.lua` | `hub/MELHORIAS.md` 2 e 7 |
 | **Teclas de atalho**: banco offline, janela de erros, aba Personagens | `Bindings.xml` | `hub/MELHORIAS.md` 2 e 12 |
-| **Pesca**: contador da sessão (peixes por hora, o que pescou por zona) | `Hub/Fishing.lua` | `hub/MELHORIAS.md` 12 |
 | **Pular a conversa de serviço**: quando o NPC só oferece um serviço (vendedor, voo, banco, treinador) | `Blizzard/Dialogue/Gossip.lua` | `ANALISE-DAYLIGHTUI.md` 2.4; FlareUI 5.1.2 (em espera) |
 | **Pular cinemáticas** (Shift segura) | `Hub/Automation.lua` | `ANALISE-DAYLIGHTUI.md` 2.5 |
 | **Preencher "DELETE"** ao destruir um item bom (o jogador ainda aperta o botão) | `Blizzard/Popups.lua` | `ANALISE-DAYLIGHTUI.md` 2.6; FlareUI 5.1.4 (em espera) |
 | **Cardumes na coleta**: só se o jogo disser que a linha caiu num cardume (ver a origem do saque ao pescar num cardume) | `Map/Gathering.lua` | Rodada de 01/12 (R37-06) |
-| **"Estacionar" do Crafting por `Kit.Conceal`/`Kit.Reveal`** (sai com os 4 ganchos globais do gerenciador de painéis). Os `ns.Fold` e o `Conceal` do correio já migraram em R64 | `Crafting/Core.lua` | JANB-07; `ARQUITETURA.md` seção 2 |
+| **Janela do jogo escondida ainda ocupa lugar no gerenciador de painéis**: o `Kit.Conceal` só zera o alfa, então `MailFrame`, `ClassTrainerFrame` e `MerchantFrame` seguem como painel "left" em escala inteira, e um painel aberto depois (personagem, grimório do jogo) vai para depois desse vão (só se nota com a nossa janela movida para outro lugar). Por isso as Profissões **não** migraram para o `Kit.Conceal` (JANB-07 parado no R65): o gerenciador mede largura × escala e, sem lugar, esconde o painel da esquerda, o que fecharia a profissão. Evidência em `docs/r65/J.md` e no cabeçalho de `Crafting/Core.lua` | `Blizzard/Window.lua` (`Kit.Conceal`), `Crafting/Core.lua` | JANB-07; R65 |
 | **Reposição automática** manda várias compras no mesmo quadro (o vendedor já usa fila desde R64) | `Hub/Bags/Merchant.lua` (`PlanPurchase`) | Revisão de 16/12 (fix-10) |
-| **Trilho das barras do Crafting e do Treinador** desenhado no pai: pode ficar visível com a barra escondida (sai com `UI.ProgressBar` da próxima rodada) | `Crafting/Window.lua`, `Trainer/Window.lua` | Revisão de 16/12 (fix-10) |
-| **Suspeitas de taint antigas, testar antes**: as abas da barra de canais criam e selecionam janelas do dock por código (CHAT-01); a correção do `/w Nome Sobrenome` define o tipo da caixa por código (CHAT-03). Roteiro: `/foui taint` depois de usar cada um | `Hub/ChatTabs.lua`, `Hub/ChatFrames.lua` | `revisao-2026-12-16/12-chat.md` |
-| **Strings num padrão só**: apagar as 7 chaves mortas do `ns.L`, o `check_strings.py` ler também as tabelas do Hub, e levar os blocos do `Hub/Locale.lua` para `F.AddStrings` aos poucos | `Hub/Locale.lua`, `Hub/Glow/Locale.lua`, `tools/check_strings.py` | HUB-06 |
-| **Arte que falta** (prompts em `temp/prompts/icons/`): caveira e interrogação do mapa da masmorra, seta de missão no minimapa, ícones do procurar grupo, ícones da conversa, moldura de missão nas bolsas, espaço vazio da barra de bolsas, ícone definitivo de "por tipo" (82) e de copiar (83) | vários | MINI-07, MINI-11, UGB-10, WINA-17, BAG-08, BAG-07 |
+| **`/w Nome Sobrenome` com acento (CHAT-03), só se o R64-93 acusar contaminação**: a correção define o tipo da caixa por código, e qualquer reescrita do texto passa pelo mesmo analisador do jogo. A única saída limpa é mandar no Enter com `C_ChatInfo.SendChatMessage` (perde o cabeçalho "Sussurrar para..."). A criação de uma aba nova pela barra de canais (CHAT-01) também segue por código nosso, uma vez por canal; a seleção já é por clique seguro desde o R65 | `Hub/ChatFrames.lua`, `Hub/ChatTabs.lua` | `revisao-2026-12-16/12-chat.md`; `docs/r65/E.md` |
+| **Brilho**: o motor dormir fora de combate (`Paused()`) e a normalização de nomes própria (HUB-10) | `Hub/Glow/` | HUB-09, HUB-10; R65 |
+| **Maquete das opções** (`docs/interfaces/opcoes.html`): a navegação inteira está velha (grupos antigos, faltam páginas, nada do R65); refazer numa rodada própria | `docs/interfaces/opcoes.html` | R65 (`docs/r65/M1.md`) |
+| **Minimapa em campo de batalha**: o motor único para em toda instância (`IsInInstance`), campos de batalha inclusive. Conferir no jogo se lá o `UnitPosition` funciona; se sim, parar só em masmorra e raide | `Map/Minimap/Core.lua` (`ns.Engine`) | R65 (`docs/r65/V2.md`) |
+| **`UI.Quantity` com opção de lote inteiro** (tira o `SetQty` do vendedor) | `Widgets/`, `Vendor/` | R65 (`docs/r65/I.md`) |
+| **18 chaves de texto que ninguém lê** fora de Hub, Map e Groups (lista em `docs/r65/K.md`; `python -I tools/check_strings.py --all`): conferir e apagar | vários | R65 (HUB-06) |
+| **Arte definitiva a gerar** (o usuário): a lista por prioridade está em `temp/prompts/icons/PENDENTES.md` (12 folhas: 83, 84, 82, 57-b, 85, 76, 75, 81, 78, 86, 73, 79; todas já no `SHEETS` do importador). Desde o R65 nada do que elas cobrem usa arte do jogo: há provisórios pintados | `temp/prompts/icons/` | R65 (`docs/r65/L.md`) |
+| **Arte do jogo ainda sem prompt**: moeda nas bolsas (`Hub/Bags/Item.lua`, pode usar a moeda da 57-b), coroa de líder e ícone de combate dos quadros (`UnitFrames/Elements.lua`), humor do ajudante (`Hub/Reminders.lua`) | vários | R65 (`docs/r65/L.md`) |
 
 
 ## Médias
@@ -44,26 +47,16 @@ Não retomar sem pedido.
 |---|---|---|
 | **Mover janelas**: modo "destravar" que destaca as janelas que podem ser movidas, cadeado para restaurar, mover fora da lista com Alt (cuidado com as protegidas) | `Hub/Mover/` | `hub/MELHORIAS.md` 3 e 12 |
 | **Bolsas: juntar meias pilhas** ao abrir, e **mandar o resultado da busca** para o correio, o banco, a troca ou o vendedor (um item por vez, espaçado, nunca em combate) | `Hub/Bags/` | `ANALISE-DAYLIGHTUI.md` 2.10 |
-| **Marcador do destino no mundo no nosso visual** (`C_Navigation.GetFrame()`, conferir se existe no cliente), com distância e estados | `Map/Waypoint.lua` | `ANALISE-DAYLIGHTUI.md` 3 |
 | **Perfil por personagem**: hoje as opções são da conta, com perfis nomeados para trocar à mão | `Settings/Profiles.lua` | `hub/MELHORIAS.md` 5 e 12 |
-| **CVar segurada por dono** (`CVars:Hold/Release`, devolvida no logout) para Glow, pesca e Sparkles | `Hub/CVars.lua` | HUB-07 |
 | **Ouro do dia num registro só** (o Ledger; o `gold.days` sai) | `Hub/Gold.lua`, `Hub/Ledger.lua` | HUB-08 |
-| **Mapa: provedores de pinos estáticos guardam as entradas por mapa**; menu das zonas irmãs nas migalhas; minimapa com um motor só por quadro, parado em instância | `Map/Pins.lua`, `Map/OwnMap.lua`, `Map/Minimap/*` | MAPA-04, MAPA-08, MINI-04 |
-| **Cor dos quadros de unidade fora do laço de vida** (só nos eventos de cor) | `UnitFrames/Elements.lua` | UGB-04 |
-| **Procurar grupo**: posição pelo `UI.Window` (migrar `x`/`y`) | `Groups/UI/Window.lua` | UGB-09 |
-| **Grimório**: as páginas "O que treinar" e "Todas as magias" com a mesma linha, cabeçalho e rolagem; fontes e cores da conversa no Theme; uma função só da melhor recompensa (Hub e conversa) | `Blizzard/Training/*`, `Blizzard/Dialogue/*`, `Hub/Quests.lua` | WINA-08, 10, 11 |
+| **Ajudantes repetidos fora das janelas próprias** (cor de classe, "há N dias", `pcall` com aviso): migrar para `F.ClassColor`/`F.Ago`/`F.Try` onde o `A.md` listou (Bestiary, Hub, Map, Groups, Settings) | vários | R65 (`docs/r65/A.md` seção 4) |
 
 ## Grandes (planejar à parte)
 
 | Item | Origem |
 |---|---|
-| **Preços do leilão**: lembrar o que você busca, mostrar na dica e usar o custo real no guia de profissão e na lista de compras (o leilão é o moderno; conferir a API no jogo) | Análise de 01/12 (2.J); `hub/MELHORIAS.md` 12 |
-| **Receitas comuns das janelas próprias** (`Kit.StandIn`, `Kit.OwnSideTabs`, `UI.Window{scale, titleLink}`, `S:WindowOptions`, `UI.List{selected}` + cabeçalho, `UI.Columns:Head`, `UI.ProgressBar{text}`, `UI.Quantity`, `UI.TextArea`, `UI.DetailCard`, `F.ClassColor`/`F.Ago`/`F.Try`): proposta da próxima rodada | `ANALISE-ELLESMEREUI.md` 5 |
-| **Dividir os arquivos grandes**: `Hub/Glow/Glow.lua` (1.689), `Map/OwnMap.lua` (1.837), `Blizzard/Dialogue/Core.lua` e `Quest.lua` (arquivos novos: reiniciar o jogo) | HUB-09, MAPA-12, WINA-19 |
-| **Ideias do EllesmereUI** (lista por valor em `ANALISE-ELLESMEREUI.md` 6): marcador do `/way` no mundo, nível e durabilidade nos espaços do personagem, grau antigo nas barras, destinatários do correio pela guilda e pelos amigos, "Recentes" e "atribuir categoria" nas bolsas, ações rápidas nas bolsas | `ANALISE-ELLESMEREUI.md` 6 |
+| **Ideias do EllesmereUI** (lista por valor em `ANALISE-ELLESMEREUI.md` 6; o marcador do `/way` no mundo saiu no R65): nível e durabilidade nos espaços do personagem, grau antigo nas barras, destinatários do correio pela guilda e pelos amigos, "Recentes" e "atribuir categoria" nas bolsas, ações rápidas nas bolsas | `ANALISE-ELLESMEREUI.md` 6 |
 | **Construções de talentos com nome** e o texto de carregamento do jogo | `ANALISE-DAYLIGHTUI.md` 3 |
-| **Medidor de dano próprio** sobre `C_DamageMeter` (secreto em combate, legível depois) | `ANALISE-DAYLIGHTUI.md` 3 |
-| **Grimório em janela própria** (só o livro), apenas se a aba "Todas" não bastar | `PLANO-JANELAS.md` 5b |
 
 ## Descartado
 

@@ -8,11 +8,73 @@
 <link rel="stylesheet" href="assets/foui.css">
 <script src="assets/foui.js"></script>
 <style>
-	/* Blizzard/SpellBook.lua: janela 577 (Camelot, minimizada) - SHIFT 47 = 530 x 720; TITLE_H 25;
-	   o livro 574 x 702 em BOTTOMLEFT 0,4 deslocado 47 para a esquerda; cartão de 70 a 16 do topo/base
-	   do livro e de 70 a 20 das laterais -> 23..507 x 84..700 na janela. */
+	/* T.difficulty (Theme/Tokens.lua): a cor do nível contra o do jogador ("easy" = success) */
+	:root { --diffTrivial: #999CA3; --diffNormal: #FFE14D; --diffHard: #FF8040; --diffVeryHard: #FF6B6B; }
+	.lv-t { color: var(--diffTrivial); } .lv-e { color: var(--success); } .lv-n { color: var(--diffNormal); }
+	.lv-h { color: var(--diffHard); } .lv-v { color: var(--diffVeryHard); }
+	.muted { color: var(--textMuted); }
+	.lnk { font-size: 11px; color: var(--textMuted); flex: none; }
+
+	/* ---- nossa janela (Spellbook/Window.lua): 760 x 560, a barra do medalhão tem 50 (UI.Window),
+	   o conteúdo 12 para dentro: 736 x 486 ---- */
+	.gw { width: 760px; height: 560px; }
+	.gw .fw-titlebar { height: 50px; gap: 12px; }
+	.gw .fw-titlebar::after { left: 58px; }
+	.gw .fw-content { padding: 0; margin: 12px; }
+	.gw .pa { position: absolute; }
+	.gw .pt { left: 0; top: 0; display: flex; align-items: baseline; gap: 8px; }
+	.gw .pbar { left: 0; top: 23px; display: flex; align-items: center; gap: 8px; }
+	/* marcadores laterais (Kit.OwnSideTabs: 44, 36 abaixo do topo, 2 entre eles; o escolhido em ciano) */
+	.bms { position: absolute; left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
+	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
+		background: var(--control); border: 1.5px solid var(--rimSoft); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
+	.bm img { width: 38px; height: 38px; }
+	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
+
+	/* ---- a lista comum (Blizzard/Training/Rows.lua): UI.List (cartão; as linhas 4 para dentro e 20 antes da
+	   direita: a barra de rolagem de 10 e 6 de folga), linhas e cabeçalhos de 32, ícone de 24 ---- */
+	.ul { position: absolute; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
+	.ul .rows { position: absolute; left: 4px; top: 4px; right: 20px; bottom: 4px; overflow: hidden; }
+	.ur { position: relative; height: 32px; border-radius: 4px; color: var(--text); }
+	.ur.hv { background: var(--goldSoft); }
+	.ur.sel { background: var(--accentSoft); }
+	.ur .c { position: absolute; top: 0; height: 32px; line-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+	.ur .c.num { font-family: var(--font-num); font-size: 12px; }
+	.ur .c.mut { color: var(--textMuted); }
+	.ur .c.nm { display: flex; align-items: center; gap: 8px; }
+	.ur .nm.ind .ib { margin-left: 16px; }
+	.ib { width: 24px; height: 24px; flex: none; border-radius: 3px; background: var(--control); box-shadow: 0 0 0 1px var(--rimSoft); overflow: hidden; }
+	.ib img { width: 24px; height: 24px; display: block; clip-path: inset(8%); transform: scale(1.18); }
+	.ur .nm .tx { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.ur .nm .tx i { font-style: normal; color: var(--textMuted); margin-left: 6px; }
+	.ur .grey img { filter: grayscale(1); }
+	.ur.dim .nm .tx { color: var(--textMuted); }
+	.ur.dim .ib img { opacity: .55; }
+	.ur.dim .c:not(.nm) { opacity: .55; }
+	.ur .money { font-size: 11px; gap: 4px; }
+	/* cabeçalho do UI.List: +/- dourado a 8, título Body dourado, "(n)" cinza, valor à direita em Small,
+	   filete dourado suave 2 acima do pé e 4 para dentro */
+	.uh { position: relative; height: 32px; font-size: 12px; color: var(--title); }
+	.uh .glyph { position: absolute; left: 8px; top: 11px; width: 10px; height: 10px; color: var(--title); }
+	.uh .t { position: absolute; left: 8px; top: 0; line-height: 32px; white-space: nowrap; }
+	.uh.fold .t { left: 26px; }
+	.uh .t i { font-style: normal; color: var(--textMuted); margin-left: 6px; }
+	.uh .r { position: absolute; right: 8px; top: 0; line-height: 32px; font-size: 11px; color: var(--textMuted); }
+	.uh .r .money { font-size: 11px; gap: 4px; }
+	.uh::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 1px; background: var(--rimSoft); }
+	/* a faixa dos nomes das colunas (cols:Head): 20 de altura, 2 acima da lista, do recuo das linhas até a barra */
+	.uhd { position: absolute; height: 20px; }
+	.uhd span { position: absolute; top: 0; line-height: 20px; font-size: 11px; color: var(--textMuted); white-space: nowrap; }
+	/* as colunas (UI.Columns: 8 de margem, cada célula 8 mais estreita que a coluna) */
+	.cw .nm { left: 8px; width: 372px; } .cw .lv { left: 388px; width: 40px; } .cw .co { left: 436px; width: 88px; }
+	.cw .cd { left: 532px; width: 56px; } .cw .tg { left: 596px; width: 108px; }
+	.ca .nm { left: 8px; width: 160px; } .ca .lv { left: 176px; width: 40px; } .ca .co { left: 224px; width: 88px; } .ca .tg { left: 320px; width: 108px; }
+	.ct .nm { left: 8px; width: 268px; } .ct .lv { left: 284px; width: 44px; } .ct .pr { left: 336px; width: 92px; }
+
+	/* ---- o livro do jogo vestido (Blizzard/SpellBook.lua): janela 577 (Camelot, minimizada) - SHIFT 47 = 530 x 720;
+	   TITLE_H 25; o livro 574 x 702 em BOTTOMLEFT 0,4 deslocado 47 para a esquerda; cartão de 70 a 16 do topo/base
+	   do livro e de 70 a 20 das laterais -> 23..507 x 84..700 na janela. ---- */
 	.sb { width: 530px; height: 720px; display: block; }
-	.a { position: absolute; }
 	.tb { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; place-items: center; }
 	.tb::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--rimSoft); }
 	.tb .t-title { text-shadow: 1px -1px 0 #000; }
@@ -22,14 +84,12 @@
 	/* caixa de aba (Kit.TabBox, 40) */
 	.tbx { position: absolute; top: 36px; width: 40px; height: 40px; border-radius: 6px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
 	.tbx img { width: 34px; height: 34px; }
-	.tbx img.game { clip-path: inset(8%); transform: scale(1.18); }
 	.tbx.on { border-color: var(--accent); }
 	/* a aba do livro escolhida sob a nossa página: o nosso botão transparente por cima (Tab.lua MakeCover),
 	   com o filete dourado forte do Kit.TabBox sob o mouse */
 	.tbx.cov { border-color: var(--rimStrong); }
-	.search .clr { margin-left: auto; width: 10px; height: 10px; color: var(--textMuted); }
-
 	.search { position: absolute; height: 22px; }
+	.search .clr { margin-left: auto; width: 10px; height: 10px; color: var(--textMuted); }
 	.setb { position: absolute; width: 20px; height: 22px; border-radius: 5px; background: var(--control); border: 1.5px solid var(--edge); display: grid; place-items: center; color: var(--textMuted); }
 	.setb .glyph { width: 10px; height: 10px; }
 
@@ -41,7 +101,7 @@
 	.vh .t { position: absolute; left: 0; bottom: 14px; font-size: 18px; color: var(--title); text-shadow: 1px -1px 0 #000; }
 	.vh::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 1px; background: var(--rimSoft); }
 	.sp { position: absolute; width: 214px; height: 60px; display: flex; align-items: center; gap: 10px; }
-	.sp .ib { width: 44px; height: 44px; flex: none; margin-left: -2px; border-radius: 5px; background: var(--control); border: 1.5px solid var(--rimSoft); display: grid; place-items: center; }
+	.sp .ib { width: 44px; height: 44px; flex: none; margin-left: -2px; border-radius: 5px; background: var(--control); border: 1.5px solid var(--rimSoft); box-shadow: none; display: grid; place-items: center; }
 	.sp .ib img { width: 40px; height: 40px; clip-path: inset(8%); transform: scale(1.18); }
 	.sp .nm { font-size: 14px; color: var(--text); text-shadow: 1px -1px 0 #000; }
 	.sp .sub { font-size: 12px; color: var(--textMuted); margin-top: 2px; }
@@ -57,53 +117,18 @@
 	.pgb .glyph { width: 10px; height: 10px; }
 	.pgb.dis { color: var(--textDisabled); border-color: var(--line); }
 
-	/* página "O que treinar" (Training/Tab.lua): PAD 12, linhas empilhadas (LINE_GAP 4, LIST_GAP 10), HEADER_H 28, ROW_H 40, ICON 28 em 10 */
+	/* nossas páginas sobre o cartão do livro (Training/Tab.lua MakeFrame: opacas, cor da janela + cartão), PAD 12 */
 	.tr { position: absolute; background: var(--window); border: 1.5px solid var(--edge); border-radius: 6px; }
-	.tr .ttl { position: absolute; left: 12px; top: 12px; }
-	.tr .tot { position: absolute; left: 12px; top: 33px; font-size: 12px; display: flex; gap: 10px; }
-	.tr .disc { position: absolute; left: 12px; top: 51px; color: var(--textMuted); }
-	.tl { position: absolute; left: 12px; right: 26px; top: 74px; bottom: 12px; overflow: hidden; }
-	.th { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; position: relative; font-size: 13px; color: var(--title); }
-	.th::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: var(--rimSoft); }
-	.th .glyph { width: 10px; height: 10px; color: var(--textMuted); }
-	.th .c { color: var(--textMuted); }
-	.th .money { margin-left: auto; font-size: 12px; color: var(--text); }
-	.trw { height: 40px; position: relative; display: flex; align-items: center; }
-	.trw::before { content: ""; position: absolute; left: 0; right: 0; top: 1px; bottom: 1px; border-radius: 6px; background: var(--surface); border: 1.5px solid var(--edge); }
-	.trw.hv::before { background: color-mix(in srgb, var(--surface), #FFD161 14%); border-color: var(--rimStrong); }
-	.trw > * { position: relative; }
-	.trw .ic { width: 28px; height: 28px; margin-left: 10px; flex: none; border-radius: 3px; box-shadow: 0 0 0 1px var(--control), 0 0 0 2.5px var(--rimSoft); overflow: hidden; }
-	.trw .ic img { width: 28px; height: 28px; clip-path: inset(8%); transform: scale(1.18); display: block; }
-	.trw .tx { flex: 1; min-width: 0; margin-left: 10px; display: flex; flex-direction: column; justify-content: space-between; height: 28px; }
-	.trw .n { font-size: 12px; color: var(--text); white-space: nowrap; }
-	.trw .n i { font-style: normal; color: var(--textMuted); margin-left: 6px; }
-	.trw .d { font-size: 11px; white-space: nowrap; }
-	.trw .p { margin-right: 10px; font-size: 12px; }
-	.lv-y { color: #FFD100; } .lv-g { color: #40BF40; } .lv-o { color: #FF8040; } .lv-r { color: #FF1A1A; }
-	.fsc { position: absolute; width: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-	.fsc .glyph { width: 8px; height: 8px; color: var(--textMuted); }
-	.fsc .rail { flex: 1; width: 4px; border-radius: 2px; background: var(--line); position: relative; }
-	.fsc .thumb { position: absolute; left: -1px; right: -1px; top: var(--top, 0%); height: var(--h, 30%); border-radius: 3px; background: var(--textMuted); }
+	.tr .pa { position: absolute; }
+	.tr .ttl { left: 12px; top: 12px; display: flex; align-items: baseline; gap: 8px; }
+	.tr .tot { left: 12px; top: 31px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+	.tr .disc { left: 12px; top: 48px; }
 	.ftip { position: absolute; }
 	/* medalhão (Kit.MedallionArt, Window.lua:93-106): 50 px no canto da janela (as bordas na dela,
 	   os dois filetes viram um), cantos superior direito e inferior esquerdo retos; ícone pintado de 40 */
 	.fw > .medal { left: -1.5px; top: -1.5px; width: 50px; height: 50px; border-width: 1.5px; border-radius: 6px 0 6px 0;
 		background: linear-gradient(to top, var(--window), var(--windowTop)); box-shadow: none; }
 	.fw > .medal img { width: 40px; height: 40px; }
-	/* ---- página “Todas as magias” (Blizzard/Training/All.lua): ROW 36, ICON 28, SEARCH_W 160 ---- */
-	.al .bar { position: absolute; left: 12px; top: 40px; display: flex; gap: 8px; align-items: center; }
-	.al .lst { position: absolute; left: 12px; right: 12px; top: 72px; bottom: 12px; background: var(--surface); border: 1.5px solid var(--edge); border-radius: 6px; padding: 4px 22px 4px 4px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
-	.al .hh { height: 36px; flex: none; display: flex; align-items: center; padding: 0 8px; font-size: 13px; color: var(--title); }
-	.al .rw { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; border-radius: 4px; position: relative; }
-	.al .rw.hv { background: var(--goldSoft); }
-	.al .rw .slot { width: 30px; height: 30px; } .al .rw .slot > img { width: 28px; height: 28px; }
-	.al .rw .ft { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-	.al .rw .nm { font-size: 12px; color: var(--text); white-space: nowrap; }
-	.al .rw .nm i { font-style: normal; font-size: 11px; color: var(--textMuted); margin-left: 6px; }
-	.al .rw .dt { font-size: 11px; color: var(--text); opacity: .8; }
-	.al .rw .off { position: absolute; right: 8px; top: 5px; font-size: 11px; color: var(--warning); }
-	.al .rw.pas .slot img { filter: grayscale(1); }
-	.al .rw.fut .slot img { filter: grayscale(1); opacity: .55; } .al .rw.fut .nm { color: var(--textMuted); opacity: .6; }
 </style>
 </head>
 <body>
@@ -113,16 +138,108 @@
 		<h1>Grimório</h1>
 	</div>
 	<div class="meta">
-		<span>Abre com <code>P</code> (Grimório) ou o botão do menu</span>
-		<span>Código <code>Blizzard/SpellBook.lua</code> · <code>Blizzard/Training/Tab.lua</code> · <code>Blizzard/Training/All.lua</code> · <code>Blizzard/Training/Core.lua</code> · peças em <code>Blizzard/Window.lua</code></span>
+		<span>Abre com <code>P</code> (Grimório), o botão do menu ou <code>/foui spells</code> (<code>game</code>: o do jogo; <code>talents</code>: os talentos)</span>
+		<span>Código <code>Spellbook/</code> (a nossa janela, opção em Jogo &gt; Grimório) · <code>Blizzard/Training/Rows.lua</code> · <code>Blizzard/Training/All.lua</code> · <code>Blizzard/Training/Tab.lua</code> · <code>Blizzard/Training/Core.lua</code> · <code>Blizzard/SpellBook.lua</code> (a skin do livro do jogo) · peças em <code>Blizzard/Window.lua</code></span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">O grimório do próprio jogo (<code>PlayerSpellsFrame</code> de Camelot) vestido no tema: some o pergaminho, as abas de escola viram caixas separadas, os feitiços ganham a nossa caixa de ícone. A janela abraça o conteúdo (47 px mais estreita que a do jogo) e cada página mostra 7 fileiras de feitiços em vez de 6. As duas últimas abas são do ForeverUI: “O que treinar”, o que o treinador da classe ensina, com preços, e “Todas as magias”, o grimório inteiro numa lista com busca e o que está fora das barras.</p>
+<p class="intro">Com a opção “Nossa janela do grimório” ligada (o padrão), <code>P</code> abre a janela própria do ForeverUI no lugar do livro do jogo: todas as magias numa lista só, com busca, o filtro “Mostrar”, colunas, as novas e as fora das barras; um clique lança a magia. O segundo marcador é “O que treinar”, o que o treinador da classe ensina, com preços. Os talentos continuam do jogo (link “Talentos”), e “Janela do jogo” abre o livro do jogo como ele é. Desligada a opção, o livro do jogo vem vestido no tema, com as mesmas duas páginas como abas nossas (as três últimas cenas). As duas páginas têm a mesma lista nas duas casas (<code>Blizzard/Training/Rows.lua</code>).</p>
 
 <section class="scene">
-	<h2>Página da escola “Gelo” <small>livro minimizado (uma página), mouse sobre um feitiço</small></h2>
+	<h2>Nossa janela do grimório <small>caçador nível 50 com ajudante, página Magias; “Marca do Caçador” sob o mouse, “Tiro Certeiro” recém-aprendida e selecionada pelo alerta do jogo</small></h2>
+	<div class="stage">
+		<div class="ui fw has-medal gw">
+			<div class="fw-titlebar">
+				<span class="t-title">Grimório</span>
+				<span class="lnk">Talentos</span>
+				<span class="lnk">Janela do jogo</span>
+				<span class="fib"><i class="glyph g-close"></i></span>
+				<span class="mk" style="left:612px;top:42px">21</span>
+				<span class="mk" style="left:682px;top:42px">22</span>
+			</div>
+			<div class="medal"><img src="img/Media/Micro/micro_spellbook.png" alt=""></div>
+			<span class="mk" style="left:46px;top:46px">20</span>
+			<div class="fw-content">
+				<div class="pa pt"><span class="t-title">Magias</span><span class="t-small">47 magias</span></div>
+				<div class="pa pbar">
+					<span class="fi" style="width:200px"><i class="glyph g-search"></i><span class="ph">Magia ou grau</span></span>
+					<span class="fi fd" style="width:150px"><span>Todas as magias</span><i class="glyph g-chevron"></i></span>
+					<label class="fc"><span class="box"></span>Só o grau mais alto</label>
+				</div>
+				<span class="mk" style="left:160px;top:2px">24</span>
+				<span class="mk" style="left:180px;top:35px">25</span>
+				<span class="mk" style="left:362px;top:24px">26</span>
+				<span class="mk" style="left:528px;top:24px">27</span>
+
+				<div class="uhd cw" style="left:4px;top:55px;width:712px"><span class="nm">Magia</span><span class="lv">Nível</span><span class="co">Custo</span><span class="cd">Recarga</span></div>
+				<span class="mk" style="left:500px;top:62px">28</span>
+
+				<div class="ul cw" style="left:0;top:77px;right:0;bottom:0">
+					<div class="rows">
+						<div class="uh fold"><i class="glyph g-plus"></i><span class="t">Geral<i>(8)</i></span></div>
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Precisão<i>(4)</i></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/ability_impalingbolt.png" alt=""></span><span class="tx">Tiro Arcano<i>Grau 6</i></span></span><span class="c lv num">44</span><span class="c co mut">105 Mana</span><span class="c cd num t-warn">4 s</span></div>
+						<div class="ur hv"><span class="c nm"><span class="ib"><img src="img/game/ability_hunter_snipershot.png" alt=""></span><span class="tx">Marca do Caçador<i>Grau 3</i></span></span><span class="c lv num">40</span><span class="c co mut">45 Mana</span><span class="c tg t-warn">Fora das barras</span></div>
+						<div class="ur sel"><span class="c nm"><span class="ib"><img src="img/game/inv_spear_07.png" alt=""></span><span class="tx">Tiro Certeiro<i>Grau 4</i></span></span><span class="c lv num">44</span><span class="c co mut">225 Mana</span><span class="c tg t-accent">Nova</span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/ability_hunter_runningshot.png" alt=""></span><span class="tx">Tiro Rápido</span></span><span class="c lv num">26</span><span class="c co mut">100 Mana</span><span class="c cd num t-warn">3:12</span></div>
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Domínio das Feras<i>(3)</i></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/ability_hunter_beastcall.png" alt=""></span><span class="tx">Chamar Ajudante</span></span><span class="c lv num">10</span><span class="c tg mut">2 magias</span></div>
+						<div class="ur"><span class="c nm ind"><span class="ib"><img src="img/game/ability_hunter_pet_wolf.png" alt=""></span><span class="tx">Chamar Ajudante 1</span></span><span class="c lv num">10</span></div>
+						<div class="ur"><span class="c nm ind"><span class="ib"><img src="img/game/ability_hunter_pet_boar.png" alt=""></span><span class="tx">Chamar Ajudante 2</span></span><span class="c lv num">10</span></div>
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Ajudante<i>(4)</i></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/ability_racial_cannibalize.png" alt=""></span><span class="tx">Mordida<i>Grau 6</i></span></span><span class="c co mut">35 Foco</span><span class="c tg t-accent">Automático</span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/ability_physical_taunt.png" alt=""></span><span class="tx">Rosnar<i>Grau 5</i></span></span><span class="c co mut">15 Foco</span><span class="c tg mut">Manual</span></div>
+					</div>
+					<div class="fscroll" style="--top:0%;--h:78%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
+				</div>
+				<span class="mk" style="left:150px;top:97px">29</span>
+				<span class="mk" style="left:300px;top:161px">30</span>
+				<span class="mk" style="left:575px;top:161px">31</span>
+				<span class="mk" style="left:700px;top:193px">32</span>
+				<span class="mk" style="left:700px;top:225px">33</span>
+				<span class="mk" style="left:250px;top:321px">34</span>
+				<span class="mk" style="left:700px;top:449px">35</span>
+			</div>
+			<div class="fw-grip"></div>
+			<div class="bms">
+				<span class="bm on"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+			</div>
+			<span class="mk" style="left:790px;top:40px">23</span>
+		</div>
+
+		<div class="ftip" style="position:relative;width:280px;margin:200px 0 0 56px">
+			<div class="tt" style="color:#fff">Marca do Caçador <span class="t-muted" style="float:right;font-size:12px">Grau 3</span></div>
+			<div class="line"><span>45 de Mana</span><span>100 m de alcance</span></div>
+			<div>Instantâneo</div>
+			<div style="color:var(--title);margin-top:4px">Marca o alvo por 2 min: todos os ataques à distância contra ele causam mais dano, e ele não pode ficar furtivo nem invisível.</div>
+			<div style="color:var(--textMuted);margin-top:4px">Clique: lança. Arraste para uma barra de ações. Shift+clique: link no chat.</div>
+			<span class="cap" style="display:block;margin-top:6px">dica da linha (P:Tip + Hint)</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">20</span><div><b>Janela e medalhão</b> — <code>UI.Window</code> de 760 × 560, redimensionável (mínimo 560 × 420; a alça no canto), o medalhão com o ícone pintado do grimório. Opções em Jogo &gt; Grimório: “Nossa janela do grimório”, “Tamanho da janela” e “Voltar a janela...”.<span class="src">Build · Spellbook/Window.lua:98 · WIDTH/HEIGHT :27 · ns.icon (Spellbook/Core.lua:91) · S:WindowOptions (Spellbook/Settings.lua)</span></div></li>
+		<li><span class="n">21</span><div><b>Talentos</b> — abre a janela de talentos do jogo e fecha a nossa (as duas nunca aparecem juntas, como no jogo, onde são uma janela só); <code>P</code> nos talentos volta para a nossa. Cinza enquanto o botão de talentos do menu está desligado (antes do primeiro ponto). O clique é o do próprio botão do jogo, por um botão seguro nosso sobre o link.<span class="src">BuildTitleLinks · Window.lua:86 · Cast.Clicker (Spellbook/Cast.lua:167) · ns.OpenTalents (Core.lua:198)</span></div></li>
+		<li><span class="n">22</span><div><b>Janela do jogo</b> — o link comum das janelas próprias: abre o livro do jogo como ele é (as páginas do jogo, só a moldura no tema) clicando o botão do grimório do menu do jogo, para as magias do livro continuarem lançando; fechado o livro, <code>P</code> volta para a nossa. Em combate o livro do jogo abre sozinho e a nossa fecha.<span class="src">titleLink (UI.Window) · ns.OpenGameWindow / WantGame (Core.lua:183-197) · Kit.StandIn (Core.lua:153)</span></div></li>
+		<li><span class="n">23</span><div><b>Marcadores laterais</b> — Magias (ícone provisório <code>char_skills</code>, prompt 81) e O que treinar (<code>spell_training</code>); a janela lembra a última página. “O que treinar” é a mesma página da aba do livro (cena 2), com busca própria de 220 sob os totais; na largura da janela a coluna “Requer” cabe.<span class="src">Kit.OwnSideTabs · TABS (Window.lua:32) · ShowTab :51 · Training.NewTrainingPage (Training/Tab.lua:196)</span></div></li>
+		<li><span class="n">24</span><div><b>Título e contagem</b> — “Magias” e quantas o livro tem ao todo (não muda com a busca nem com os filtros).<span class="src">Training.NewSpellsPage · Training/All.lua:385 · SPA_COUNT</span></div></li>
+		<li><span class="n">25</span><div><b>Busca</b> — própria, de 200: pelo nome ou pelo grau, sem acento; com texto, todas as seções abrem (sem +/−).<span class="src">UI.SearchBox · SEARCH_W 200 · P:Search (All.lua:538)</span></div></li>
+		<li><span class="n">26</span><div><b>Mostrar</b> — Todas as magias, Ativas, Passivas, Novas ou Fora das barras (no lugar das duas caixas antigas “Fora das barras” e “Sem passivas”). Guardado para a conta.<span class="src">UI.Dropdown · SHOW (All.lua:123) · Keep :475 · ForeverUIDB.spellbook.spellsShow</span></div></li>
+		<li><span class="n">27</span><div><b>Só o grau mais alto</b> — de cada magia com graus, só o mais alto aprendido (nenhum aprendido: o próximo a aprender). Guardado para a conta.<span class="src">MarkBest (All.lua:231) · spellsBestOnly</span></div></li>
+		<li><span class="n">28</span><div><b>Nomes das colunas</b> — em Small cinza, 20 de altura, 2 acima da lista, alinhados às colunas: Magia (o resto da largura, no mínimo 150), Nível 48, Custo 96, Recarga 64 e a marca (116, sem nome). Estreitando a janela, some primeiro a Recarga, depois o Custo.<span class="src">COLUMNS (All.lua:122) · Training.NewList (Rows.lua:85) · cols:Head / UI.Columns (Widgets/List.lua)</span></div></li>
+		<li><span class="n">29</span><div><b>Seção</b> — cada linha do livro (Geral, as especializações, as profissões) e o Ajudante: o cabeçalho do <code>UI.List</code> (+/− dourado a 8 px, nome em dourado, “(N)” das linhas mostradas em cinza, filete dourado suave no pé, sem realce). Clique dobra (Geral, aqui).<span class="src">Read (All.lua:252) · P:Fill :486 · Training.Header (Rows.lua:137)</span></div></li>
+		<li><span class="n">30</span><div><b>Magia</b> — ícone de 24 na nossa caixa, nome e grau em cinza; Nível (números estreitos), Custo em cinza. <b>Clique lança</b> (um botão seguro nosso sobre a linha), Shift+clique põe o link no chat sem lançar, arrastar leva para uma barra; a dica é a do jogo com a linha do que o clique faz. Sob o mouse, a faixa dourada suave. Em combate a janela só mostra (a dica avisa): os botões saem da janela, que continua movendo, rolando e fechando; voltam no fim do combate.<span class="src">UpdateRow (All.lua:436) · Cast.Arm (Cast.lua:116) · Hint (Window.lua:44) · PLAYER_REGEN_DISABLED (Cast.lua:54)</span></div></li>
+		<li><span class="n">31</span><div><b>Recarga</b> — o tempo que falta, em âmbar (“3:12”, “4 s”), contado a cada segundo enquanto a página aparece; a recarga global (até 1,5 s) não aparece.<span class="src">Remaining (All.lua:328) · CooldownText :344 · P:Tick :613 · GCD 1.5</span></div></li>
+		<li><span class="n">32</span><div><b>Fora das barras</b> — em âmbar, na magia ativa que nenhum espaço de barra tem (uma macro da magia não conta).<span class="src">OnBars (All.lua:144) · Tag :351</span></div></li>
+		<li><span class="n">33</span><div><b>Nova e selecionada</b> — “Nova” em ciano: aprendida desde a última vez que a lista fechou (na primeira vez, nenhuma é). A linha ciano (só ciano, também sob o mouse) é a magia que o jogo pediu para mostrar pelo alerta de magia nova do menu: selecionada e rolada até ela.<span class="src">MarkNew (All.lua:315) · ForeverUICharDB.spellsSeen · P:Focus :545 · gancho em OpenToSpellBookTabAtSpell (Core.lua:216)</span></div></li>
+		<li><span class="n">34</span><div><b>Grupo de magias</b> — uma magia que o jogo abre como menu (flyout) vira a linha “N magias” (não lança; a dica explica), e as magias conhecidas dele vêm logo abaixo, recuadas 16 px, cada uma com o seu clique.<span class="src">FlyoutSpells (All.lua:161) · CHILD_INDENT · Training.CastSpec :366</span></div></li>
+		<li><span class="n">35</span><div><b>Ajudante</b> — as magias do ajudante, com a marca Automático (ciano) ou Manual (cinza); clique lança, clique direito liga e desliga o automático (o comando do próprio jogo, num botão seguro).<span class="src">Tag (All.lua:351) · Cast.Arm: type2 / macrotext2 (Cast.lua:136-137)</span></div></li>
+	</ol>
+</section>
+
+<section class="scene">
+	<h2>O livro do jogo: página da escola “Gelo” <small>nossa janela desligada; livro minimizado (uma página), mouse sobre um feitiço</small></h2>
 	<div class="stage">
 		<div class="ui fw sb">
 			<span class="medal"><img src="img/Media/Micro/micro_spellbook.png" alt=""></span>
@@ -137,13 +254,14 @@
 			<span class="tbx" style="left:148px"><img src="img/Media/Specs/mage_fire.png" alt=""></span>
 			<span class="tbx on" style="left:193px"><img src="img/Media/Specs/mage_frost.png" alt=""></span>
 			<span class="tbx" style="left:238px"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+			<span class="tbx" style="left:283px"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
 			<span class="mk" style="left:213px;top:30px">2</span>
 			<span class="mk" style="left:258px;top:30px">3</span>
 			<span class="mk" style="left:46px;top:46px">11</span>
 
-			<span class="fi search" style="left:290px;top:45px;width:191px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="fi search" style="left:335px;top:45px;width:146px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
 			<span class="setb" style="left:484px;top:45px"><i class="glyph g-chevron"></i></span>
-			<span class="mk" style="left:388px;top:45px">4</span>
+			<span class="mk" style="left:410px;top:45px">4</span>
 
 			<div class="card" style="left:23px;top:84px;width:484px;height:616px"></div>
 			<span class="mk" style="left:26px;top:700px">5</span>
@@ -180,22 +298,22 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Barra de título</b> — título na fonte Title, linha suave 25 px abaixo do topo, nossos botões de maximizar e fechar (22, 4 px entre eles).<span class="src">DressTitleButtons · SpellBook.lua:176-186 · TITLE_H 25</span></div></li>
-		<li><span class="n">2</span><div><b>Abas das escolas</b> — uma fileira de caixas separadas de 40 à direita do medalhão (a aba do jogo tem 44 × 32, 1 px entre elas), a aba Geral com o nosso ícone pintado da classe (<code>Media/Classes</code>), as das especializações com o nosso ícone pintado de <code>Media/Specs</code> (o mesmo da janela de talentos); a escolhida em ciano.<span class="src">DressTab · PaintTab · ClassTabIcon · Kit.TabBox · Kit.SpecIcon</span></div></li>
-		<li><span class="n">3</span><div><b>Aba “O que treinar”</b> (do ForeverUI) — mesma caixa, logo depois das abas do livro, com o nosso ícone pintado <code>spell_training</code>. Enquanto ela está aberta, as abas do livro ficam sem seleção.<span class="src">MakeTab · Training/Tab.lua:386-400</span></div></li>
-		<li><span class="n">4</span><div><b>Busca e opções</b> — a busca do jogo na nossa caixa (22 de altura, ciano com o foco); o botão de opções como caixa de 20 × 22 com o chevron. A busca encolhe para não passar por baixo das nossas abas, depois de cada vez que o jogo a redimensiona (em combate, quando ele acaba). Com “Todas as magias” aberta, ela filtra a lista (13).<span class="src">Kit.SearchBox · DressSettings (SpellBook.lua:370) · FitSearch (Training/Tab.lua:445)</span></div></li>
-		<li><span class="n">5</span><div><b>Cartão das páginas</b> — das abas até a borda do botão de opções, embaixo das páginas; o pergaminho e o marcador do livro somem.<span class="src">DressBook (SpellBook.lua:189) · PANEL_TOP/LEFT 70 · PANEL_RIGHT 20 · PANEL_BOTTOM 16</span></div></li>
-		<li><span class="n">6</span><div><b>Cabeçalho da página</b> — título em 18 (o do jogo é bem maior), dourado, na borda esquerda do conteúdo, com a nossa linha 6 px acima da base do cabeçalho.<span class="src">TITLE_SIZE 18 · HEADER_LINE_Y 6 · TITLE_GAP 8</span></div></li>
+		<li><span class="n">1</span><div><b>Barra de título</b> — título na fonte Title, linha suave 25 px abaixo do topo, nossos botões de maximizar e fechar (22, 4 px entre eles). Com a nossa janela ligada, só esta moldura (corpo, título, medalhão, botões) é vestida: o livro aberto por “Janela do jogo” (22) ou em combate mostra as páginas do jogo.<span class="src">DressTitleButtons · SpellBook.lua:198 · Setup :658 · DressBookParts :625 · TITLE_H 25</span></div></li>
+		<li><span class="n">2</span><div><b>Abas das escolas</b> — uma fileira de caixas separadas de 40 à direita do medalhão (a aba do jogo tem 44 × 32, 1 px entre elas), a aba Geral com o nosso ícone pintado da classe (<code>Media/Classes</code>), as das especializações com o nosso ícone pintado de <code>Media/Specs</code> (o mesmo da janela de talentos); a escolhida em ciano.<span class="src">DressTab · PaintTab (SpellBook.lua:328) · ClassTabIcon :319 · Kit.TabBox · Kit.SpecIcon</span></div></li>
+		<li><span class="n">3</span><div><b>Abas “O que treinar” e “Todas as magias”</b> (do ForeverUI, só com a nossa janela desligada) — mesma caixa, logo depois das abas do livro, com os nossos ícones pintados <code>spell_training</code> e <code>char_skills</code>. Enquanto uma delas está aberta, as abas do livro ficam sem seleção.<span class="src">MakeTab · Training/Tab.lua:469 · Training.AddBookPage :339</span></div></li>
+		<li><span class="n">4</span><div><b>Busca e opções</b> — a busca do jogo na nossa caixa (22 de altura, ciano com o foco); o botão de opções como caixa de 20 × 22 com o chevron. A busca encolhe para não passar por baixo das nossas abas, depois de cada vez que o jogo a redimensiona (em combate, quando ele acaba). Com uma página nossa aberta, ela filtra a lista dela (13).<span class="src">Kit.SearchBox · DressSettings (SpellBook.lua:376) · FitSearch (Training/Tab.lua:380)</span></div></li>
+		<li><span class="n">5</span><div><b>Cartão das páginas</b> — das abas até a borda do botão de opções, embaixo das páginas; o pergaminho e o marcador do livro somem.<span class="src">DressBook (SpellBook.lua:211) · PANEL_TOP/LEFT 70 · PANEL_RIGHT 20 · PANEL_BOTTOM 16</span></div></li>
+		<li><span class="n">6</span><div><b>Cabeçalho da página</b> — título em 18 (o do jogo é bem maior), dourado, na borda esquerda do conteúdo, com a nossa linha 6 px acima da base do cabeçalho.<span class="src">TITLE_SIZE 18 · HEADER_LINE_Y 6 · TITLE_GAP 8 (SpellBook.lua:168-171)</span></div></li>
 		<li><span class="n">7</span><div><b>Feitiço</b> — ícone de 40 (o do jogo tem 36) recortado e quadrado na nossa caixa; nome em 14, grau em 12 cinza. Duas colunas, linhas de 60 com 10 entre elas: 7 fileiras por página.<span class="src">ICON_SIZE 40 · NAME_SIZE 14 · SUBTEXT_SIZE 12 · VIEW_H 580</span></div></li>
-		<li><span class="n">8</span><div><b>Mouse sobre o feitiço</b> — uma faixa dourada suave sobre o ícone e o texto (4 px além da caixa), filete dourado e a dica do jogo; o texto também aceita arrastar para a barra.<span class="src">BAND_PAD 4 · SpellBook.lua (cabeçalho, “a spell takes the mouse”)</span></div></li>
+		<li><span class="n">8</span><div><b>Mouse sobre o feitiço</b> — uma faixa dourada suave sobre o ícone e o texto (4 px além da caixa), filete dourado e a dica do jogo; o texto também aceita arrastar para a barra.<span class="src">HoverBand (SpellBook.lua:442) · BAND_PAD 4</span></div></li>
 		<li><span class="n">9</span><div><b>Feitiço ainda não aprendido</b> — o jogo dessatura o ícone e pinta o nível exigido; nós só trocamos a caixa.<span class="src">(do jogo: UpdateVisuals)</span></div></li>
-		<li><span class="n">10</span><div><b>Paginação</b> — “Página N” e as setas como os nossos botões de página de 24: na primeira e na última página, caixa e seta cinza (as mesmas do calendário, do vendedor e do correio); 28 px acima da base das páginas.<span class="src">DressPaging · SpellBook.lua:598 · PaintPaging :566 · Kit.PageButton / Kit.PaintPageButton · PAGE_BUTTON = T.size.control</span></div></li>
-		<li><span class="n">11</span><div><b>Medalhão</b> — nosso quadrado de 50 no canto (o retrato do jogo some) com o ícone pintado do grimório (o dos talentos quando eles aparecem). As abas das escolas foram para a direita dele, 6 px de folga.<span class="src">PaintMedallion · SpellBook.lua:188 · Kit.PlayerSpellsMedallion (um só para o grimório e os talentos, segue o SetTab) · TABS_X / TABS_GAP 6 (SpellBook.lua:150-153)</span></div></li>
+		<li><span class="n">10</span><div><b>Paginação</b> — “Página N” e as setas como os nossos botões de página de 24: na primeira e na última página, caixa e seta cinza (as mesmas do calendário, do vendedor e do correio); 28 px acima da base das páginas.<span class="src">DressPaging · SpellBook.lua:604 · PaintPaging :572 · Kit.PageButton / Kit.PaintPageButton · PAGE_BUTTON = T.size.control</span></div></li>
+		<li><span class="n">11</span><div><b>Medalhão</b> — nosso quadrado de 50 no canto (o retrato do jogo some) com o ícone pintado do grimório (o dos talentos quando eles aparecem). As abas das escolas foram para a direita dele, 6 px de folga.<span class="src">PaintMedallion · SpellBook.lua:194 · Kit.PlayerSpellsMedallion (um só para o grimório e os talentos, segue o SetTab) · TABS_GAP 6 / TABS_X (SpellBook.lua:157-159)</span></div></li>
 	</ol>
 </section>
 
 <section class="scene">
-	<h2>Aba “O que treinar” <small>maga nível 56, honrada com Ventobravo; “Já aprendidas” fechada</small></h2>
+	<h2>O livro do jogo: aba “O que treinar” <small>nossa janela desligada; maga nível 56, honrada com Ventobravo; “Já aprendidas” fechada, “Cone de Gelo” sob o mouse</small></h2>
 	<div class="stage">
 		<div class="ui fw sb">
 			<span class="medal"><img src="img/Media/Micro/micro_spellbook.png" alt=""></span>
@@ -208,70 +326,76 @@
 			<span class="tbx" style="left:148px"><img src="img/Media/Specs/mage_fire.png" alt=""></span>
 			<span class="tbx cov" style="left:193px"><img src="img/Media/Specs/mage_frost.png" alt=""></span>
 			<span class="tbx on" style="left:238px"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+			<span class="tbx" style="left:283px"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
 			<span class="mk" style="left:266px;top:80px">1</span>
 			<div class="ftip" style="left:235px;top:4px;z-index:5;padding:5px 9px"><div class="tt" style="margin:0">Gelo</div></div>
 			<span class="mk" style="left:205px;top:80px">19</span>
-			<span class="fi search" style="left:290px;top:45px;width:191px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
+			<span class="fi search" style="left:335px;top:45px;width:146px"><i class="glyph g-search"></i><span class="ph">Buscar</span></span>
 			<span class="setb" style="left:484px;top:45px"><i class="glyph g-chevron"></i></span>
 
 			<div class="tr" style="left:23px;top:84px;width:484px;height:616px">
-				<span class="t-title ttl">O que aprender no treinador</span>
-				<span class="tot"><span>Para aprender agora: <span class="money"><span class="g">5<i></i></span><span class="s">94<i></i></span></span></span></span>
-				<span class="t-small disc">10% de desconto pela reputação com Ventobravo</span>
+				<span class="pa ttl t-title">O que aprender no treinador</span>
+				<span class="pa tot">Para aprender agora: <span class="money"><span class="g">5<i></i></span><span class="s">94<i></i></span></span> <span class="muted">·</span> Nos próximos 2 níveis: <span class="money"><span class="g">6<i></i></span><span class="s">48<i></i></span></span></span>
+				<span class="pa disc t-small">10% de desconto pela reputação com Ventobravo</span>
 				<span class="mk" style="left:2px;top:2px">2</span>
-				<span class="mk" style="left:470px;top:38px">3</span>
+				<span class="mk" style="left:470px;top:40px">3</span>
 
-				<div class="tl">
-					<div class="th"><i class="glyph g-minus"></i>Disponível agora <span class="c">(2)</span><span class="money"><span class="g">5<i></i></span><span class="s">94<i></i></span></span></div>
-					<div class="trw"><span class="ic"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><div class="tx"><span class="n">Seta de Gelo<i>Grau 10</i></span><span class="d lv-y">Nível 56</span></div><span class="p money"><span class="g">3<i></i></span><span class="s">15<i></i></span></span></div>
-					<div class="trw hv"><span class="ic"><img src="img/game/spell_nature_wispsplode.png" alt=""></span><div class="tx"><span class="n">Explosão Arcana<i>Grau 6</i></span><span class="d lv-y">Nível 54</span></div><span class="p money"><span class="g">2<i></i></span><span class="s">79<i></i></span></span></div>
-					<div class="th"><i class="glyph g-minus"></i>Falta um grau anterior <span class="c">(1)</span><span class="money"><span class="g">2<i></i></span><span class="s">97<i></i></span></span></div>
-					<div class="trw"><span class="ic"><img src="img/game/spell_frost_glacier.png" alt=""></span><div class="tx"><span class="n">Cone de Gelo<i>Grau 5</i></span><span class="d"><span class="lv-y">Nível 50</span>  ·  <span class="t-bad">Requer Cone de Gelo (Grau 4)</span></span></div><span class="p money"><span class="g">2<i></i></span><span class="s">97<i></i></span></span></div>
-					<div class="th"><i class="glyph g-minus"></i>Próximos níveis <span class="c">(2)</span><span class="money"><span class="g">6<i></i></span><span class="s">48<i></i></span></span></div>
-					<div class="trw"><span class="ic"><img src="img/game/spell_fire_firearmor.png" alt=""></span><div class="tx"><span class="n">Proteção contra Fogo<i>Grau 5</i></span><span class="d lv-y">Nível 58</span></div><span class="p money"><span class="g">3<i></i></span><span class="s">24<i></i></span></span></div>
-					<div class="trw"><span class="ic"><img src="img/game/spell_frost_frostward.png" alt=""></span><div class="tx"><span class="n">Proteção contra Gelo<i>Grau 5</i></span><span class="d lv-y">Nível 58</span></div><span class="p money"><span class="g">3<i></i></span><span class="s">24<i></i></span></span></div>
-					<div class="th"><i class="glyph g-minus"></i>Precisa de talento <span class="c">(1)</span><span class="money"><span class="g">3<i></i></span><span class="s">15<i></i></span></span></div>
-					<div class="trw"><span class="ic"><img src="img/game/spell_ice_lament.png" alt=""></span><div class="tx"><span class="n">Barreira de Gelo<i>Grau 3</i></span><span class="d"><span class="lv-y">Nível 56</span>  ·  <span class="t-bad">Talento: Barreira de Gelo</span></span></div><span class="p money"><span class="g">3<i></i></span><span class="s">15<i></i></span></span></div>
-					<div class="th"><i class="glyph g-minus"></i>Mais adiante <span class="c">(2)</span><span class="money"><span class="g">7<i></i></span><span class="s">20<i></i></span></span></div>
-					<div class="trw"><span class="ic"><img src="img/game/spell_fire_flamebolt.png" alt=""></span><div class="tx"><span class="n">Bola de Fogo<i>Grau 12</i></span><span class="d lv-o">Nível 60</span></div><span class="p money t-bad"><span class="g">3<i></i></span><span class="s">60<i></i></span></span></div>
-					<div class="trw"><span class="ic"><img src="img/game/spell_nature_starfall.png" alt=""></span><div class="tx"><span class="n">Mísseis Arcanos<i>Grau 8</i></span><span class="d lv-o">Nível 60</span></div><span class="p money t-bad"><span class="g">3<i></i></span><span class="s">60<i></i></span></span></div>
-					<div class="th"><i class="glyph g-plus"></i>Já aprendidas <span class="c">(41)</span></div>
+				<div class="uhd ct" style="left:16px;top:66px;width:436px"><span class="nm">Magia</span><span class="lv">Nível</span><span class="pr">Preço</span></div>
+				<span class="mk" style="left:250px;top:76px">36</span>
+
+				<div class="ul ct" style="left:12px;top:88px;right:12px;bottom:12px">
+					<div class="rows">
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Disponível agora<i>(2)</i></span><span class="r"><span class="money"><span class="g">5<i></i></span><span class="s">94<i></i></span></span></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><span class="tx">Seta de Gelo<i>Grau 10</i></span></span><span class="c lv num lv-n">56</span><span class="c pr"><span class="money"><span class="g">3<i></i></span><span class="s">15<i></i></span></span></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_nature_wispsplode.png" alt=""></span><span class="tx">Explosão Arcana<i>Grau 6</i></span></span><span class="c lv num lv-n">54</span><span class="c pr"><span class="money"><span class="g">2<i></i></span><span class="s">79<i></i></span></span></span></div>
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Falta um grau anterior<i>(1)</i></span><span class="r"><span class="money"><span class="g">2<i></i></span><span class="s">97<i></i></span></span></span></div>
+						<div class="ur hv"><span class="c nm"><span class="ib"><img src="img/game/spell_frost_glacier.png" alt=""></span><span class="tx">Cone de Gelo<i>Grau 5</i></span></span><span class="c lv num lv-e">50</span><span class="c pr"><span class="money"><span class="g">2<i></i></span><span class="s">97<i></i></span></span></span></div>
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Próximos níveis<i>(2)</i></span><span class="r"><span class="money"><span class="g">6<i></i></span><span class="s">48<i></i></span></span></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_fire_firearmor.png" alt=""></span><span class="tx">Proteção contra Fogo<i>Grau 5</i></span></span><span class="c lv num lv-n">58</span><span class="c pr"><span class="money"><span class="g">3<i></i></span><span class="s">24<i></i></span></span></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_frost_frostward.png" alt=""></span><span class="tx">Proteção contra Gelo<i>Grau 5</i></span></span><span class="c lv num lv-n">58</span><span class="c pr"><span class="money"><span class="g">3<i></i></span><span class="s">24<i></i></span></span></span></div>
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Precisa de talento<i>(1)</i></span><span class="r"><span class="money"><span class="g">3<i></i></span><span class="s">15<i></i></span></span></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_ice_lament.png" alt=""></span><span class="tx">Barreira de Gelo<i>Grau 3</i></span></span><span class="c lv num lv-n">56</span><span class="c pr"><span class="money"><span class="g">3<i></i></span><span class="s">15<i></i></span></span></span></div>
+						<div class="uh fold"><i class="glyph g-minus"></i><span class="t">Mais adiante<i>(2)</i></span><span class="r"><span class="money"><span class="g">7<i></i></span><span class="s">20<i></i></span></span></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_fire_flamebolt.png" alt=""></span><span class="tx">Bola de Fogo<i>Grau 12</i></span></span><span class="c lv num lv-h">60</span><span class="c pr t-bad"><span class="money"><span class="g">3<i></i></span><span class="s">60<i></i></span></span></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_nature_starfall.png" alt=""></span><span class="tx">Mísseis Arcanos<i>Grau 8</i></span></span><span class="c lv num lv-h">60</span><span class="c pr t-bad"><span class="money"><span class="g">3<i></i></span><span class="s">60<i></i></span></span></span></div>
+						<div class="uh fold"><i class="glyph g-plus"></i><span class="t">Já aprendidas<i>(41)</i></span></div>
+					</div>
 				</div>
-				<div class="fsc" style="right:12px;top:52px;bottom:12px;--top:0%;--h:100%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
-				<span class="mk" style="left:16px;top:66px">4</span>
-				<span class="mk" style="left:22px;top:110px">5</span>
-				<span class="mk" style="left:200px;top:230px">6</span>
-				<span class="mk" style="left:440px;top:480px">7</span>
-				<span class="mk" style="left:16px;top:578px">8</span>
+				<span class="mk" style="left:10px;top:108px">4</span>
+				<span class="mk" style="left:240px;top:140px">5</span>
+				<span class="mk" style="left:440px;top:460px">7</span>
+				<span class="mk" style="left:10px;top:524px">8</span>
 			</div>
 		</div>
 
-		<div class="ftip" style="position:relative;width:280px;margin-top:180px">
-			<div class="tt" style="color:#fff">Explosão Arcana <span class="t-muted" style="float:right;font-size:12px">Grau 6</span></div>
-			<div>Custo: 390 de Mana · Instantâneo</div>
-			<div style="color:var(--title);margin-top:4px">Emite uma explosão de energia arcana, causando 158 a 172 de dano Arcano a todos os inimigos a até 10 m.</div>
-			<div style="margin-top:8px" class="lv-y">Nível 54</div>
-			<div class="money"><span class="g">2<i></i></span><span class="s">79<i></i></span></div>
-			<div class="money" style="color:var(--textMuted)"><span class="g">3<i></i></span><span class="s">10<i></i></span></div>
+		<div class="ftip" style="position:relative;width:280px;margin-top:270px">
+			<div class="tt" style="color:#fff">Cone de Gelo <span class="t-muted" style="float:right;font-size:12px">Grau 5</span></div>
+			<div>Custo: 465 de Mana · Instantâneo</div>
+			<div style="color:var(--title);margin-top:4px">Gelo em forma de cone à frente do conjurador: 180 a 197 de dano de Gelo e lentidão por 8 s.</div>
+			<div style="margin-top:8px" class="lv-e">Nível 50</div>
+			<div><span class="money"><span class="g">2<i></i></span><span class="s">97<i></i></span></span></div>
+			<div style="color:var(--textMuted)"><span class="money"><span class="g">3<i></i></span><span class="s">30<i></i></span></span></div>
+			<div class="t-bad" style="position:relative">Requer Cone de Gelo (Grau 4)<span class="mk" style="left:250px;top:8px">6</span></div>
 			<div style="color:var(--textMuted)">Shift+clique: link no chat.</div>
-			<span class="cap" style="display:block;margin-top:6px">dica da linha (OnEnter)</span>
+			<span class="cap" style="display:block;margin-top:6px">dica da linha (Tip)</span>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Aba escolhida</b> — a nossa em ciano; as abas do livro pintadas sem seleção enquanto a página está aberta. Clicar em qualquer aba do livro, inclusive a que estava escolhida (19), volta ao livro; as nossas tocam o som de aba. Digitar na busca do livro fecha esta página (em “Todas as magias” a busca filtra a lista: 13).<span class="src">SetOpen · Training/Tab.lua:495 · MakeTab :547 · Training.IsOpen · SpellBook.lua PaintTab :322</span></div></li>
-		<li><span class="n">2</span><div><b>Título</b> — “O que aprender no treinador” (Title); o crédito dos dados (What's Training?) fica na dica da nossa aba. A página cobre o cartão das páginas, opaca.<span class="src">BuildTraining / MakeFrame · Training/Tab.lua · PAD 12</span></div></li>
-		<li><span class="n">3</span><div><b>Totais e desconto</b> — empilhados sob o título, alinhados à esquerda: “Para aprender agora” e “Nos próximos 2 níveis” (só o que for maior que zero) e, abaixo, o desconto de reputação quando houver; a lista começa sob a última linha.<span class="src">Totals · Stack · TRAINING_NOW / TRAINING_SOON / TRAINING_DISCOUNT</span></div></li>
-		<li><span class="n">4</span><div><b>Cabeçalho do grupo</b> — sinal +/− (10, cinza), nome em Heading dourado, a contagem “(N)” no cinza do tema (<code>textMuted</code>) e o total do grupo à direita; filete dourado embaixo. Clique abre e fecha.<span class="src">Header · InitHeader · Training/Tab.lua:215 · HEADER_H 28</span></div></li>
-		<li><span class="n">5</span><div><b>Linha de magia</b> — caixa de linha (surface, borda neutra), ícone de 28 na nossa caixa, nome e o grau em cinza (<code>textMuted</code>), o nível na cor da dificuldade; preço à direita. Dourada com o mouse em cima. Na dica: o preço em branco, o preço sem desconto e o “Shift+clique” em cinza, o “Requer” em vermelho e a missão em dourado (cores do tema).<span class="src">Row · InitRow · Training/Tab.lua:224 · OnEnter / TipLine · ROW_H 40 · ICON 28 · ICON_LEFT 10</span></div></li>
-		<li><span class="n">6</span><div><b>O que ainda falta</b> — em vermelho: o grau anterior que falta ou o talento exigido.<span class="src">Needs · TRAINING_NEEDS / TRAINING_TALENT_NEEDS</span></div></li>
-		<li><span class="n">7</span><div><b>Preço em vermelho</b> — quando passa do dinheiro do jogador; “Missão” em dourado para o que uma missão ensina.<span class="src">PriceText · Training/Tab.lua:187-194</span></div></li>
-		<li><span class="n">8</span><div><b>Grupo fechado</b> — “Já aprendidas” começa fechado (sinal +).<span class="src">collapsed = {known = true}</span></div></li>
-		<li><span class="n">19</span><div><b>A aba do livro que estava escolhida</b> — o jogo a deixa escolhida e desligada por baixo da nossa página; um botão transparente nosso fica por cima (só lê o lugar e a dica dela): sob o mouse acende o filete dourado das nossas caixas e mostra a dica do jogo com o nome da escola; o clique volta ao livro. Acompanha a aba que o jogo escolher.<span class="src">MakeCover · Training/Tab.lua:517 · PlaceCover :481 · CoverEnter :509 · SetTabVisuallySelected :583</span></div></li>
+		<li><span class="n">1</span><div><b>Aba escolhida</b> — a nossa em ciano; as abas do livro pintadas sem seleção enquanto a página está aberta. Clicar em qualquer aba do livro, inclusive a que estava escolhida (19), volta ao livro; as nossas tocam o som de aba. A busca do livro filtra esta página também (antes, digitar a fechava).<span class="src">SetOpen · Training/Tab.lua:430 · MakeTab :469 · Training.IsOpen :467 · SpellBook.lua PaintTab :328</span></div></li>
+		<li><span class="n">2</span><div><b>Título</b> — “O que aprender no treinador” (Title); o crédito dos dados (What's Training?) fica na dica da nossa aba. A página cobre o cartão das páginas, opaca.<span class="src">Training.NewTrainingPage · Training/Tab.lua:196 · MakeFrame :355 · PAD 12</span></div></li>
+		<li><span class="n">3</span><div><b>Totais e desconto</b> — numa linha sob o título: “Para aprender agora” e “Nos próximos 2 níveis” (só o que for maior que zero, separados por “·”) e, abaixo, o desconto de reputação quando houver; a faixa das colunas e a lista começam sob a última linha.<span class="src">Totals · Stack (Tab.lua:238-277) · TRAINING_NOW / TRAINING_SOON / TRAINING_DISCOUNT</span></div></li>
+		<li><span class="n">4</span><div><b>Cabeçalho do grupo</b> — o cabeçalho do <code>UI.List</code>: +/− dourado (10) a 8 px, o nome em Body dourado, a contagem “(N)” em cinza e o total do grupo à direita em Small cinza; filete dourado suave no pé (2 px acima, 4 para dentro). Clique abre e fecha; com texto na busca, todos abertos e sem +/−.<span class="src">P:Fill (Tab.lua:279) · Training.Header (Rows.lua:137) · UI.List{headers} (Widgets/List.lua)</span></div></li>
+		<li><span class="n">5</span><div><b>Linha de magia</b> — 32 de altura (a mesma de “Todas as magias”): ícone de 24 na nossa caixa, nome e o grau em cinza; Nível em números estreitos, na cor da dificuldade (as faixas das missões: <code>T.difficulty</code>, aqui amarelo, verde e laranja), Preço em Small. Dourada suave com o mouse em cima. Na dica: a magia do jogo, o nível, o preço em branco, o preço sem desconto em cinza, o “Requer” em vermelho e o “Shift+clique” em cinza.<span class="src">UpdateRow (Tab.lua:158) · Training.PaintName / SetCell (Rows.lua:101/114) · LevelToken :144 · Tip :172 · ROW 32 · ICON 24</span></div></li>
+		<li><span class="n">6</span><div><b>O que ainda falta</b> — o grau anterior que falta ou o talento exigido, em vermelho: na coluna “Requer” quando ela cabe (na nossa janela, no livro maximizado) e sempre na dica. No livro minimizado a linha tem 436 px e a coluna (128) é a primeira a sair.<span class="src">Needs (Tab.lua:130) · COLUMNS :119 · UI.Columns:Fit (Widgets/List.lua)</span></div></li>
+		<li><span class="n">7</span><div><b>Preço em vermelho</b> — quando passa do dinheiro do jogador; “Missão” em dourado para o que uma missão ensina.<span class="src">PriceText · Training/Tab.lua:150</span></div></li>
+		<li><span class="n">8</span><div><b>Grupo fechado</b> — “Já aprendidas” começa fechado (sinal +); aberto, as linhas vêm apagadas, com o ícone cinza.<span class="src">collapsed = {known = true} (Tab.lua:199)</span></div></li>
+		<li><span class="n">36</span><div><b>Nomes das colunas</b> — Magia, Nível, Preço (e Requer quando cabe), em Small cinza, alinhados às colunas, 2 px acima da lista.<span class="src">Training.NewList · cols:Head (Rows.lua:85) · HEAD_H 20</span></div></li>
+		<li><span class="n">19</span><div><b>A aba do livro que estava escolhida</b> — o jogo a deixa escolhida e desligada por baixo da nossa página; um botão transparente nosso fica por cima (só lê o lugar e a dica dela): sob o mouse acende o filete dourado das nossas caixas e mostra a dica do jogo com o nome da escola; o clique volta ao livro. Acompanha a aba que o jogo escolher.<span class="src">MakeCover · Training/Tab.lua:452 · PlaceCover :416 · CoverEnter :444 · gancho em SetTabVisuallySelected :505</span></div></li>
 	</ol>
 </section>
 
 <section class="scene">
-	<h2>Aba “Todas as magias” <small>a mesma maga: todas as magias numa lista, sem páginas, “gelo” na busca do livro, “Sem passivas” desligado</small></h2>
+	<h2>O livro do jogo: aba “Todas as magias” <small>nossa janela desligada; a mesma maga, “gelo” na busca do livro, Mostrar “Todas as magias”, “Só o grau mais alto” desligado</small></h2>
 	<div class="stage">
 		<div class="ui fw sb">
 			<span class="medal"><img src="img/Media/Micro/micro_spellbook.png" alt=""></span>
@@ -290,50 +414,59 @@
 			<span class="setb" style="left:484px;top:45px"><i class="glyph g-chevron"></i></span>
 			<span class="mk" style="left:410px;top:45px">13</span>
 
-			<div class="tr al" style="left:23px;top:84px;width:484px;height:616px">
-				<span class="t-title ttl">Todas as magias <span class="t-small" style="color:var(--textMuted)">&nbsp;64 magias</span></span>
-				<div class="bar">
-					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Fora das barras</label>
-					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Sem passivas</label>
-					<label class="fc"><span class="box"><i class="glyph g-check"></i></span>Só o grau mais alto</label>
+			<div class="tr" style="left:23px;top:84px;width:484px;height:616px">
+				<span class="pa ttl"><span class="t-title">Todas as magias</span><span class="t-small">64 magias</span></span>
+				<div class="pa" style="left:12px;top:35px;display:flex;gap:8px;align-items:center">
+					<span class="fi fd" style="width:150px"><span>Todas as magias</span><i class="glyph g-chevron"></i></span>
+					<label class="fc"><span class="box"></span>Só o grau mais alto</label>
 				</div>
-				<span class="mk" style="left:380px;top:42px">14</span>
-				<div class="lst">
-					<div class="hh">Mago</div>
-					<div class="rw "><span class="slot"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><span class="ft"><span class="nm">Seta de Gelo<i>Grau 9</i></span><span class="dt">Nível 50  ·  290 Mana</span></span></div>
-					<div class="rw hv"><span class="slot"><img src="img/game/spell_frost_frostward.png" alt=""></span><span class="ft"><span class="nm">Proteção contra Gelo<i>Grau 4</i></span><span class="dt">Nível 52  ·  135 Mana</span></span><span class="off">Fora das barras</span></div>
-					<div class="rw "><span class="slot"><img src="img/game/spell_frost_frostarmor02.png" alt=""></span><span class="ft"><span class="nm">Armadura de Gelo<i>Grau 3</i></span><span class="dt">Nível 20  ·  145 Mana</span></span></div>
-					<div class="rw pas"><span class="slot"><img src="img/game/spell_frost_frostarmor02.png" alt=""></span><span class="ft"><span class="nm">Gelo Penetrante</span><span class="dt">Nível 20  ·  Passiva</span></span></div>
-					<div class="rw "><span class="slot"><img src="img/game/spell_ice_lament.png" alt=""></span><span class="ft"><span class="nm">Barreira de Gelo<i>Grau 2</i></span><span class="dt">Nível 50  ·  430 Mana</span></span></div>
-					<div class="rw fut"><span class="slot"><img src="img/game/spell_frost_glacier.png" alt=""></span><span class="ft"><span class="nm">Cone de Gelo<i>Grau 5</i></span><span class="dt">Ainda não aprendida  ·  Nível 58</span></span></div>
-					<span class="mk" style="left:14px;top:8px">15</span>
-					<span class="mk" style="left:300px;top:84px">16</span>
-					<span class="mk" style="left:150px;top:170px">17</span>
-					<span class="mk" style="left:200px;top:240px">18</span>
+				<span class="mk" style="left:318px;top:47px">14</span>
+
+				<div class="uhd ca" style="left:16px;top:67px;width:436px"><span class="nm">Magia</span><span class="lv">Nível</span><span class="co">Custo</span></div>
+				<span class="mk" style="left:300px;top:77px">37</span>
+
+				<div class="ul ca" style="left:12px;top:89px;right:12px;bottom:12px">
+					<div class="rows">
+						<div class="uh"><span class="t">Gelo<i>(6)</i></span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_frost_frostbolt02.png" alt=""></span><span class="tx">Seta de Gelo<i>Grau 9</i></span></span><span class="c lv num">50</span><span class="c co mut">290 Mana</span></div>
+						<div class="ur hv"><span class="c nm"><span class="ib"><img src="img/game/spell_frost_frostward.png" alt=""></span><span class="tx">Proteção contra Gelo<i>Grau 4</i></span></span><span class="c lv num">52</span><span class="c co mut">135 Mana</span><span class="c tg t-warn">Fora das barras</span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_frost_frostarmor02.png" alt=""></span><span class="tx">Armadura de Gelo<i>Grau 3</i></span></span><span class="c lv num">20</span><span class="c co mut">145 Mana</span></div>
+						<div class="ur"><span class="c nm grey"><span class="ib"><img src="img/game/spell_frost_frostarmor.png" alt=""></span><span class="tx">Gelo Penetrante</span></span><span class="c lv num">20</span><span class="c tg mut">Passiva</span></div>
+						<div class="ur"><span class="c nm"><span class="ib"><img src="img/game/spell_ice_lament.png" alt=""></span><span class="tx">Barreira de Gelo<i>Grau 2</i></span></span><span class="c lv num">50</span><span class="c co mut">430 Mana</span></div>
+						<div class="ur dim"><span class="c nm grey"><span class="ib"><img src="img/game/spell_frost_glacier.png" alt=""></span><span class="tx">Cone de Gelo<i>Grau 5</i></span></span><span class="c lv num">58</span><span class="c co mut">465 Mana</span><span class="c tg mut">Ainda não aprendida</span></div>
+					</div>
 				</div>
+				<span class="mk" style="left:110px;top:109px">15</span>
+				<span class="mk" style="left:440px;top:173px">16</span>
+				<span class="mk" style="left:440px;top:237px">17</span>
+				<span class="mk" style="left:200px;top:301px">18</span>
 			</div>
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">12</span><div><b>Todas as magias</b> — a segunda aba nossa, depois de “O que treinar”; uma das duas aberta por vez, as abas do livro apagadas enquanto isso (a que estava escolhida volta ao livro, como em 19). Ícone provisório (<code>temp/prompts/icons/81-spellbook-all.md</code>).<span class="src">Training.AddBookPage · Training/Tab.lua:112 · Training/All.lua:424</span></div></li>
-		<li><span class="n">13</span><div><b>Busca do livro</b> — a página não tem mais caixa própria: com ela aberta, a busca do grimório filtra a lista (pelo nome ou pelo grau, sem acento, em todas as escolas de uma vez; as escolas sem resultado somem) e a página não fecha. O “X” do jogo volta a lista inteira; abrir a página com texto na busca já filtra; a sugestão do jogo “fora das barras de ação” não conta como texto. A contagem do título é sempre o total.<span class="src">Search · Training/All.lua:248 · spec.search · OnTextChanged · Training/Tab.lua:590 · SetOpen :495</span></div></li>
-		<li><span class="n">14</span><div><b>Filtros</b> — Fora das barras (só as ativas que nenhum espaço de barra tem; uma macro da magia não conta), Sem passivas e Só o grau mais alto (de cada magia com graus, o mais alto aprendido; nenhum aprendido: o próximo a aprender).<span class="src">Keep · Blizzard/Training/All.lua</span></div></li>
-		<li><span class="n">15</span><div><b>Escola</b> — cada aba do livro (a classe, Geral, profissões) e o ajudante viram um cabeçalho; sem páginas, com rolagem.<span class="src">Read · Blizzard/Training/All.lua</span></div></li>
-		<li><span class="n">16</span><div><b>Fora das barras</b> — em âmbar, na magia ativa que nenhuma barra tem. Arrastar a linha põe a magia numa barra; Shift+clique põe o link; a dica é a do jogo. Clique não lança.<span class="src">OnBars · BuildRow</span></div></li>
-		<li><span class="n">17</span><div><b>Passiva</b> — ícone em cinza e “Passiva” na linha de baixo, com o nível em que foi aprendida e o custo das ativas.<span class="src">Detail · Blizzard/Training/All.lua</span></div></li>
-		<li><span class="n">18</span><div><b>Ainda não aprendida</b> — a magia que o jogo mostra para o futuro, apagada, com o nível.<span class="src">Entry · Blizzard/Training/All.lua</span></div></li>
+		<li><span class="n">12</span><div><b>Todas as magias</b> — a segunda aba nossa, depois de “O que treinar”; uma das duas aberta por vez, as abas do livro apagadas enquanto isso (a que estava escolhida volta ao livro, como em 19). Ícone provisório (<code>temp/prompts/icons/81-spellbook-all.md</code>). É a mesma página que a nossa janela mostra em “Magias” (20 a 35), sem o clique que lança.<span class="src">Training.AddBookPage · Training/Tab.lua:339 · Training/All.lua:665</span></div></li>
+		<li><span class="n">13</span><div><b>Busca do livro</b> — a página não tem caixa própria no livro: com ela aberta, a busca do grimório filtra a lista (pelo nome ou pelo grau, sem acento, em todas as escolas de uma vez; as escolas sem resultado somem; todas abertas, sem +/−) e a página não fecha. O “X” do jogo volta a lista inteira; abrir a página com texto na busca já filtra; as sugestões do jogo (“fora das barras de ação”...) não contam como texto. A contagem do título é sempre o total.<span class="src">P:Search · Training/All.lua:538 · Training.Query (Rows.lua:127) · OnTextChanged (Tab.lua:512) · SetOpen :430</span></div></li>
+		<li><span class="n">14</span><div><b>Mostrar e Só o grau mais alto</b> — o menu de 150 (Todas as magias, Ativas, Passivas, Novas, Fora das barras) no lugar das caixas “Fora das barras” e “Sem passivas”, e “Só o grau mais alto” (de cada magia com graus, o mais alto aprendido; nenhum aprendido: o próximo a aprender). No livro ficam guardados na tabela das skins; na nossa janela, nos dados dela.<span class="src">UI.Dropdown / UI.Check · NewSpellsPage (All.lua:385) · Keep :475 · F.Skins:DB() spellsShow / spellsBestOnly</span></div></li>
+		<li><span class="n">15</span><div><b>Escola</b> — cada aba do livro (Geral, as especializações, as profissões) e o ajudante viram um cabeçalho do <code>UI.List</code>; sem páginas, com rolagem. Sem busca, um clique dobra (+/−).<span class="src">Read (All.lua:252) · P:Fill :486 · Training.Header (Rows.lua:137)</span></div></li>
+		<li><span class="n">16</span><div><b>Fora das barras</b> — na coluna da marca, em âmbar, na magia ativa que nenhuma barra tem. Arrastar a linha põe a magia numa barra; Shift+clique põe o link; a dica é a do jogo. No livro o clique não lança (na nossa janela lança: 30).<span class="src">OnBars (All.lua:144) · Tag :351 · P:Drag :590 · P:Link :600</span></div></li>
+		<li><span class="n">17</span><div><b>Passiva</b> — ícone em cinza (dessaturado), a marca “Passiva” em cinza, sem custo.<span class="src">Tag · UpdateRow (All.lua:436)</span></div></li>
+		<li><span class="n">18</span><div><b>Ainda não aprendida</b> — a magia que o jogo mostra para o futuro: a linha apagada (texto cinza, ícone cinza e esmaecido), com o nível e a marca.<span class="src">Entry (All.lua:187) · Training.PaintName dim (Rows.lua:101) · DIM 0.55</span></div></li>
+		<li><span class="n">37</span><div><b>Nomes das colunas no livro</b> — Magia, Nível, Custo; a linha do livro minimizado tem 436 px, e a Recarga (64) é a primeira coluna a sair (depois, o Custo). A marca não tem nome. Maximizado, a Recarga volta.<span class="src">COLUMNS (All.lua:122) · UI.Columns:Fit / cols:Head (Widgets/List.lua)</span></div></li>
 	</ol>
 </section>
 
 <div class="notes">
 	<h3>O que o HTML não mostra</h3>
 	<ul>
-		<li>Maximizado, o livro mostra duas páginas (1107 × 720) com uma linha neutra entre elas; aqui está minimizado (uma página).</li>
-		<li>A posição exata das páginas dentro do cartão é aproximada (VIEW_Y 12 é relativo ao quadro de páginas do jogo, que não está no código extraído). O título da janela foi centrado.</li>
-		<li>Ícones e nomes dos feitiços, a dessaturação e o nível exigido são do jogo. As cores de nível do “O que treinar” saem de <code>GetQuestDifficultyColor</code>; os preços aqui são de exemplo.</li>
-		<li>A janela é a mesma dos talentos (veja Talentos): o corpo, o título e os botões são vestidos uma vez só.</li>
+		<li>Nossa janela: a tomada do livro do jogo (ele some no quadro seguinte e a nossa abre; <code>P</code> de novo fecha); em combate o jogo recusa esconder janelas de addon, então <code>P</code> abre o livro do jogo e a nossa fecha. Os botões seguros sobre as linhas e sobre os dois links não aparecem: são invisíveis, e em combate saem da janela até o combate acabar.</li>
+		<li>Nossa janela, página “O que treinar”: a mesma lista da aba do livro (cena 2), com a busca própria de 220 sob os totais e a coluna “Requer” (cabe na largura da janela); não foi desenhada à parte.</li>
+		<li>O grupo de magias (flyout) e as magias do ajudante dependem da classe e do que o jogo põe no livro; o caçador, os nomes, os custos e os níveis da primeira cena são exemplo. As colunas e larguras vêm do código (<code>COLUMNS</code> e <code>UI.Columns</code>): a linha da janela tem 712 px, a do livro minimizado 436.</li>
+		<li>O micro botão do grimório não fica “apertado” com a nossa aberta (ele olha só a janela do jogo).</li>
+		<li>Maximizado, o livro mostra duas páginas (1107 × 720) com uma linha neutra entre elas; aqui está minimizado (uma página). A posição exata das páginas dentro do cartão é aproximada (VIEW_Y 12 é relativo ao quadro de páginas do jogo, que não está no código extraído). O título da janela do livro foi centrado.</li>
+		<li>Ícones e nomes dos feitiços, a dessaturação e o nível exigido são do jogo. As cores de nível do “O que treinar” saem das faixas de dificuldade das missões (<code>F.Dialogue.Difficulty</code> → <code>T.difficulty</code>); os preços aqui são de exemplo.</li>
+		<li>A janela do livro é a mesma dos talentos (veja Talentos): o corpo, o título e os botões são vestidos uma vez só.</li>
 		<li>A dica da aba do livro sob a nossa página (19) é o texto do próprio jogo (<code>GetTooltipText</code>), à direita da aba; a posição aqui é aproximada. O “X” da busca é o botão do jogo.</li>
-		<li>Em “Todas as magias”, a lista é relida (uma vez por rajada) quando se aprende ou se move uma magia, só enquanto a página está aberta; fechada, é relida ao abrir de novo.</li>
+		<li>“Todas as magias”/“Magias”: a lista é relida (uma vez por rajada) quando se aprende ou se move uma magia, só enquanto a página está aberta; fechada, é relida ao abrir de novo. A barra de rolagem some quando tudo cabe (o espaço dela fica).</li>
 	</ul>
 </div>
 </body>

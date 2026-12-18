@@ -131,7 +131,7 @@
 	.dlist .row.dead { color: var(--textDisabled); }
 	.dlist .row .ok { width: 12px; height: 12px; color: var(--success); }
 	.dlist .row.hv { background: var(--goldSoft); box-shadow: inset 0 0 0 1.5px var(--rimStrong); } /* Skin.RowHover */
-	/* pino de chefe: 26, o disco escuro do tema (glifo dot em control, o mesmo do painel), caveira 18 do jogo,
+	/* pino de chefe: 26, o disco escuro do tema (glifo dot em control, o mesmo do painel), a caveira pintada dos marcadores (18),
 	   número no canto de baixo à esquerda, o check do tema (14, success) no de baixo à direita */
 	.bpin { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
 	.bpin > .disc { position: absolute; left: 0; top: 0; width: 26px; height: 26px; color: var(--control); }
@@ -435,9 +435,9 @@
 				<span class="lpin" style="left:496px;top:153px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">2</span></span>
 				<span class="lpin" style="left:344px;top:156px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">2</span></span>
 				<span class="lpin" style="left:549px;top:239px"><img src="img/Map/Media/Pins/dungeon_path.png" alt=""><span class="n">4</span></span>
-				<span class="bpin dead" style="left:296px;top:326px"><i class="glyph g-dot disc"></i><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">1</span><i class="glyph g-check ok"></i></span>
-				<span class="bpin dead" style="left:411px;top:392px"><i class="glyph g-dot disc"></i><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">2</span><i class="glyph g-check ok"></i></span>
-				<span class="bpin dead" style="left:496px;top:359px"><i class="glyph g-dot disc"></i><img class="sk" src="img/game/ui-targetingframe-skull.png" alt=""><span class="n">3</span><i class="glyph g-check ok"></i></span>
+				<span class="bpin dead" style="left:296px;top:326px"><i class="glyph g-dot disc"></i><img class="sk" src="img/Map/Media/Markers/skull.png" alt=""><span class="n">1</span><i class="glyph g-check ok"></i></span>
+				<span class="bpin dead" style="left:411px;top:392px"><i class="glyph g-dot disc"></i><img class="sk" src="img/Map/Media/Markers/skull.png" alt=""><span class="n">2</span><i class="glyph g-check ok"></i></span>
+				<span class="bpin dead" style="left:496px;top:359px"><i class="glyph g-dot disc"></i><img class="sk" src="img/Map/Media/Markers/skull.png" alt=""><span class="n">3</span><i class="glyph g-check ok"></i></span>
 
 				<div class="dtop">
 					<span class="t-title ttl">Bastião Faucenegra</span>
@@ -489,7 +489,7 @@
 		<li><span class="n">5</span><div><b>Chefes</b>: o cabeçalho de seção recolhível do tema (<code>UI.Section</code>): +/− e o nome em dourado (claros sob o mouse), quantos são entre parênteses e o filete dourado embaixo. Clique recolhe ou abre a lista (lembrado em <code>dungeonList</code>).<span class="src">listSection = UI.Section · DungeonMap.lua:805 · UpdateList :474</span></div></li>
 		<li><span class="n">6</span><div><b>A run em uma ou duas linhas</b>, sob o filete: tempo (correndo), chefes, inimigos e saque, os mesmos do painel. A lista desce para caber; com a lista recolhida o resumo continua à vista (cena abaixo).<span class="src">UpdateSummary · DungeonMap.lua:658</span></div></li>
 		<li><span class="n">7</span><div><b>Lista</b>: derrotados com o check verde do tema (12, o mesmo do painel) e o nome apagado; os do andar aberto em branco, os outros cinza, com o andar entre parênteses. Sob o mouse, o realce das linhas do tema (dourado suave e filete dourado forte: aqui em Withermaw). Clique abre o chefe no andar dele.<span class="src">Row · DungeonMap.lua:455 · Skin.RowHover :466 · RowClick</span></div></li>
-		<li><span class="n">8</span><div><b>Chefe no mapa</b>: a caveira do jogo no disco escuro do tema (o do painel), o número e, derrotado, o check verde do tema; clique direito marca ou desmarca (e o painel acompanha).<span class="src">Pin · DungeonMap.lua:214-229 · PinClick :208 · Run:SetDead</span></div></li>
+		<li><span class="n">8</span><div><b>Chefe no mapa</b>: a caveira pintada dos nossos marcadores (<code>Map/Media/Markers/skull</code>, a mesma da paleta do mapa-múndi; era a do jogo) no disco escuro do tema (o do painel), o número e, derrotado, o check verde do tema com a caveira cinza e apagada (55%); clique direito marca ou desmarca (e o painel acompanha).<span class="src">Pin · SKULL · PaintPin · PinClick · Run:SetDead</span></div></li>
 		<li><span class="n">9</span><div><b>Entrada</b>: o ícone de masmorra do nosso mapa; uma masmorra pode ter várias (as clássicas vêm do MapUtils).<span class="src">UpdateMarks · entrances</span></div></li>
 		<li><span class="n">10</span><div><b>Crédito da arte</b>: para as masmorras do Forever (a arte é do DungeonJournal) e para os andares desenhados do Templo Submerso (“Arte do mapa: Santiago Reyes”). Nos andares com a arte do jogo, nada.<span class="src">credit · f.credit</span></div></li>
 		<li><span class="n">11</span><div><b>Passagem</b> (MapUtils): o ícone de caminho com o número do andar a que leva. Dica “Passagem para: Festering Grotto”; clique mostra esse andar. Fica sob os chefes.<span class="src">UpdateMarks · MarkClick · links</span></div></li>
@@ -543,9 +543,9 @@
 		<li>Os números da run (XP, saque, inimigos) são de exemplo. O total de inimigos (118) só existe depois de uma run completa.</li>
 		<li>A barra de navegação do mapa (“Mundo”) e os botões de zoom à direita são do mapa do mundo; o que eles mostram dentro de uma masmorra depende do jogo.</li>
 		<li>Missões (MapUtils, não neste andar; em Faucenegra nos andares 5 e 6): “!” onde é dada, “?” onde é entregue, um pino por lugar com todas as missões dele na dica (nome do jogo, em português quando ele souber; “Feita” em verde). Todas feitas: o pino fica apagado.</li>
-		<li>Itens e objetivos de missão (MapUtils, não em Faucenegra; em Maraudon, Uldaman, Zul'Farrak, Ruínas de Lordaeron, Krol'dok...): o ícone do item (ou o do objetivo, como a Corrupção de Vyletongue) em 20 px, sem a moldura, só enquanto uma missão dele está no registro (o objetivo some quando ela fica pronta; o item que inicia missão aparece sempre). Dica: a do item no jogo, “Missão: ...”, “Com um inimigo que patrulha” e a nota do MapUtils. Missão já entregue: apagado. Os de fora (Desolação, Sertões) são pinos do mapa-múndi e do minimapa, com a opção das entradas de masmorra.</li>
+		<li>Itens e objetivos de missão (MapUtils, não em Faucenegra; em Maraudon, Uldaman, Zul'Farrak, Ruínas de Lordaeron, Krol'dok...): o ícone do item (ou o do objetivo, como a Corrupção de Vyletongue) em 20 px, sem a moldura (um item cujo ícone o jogo ainda não deu mostra a interrogação pintada dos marcadores, <code>Map/Media/Markers/question</code>, inteira, sem o corte de ícone de item; era o ícone de item desconhecido do jogo), só enquanto uma missão dele está no registro (o objetivo some quando ela fica pronta; o item que inicia missão aparece sempre). Dica: a do item no jogo, “Missão: ...”, “Com um inimigo que patrulha” e a nota do MapUtils. Missão já entregue: apagado. Os de fora (Desolação, Sertões) são pinos do mapa-múndi e do minimapa, com a opção das entradas de masmorra.</li>
 		<li>A arte do andar e os retratos foram reduzidos para a página (a arte para 512 px); no jogo a arte tem 1024 px.</li>
-		<li>O disco dos pinos e o check são glifos do tema (<code>dot</code>, <code>check</code>), aqui redesenhados em SVG com o tamanho aproximado; a caveira continua a do jogo (falta a arte pintada). O fundo da vista é o <code>window</code> opaco do tema.</li>
+		<li>O disco dos pinos e o check são glifos do tema (<code>dot</code>, <code>check</code>), aqui redesenhados em SVG com o tamanho aproximado; a caveira é a pintada dos marcadores do addon. O fundo da vista é o <code>window</code> opaco do tema.</li>
 		<li>A largura do texto “Chefes (8)” e as duas linhas do resumo dependem da fonte; a altura do cartão de chefes segue (aqui 209 aberta, 69 recolhida).</li>
 		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
 	</ul>

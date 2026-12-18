@@ -42,6 +42,9 @@
 	.ftip .wh { color: var(--text); }
 	.fmenu .mi.off { color: var(--textDisabled); }
 	.fmenu .mh { justify-content: flex-start; }
+	/* arte branca do addon (Theme/Media) pintada por um token, como o SetVertexColor do jogo: a sombra da imagem deslocada */
+	.paint { position: relative; display: inline-block; overflow: hidden; flex: none; }
+	.paint img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: translateX(-400px); filter: drop-shadow(400px 0 0 var(--pc, var(--textMuted))); }
 </style>
 </head>
 <body>
@@ -68,7 +71,7 @@
 			<span class="pa fb primary" style="left:332px;top:12px;width:96px">Buscar</span>
 			<span class="pa fi" style="left:12px;top:44px;width:246px"><i class="glyph g-search"></i><span class="ph">Filtrar resultados</span></span>
 			<span class="pa fb" style="left:266px;top:44px;width:130px">Verificar funções</span>
-			<span class="pa fib" style="left:404px;top:44px"><img src="img/game/inv_misc_gear_01.png" alt="" style="width:16px;height:16px;filter:grayscale(1) brightness(1.3)"></span>
+			<span class="pa fib" style="left:404px;top:44px"><span class="paint" style="width:16px;height:16px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
 			<div class="pa ftabs" style="left:12px;top:76px;right:12px">
 				<span class="ftab">Filtros</span>
 				<span class="ftab on" style="padding-right:26px">Sussurros<span class="badge num"></span></span>
@@ -85,7 +88,7 @@
 						<span class="acts"><span class="lk">Responder</span><span class="vs"></span><span class="lk">Onde está</span><span class="vs"></span><span class="lk">Convidar</span><span class="vs"></span><span class="lk">Remover</span></span>
 					</div>
 					<div class="wr">
-						<div class="top"><span class="ico ph rel">G</span><span class="nm" style="color:var(--c-mage)">Kaelyth</span><span class="lv">Nv 22</span><img class="cls" src="img/Media/Classes/class_mage.png" alt=""><span class="msg">posso ir de dano, tô em Cerro Oeste</span></div>
+						<div class="top"><img class="rel" src="img/Media/Micro/micro_guild.png" alt=""><span class="nm" style="color:var(--c-mage)">Kaelyth</span><span class="lv">Nv 22</span><img class="cls" src="img/Media/Classes/class_mage.png" alt=""><span class="msg">posso ir de dano, tô em Cerro Oeste</span></div>
 						<span class="time num">21:18</span>
 						<span class="acts"><span class="lk">Responder</span><span class="vs"></span><span class="lk">Onde está</span><span class="vs"></span><span class="lk">Convidar</span><span class="vs"></span><span class="lk">Remover</span></span>
 					</div>
@@ -131,7 +134,7 @@
 		<li><span class="n">1</span><div><b>Aba Sussurros</b> — abrir a aba marca tudo como lido (o contador dourado some).<span class="src">Filters.lua:643-651, 673-689</span></div></li>
 		<li><span class="n">2</span><div><b>Título fixo</b> — a seção “Sussurros” sem −/+, com o filete dourado.<span class="src">Filters.lua:653-672 · Widgets.lua:163-182</span></div></li>
 		<li><span class="n">3</span><div><b>Limpar</b> — apaga o registro.<span class="src">Filters.lua:669</span></div></li>
-		<li><span class="n">4</span><div><b>Nome</b> — na cor da classe (dourado quando a classe não é conhecida), até 140 px. Antes dele, o ícone de guilda ou amigo (16 px).<span class="src">WhisperLog.lua:136-162</span></div></li>
+		<li><span class="n">4</span><div><b>Nome</b> — na cor da classe (dourado quando a classe não é conhecida), até 140 px. Antes dele, a marca de guilda ou de amigo (16 px, os mesmos ícones pintados da lista de resultados: o da guilda do micromenu e o de amigos da janela social).<span class="src">WhisperLog.lua:136-162</span></div></li>
 		<li><span class="n">5</span><div><b>Nível e classe</b> — “Nv 24” em texto pequeno e o ícone da classe (20 px), só quando os dois são conhecidos.<span class="src">WhisperLog.lua:163-172</span></div></li>
 		<li><span class="n">6</span><div><b>Mensagem</b> — uma linha, do ícone até 8 px da direita; cortada quando não cabe.<span class="src">WhisperLog.lua:171-174</span></div></li>
 		<li><span class="n">7</span><div><b>Hora</b> — quando chegou, no canto de baixo à esquerda.<span class="src">WhisperLog.lua:79-80, 175</span></div></li>
@@ -152,7 +155,7 @@
 				<span class="pa fb primary" style="left:332px;top:12px;width:96px">Buscar</span>
 				<span class="pa fi" style="left:12px;top:44px;width:246px"><i class="glyph g-search"></i><span class="ph">Filtrar resultados</span></span>
 				<span class="pa fb" style="left:266px;top:44px;width:130px">Verificar funções</span>
-				<span class="pa fib" style="left:404px;top:44px"><img src="img/game/inv_misc_gear_01.png" alt="" style="width:16px;height:16px;filter:grayscale(1) brightness(1.3)"></span>
+				<span class="pa fib" style="left:404px;top:44px"><span class="paint" style="width:16px;height:16px"><img src="img/Theme/Media/cog.png" alt=""></span></span>
 				<div class="pa ftabs" style="left:12px;top:76px;right:12px">
 					<span class="ftab on">Filtros</span>
 					<span class="ftab" style="padding-right:26px">Sussurros<span class="badge num">3</span></span>
@@ -198,7 +201,7 @@
 	<h3>O que o HTML não mostra</h3>
 	<ul>
 		<li>Em instâncias o nome, o nível e a mensagem podem chegar “secretos”: cada um vai num texto separado e as ações que dependem do nome somem.</li>
-		<li>O ícone de guilda/amigo é do jogo (atlas) e aparece aqui como “G”; as entradas do menu de jogador são as do cliente e podem variar.</li>
+		<li>As marcas de guilda e amigo são ícones pintados do addon emprestados de outras partes, provisórios até a folha do localizador; as entradas do menu de jogador são as do cliente e podem variar.</li>
 		<li>Nomes e mensagens são exemplos. A barra de rolagem só aparece quando a lista passa da altura.</li>
 	</ul>
 </div>

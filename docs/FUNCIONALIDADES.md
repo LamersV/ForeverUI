@@ -1930,3 +1930,300 @@ Mais 133 correções da revisão: bugs, taint, desempenho e padronização visua
 | R64-99 | Opções e login | Jogo > Casa de leilões: só "Preço aprendido na dica dos itens", "Preço aprendido ao vender" e "Esquecer os preços aprendidos"; desligar cada uma some a dica/linha, religar volta. No login, nenhum aviso de carga incompleta. `/foui` não lista mais `ah` | ⬜ |
 | R64-100 | Mapa: clicar num elemento | Clicar num pino (voo, píer, quem dá missão, serviço) põe o destino nele: **só ele** ganha o anel ciano, os vizinhos (mesmo a poucos metros) ficam como estão, e **não aparece o marcador amarelo** por cima. Clicar de novo tira o destino. Passar o mouse continua acendendo o anel do pino sob o mouse | ⬜ |
 | R64-101 | Mapa e minimapa: destino solto | `/way 50 50` num ponto vazio: no mapa e no nosso minimapa, o destino é só um anel ciano (sem o ícone amarelo). A seta e a dica do destino funcionam como antes | ⬜ |
+
+## Receitas comuns, grimório e medidor próprios, mapa, Hub e textos (17/12/2026, R65)
+
+Quinze pedidos de uma vez, feitos por agentes com arquivos separados e conferidos por dois revisores. Os relatórios ficam em `r65/`, um por agente; a seção 4 de `r65/A.md` é a API das receitas. O que entrou:
+- **Receitas comuns das janelas próprias** (`Kit.StandIn`, `Kit.OwnSideTabs`, `UI.Window{scale, titleLink}`, `UI.List{selected, headers}`, `UI.ProgressBar`, `UI.Quantity`, `UI.TextArea`...) nas 7 janelas, e os **preços do leilão no guia de profissão** e na lista de compras;
+- **Grimório em janela própria** (`Spellbook/`: clique lança fora de combate), com "O que treinar" e "Magias" numa lista só, a mesma no livro do jogo;
+- **Medidor de dano próprio**, desligado por padrão (Interface > Medidor de dano);
+- **Mapa:** pinos guardados por mapa, zonas irmãs nas migalhas, `OwnMap.lua` dividido, minimapa com um motor só (parado em instância) e o **destino no mundo** com o nome do lugar;
+- **Hub:** CVar segurada por dono, Brilho dividido, contador da pesca, a barra de canais abrindo a aba por clique seguro;
+- **Conversa** dividida, com fontes e cores no Theme e uma melhor recompensa só; quadros de unidade, procurar grupo e arte provisória pintada no lugar da arte do jogo;
+- **Textos num padrão só** (`F.L`) e o verificador de textos novo.
+
+Ficaram de fora: o "estacionar" das Profissões por `Kit.Conceal` (JANB-07, motivo em `PENDENCIAS.md`) e o `/w` com acento (CHAT-03, só se o R64-93 acusar contaminação). Na coluna "O quê", o código no fim (`G-05`) é o item no relatório (`r65/G.md`, R65-G-05).
+
+**Reiniciar o jogo** antes do roteiro: arquivos novos (`Spellbook/Core.lua`, `Cast.lua`, `Window.lua`, `Settings.lua`; `Meter/Core.lua`, `Window.lua`, `Settings.lua`; `Map/WorldMarker.lua`, `Map/OwnMapArt.lua`, `OwnMapCrumbs.lua`, `OwnMapForeign.lua`, `OwnMapPins.lua`; `Hub/Glow/Core.lua`, `CVars.lua`, `Classify.lua`, `Label.lua`, `Silhouette.lua`; `Blizzard/Dialogue/Window.lua`, `Header.lua`, `Footer.lua`, `Rewards.lua`; `Blizzard/Training/Rows.lua`; `Map/Media/Pins/edge_arrow.tga`, `Media/Dialogue/coin.tga`). Saiu `Hub/Glow/Locale.lua`.
+
+﻿<!-- 236 itens -->
+### Janelas próprias nas receitas comuns (Guilda, Amigos, Correio, Macros, Vendedor, Profissões, Treinador) e preços no guia
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-001 | Guilda · A-01 | J abre a nossa; J de novo fecha; a janela do jogo não pisca | ⬜ |
+| R65-002 | Guilda · A-02 | Na janela do jogo, escolher uma comunidade (não a guilda): fica a do jogo | ⬜ |
+| R65-003 | Guilda · A-03 | "Janela do jogo": a nossa fecha e a do jogo abre como é; fechar a do jogo e J: a nossa volta | ⬜ |
+| R65-004 | Guilda · A-04 | Em combate, "Janela do jogo": a linha vermelha de erro do jogo, nada abre | ⬜ |
+| R65-005 | Guilda > Membros · A-05 | Nomes das colunas alinhados às colunas; clique ordena (dourado + seta), de novo inverte | ⬜ |
+| R65-006 | Guilda > Membros · A-06 | Estreitar a janela: a Nota sai primeiro e os nomes das colunas acompanham | ⬜ |
+| R65-007 | Guilda > Membros · A-07 | Clique num membro: ficha igual à de antes, linha ciano (sob o mouse continua ciano); X fecha e a lista volta à largura toda | ⬜ |
+| R65-008 | Guilda > ficha · A-08 | "Editar" das notas só com permissão; nota de oficial some sem permissão; Promover/Rebaixar/Remover só com posto, e o filete acima some sem nenhum | ⬜ |
+| R65-009 | Guilda > Guilda · A-09 | "Editar" as informações: texto no mesmo lugar; texto longo rola e acompanha o cursor; Esc cancela; Salvar grava | ⬜ |
+| R65-010 | Guilda · A-10 | Título com a contagem online à esquerda de "Janela do jogo"; dica da contagem e do link como antes | ⬜ |
+| R65-011 | Opções > Social > Guilda e Amigos · A-11 | Mesmos textos; "Tamanho da janela" muda ao arrastar; "Voltar a janela..." recoloca | ⬜ |
+| R65-012 | Amigos · A-12 | O abre a nossa; O de novo fecha; a aba de raide abre a do jogo como está | ⬜ |
+| R65-013 | Amigos · A-13 | Teclas de Aliados recentes / ignorados abrem a nossa na página certa; de novo na mesma página fecha | ⬜ |
+| R65-014 | Amigos · A-14 | "Janela do jogo" em cada página abre a do jogo na mesma página; em combate com a janela protegida: aviso no chat | ⬜ |
+| R65-015 | Amigos > Amigos · A-15 | "Online (n)" e "Desconectados (n)": dourados com filete no pé, sem realce nem clique | ⬜ |
+| R65-016 | Amigos > Amigos · A-16 | Clique num amigo: ficha (Copiar BattleTag só do Battle.net, Copiar nome só do jogo/aqui, mensagem só se houver) | ⬜ |
+| R65-017 | Amigos > Pedidos · A-17 | O número de pedidos aparece no marcador e some com zero | ⬜ |
+| R65-018 | Amigos > Ignorados / Aliados · A-18 | Cabeçalhos "Ignorados (n)"/"Bloqueados (n)" no novo visual; Aliados: colunas acompanham a largura | ⬜ |
+| R65-019 | Amigos e Guilda · A-19 | Copiar nome / BattleTag / mensagem do dia: diálogo com o texto selecionado | ⬜ |
+| R65-020 | `/foui ui` > Janelas próprias · A-20 | Cabeçalhos dobram (+/−), colunas ordenam, linha seleciona e abre a ficha, "Lista vazia" mostra o aviso | ⬜ |
+| R65-021 | `/foui ui` > Janelas próprias · A-21 | Barra com texto (clique avança), quantidade −/+/Máx (digitar 50 vira 20), texto com contador e rolagem | ⬜ |
+| R65-022 | `/foui ui` · A-22 | Link "Link do título" na barra; aba Kit com 3 marcadores laterais (contador 3 no último); aba Texto mostra SmallTitle | ⬜ |
+| R65-023 | Conversa com NPC, voo · A-23 | Barras de reputação, de status do livro, da missão e do letreiro do voo com trilho escuro e filete dourado | ⬜ |
+| R65-024 | Caixa de correio · I-01 | Abrir: a nossa abre na Caixa de entrada, a do jogo não aparece; Esc fecha (andar de novo até a caixa reabre) | ⬜ |
+| R65-025 | Correio · I-02 | Afastar-se da caixa com a nossa aberta: fecha; com "Pegar tudo" em andamento, para e dá o resumo | ⬜ |
+| R65-026 | Correio · I-03 | "Janela do jogo" (dica como antes): a nossa fecha e a do jogo volta como era; na aba Enviar dela, o clique direito nas bolsas anexa | ⬜ |
+| R65-027 | Correio · I-04 | Com a do jogo aberta e uma carta lida nela, `/foui mail`: a nossa volta e a carta do jogo some | ⬜ |
+| R65-028 | Correio > Caixa de entrada · I-05 | Clique numa carta: linha ciano (sob o mouse continua ciano), painel com a carta; busca sem resultado: "Nenhuma carta com essa busca." | ⬜ |
+| R65-029 | Correio · I-06 | Marcadores laterais: clique troca a página com som; clique no marcado não faz nada; Responder vai para Enviar com o marcador certo | ⬜ |
+| R65-030 | Correio > Enviar · I-07 | Texto: placeholder some com o foco; Tab vai ao ouro; texto longo rola e acompanha o cursor; para em 500 letras | ⬜ |
+| R65-031 | Correio > Enviar · I-08 | Com um item no cursor, clicar ou soltar na caixa do texto: o item entra num anexo; sem item, o clique põe o cursor | ⬜ |
+| R65-032 | Correio > Enviar · I-09 | Enviar: a carta vai e o texto limpa; Limpar limpa o texto; "Anexos" dourado pequeno como antes | ⬜ |
+| R65-033 | Opções > Social > Correio · I-10 | Nossa janela, Resumo no chat, Tamanho da janela (muda ao arrastar), Voltar a janela...; desligar com a nossa aberta passa à do jogo | ⬜ |
+| R65-034 | `/macro` · I-11 | A nossa abre, a do jogo não pisca; `/macro` de novo com a nossa aberta: continua aberta | ⬜ |
+| R65-035 | Macros · I-12 | Com texto alterado, "Janela do jogo": salva, a nossa fecha, a do jogo abre; fechar a do jogo e `/macro`: a nossa volta | ⬜ |
+| R65-036 | Macros · I-13 | Cabeçalhos "Conta n / 120" e "Personagem n / 30": dourados com filete no pé, sem realce, sem clique, sem arrastar | ⬜ |
+| R65-037 | Macros · I-14 | Clique numa macro: linha ciano; arrastar a linha ou o ícone para uma barra põe a macro; dica com o texto | ⬜ |
+| R65-038 | Macros > editor · I-15 | Contagem "n / 255" (com acentos conta letras, como a do jogo), âmbar em 255, não passa disso; foco acende o filete ciano; Esc sai do texto | ⬜ |
+| R65-039 | Macros > editor · I-16 | Texto longo rola; trocar de macro com mudança salva e a seleção segue a macro (o nome muda a ordem); Desfazer volta; em combate o aviso e Salvar desligado | ⬜ |
+| R65-040 | Macros > ícone · I-17 | Clique no ícone: a grade toma o lugar do texto (a contagem fica); escolher um ícone volta ao texto como estava | ⬜ |
+| R65-041 | Opções > Jogo > Macros · I-18 | Nossa janela, Tamanho da janela, Voltar a janela... | ⬜ |
+| R65-042 | Vendedor · I-19 | Falar com um vendedor: a nossa abre em Comprar; clique direito nas bolsas vende; Esc ou afastar-se fecha as duas | ⬜ |
+| R65-043 | Vendedor · I-20 | "Janela do jogo": a do jogo volta como era; `/foui vendor` traz a nossa; fechar a conversa (MERCHANT_CLOSED) fecha a nossa | ⬜ |
+| R65-044 | Vendedor > Comprar · I-21 | Linha selecionada ciano; busca sem resultado: "Nada com essa busca." | ⬜ |
+| R65-045 | Vendedor > Comprar · I-22 | Item em lote de 5: − e + de 5 em 5; digitar 7 vira 5, 0 ou vazio vira 5; "Máx." põe o máximo; o total acompanha | ⬜ |
+| R65-046 | Vendedor > Comprar · I-23 | Comprar mais que um lote grande: barra "Comprando 40 / 100" com trilho escuro e filete dourado, texto branco; some no fim; resumo no chat | ⬜ |
+| R65-047 | Vendedor > Comprar · I-24 | Item pago com outro item / moeda, ou de 150 de ouro ou mais: pergunta antes; clique direito compra um lote | ⬜ |
+| R65-048 | Vendedor · I-25 | Rodapé: Vender lixo, Consertar e Guilda como antes; Recompra compra de volta | ⬜ |
+| R65-049 | Opções > Jogo > Vendedor · I-26 | Nossa janela (desligar com a nossa aberta passa à do jogo), Tamanho da janela, Voltar a janela... | ⬜ |
+| R65-050 | Treinador de classe · J-01 | Falar com ele: a nossa abre; sob a busca não há barra nem trilho vazio | ⬜ |
+| R65-051 | Treinador de profissão · J-02 | Barra "Perícia: x / y" com trilho escuro e filete; no máximo, laranja | ⬜ |
+| R65-052 | Treinador · J-03 | Cabeçalhos dos grupos dourados com +/−, "(n)", total em moedas à direita e filete; clique dobra/abre; com busca não dobram | ⬜ |
+| R65-053 | Treinador · J-04 | Mouse no cabeçalho "Ensinadas por missão": a dica dele | ⬜ |
+| R65-054 | Treinador · J-05 | Clique numa habilidade: linha ciano (sob o mouse também); Aprender aprende; profissão nova pergunta antes | ⬜ |
+| R65-055 | Treinador · J-06 | "Treinar tudo (total)" compra o disponível como antes | ⬜ |
+| R65-056 | Treinador · J-07 | "Janela do jogo": a do jogo aparece com os filtros que o jogador deixou; `/foui trainer` volta a nossa com todos os filtros | ⬜ |
+| R65-057 | Treinador · J-08 | X da nossa encerra a conversa (falar de novo reabre); afastar-se fecha a nossa | ⬜ |
+| R65-058 | Treinador de ajudante · J-09 | Abre a janela do jogo | ⬜ |
+| R65-059 | Opções > Jogo > Treinador e Fabricação · J-10 | Mesmas linhas; "Tamanho da janela" muda ao arrastar; "Voltar a janela..." recoloca; desligar com a nossa aberta passa para a do jogo | ⬜ |
+| R65-060 | Profissões · J-11 | Abrir uma profissão: a nossa abre (a do jogo some como antes); "Janela do jogo" no título, dica igual | ⬜ |
+| R65-061 | Profissões · J-12 | Com a nossa aberta, abrir o personagem (C): ele abre no lugar de sempre e a profissão não fecha (o estacionar ficou) | ⬜ |
+| R65-062 | Profissões > marcadores · J-13 | Profissões, cada profissão e Subir nível: clique troca a página; o da página (ou da profissão aberta) fica ciano | ⬜ |
+| R65-063 | Profissões > Receitas · J-14 | Categorias com +/−, contagem à direita e filete no pé; clique dobra; a busca mostra todas | ⬜ |
+| R65-064 | Profissões > Receitas · J-15 | Clique numa receita: linha ciano; a quantidade volta a 1; − / + / Máx (Máx = o que as bolsas permitem; digitar mais limita) | ⬜ |
+| R65-065 | Profissões > Receitas · J-16 | "Adicionar à lista de compras" usa a quantidade escolhida | ⬜ |
+| R65-066 | Profissões > Receitas · J-17 | Fabricar 3: "Fabricando 1 / 3"... com trilho; "Pronto: 3" e depois a barra some com o trilho | ⬜ |
+| R65-067 | Profissões > Receitas · J-18 | Receita de encantamento: sem o controle de quantidade nem "Fabricar tudo"; a nota aparece | ⬜ |
+| R65-068 | Profissões > Profissões · J-19 | Cartões com a barra de perícia como antes; cartão vazio sem trilho; magias por clique e arrasto funcionam (também depois de um combate) | ⬜ |
+| R65-069 | Profissões > Subir nível · J-20 | Cada linha: custo de uma fabricação à direita do nome e "x / ponto" embaixo; sem preço visto "?", com parte vista "≥ ..." | ⬜ |
+| R65-070 | Profissões > Subir nível · J-21 | Dica da linha: Custo por fabricação, Custo por ponto e cada reagente "2 x Nome" com preço e "(vendedor)", "(visto hoje)", "(visto há 2 d)" ou "?" | ⬜ |
+| R65-071 | Casa de leilões → Subir nível · J-22 | Buscar um reagente no leilão: depois o "?" dele vira preço; sem nenhum preço visto, a ordem das sugestões é a de antes | ⬜ |
+| R65-072 | Painel do guia (opção desligada ou "Janela do jogo") · J-23 | "x / ponto" à direita do nome; dica igual à do R65-J-21 | ⬜ |
+| R65-073 | Lista de compras · J-24 | Mais larga; cada material que falta tem o preço do que falta (ou "?" cinza); "Total a comprar" no pé ("≥" se falta algum preço); sem nada faltando, o total some | ⬜ |
+| R65-074 | Lista de compras · J-25 | Dica de um material: "Preço: X cada (visto há N d)" e "A comprar: n → total"; sem preço: "?" e a nota | ⬜ |
+| R65-075 | Lista de compras + casa de leilões · J-26 | Buscar um material da lista: em cerca de 1 s o preço aparece na lista | ⬜ |
+| R65-076 | Qualquer um acima · J-27 | O sinal "≥" aparece como sinal (não quadrado nem vazio) | ⬜ |
+
+### Grimório em janela própria
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-077 | Reiniciar o jogo · G-01 | Arquivos novos (Spellbook/, Training/Rows.lua): carrega sem erro | ⬜ |
+| R65-078 | Grimório · G-02 | P abre a nossa janela "Grimório" (medalhão do grimório, marcadores Magias e O que treinar); a do jogo não pisca | ⬜ |
+| R65-079 | Grimório · G-03 | P de novo fecha; o botão do grimório no micromenu também alterna | ⬜ |
+| R65-080 | Magias · G-04 | Seções por linha (classe, Geral, profissões, Ajudante) com contagem; colunas Magia/Nível/Custo/Recarga e a marca; clique no cabeçalho dobra | ⬜ |
+| R65-081 | Magias · G-05 | Busca sem acento acha pelo nome ou grau; Mostrar (Ativas, Passivas, Novas, Fora das barras) e Só o grau mais alto filtram e ficam ao reabrir | ⬜ |
+| R65-082 | Magias · G-06 | Clique numa magia lança; shift+clique põe o link no chat sem lançar; arrastar põe na barra | ⬜ |
+| R65-083 | Magias (com ajudante) · G-07 | Clique numa magia do Ajudante lança; clique direito liga/desliga o automático (marca Automático/Manual troca) | ⬜ |
+| R65-084 | Magias (classe com grupo de magias) · G-08 | A linha do grupo diz "N magias" e as magias dele vêm abaixo, recuadas; clique numa lança | ⬜ |
+| R65-085 | Magias · G-09 | Lançar uma magia com recarga: a coluna Recarga conta (1:23, 45 s) e esvazia no fim | ⬜ |
+| R65-086 | Magias · G-10 | Aprender magia no treinador e abrir: ela tem "Nova" (ciano) e aparece em Mostrar > Novas; fechar e abrir: não é mais nova | ⬜ |
+| R65-087 | Combate · G-11 | Janela aberta ao entrar em combate: a dica diz que só mostra; clique não lança; a janela move, rola e fecha (Esc e X) sem "Ação bloqueada" | ⬜ |
+| R65-088 | Combate · G-12 | Ao sair do combate o clique volta a lançar | ⬜ |
+| R65-089 | Combate · G-13 | P em combate abre o grimório do jogo; se a nossa estava aberta, fecha | ⬜ |
+| R65-090 | Barra de título · G-14 | "Talentos" abre os talentos do jogo e fecha a nossa; P nos talentos volta para a nossa | ⬜ |
+| R65-091 | Barra de título · G-15 | Sem ponto de talento ainda (antes do nível 10): "Talentos" fica cinza | ⬜ |
+| R65-092 | Barra de título · G-16 | "Janela do jogo" abre o livro do jogo (páginas sem a nossa skin, moldura nossa); clique numa magia dele lança sem "Ação bloqueada"; fechar e P: a nossa | ⬜ |
+| R65-093 | O que treinar · G-17 | Grupos, Nível na cor da dificuldade, Preço (vermelho sem dinheiro), Requer; busca; cabeçalho dobra; "Já aprendidas" começa fechado | ⬜ |
+| R65-094 | Opções > Jogo > Grimório · G-18 | Desligar "Nossa janela do grimório": a nossa fecha; P abre o livro do jogo já vestido, com "O que treinar" e "Todas as magias" | ⬜ |
+| R65-095 | Livro do jogo (nossa desligada) · G-19 | As duas páginas nossas com a mesma linha, cabeçalho, rolagem e aviso de lista vazia (WINA-08); a busca do livro filtra as duas | ⬜ |
+| R65-096 | Livro do jogo (nossa desligada) · G-20 | A sugestão "Fora das barras" da busca do livro não esvazia as nossas páginas | ⬜ |
+| R65-097 | Opções > Jogo > Grimório · G-21 | Tamanho da janela muda a escala; "Voltar a janela" a recoloca | ⬜ |
+| R65-098 | Chat · G-22 | `/foui spells` alterna a nossa janela; `/foui spells jogo` e `/foui spells talentos` só explicam no chat que os links da barra de título (e as teclas do jogo) abrem essas janelas; nada abre por comando | ⬜ |
+| R65-099 | Micromenu · G-23 | Alerta de magia nova (troca de especialização) clicado: a nossa abre com a magia selecionada (ciano) e rolada até ela | ⬜ |
+
+### Medidor de dano próprio (desligado por padrão)
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-100 | Login (depois de reiniciar o jogo) · H-01 | Sem mexer em nada: nenhum painel novo; o medidor do jogo como antes (com a skin) | ⬜ |
+| R65-101 | Opções > Interface > Medidor de dano · H-02 | Ligar "Medidor de dano do ForeverUI": o nosso painel aparece embaixo à direita e o do jogo some, sem `/reload` | ⬜ |
+| R65-102 | Luta sozinho contra um bicho · H-03 | Durante a luta a linha atualiza: "1. Nome", valor e "(por segundo)", barra na cor da classe, filete ciano na sua linha, tempo correndo no cabeçalho | ⬜ |
+| R65-103 | Depois da luta, mouse sobre a sua linha · H-04 | Dica com Total, Por segundo, Parte em %, e "Magias" com ícone, valor e % | ⬜ |
+| R65-104 | Durante a luta, mouse sobre a linha · H-05 | Dica diz que a parte e as magias aparecem depois da luta; nenhum erro Lua | ⬜ |
+| R65-105 | Clique no nome do modo (ou botão direito no painel) · H-06 | Menu com Dano/Cura/Ações; trocar para DPS mostra o por segundo primeiro e o total entre parênteses; Interrupções sem por segundo | ⬜ |
+| R65-106 | Clique em "Atual" (ciano) · H-07 | Menu com as lutas anteriores e a duração, Luta atual, Geral; escolher uma luta antiga mostra os números dela | ⬜ |
+| R65-107 | Menu da sessão > Zerar todas as lutas · H-08 | Pergunta antes; aceitando, o painel fica "Nada nesta luta ainda" | ⬜ |
+| R65-108 | Arrastar o cabeçalho; mouse no canto inferior direito · H-09 | O painel move; a alça aparece e redimensiona; cabem mais ou menos linhas; `/reload` mantém lugar e tamanho | ⬜ |
+| R65-109 | Modo de Edição · H-10 | Caixa "Medidor de dano" sobre o painel: arrastar move, botão direito volta ao lugar inicial, as opções da caixa aparecem | ⬜ |
+| R65-110 | Em grupo com mais nomes do que cabem · H-11 | Roda do mouse rola as linhas; rolando, a sua linha fica na última vaga | ⬜ |
+| R65-111 | Masmorra, luta com chefe · H-12 | Durante a luta as linhas continuam (nomes, valores, barras, ordem); se aparecer "o jogo esconde esta lista", anotar; nenhum erro Lua | ⬜ |
+| R65-112 | Modo Mortes, depois de alguém morrer · H-13 | Linha com o tempo da morte; clique abre o resumo da morte (a nossa janela do DeathLog) | ⬜ |
+| R65-113 | Opções: Mostrar "Em combate" · H-14 | Painel aparece ao entrar em combate e some uns 10 s depois do fim; "Em grupo" só em grupo | ⬜ |
+| R65-114 | Opções: altura das barras, opacidade, ícones de classe, travar · H-15 | Mudam na hora; travado, o cabeçalho não arrasta e a alça não aparece | ⬜ |
+| R65-115 | Desligar "Medidor de dano do ForeverUI" · H-16 | O nosso some e o do jogo volta (com a skin) | ⬜ |
+| R65-116 | Ligado, com "Esconder o medidor do jogo" · H-17 | Depois de lutas o nosso continua com números. **Se ficar vazio** (com a dica "Se continuar vazio…"), desligar "Esconder o medidor do jogo": os números voltam? Anotar | ⬜ |
+| R65-117 | `/foui meter`, `/foui meter reset`, `/foui meter place` · H-18 | Liga/desliga com a linha no chat; zerar pergunta antes; place volta o painel ao lugar e tamanho iniciais | ⬜ |
+
+### Mapa, minimapa e destino no mundo
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-118 | Mapa próprio · B-01 | Reiniciar o jogo e abrir o mapa: arte, névoa, cores de nível, rótulo sob o cursor e marcas do grupo como antes; nenhum erro em `/foui debug` | ⬜ |
+| R65-119 | Mapa próprio, zona com Spoken Places · B-02 | Passar o mouse numa área com história: nome em ciano, luz na peça e dica; o clique abre a história | ⬜ |
+| R65-120 | Mapa próprio + DungeonJournal · B-03 | Marcadores do DJ no mapa próprio; navegar para outra zona: a linha "marcadores em X" acima da linha de níveis | ⬜ |
+| R65-121 | Mapa próprio · B-04 | Missões do registro: selecionar e rastrear com Shift+clique no distintivo; o passo da missão selecionada em outro mapa continua aparecendo | ⬜ |
+| R65-122 | Mapa próprio, continente com muita coleta · B-05 | Abrir, dar zoom e trocar de zona e voltar: os mesmos pinos (masmorras, píeres, voos, cemitérios, coleta, quem dá missão) de antes; menos pico em `/foui cpu` | ⬜ |
+| R65-123 | Mapa próprio · B-06 | Ctrl+clique para marcar um destino: o anel aparece no pino mais próximo e o pino extra do destino só onde não há pino; desmarcar some | ⬜ |
+| R65-124 | Coleta · B-07 | Colher uma erva com o mapa aberto na zona: o pino novo aparece (a memória da coleta é solta) | ⬜ |
+| R65-125 | Quem dá missão · B-08 | Aceitar, completar e entregar uma missão: os "!"/"?" do mapa e do minimapa mudam como antes | ⬜ |
+| R65-126 | Opções do mapa / filtro · B-09 | Desligar e religar Masmorras, Serviços (um tipo), "Só os meus" da coleta: os pinos somem e voltam na hora | ⬜ |
+| R65-127 | Minimapa · B-10 | Mudar o rastreio de um serviço (ferreiro, estalajadeiro): o pino do minimapa aparece e some | ⬜ |
+| R65-128 | Mestre de voo · B-11 | Falar com um mestre de voo novo: o voo cinza do mapa vira colorido | ⬜ |
+| R65-129 | Migalhas do mapa próprio · B-12 | Numa zona: a migalha da zona e a do continente têm a seta; a seta abre a lista dos irmãos com o atual marcado; escolher um abre a zona no nosso mapa | ⬜ |
+| R65-130 | Migalhas · B-13 | Mapa de cidade e mapa-múndi: seta só onde há irmãos; o texto continua centrado e as migalhas não se sobrepõem | ⬜ |
+| R65-131 | Minimapa, mundo aberto · C-01 | Andar, girar e dar zoom (roda e além do zoom máximo): o minimapa próprio, os pinos e a seta acompanham sem tremer | ⬜ |
+| R65-132 | Minimapa, "girar minimapa" ligado · C-02 | As letras N/L/S/O giram com o personagem; desligar volta as letras ao lugar fixo | ⬜ |
+| R65-133 | Entrar numa masmorra · C-03 | O minimapa do jogo aparece, sem os nossos pinos; sem "girar", a seta é a do jogo; nenhum erro | ⬜ |
+| R65-134 | Masmorra com "girar minimapa" ligado · C-04 | As letras da bússola somem dentro da instância e voltam ao sair | ⬜ |
+| R65-135 | Sair da masmorra · C-05 | O minimapa próprio, os pinos e a seta pintada voltam sozinhos | ⬜ |
+| R65-136 | `/foui cpu` parado na cidade · C-06 | O custo do Map por quadro é menor que antes (um `OnUpdate` só no lugar de 3 ou 4) | ⬜ |
+| R65-137 | `/way 45 50` numa zona aberta · C-07 | Anel ciano no mundo sobre o lugar, com o nome da zona e "N m" embaixo; os cliques no mundo passam por ele | ⬜ |
+| R65-138 | Destino marcado, girar a câmera de costas · C-08 | O anel vai para a borda da tela com a seta ciano apontando para o lugar; só a distância aparece | ⬜ |
+| R65-139 | Andar até o destino · C-09 | A 40 m o anel pulsa e a distância fica ciano; a 8 m vira ✓ "Chegou" e some depois de uns 3 s | ⬜ |
+| R65-140 | Depois de chegar · C-10 | Afastar-se mais de 25 m faz o marcador voltar (se o destino ainda estiver acompanhado) | ⬜ |
+| R65-141 | Opções > Mapa > Informações · C-11 | Desligar "Destino no mundo": o anel some na hora; religar: volta | ⬜ |
+| R65-142 | `/foui map destino` com um destino · C-12 | Duas linhas no chat (quadro do jogo, estado, na tela, preso na borda, distância...): **colar o resultado** se o anel não aparecer | ⬜ |
+| R65-143 | Destino marcado e entrar numa masmorra · C-13 | Nada no mundo dentro dela; ao sair, o anel volta | ⬜ |
+| R65-144 | Minimapa próprio, missão acompanhada fora da vista · C-14 | A seta na borda é a nova (amarela, pintada) e aponta certo | ⬜ |
+| R65-145 | Mapa da masmorra (abrir o mapa numa masmorra) · C-15 | Os pinos dos chefes mostram a caveira pintada; um item de missão sem ícone mostra a "?" pintada, inteira | ⬜ |
+
+### Hub: CVar segurada por dono, Brilho dividido, contador da pesca
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-146 | Login · D-01 | Reiniciar o jogo: nenhum erro, nenhum aviso "string ... defined twice" | ⬜ |
+| R65-147 | Brilho · D-02 | Chegar perto de um veio/erva/baú: a luz, o nome e o ícone aparecem como antes | ⬜ |
+| R65-148 | Janela do brilho (`/foui glow`) · D-03 | Todas as abas com rótulos e dicas em português; prévia 3D com legenda ("ao alcance"...) | ⬜ |
+| R65-149 | Opções > Tela e brilho · D-04 | "Abrir a janela do brilho" e a nota acima dele com texto (não vazio) | ⬜ |
+| R65-150 | `/foui glow status` · D-05 | Lista as CVars com o valor atual e, entre parênteses, o seu valor original | ⬜ |
+| R65-151 | `/foui glow off` e `/console SoftTargetInteract` · D-06 | Desligado: o valor volta ao seu (o de antes do addon); `/foui glow on` põe 3 de novo | ⬜ |
+| R65-152 | `/reload` com o brilho ligado · D-07 | Brilho funciona depois do reload; `/foui glow status` mostra os mesmos originais | ⬜ |
+| R65-153 | Silhueta · D-08 | Objeto atrás do personagem: a luz é recortada em volta dele como antes; "Mostrar a área" desenha o contorno | ⬜ |
+| R65-154 | Som da pesca · D-09 | Com "Realçar o som da pesca", lançar: volumes mudam; 4 s depois da linha voltar, voltam aos seus (música toca de novo) | ⬜ |
+| R65-155 | HUB-02 · D-10 | Deixar "Som em segundo plano" (Gráficos/Câmera) desligado, lançar e dar `/reload` com a linha na água: a opção continua desligada | ⬜ |
+| R65-156 | Logout pescando · D-11 | Sair do jogo com a linha na água; entrar com o addon desligado: volumes normais | ⬜ |
+| R65-157 | Volume durante a pesca · D-12 | Mudar o volume geral nas opções do jogo com a linha na água: volta ao da pesca na hora; depois da linha, fica o valor que você escolheu | ⬜ |
+| R65-158 | Brilho de missão (Sparkles) · D-13 | Desmarcar "brilho em itens de missão": aviso de reiniciar aparece (se o seu valor era desligado); marcar de novo: volta a brilhar | ⬜ |
+| R65-159 | Contador · D-14 | Lançar a linha: o painel "Pesca" aparece com Lances 1 | ⬜ |
+| R65-160 | Contador · D-15 | Pescar um peixe: Peixes 1; a dica lista o peixe com ícone e x1, em "Esta sessão" e na zona | ⬜ |
+| R65-161 | Contador · D-16 | Pescar alguns minutos: aparece "N/h" (antes de 1 min mostra "-") | ⬜ |
+| R65-162 | Contador, cardume · D-17 | Pescar num cardume: a fisgada conta igual | ⬜ |
+| R65-163 | Contador · D-18 | Linha que volta sem peixe: conta o lance, não o peixe | ⬜ |
+| R65-164 | Contador · D-19 | Parar de pescar: o painel some ~3 min depois | ⬜ |
+| R65-165 | Contador · D-20 | Clique direito no painel: "sessão de pesca zerada" no chat; Peixes/Lances 0; o total da zona na dica continua | ⬜ |
+| R65-166 | Contador · D-21 | `/reload` e lançar de novo: a sessão continua de onde estava | ⬜ |
+| R65-167 | Modo de Edição · D-22 | O contador aparece como caixa "Contador da pesca", arrasta e "Redefinir" volta ao lugar padrão | ⬜ |
+| R65-168 | Opções > Comerciante e saque > Pesca · D-23 | Desmarcar "Contador da pesca": o painel some e não volta ao lançar; o botão "Zerar a sessão" funciona | ⬜ |
+| R65-169 | Saque comum · D-24 | Saquear um corpo ou baú: nada conta no contador | ⬜ |
+
+### Chat, quadros de unidade, procurar grupo e bolsas
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-170 | Chat, barra de canais · E-01 | Clique numa letra de um canal que ainda não tem aba: a aba é criada e selecionada, já com as linhas recentes (como antes) | ⬜ |
+| R65-171 | Chat, barra de canais · E-02 | Com outra aba selecionada, um clique na letra de um canal que já tem aba: a aba dele é selecionada na hora (um clique, sem brilho) | ⬜ |
+| R65-172 | Chat, barra de canais, em combate · E-03 | Em combate, clique na letra de um canal que já tem aba: a aba é selecionada; nenhum "ação bloqueada" no capturador | ⬜ |
+| R65-173 | Chat, muitas abas · E-04 | Com a aba do canal além da largura do dock (">>"), clique na letra: a aba é selecionada e o dock rola até ela | ⬜ |
+| R65-174 | Chat, taint · E-05 | Depois de R65-E-02 a R65-E-04, `/foui taint`: vazio (nenhuma linha do ChatTabs ou da ChatBar) | ⬜ |
+| R65-175 | Quadros de unidade, alvo · E-06 | Troque entre jogador (cor de classe), criatura hostil, neutra e amiga: cores certas na hora da troca | ⬜ |
+| R65-176 | Quadros de unidade, alvo · E-07 | Mire um mob que outro jogador já bateu (tapped): barra cinza; e um jogador que ligou o PvP: a cor muda sem trocar de alvo | ⬜ |
+| R65-177 | Quadros de unidade, druida · E-08 | Troque de forma (urso/gato): a cor da barra de energia acompanha a forma | ⬜ |
+| R65-178 | Quadros de unidade, alvo do alvo · E-09 | Troque o alvo do seu alvo: a cor do quadro do alvo do alvo acompanha em até ~1 s | ⬜ |
+| R65-179 | Quadros de grupo · E-10 | Membro que desconecta: barra cinza; ao voltar, cor de classe. Opções > Quadros > cor de classe do grupo liga/desliga e repinta na hora | ⬜ |
+| R65-180 | Procurar grupo (`/foui groups`) · E-11 | Primeira abertura depois da mudança: a janela abre no mesmo lugar e no mesmo tamanho de antes (migração) | ⬜ |
+| R65-181 | Procurar grupo · E-12 | Mover e redimensionar a janela, `/reload`, abrir: mesmo lugar e tamanho | ⬜ |
+| R65-182 | Opções > Procurar grupo · E-13 | "Restaurar janela": a janela volta ao alto da tela, no tamanho padrão (aberta ou fechada) | ⬜ |
+| R65-183 | Procurar grupo, trilho · E-14 | Os três ícones do trilho são os pintados (criar anúncio, procurar, quem), iguais às abas da janela do jogo | ⬜ |
+| R65-184 | Procurar grupo, lista · E-15 | Um líder da guilda e um amigo nos resultados e nos sussurros: marcas pintadas (guilda, amigos) com a dica certa; botão "Pedir para entrar" com o balão pintado; engrenagem do tema nos filtros | ⬜ |
+| R65-185 | Bolsas, barra de bolsas · E-16 | Com um espaço de bolsa vazio: mochila pintada em cinza e meio transparente; bolsas equipadas com o ícone delas | ⬜ |
+| R65-186 | Bolsas · E-17 | Item de missão: filete amarelo no espaço e halo suave em volta; item que começa missão: o "!" continua | ⬜ |
+| R65-187 | Chat, barra de canais · E-18 | Clique direito na letra de um canal com aba: abre o menu da própria aba (renomear, fechar...); a dica da letra mostra a linha do clique direito | ⬜ |
+| R65-188 | Chat, menu "+" das abas · E-19 | Desmarque um canal com aba: a aba não fecha; ela é apontada com "Clique direito nesta aba: Fechar janela"; fechar pelo menu da aba funciona e, depois, a letra volta a criar a aba | ⬜ |
+| R65-189 | Chat, masmorra · E-20 | Após `/reload` (abas já existentes), entre numa masmorra, selecione uma aba pela barra e receba um sussurro que abre janela temporária: nenhum erro no capturador; `/foui taint` vazio | ⬜ |
+| R65-190 | Chat, mover · E-21 | Arraste o chat (ou mova pelo Modo de Edição) e redimensione: o clique nas letras continua no lugar certo (realce e dica na letra sob o mouse) | ⬜ |
+| R65-191 | Chat, fade do HUD · E-22 | Com o fade do chat ligado, entre em combate e deixe o chat esmaecer: nenhum "ação bloqueada"; ao passar o mouse, as letras voltam e o clique seleciona a aba | ⬜ |
+
+### Conversa: divisão, Theme, melhor recompensa e ícones
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-192 | Conversa (gossip) · F-01 | Falar com um NPC de várias opções: janela, cabeçalho com retrato e reputação, opções numeradas e rodapé iguais a antes; 1-9 e Esc funcionam | ⬜ |
+| R65-193 | Conversa, missão · F-02 | Aceitar uma missão pela lista do NPC: abre a página da missão (faixa e etiquetas coloridas como antes), Espaço aceita, a janela some e volta à lista | ⬜ |
+| R65-194 | Conversa, texto · F-03 | A fala do NPC (texto morno, barra dourada) e os objetivos (losango) com o mesmo espaço entre linhas de antes; títulos de seção em maiúsculas douradas | ⬜ |
+| R65-195 | Conversa, entrega · F-04 | Missão em andamento: botão Continuar travado, a nota com o cadeado (agora o cadeado pintado, laranja) e o motivo | ⬜ |
+| R65-196 | Conversa, recompensa · F-05 | Missão com 2 ou mais escolhas: moeda pintada no cartão de maior preço e "+N%" no de melhor melhoria; Tab e 1-9 escolhem | ⬜ |
+| R65-197 | Chat · F-06 | Na mesma entrega: a linha "valor/melhoria" do Hub aparece **uma vez** no chat | ⬜ |
+| R65-198 | Janela do jogo (skin da conversa desligada) · F-07 | Entregar missão com escolhas: a moeda pintada no botão de maior preço e o "+N%" no de melhoria | ⬜ |
+| R65-199 | Conversa, recompensa · F-08 | Missão que cobra ouro: o 1º Espaço só troca o botão para "Pagar X e concluir"; o 2º paga (R64 intacto) | ⬜ |
+| R65-200 | Conversa, recompensas · F-09 | XP em roxo claro na linha "Você receberá"; item que não pode usar com o ícone em vermelho (um pouco mais claro que antes) | ⬜ |
+| R65-201 | Conversa, objeto · F-10 | Missão de um quadro de avisos ou de um item: o retrato reserva é o livro pintado | ⬜ |
+| R65-202 | Livro · F-11 | Ler um livro ou uma carta: título e texto na mesma fonte e espaço de antes; setas e Espaço viram a página | ⬜ |
+| R65-203 | Masmorra · F-12 | Com "Usar a janela do jogo em masmorras", entrar numa masmorra: volta a janela do jogo; sair: volta a nossa | ⬜ |
+| R65-204 | Conversa → serviço · F-13 | Escolher "treinar"/"comprar" num NPC: a conversa some sem fechar a janela do serviço | ⬜ |
+| R65-205 | Conversa com um NPC de várias opções · L-01 | As opções aparecem como cartões escuros de filete fino; com o mouse em cima, fundo e filete acendem como antes | ⬜ |
+| R65-206 | Conversa, opção já escolhida (ex.: voltar a um NPC de missão em andamento) · L-02 | A opção escolhida fica mais apagada (fundo de campo, filete fraco) e acende com o mouse, como antes | ⬜ |
+| R65-207 | Janela de missão com recompensas à escolha (verde/azul/roxo) · L-03 | O filete de cada cartão de recompensa tem a cor da qualidade do item, como antes | ⬜ |
+| R65-208 | Entregar missão que pede itens · L-04 | O cartão do item pedido tem o filete na cor da qualidade, como antes | ⬜ |
+
+### Textos num padrão só
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-209 | `/reload` (cliente ptBR) · K-01 | Nenhum erro de Lua ao carregar (em especial "string X defined twice") | ⬜ |
+| R65-210 | Opções > páginas do Hub (Bolsas, Vendedor, Personagem, Chat, Dicas, Tela/Brilho, Janelas, Profissões, Gráficos e câmera) · K-02 | Nenhum rótulo vazio, chave crua (`OPT_...`) ou em inglês | ⬜ |
+| R65-211 | Opções > Mapa, Minimapa, Procurar grupo e Geral · K-03 | Idem; em Geral, a lista de módulos e as notas de comandos (/foui, mapa, /way) em português | ⬜ |
+| R65-212 | Barra de canais do chat: mouse num botão de canal que já tem aba · K-04 | A dica mostra "Clique direito: o menu da própria aba (renomear, fechar...)" (antes faltava) | ⬜ |
+| R65-213 | Botão "+" das abas do chat: marcar uma aba e depois desmarcar · K-05 | A aba é apontada com "Clique nesta aba para ler" e depois "Clique direito nesta aba: ..."; sem erro de Lua (antes dava erro) | ⬜ |
+| R65-214 | Bolsas e banco · K-06 | Busca ("Buscar"), contadores, tipos de bolsa, menus e "Vender lixo" no vendedor em português | ⬜ |
+| R65-215 | Mapa e minimapa · K-07 | Dicas dos pinos (masmorra, voo, raro, marcador), botão de filtro, bússola N/L/S/O, menu de rastreamento em português | ⬜ |
+| R65-216 | `/foui groups` · K-08 | Filtros, lista, sussurros, "Limpar" e "Buscar" em português | ⬜ |
+| R65-217 | `/foui`, `/foui map`, `/way 999`, `/foui errors` · K-09 | Lista de comandos, ajuda do mapa, uso do /way e janela de erros em português | ⬜ |
+| R65-218 | Janela de Amigos ou Guilda · K-10 | "visto há 3 d" e afins (F.Ago) aparecem como antes | ⬜ |
+
+### Revisão final e costuras
+
+| # | O quê | Como testar | ✔ |
+|---|---|---|---|
+| R65-219 | Vendedor, em combate (apanhando de algo perto de um vendedor) · V1-01 | Com a nossa janela aberta, fechar pelo X: a conversa termina sem a linha vermelha de ação bloqueada; depois, clique direito numa poção das bolsas a usa (não vende) | ⬜ |
+| R65-220 | Treinador, em combate · V1-02 | Fechar a nossa pelo X: a conversa com o treinador termina, sem linha vermelha; falar de novo reabre | ⬜ |
+| R65-221 | Caixa de correio, em combate · V1-03 | Fechar a nossa pelo X: a sessão termina sem linha vermelha (clicar de novo na caixa reabre) | ⬜ |
+| R65-222 | Vendedor, treinador e correio, fora de combate · V1-04 | Fechar pelo X continua fechando a do jogo e a conversa como antes; "Janela do jogo" continua passando para a do jogo sem fechar a conversa | ⬜ |
+| R65-223 | Destino no mundo, depois uma missão · V2-01 | `/way 45 50` (o nosso anel aparece), depois acompanhar uma missão: `/dump SuperTrackedFrame:GetFrameStrata()` dá `BACKGROUND`; nenhum erro em `/foui debug` | ⬜ |
+| R65-224 | Mapa, clique num pino · Z-01 | Clicar numa masmorra, num voo, num raro e num marcador seu: o marcador no mundo mostra o nome do lugar (não o da zona) | ⬜ |
+| R65-225 | `/way 45 33 Veio de cobre` · Z-02 | O marcador no mundo mostra "Veio de cobre"; `/way 45 33` sem nome mostra o nome da zona; `/way` errado mostra o uso com `[nome]` | ⬜ |
+| R65-226 | Bestiário, "visto em" · Z-03 | Clicar num lugar onde o NPC foi visto: o mapa abre com o destino e o marcador no mundo mostra o nome do NPC | ⬜ |
+| R65-227 | Mapa > esmaecer ao andar · Z-04 | Ligado: `/dump GetCVar("mapFade")` dá "0". Desligar a opção: volta ao valor de antes. Sair do jogo com a opção ligada e entrar com o addon desligado: o `mapFade` é o seu | ⬜ |
+| R65-228 | `/foui spells jogo` e `/foui spells talentos` · Z-05 | Só uma linha no chat explicando os links da barra de título; nada abre. `/foui spells` abre e fecha a nossa janela | ⬜ |
+| R65-229 | Em combate: J (guilda), O (amigos), `/macro` · Z-06 | A janela do jogo abre e fica (o jogo não deixa escondê-la em combate); a nossa fecha se estava aberta; sem linha vermelha. Fora de combate, a nossa abre como antes (V1-02) | ⬜ |
+| R65-230 | Macros, "Janela do jogo" em combate · Z-07 | Só a linha de erro do jogo ("não em combate"); nada muda. Fora de combate abre a do jogo (V1-03) | ⬜ |
+| R65-231 | Correio com uma carta aberta na janela do jogo, entrar em combate e `/foui mail` · Z-08 | Sem linha vermelha; a carta do jogo fica atrás da nossa até o combate acabar (V1-04) | ⬜ |
+| R65-232 | Guilda > Guilda com informações longas (que rolam), "Editar" · Z-09 | Só a barra de rolagem do editor; "Cancelar" ou "Salvar": a barra das informações volta se o texto ainda rola (V1-05; a correção é no `UI.ScrollArea`, vale para toda área que se esconde) | ⬜ |
+| R65-233 | Medidor ligado com "Esconder o medidor do jogo", sair do jogo, desligar o ForeverUI na lista de addons e entrar · Z-10 | O medidor do jogo está de volta como você tinha (V2-01) | ⬜ |
+| R65-234 | Brilho dos itens de missão ligado, **reiniciar o jogo** (não `/reload`) · Z-11 | Os itens de missão continuam brilhando depois de reabrir o jogo (V2-02) | ⬜ |
+| R65-235 | Campo de batalha, morrer · Z-12 | Os cemitérios do campo aparecem no mapa e no minimapa (V2-03) | ⬜ |
+| R65-236 | `/way Veio de cobre 45 33` · Z-13 | O destino se chama "Veio de cobre" (o texto antes dos números também vale) | ⬜ |

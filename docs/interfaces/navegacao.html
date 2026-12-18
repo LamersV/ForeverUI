@@ -15,7 +15,10 @@
 	.pin.s22 { width: 22px; height: 22px; }
 	.pin.s29 { width: 29px; height: 29px; } /* scale 1,1 */
 	.pin.arrow { width: 30px; height: 30px; }
-	.pin.ring { box-shadow: 0 0 0 3px rgba(255, 209, 97, .55), 0 0 12px 4px rgba(255, 209, 97, .45); border-radius: 50%; }
+	/* o destino: só o nosso anel de seleção (selection_ring dessaturado e pintado de ciano; aqui por filtro, aproximado),
+	   1,5 × o pino no mapa (39) e 20 no minimapa */
+	.pin.sring { width: 39px; height: 39px; filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
+	.cyan { filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
 	.piece .ftip { position: absolute; z-index: 5; }
 	.ftip .wh { color: var(--text); } .ftip .hint { color: #999; font-size: 11px; margin-top: 12px; }
 	.ftip .ok { color: #4dff4d; } .ftip .bad { color: #ff5959; } .ftip .gr { color: #ccc; } .ftip .gr2 { color: #999; }
@@ -31,6 +34,24 @@
 	.chat .w { color: #fff; }
 	.raidwarn { font: 26px var(--font); color: #ff4800; text-shadow: 2px -2px 0 #000; letter-spacing: .5px; }
 	.cursor { position: absolute; width: 0; height: 0; border-left: 7px solid #fff; border-top: 7px solid transparent; border-bottom: 11px solid transparent; transform: rotate(-30deg); filter: drop-shadow(1px 1px 0 #000); }
+	/* o mundo 3D: só um degradê de céu e chão (a tela do jogo não é desenhada) */
+	.world { position: relative; overflow: hidden; flex: none; border: 1px solid var(--shell-line); border-radius: 6px;
+		background: linear-gradient(180deg, #3e5872 0%, #8299a8 50%, #5d6b3e 51%, #3b4727 100%); }
+	/* Map/WorldMarker.lua: o quadro de 32 (RING) no centro do quadro do jogo; anel 32, ponto 12 (glyphSmall, accent),
+	   check 14 (glyph, success); nome Heading 4 px abaixo, distância Number 2 px abaixo do nome; seta 24 (iconButton) */
+	.wmk { position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; }
+	.wmk > img { position: absolute; left: 0; top: 0; width: 32px; height: 32px; }
+	.wmk > .halo { transform: scale(1.45); opacity: .4; }
+	.wmk .wdot { position: absolute; left: 10px; top: 10px; width: 12px; height: 12px; color: var(--accent); }
+	.wmk .wchk { position: absolute; left: 9px; top: 9px; width: 14px; height: 14px; color: var(--success); }
+	.wmk .wname, .wmk .wdist { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; text-shadow: 1px -1px 0 #000; }
+	.wmk .wname { top: 36px; font-size: 13px; color: var(--title); }
+	.wmk .wdist { top: 53px; font: 12px var(--font-num); color: var(--text); }
+	/* a seta da borda (edge_arrow branca) pintada de ciano: a silhueta na cor e a imagem multiplicada por cima */
+	.warrow { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; isolation: isolate; overflow: hidden; }
+	.warrow img { position: absolute; inset: 0; width: 24px; height: 24px; }
+	.warrow img:first-child { transform: translateX(-400px); filter: drop-shadow(400px 0 0 var(--accent)); }
+	.warrow img + img { mix-blend-mode: multiply; }
 	.kbd { display: inline-block; font: 11px var(--shell-ui); color: var(--shell-text); background: var(--shell-panel); border: 1px solid var(--shell-line); border-radius: 4px; padding: 1px 6px; }
 </style>
 </head>
@@ -42,12 +63,12 @@
 	</div>
 	<div class="meta">
 		<span>Aparecem no mapa-múndi (mapa próprio) e no minimapa; ligam em Opções &gt; Mapa-múndi e Minimapa</span>
-		<span>Código <code>Map/Arrow.lua</code> · <code>Map/Waypoint.lua</code> · <code>Map/Rares.lua</code> · <code>Map/Death.lua</code> · <code>Map/Directions.lua</code></span>
+		<span>Código <code>Map/Arrow.lua</code> · <code>Map/Waypoint.lua</code> · <code>Map/WorldMarker.lua</code> · <code>Map/Rares.lua</code> · <code>Map/Death.lua</code> · <code>Map/Directions.lua</code></span>
 	</div>
 	<div class="tools"><button class="shell-btn" id="toggle-mk" type="button">Esconder marcadores</button></div>
 </header>
 
-<p class="intro">Peças pequenas que vivem nos mapas: a seta pintada do personagem, o destino (o waypoint do próprio jogo, um de cada vez), os raros que este personagem viu, os cemitérios e o seu corpo, e o lugar que um guarda indicou. Todas usam os pinos de <code>Map/Pins.lua</code> (26 px na tela, dica com uma linha de ajuda) e aparecem também no minimapa.</p>
+<p class="intro">Peças pequenas que vivem nos mapas: a seta pintada do personagem, o destino (o waypoint do próprio jogo, um de cada vez), os raros que este personagem viu, os cemitérios e o seu corpo, e o lugar que um guarda indicou. O destino também aparece no mundo 3D, com o nome do lugar e a distância. Todas usam os pinos de <code>Map/Pins.lua</code> (26 px na tela, dica com uma linha de ajuda) e aparecem também no minimapa.</p>
 
 <section class="scene">
 	<h2>Seta do personagem <small>pintada (opção ligada) e a do jogo</small></h2>
@@ -76,7 +97,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Seta pintada no minimapa</b> — desenhada por cima do centro e girada com o personagem (aponta para cima quando o minimapa gira); a do jogo fica escondida.<span class="src">Arrow.lua:22-26, 46-68</span></div></li>
-		<li><span class="n">2</span><div><b>Seta do jogo</b> — com a opção desligada (ou onde o jogo esconde a direção, em algumas instâncias) volta a seta original; sobre o minimapa próprio é desenhada por nós com 24 px.<span class="src">Arrow.lua:24-27, 39-44, 70-94</span></div></li>
+		<li><span class="n">2</span><div><b>Seta do jogo</b> — com a opção desligada, ou onde a direção não é conhecida (o jogo a esconde, ou dentro de uma instância, onde o motor do minimapa para), volta a seta original, que o próprio jogo gira; sobre o minimapa próprio é desenhada por nós com 24 px. Com “girar o minimapa” ligado, a pintada fica (aponta sempre para cima).<span class="src">Arrow.lua (Update, ns.Engine)</span></div></li>
 		<li><span class="n">3</span><div><b>No mapa próprio</b> — 30 px × a escala dos pinos, por cima dos pinos; no mapa do jogo nada é trocado (a peça do jogo fica como ele fez).<span class="src">OwnMap.lua:32, 376-384</span></div></li>
 		<li><span class="n">4</span><div><b>Grupo</b> — um disco de 14 px na cor da classe por membro; a dica mostra o nome.<span class="src">OwnMap.lua:321-374</span></div></li>
 		<li><span class="n">5</span><div><b>Seta do mapa do jogo</b> — a textura <code>WorldMapArrow</code>, usada no mapa próprio quando a opção da seta pintada está desligada.<span class="src">Arrow.lua:24 · OwnMap.lua:379</span></div></li>
@@ -89,7 +110,7 @@
 		<div class="piece ui" style="width:420px;height:240px">
 			<img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-932px;top:-702px">
 			<img class="pin arrow" style="left:118px;top:144px;transform:translate(-50%,-50%) rotate(60deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
-			<img class="pin ring" style="left:246px;top:132px" src="img/Map/Media/Tracking/focus.png" alt="">
+			<img class="pin sring" style="left:246px;top:132px" src="img/Map/Media/Pins/selection_ring.png" alt="">
 			<span class="cursor" style="left:252px;top:138px"></span>
 			<div class="ftip" style="left:196px;top:150px;width:210px">
 				<div class="wh">Destino</div>
@@ -100,7 +121,7 @@
 			<span class="mk" style="left:200px;top:156px">2</span>
 		</div>
 		<div class="col has-mk">
-			<div class="mini" style="width:140px;height:140px"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-1027px;top:-818px"><img class="c" src="img/Map/Media/Pins/player_arrow.png" alt="" style="width:27px;height:27px;transform:translate(-50%,-50%) rotate(60deg)"><img src="img/Map/Media/Tracking/focus.png" alt="" style="position:absolute;width:20px;height:20px;left:118px;top:58px;z-index:2"></div>
+			<div class="mini" style="width:140px;height:140px"><img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-1027px;top:-818px"><img class="c" src="img/Map/Media/Pins/player_arrow.png" alt="" style="width:27px;height:27px;transform:translate(-50%,-50%) rotate(60deg)"><img class="cyan" src="img/Map/Media/Pins/selection_ring.png" alt="" style="position:absolute;width:20px;height:20px;left:118px;top:58px;z-index:2"></div>
 			<span class="cap">minimapa: o destino preso na borda</span>
 			<span class="mk" style="left:112px;top:44px">3</span>
 		</div>
@@ -111,11 +132,61 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Pino de destino</b> — o waypoint do próprio jogo (<code>C_Map</code> + acompanhamento), um só; no mapa próprio vira o nosso ícone de foco com o anel de seleção, na zona e nos mapas acima dela. Ctrl+clique no mesmo ponto remove.<span class="src">Waypoint.lua:18-65 · OwnMap.lua:753-781</span></div></li>
-		<li><span class="n">2</span><div><b>Dica</b> — “Destino” e a zona com as coordenadas em dourado, depois a linha de ajuda cinza.<span class="src">OwnMap.lua:775-779 · Pins.lua:134-148</span></div></li>
-		<li><span class="n">3</span><div><b>No minimapa próprio</b> — 20 px; mais longe do que o mapa mostra, fica na borda na direção certa. O marcador na tela (o losango no mundo) é o do jogo.<span class="src">OwnMinimap.lua:33, 262-270</span></div></li>
+		<li><span class="n">1</span><div><b>Destino</b> — o waypoint do próprio jogo (<code>C_Map</code> + acompanhamento), um só; no mapa próprio, só o nosso anel ciano de seleção (sem ícone e sem o marcador amarelo do jogo), na zona e nos mapas acima dela. Marcado a partir de um pino, o anel vai no próprio pino (o mais próximo) e esta marca sozinha não aparece. Ctrl+clique no mesmo ponto, ou clique no anel, remove.<span class="src">Waypoint.lua · OwnMapPins.lua (Waypoint) · Pins.lua UpdateWaypoint · DropYielding</span></div></li>
+		<li><span class="n">2</span><div><b>Dica</b> — “Destino” e a zona com as coordenadas em dourado, depois a linha de ajuda cinza.<span class="src">OwnMapPins.lua Waypoint:Tooltip · Pins.lua OnEnter</span></div></li>
+		<li><span class="n">3</span><div><b>No minimapa próprio</b> — o mesmo anel ciano, 20 px; mais longe do que o mapa mostra, fica na borda na direção certa. No mundo 3D, o nosso marcador (cena abaixo).<span class="src">OwnMinimap.lua (WAYPOINT_SIZE, waypoint)</span></div></li>
 		<li><span class="n">4</span><div><b>Mapa sem destino</b> — continentes e o mundo não aceitam waypoint: aviso no chat.<span class="src">Waypoint.lua:11-16, 59-65 · L.WAY_INVALID</span></div></li>
 	</ol>
+</section>
+
+<section class="scene">
+	<h2>Destino no mundo <small>o nosso marcador sobre o lugar, na tela do jogo: longe, perto, chegou e fora da vista</small></h2>
+	<div class="stage">
+		<div class="col has-mk">
+			<div class="ui world" style="width:300px;height:180px">
+				<div class="wmk" style="left:160px;top:70px"><img class="cyan" src="img/Map/Media/Pins/selection_ring.png" alt=""><i class="glyph g-dot wdot"></i><span class="wname">Floresta de Elwynn</span><span class="wdist">142 m</span></div>
+			</div>
+			<span class="cap">longe: o anel, o nome e a distância</span>
+			<span class="mk" style="left:136px;top:52px">1</span>
+		</div>
+		<div class="col has-mk">
+			<div class="ui world" style="width:300px;height:180px">
+				<div class="wmk" style="left:150px;top:86px"><img class="cyan halo" src="img/Map/Media/Pins/selection_ring.png" alt=""><img class="cyan" src="img/Map/Media/Pins/selection_ring.png" alt=""><i class="glyph g-dot wdot"></i><span class="wname">Mãe Presa</span><span class="wdist" style="color:var(--accent)">36 m</span></div>
+			</div>
+			<span class="cap">perto (até 40 m): o anel que sai dele e a distância em ciano</span>
+			<span class="mk" style="left:118px;top:62px">2</span>
+		</div>
+		<div class="col has-mk">
+			<div class="ui world" style="width:300px;height:180px">
+				<div class="wmk" style="left:150px;top:96px"><img class="cyan" src="img/Map/Media/Pins/selection_ring.png" alt=""><i class="glyph g-check wchk"></i><span class="wname">Mãe Presa</span><span class="wdist" style="color:var(--success)">Chegou</span></div>
+			</div>
+			<span class="cap">chegou (8 m): o check e “Chegou” por 3 s, depois some</span>
+			<span class="mk" style="left:124px;top:76px">3</span>
+		</div>
+		<div class="col has-mk">
+			<div class="ui world" style="width:300px;height:180px">
+				<div class="wmk" style="left:236px;top:84px"><img class="cyan" src="img/Map/Media/Pins/selection_ring.png" alt=""><i class="glyph g-dot wdot"></i><span class="wdist">142 m</span></div>
+				<span class="warrow" style="left:262px;top:94px;transform:rotate(110deg)"><img src="img/Map/Media/Pins/edge_arrow.png" alt=""><img src="img/Map/Media/Pins/edge_arrow.png" alt=""></span>
+			</div>
+			<span class="cap">fora da vista: na borda da tela, com a seta, só a distância</span>
+			<span class="mk" style="left:212px;top:64px">4</span>
+			<span class="mk" style="left:282px;top:112px">5</span>
+		</div>
+	</div>
+	<ol class="legend">
+		<li><span class="n">1</span><div><b>Longe</b> — o anel ciano do destino (32 px, o mesmo anel pintado dos mapas) com o ponto ciano do tema no meio, sobre o lugar: segue o quadro que o jogo mantém sobre o mundo para o que é acompanhado (<code>C_Navigation.GetFrame</code>). Embaixo, o nome do lugar (fonte Heading, amarelo: o do pino clicado no mapa ou no minimapa, ou o do mapa no <code>/way</code> e no Ctrl+clique) e a distância (fonte de números, “142 m”; calculada pelo addon). Sem mouse: os cliques passam para o mundo; fica debaixo de todas as janelas.<span class="src">Map/WorldMarker.lua (Build, Step, RING) · Waypoint.lua (WaypointName, WaypointWorld)</span></div></li>
+		<li><span class="n">2</span><div><b>Perto</b> (até 40 m) — um anel sai do anel e some (de 1 a 1,8 ×, 1,2 s), de novo e de novo; a distância fica ciano.<span class="src">SetNear · NEAR 40</span></div></li>
+		<li><span class="n">3</span><div><b>Chegou</b> (8 m, ou o aviso de chegada do jogo) — o check verde do tema no lugar do ponto e “Chegou” em verde; 3 s depois esmaece em 1 s e some. Se o jogo parar de acompanhar o destino, o marcador fica parado onde estava até sumir. Volta se você se afastar mais de 25 m com o destino ainda acompanhado.<span class="src">Arrive · Freeze · HOLD 3 · ARRIVE 8 · LEAVE 25</span></div></li>
+		<li><span class="n">4</span><div><b>Fora da vista</b> — quando o jogo prende o quadro na borda (ou ele sai da tela), o marcador vai para a borda da tela, 64 px dela, na direção do lugar; o nome some e fica a distância.<span class="src">PlaceAtEdge · EDGE_INSET</span></div></li>
+		<li><span class="n">5</span><div><b>Seta</b> — a nossa seta pintada (a mesma da borda do minimapa, <code>Map/Media/Pins/edge_arrow</code>, provisória), 24 px, em ciano, ao lado do anel e apontando para o lugar.<span class="src">EDGE_ARROW · arrow:SetRotation</span></div></li>
+	</ol>
+	<div class="notes" style="margin-top:12px">
+		<ul>
+			<li>Só no mundo aberto: dentro de masmorras (o motor do minimapa para) nada aparece, e volta ao sair. Aparece enquanto o destino é o acompanhado; uma missão acompanhada fica com o marcador do próprio jogo.</li>
+			<li>Enquanto o nosso aparece, o marcador do jogo fica guardado num quadro nosso escondido (nenhum campo gravado nele) e volta quando o nosso some.</li>
+			<li>Opção “Destino no mundo” em Opções &gt; Mapa-múndi &gt; Informações (ligada por padrão). <code>/foui map destino</code> mostra o que o jogo diz do quadro dele (estado, na tela, preso na borda, distância): é o que colar se o anel não aparecer. Não testado no jogo.</li>
+		</ul>
+	</div>
 </section>
 
 <section class="scene">
@@ -237,7 +308,7 @@
 	<ul>
 		<li>Os fundos são trechos ampliados da arte base de Elwynn (sem as áreas exploradas); as posições, os nomes dos raros e da estalagem são exemplos.</li>
 		<li>A seta gira continuamente com o personagem; o raro some do mapa sozinho quando o tempo passa (verificação a cada 30 s).</li>
-		<li>O marcador de destino na tela (no mundo 3D) e a distância são os do jogo, sem mudança.</li>
+		<li>O mundo 3D da cena “Destino no mundo” é só um degradê de céu e chão, e as quatro telas estão reduzidas (a borda da tela fica a 64 px do marcador fora da vista, como no jogo). O anel que sai do anel perto do destino e o esmaecer depois de “Chegou” são animações; aqui, um instante delas.</li>
 		<li>O prefixo das mensagens no chat (“ForeverUI:”) é aproximado; o aviso de raide usa a fonte e a cor do próprio jogo.</li>
 	</ul>
 </div>

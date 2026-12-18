@@ -54,7 +54,7 @@
 	.tr .fscroll { top: 70px; bottom: 36px; right: 10px; }
 	.tip-wrap { width: 300px; }
 	/* ---- a janela própria (Trainer/Window.lua): 560 × 600 + a barra do medalhão, redimensionável;
-	   ROW 38, ICON 28, SEARCH_W 200, BAR_H 16 ---- */
+	   ROW 38 (linha e cabeçalho), ICON 28, SEARCH_W 200, BAR_H 16 + BAR_INSET 2 (UI.ProgressBar) ---- */
 	.tw { width: 560px; height: 620px; }
 	.tw .fw-titlebar { gap: 12px; }
 	.tw .fw-content { display: flex; flex-direction: column; gap: 8px; }
@@ -66,7 +66,7 @@
 	.tw .tlist { flex: 1; min-height: 0; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: 4px 22px 4px 4px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; position: relative; }
 	.tw .tr2 { height: 38px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 4px; }
 	.tw .tr2.hov { background: var(--goldSoft); }
-	.tw .tr2.sel { background: var(--accentSoft); }
+	.tw .tr2.sel, .tw .tr2.sel.hov { background: var(--accentSoft); } /* (selecionada: só ciano, também sob o mouse) */
 	.tw .tr2 .slot { width: 30px; height: 30px; }
 	.tw .tr2 .slot > img { width: 28px; height: 28px; }
 	.tw .tr2 .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -76,9 +76,19 @@
 	.tw .tr2 .pr { font: 12px var(--font-num); white-space: nowrap; }
 	.tw .tr2.known .nm, .tw .tr2.known .dt, .tw .tr2.known .pr, .tw .tr2.known .slot img { opacity: .55; }
 	.tw .tr2.known .slot img, .tw .tr2.miss .slot img { filter: grayscale(1); }
-	.tw .hdr { height: 38px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 13px; color: var(--title); }
-	.tw .hdr .glyph { width: 10px; height: 10px; color: var(--textMuted); }
-	.tw .hdr .tot { margin-left: auto; font: 12px var(--font-num); color: var(--text); }
+	/* cabeçalho do UI.List (Widgets/List.lua HeaderParts): +/- dourado a 8 px, Body dourado, "(n)" cinza,
+	   o total em Small à direita a 8 px, filete rimSoft no pé (2 px do fundo, 4 px dos lados) */
+	.tw .hdr { height: 38px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 12px; color: var(--title); position: relative; }
+	.tw .hdr::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 1px; background: var(--rimSoft); }
+	.tw .hdr .glyph { width: 10px; height: 10px; color: var(--title); }
+	.tw .hdr .tot { margin-left: auto; font-size: 11px; color: var(--textMuted); }
+	.tw .hdr .tot img { filter: none; }
+	/* a barra de perícia (treinador de profissão): UI.ProgressBar, trilho escuro com filete dourado, fill 2 px para dentro */
+	.tw .pbar { position: relative; height: 20px; flex: none; border-radius: 4px; background: var(--track); box-shadow: inset 0 0 0 1px var(--rimSoft); }
+	.tw .pbar .fill { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc((100% - 4px) * var(--v)); border-radius: 3px; background: linear-gradient(#7fd4fa, #4FC3F7 45%, #3b92b9); }
+	.tw .pbar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: var(--text); text-shadow: 1px -1px 0 #000; }
+	.tw.mini { height: auto; }
+	.tw.mini .fw-content { padding-bottom: 12px; }
 	.tw .lv-g { color: #40c040; } .tw .lv-y { color: #ffff00; } .tw .lv-o { color: #ff8040; } .tw .lv-r { color: #ff2020; }
 	.tw .red { color: var(--danger); } .tw .goldt { color: var(--gold); }
 	.tw .foot { position: relative; display: flex; align-items: center; gap: 8px; height: 24px; flex: none; }
@@ -151,20 +161,43 @@
 			</div>
 			<div class="fw-grip"></div>
 		</div>
+		<div class="col">
+			<div class="ui fw has-medal tw mini">
+				<div class="fw-titlebar">
+					<span class="t-title">Kylanna Windwhisper <span class="muted">&nbsp;2 para aprender</span></span>
+					<span class="lnk">Janela do jogo</span>
+					<span class="fib"><i class="glyph g-close"></i></span>
+				</div>
+				<div class="medal"><img src="img/Media/Tabs/spell_training.png" alt=""></div>
+				<div class="fw-content">
+					<div class="bar">
+						<span class="fi"><i class="glyph g-search"></i><span class="ph">Habilidade ou grau</span></span>
+						<span class="sum">Agora: <span class="coin">2<img src="img/game/ui-silvericon.png" alt="">50<img src="img/game/ui-coppericon.png" alt=""></span></span>
+					</div>
+					<div class="pbar" style="--v:.75"><span class="fill"></span><span>Perícia: 112 / 150</span><span class="mk" style="left:90px;top:-2px">28</span></div>
+					<div class="tlist" style="flex:none;height:88px">
+						<div class="hdr"><i class="glyph g-minus"></i>Disponível agora <span class="muted">&nbsp;(2)</span><span class="tot coin">2<img src="img/game/ui-silvericon.png" alt="">50<img src="img/game/ui-coppericon.png" alt=""></span></div>
+						<div class="tr2 "><span class="slot"><img src="img/game/inv_potion_51.png" alt=""></span><span class="tx"><span class="nm">Poção de Cura</span></span><span class="pr coin">1<img src="img/game/ui-silvericon.png" alt=""></span></div>
+					</div>
+				</div>
+			</div>
+			<span class="cap">Treinador de profissão: a barra de perícia sob a busca (numa classe ela some com o trilho, e a lista sobe para a busca)</span>
+		</div>
 	</div>
 	<ol class="legend">
 		<li><span class="n">16</span><div><b>Título</b> — o nome do treinador e, em cinza, quantas habilidades ele ensina agora.<span class="src">UpdateTitle · Trainer/Window.lua</span></div></li>
 		<li><span class="n">17</span><div><b>Janela do jogo</b> — a janela do jogo como ela é (com a skin abaixo) até fechar; <code>/foui trainer</code> volta para a nossa. O treinador de ajudante sempre abre a do jogo.<span class="src">ns.OpenGameWindow · Trainer/Core.lua</span></div></li>
 		<li><span class="n">18</span><div><b>Busca</b> — pelo nome ou pelo grau, sem acento e sem diferença de maiúsculas; com busca, todos os grupos abrem.<span class="src">F.Fold · Fill · Trainer/Window.lua</span></div></li>
 		<li><span class="n">19</span><div><b>Totais</b> — o preço do que dá para aprender agora e do que vem nos próximos 2 níveis.<span class="src">Summary · Trainer/Window.lua</span></div></li>
-		<li><span class="n">20</span><div><b>Grupo</b> — como o “O que treinar” do grimório: Disponível agora, Falta um requisito, Próximos níveis, Mais adiante, Ensinadas por missão (só no treinador da classe) e Já aprendidas (fechado no início). O +/- fecha e abre, e fica salvo; à direita, o total do grupo.<span class="src">ns.GROUPS · GroupOf · Trainer/Core.lua</span></div></li>
-		<li><span class="n">21</span><div><b>Selecionada</b> — clique seleciona (ciano); ao abrir, e depois de aprender, a seleção vai para a primeira que dá para aprender. Shift+clique põe o link de uma magia da classe no chat.<span class="src">ClickRow · Trainer/Window.lua</span></div></li>
+		<li><span class="n">20</span><div><b>Grupo</b> — como o “O que treinar” do grimório: Disponível agora, Falta um requisito, Próximos níveis, Mais adiante, Ensinadas por missão (só no treinador da classe) e Já aprendidas (fechado no início). O cabeçalho é o do <code>UI.List</code>: +/- dourado a 8 px (fecha e abre, fica salvo; com busca, todos abrem), o nome em dourado, a contagem em cinza, o total do grupo à direita em letra pequena cinza e o filete dourado suave no pé. A dica do “Ensinadas por missão” explica o grupo.<span class="src">Fill · Trainer/Window.lua:140-153 · HeaderParts · Widgets/List.lua</span></div></li>
+		<li><span class="n">21</span><div><b>Selecionada</b> — clique seleciona (ciano, o estilo <code>selected</code> do tema; sob o mouse continua só ciano); ao abrir, e depois de aprender, a seleção vai para a primeira que dá para aprender. Shift+clique põe o link de uma magia da classe no chat.<span class="src">ClickRow · IsSelected · Trainer/Window.lua</span></div></li>
 		<li><span class="n">22</span><div><b>Linha sob o mouse</b> — o realce dourado de toda linha; a dica é a do jogo (<code>SetTrainerService</code>).<span class="src">R.Tip · Trainer/Window.lua</span></div></li>
 		<li><span class="n">23</span><div><b>Falta um requisito</b> — o ícone em cinza e, em vermelho, o que falta: o grau anterior, a perícia da profissão ou a vaga de profissão.<span class="src">Needs · Trainer/Core.lua</span></div></li>
 		<li><span class="n">24</span><div><b>Ensinada por missão</b> — magias da classe que uma missão ensina (dados do What's Training), com “Missão” no lugar do preço.<span class="src">ClassSpells · Trainer/Core.lua</span></div></li>
 		<li><span class="n">25</span><div><b>Dinheiro</b> — o seu dinheiro; um preço acima dele fica em vermelho.<span class="src">PaintFoot · Trainer/Window.lua</span></div></li>
 		<li><span class="n">26</span><div><b>Treinar tudo</b> — o mesmo botão da skin (o código é um só): o total do que dá para aprender agora; profissão nova fica de fora.<span class="src">Training.TrainAll · Blizzard/Training/Core.lua</span></div></li>
 		<li><span class="n">27</span><div><b>Aprender</b> — a habilidade selecionada; profissão nova pergunta antes, com o texto do jogo. Desligado (com o motivo na dica) quando ela não dá para aprender agora ou falta dinheiro.<span class="src">ns.Learn · Trainer/Core.lua</span></div></li>
+		<li><span class="n">28</span><div><b>Perícia</b> (treinador de profissão) — “Perícia: atual / máximo” numa barra do <code>UI.ProgressBar</code>: trilho escuro com filete dourado, preenchimento ciano (laranja no máximo). O trilho é da barra e some com ela: num treinador de classe não sobra trilho vazio, e a lista se alinha à busca.<span class="src">UpdateBar · BuildTop · Trainer/Window.lua:273-305</span></div></li>
 	</ol>
 </section>
 

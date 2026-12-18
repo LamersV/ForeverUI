@@ -24,7 +24,7 @@
 	.mlist { flex: 1; padding: 4px 22px 4px 4px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
 	.lrow { height: 40px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; border-radius: 4px; }
 	.lrow.hov { background: var(--goldSoft); }
-	.lrow.sel { background: var(--accentSoft); }
+	.lrow.sel, .lrow.sel.hov { background: var(--accentSoft); } /* (UI.List selected: só ciano, também sob o mouse) */
 	.lrow .slot { width: 34px; height: 34px; }
 	.lrow .slot > img { width: 30px; height: 30px; }
 	.lrow .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -60,16 +60,17 @@
 
 	/* enviar */
 	.form { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-	.frow { display: flex; align-items: center; gap: 8px; height: 24px; flex: none; }
+	.frow { display: flex; align-items: center; gap: 8px; height: 24px; flex: none; position: relative; }
 	.frow .fl { width: 64px; text-align: right; font-size: 12px; color: var(--title); }
 	.warnt { font-size: 11px; color: var(--warning); }
 	.dangert { font-size: 11px; color: var(--danger); }
-	.body { flex: 1; padding: 8px 12px; font-size: 12px; line-height: 1.5; color: var(--text); white-space: pre-line; }
-	.slots { display: flex; gap: 4px; flex: none; }
+	/* UI.TextArea box "card", inset 8 (GAP) em volta + o lugar da barra à direita (scrollBar 10 + 6) */
+	.body { flex: 1; padding: 8px 24px 8px 8px; font-size: 12px; line-height: 1.5; color: var(--text); white-space: pre-line; }
+	.slots { display: flex; gap: 4px; flex: none; position: relative; }
 	.slots .slot { width: 36px; height: 36px; }
 	.coinin { display: flex; align-items: center; gap: 4px; }
 	.coinin .fi { justify-content: flex-end; font-family: var(--font-num); }
-	.foot { display: flex; align-items: center; gap: 12px; height: 24px; flex: none; }
+	.foot { display: flex; align-items: center; gap: 12px; height: 24px; flex: none; position: relative; }
 
 	.bms { position: absolute; left: calc(100% + 1.5px); top: 36px; display: flex; flex-direction: column; gap: 2px; z-index: 1; }
 	.bm { width: 44px; height: 44px; position: relative; display: grid; place-items: center;
@@ -167,20 +168,20 @@ Até quinta na raide.</div>
 	</div>
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Título</b>: “Correio” e a contagem de cartas; “N de M” quando o servidor guarda mais cartas do que a caixa mostra.<span class="src">UpdateTitle (Mailbox/Window.lua)</span></div></li>
-		<li><span class="n">2</span><div><b>Janela do jogo</b>: fecha a nossa sem fechar o correio e devolve a do jogo como ela era (com a skin). <code>/foui mail</code> volta para a nossa.<span class="src">ns.OpenGameWindow · ns.TakeBack (Mailbox/Core.lua)</span></div></li>
+		<li><span class="n">2</span><div><b>Janela do jogo</b>: o link da barra de título, o mesmo das outras janelas próprias. Fecha a nossa sem fechar o correio e devolve a do jogo como ela era (com a skin). <code>/foui mail</code> volta para a nossa.<span class="src">UI.Window titleLink (Mailbox/Window.lua) · Kit.StandIn (Mailbox/Core.lua:770)</span></div></li>
 		<li><span class="n">3</span><div><b>Busca</b>: procura no remetente e no assunto, sem acento nem maiúscula.<span class="src">FillList · ns.Fold · ns.SearchText</span></div></li>
 		<li><span class="n">4</span><div><b>Filtros rápidos</b>: Ouro, Itens, Leilão (pelos assuntos das cartas do leilão ou o remetente “Leilão”) e Não lidas. Um de cada vez; clicar no aceso apaga.<span class="src">FILTERS · SetFilter · IsAuction</span></div></li>
 		<li><span class="n">5</span><div><b>N de M</b>: aparece só quando há mais cartas no servidor que na caixa. A dica explica que as outras chegam ao pegar estas. Durante o “Pegar tudo”, mostra “Pegando... N”.<span class="src">PaintRun · MBX_COUNT_MORE_TIP</span></div></li>
 		<li><span class="n">6</span><div><b>Pegar tudo</b>: com um clique, pega o ouro e os itens de todas as cartas, um de cada vez, a 0,15 s e só quando o servidor não tem comando pendente, como o “Abrir tudo” do jogo. Pula COD e cartas de Mestre de Jogo; para com a bolsa cheia. Vira “Parar” enquanto roda. No fim, uma linha no chat: “Correio: recebido 12o 30p e 7 itens ([Tecido de Seda] x20, ...)”.<span class="src">Run:Start · Step · NextTake · Summary (Mailbox/Core.lua)</span></div></li>
 		<li><span class="n">7</span><div><b>A lista</b>: todas as cartas, sem páginas de 7, na ordem do jogo. Ícone do primeiro item (ou da carta) com o aro na cor da qualidade e a quantidade; remetente em dourado sobre o assunto. A dica mostra tudo e diz se a carta é apagada ou volta ao remetente. Shift-clique pega a carta inteira.<span class="src">BuildRow · UpdateRow · LetterTip · ClickRow (Mailbox/Inbox.lua)</span></div></li>
-		<li><span class="n">8</span><div><b>Carta aberta</b>: fundo ciano. À direita do assunto, o ouro anexado e “xN” quando tem mais de um item.<span class="src">UpdateRow</span></div></li>
+		<li><span class="n">8</span><div><b>Carta aberta</b>: fundo ciano, também sob o mouse (sem o dourado do realce por cima). À direita do assunto, o ouro anexado e “xN” quando tem mais de um item.<span class="src">IsSelected (UI.List selected) · UpdateRow (Mailbox/Inbox.lua)</span></div></li>
 		<li><span class="n">9</span><div><b>COD e prazo</b>: a cobrança em vermelho. Os dias restantes em cinza, laranja com menos de 3 dias e vermelho em horas com menos de um dia.<span class="src">LeftToken · ns.Left</span></div></li>
 		<li><span class="n">10</span><div><b>Já lida</b>: o remetente sai do dourado e a linha fica apagada (55%), com o ícone em cinza. Uma carta devolvida diz “devolvida”.<span class="src">UpdateRow · DIM</span></div></li>
 		<li><span class="n">11</span><div><b>Cabeçalho da carta</b>: remetente, quando ela é apagada ou volta, e o assunto. Abrir a carta a marca como lida, como na janela do jogo. Uma nota do leilão vem como linhas: vendido, comprador, preço, depósito, taxa e recebido.<span class="src">ShowLetter · ns.Details</span></div></li>
 		<li><span class="n">12</span><div><b>Texto</b>: com rolagem quando é longo.<span class="src">BuildPanel (UI.ScrollArea)</span></div></li>
 		<li><span class="n">13</span><div><b>Anexos e ouro</b>: até 16 itens em linhas de 6. Clique pega um item (COD pergunta antes e confere o seu ouro); Shift-clique põe o link no chat. “Ouro anexado” é clicável e pega o ouro.<span class="src">NewSlot · ns.TakeOne</span></div></li>
 		<li><span class="n">14</span><div><b>Ações</b>: “Pegar” (ouro e itens desta carta, um a um; numa COD, pergunta e paga) e “Responder” (abre Enviar com o remetente e “Re: assunto”). Embaixo, “Devolver” ou “Apagar”, o que o jogo permite para a carta; os dois pedem confirmação, e Apagar avisa o que ainda está anexado.<span class="src">ns.TakeLetter · ns.Reply · ns.Return · ns.Delete</span></div></li>
-		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Caixa de entrada e Enviar. A janela sempre abre na caixa de entrada, como a do jogo.<span class="src">BuildTabs · ns.ShowTab</span></div></li>
+		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Caixa de entrada e Enviar (os marcadores comuns das janelas próprias). Clique troca a página com som; o marcado não faz nada. A janela sempre abre na caixa de entrada, como a do jogo.<span class="src">Kit.OwnSideTabs (Mailbox/Window.lua:74) · ns.ShowTab</span></div></li>
 	</ol>
 </section>
 
@@ -235,7 +236,7 @@ Até quinta na raide.</div>
 		<li><span class="n">2</span><div><b>Destinatários</b>: a lista dos seus personagens neste reino e facção e dos recentes, a mesma do botão do Hub na janela do jogo.<span class="src">RecipientsMenu · ns.Recipients → Hub Mail.Recipients</span></div></li>
 		<li><span class="n">3</span><div><b>Sem sobrenome</b>: o aviso em laranja e o Enviar apagado. O servidor recusa o primeiro nome sozinho.<span class="src">Validate · ns.IsFullName</span></div></li>
 		<li><span class="n">4</span><div><b>Assunto</b>: enquanto está vazio, recebe o nome do primeiro anexo (como o jogo). Tab passa de campo em campo; Enter no assunto vai para o texto.<span class="src">FillSlots</span></div></li>
-		<li><span class="n">5</span><div><b>Texto</b>: até 500 letras. Clicar na página com um item no cursor anexa o item.<span class="src">Build · ClickSendMailItemButton()</span></div></li>
+		<li><span class="n">5</span><div><b>Texto</b>: a caixa de texto comum, com recuo de 8 px em volta e o lugar da barra à direita. Rola quando passa da caixa e acompanha o cursor; o texto de espera some com o foco; para em 500 letras; Tab vai ao ouro. Clicar ou soltar na caixa com um item no cursor anexa o item; sem item, o clique põe o cursor.<span class="src">UI.TextArea (Mailbox/Send.lua:360) · Drop · ClickSendMailItemButton()</span></div></li>
 		<li><span class="n">6</span><div><b>Anexos</b>: os 12 espaços do jogo (o estado é o do próprio jogo). Soltar um item anexa; botão direito devolve o item à bolsa; arrastar pega. Com esta página aberta, o botão direito num item da bolsa anexa direto, como na janela do jogo.<span class="src">NewSlot · ns.SendShowing (SetSendMailShowing)</span></div></li>
 		<li><span class="n">7</span><div><b>Ouro ou COD</b>: a cobrança só existe com itens anexados e quando o servidor permite.<span class="src">CodAllowed</span></div></li>
 		<li><span class="n">8</span><div><b>Valor</b>: ouro, prata e cobre. Avisa em vermelho quando é mais ouro do que você tem (envio) ou passa de 10.000 de ouro (COD).<span class="src">Copper · Validate</span></div></li>

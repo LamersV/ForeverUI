@@ -33,8 +33,15 @@
 
 	.p { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%); } /* PIN_SIZE 22 */
 	.p.arrow { width: 27px; height: 27px; }
-	.p.wp { width: 20px; height: 20px; }
-	.p.edge { width: 26px; height: 26px; }
+	/* destino: o nosso anel de seleção (20) descolorido e pintado de ciano, sem ícone (OwnMinimap.lua: WAYPOINT_SIZE,
+	   ns.RING); aqui o ciano sai de um filtro, como no mapa-múndi */
+	.p.wp { width: 20px; height: 20px; filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
+	/* seta da borda (26): a nossa edge_arrow branca, descolorida e pintada do amarelo do jogo ("title") pelo SetVertexColor;
+	   aqui a silhueta na cor (sombra da imagem deslocada) e a própria imagem multiplicada por cima, para manter as duas faces */
+	.p.edge { width: 26px; height: 26px; isolation: isolate; overflow: hidden; --pc: var(--title); }
+	.p.edge img { position: absolute; inset: 0; width: 26px; height: 26px; }
+	.p.edge img:first-child { transform: translateX(-400px); filter: drop-shadow(400px 0 0 var(--pc)); }
+	.p.edge img + img { mix-blend-mode: multiply; }
 	.p.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c-paladin); box-shadow: 0 0 0 1.5px #000; }
 	.p.ripple { width: 28px; height: 28px; opacity: .8; }
 	.ping { position: absolute; transform: translate(-50%, -100%); font-size: 11px; color: var(--c-warrior); text-shadow: 1px 1px 0 #000; white-space: nowrap; }
@@ -91,8 +98,8 @@
 				<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
 				<!-- grupo, destino na borda, seta para a missão acompanhada, ping -->
 				<span class="p dot" style="left:152px;top:142px"></span>
-				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Tracking/focus.png" alt="">
-				<img class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)" src="img/game/minimap-questarrow.png" alt="">
+				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+				<span class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)"><img src="img/Map/Media/Pins/edge_arrow.png" alt=""><img src="img/Map/Media/Pins/edge_arrow.png" alt=""></span>
 				<img class="p ripple" style="left:186px;top:190px" src="img/Map/Media/Pins/selection_ring.png" alt="">
 				<span class="ping" style="left:186px;top:174px">Thaeron</span>
 				<img class="p arrow" style="left:125px;top:125px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
@@ -131,8 +138,8 @@
 					<img class="p" style="left:60px;top:94px" src="img/Map/Media/Tracking/repair.png" alt="">
 					<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
 					<span class="p dot" style="left:152px;top:142px"></span>
-					<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Tracking/focus.png" alt="">
-					<img class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)" src="img/game/minimap-questarrow.png" alt="">
+					<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+					<span class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)"><img src="img/Map/Media/Pins/edge_arrow.png" alt=""><img src="img/Map/Media/Pins/edge_arrow.png" alt=""></span>
 					<img class="p ripple" style="left:186px;top:190px" src="img/Map/Media/Pins/selection_ring.png" alt="">
 					<span class="ping" style="left:186px;top:174px">Thaeron</span>
 					<img class="p arrow" style="left:125px;top:125px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
@@ -175,8 +182,8 @@
 		<li><span class="n">10</span><div><b>Botões de addons</b> — os botões de minimapa dos outros addons ficam escondidos e saem do menu de addons do jogo por aqui; o número é quantos são. Um addon que só tem o botão (sem entrada no menu, como o GearQuest) ganha uma entrada nossa com o nome e o ícone dele.<span class="src">Buttons.lua:108-125, 437-447</span></div></li>
 		<li><span class="n">11</span><div><b>Seta do personagem</b> — a nossa seta pintada (27 px) por cima do centro, girada com o personagem.<span class="src">Arrow.lua:22-26, 46-68</span></div></li>
 		<li><span class="n">12</span><div><b>Pinos do mapa-múndi por perto</b> — NPC com missão, entrega, cemitério e os serviços da vila (22 px), com o mesmo tamanho em qualquer tamanho de minimapa.<span class="src">Minimap/Pins.lua:110 · Buttons.lua:456-458</span></div></li>
-		<li><span class="n">13</span><div><b>Destino na borda</b> — o waypoint (20 px) fica preso na borda quando está mais longe que o mapa mostra.<span class="src">OwnMinimap.lua:33, 262-270</span></div></li>
-		<li><span class="n">14</span><div><b>Seta para o que é acompanhado</b> — a seta de missão do jogo (26 px) na borda, apontando para a missão acompanhada fora de vista.<span class="src">OwnMinimap.lua:34-35, 245-256</span></div></li>
+		<li><span class="n">13</span><div><b>Destino na borda</b> — como no mapa-múndi, só o nosso anel ciano (20 px, sem ícone e sem o marcador amarelo do jogo); fica preso na borda quando está mais longe que o mapa mostra (a não ser que a seta da borda já aponte para ele). Clique num pino do minimapa marca o destino com o nome do pino.<span class="src">OwnMinimap.lua (WAYPOINT_SIZE, waypoint) · Minimap/Pins.lua</span></div></li>
+		<li><span class="n">14</span><div><b>Seta para o que é acompanhado</b> — a nossa seta pintada (<code>Map/Media/Pins/edge_arrow</code>, provisória, por script), 26 px, no amarelo do jogo, na borda, apontando para a missão acompanhada (ou o destino) fora de vista.<span class="src">OwnMinimap.lua (ARROW_SIZE, EDGE_ARROW, targetArrow)</span></div></li>
 		<li><span class="n">15</span><div><b>Ping</b> — onda (três vezes) onde alguém clicou, com o nome de quem clicou na cor da classe por 3 s.<span class="src">OwnMinimap.lua:576-598 · Zoom.lua:501-535</span></div></li>
 		<li><span class="n">16</span><div><b>Coordenadas</b> — as do jogo, um pouco menores (0,88), no centro de baixo entre os botões dos cantos, logo acima do S da bússola. O disco rosa perto da seta é um membro do grupo (12 px, cor da classe).<span class="src">Buttons.lua:449-455 · OwnMinimap.lua:32</span></div></li>
 		<li><span class="n">17</span><div><b>Bússola</b> — N, L, S e O dentro das bordas do mapa quadrado (8 px da borda, fonte Heading), o norte no amarelo do jogo. Com “girar o minimapa” ligado, as letras correm pela borda conforme o personagem vira. Opção “Bússola” abaixo de “Minimapa quadrado”.<span class="src">Minimap/Core.lua:287-358 · Coords.lua:139-145</span></div></li>
@@ -201,7 +208,7 @@
 				<img class="p" style="left:60px;top:94px" src="img/Map/Media/Tracking/repair.png" alt="">
 				<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
 				<span class="p dot" style="left:152px;top:142px"></span>
-				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Tracking/focus.png" alt="">
+				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/selection_ring.png" alt="">
 				<img class="p arrow" style="left:125px;top:125px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
 				<span class="cb cs" style="left:214px;top:2px"><img src="img/Hub/Media/icon.png" alt=""></span>
 				<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
@@ -288,9 +295,9 @@ Arrastar: mover</div>
 	<h3>O que o HTML não mostra</h3>
 	<ul>
 		<li>Os pinos de coleta (ervas e minérios que você colheu, <code>Map/Gathering.lua</code>) aparecem também aqui, menores, agrupados como os dos serviços.</li>
-		<li>O fundo do mapa é a arte do mapa-múndi de Elwynn ampliada; no jogo o minimapa próprio usa os quadrados de terreno do minimapa (um por quadrado de 533 jardas), sem a moldura de pergaminho.</li>
+		<li>O fundo do mapa é a arte do mapa-múndi de Elwynn ampliada; no jogo o minimapa próprio usa os quadrados de terreno do minimapa (um por quadrado de 533 jardas), sem a moldura de pergaminho; onde falta um quadrado, aparece o fundo quase preto do tema (<code>track</code>), opaco.</li>
 		<li>O mapa gira com o personagem quando “girar o minimapa” está ligado (a seta então aponta para cima); a rodinha aproxima e o zoom volta ao mais aberto depois de alguns segundos.</li>
-		<li>O minimapa do jogo volta sozinho em lugares fechados, em Cidade Baixa, fora dos dois continentes, como fantasma e enquanto um rastreamento de ervas, minérios ou criaturas está ligado.</li>
+		<li>O minimapa do jogo volta sozinho dentro de instâncias (o motor único do minimapa para: sem os nossos pinos, a seta e as letras da bússola girando), em lugares fechados, em Cidade Baixa, fora dos dois continentes, como fantasma e enquanto um rastreamento de ervas, minérios ou criaturas está ligado.</li>
 		<li>As áreas das missões em andamento, o ping animado (cresce e esmaece três vezes) e o realce dos botões sob o mouse não estão desenhados. O ícone de dia e noite é um sol desenhado em CSS (o do jogo não foi extraído).</li>
 		<li>O tamanho do bloco segue a escala do minimapa das opções e a “escala dos ícones” do Modo de Edição muda os botões dos cantos e os pinos.</li>
 		<li>Sem a parte Mapa (minimapa redondo), os três botões do lançador ficam em volta do minimapa com a borda redonda do jogo e podem ser arrastados.</li>

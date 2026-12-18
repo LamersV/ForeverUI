@@ -31,6 +31,7 @@
 	.bagbar .b img:not(.painted) { clip-path: inset(7% round 2px); transform: scale(1.16); } /* ícone do item recortado (0.07-0.93) */
 	.bagbar .b img.painted { border-radius: 0; } /* mochila, banco e chaveiro pintados do addon (Media/Bags), inteiros */
 	.bagbar .b.hidden img { filter: grayscale(1); opacity: .4; }
+	.bagbar .b.empty img { filter: grayscale(1); opacity: .5; } /* espaço vazio: a mochila pintada, cinza e a 50% */
 	.bagbar .b.hover { border-color: var(--edgeHover); }
 	/* grade */
 	.grid { display: grid; gap: 2px; }
@@ -55,7 +56,9 @@
 	.slot.junk::before, .slot.unusable::before { content: ""; position: absolute; inset: 2px; border-radius: 2px; }
 	.slot.junk::before { background: rgba(0, 0, 0, .5); }
 	.slot.unusable::before { background: rgba(242, 84, 92, .38); }
-	.slot.quest { border-color: var(--title); box-shadow: 0 0 9px 2px rgba(255, 209, 0, .55); }
+	/* item de missão (Item.lua AddMarkers): o filete do tema (rim) no amarelo do jogo ("title") sobre o espaço e o halo
+	   suave do tema atrás dele (Skin.Glow: title a 35%, aditivo, 4 px para fora) */
+	.slot.quest { border-color: var(--title); box-shadow: 0 0 5px 3px rgba(255, 209, 0, .30); }
 	.slot.new { box-shadow: 0 0 8px 3px rgba(255, 255, 255, .55); }
 	.slot.tint::after { content: ""; position: absolute; inset: 1px; border-radius: 4px; background: rgba(var(--t), .22); mix-blend-mode: screen; }
 	.slot.dim { opacity: .3; } .slot.dim > img { filter: grayscale(1); }
@@ -303,7 +306,7 @@
 		<li><span class="n">5</span><div><b>BoE</b> — vincula ao equipar e ainda não vinculado (canto de baixo à esquerda). Não aparece nas bolsas de outro personagem.<span class="src">Item.lua:199, 341</span></div></li>
 		<li><span class="n">6</span><div><b>Melhoria sobre o equipado</b> — “+12%” verde, “-8%” vermelho, “=” cinza, “+” quando o espaço está vazio.<span class="src">Upgrade:Format · Upgrade.lua:318 · Item.lua:206</span></div></li>
 		<li><span class="n">7</span><div><b>Lixo</b> — ícone escurecido e uma moeda de ouro no canto. Alt+clique marca ou desmarca.<span class="src">Item.lua:160-169, 397</span></div></li>
-		<li><span class="n">8</span><div><b>Item de missão</b> — moldura dourada com brilho; o que inicia uma missão ganha o “!” dourado do mapa no canto.<span class="src">Item.lua:141-158</span></div></li>
+		<li><span class="n">8</span><div><b>Item de missão</b> — o filete do tema no amarelo das missões sobre o espaço e um halo suave atrás dele, só em volta (as nossas peças do tema, não mais a moldura e o brilho do jogo); o que inicia uma missão ganha o “!” dourado do mapa no canto.<span class="src">AddMarkers · Item.lua (Skin.Glow, Skin.Sliced "title")</span></div></li>
 		<li><span class="n">9</span><div><b>Inutilizável</b> — véu vermelho (38%) quando a dica do item tem uma linha vermelha (classe, nível, perícia). Sem a % de melhoria.<span class="src">Item.lua:172 · IsUnusable :293</span></div></li>
 		<li><span class="n">10</span><div><b>Vale desencantar</b> — ícone de desencantar (14 px) no canto: incomum para cima, o personagem tem Encantamento e o item não é melhoria.<span class="src">Item.lua:211, 347 · Disenchant:IsWorth · Disenchant.lua:281</span></div></li>
 		<li><span class="n">11</span><div><b>Item novo</b> — brilho branco pulsando até o mouse passar por cima.<span class="src">Item.lua:178-193, 389</span></div></li>
@@ -399,7 +402,7 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">16</span><div><b>Barra de bolsas</b> — um poço de 28 px por bolsa (a mochila, as bolsas, a aljava, o chaveiro). A mochila e o chaveiro (e o banco) com os ícones pintados do addon (<code>Media/Bags</code>), inteiros; as outras bolsas com o ícone do item, recortado. Clique mostra ou esconde as vagas da bolsa (escondida fica cinza); mouse em cima destaca só as vagas dela; arrastar troca a bolsa.<span class="src">PAINTED_BAG · Container.lua:1366 · UpdateBagBar :1441 · BagOnClick :1388</span></div></li>
+		<li><span class="n">16</span><div><b>Barra de bolsas</b> — um poço de 28 px por bolsa (a mochila, as bolsas, a aljava, o chaveiro). A mochila e o chaveiro (e o banco) com os ícones pintados do addon (<code>Media/Bags</code>), inteiros; as outras bolsas com o ícone do item, recortado. Um espaço de bolsa vazio mostra a mochila pintada em cinza, a 50% (era a arte do jogo). Clique mostra ou esconde as vagas da bolsa (escondida fica cinza); mouse em cima destaca só as vagas dela; arrastar troca a bolsa.<span class="src">PAINTED_BAG · Container.lua:1366 · UpdateBagBar :1441 · BagOnClick :1388</span></div></li>
 		<li><span class="n">17</span><div><b>Busca ativa</b> — campo com foco em ciano; o que não combina (vagas vazias também) fica a 30% e em cinza. Os itens não são redesenhados, só a transparência.<span class="src">Item:SetMatch · Item.lua:661 · UpdateMatches · Container.lua:755</span></div></li>
 		<li><span class="n">18</span><div><b>Dica da busca</b> (mouse em cima do campo) — a sintaxe; os prefixos em dourado.<span class="src">UI.AttachTooltip(search, {L.SEARCH, L.SEARCH_HELP}) · Container.lua:1587</span></div></li>
 	</ol>
@@ -428,7 +431,7 @@
 				<span class="b"><img class="painted" src="img/Media/Bags/bag_bank.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_09.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_07.png" alt=""></span>
-				<span class="b"><img src="img/game/ui-paperdoll-slot-bag.png" alt=""></span>
+				<span class="b empty"><img class="painted" src="img/Media/Bags/bag_backpack.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:140px;top:84px">20</span>
 			<div class="abs" style="left:12px;top:106px">
@@ -495,7 +498,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">19</span><div><b>Ferramentas do banco</b> — as mesmas do inventário mais “Depositar reagentes” (frasco): leva materiais de profissão e reagentes das bolsas para o banco, 8 por vez (em combate para e termina depois). Organizar e depositar só aparecem no banqueiro. A visão por tipo vale por janela: o banco tem a sua.<span class="src">Container.lua:1570 · DepositReagents :1769</span></div></li>
-		<li><span class="n">20</span><div><b>Barra do banco</b> — aparece sozinha enquanto há uma vaga de bolsa comprada e vazia (o poço do jogo), para soltar uma bolsa nela. O banco com o ícone pintado (<code>Media/Bags/bag_bank</code>).<span class="src">IsBagBarShown · Container.lua:135 · PAINTED_BAG :1366</span></div></li>
+		<li><span class="n">20</span><div><b>Barra do banco</b> — aparece sozinha enquanto há uma vaga de bolsa comprada e vazia (o poço do jogo), para soltar uma bolsa nela: a vaga vazia é a mochila pintada em cinza, a 50%. O banco com o ícone pintado (<code>Media/Bags/bag_bank</code>).<span class="src">IsBagBarShown · Container.lua:135 · PAINTED_BAG :1366</span></div></li>
 		<li><span class="n">21</span><div><b>Comprar espaço e banco da Blizzard</b> (22 px) — sobre o nosso botão fica, invisível, o botão do próprio jogo para addons (<code>BankPanelPurchaseButtonScriptTemplate</code>), só com dinheiro suficiente: o clique abre a confirmação do jogo com o preço, e o “Sim” compra no código do jogo. Sem dinheiro, o nosso fica cinza. Some quando não há mais o que comprar. O outro botão troca para a janela da Blizzard.<span class="src">CreateBuySlotButton · Container.lua:946 · UpdateBuySlot :983</span></div></li>
 		<li><span class="n">22</span><div><b>Título</b> — “Banco”; longe do banqueiro mostra o que foi guardado da última visita com “Banco (offline)” e sem os botões que mexem nos itens.<span class="src">UpdateTitle · Container.lua:1216</span></div></li>
 		<li><span class="n">31</span><div><b>Dica de Comprar espaço</b> — o título, “Custo” com o preço (vermelho e “Dinheiro insuficiente.” sem dinheiro) e o texto novo em cinza: o jogo pede para confirmar o preço; depois, basta arrastar uma bolsa para o espaço vazio da barra de bolsas.<span class="src">BuySlotOnEnter · Container.lua:890 · Hub/Locale.lua BUY_SLOT_TIP</span></div></li>
@@ -540,7 +543,7 @@
 	<ul>
 		<li>Medida a conferir no jogo: num item com “BoE” e a % de melhoria, os dois textos dividem a borda de baixo de 37 px e podem se encostar (como no mockup).</li>
 		<li>O retrato é o rosto 3D do personagem (<code>SetPortraitTexture</code>); aqui vai o ícone da classe, que é o que aparece ao ver outro personagem.</li>
-		<li>O brilho de item novo pulsa (0,8 s, ida e volta); a moldura de missão e o brilho são texturas do jogo pintadas de dourado, aqui aproximadas com borda e sombra. A borda de qualidade é a do jogo (<code>SetItemButtonQuality</code>), aqui uma borda colorida.</li>
+		<li>O brilho de item novo pulsa (0,8 s, ida e volta) e é textura do jogo; a marca de missão é o filete e o halo do tema, aqui aproximados com borda e sombra (a força dos dois ainda será conferida no jogo). A borda de qualidade é a do jogo (<code>SetItemButtonQuality</code>), aqui uma borda colorida.</li>
 		<li>Recarga dos itens (o relógio escuro sobre o ícone), item travado enquanto é movido e o botão “Vender lixo” no rodapé (só no mercador, com a quantidade e o valor) não aparecem.</li>
 		<li>O chaveiro, quando aberto pelo botão do HUD, aparece num grupo próprio no fim (nas duas visões), com o título dobrável no mesmo estilo das seções: chevron, “Chaveiro (3)” e o filete; abrir e recolher tocam o som de marcar e desmarcar. Moedas marcadas para a mochila ficam à esquerda do dinheiro, com um filete entre elas.</li>
 		<li>Visão por tipo: a classificação vem só da classe do item (<code>GetItemInfoInstant</code>); item de missão nunca é lixo, e o cinza vai para Lixo antes da classe. A seção Receitas não aparece aqui (nenhuma receita nas bolsas). Com várias bolsas de profissão de tipos diferentes, “Livres” ganha um espaço por tipo, cada um na cor dele, na ordem em que as bolsas vêm. Bolsas de outro personagem e o banco longe do banqueiro usam os dados salvos, nas mesmas seções.</li>

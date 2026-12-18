@@ -144,7 +144,7 @@
 		<li><span class="n">1</span><div><b>Faixa das abas</b> — 20 px, uma caixa da família começando na borda esquerda da janela; texto das abas nunca esmaece (o jogo deixa uma aba parada a 20%).<span class="src">Strip · Hub/ChatSkin.lua:457 · HEIGHT :67</span></div></li>
 		<li><span class="n">2</span><div><b>Aba escolhida</b> — texto claro e o filete ciano de 2 px embaixo; as outras em cinza; dourado suave com o mouse em cima.<span class="src">ColorTab · ChatSkin.lua:425 · PlaceParts :443</span></div></li>
 		<li><span class="n">3</span><div><b>Aba piscando</b> — mensagem nova numa aba não escolhida: texto e brilho em dourado.<span class="src">ChatSkin.lua:432-438</span></div></li>
-		<li><span class="n">4</span><div><b>Barra de canais</b> — na linha das abas, terminando na borda direita da janela: um botão fantasma por lugar onde dá para falar (grupo só em grupo, guilda só em guilda...), todos da largura do rótulo mais largo, na cor do canal. Clique abre uma aba só daquele canal.<span class="src">Hub/ChatBar.lua:31-39 · Widths :129 · PlaceBar :141</span></div></li>
+		<li><span class="n">4</span><div><b>Barra de canais</b> — na linha das abas, terminando na borda direita da janela: um botão fantasma por lugar onde dá para falar (grupo só em grupo, guilda só em guilda...), todos da largura do rótulo mais largo, na cor do canal. Clique abre uma aba só daquele canal; se a aba já existe, o clique a seleciona na hora (um botão seguro invisível sobre a letra clica a própria aba do jogo, e o dock rola até ela se estiver escondida) e o clique direito abre o menu da aba (renomear, fechar).<span class="src">Hub/ChatBar.lua (FIXED, Widths, PlaceBar, SyncClicks)</span></div></li>
 		<li><span class="n">5</span><div><b>Botão da janela</b> — “+” (aba de um canal), quase apagado (35%) até o mouse chegar. O botãozinho de copiar de cada janela não aparece mais por padrão: a barra lateral copia a aba selecionada (19); a opção “Botão de copiar nas janelas de chat” o traz de volta, no canto de cima à direita, com o ícone pintado de duas folhas.<span class="src">Hub/ChatTabs.lua:392 · CreateButton · Hub/Chat.lua:124 · copyButton = false · Hub/Core.lua:116</span></div></li>
 		<li><span class="n">6</span><div><b>Histórico</b> — as últimas 80 linhas de cada janela voltam depois do /reload, terminando no marcador cinza.<span class="src">RestoreHistory · Hub/ChatFrames.lua:214 · HISTORY_LINES :22</span></div></li>
 		<li><span class="n">7</span><div><b>Nome curto do canal, classe e nível</b> — “[1. Geral]” vira “[G]”, “[Grupo]” vira “[Gr]”; antes do nome, o ícone pintado da classe e o nível na cor de dificuldade (relativa ao seu nível). Termos do WoW (RFC, LFM...) viram links com o significado.<span class="src">Short · ChatFrames.lua:108 · ChatNames.Decorate · Hub/ChatNames.lua:63</span></div></li>
@@ -177,9 +177,10 @@
 			<div class="abs fam cbar" style="left:400px;top:10px">
 				<b style="color:#fff">D</b><b style="color:rgb(255,64,64)">Gt</b><b style="color:rgb(170,170,255)">Gr</b><b class="hover" style="color:rgb(160,255,160)">Gu</b><b style="color:rgb(255,128,255)">S</b><b style="color:rgb(255,192,192)">G</b><b style="color:rgb(255,192,192)">C</b>
 			</div>
-			<div class="gtip abs" style="left:430px;top:-44px;width:240px">
+			<div class="gtip abs" style="left:430px;top:-62px;width:260px">
 				<div class="h">Guilda</div>
 				<div style="color:var(--title)">Clique: abrir uma aba só deste canal</div>
+				<div style="color:var(--title)">Clique direito: o menu da própria aba (renomear, fechar...)</div>
 			</div>
 			<div class="abs fam win" style="left:20px;top:32px;width:580px;height:200px;background:rgba(14,15,17,.55)">
 				<span class="wbtn on" style="right:23px"><i class="glyph g-plus"></i></span>
@@ -219,8 +220,8 @@
 		<li><span class="n">12</span><div><b>Filete aceso</b> — com o mouse sobre o chat, as caixas (abas, canais, janela, digitar e a barra lateral) passam do dourado suave para o dourado da janela juntas (0,15 s para acender, 0,6 s para apagar, no ritmo do esmaecer do jogo).<span class="src">Light · ChatSkin.lua:126 · Style :138 · FADE_IN/OUT :75</span></div></li>
 		<li><span class="n">13</span><div><b>Aba de um canal</b> — uma janela de chat normal do jogo que só recebe aquele lugar (guilda inclui oficiais), já aberta com o que foi dito lá recentemente e o marcador cinza no fim.<span class="src">ChatTabs:Open · Hub/ChatTabs.lua:293 · Fill :264</span></div></li>
 		<li><span class="n">14</span><div><b>Digitando</b> — fundo mais escuro e o filete na cor do canal para onde a linha vai (verde: guilda); o cabeçalho “Guilda:” fica na cor do jogo.<span class="src">PaintEditBox · ChatSkin.lua:266-297</span></div></li>
-		<li><span class="n">15</span><div><b>Menu “Abas só de um canal”</b> — do botão “+”: os lugares fixos e os canais em que você está, cada um na sua cor, marcado quando a aba existe. É o menu do jogo, na nossa caixa (filete dourado e sombra).<span class="src">OpenMenu · ChatTabs.lua:360 · Blizzard/Menus.lua:76</span></div></li>
-		<li><span class="n">16</span><div><b>Dica da barra de canais</b> — o nome completo do canal e o que o clique faz. O clique nunca abre a caixa de digitar naquele canal (isso bloquearia macros em combate).<span class="src">OnEnter · Hub/ChatBar.lua:61 · nota :41</span></div></li>
+		<li><span class="n">15</span><div><b>Menu “Abas só de um canal”</b> — do botão “+”: os lugares fixos e os canais em que você está, cada um na sua cor, marcado quando a aba existe. É o menu do jogo, na nossa caixa (filete dourado e sombra). Marcar um canal cuja aba já existe aponta a aba: brilho e filete cianos em volta dela por 4 s, com “Clique nesta aba para ler” em cima; desmarcar não fecha a aba, aponta “Clique direito nesta aba: Fechar janela”. Esse apontador só aparece nesses casos (e num clique em combate antes de o botão seguro da letra ficar pronto).<span class="src">OpenMenu · ChatTabs.lua:360 · Blizzard/Menus.lua:76</span></div></li>
+		<li><span class="n">16</span><div><b>Dica da barra de canais</b> — o nome completo do canal e o que o clique faz; com a aba já aberta, também a linha do clique direito. O clique nunca abre a caixa de digitar naquele canal (isso bloquearia macros em combate).<span class="src">ShowTip · Hub/ChatBar.lua · L.CHATBAR_TAB_MENU</span></div></li>
 	</ol>
 </section>
 

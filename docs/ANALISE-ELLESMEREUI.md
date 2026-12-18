@@ -111,6 +111,13 @@ O que ainda destoa: a receita comum das janelas próprias (seção 5) e a arte q
 
 ## 5. Próxima rodada proposta: receitas comuns das janelas próprias
 
+**Feita no R65 (17/12/2026).** As receitas estão em `Widgets/`, `Blizzard/Window.lua` (`Kit.StandIn`,
+`Kit.OwnSideTabs`), `Settings/` (`S:WindowOptions`) e `Core/Core.lua` (`F.ClassFile`, `F.ClassColor`,
+`F.ClassName`, `F.Ago`, `F.Try`); a API e o exemplo de cada uma em `docs/r65/A.md` seção 4 e na tabela da seção 2
+de `ARQUITETURA.md`. Migradas as 7 janelas (o leilão próprio saiu no R64) e o grimório próprio, que nasceu com elas.
+Ficou de fora: o JANB-07 (o "estacionar" das Profissões por `Kit.Conceal`), parado porque o gerenciador de painéis
+continuaria reservando lugar para a janela escondida (`PENDENCIAS.md`). O texto abaixo é a proposta original.
+
 As 8 janelas próprias (Guild, Friends, Mailbox, Macros, Crafting, Trainer, Vendor, Auction) foram feitas na
 mesma semana e repetem o mesmo andaime. Três revisores chegaram à mesma lista (JANA-04/06/07/08/14,
 JANB-06/08/09/10/11/13, UGB-16, MINI-14, WINB-06, CHAT-09). Ficou fora desta rodada de propósito: separar
