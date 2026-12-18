@@ -1,33 +1,34 @@
 --[[
-	ForeverUI - Training tab: the spellbook's "what to train" page (Blizzard/SpellBook.lua attaches it)
+	ForeverUI - Training tab: the "what to train" page, and our pages' tabs on the game's spellbook
+	(Blizzard/SpellBook.lua attaches them)
 
-	A tab of ours at the end of the spellbook's category tabs (Kit.TabBox, our painted icon) opens
-	a page of ours over the book's pages: what the player's class trainer teaches
-	(Blizzard/Training/Core.lua), in groups as What's Training sorts it (available now, a rank
-	missing, the next 2 levels, a talent needed, later levels, known: closed at first), each group
-	a header (+/-, its count, its total price) and each spell a row: its icon in our box, name and
-	rank, the level in its difficulty colour and what it still needs, the price on the right (red
-	beyond the player's money; "Quest" for a spell a quest teaches). The tooltip is the spell's,
-	with its level, price and needs; shift-click links it in the chat. Above the list, the totals
-	of what can be learned now and in the next levels, and the reputation discount when there is
-	one.
+	The page (Training.NewTrainingPage(frame, opts): the book's tab below, and our spellbook window,
+	Spellbook/): what the player's class trainer teaches (Blizzard/Training/Core.lua), in groups as
+	What's Training sorts it (available now, a rank missing, the next 2 levels, a talent needed,
+	later levels, known: closed at first), each group a header of the list (its count, its total
+	price; a click folds it) and each spell a row (Blizzard/Training/Rows.lua, the same as "All
+	spells"): its icon and name with the rank, the level in its difficulty's colour (T.difficulty,
+	the bands of the quests' levels: F.Dialogue.Difficulty), the price (red beyond the player's
+	money; "Quest" for a spell a quest teaches) and what it still needs. The tooltip is the spell's,
+	with its level, price and needs; shift-click links it in the chat. Above the list, the totals of
+	what can be learned now and in the next levels, and the reputation discount when there is one.
+	A search (the book's box, or the page's own: opts.ownSearch) keeps the spells whose name or rank
+	holds it (no accents, any case), every group open.
+	opts.pad: the page's content inset (PAD; 0 in our window, already padded).
 
-	The book's own tabs: clicking one closes our page (TabSystemMixin:SetTab is what a click runs;
-	the book's own updates select through SetTabVisuallySelected, followed only to move our cover
-	below). The tab the game keeps selected is disabled (TabSystemButtonArtMixin:SetTabSelected),
-	so while our page shows a button of ours covers it (only read: its place, its tooltip): it
-	lights up as our tabs do and a click on it closes our page too. Typing in the search box
-	closes our page as well, unless the page takes the search (spec.search: All.lua's list is
-	filtered by the box's text instead, typed or set, and by what it holds when the page opens).
-	While our page shows, the book's tabs are painted unselected (SpellBook.lua asks
-	Training.IsOpen). The search box is narrowed when it would run under our tab (the book sizes
-	it from its tabs' right edge, ours not counted); a resize in combat is redone after it.
-
-	More pages of ours (14/12): Training.AddBookPage({key, icon, tip(owner), build(page), refresh(),
-	search(text) optional}) before the book is dressed puts another tab after this one, with its
-	page over the book's pages on the same card (Blizzard/Training/All.lua: every spell in one
-	list). One of ours is open at a time; Training.IsOpen() says whether any is (the book's tabs
-	are painted unselected then), and the search box is kept clear of the last of our tabs.
+	The book's tabs (Training.AddBookPage({key, icon, tip(owner), build(page frame), search(text)})
+	before the book is dressed): a tab of ours after the book's category tabs (Kit.TabBox, our
+	painted icon) opens our page over the book's pages, on the same card. One of ours is open at a
+	time; Training.IsOpen() says whether any is (the book's tabs are painted unselected then).
+	Clicking one of the book's tabs closes it (TabSystemMixin:SetTab is what a click runs; the book's
+	own updates select through SetTabVisuallySelected, followed only to move our cover below). The
+	tab the game keeps selected is disabled (TabSystemButtonArtMixin:SetTabSelected), so while our
+	page shows a button of ours covers it (only read: its place, its tooltip): it lights up as our
+	tabs do and a click on it closes our page too. The book's search box hands its text to the open
+	page (spec.search: typed or set, and what it holds when the page opens); with a page that takes
+	no search, typing closes it. The search box is narrowed when it would run under our last tab
+	(the book sizes it from its tabs' right edge, ours not counted); a resize in combat is redone
+	after it.
 
 	Taint: all of it is frames of ours (children of the book, so they go with it); on the game's
 	frames only hooksecurefunc (the tab system's SetTab and SetTabVisuallySelected, the book's
@@ -38,9 +39,12 @@
 
 local _, F = ...
 local T = F.Theme
+local UI = F.UI
 local Kit = F.SkinKit
 local Training = F.Training
 local L = F.L
+
+local ipairs = ipairs
 
 F.AddStrings({
 	TRAINING_TAB = "What to train",
@@ -60,9 +64,15 @@ F.AddStrings({
 	TRAINING_SOON = "In the next %d levels: %s",
 	TRAINING_DISCOUNT = "%d%% off for your reputation with %s",
 	TRAINING_NOTHING = "Nothing to train for now.",
+	TRAINING_NO_MATCH = "No spell matches.",
 	TRAINING_LINK = "Shift-click: link in the chat.",
 	TRAINING_LOADING = "Loading spells...",
 	TRAINING_DATA = "Data: What's Training? (Sveng, MIT)",
+	TRAINING_SEARCH = "Spell or rank",
+	TRAINING_COL_NAME = "Spell",
+	TRAINING_COL_LEVEL = "Level",
+	TRAINING_COL_PRICE = "Price",
+	TRAINING_COL_NEEDS = "Needs",
 }, {
 	TRAINING_TAB = "O que treinar",
 	TRAINING_TITLE = "O que aprender no treinador",
@@ -81,9 +91,15 @@ F.AddStrings({
 	TRAINING_SOON = "Nos próximos %d níveis: %s",
 	TRAINING_DISCOUNT = "%d%% de desconto pela reputação com %s",
 	TRAINING_NOTHING = "Nada para treinar por enquanto.",
+	TRAINING_NO_MATCH = "Nenhuma magia com essa busca.",
 	TRAINING_LINK = "Shift+clique: link no chat.",
 	TRAINING_LOADING = "Carregando magias...",
 	TRAINING_DATA = "Dados: What's Training? (Sveng, MIT)",
+	TRAINING_SEARCH = "Magia ou grau",
+	TRAINING_COL_NAME = "Magia",
+	TRAINING_COL_LEVEL = "Nível",
+	TRAINING_COL_PRICE = "Preço",
+	TRAINING_COL_NEEDS = "Requer",
 })
 
 local LABELS = {
@@ -92,97 +108,24 @@ local LABELS = {
 }
 -- the groups whose price counts (and shows in red beyond the money)
 local PRICED = {available = true, missing = true, next = true, talent = true, future = true}
-local collapsed = {known = true} -- a group closed by the player (this session)
 
 local TAB_ICON = "spell_training" -- Media/Tabs (temp/prompts/icons/56-training-icon.md)
 local TAB_W, TAB_H, TAB_GAP = 44, 32, 1 -- as the book's icon tabs, 1 apart as they are
 local SEARCH_ROOM, SEARCH_MIN = 10, 80 -- the search box kept clear of our tab (the game's 10)
-local PAD = 12 -- the page's padding
-local LINE_GAP, LIST_GAP = 4, 10 -- between the lines above the list; from them to the list
-local HEADER_H, ROW_H = 28, 40
-local ICON, ICON_LEFT = 28, 10
+local PAD, GAP, SMALL = T.space.md, T.space.sm, T.space.xs
+local SEARCH_W = 220 -- a page's own search box
 local LEVEL_ABOVE = 50 -- the page over the book's pages and paging controls
+-- the row's columns (Blizzard/Training/Rows.lua): the price before what it needs on a narrow book
+local COLUMNS = {{"name", 0, 1, 150}, {"level", 52, 2}, {"price", 100, 3}, {"tag", 128, 4}}
 
-local book, tabs, card, repaint
-local page, scrollBox, title, totals, note -- the training page's
-local openKey -- the key of our page shown over the book (nil: the book's own pages)
-local pages = {} -- our pages, in their tabs' order: {key, icon, tip, build, refresh, button, box, frame, dirty}
-
--- another page of ours in the book (see the header); before the book is dressed
-function Training.AddBookPage(spec)
-	spec.dirty = true
-	pages[#pages + 1] = spec
+-- a tooltip line in a token's colour
+local function TipLine(text, token, wrap)
+	local r, g, b = T.RGBA(token)
+	GameTooltip:AddLine(text, r, g, b, wrap)
 end
 
 
---[[ The list's frames (one kind of button for headers and rows: regions made on first use) ]]--
-
-local function Header(frame)
-	local refs = frame.forever
-	if refs.header then return refs.header end
-	local h = {}
-	h.line = T.Skin.Line(frame, "rimSoft", false, "BORDER")
-	h.line:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 2)
-	h.line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 2)
-	h.hover = Kit.Sliced(frame, "fill", "HIGHLIGHT", 0, "goldSoft")
-	h.hover:SetAllPoints(frame)
-	h.sign = Kit.Glyph(frame, "minus", 10, "OVERLAY", 0, "textMuted")
-	h.sign:SetPoint("LEFT", frame, "LEFT", 4, 0)
-	h.text = frame:CreateFontString(nil, "OVERLAY")
-	h.text:SetFontObject(T.font.Heading)
-	h.text:SetPoint("LEFT", h.sign, "RIGHT", 8, 0)
-	h.total = frame:CreateFontString(nil, "OVERLAY")
-	h.total:SetFontObject(T.font.Body)
-	h.total:SetPoint("RIGHT", frame, "RIGHT", -8, 0)
-	refs.header = h
-	return h
-end
-
-local function Row(frame)
-	local refs = frame.forever
-	if refs.row then return refs.row end
-	local r = {}
-	r.fill = Kit.Sliced(frame, "fill", "BACKGROUND", -8, "surface")
-	r.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -1)
-	r.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 1)
-	r.rim = Kit.Sliced(frame, "rim", "BORDER", -8, "edge")
-	r.rim:SetAllPoints(r.fill)
-	r.hoverWash, r.hoverRim = Kit.RowHover(frame, r.fill)
-	r.icon = frame:CreateTexture(nil, "ARTWORK")
-	r.icon:SetSize(ICON, ICON)
-	r.icon:SetPoint("LEFT", frame, "LEFT", ICON_LEFT, 0)
-	r.icon:SetTexCoord(Kit.CROP, 1 - Kit.CROP, Kit.CROP, 1 - Kit.CROP)
-	r.iconFill = Kit.Around(Kit.Sliced(frame, "fill", "BACKGROUND", -6, "control"), r.icon, 1)
-	r.iconRim = Kit.Around(Kit.Sliced(frame, "rim", "BORDER", -6, "rimSoft"), r.icon, 1)
-	r.price = frame:CreateFontString(nil, "OVERLAY")
-	r.price:SetFontObject(T.font.Body)
-	r.price:SetPoint("RIGHT", frame, "RIGHT", -10, 0)
-	r.name = frame:CreateFontString(nil, "OVERLAY")
-	r.name:SetFontObject(T.font.Body)
-	r.name:SetJustifyH("LEFT")
-	r.name:SetWordWrap(false)
-	r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, 0)
-	r.name:SetPoint("RIGHT", r.price, "LEFT", -10, 0)
-	r.detail = frame:CreateFontString(nil, "OVERLAY")
-	r.detail:SetFontObject(T.font.Small)
-	r.detail:SetJustifyH("LEFT")
-	r.detail:SetWordWrap(false)
-	r.detail:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 0)
-	r.detail:SetPoint("RIGHT", r.price, "LEFT", -10, 0)
-	refs.row = r
-	return r
-end
-
-local function ShowParts(refs, header)
-	local function Set(group, shown)
-		if not group then return end
-		for _, region in pairs(group) do
-			if type(region) == "table" and region.SetShown then region:SetShown(shown) end
-		end
-	end
-	Set(refs.header, header)
-	Set(refs.row, not header)
-end
+--[[ The page: what to train ]]--
 
 local function Needs(entry)
 	if entry.status == "talent" and entry.requiredTalentId then
@@ -197,11 +140,11 @@ local function Needs(entry)
 	end
 end
 
-local function LevelText(level)
-	local text = L.TRAINING_LEVEL:format(level)
-	local color = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
-	if color then return ("|cff%02x%02x%02x%s|r"):format(color.r * 255, color.g * 255, color.b * 255, text) end
-	return text
+-- a level's colour against the player's (the quests' bands: F.Dialogue.Difficulty -> T.difficulty)
+local function LevelToken(level)
+	local dialogue = F.Dialogue
+	local band = dialogue and dialogue.Difficulty and dialogue.Difficulty(level)
+	return band and T.difficulty and T.difficulty[band] or "text"
 end
 
 local function PriceText(entry)
@@ -212,204 +155,203 @@ local function PriceText(entry)
 	return coins
 end
 
-local function InitHeader(frame, data)
-	local h = Header(frame)
-	ShowParts(frame.forever, true)
-	h.sign:SetTexture(T.Texture(collapsed[data.status] and "plus" or "minus"))
-	h.text:SetText(L[LABELS[data.status]] .. "  " .. T.Paint("textMuted", ("(%d)"):format(data.count)))
-	h.text:SetTextColor(T.RGBA("title"))
-	h.total:SetText(PRICED[data.status] and data.total > 0 and Kit.Coins(data.total) or "")
-end
-
-local function InitRow(frame, data)
-	local r = Row(frame)
-	ShowParts(frame.forever, false)
-	local entry = data.entry
-	r.icon:SetTexture(entry.icon or 134400)
+local function UpdateRow(row, entry)
 	local known = entry.status == "known"
-	r.icon:SetDesaturated(known)
-	r.icon:SetAlpha(known and 0.6 or 1)
 	local name = entry.name
 	if entry.rank then name = name .. "  " .. T.Paint("textMuted", entry.rank) end
-	r.name:SetText(name)
-	r.name:SetTextColor(T.RGBA(known and "textMuted" or "text"))
-	local detail = LevelText(entry.level)
-	local needs = Needs(entry)
-	if needs then detail = detail .. "  ·  " .. T.Paint("danger", needs) end
-	r.detail:SetText(detail)
-	r.price:SetText(PriceText(entry))
-end
-
-local Refresh -- (below)
-
-local function OnClick(frame)
-	local data = frame.forever.data
-	if not data then return end
-	if data.header then
-		collapsed[data.status] = not collapsed[data.status] or nil
-		Refresh()
-		return
-	end
-	if IsModifiedClick("CHATLINK") then
-		local link = C_Spell and C_Spell.GetSpellLink and C_Spell.GetSpellLink(data.entry.id)
-		if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
-	end
-end
-
--- a tooltip line in a token's colour
-local function TipLine(text, token, wrap)
-	local r, g, b = T.RGBA(token)
-	GameTooltip:AddLine(text, r, g, b, wrap)
-end
-
-local function OnEnter(frame)
-	local data = frame.forever.data
-	if not data or data.header then return end
-	local entry = data.entry
-	GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
-	GameTooltip:SetSpellByID(entry.id)
-	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(LevelText(entry.level))
+	Training.PaintName(row, entry.icon, name, {dim = known, grey = known})
+	Training.SetCell(row, "level", tostring(entry.level), LevelToken(entry.level), known)
+	Training.SetCell(row, "price", PriceText(entry), "text", known)
 	if entry.quest then
-		TipLine(L.TRAINING_QUEST_TIP, "gold", true)
-	elseif entry.price > 0 and entry.status ~= "known" then
-		TipLine(Kit.Coins(entry.price), "text")
-		if entry.price ~= entry.cost then
-			TipLine(Kit.Coins(entry.cost), "textMuted")
-		end
+		Training.SetCell(row, "tag", L.TRAINING_QUEST, "gold", known)
+	else
+		Training.SetCell(row, "tag", Needs(entry), "danger", known)
 	end
-	local needs = Needs(entry)
+end
+
+local function Tip(row, item)
+	if item.header then return end
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:SetSpellByID(item.id)
+	GameTooltip:AddLine(" ")
+	TipLine(L.TRAINING_LEVEL:format(item.level), LevelToken(item.level))
+	if item.quest then
+		TipLine(L.TRAINING_QUEST_TIP, "gold", true)
+	elseif item.price > 0 and item.status ~= "known" then
+		TipLine(Kit.Coins(item.price), "text")
+		if item.price ~= item.cost then TipLine(Kit.Coins(item.cost), "textMuted") end
+	end
+	local needs = Needs(item)
 	if needs then TipLine(needs, "danger", true) end
 	TipLine(L.TRAINING_LINK, "textMuted")
 	GameTooltip:Show()
 end
 
-local function Init(frame, data)
-	if not frame.forever then
-		frame.forever = {}
-		frame:RegisterForClicks("LeftButtonUp")
-		frame:SetScript("OnClick", function(self) F.Call(OnClick, self) end)
-		frame:SetScript("OnEnter", function(self) F.Call(OnEnter, self) end)
-		frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+local function LinkSpell(id)
+	local link = id and C_Spell and C_Spell.GetSpellLink and C_Spell.GetSpellLink(id)
+	if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+end
+
+-- The page on frame (a page of the book's, or of our window's): see the header.
+function Training.NewTrainingPage(frame, opts)
+	opts = opts or {}
+	local pad = opts.pad or PAD
+	local P = {frame = frame, collapsed = {known = true}, dirty = true}
+
+	local title = UI.Label(frame, L.TRAINING_TITLE, "Title")
+	title:SetPoint("TOPLEFT", pad, -pad)
+	title:SetPoint("RIGHT", -pad, 0)
+	title:SetJustifyH("LEFT")
+	-- (placed by Stack, under the title)
+	local totals = UI.Label(frame, nil, "Body")
+	totals:SetJustifyH("LEFT")
+	local note = UI.Label(frame, nil, "Small")
+	note:SetJustifyH("LEFT")
+	local search
+	if opts.ownSearch then
+		search = UI.SearchBox(frame, {width = SEARCH_W, placeholder = L.TRAINING_SEARCH,
+			onChange = function(text) P:Search(text) end})
 	end
-	frame.forever.data = data
-	if data.header then InitHeader(frame, data) else InitRow(frame, data) end
-end
 
+	local list
+	list = Training.NewList(frame, {columns = COLUMNS, empty = L.TRAINING_NOTHING,
+		labels = {name = L.TRAINING_COL_NAME, level = L.TRAINING_COL_LEVEL, price = L.TRAINING_COL_PRICE,
+			tag = L.TRAINING_COL_NEEDS},
+		fonts = {level = "Number", price = "SmallText", tag = "Small"},
+		update = UpdateRow, onEnter = Tip,
+		onClick = function(_, item)
+			if not item then return end
+			if item.header then
+				if item.folded == nil then return end
+				T.Play("click")
+				P.collapsed[item.status] = not P.collapsed[item.status] or nil
+				P:Fill()
+				return
+			end
+			if IsModifiedClick and IsModifiedClick("CHATLINK") then LinkSpell(item.id) end
+		end})
+	P.list = list
 
---[[ The page ]]--
-
-local function Totals(groups, pct, where)
-	local now, soon = 0, 0
-	for _, entry in ipairs(groups.available) do now = now + entry.price end
-	for _, entry in ipairs(groups.next) do soon = soon + entry.price end
-	local parts = {}
-	if now > 0 then parts[#parts + 1] = L.TRAINING_NOW:format(Kit.Coins(now)) end
-	if soon > 0 then parts[#parts + 1] = L.TRAINING_SOON:format(Training.NEXT_LEVELS or 2, Kit.Coins(soon)) end
-	totals:SetText(table.concat(parts, "  " .. T.Paint("textMuted", "·") .. "  "))
-	note:SetText(pct > 0 and where and L.TRAINING_DISCOUNT:format(pct, where) or "")
-end
-
--- The lines under the title (totals, discount) stacked one below the other, the empty ones left
--- out, and the list right below the last: side by side they ran into the title on a narrow book.
-local function Stack()
-	local above = title
-	for _, line in ipairs({totals, note}) do
-		local shown = (line:GetText() or "") ~= ""
-		line:SetShown(shown)
-		if shown then
-			line:ClearAllPoints()
-			line:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -LINE_GAP)
-			line:SetPoint("RIGHT", page, "RIGHT", -PAD, 0)
-			above = line
+	-- The lines under the title (totals, discount, the search) stacked one below the other, the
+	-- empty ones left out, and the list (with the strip of the columns' names) right below the
+	-- last: side by side they ran into the title on a narrow book.
+	local function Stack()
+		local above = title
+		for _, line in ipairs({totals, note}) do
+			local shown = (line:GetText() or "") ~= ""
+			line:SetShown(shown)
+			if shown then
+				line:ClearAllPoints()
+				line:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -SMALL)
+				line:SetPoint("RIGHT", frame, "RIGHT", -pad, 0)
+				above = line
+			end
 		end
+		if search then
+			search:ClearAllPoints()
+			search:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -GAP)
+			above = search
+		end
+		list:ClearAllPoints()
+		list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -(GAP + Training.HEAD_H + 2))
+		list:SetPoint("BOTTOMRIGHT", -pad, pad)
 	end
-	scrollBox:ClearAllPoints()
-	scrollBox:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -LIST_GAP)
-	scrollBox:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -(PAD + 14), PAD)
-end
 
-function Refresh()
-	if not page then return end
-	local groups, pct, where, waiting = Training.Build()
-	local provider = CreateDataProvider()
-	local any = false
-	for _, status in ipairs(Training.STATUS) do
-		local list = groups[status]
-		if #list > 0 then
-			local total = 0
-			for _, entry in ipairs(list) do
+	local function Totals()
+		local groups = P.groups
+		local now, soon = 0, 0
+		for _, entry in ipairs(groups.available) do now = now + entry.price end
+		for _, entry in ipairs(groups.next) do soon = soon + entry.price end
+		local parts = {}
+		if now > 0 then parts[#parts + 1] = L.TRAINING_NOW:format(Kit.Coins(now)) end
+		if soon > 0 then parts[#parts + 1] = L.TRAINING_SOON:format(Training.NEXT_LEVELS or 2, Kit.Coins(soon)) end
+		totals:SetText(table.concat(parts, "  " .. T.Paint("textMuted", "·") .. "  "))
+		local pct, where = P.pct or 0, P.where
+		note:SetText(pct > 0 and where and L.TRAINING_DISCOUNT:format(pct, where) or "")
+	end
+
+	local function Matches(entry, query)
+		if not query then return true end
+		entry.fold = entry.fold or F.Fold(entry.name .. " " .. (entry.rank or ""))
+		return entry.fold:find(query, 1, true) ~= nil
+	end
+
+	function P:Fill()
+		local groups = self.groups
+		if not groups then return end
+		local query = self.query
+		local view, any = {}, false
+		for _, status in ipairs(Training.STATUS) do
+			local total, matched = 0, {}
+			for _, entry in ipairs(groups[status]) do
 				entry.status = status
 				if not entry.quest then total = total + entry.price end
+				if Matches(entry, query) then matched[#matched + 1] = entry end
 			end
-			provider:Insert({header = true, status = status, count = #list, total = total})
-			if status ~= "known" then any = true end
-			if not collapsed[status] then
-				for _, entry in ipairs(list) do provider:Insert({entry = entry}) end
+			if #matched > 0 then
+				if status ~= "known" then any = true end
+				-- (a search shows every group open: no fold then)
+				local folded = nil
+				if not query then folded = self.collapsed[status] and true or false end
+				view[#view + 1] = Training.Header(L[LABELS[status]], #matched,
+					PRICED[status] and total > 0 and Kit.Coins(total) or nil, folded, {status = status})
+				if not folded then
+					for _, entry in ipairs(matched) do view[#view + 1] = entry end
+				end
 			end
 		end
+		list:SetData(view)
+		list:SetEmptyText(query and L.TRAINING_NO_MATCH or (self.waiting and L.TRAINING_LOADING or L.TRAINING_NOTHING))
+		Totals()
+		if not any and not query then totals:SetText(self.waiting and L.TRAINING_LOADING or L.TRAINING_NOTHING) end
+		Stack()
 	end
-	scrollBox:SetDataProvider(provider, ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition)
-	Totals(groups, pct or 0, where)
-	if not any then
-		totals:SetText(waiting and L.TRAINING_LOADING or L.TRAINING_NOTHING)
+
+	function P:Refresh()
+		self.dirty = false
+		local groups, pct, where, waiting = Training.Build()
+		self.groups, self.pct, self.where, self.waiting = groups, pct or 0, where, waiting
+		self:Fill()
 	end
+
+	function P:Search(text)
+		self.query = Training.Query(text)
+		if self.groups then self:Fill() end
+	end
+
 	Stack()
+	frame:HookScript("OnShow", function() if P.dirty then F.Call(P.Refresh, P) end end)
+	-- (the game's names come in a moment after asked; a level, money, reputation change the groups)
+	Training.OnChange(function()
+		if frame:IsVisible() then F.Call(P.Refresh, P) else P.dirty = true end
+	end)
+	return P
 end
 
--- the training page's contents, on our page frame (MakeFrame)
-local function BuildTraining(frame)
-	page = frame
 
-	title = page:CreateFontString(nil, "OVERLAY")
-	title:SetFontObject(T.font.Title)
-	title:SetTextColor(T.RGBA("title"))
-	title:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -PAD)
-	title:SetPoint("RIGHT", page, "RIGHT", -PAD, 0)
-	title:SetJustifyH("LEFT")
-	title:SetText(L.TRAINING_TITLE)
-	-- (placed by Stack, under the title)
-	totals = page:CreateFontString(nil, "OVERLAY")
-	totals:SetFontObject(T.font.Body)
-	totals:SetJustifyH("LEFT")
-	note = page:CreateFontString(nil, "OVERLAY")
-	note:SetFontObject(T.font.Small)
-	note:SetJustifyH("LEFT")
-	note:SetTextColor(T.RGBA("textMuted"))
-	-- the data's credit is in our tab's tooltip
+--[[ The book: our pages' tabs and frames ]]--
 
-	scrollBox = CreateFrame("Frame", nil, page, "WowScrollBoxList")
-	Stack()
-	local bar = CreateFrame("EventFrame", nil, page, "MinimalScrollBar")
-	bar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
-	bar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
-	local view = CreateScrollBoxListLinearView()
-	view:SetElementExtentCalculator(function(_, data) return data.header and HEADER_H or ROW_H end)
-	view:SetElementInitializer("Button", function(frame, data) F.Call(Init, frame, data) end)
-	ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, bar, view)
-	Kit.ScrollBar(bar)
+local book, tabs, card, repaint
+local openKey -- the key of our page shown over the book (nil: the book's own pages)
+local pages = {} -- our pages, in their tabs' order: {key, icon, tip, build, search, button, box, frame}
+
+-- another page of ours in the book (see the header); before the book is dressed
+function Training.AddBookPage(spec)
+	pages[#pages + 1] = spec
 end
 
-local trainingPage = {key = "training", icon = TAB_ICON,
+local trainingPage -- (the book's: made with its frame)
+Training.AddBookPage({key = "training", icon = TAB_ICON,
 	tip = function(owner)
 		GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L.TRAINING_TAB)
+		GameTooltip:SetText(L.TRAINING_TAB, T.RGBA("title"))
 		TipLine(L.TRAINING_DATA, "textMuted")
 		GameTooltip:Show()
 	end,
-	build = BuildTraining, refresh = function() Refresh() end}
-Training.AddBookPage(trainingPage)
-Training.OnChange(function()
-	trainingPage.dirty = true
-	if page and page:IsShown() then
-		trainingPage.dirty = false
-		Refresh()
-	end
-end)
+	build = function(frame) trainingPage = Training.NewTrainingPage(frame) end,
+	search = function(text) if trainingPage then trainingPage:Search(text) end end})
 
-
---[[ Our pages' frames: over the book's pages, on our card ]]--
-
+-- over the book's pages, on our card: opaque (the book's spells must not show through)
 local function MakeFrame(spec)
 	local frame = CreateFrame("Frame", nil, book)
 	frame:SetAllPoints(card)
@@ -417,7 +359,6 @@ local function MakeFrame(spec)
 	frame:SetFrameLevel((Kit.IsFrame(paged) and paged:GetFrameLevel() or book:GetFrameLevel()) + LEVEL_ABOVE)
 	frame:EnableMouse(true)
 	frame:EnableMouseWheel(true)
-	-- opaque under our card: the book's spells must not show through
 	local base = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
 	base:SetPoint("TOPLEFT", 1, -1)
 	base:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -425,12 +366,6 @@ local function MakeFrame(spec)
 	base:SetColorTexture(r, g, b, 1)
 	T.Skin.Box(frame, "card")
 	frame:Hide()
-	frame:SetScript("OnShow", function()
-		if spec.dirty then
-			spec.dirty = false
-			F.Call(spec.refresh)
-		end
-	end)
 	spec.frame = frame
 	F.Call(spec.build, frame)
 end
@@ -531,19 +466,6 @@ end
 
 function Training.IsOpen() return openKey ~= nil end
 
--- a page of ours asks to be refreshed (shown now: at once; else the next time it shows)
-function Training.PageChanged(key)
-	for _, spec in ipairs(pages) do
-		if spec.key == key then
-			spec.dirty = true
-			if spec.frame and spec.frame:IsShown() then
-				spec.dirty = false
-				F.Call(spec.refresh)
-			end
-		end
-	end
-end
-
 local function MakeTab(spec, after)
 	local button = CreateFrame("Button", nil, book)
 	button:SetSize(TAB_W, TAB_H)
@@ -583,8 +505,8 @@ function Training.Attach(theBook, theCard, repaintTabs)
 	if type(tabs.SetTabVisuallySelected) == "function" then
 		hooksecurefunc(tabs, "SetTabVisuallySelected", function() F.Call(PlaceCover) end)
 	end
-	-- the search box: a page that takes the search is filtered by any change of its text (typed,
-	-- or set: the clear button, the game's suggestions); typing over another page closes it
+	-- the search box: the open page is filtered by any change of its text (typed, or set: the
+	-- clear button, the game's suggestions); typing over a page that takes no search closes it
 	local search = book.SearchBox
 	if Kit.IsFrame(search) then
 		search:HookScript("OnTextChanged", function(box, userInput)

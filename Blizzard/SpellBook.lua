@@ -12,6 +12,12 @@
 	buttons (Kit.PageButton: greyed while off, as the calendar's). The window hugs the content (no wide empty margin on the left) and a page holds 7
 	rows of spells under its title (the game's: 6).
 
+	With our own spellbook window on (Spellbook/, "Our spellbook window", SpellBook.ownWindow), the
+	book is ours: this skin dresses only the window's frame (body, title, medallion, title buttons:
+	the talents' too) and leaves the book's pages to the game (they show only by "Game window" or in
+	combat then). Turned off, the pages are dressed at once (SpellBook.DressBook), with our two pages
+	on them (Blizzard/Training/Tab.lua); turned on again, they stay dressed until a /reload.
+
 	What this client's code is (Blizzard_PlayerSpells, load on demand, with its Camelot files,
 	build 1.60.1.70938; not the classic SpellBookFrame / SpellButton1..12):
 	  * PlayerSpellsFrame (PortraitFrameTemplate): NineSlice, Bg and TopTileStreaks, the
@@ -613,24 +619,12 @@ end
 
 --[[ Setup ]]--
 
-local function Setup()
-	if dressed then return end
-	window = _G.PlayerSpellsFrame
-	book = window and window.SpellBookFrame
-	-- not the frame we know: nothing is touched
-	if not (IsFrame(window) and IsFrame(book)) then return end
-	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
-		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
-		return
-	end
-	dressed = true
+-- The book's pages: its art, geometry, tabs, our pages, search box, spells and arrows (once).
+local bookDressed = false
 
-	-- (each part on its own: one that fails leaves the others dressed)
-	F.Call(Kit.Body, window, TITLE_H)
-	F.Call(Kit.FadePortraitFrame, window)
-	F.Call(PaintMedallion) -- (made on the first call)
-	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
-	F.Call(DressTitleButtons)
+local function DressBookParts()
+	if bookDressed then return end
+	bookDressed = true
 	F.Call(DressBook)
 	F.Call(Reshape)
 
@@ -660,6 +654,43 @@ local function Setup()
 		end, SpellBook)
 	end
 end
+
+local function Setup()
+	if dressed then return end
+	window = _G.PlayerSpellsFrame
+	book = window and window.SpellBookFrame
+	-- not the frame we know: nothing is touched
+	if not (IsFrame(window) and IsFrame(book)) then return end
+	if Kit.MustWait(window) then -- (only a protected window waits out combat: Kit.MustWait)
+		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(Setup) end)
+		return
+	end
+	dressed = true
+
+	-- (each part on its own: one that fails leaves the others dressed)
+	F.Call(Kit.Body, window, TITLE_H)
+	F.Call(Kit.FadePortraitFrame, window)
+	F.Call(PaintMedallion) -- (made on the first call)
+	F.Call(Kit.Title, window, {text = _G.PlayerSpellsFrameTitleText})
+	F.Call(DressTitleButtons)
+	-- the book is our window's (Spellbook/): its pages stay the game's (SpellBook.DressBook later)
+	if SpellBook.ownWindow and SpellBook.ownWindow() then return end
+	DressBookParts()
+end
+
+-- The book's pages dressed now (our spellbook window turned off: Spellbook/Core.lua), once the
+-- window's frame is (the skin on and the book loaded); after combat if it must wait.
+function SpellBook.DressBook()
+	if not dressed or bookDressed or not (IsFrame(window) and IsFrame(book)) then return end
+	if Kit.MustWait(window) then
+		F:RegisterEventOnce("PLAYER_REGEN_ENABLED", function() F.Call(SpellBook.DressBook) end)
+		return
+	end
+	DressBookParts()
+end
+
+-- (read by Spellbook/: SpellBook.ownWindow is set there, SpellBook.DressBook called)
+F.SpellBookSkin = SpellBook
 
 function SpellBook.Apply()
 	if _G.PlayerSpellsFrame then

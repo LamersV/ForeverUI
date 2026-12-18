@@ -333,7 +333,7 @@ end
 --[[ Events: what changes the list ]]--
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({"SPELL_DATA_LOAD_RESULT", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "PLAYER_LEVEL_UP",
+for _, event in ipairs({"SPELL_DATA_LOAD_RESULT", "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB", "PLAYER_LEVEL_UP",
 	"UPDATE_FACTION", "PLAYER_MONEY"}) do
 	pcall(events.RegisterEvent, events, event)
 end
