@@ -110,7 +110,7 @@
 		<div class="piece ui" style="width:420px;height:240px">
 			<img class="art" src="img/game/elwynn_c60.png" alt="" style="left:-932px;top:-702px">
 			<img class="pin arrow" style="left:118px;top:144px;transform:translate(-50%,-50%) rotate(60deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
-			<img class="pin sring" style="left:246px;top:132px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+			<img class="pin cyan" style="left:246px;top:132px;width:24px;height:24px;transform:translate(-50%,-100%)" src="img/Map/Media/Pins/waypoint.png" alt="">
 			<span class="cursor" style="left:252px;top:138px"></span>
 			<div class="ftip" style="left:196px;top:150px;width:210px">
 				<div class="wh">Destino</div>
@@ -132,7 +132,7 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">1</span><div><b>Destino</b> — o waypoint do próprio jogo (<code>C_Map</code> + acompanhamento), um só; no mapa próprio, só o nosso anel ciano de seleção (sem ícone e sem o marcador amarelo do jogo), na zona e nos mapas acima dela. Marcado a partir de um pino, o anel vai no próprio pino (o mais próximo) e esta marca sozinha não aparece. Ctrl+clique no mesmo ponto, ou clique no anel, remove.<span class="src">Waypoint.lua · OwnMapPins.lua (Waypoint) · Pins.lua UpdateWaypoint · DropYielding</span></div></li>
+		<li><span class="n">1</span><div><b>Destino</b> — o waypoint do próprio jogo (<code>C_Map</code> + acompanhamento), um só; no mapa próprio, solto (<code>/way</code>, Ctrl+clique, “Marcador de Mapa” do jogo), o nosso alfinete ciano com a ponta no lugar (sem o marcador amarelo do jogo), na zona e nos mapas acima dela. Marcado a partir de um pino, o anel vai no próprio pino (o mais próximo) e esta marca sozinha não aparece. Ctrl+clique no mesmo ponto, ou clique no anel, remove.<span class="src">Waypoint.lua · OwnMapPins.lua (Waypoint) · Pins.lua UpdateWaypoint · DropYielding</span></div></li>
 		<li><span class="n">2</span><div><b>Dica</b> — “Destino” e a zona com as coordenadas em dourado, depois a linha de ajuda cinza.<span class="src">OwnMapPins.lua Waypoint:Tooltip · Pins.lua OnEnter</span></div></li>
 		<li><span class="n">3</span><div><b>No minimapa próprio</b> — o mesmo anel ciano, 20 px; mais longe do que o mapa mostra, fica na borda na direção certa. No mundo 3D, o nosso marcador (cena abaixo).<span class="src">OwnMinimap.lua (WAYPOINT_SIZE, waypoint)</span></div></li>
 		<li><span class="n">4</span><div><b>Mapa sem destino</b> — continentes e o mundo não aceitam waypoint: aviso no chat.<span class="src">Waypoint.lua:11-16, 59-65 · L.WAY_INVALID</span></div></li>

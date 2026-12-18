@@ -60,6 +60,8 @@
 	/* anel de seleção (Pins.lua ShowRing: selection_ring dessaturado e pintado de ciano, 1,5 × o pino; aqui
 	   o ciano é aproximado por filtro) */
 	.pin.sring { width: 39px; height: 39px; filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
+	/* o destino solto: o nosso alfinete claro pintado de ciano (aqui por filtro, aproximado), a ponta no lugar */
+	.pin.cyan { filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
 	.member-dot { position: absolute; width: 14px; height: 14px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--c-paladin); box-shadow: 0 0 0 1.5px #000; }
 	.member-dot img { width: 14px; height: 14px; }
 
@@ -195,8 +197,8 @@
 				<img class="pin" style="left:272px;top:377px" src="img/Map/Media/Pins/quest_poi_progress_selected.png" alt="">
 				<img class="pin" style="left:481px;top:363px" src="img/Map/Media/Pins/quest_poi_progress.png" alt="">
 				<img class="pin" style="left:425px;top:246px" src="img/Map/Media/Pins/quest_poi_complete.png" alt="">
-				<!-- o destino num lugar sem pino: só o nosso anel ciano, sem ícone (OwnMapPins.lua, Waypoint) -->
-				<img class="pin sring" style="left:453px;top:321px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+				<!-- o destino num lugar sem pino: o nosso alfinete ciano, a ponta no lugar (OwnMapPins.lua, Waypoint) -->
+				<img class="pin cyan" style="left:453px;top:321px;transform:translate(-50%,-100%)" src="img/Map/Media/Pins/waypoint.png" alt="">
 				<img class="pin" style="left:174px;top:256px" src="img/Map/Media/Markers/star.png" alt="">
 				<img class="pin" style="left:397px;top:395px" src="img/Map/Media/Markers/herb.png" alt="">
 				<img class="pin" style="left:544px;top:391px" src="img/Map/Media/Pins/rare_elite.png" alt="">
@@ -315,7 +317,7 @@
 		<li><span class="n">9</span><div><b>Marcadores</b> — abre a paleta de ícones; aceso (ciano) enquanto a paleta está aberta ou um marcador espera o clique.<span class="src">Markers.lua:216-222, 338-354</span></div></li>
 		<li><span class="n">10</span><div><b>Missão selecionada</b> — o selo claro da missão super-acompanhada; o pino escuro “...” é missão em andamento, o “?” escuro está pronta. Missões mais perto que um pino dividem o mesmo.<span class="src">OwnMapPins.lua (LogQuests)</span></div></li>
 		<li><span class="n">11</span><div><b>Você e o grupo</b> — a seta pintada (30 px × escala dos pinos), girada com o personagem, e um disco de 14 px na cor da classe por membro, por cima dos pinos.<span class="src">OwnMap.lua:32-33, 342-385</span></div></li>
-		<li><span class="n">12</span><div><b>Destino</b> — o waypoint do jogo só como o nosso anel ciano de seleção (o anel pintado, 1,5 × o pino, sem ícone e sem o marcador amarelo do jogo), na zona e nos mapas acima dela; clique remove. Marcado a partir de um pino (clique no pino, ou Ctrl+clique em cima dele), o anel vai só no pino mais próximo do lugar e esta marca sozinha não aparece: nunca duas marcas no mesmo ponto. O clique num pino também dá o nome dele ao marcador no mundo. Ao lado, um raro elite visto há pouco.<span class="src">OwnMapPins.lua (Waypoint, yieldToEntries) · Pins.lua UpdateWaypoint · DropYielding · ShowRing</span></div></li>
+		<li><span class="n">12</span><div><b>Destino</b> — o waypoint do jogo sem o marcador amarelo dele: solto (<code>/way</code>, Ctrl+clique, “Marcador de Mapa” do jogo), o nosso alfinete ciano com a ponta no lugar (<code>Map/Media/Pins/waypoint</code>, folha 87); na zona e nos mapas acima dela; clique remove. Marcado a partir de um pino (clique no pino, ou Ctrl+clique em cima dele), o anel vai só no pino mais próximo do lugar e esta marca sozinha não aparece: nunca duas marcas no mesmo ponto. O clique num pino também dá o nome dele ao marcador no mundo. Ao lado, um raro elite visto há pouco.<span class="src">OwnMapPins.lua (Waypoint, yieldToEntries) · Pins.lua UpdateWaypoint · DropYielding · ShowRing</span></div></li>
 		<li><span class="n">13</span><div><b>Dica do pino</b> — “[nível] Título” dourado, objetivos em branco (cinza quando prontos) e a linha de ajuda do tipo de pino.<span class="src">OwnMapPins.lua (LogQuests) · L.GAME_QUEST_HINT</span></div></li>
 		<li><span class="n">14</span><div><b>Mostrar/esconder o registro</b> — botão do trilho no canto inferior direito da vista; com o registro aberto a seta aponta para a esquerda.<span class="src">WorldMap.lua:564-593</span></div></li>
 		<li><span class="n">15</span><div><b>Coordenadas</b> — o cartão do mapa (20 px, o escuro a 85% e o filete suave) no meio, 4 px acima do fundo: a sua posição e, com o mouse sobre o mapa, a do cursor em ciano. A largura acompanha o texto.<span class="src">Coords.lua CreateMapBar · ns.CARD · ns.MapCard (Map/Core.lua)</span></div></li>

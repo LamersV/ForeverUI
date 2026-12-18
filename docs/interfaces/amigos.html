@@ -90,7 +90,6 @@
 	.bm img { width: 38px; height: 38px; }
 	.bm.on { width: 48px; margin-left: -3.5px; border: 1.5px solid var(--accent); border-left: 0; box-shadow: 0 0 8px rgba(79,195,247,.35); }
 	.bm .ct { position: absolute; right: 4px; bottom: 2px; font-family: var(--font-num); font-size: 12px; color: var(--accent); }
-	.bm.prov img { opacity: .6; }
 	.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; font-size: 12px; line-height: 1.45; }
 	.compare h4 { margin: 0 0 4px; font-size: 12px; color: var(--title); font-weight: normal; }
 	.compare ul { margin: 0; padding-left: 18px; }
@@ -152,11 +151,11 @@
 							<div class="arow"><span class="nm"><img src="img/Media/Classes/class_warrior.png" alt=""><span class="cw">Thorgrim Barbaferro</span><span class="bt">Thor#2211</span></span><span class="lv">60</span><span class="wh">Montanha Rocha Negra</span><span class="nt">tanque das quintas</span></div>
 							<div class="arow sel"><span class="nm"><img src="img/Media/Classes/class_priest.png" alt=""><span class="cpr">Lyanna Solaris</span><span class="tag2" style="color:var(--warning)">ausente</span></span><span class="lv">58</span><span class="wh">Altaforja</span><span class="nt">curadora</span></div>
 							<div class="arow hov"><span class="nm"><img src="img/Media/Classes/class_mage.png" alt=""><span class="cm">Kael Altovento</span></span><span class="lv">60</span><span class="wh">Ventobravo</span><span class="nt"></span></div>
-							<div class="arow"><span class="nm"><img src="img/Media/Tabs/social_friends.png" alt=""><span>Mirela</span><span class="bt">Mirela#3390</span></span><span class="lv"></span><span class="wh game">App Battle.net</span><span class="nt">irmã do Kael</span></div>
+							<div class="arow"><span class="nm"><img src="img/Media/Tabs/social_bnet.png" alt=""><span>Mirela</span><span class="bt">Mirela#3390</span></span><span class="lv"></span><span class="wh game">App Battle.net</span><span class="nt">irmã do Kael</span></div>
 							<div class="arow"><span class="nm"><img src="img/Media/Classes/class_rogue.png" alt=""><span class="cr">Pipoca Sombra</span><span class="tag2" style="color:var(--danger)">ocupado</span></span><span class="lv">25</span><span class="wh">Sendas do Rio</span><span class="nt"></span></div>
 							<div class="hrow">Desconectados (6)</div>
 							<div class="arow off"><span class="nm"><img src="img/Media/Classes/class_paladin.png" alt=""><span class="cp">Aldren Luzforte</span></span><span class="lv">60</span><span class="wh muted">Desconectado</span><span class="nt">líder da guilda</span></div>
-							<div class="arow off"><span class="nm"><img src="img/Media/Tabs/social_friends.png" alt=""><span>Drogath</span><span class="bt">Drogath#1102</span></span><span class="lv"></span><span class="wh muted">Visto há 3 d</span><span class="nt"></span></div>
+							<div class="arow off"><span class="nm"><img src="img/Media/Tabs/social_bnet.png" alt=""><span>Drogath</span><span class="bt">Drogath#1102</span></span><span class="lv"></span><span class="wh muted">Visto há 3 d</span><span class="nt"></span></div>
 							<div class="arow off"><span class="nm"><img src="img/Media/Classes/class_hunter.png" alt=""><span class="ch">Selina Matagal</span></span><span class="lv">60</span><span class="wh muted">Desconectado</span><span class="nt"></span></div>
 							<div class="fscroll" style="--top:0%;--h:70%"><i class="glyph g-chevron g-up"></i><span class="rail"><span class="thumb"></span></span><i class="glyph g-chevron"></i></div>
 							<span class="mk" style="left:110px;top:6px">8</span>
@@ -191,7 +190,7 @@
 				<span class="bm on"><img src="img/Media/Tabs/social_friends.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/social_allies.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/social_requests.png" alt=""><span class="ct">2</span></span>
-				<span class="bm prov"><img src="img/Media/Tabs/social_quickjoin.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/social_ignored.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:820px;top:40px">16</span>
 		</div>
@@ -206,13 +205,13 @@
 		<li><span class="n">7</span><div><b>Adicionar amigo</b>: o nosso diálogo pede o nome completo do personagem (com o sobrenome) ou um BattleTag. Envia como o “Adicionar amigo” do jogo: BattleTag pelo Battle.net, nome como amigo do jogo.<span class="src">ns.AddFriend · SendFriendRequest</span></div></li>
 		<li><span class="n">8</span><div><b>Seções</b>: “Online (n)” e depois “Desconectados (n)”: o cabeçalho comum das listas (dourado, 12, a 8 px da borda, com o filete dourado suave no pé), sem realce nem clique. Em cada seção, os favoritos do Battle.net primeiro e depois por nome. Linhas de 26 px (<code>T.size.row</code>).<span class="src">FillFriends (Friends/Window.lua:289) · UI.List headers</span></div></li>
 		<li><span class="n">9</span><div><b>Amigo do Battle.net no jogo</b>: o personagem na cor da classe e o BattleTag em cinza depois dele. “ausente” em laranja e “ocupado” em vermelho.<span class="src">UpdateFriendRow · StatusTag</span></div></li>
-		<li><span class="n">10</span><div><b>Fora deste jogo</b>: o nome da conta, o ícone provisório do Battle.net (prompt 76) no lugar da classe.<span class="src">IconOf · BNET_ICON</span></div></li>
+		<li><span class="n">10</span><div><b>Fora deste jogo</b>: o nome da conta, o ícone pintado do Battle.net (<code>social_bnet</code>) no lugar da classe.<span class="src">IconOf · BNET_ICON</span></div></li>
 		<li><span class="n">11</span><div><b>Onde</b>: a zona (branca quando ele está neste jogo), ou em cinza o jogo ou app em que ele está (o ciano fica só para estado). A nota vem em cinza na última coluna, que é a primeira a sair quando a janela fica estreita.<span class="src">WhereText · COLUMNS</span></div></li>
 		<li><span class="n">12</span><div><b>Desconectados</b>: linha apagada (55%) e ícone em cinza; para o Battle.net, há quanto tempo foi visto. A dica de cada linha mostra tudo, e o botão direito abre o menu: sussurrar, convidar, nota, copiar e remover.<span class="src">FriendTip · OpenMenu</span></div></li>
 		<li><span class="n">13</span><div><b>Ficha</b>: 240 px à direita (a ficha comum das janelas próprias). Ícone, nome, nível e classe, o BattleTag (ou “Amigo no jogo”, os dois em branco) e onde está. O amigo da ficha fica com a linha ciano, também sob o mouse. O X fecha, e clicar de novo no amigo também.<span class="src">UI.DetailCard (Friends/Window.lua:398) · ShowCard</span></div></li>
 		<li><span class="n">14</span><div><b>Nota e mensagem</b>: a sua nota sobre ele (“Editar” abre o nosso diálogo) e a mensagem que ele deixou no Battle.net.<span class="src">ns.EditNote</span></div></li>
 		<li><span class="n">15</span><div><b>Ações</b>: “Sussurrar” (pelo Battle.net para um amigo de lá), “Convidar para o grupo” (só quem está neste jogo), copiar o nome ou o BattleTag e “Remover”, que pede confirmação. Toda ação usa uma cópia do amigo tirada no clique.<span class="src">Snapshot · ns.Whisper · ns.PartyInvite · ns.Remove</span></div></li>
-		<li><span class="n">16</span><div><b>Marcadores laterais</b>: Amigos, Aliados recentes, Pedidos de amizade (com quantos esperam, em ciano) e Ignorados (ícone provisório, prompt 75). A janela lembra a última página.<span class="src">Kit.OwnSideTabs (Friends/Window.lua:689) · tabs:SetCount("requests", n)</span></div></li>
+		<li><span class="n">16</span><div><b>Marcadores laterais</b>: Amigos, Aliados recentes, Pedidos de amizade (com quantos esperam, em ciano) e Ignorados. A janela lembra a última página.<span class="src">Kit.OwnSideTabs (Friends/Window.lua:689) · tabs:SetCount("requests", n)</span></div></li>
 	</ol>
 </section>
 
@@ -269,7 +268,7 @@
 				<span class="bm"><img src="img/Media/Tabs/social_friends.png" alt=""></span>
 				<span class="bm on"><img src="img/Media/Tabs/social_allies.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/social_requests.png" alt=""><span class="ct">2</span></span>
-				<span class="bm prov"><img src="img/Media/Tabs/social_quickjoin.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/social_ignored.png" alt=""></span>
 			</div>
 		</div>
 	</div>
@@ -296,8 +295,8 @@
 					<div class="colm" style="flex:1">
 						<div class="bar"><span class="t-small" style="color:var(--title)">Pedidos de amizade</span><span class="sp"></span><span class="t-small">2</span><span class="fb">Adicionar amigo</span></div>
 						<div class="box flist2" style="padding-right:22px">
-							<div class="qrow"><img src="img/Media/Tabs/social_friends.png" alt=""><span class="g">Arwen#4412</span><span class="dt">há 2 h</span><span class="fb small">Aceitar</span><span class="fb small">Recusar</span></div>
-							<div class="qrow"><img src="img/Media/Tabs/social_friends.png" alt=""><span class="g">Tauren Feliz#9001</span><span class="dt">há 1 d</span><span class="fb small">Aceitar</span><span class="fb small">Recusar</span></div>
+							<div class="qrow"><img src="img/Media/Tabs/social_bnet.png" alt=""><span class="g">Arwen#4412</span><span class="dt">há 2 h</span><span class="fb small">Aceitar</span><span class="fb small">Recusar</span></div>
+							<div class="qrow"><img src="img/Media/Tabs/social_bnet.png" alt=""><span class="g">Tauren Feliz#9001</span><span class="dt">há 1 d</span><span class="fb small">Aceitar</span><span class="fb small">Recusar</span></div>
 							<span class="mk" style="left:300px;top:4px">1</span>
 						</div>
 					</div>
@@ -307,7 +306,7 @@
 				<span class="bm"><img src="img/Media/Tabs/social_friends.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/social_allies.png" alt=""></span>
 				<span class="bm on"><img src="img/Media/Tabs/social_requests.png" alt=""><span class="ct">2</span></span>
-				<span class="bm prov"><img src="img/Media/Tabs/social_quickjoin.png" alt=""></span>
+				<span class="bm"><img src="img/Media/Tabs/social_ignored.png" alt=""></span>
 			</div>
 		</div>
 		<div class="ui fw has-medal awin" style="width:560px;height:330px">
@@ -337,7 +336,7 @@
 				<span class="bm"><img src="img/Media/Tabs/social_friends.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/social_allies.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/social_requests.png" alt=""><span class="ct">2</span></span>
-				<span class="bm on prov"><img src="img/Media/Tabs/social_quickjoin.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/social_ignored.png" alt=""></span>
 			</div>
 		</div>
 	</div>
@@ -380,7 +379,6 @@
 		<li>O menu do botão direito é o menu do jogo (<code>MenuUtil</code>), vestido por <code>Blizzard/Menus.lua</code>. Os diálogos (adicionar, nota, mensagem, copiar, remover, ignorar) são o nosso <code>UI.Confirm</code>.</li>
 		<li>A troca: a janela do jogo fica invisível no quadro em que abre e some no seguinte. O que foi pedido (O, uma aba, a lista de ignorados) decide a página; a Raide, o Entrar rápido e o Recrute um amigo ficam na do jogo. Em combate, com a janela do jogo protegida (os botões seguros da raide), ela é deixada como está.</li>
 		<li>Os nomes reais (Real ID) vêm protegidos pelo jogo: aparecem, mas a busca só acha pelo BattleTag.</li>
-		<li>Os ícones de Ignorados (prompt 75) e do amigo do Battle.net (prompt 76) são provisórios.</li>
 		<li>Fonte: a do jogo (Friz Quadrata) é carregada da pasta local <code>assets/fonts</code>; no artifact publicado aparece a fonte reserva.</li>
 	</ul>
 </div>

@@ -196,7 +196,7 @@
 				<span class="bm"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
-				<span class="bm apart"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+				<span class="bm apart"><img src="img/Media/Tabs/crafting_levelup.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:920px;top:40px">7</span>
 		</div>
@@ -294,7 +294,7 @@
 				<span class="bm"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
-				<span class="bm apart"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+				<span class="bm apart"><img src="img/Media/Tabs/crafting_levelup.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:920px;top:40px">15</span>
 			<span class="mk" style="left:920px;top:110px">2</span>
@@ -315,7 +315,7 @@
 		<li><span class="n">12</span><div><b>Adicionar à lista de compras</b>: põe a quantidade escolhida embaixo na lista de compras do Hub, a janelinha que mostra os reagentes que faltam e compra no vendedor.<span class="src">ns.AddToList (Hub/Professions/Shopping.lua)</span></div></li>
 		<li><span class="n">13</span><div><b>Andamento</b>: “Fabricando 3 / 10” na barra enquanto fabrica, depois “Pronto: 10”, “Parou em 4 / 10” ou “Você se mexeu: parou em 4 / 10” por alguns segundos (texto Small branco no <code>UI.ProgressBar</code>; sem fabricação, a barra some com o trilho). Andar interrompe o lançamento e o jogo descarta o resto. Para um encantamento, no lugar da barra: “Depois do clique, escolha o item a encantar.”<span class="src">UpdateProgress · Crafting/Window.lua:699-706 · ns.Craft · Run (Crafting/Core.lua)</span></div></li>
 		<li><span class="n">14</span><div><b>Quantidade e botões</b>: − / + e “Máx.” (o <code>UI.Quantity</code>: quantos as bolsas permitem; digitar mais limita; volta a 1 ao escolher outra receita). Fabricar faz a quantidade e Fabricar tudo faz o máximo; cada clique é um <code>C_TradeSkillUI.CraftRecipe</code>. Apagados enquanto fabrica, sem reagentes ou em recarga. Encantamento: um por vez, sem quantidade.<span class="src">UI.Quantity · UpdateButtons · Craft · Crafting/Window.lua:690-699</span></div></li>
-		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Profissões (visão geral), as profissões do personagem (a aberta em ciano; veja o 2) e Subir nível, um pouco separado. Ícones provisórios (<code>prof_overview</code>, <code>spell_training</code>); os definitivos estão nos prompts 77 e 78.<span class="src">Kit.OwnSideTabs (Profissões, Subir nível) · Kit.OwnSideTab (as profissões) · FillTabs · Crafting/Window.lua:198-207, 817-823</span></div></li>
+		<li><span class="n">15</span><div><b>Marcadores laterais</b>: Profissões (visão geral), as profissões do personagem (a aberta em ciano; veja o 2) e Subir nível, um pouco separado. Ícones pintados: <code>prof_overview</code> e <code>crafting_levelup</code>.<span class="src">Kit.OwnSideTabs (Profissões, Subir nível) · Kit.OwnSideTab (as profissões) · FillTabs · Crafting/Window.lua:198-207, 817-823</span></div></li>
 	</ol>
 </section>
 
@@ -359,7 +359,7 @@
 				<span class="bm"><img src="img/Media/Tabs/prof_enchanting.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_cooking.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/prof_firstaid.png" alt=""></span>
-				<span class="bm apart on"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
+				<span class="bm apart on"><img src="img/Media/Tabs/crafting_levelup.png" alt=""></span>
 			</div>
 		</div>
 		<div class="col" style="width:300px;margin-left:40px;position:relative">

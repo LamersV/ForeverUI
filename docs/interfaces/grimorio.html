@@ -203,7 +203,7 @@
 			</div>
 			<div class="fw-grip"></div>
 			<div class="bms">
-				<span class="bm on"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
+				<span class="bm on"><img src="img/Media/Tabs/spellbook_all.png" alt=""></span>
 				<span class="bm"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:790px;top:40px">23</span>
@@ -222,7 +222,7 @@
 		<li><span class="n">20</span><div><b>Janela e medalhão</b> — <code>UI.Window</code> de 760 × 560, redimensionável (mínimo 560 × 420; a alça no canto), o medalhão com o ícone pintado do grimório. Opções em Jogo &gt; Grimório: “Nossa janela do grimório”, “Tamanho da janela” e “Voltar a janela...”.<span class="src">Build · Spellbook/Window.lua:98 · WIDTH/HEIGHT :27 · ns.icon (Spellbook/Core.lua:91) · S:WindowOptions (Spellbook/Settings.lua)</span></div></li>
 		<li><span class="n">21</span><div><b>Talentos</b> — abre a janela de talentos do jogo e fecha a nossa (as duas nunca aparecem juntas, como no jogo, onde são uma janela só); <code>P</code> nos talentos volta para a nossa. Cinza enquanto o botão de talentos do menu está desligado (antes do primeiro ponto). O clique é o do próprio botão do jogo, por um botão seguro nosso sobre o link.<span class="src">BuildTitleLinks · Window.lua:86 · Cast.Clicker (Spellbook/Cast.lua:167) · ns.OpenTalents (Core.lua:198)</span></div></li>
 		<li><span class="n">22</span><div><b>Janela do jogo</b> — o link comum das janelas próprias: abre o livro do jogo como ele é (as páginas do jogo, só a moldura no tema) clicando o botão do grimório do menu do jogo, para as magias do livro continuarem lançando; fechado o livro, <code>P</code> volta para a nossa. Em combate o livro do jogo abre sozinho e a nossa fecha.<span class="src">titleLink (UI.Window) · ns.OpenGameWindow / WantGame (Core.lua:183-197) · Kit.StandIn (Core.lua:153)</span></div></li>
-		<li><span class="n">23</span><div><b>Marcadores laterais</b> — Magias (ícone provisório <code>char_skills</code>, prompt 81) e O que treinar (<code>spell_training</code>); a janela lembra a última página. “O que treinar” é a mesma página da aba do livro (cena 2), com busca própria de 220 sob os totais; na largura da janela a coluna “Requer” cabe.<span class="src">Kit.OwnSideTabs · TABS (Window.lua:32) · ShowTab :51 · Training.NewTrainingPage (Training/Tab.lua:196)</span></div></li>
+		<li><span class="n">23</span><div><b>Marcadores laterais</b> — Magias (<code>spellbook_all</code>) e O que treinar (<code>spell_training</code>); a janela lembra a última página. “O que treinar” é a mesma página da aba do livro (cena 2), com busca própria de 220 sob os totais; na largura da janela a coluna “Requer” cabe.<span class="src">Kit.OwnSideTabs · TABS (Window.lua:32) · ShowTab :51 · Training.NewTrainingPage (Training/Tab.lua:196)</span></div></li>
 		<li><span class="n">24</span><div><b>Título e contagem</b> — “Magias” e quantas o livro tem ao todo (não muda com a busca nem com os filtros).<span class="src">Training.NewSpellsPage · Training/All.lua:385 · SPA_COUNT</span></div></li>
 		<li><span class="n">25</span><div><b>Busca</b> — própria, de 200: pelo nome ou pelo grau, sem acento; com texto, todas as seções abrem (sem +/−).<span class="src">UI.SearchBox · SEARCH_W 200 · P:Search (All.lua:538)</span></div></li>
 		<li><span class="n">26</span><div><b>Mostrar</b> — Todas as magias, Ativas, Passivas, Novas ou Fora das barras (no lugar das duas caixas antigas “Fora das barras” e “Sem passivas”). Guardado para a conta.<span class="src">UI.Dropdown · SHOW (All.lua:123) · Keep :475 · ForeverUIDB.spellbook.spellsShow</span></div></li>
@@ -254,7 +254,7 @@
 			<span class="tbx" style="left:148px"><img src="img/Media/Specs/mage_fire.png" alt=""></span>
 			<span class="tbx on" style="left:193px"><img src="img/Media/Specs/mage_frost.png" alt=""></span>
 			<span class="tbx" style="left:238px"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
-			<span class="tbx" style="left:283px"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
+			<span class="tbx" style="left:283px"><img src="img/Media/Tabs/spellbook_all.png" alt=""></span>
 			<span class="mk" style="left:213px;top:30px">2</span>
 			<span class="mk" style="left:258px;top:30px">3</span>
 			<span class="mk" style="left:46px;top:46px">11</span>
@@ -300,7 +300,7 @@
 	<ol class="legend">
 		<li><span class="n">1</span><div><b>Barra de título</b> — título na fonte Title, linha suave 25 px abaixo do topo, nossos botões de maximizar e fechar (22, 4 px entre eles). Com a nossa janela ligada, só esta moldura (corpo, título, medalhão, botões) é vestida: o livro aberto por “Janela do jogo” (22) ou em combate mostra as páginas do jogo.<span class="src">DressTitleButtons · SpellBook.lua:198 · Setup :658 · DressBookParts :625 · TITLE_H 25</span></div></li>
 		<li><span class="n">2</span><div><b>Abas das escolas</b> — uma fileira de caixas separadas de 40 à direita do medalhão (a aba do jogo tem 44 × 32, 1 px entre elas), a aba Geral com o nosso ícone pintado da classe (<code>Media/Classes</code>), as das especializações com o nosso ícone pintado de <code>Media/Specs</code> (o mesmo da janela de talentos); a escolhida em ciano.<span class="src">DressTab · PaintTab (SpellBook.lua:328) · ClassTabIcon :319 · Kit.TabBox · Kit.SpecIcon</span></div></li>
-		<li><span class="n">3</span><div><b>Abas “O que treinar” e “Todas as magias”</b> (do ForeverUI, só com a nossa janela desligada) — mesma caixa, logo depois das abas do livro, com os nossos ícones pintados <code>spell_training</code> e <code>char_skills</code>. Enquanto uma delas está aberta, as abas do livro ficam sem seleção.<span class="src">MakeTab · Training/Tab.lua:469 · Training.AddBookPage :339</span></div></li>
+		<li><span class="n">3</span><div><b>Abas “O que treinar” e “Todas as magias”</b> (do ForeverUI, só com a nossa janela desligada) — mesma caixa, logo depois das abas do livro, com os nossos ícones pintados <code>spell_training</code> e <code>spellbook_all</code>. Enquanto uma delas está aberta, as abas do livro ficam sem seleção.<span class="src">MakeTab · Training/Tab.lua:469 · Training.AddBookPage :339</span></div></li>
 		<li><span class="n">4</span><div><b>Busca e opções</b> — a busca do jogo na nossa caixa (22 de altura, ciano com o foco); o botão de opções como caixa de 20 × 22 com o chevron. A busca encolhe para não passar por baixo das nossas abas, depois de cada vez que o jogo a redimensiona (em combate, quando ele acaba). Com uma página nossa aberta, ela filtra a lista dela (13).<span class="src">Kit.SearchBox · DressSettings (SpellBook.lua:376) · FitSearch (Training/Tab.lua:380)</span></div></li>
 		<li><span class="n">5</span><div><b>Cartão das páginas</b> — das abas até a borda do botão de opções, embaixo das páginas; o pergaminho e o marcador do livro somem.<span class="src">DressBook (SpellBook.lua:211) · PANEL_TOP/LEFT 70 · PANEL_RIGHT 20 · PANEL_BOTTOM 16</span></div></li>
 		<li><span class="n">6</span><div><b>Cabeçalho da página</b> — título em 18 (o do jogo é bem maior), dourado, na borda esquerda do conteúdo, com a nossa linha 6 px acima da base do cabeçalho.<span class="src">TITLE_SIZE 18 · HEADER_LINE_Y 6 · TITLE_GAP 8 (SpellBook.lua:168-171)</span></div></li>
@@ -326,7 +326,7 @@
 			<span class="tbx" style="left:148px"><img src="img/Media/Specs/mage_fire.png" alt=""></span>
 			<span class="tbx cov" style="left:193px"><img src="img/Media/Specs/mage_frost.png" alt=""></span>
 			<span class="tbx on" style="left:238px"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
-			<span class="tbx" style="left:283px"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
+			<span class="tbx" style="left:283px"><img src="img/Media/Tabs/spellbook_all.png" alt=""></span>
 			<span class="mk" style="left:266px;top:80px">1</span>
 			<div class="ftip" style="left:235px;top:4px;z-index:5;padding:5px 9px"><div class="tt" style="margin:0">Gelo</div></div>
 			<span class="mk" style="left:205px;top:80px">19</span>
@@ -408,7 +408,7 @@
 			<span class="tbx" style="left:148px"><img src="img/Media/Specs/mage_fire.png" alt=""></span>
 			<span class="tbx" style="left:193px"><img src="img/Media/Specs/mage_frost.png" alt=""></span>
 			<span class="tbx" style="left:238px"><img src="img/Media/Tabs/spell_training.png" alt=""></span>
-			<span class="tbx on" style="left:283px"><img src="img/Media/Tabs/char_skills.png" alt=""></span>
+			<span class="tbx on" style="left:283px"><img src="img/Media/Tabs/spellbook_all.png" alt=""></span>
 			<span class="mk" style="left:303px;top:30px">12</span>
 			<span class="fi search focus" style="left:335px;top:45px;width:146px"><i class="glyph g-search"></i><span>gelo</span><i class="glyph g-close clr"></i></span>
 			<span class="setb" style="left:484px;top:45px"><i class="glyph g-chevron"></i></span>
@@ -444,7 +444,7 @@
 		</div>
 	</div>
 	<ol class="legend">
-		<li><span class="n">12</span><div><b>Todas as magias</b> — a segunda aba nossa, depois de “O que treinar”; uma das duas aberta por vez, as abas do livro apagadas enquanto isso (a que estava escolhida volta ao livro, como em 19). Ícone provisório (<code>temp/prompts/icons/81-spellbook-all.md</code>). É a mesma página que a nossa janela mostra em “Magias” (20 a 35), sem o clique que lança.<span class="src">Training.AddBookPage · Training/Tab.lua:339 · Training/All.lua:665</span></div></li>
+		<li><span class="n">12</span><div><b>Todas as magias</b> — a segunda aba nossa, depois de “O que treinar”; uma das duas aberta por vez, as abas do livro apagadas enquanto isso (a que estava escolhida volta ao livro, como em 19). Ícone pintado <code>spellbook_all</code>. É a mesma página que a nossa janela mostra em “Magias” (20 a 35), sem o clique que lança.<span class="src">Training.AddBookPage · Training/Tab.lua:339 · Training/All.lua:665</span></div></li>
 		<li><span class="n">13</span><div><b>Busca do livro</b> — a página não tem caixa própria no livro: com ela aberta, a busca do grimório filtra a lista (pelo nome ou pelo grau, sem acento, em todas as escolas de uma vez; as escolas sem resultado somem; todas abertas, sem +/−) e a página não fecha. O “X” do jogo volta a lista inteira; abrir a página com texto na busca já filtra; as sugestões do jogo (“fora das barras de ação”...) não contam como texto. A contagem do título é sempre o total.<span class="src">P:Search · Training/All.lua:538 · Training.Query (Rows.lua:127) · OnTextChanged (Tab.lua:512) · SetOpen :430</span></div></li>
 		<li><span class="n">14</span><div><b>Mostrar e Só o grau mais alto</b> — o menu de 150 (Todas as magias, Ativas, Passivas, Novas, Fora das barras) no lugar das caixas “Fora das barras” e “Sem passivas”, e “Só o grau mais alto” (de cada magia com graus, o mais alto aprendido; nenhum aprendido: o próximo a aprender). No livro ficam guardados na tabela das skins; na nossa janela, nos dados dela.<span class="src">UI.Dropdown / UI.Check · NewSpellsPage (All.lua:385) · Keep :475 · F.Skins:DB() spellsShow / spellsBestOnly</span></div></li>
 		<li><span class="n">15</span><div><b>Escola</b> — cada aba do livro (Geral, as especializações, as profissões) e o ajudante viram um cabeçalho do <code>UI.List</code>; sem páginas, com rolagem. Sem busca, um clique dobra (+/−).<span class="src">Read (All.lua:252) · P:Fill :486 · Training.Header (Rows.lua:137)</span></div></li>

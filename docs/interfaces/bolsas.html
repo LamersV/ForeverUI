@@ -31,7 +31,7 @@
 	.bagbar .b img:not(.painted) { clip-path: inset(7% round 2px); transform: scale(1.16); } /* ícone do item recortado (0.07-0.93) */
 	.bagbar .b img.painted { border-radius: 0; } /* mochila, banco e chaveiro pintados do addon (Media/Bags), inteiros */
 	.bagbar .b.hidden img { filter: grayscale(1); opacity: .4; }
-	.bagbar .b.empty img { filter: grayscale(1); opacity: .5; } /* espaço vazio: a mochila pintada, cinza e a 50% */
+	.bagbar .b.empty img { filter: grayscale(1); opacity: .5; } /* espaço vazio: o ícone pintado da vaga vazia (Media/Bags/bag_empty), cinza e a 50% */
 	.bagbar .b.hover { border-color: var(--edgeHover); }
 	/* grade */
 	.grid { display: grid; gap: 2px; }
@@ -431,7 +431,7 @@
 				<span class="b"><img class="painted" src="img/Media/Bags/bag_bank.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_09.png" alt=""></span>
 				<span class="b"><img src="img/game/inv_misc_bag_07.png" alt=""></span>
-				<span class="b empty"><img class="painted" src="img/Media/Bags/bag_backpack.png" alt=""></span>
+				<span class="b empty"><img class="painted" src="img/Media/Bags/bag_empty.png" alt=""></span>
 			</div>
 			<span class="mk" style="left:140px;top:84px">20</span>
 			<div class="abs" style="left:12px;top:106px">
@@ -498,7 +498,7 @@
 	</div>
 	<ol class="legend">
 		<li><span class="n">19</span><div><b>Ferramentas do banco</b> — as mesmas do inventário mais “Depositar reagentes” (frasco): leva materiais de profissão e reagentes das bolsas para o banco, 8 por vez (em combate para e termina depois). Organizar e depositar só aparecem no banqueiro. A visão por tipo vale por janela: o banco tem a sua.<span class="src">Container.lua:1570 · DepositReagents :1769</span></div></li>
-		<li><span class="n">20</span><div><b>Barra do banco</b> — aparece sozinha enquanto há uma vaga de bolsa comprada e vazia (o poço do jogo), para soltar uma bolsa nela: a vaga vazia é a mochila pintada em cinza, a 50%. O banco com o ícone pintado (<code>Media/Bags/bag_bank</code>).<span class="src">IsBagBarShown · Container.lua:135 · PAINTED_BAG :1366</span></div></li>
+		<li><span class="n">20</span><div><b>Barra do banco</b> — aparece sozinha enquanto há uma vaga de bolsa comprada e vazia (o poço do jogo), para soltar uma bolsa nela: a vaga vazia é o nosso ícone pintado de vaga vazia (<code>Media/Bags/bag_empty</code>), em cinza e a 50%. O banco com o ícone pintado (<code>Media/Bags/bag_bank</code>).<span class="src">IsBagBarShown · Container.lua:251 · BAG_EMPTY :1481 · PAINTED_BAG :1484</span></div></li>
 		<li><span class="n">21</span><div><b>Comprar espaço e banco da Blizzard</b> (22 px) — sobre o nosso botão fica, invisível, o botão do próprio jogo para addons (<code>BankPanelPurchaseButtonScriptTemplate</code>), só com dinheiro suficiente: o clique abre a confirmação do jogo com o preço, e o “Sim” compra no código do jogo. Sem dinheiro, o nosso fica cinza. Some quando não há mais o que comprar. O outro botão troca para a janela da Blizzard.<span class="src">CreateBuySlotButton · Container.lua:946 · UpdateBuySlot :983</span></div></li>
 		<li><span class="n">22</span><div><b>Título</b> — “Banco”; longe do banqueiro mostra o que foi guardado da última visita com “Banco (offline)” e sem os botões que mexem nos itens.<span class="src">UpdateTitle · Container.lua:1216</span></div></li>
 		<li><span class="n">31</span><div><b>Dica de Comprar espaço</b> — o título, “Custo” com o preço (vermelho e “Dinheiro insuficiente.” sem dinheiro) e o texto novo em cinza: o jogo pede para confirmar o preço; depois, basta arrastar uma bolsa para o espaço vazio da barra de bolsas.<span class="src">BuySlotOnEnter · Container.lua:890 · Hub/Locale.lua BUY_SLOT_TIP</span></div></li>

@@ -37,7 +37,6 @@ Não retomar sem pedido.
 | **Minimapa em campo de batalha**: o motor único para em toda instância (`IsInInstance`), campos de batalha inclusive. Conferir no jogo se lá o `UnitPosition` funciona; se sim, parar só em masmorra e raide | `Map/Minimap/Core.lua` (`ns.Engine`) | R65 (`docs/r65/V2.md`) |
 | **`UI.Quantity` com opção de lote inteiro** (tira o `SetQty` do vendedor) | `Widgets/`, `Vendor/` | R65 (`docs/r65/I.md`) |
 | **18 chaves de texto que ninguém lê** fora de Hub, Map e Groups (lista em `docs/r65/K.md`; `python -I tools/check_strings.py --all`): conferir e apagar | vários | R65 (HUB-06) |
-| **Arte definitiva a gerar** (o usuário): a lista por prioridade está em `temp/prompts/icons/PENDENTES.md` (12 folhas: 83, 84, 82, 57-b, 85, 76, 75, 81, 78, 86, 73, 79; todas já no `SHEETS` do importador). Desde o R65 nada do que elas cobrem usa arte do jogo: há provisórios pintados | `temp/prompts/icons/` | R65 (`docs/r65/L.md`) |
 | **Arte do jogo ainda sem prompt**: moeda nas bolsas (`Hub/Bags/Item.lua`, pode usar a moeda da 57-b), coroa de líder e ícone de combate dos quadros (`UnitFrames/Elements.lua`), humor do ajudante (`Hub/Reminders.lua`) | vários | R65 (`docs/r65/L.md`) |
 
 

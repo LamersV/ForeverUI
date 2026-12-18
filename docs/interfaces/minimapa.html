@@ -35,7 +35,7 @@
 	.p.arrow { width: 27px; height: 27px; }
 	/* destino: o nosso anel de seleção (20) descolorido e pintado de ciano, sem ícone (OwnMinimap.lua: WAYPOINT_SIZE,
 	   ns.RING); aqui o ciano sai de um filtro, como no mapa-múndi */
-	.p.wp { width: 20px; height: 20px; filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
+	.p.wp { width: 20px; height: 20px; transform: translate(-50%, -100%); filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(160deg) saturate(4); }
 	/* seta da borda (26): a nossa edge_arrow branca, descolorida e pintada do amarelo do jogo ("title") pelo SetVertexColor;
 	   aqui a silhueta na cor (sombra da imagem deslocada) e a própria imagem multiplicada por cima, para manter as duas faces */
 	.p.edge { width: 26px; height: 26px; isolation: isolate; overflow: hidden; --pc: var(--title); }
@@ -98,7 +98,7 @@
 				<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
 				<!-- grupo, destino na borda, seta para a missão acompanhada, ping -->
 				<span class="p dot" style="left:152px;top:142px"></span>
-				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/waypoint.png" alt="">
 				<span class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)"><img src="img/Map/Media/Pins/edge_arrow.png" alt=""><img src="img/Map/Media/Pins/edge_arrow.png" alt=""></span>
 				<img class="p ripple" style="left:186px;top:190px" src="img/Map/Media/Pins/selection_ring.png" alt="">
 				<span class="ping" style="left:186px;top:174px">Thaeron</span>
@@ -138,7 +138,7 @@
 					<img class="p" style="left:60px;top:94px" src="img/Map/Media/Tracking/repair.png" alt="">
 					<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
 					<span class="p dot" style="left:152px;top:142px"></span>
-					<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+					<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/waypoint.png" alt="">
 					<span class="p edge" style="left:15px;top:178px;transform:translate(-50%,-50%) rotate(225deg)"><img src="img/Map/Media/Pins/edge_arrow.png" alt=""><img src="img/Map/Media/Pins/edge_arrow.png" alt=""></span>
 					<img class="p ripple" style="left:186px;top:190px" src="img/Map/Media/Pins/selection_ring.png" alt="">
 					<span class="ping" style="left:186px;top:174px">Thaeron</span>
@@ -182,7 +182,7 @@
 		<li><span class="n">10</span><div><b>Botões de addons</b> — os botões de minimapa dos outros addons ficam escondidos e saem do menu de addons do jogo por aqui; o número é quantos são. Um addon que só tem o botão (sem entrada no menu, como o GearQuest) ganha uma entrada nossa com o nome e o ícone dele.<span class="src">Buttons.lua:108-125, 437-447</span></div></li>
 		<li><span class="n">11</span><div><b>Seta do personagem</b> — a nossa seta pintada (27 px) por cima do centro, girada com o personagem.<span class="src">Arrow.lua:22-26, 46-68</span></div></li>
 		<li><span class="n">12</span><div><b>Pinos do mapa-múndi por perto</b> — NPC com missão, entrega, cemitério e os serviços da vila (22 px), com o mesmo tamanho em qualquer tamanho de minimapa.<span class="src">Minimap/Pins.lua:110 · Buttons.lua:456-458</span></div></li>
-		<li><span class="n">13</span><div><b>Destino na borda</b> — como no mapa-múndi, só o nosso anel ciano (20 px, sem ícone e sem o marcador amarelo do jogo); fica preso na borda quando está mais longe que o mapa mostra (a não ser que a seta da borda já aponte para ele). Clique num pino do minimapa marca o destino com o nome do pino.<span class="src">OwnMinimap.lua (WAYPOINT_SIZE, waypoint) · Minimap/Pins.lua</span></div></li>
+		<li><span class="n">13</span><div><b>Destino na borda</b> — como no mapa-múndi: solto (<code>/way</code>, Ctrl+clique, “Marcador de Mapa” do jogo), o nosso alfinete ciano (20 px, a ponta no lugar; <code>Map/Media/Pins/waypoint</code>, folha 87); marcado num pino, o nosso anel ciano em volta do lugar; nunca o marcador amarelo do jogo; fica preso na borda quando está mais longe que o mapa mostra (a não ser que a seta da borda já aponte para ele). Clique num pino do minimapa marca o destino com o nome do pino.<span class="src">OwnMinimap.lua (WAYPOINT_SIZE, waypoint) · Minimap/Pins.lua</span></div></li>
 		<li><span class="n">14</span><div><b>Seta para o que é acompanhado</b> — a nossa seta pintada (<code>Map/Media/Pins/edge_arrow</code>, provisória, por script), 26 px, no amarelo do jogo, na borda, apontando para a missão acompanhada (ou o destino) fora de vista.<span class="src">OwnMinimap.lua (ARROW_SIZE, EDGE_ARROW, targetArrow)</span></div></li>
 		<li><span class="n">15</span><div><b>Ping</b> — onda (três vezes) onde alguém clicou, com o nome de quem clicou na cor da classe por 3 s.<span class="src">OwnMinimap.lua:576-598 · Zoom.lua:501-535</span></div></li>
 		<li><span class="n">16</span><div><b>Coordenadas</b> — as do jogo, um pouco menores (0,88), no centro de baixo entre os botões dos cantos, logo acima do S da bússola. O disco rosa perto da seta é um membro do grupo (12 px, cor da classe).<span class="src">Buttons.lua:449-455 · OwnMinimap.lua:32</span></div></li>
@@ -208,7 +208,7 @@
 				<img class="p" style="left:60px;top:94px" src="img/Map/Media/Tracking/repair.png" alt="">
 				<img class="p" style="left:178px;top:92px" src="img/Map/Media/Pins/quest_turnin.png" alt="">
 				<span class="p dot" style="left:152px;top:142px"></span>
-				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/selection_ring.png" alt="">
+				<img class="p wp" style="left:239px;top:160px" src="img/Map/Media/Pins/waypoint.png" alt="">
 				<img class="p arrow" style="left:125px;top:125px;transform:translate(-50%,-50%) rotate(-35deg)" src="img/Map/Media/Pins/player_arrow.png" alt="">
 				<span class="cb cs" style="left:214px;top:2px"><img src="img/Hub/Media/icon.png" alt=""></span>
 				<span class="cb cs" style="left:214px;top:38px"><img src="img/Hub/Media/bug.png" alt=""><span class="n bad">3</span></span>
